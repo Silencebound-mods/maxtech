@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -36,7 +37,7 @@ public final class Quarantines extends SavedData {
 
     /** The level's quarantine set. */
     public static Quarantines get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(level, TYPE);
     }
 
     boolean isEmpty() {

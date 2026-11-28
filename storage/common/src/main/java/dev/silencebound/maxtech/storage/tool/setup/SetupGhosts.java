@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.setup;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -163,7 +164,7 @@ public final class SetupGhosts extends SavedData {
     }
 
     public static SetupGhosts get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /** {@code player}'s ghosts, oldest first; an unmodifiable view. Auto-build builds from these. */

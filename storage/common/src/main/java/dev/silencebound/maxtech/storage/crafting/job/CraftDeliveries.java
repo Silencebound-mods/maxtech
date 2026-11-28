@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -46,7 +47,7 @@ public final class CraftDeliveries extends SavedData {
     }
 
     public static CraftDeliveries get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(level, TYPE);
     }
 
     private List<Entry> entries() {

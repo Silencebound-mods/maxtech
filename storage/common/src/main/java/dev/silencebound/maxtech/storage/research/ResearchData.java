@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.research;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -68,7 +69,7 @@ public final class ResearchData extends SavedData {
 
     /** The server's research data. */
     public static ResearchData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /** Every team, oldest first. */

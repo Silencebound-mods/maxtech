@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.board;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -91,7 +92,7 @@ public final class BoardData extends SavedData {
 
     /** The server's request boards. */
     public static BoardData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /** {@code team}'s open requests, oldest first; read-only. */
