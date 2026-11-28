@@ -4,6 +4,46 @@ State of 2026-11-28, branch `port/1.21.1` with Lib compiling (#93) and main merg
 Storage (`port/tools/errormap.sh --mod storage --symbols`) to size the Storage port before any Storage work is
 planned (owner decision 2026-11-28). Nothing in Storage is fixed yet; Lib's rules, shims and overrides are untouched.
 
+## After step 1: saving and transfer (2026-11-28)
+
+Saving and transfer compile; the rest of this page is the measurement before. What step 1 added:
+
+- Compat left out (`exclude.txt`, `rules/storage_compat.py`; README, "Left out").
+- `core.py`: the seven candidates below (GameProfile, overlay messages, interaction range, recipe ids, `BuiltInRegistries`
+  `getValue`, `ChunkPos.pack`, `BlockEntityType`'s data fixer argument and `Orientation`), with Lib's file-scoped
+  copies of them removed from `saving.py` and `other.py`.
+- `rules/storage_api.py` (Storage-wide): tooltips, `DataComponentGetter`, `applyImplicitComponents`,
+  `TypedEntityData`, `useItemOn`, `addStandardInventorySlots`, long `StreamCodec.composite`s and a few renames.
+- `rules/storage_saving.py`: saved data through Lib's new `SavedDataType`/`CodecSavedData` shims, `ContainerHelper`'s
+  ValueIO overloads (`PortSaving`), the array getters (`Nbt`).
+- `rules/storage_transfer.py`: a port's moves on a direct 1.21.1 handler go foreign side last
+  (`shim/storage/.../port/PortDirectMoves.java`); one override, `part/ComponentCopyingRecipe.java`.
+- Lib's GameTest shims are their own source set (`gametestShim`), which Storage's GameTests compile against.
+
+| area | before | after |
+|---|---:|---:|
+| saving | 9 | **0** |
+| transfer | 83 | **0** |
+| storage | 67 | 3 |
+| compat | 683 | 0 (left out) |
+| gametest | 540 | 300 |
+| datagen | 294 | 287 |
+| rendering | 351 | 351 |
+| gui | 130 | 105 |
+| network | 168 | 54 |
+| crafting | 131 | 56 |
+| logic | 118 | 36 |
+| tools | 124 | 50 |
+| other | 195 | 89 |
+| unit tests | 7 | 4 |
+| **total** | **2,900** in 530 files | **1,335** in 271 of 1,566 files |
+
+Left for the compile gate in these paths: Storage's part results outside `useItemOn` (`StorageCableBlock.wrench`
+compares a part's `ItemInteractionResult` with Lib's `InteractionResult`), `Item.use` (26.1's `InteractionResult`,
+1.21.1's `InteractionResultHolder`; `PortableCellItem`). The storage bus (`PortStorage`) moves inside the network's
+transactions, so on 1.21.1 handlers it moves at once and `LegacyDirectJournal` undoes exactly that on rollback
+(`rules/storage_transfer.py`).
+
 ## How it was measured
 
 - `convert.py --mod storage` copies `storage/{common,neoforge}/src/**` to `port/out/storage/**` and runs the same

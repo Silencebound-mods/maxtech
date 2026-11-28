@@ -10,6 +10,7 @@ plugins {
 }
 
 val gen = rootProject.file("out/lib/neoforge/src")
+val gametestShims = "dev/silencebound/maxtech/lib/shim/gametest/**"
 val common = project(":lib:common")
 val modId = "maxtech_lib"
 
@@ -32,8 +33,16 @@ sourceSets {
         java.setSrcDirs(listOf(gen.resolve("main/java")))
         resources.setSrcDirs(listOf(gen.resolve("main/resources")))
     }
+    // The port's GameTest shims (shim.gametest: 26.1's test registries, TestData, RegisterGameTestsEvent) in a source
+    // set of their own, so Storage's GameTests can use them without seeing Lib's GameTests.
+    create("gametestShim") {
+        java.setSrcDirs(listOf(gen.resolve("gametest/java")))
+        java.include(gametestShims)
+        resources.setSrcDirs(emptyList<File>())
+    }
     create("gametest") {
         java.setSrcDirs(listOf(gen.resolve("gametest/java")))
+        java.exclude(gametestShims)
         resources.setSrcDirs(listOf(gen.resolve("gametest/resources")))
     }
     test {
@@ -43,9 +52,12 @@ sourceSets {
 }
 val apiSourceSet = sourceSets["api"]
 val gametest = sourceSets["gametest"]
+val gametestShim = sourceSets["gametestShim"]
 
-configurations.named(gametest.compileOnlyConfigurationName) {
-    extendsFrom(configurations.compileOnly.get())
+for (set in listOf(gametest, gametestShim)) {
+    configurations.named(set.compileOnlyConfigurationName) {
+        extendsFrom(configurations.compileOnly.get())
+    }
 }
 
 dependencies {
@@ -54,6 +66,7 @@ dependencies {
     compileOnly(project(common.path))
     "gametestImplementation"(sourceSets.main.get().output)
     "gametestImplementation"(apiSourceSet.output)
+    "gametestImplementation"(gametestShim.output)
     for (configuration in listOf("apiCompileOnly", "compileOnly", "testCompileOnly")) {
         configuration(libs.jspecify)
     }
@@ -84,6 +97,7 @@ neoForge {
     version = libs.versions.neoforge.asProvider().get()
     addModdingDependenciesTo(apiSourceSet)
     addModdingDependenciesTo(gametest)
+    addModdingDependenciesTo(gametestShim)
     addModdingDependenciesTo(sourceSets.test.get())
 
     mods {
@@ -91,6 +105,7 @@ neoForge {
             sourceSet(sourceSets.main.get())
             sourceSet(apiSourceSet)
             sourceSet(gametest)
+            sourceSet(gametestShim)
             sourceSet(common.the<SourceSetContainer>()["main"])
             sourceSet(common.the<SourceSetContainer>()["api"])
         }
@@ -153,7 +168,8 @@ sourceSets.test {
 }
 tasks.test {
     testClassesDirs += commonTest.output.classesDirs
-    include("dev/silencebound/maxtech/lib/neoforge/**", "dev/silencebound/maxtech/lib/shim/transfer/bridge/legacy/**")
+    include("dev/silencebound/maxtech/lib/neoforge/**", "dev/silencebound/maxtech/lib/shim/transfer/bridge/legacy/**",
+        "dev/silencebound/maxtech/lib/shim/saving/**")
 }
 
 tasks.jar {

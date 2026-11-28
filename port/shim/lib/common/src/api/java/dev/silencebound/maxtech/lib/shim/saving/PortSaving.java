@@ -3,10 +3,14 @@ package dev.silencebound.maxtech.lib.shim.saving;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.slf4j.Logger;
 
@@ -69,6 +73,46 @@ public final class PortSaving {
         public void report(Problem problem) {
             LOGGER.warn("[{}] Serialization error at {}: {}", owner, path.isEmpty() ? "root" : path,
                     problem.description());
+        }
+    }
+
+    /** 26.1's {@code ItemStackWithSlot}: one stack of a container and its slot (0 to 255). */
+    private record SlotStack(int slot, ItemStack stack) {
+        static final Codec<SlotStack> CODEC = RecordCodecBuilder.create(i -> i
+                .group(Codec.BYTE.xmap(b -> b & 255, s -> (byte) s.intValue()).fieldOf("Slot").orElse(0)
+                        .forGetter(SlotStack::slot),
+                        MapCodec.assumeMapUnsafe(ItemStack.CODEC).forGetter(SlotStack::stack))
+                .apply(i, SlotStack::new));
+    }
+
+    /**
+     * 26.1's {@code ContainerHelper.saveAllItems(ValueOutput, NonNullList)}: the non-empty stacks under {@code Items},
+     * each with its {@code Slot}, the format 1.21.1's tag version writes.
+     */
+    public static void saveAllItems(ValueOutput output, NonNullList<ItemStack> items) {
+        saveAllItems(output, items, true);
+    }
+
+    /** 26.1's {@code saveAllItems(output, items, alsoWhenEmpty)}: without stacks, no {@code Items} unless asked. */
+    public static void saveAllItems(ValueOutput output, NonNullList<ItemStack> items, boolean alsoWhenEmpty) {
+        ValueOutput.TypedOutputList<SlotStack> list = output.list("Items", SlotStack.CODEC);
+        for (int i = 0; i < items.size(); i++) {
+            ItemStack stack = items.get(i);
+            if (!stack.isEmpty()) {
+                list.add(new SlotStack(i, stack));
+            }
+        }
+        if (list.isEmpty() && !alsoWhenEmpty) {
+            output.discard("Items");
+        }
+    }
+
+    /** 26.1's {@code ContainerHelper.loadAllItems(ValueInput, NonNullList)}; stacks of slots past the list stay out. */
+    public static void loadAllItems(ValueInput input, NonNullList<ItemStack> items) {
+        for (SlotStack saved : input.listOrEmpty("Items", SlotStack.CODEC)) {
+            if (saved.slot() < items.size()) {
+                items.set(saved.slot(), saved.stack());
+            }
         }
     }
 }

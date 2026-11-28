@@ -10,7 +10,7 @@ plugins {
 val gen = rootProject.file("out/storage/neoforge/src")
 val common = project(":storage:common")
 evaluationDependsOn(":lib:neoforge")
-val libGametest = project(":lib:neoforge").extensions.getByType<SourceSetContainer>()["gametest"]
+val libGametestShim = project(":lib:neoforge").extensions.getByType<SourceSetContainer>()["gametestShim"]
 
 group = "dev.silencebound.maxtech.storage"
 
@@ -39,9 +39,9 @@ dependencies {
     compileOnly(project(":lib:neoforge"))
     compileOnly(project(":lib:common"))
     "gametestImplementation"(sourceSets.main.get().output)
-    // Lib's GameTest shims (shim.gametest: the 26.1 test registries, TestData, RegisterGameTestsEvent) are in Lib's
-    // gametest source set, which main's Storage cannot see; the measurement assumes they become visible to Storage.
-    "gametestCompileOnly"(libGametest.output)
+    // Lib's GameTest shims (shim.gametest: the 26.1 test registries, TestData, RegisterGameTestsEvent), from their own
+    // source set in Lib; Lib's GameTests themselves stay out of sight, as on main.
+    "gametestCompileOnly"(libGametestShim.output)
     compileOnly(libs.jspecify)
     // Lib's guide api and the guide_guideme_* GameTests name GuideME's types (bundled in Lib's jar on main).
     compileOnly(libs.guideme)
@@ -64,7 +64,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.matching { it.name == "errorMapInputs" }.configureEach {
     dependsOn(":lib:common:classes", ":lib:common:apiClasses", ":lib:neoforge:classes", ":lib:neoforge:apiClasses",
-        ":lib:neoforge:gametestClasses")
+        ":lib:neoforge:gametestShimClasses")
 }
 
 apply(from = rootProject.file("projects/error-map.gradle.kts"))

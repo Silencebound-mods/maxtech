@@ -198,15 +198,11 @@ def _use_item_on(text: str, rel: str) -> str:
 CONDUIT_BLOCK = LIB + "conduit/ConduitBlock.java"
 
 CONDUIT_RULES = [
-    drop_import("net.minecraft.world.level.redstone.Orientation", (CONDUIT_BLOCK,)),
-    call("player.sendOverlayMessage", lambda args: f"player.displayClientMessage({args}, true)",
-         files=(CONDUIT_BLOCK,)),
     # 26.1 passes the tool stack to onDestroyedByPlayer; 1.21.1's hook has no such parameter and the code ignores it.
     edit(("BlockPos pos, Player player, ItemStack toolStack,\n            boolean willHarvest, FluidState fluid) {",
           "BlockPos pos, Player player,\n            boolean willHarvest, FluidState fluid) {"),
          ("super.onDestroyedByPlayer(state, level, pos, player, toolStack, willHarvest, fluid)",
           "super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid)"),
-         ("@Nullable Orientation orientation, boolean movedByPiston", "BlockPos fromPos, boolean movedByPiston"),
          ("ResourceKey<LootTable> key = getLootTable().orElse(null);", "ResourceKey<LootTable> key = getLootTable();"),
          ("protected int getLightDampening(BlockState state) {\n        return state.getValue(FACADE) ? 15 : super.getLightDampening(state);",
           "protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {\n"
@@ -362,19 +358,9 @@ RULES = [
     Regex(r"\.setId\(ResourceKey\.create\(Registries\.(?:ITEM|BLOCK), id\)\)", "", files=PROPERTIES_USERS),
     Regex(r"\.useBlockDescriptionPrefix\(\)", "", files=PROPERTIES_USERS),
     # --- registries ------------------------------------------------------------------------------------------------------
-    Regex(r"BuiltInRegistries\.REGISTRY\.getValue\(", "BuiltInRegistries.REGISTRY.get(",
-          files=(API + "conduit/ConduitTypes.java",)),
-    Regex(r"holder\.id\(\)\.location\(\)", "holder.id()", files=(LIB + "content/ContentIndex.java",)),
-    # RecipeHolder.id() is a ResourceKey in 26.1, the ResourceLocation itself in 1.21.1
-    Regex(r"\.id\(\)\.location\(\)", ".id()", files=(LIB + "machine/LibMachineProcess.java",)),
     Regex(r"registry\.get\(id\)", "registry.getHolder(id)", files=(LIB + "content/ContentIndex.java",)),
-    edit(("return new BlockEntityType<>(ConduitBlockEntity::new, conduits);",
-          "return BlockEntityType.Builder.of(ConduitBlockEntity::new, conduits.toArray(new Block[0])).build(null);"),
-         files=(LIB + "registry/ModBlockEntities.java",), name="ModBlockEntities"),
     # --- small API differences -------------------------------------------------------------------------------------------
-    Regex(r"ChunkPos\.pack\(", "ChunkPos.asLong(", files=(LIB + "conduit/ConduitAttachments.java",)),
     Regex(r"\.getSelectedSlot\(\)", ".selected", files=(API + "carried/CarriedItems.java",)),
-    Regex(r"\.getGameProfile\(\)\.name\(\)", ".getGameProfile().getName()", files=(API + "security/OwnerRecord.java",)),
     Regex(r"player\.permissions\(\)\.hasPermission\(Permissions\.COMMANDS_GAMEMASTER\)", "player.hasPermissions(2)",
           files=(API + "security/OwnerSecurity.java",)),
     drop_import("net.minecraft.server.permissions.Permissions", (API + "security/OwnerSecurity.java",)),

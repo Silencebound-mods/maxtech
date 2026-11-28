@@ -1,0 +1,198 @@
+package dev.silencebound.maxtech.storage.port;
+
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyForeignLast;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.storage.network.OperationMoves;
+import dev.silencebound.maxtech.storage.network.StorageTransfer;
+
+/**
+ * Port only (1.21.1): {@link PortTransfers}' moves when the inventory is a 1.21.1 handler without transactions that
+ * wants direct moves ({@link LegacyDirect}: fluid tanks and item handlers without {@code setStackInSlot}). 26.1's
+ * order (simulate the inventory, move the network, then the inventory for exactly that, roll back on a broken promise)
+ * would go through Lib's ledger there, whose deferred moves can duplicate or lose what a handler fails to do on commit.
+ * Here each move runs foreign side last, as Lib's own ports do ({@link LegacyForeignLast}): the network moves in a
+ * nested transaction, the handler at once, and the network keeps exactly what the handler really moved; then the root
+ * commits with nothing in between.
+ *
+ * <p>Each move is one network operation ({@link StorageTransfer#insert}/{@link StorageTransfer#extract} pay for
+ * themselves), so the multi-slot operations move one resource per call here instead of several in one paid operation:
+ * the operation's payment comes after its moves on 26.1 and could roll back a move the handler already made. A move
+ * takes the resource from or puts it into any of the handler's slots, not one index. Server thread, outside any
+ * transaction, like {@link PortTransfers}.
+ *
+ * <p>The storage bus ({@link PortStorage}) moves inside its network's transactions, so its 1.21.1 side cannot go last:
+ * {@link #busInsert} and {@link #busExtract} move a direct handler at once through a {@link LegacyDirectJournal}, which
+ * undoes exactly what moved if the transaction rolls back.
+ */
+final class PortDirectMoves {
+    private PortDirectMoves() {
+    }
+
+    /** The network as the transactional side of one move; each call is one operation, kept only when it moved. */
+    private record Network<T>(StackKey key, StorageTransfer transfer) implements LegacyForeignLast.LibSide<T> {
+        @Override
+        public int insert(T resource, int amount, TransactionContext transaction) {
+            try (Transaction move = Transaction.open(transaction)) {
+                long stored = transfer.insert(key, amount, move);
+                if (stored <= 0) {
+                    return 0;
+                }
+                move.commit();
+                return (int) stored;
+            }
+        }
+
+        @Override
+        public int extract(T resource, int amount, TransactionContext transaction) {
+            try (Transaction move = Transaction.open(transaction)) {
+                long taken = transfer.extract(key, amount, move);
+                if (taken <= 0) {
+                    return 0;
+                }
+                move.commit();
+                return (int) taken;
+            }
+        }
+    }
+
+    private static <T extends Resource> int from(LegacyDirect<T> source, T resource, StackKey key, int amount,
+            StorageTransfer transfer) {
+        try (Transaction root = Transaction.openRoot()) {
+            int moved = LegacyForeignLast.from(source, new Network<>(key, transfer), resource, amount, root);
+            root.commit();
+            return moved;
+        }
+    }
+
+    private static <T extends Resource> int into(LegacyDirect<T> target, T resource, StackKey key, int amount,
+            StorageTransfer transfer) {
+        try (Transaction root = Transaction.openRoot()) {
+            int moved = LegacyForeignLast.into(new Network<>(key, transfer), target, resource, amount, root);
+            root.commit();
+            return moved;
+        }
+    }
+
+    /**
+     * The storage bus's store: into a direct handler at once through {@code journal}, else as on 26.1
+     * ({@link PortTransfers#insertStacking}).
+     */
+    static <T extends Resource> long busInsert(LegacyDirectJournal journal, ResourceHandler<T> handler, T resource,
+            int amount, TransactionContext transaction) {
+        LegacyDirect<T> direct = LegacyDirect.of(handler);
+        return direct != null ? journal.insert(direct, resource, amount, transaction)
+                : PortTransfers.insertStacking(handler, resource, amount, transaction);
+    }
+
+    /** The storage bus's take: from a direct handler at once through {@code journal}, else as on 26.1. */
+    static <T extends Resource> long busExtract(LegacyDirectJournal journal, ResourceHandler<T> handler, T resource,
+            int amount, TransactionContext transaction) {
+        LegacyDirect<T> direct = LegacyDirect.of(handler);
+        return direct != null ? journal.extract(direct, resource, amount, transaction)
+                : handler.extract(resource, amount, transaction);
+    }
+
+    /** {@link PortTransfers#pull} on a direct handler. */
+    static <T extends Resource> long pull(LegacyDirect<T> source, T resource, int amount, StorageTransfer transfer) {
+        StackKey key = StackKeys.of(resource);
+        int moved = amount <= 0 ? 0 : from(source, resource, key, amount, transfer);
+        if (moved > 0) {
+            transfer.network().transferred(key, moved);
+        }
+        return moved;
+    }
+
+    /** {@link PortTransfers#push} on a direct handler. */
+    static <T extends Resource> long push(LegacyDirect<T> target, StackKey key, T resource, int amount,
+            StorageTransfer transfer) {
+        int moved = amount <= 0 ? 0 : into(target, resource, key, amount, transfer);
+        if (moved > 0) {
+            transfer.network().transferred(key, moved);
+        }
+        return moved;
+    }
+
+    /**
+     * {@link PortTransfers#pullMany} on a direct handler: the first resource, from {@code start} on, that the filter
+     * accepts and the network takes, up to one batch.
+     */
+    static <T extends Resource> long pullMany(LegacyDirect<T> direct, ResourceHandler<T> source, int start,
+            PortFilter filter, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
+        moves.clear();
+        int size = source.size();
+        if (amount <= 0 || size == 0 || !transfer.canOperate()) {
+            return 0;
+        }
+        int first = start < size ? start : 0;
+        int limit = (int) Math.min(amount, transfer.batchLimit(kind));
+        for (int n = 0; n < size; n++) {
+            int index = first + n < size ? first + n : first + n - size;
+            T resource = source.getResource(index);
+            if (resource.isEmpty() || source.getAmountAsLong(index) <= 0 || !filter.accepts(resource)) {
+                continue;
+            }
+            StackKey key = StackKeys.of(resource);
+            int moved = from(direct, resource, key, limit, transfer);
+            if (moved > 0) {
+                moves.add(key, moved, index);
+                moves.reportTo(transfer.network());
+                return moved;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * {@link PortTransfers#pushMany} on a direct handler: the first key of {@code list}, from {@code start} on, that the
+     * network holds and the target takes, up to one batch and its entry's room; at most {@code maxTries} keys that may
+     * fit are tried.
+     */
+    @SuppressWarnings("unchecked") // the list of a kind holds resources of the target's kind only
+    static <T extends Resource> long pushMany(LegacyDirect<T> direct, ResourceHandler<T> target, PortExports list,
+            int start, long[] room, int maxTries, int amount, StackKey.Kind kind, StorageTransfer transfer,
+            OperationMoves moves) {
+        moves.clear();
+        int size = list.size();
+        if (amount <= 0 || size == 0 || !transfer.canOperate()) {
+            return 0;
+        }
+        long budget = Math.min(amount, transfer.batchLimit(kind));
+        int first = start >= 0 && start < size ? start : 0;
+        int tries = 0;
+        int looks = 0;
+        int maxLooks = PortTransfers.looksFor(maxTries);
+        for (int n = 0; n < size && tries < maxTries && looks < maxLooks; n++) {
+            int i = first + n < size ? first + n : first + n - size;
+            int entry = list.entry(i);
+            long allowed = Math.min(budget, room[entry]);
+            if (allowed <= 0) {
+                continue;
+            }
+            StackKey key = list.key(i);
+            if (transfer.network().contents().amount(key) <= 0) {
+                continue;
+            }
+            looks++;
+            T resource = (T) list.resource(i);
+            if (!PortTransfers.mayFit(target, resource)) {
+                continue;
+            }
+            tries++;
+            int moved = into(direct, resource, key, (int) Math.min(allowed, Integer.MAX_VALUE), transfer);
+            if (moved > 0) {
+                room[entry] -= moved;
+                moves.add(key, moved, i);
+                moves.reportTo(transfer.network());
+                return moved;
+            }
+        }
+        return 0;
+    }
+}

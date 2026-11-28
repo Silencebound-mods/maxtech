@@ -6,7 +6,7 @@ not here; a rename every package needs goes here through one small, separate com
 
 import re
 
-from framework import ImportMove, Regex, Rename, Transform, map_parts
+from framework import ImportMove, Regex, Rename, Transform, map_parts, split_java
 
 # The vendored transfer api lives in Lib's shim layer (port/shim, NOTICE-transfer.md), relocated so it can never clash
 # with another mod's copy or a later NeoForge.
@@ -78,4 +78,71 @@ def unnamed_variables(text: str, rel: str) -> str:
 
 JAVA21 = [Transform(unnamed_variables, name="unnamed variables -> unused<N>")]
 
-RULES = [TRANSFER, *NAMING, *MOVES, *CONTRACTS, *JAVA21]
+
+def _code_calls(text: str, rx: re.Pattern[str]):
+    """(match, index of the closing parenthesis) of each match of `rx` (ending at a call's `(`) in code."""
+    mask: list[bool] = []
+    for kind, part in split_java(text):
+        mask.extend([kind == "code"] * len(part))
+    for m in rx.finditer(text):
+        if not mask[m.start()]:
+            continue
+        depth, i = 1, m.end()
+        while i < len(text) and depth:
+            if mask[i]:
+                depth += {"(": 1, ")": -1}.get(text[i], 0)
+            i += 1
+        yield m, i - 1
+
+
+def append_argument(pattern: str, arg: str):
+    """`<pattern>(args)` -> `<pattern>(args, arg)`, for a call 1.21.1 gives one more trailing parameter."""
+    rx = re.compile(pattern + r"\s*\(")
+
+    def fn(text: str, rel: str) -> str:
+        for m, close in reversed(list(_code_calls(text, rx))):
+            text = f"{text[:close]}, {arg}{text[close:]}"
+        return text
+
+    return fn
+
+
+def overlay_messages(text: str, rel: str) -> str:
+    """26.1's Player.sendOverlayMessage(c) is 1.21.1's displayClientMessage(c, true) (the action bar)."""
+    rx = re.compile(r"\.sendOverlayMessage\s*\(")
+    for m, close in reversed(list(_code_calls(text, rx))):
+        text = f"{text[:m.start()]}.displayClientMessage({text[m.end():close]}, true){text[close + 1:]}"
+    return text
+
+
+def orientation_parameters(text: str, rel: str) -> str:
+    """Block.neighborChanged's 26.1 `@Nullable Orientation` is 1.21.1's `BlockPos fromPos`; the import goes when
+    nothing else names Orientation."""
+    text = map_parts(text, ("code",), lambda t: re.sub(r"@Nullable\s+Orientation\s+(\w+)", r"BlockPos \1", t))
+    imp = "import net.minecraft.world.level.redstone.Orientation;\n"
+    if imp in text and not re.search(r"\bOrientation\b", text.replace(imp, "")):
+        text = text.replace(imp, "")
+    return text
+
+
+# Small api renames between 26.1.2 and 1.21.1 that hold in every file (port/storage-errors.md, "Candidates for
+# core.py"); each checked against NeoForge 21.1.268's sources or authlib 6.0.54.
+API = [
+    # authlib 6 (1.21.1): GameProfile.getName()/getId(); authlib 7 (26.1) made it a record
+    Regex(r"\.getGameProfile\(\)\.name\(\)", ".getGameProfile().getName()"),
+    Regex(r"\.getGameProfile\(\)\.id\(\)", ".getGameProfile().getId()"),
+    Transform(overlay_messages, name="sendOverlayMessage -> displayClientMessage(c, true)"),
+    # Player.canInteractWithBlock(BlockPos, double)
+    Regex(r"\.isWithinBlockInteractionRange\(", ".canInteractWithBlock("),
+    # record RecipeHolder(ResourceLocation id, T value): 26.1's id is a ResourceKey
+    Regex(r"\.id\(\)\.location\(\)", ".id()"),
+    # Registry.get(ResourceLocation) / get(ResourceKey) are 26.1's getValue
+    Regex(r"\b(BuiltInRegistries\.[A-Z_]+)(\s*)\.getValue\(", r"\1\2.get("),
+    # ChunkPos.asLong(int, int) / asLong(BlockPos) are 26.1's pack
+    Regex(r"\bChunkPos\.pack\(", "ChunkPos.asLong("),
+    # BlockEntityType(supplier, Set<Block>, @Nullable Type<?> dataFixerType)
+    Transform(append_argument(r"new BlockEntityType<>", "null"), name="BlockEntityType data fixer type"),
+    Transform(orientation_parameters, name="neighborChanged Orientation -> BlockPos"),
+]
+
+RULES = [TRANSFER, *NAMING, *MOVES, *CONTRACTS, *JAVA21, *API]

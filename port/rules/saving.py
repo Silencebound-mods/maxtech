@@ -210,24 +210,6 @@ def drop_call(method: str):
     return fn
 
 
-def append_arg(call: str, arg: str):
-    """`call(args)` -> `call(args, arg)` (a constructor 1.21.1 gives one more parameter)."""
-    rx = re.compile(re.escape(call) + r"\s*\(")
-
-    def fn(text: str, rel: str) -> str:
-        pos = 0
-        while True:
-            mask = _code_mask(text)
-            m = next((m for m in rx.finditer(text, pos) if mask[m.start()]), None)
-            if m is None:
-                return text
-            close = _close_paren(text, mask, m.end() - 1)
-            text = f"{text[:close]}, {arg}{text[close:]}"
-            pos = close
-
-    return fn
-
-
 _SKIP_SIDE_EFFECTS = r"(\w+)\.setBlock\(([^;]*?),\s*Block\.UPDATE_CLIENTS \| Block\.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS\);"
 _MACHINE_RECIPE_TESTS = tuple(p for p in GAMETEST_FILES if p.endswith("/MachineRecipeGameTests.java"))
 _MACHINE_PROCESS_TESTS = tuple(p for p in GAMETEST_FILES if p.endswith("/MachineProcessGameTests.java"))
@@ -242,19 +224,12 @@ _GAMETEST_API = [
     # 1.21.1's mock server player fails on login when Jade pings it (GameTestHelpers.makeMockServerPlayerInLevel)
     Regex(r"\bhelper\.makeMockServerPlayerInLevel\(\)", f"{_GAMETEST}.GameTestHelpers.makeMockServerPlayerInLevel(helper)",
           files=GAMETEST_FILES),
-    # BlockEntityType(factory, blocks) -> 1.21.1's (factory, blocks, dataFixerType)
-    Transform(append_arg("new BlockEntityType<>", "null"), name="BlockEntityType data fixer type",
-              files=GAMETEST_FILES),
-    # neighborChanged(..., @Nullable Orientation, boolean) -> 1.21.1's (..., BlockPos fromPos, boolean)
-    Regex(r"@Nullable Orientation (\w+)", r"BlockPos \1", files=GAMETEST_FILES),
-    Regex(r"import net\.minecraft\.world\.level\.redstone\.Orientation;\n", "", scope="all", files=GAMETEST_FILES),
     # Commands.hasPermission(level) predicate
     Regex(r"Commands\.hasPermission\(([^()]*)\)", r"source -> source.hasPermission(\1)", files=GAMETEST_FILES),
     # Registry.getValueOrThrow(key) is getOrThrow(key) on 1.21.1
     Rename("getValueOrThrow", "getOrThrow", files=GAMETEST_FILES),
     Regex(r"\.byKey\(\s*ResourceKey\.(?:<Recipe<\?>>)?create\(\s*Registries\.RECIPE,\s*([^;]*?)\)\)", r".byKey(\1)",
           files=GAMETEST_FILES),
-    Regex(r"\.id\(\)\.location\(\)", ".id()", files=_MACHINE_RECIPE_TESTS + _MACHINE_PROCESS_TESTS),
     # MachineProcessGameTests' reload pack: 1.21.1's pack.mcmeta has one pack_format, and a recipe's item ingredient
     # is an {"item": ...} object
     Regex(r'\\"min_format\\": "\s*\+ SharedConstants\.DATA_PACK_FORMAT_MAJOR \+ ", \\"max_format\\": "\s*'
