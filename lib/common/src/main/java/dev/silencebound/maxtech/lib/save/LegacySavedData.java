@@ -1,11 +1,15 @@
 package dev.silencebound.maxtech.lib.save;
 
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.DataResult;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Objects;
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
@@ -41,8 +45,10 @@ import org.slf4j.Logger;
  * {@link SaveFormat}'s steps run as usual), written to the new place, and then renamed to {@code <name>.dat.migrated}.
  * The rename keeps a stale copy from being loaded again later (a lost new file or a world taken back to 1.21.1 would
  * otherwise bring back old cell contents) while the old data stays on disk. Nothing is renamed before the new file is
- * written; a file that does not parse is left as it is and the data starts fresh, as vanilla does with a broken file.
- * When the new file exists it always wins and the old one is not touched.
+ * written; a file that does not parse (strictly, a partial result is not used) is left as it is, with an error in the
+ * log, and the data starts fresh, so the owner can recover it by hand. A {@code .migrated} file that exists already is
+ * never overwritten; the new one gets {@code .migrated.1}, {@code .2} and so on. When the new file exists it always
+ * wins, the old one is not touched and a warning says so.
  *
  * <p>
  * Server thread only, like the storage. After the first lookup the data is cached by the storage, so a lookup costs the
@@ -117,7 +123,11 @@ public final class LegacySavedData {
         }
         Path file = type.id().withSuffix(".dat").resolveAgainst(dataFolder);
         Path legacy = legacyFolder.resolve(legacyName(type.id()) + ".dat");
-        if (!Files.exists(file) && Files.isRegularFile(legacy)) {
+        if (Files.exists(file) && Files.isRegularFile(legacy)) {
+            LOGGER.warn(
+                    "Saved data {} has a new file {} and a 1.21.1 file {}; the new one wins, the old one is ignored",
+                    type.id(), file, legacy);
+        } else if (Files.isRegularFile(legacy)) {
             T loaded = load(storage, level, type, legacy);
             if (loaded != null) {
                 storage.set(type, loaded);
@@ -146,16 +156,21 @@ public final class LegacySavedData {
                 body = compound.get(PORT_VALUE);
             }
             if (body == null) {
-                LOGGER.error("The 1.21.1 file {} of saved data {} has no data; leaving it as it is", legacy, type.id());
+                LOGGER.error("The 1.21.1 file {} of saved data {} has no data; leaving it as it is, starting fresh",
+                        legacy, type.id());
                 return null;
             }
             RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
-            return type
-                    .codecFactory().create(level).parse(ops, body).resultOrPartial(error -> LOGGER
-                            .error("Failed to parse the 1.21.1 saved data {} in {}: {}", type.id(), legacy, error))
-                    .orElse(null);
+            DataResult<T> parsed = type.codecFactory().create(level).parse(ops, body);
+            if (parsed.result().isEmpty()) {
+                LOGGER.error("Failed to parse the 1.21.1 saved data {} in {}; leaving it as it is, starting fresh: {}",
+                        type.id(), legacy, parsed.error().map(DataResult.Error::message).orElse("unknown error"));
+                return null;
+            }
+            return parsed.result().get();
         } catch (IOException | RuntimeException e) {
-            LOGGER.error("Could not read the 1.21.1 file {} of saved data {}", legacy, type.id(), e);
+            LOGGER.error("Could not read the 1.21.1 file {} of saved data {}; leaving it as it is, starting fresh",
+                    legacy, type.id(), e);
             return null;
         }
     }
@@ -167,7 +182,7 @@ public final class LegacySavedData {
             CompoundTag out = new CompoundTag();
             out.put("data", type.codecFactory().create(level).encodeStart(ops, data).getOrThrow());
             NbtUtils.addCurrentDataVersion(out);
-            Path folder = file.getParent();
+            Path folder = Objects.requireNonNull(file.getParent());
             Files.createDirectories(folder);
             Path temp = Files.createTempFile(folder, file.getFileName().toString(), ".tmp");
             try {
@@ -180,6 +195,7 @@ public final class LegacySavedData {
             } finally {
                 Files.deleteIfExists(temp);
             }
+            removeStrayTemps(folder, file.getFileName().toString());
             return Files.isRegularFile(file);
         } catch (IOException | RuntimeException e) {
             LOGGER.error("Could not write saved data {} to {}; keeping the 1.21.1 file", type.id(), file, e);
@@ -187,8 +203,27 @@ public final class LegacySavedData {
         }
     }
 
+    /** Deletes temporary files an earlier crash left next to {@code name}; a failure is only logged. */
+    private static void removeStrayTemps(Path folder, String name) {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(folder,
+                path -> path.getFileName().toString().startsWith(name) && path.toString().endsWith(".tmp"))) {
+            for (Path stray : stream) {
+                Files.deleteIfExists(stray);
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Could not remove stray temporary files next to {}", name, e);
+        }
+    }
+
+    /**
+     * Renames {@code legacy} to {@code <name>.migrated}; when that exists already (a file of an earlier take-over is
+     * never overwritten) to {@code <name>.migrated.1}, {@code .2} and so on.
+     */
     private static void retire(Path legacy) {
         Path migrated = legacy.resolveSibling(legacy.getFileName() + MIGRATED_SUFFIX);
+        for (int n = 1; Files.exists(migrated, LinkOption.NOFOLLOW_LINKS) && n < 1000; n++) {
+            migrated = legacy.resolveSibling(legacy.getFileName() + MIGRATED_SUFFIX + "." + n);
+        }
         try {
             Files.move(legacy, migrated);
         } catch (IOException e) {

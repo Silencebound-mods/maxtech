@@ -25,6 +25,7 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -41,15 +42,17 @@ import org.slf4j.Logger;
 /**
  * Saved data a 1.21.1 world wrote ({@code <namespace>_<path>.dat} in the old data folder) loads on 26.1 through
  * {@link LegacySavedData}: with its contents and through the format's migration steps, moved to the new file with the
- * old one renamed; a new file wins over an old one, which stays untouched; without either the data starts fresh. Each
- * test uses a storage of its own in a temporary folder, so the test world's data is not touched.
+ * old one renamed; a new file wins over an old one, which stays untouched; a damaged old file stays untouched and the
+ * data starts fresh; a failed write or an existing {@code .migrated} file loses nothing. Each test uses a storage of
+ * its own in a temporary folder, so the test world's data is not touched.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class SavedDataGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Identifier STRUCTURE = MaxtechLib.id("empty_1x1x1");
-    private static final String[] NAMES = {"saved_data_legacy_loads", "saved_data_new_wins", "saved_data_fresh",
-            "saved_data_legacy_folders"};
+    private static final String[] NAMES = {"saved_data_legacy_loads", "saved_data_new_wins", "saved_data_corrupt",
+            "saved_data_legacy_folders", "saved_data_write_fails", "saved_data_migrated_exists",
+            "saved_data_stray_temp"};
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
     /** 1.21.1's data version, as a 1.21.1 file carries it. */
@@ -67,8 +70,11 @@ public final class SavedDataGameTests {
     static {
         FUNCTIONS.register(NAMES[0], () -> SavedDataGameTests::legacyLoads);
         FUNCTIONS.register(NAMES[1], () -> SavedDataGameTests::newWins);
-        FUNCTIONS.register(NAMES[2], () -> SavedDataGameTests::fresh);
+        FUNCTIONS.register(NAMES[2], () -> SavedDataGameTests::corrupt);
         FUNCTIONS.register(NAMES[3], () -> SavedDataGameTests::legacyFolders);
+        FUNCTIONS.register(NAMES[4], () -> SavedDataGameTests::writeFails);
+        FUNCTIONS.register(NAMES[5], () -> SavedDataGameTests::migratedExists);
+        FUNCTIONS.register(NAMES[6], () -> SavedDataGameTests::strayTemp);
     }
 
     private SavedDataGameTests() {
@@ -143,13 +149,89 @@ public final class SavedDataGameTests {
         });
     }
 
-    /** Neither file: fresh data, and no file is written until the storage saves. */
-    private static void fresh(GameTestHelper helper) {
+    /**
+     * Damaged old files (garbage, data of the wrong type, no data): fresh data, old file byte-identical, nothing
+     * written.
+     */
+    private static void corrupt(GameTestHelper helper) {
         withFolders(helper, (data, legacy) -> {
+            Path garbage = legacy.resolve("maxtech_lib_saved_data_test.dat");
+            Files.write(garbage, new byte[]{1, 2, 3, 4, 5});
+            expectUntouched(helper, data, legacy, garbage);
+            Files.delete(garbage);
+            writeFile(garbage, StringTag.valueOf("not a compound"), DATA_VERSION_1_21_1);
+            expectUntouched(helper, data, legacy, garbage);
+            CompoundTag noData = new CompoundTag();
+            noData.putInt("DataVersion", DATA_VERSION_1_21_1);
+            NbtIo.writeCompressed(noData, garbage);
+            expectUntouched(helper, data, legacy, garbage);
+        });
+    }
+
+    private static void expectUntouched(GameTestHelper helper, Path data, Path legacy, Path oldFile)
+            throws IOException {
+        byte[] before = Files.readAllBytes(oldFile);
+        Counter loaded = LegacySavedData.computeIfAbsent(storage(helper, data), helper.getLevel(), data, legacy, TYPE);
+        helper.assertValueEqual(0, loaded.value, "fresh count for a damaged file");
+        helper.assertTrue(Arrays.equals(before, Files.readAllBytes(oldFile)), "the damaged file is untouched");
+        helper.assertTrue(Files.notExists(legacy.resolve("maxtech_lib_saved_data_test.dat.migrated")),
+                "nothing is renamed");
+        helper.assertTrue(Files.notExists(data.resolve("maxtech_lib/saved_data_test.dat")), "no new file");
+    }
+
+    /** The new file cannot be written (its folder's place is taken by a file): data is returned, old file stays. */
+    private static void writeFails(GameTestHelper helper) {
+        withFolders(helper, (data, legacy) -> {
+            CompoundTag old = new CompoundTag();
+            old.putInt("count", 5);
+            Path oldFile = legacy.resolve("maxtech_lib_saved_data_test.dat");
+            writeFile(oldFile, old, DATA_VERSION_1_21_1);
+            byte[] before = Files.readAllBytes(oldFile);
+            Files.writeString(data.resolve("maxtech_lib"), "in the way");
             Counter loaded = LegacySavedData.computeIfAbsent(storage(helper, data), helper.getLevel(), data, legacy,
                     TYPE);
-            helper.assertValueEqual(0, loaded.value, "fresh count");
-            helper.assertTrue(Files.notExists(data.resolve("maxtech_lib/saved_data_test.dat")), "no file yet");
+            helper.assertValueEqual(5, loaded.value, "count is still returned");
+            helper.assertTrue(Arrays.equals(before, Files.readAllBytes(oldFile)), "the old file is untouched");
+            helper.assertTrue(Files.notExists(legacy.resolve("maxtech_lib_saved_data_test.dat.migrated")),
+                    "nothing is renamed");
+        });
+    }
+
+    /** A {@code .migrated} file from before is kept as it is; the new one is named {@code .migrated.1}. */
+    private static void migratedExists(GameTestHelper helper) {
+        withFolders(helper, (data, legacy) -> {
+            CompoundTag old = new CompoundTag();
+            old.putInt("count", 5);
+            Path oldFile = legacy.resolve("maxtech_lib_saved_data_test.dat");
+            writeFile(oldFile, old, DATA_VERSION_1_21_1);
+            byte[] taken = Files.readAllBytes(oldFile);
+            Path earlier = legacy.resolve("maxtech_lib_saved_data_test.dat.migrated");
+            Files.writeString(earlier, "earlier copy");
+            Counter loaded = LegacySavedData.computeIfAbsent(storage(helper, data), helper.getLevel(), data, legacy,
+                    TYPE);
+            helper.assertValueEqual(5, loaded.value, "count from the 1.21.1 file");
+            helper.assertValueEqual("earlier copy", Files.readString(earlier), "the earlier .migrated is kept");
+            Path second = legacy.resolve("maxtech_lib_saved_data_test.dat.migrated.1");
+            helper.assertTrue(Files.isRegularFile(second) && Arrays.equals(taken, Files.readAllBytes(second)),
+                    "the taken-over file is .migrated.1");
+            helper.assertTrue(Files.notExists(oldFile), "the old file is renamed");
+            helper.assertTrue(Files.isRegularFile(data.resolve("maxtech_lib/saved_data_test.dat")),
+                    "the new file is written");
+        });
+    }
+
+    /** A temporary file an earlier crash left is removed by the next successful write. */
+    private static void strayTemp(GameTestHelper helper) {
+        withFolders(helper, (data, legacy) -> {
+            CompoundTag old = new CompoundTag();
+            old.putInt("count", 5);
+            writeFile(legacy.resolve("maxtech_lib_saved_data_test.dat"), old, DATA_VERSION_1_21_1);
+            Path stray = Files.createDirectories(data.resolve("maxtech_lib")).resolve("saved_data_test.dat123.tmp");
+            Files.writeString(stray, "left by a crash");
+            LegacySavedData.computeIfAbsent(storage(helper, data), helper.getLevel(), data, legacy, TYPE);
+            helper.assertTrue(Files.notExists(stray), "the stray temporary file is removed");
+            helper.assertTrue(Files.isRegularFile(data.resolve("maxtech_lib/saved_data_test.dat")),
+                    "the new file is written");
         });
     }
 

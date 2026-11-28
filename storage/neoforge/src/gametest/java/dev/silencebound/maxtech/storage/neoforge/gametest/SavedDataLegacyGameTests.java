@@ -14,10 +14,13 @@ import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -26,15 +29,17 @@ import org.slf4j.Logger;
 
 /**
  * Storage's saved data from a 1.21.1 world ({@code data/maxtech_storage_mail.dat}, written by the port with a list
- * codec's result under {@code port_value}) loads on 26.1 with its contents; a 26.1 file wins over it; without either
- * the mail starts empty. Each test uses a storage of its own in a temporary folder.
+ * codec's result under {@code port_value}) loads on 26.1 with its contents; a 26.1 file wins over it; a damaged file is
+ * left alone and the mail starts empty; the nether's {@code DIM-1/data} loads too. Each test uses a storage of its own
+ * in a temporary folder.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class SavedDataLegacyGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String LEGACY = "saved_data_legacy_mail";
     private static final String NEW_WINS = "saved_data_new_mail_wins";
-    private static final String FRESH = "saved_data_fresh_mail";
+    private static final String CORRUPT = "saved_data_corrupt_mail";
+    private static final String NETHER = "saved_data_nether_mail";
     /** 1.21.1's data version, as a 1.21.1 file carries it. */
     private static final int DATA_VERSION_1_21_1 = 3955;
     private static final UUID PLAYER = UUID.fromString("7a1e0000-0000-4000-8000-000000000001");
@@ -42,7 +47,8 @@ public final class SavedDataLegacyGameTests {
     static {
         StorageTests.function(LEGACY, SavedDataLegacyGameTests::legacyLoads);
         StorageTests.function(NEW_WINS, SavedDataLegacyGameTests::newWins);
-        StorageTests.function(FRESH, SavedDataLegacyGameTests::fresh);
+        StorageTests.function(CORRUPT, SavedDataLegacyGameTests::corrupt);
+        StorageTests.function(NETHER, SavedDataLegacyGameTests::nether);
     }
 
     private SavedDataLegacyGameTests() {
@@ -52,7 +58,7 @@ public final class SavedDataLegacyGameTests {
     static void register(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(MaxtechStorage.id("saved_data_legacy"),
                 StorageTestEnvironment.plain());
-        for (String name : new String[]{LEGACY, NEW_WINS, FRESH}) {
+        for (String name : new String[]{LEGACY, NEW_WINS, CORRUPT, NETHER}) {
             StorageTests.test(event, environment, name, StorageTests.SMALL, 20);
         }
     }
@@ -91,12 +97,65 @@ public final class SavedDataLegacyGameTests {
         });
     }
 
-    private static void fresh(GameTestHelper helper) {
+    /** A damaged old file: fresh mail, old file byte-identical, not renamed, no new file. */
+    private static void corrupt(GameTestHelper helper) {
         withFolders(helper, (data, legacy) -> {
+            Path oldFile = legacy.resolve("maxtech_storage_mail.dat");
+            Files.write(oldFile, new byte[]{9, 8, 7, 6});
+            byte[] before = Files.readAllBytes(oldFile);
             MailData loaded = LegacySavedData.computeIfAbsent(storage(helper, data), helper.getLevel(), data, legacy,
                     MailData.TYPE);
             helper.assertTrue(loaded.name(PLAYER) == null, "no name in fresh mail");
+            helper.assertTrue(Arrays.equals(before, Files.readAllBytes(oldFile)), "the damaged file is untouched");
+            helper.assertTrue(Files.notExists(legacy.resolve("maxtech_storage_mail.dat.migrated")),
+                    "nothing is renamed");
+            helper.assertTrue(Files.notExists(data.resolve("maxtech_storage/mail.dat")), "no new file");
+            // one good inbox and one broken one: a partial parse would keep the good one and lose the other
+            ListTag inboxes = (ListTag) encode(helper, mail(helper, "Alex"));
+            inboxes.add(new CompoundTag());
+            CompoundTag wrapped = new CompoundTag();
+            wrapped.put("port_value", inboxes);
+            writeFile(oldFile, wrapped, DATA_VERSION_1_21_1);
+            before = Files.readAllBytes(oldFile);
+            loaded = LegacySavedData.computeIfAbsent(storage(helper, data), helper.getLevel(), data, legacy,
+                    MailData.TYPE);
+            helper.assertTrue(loaded.name(PLAYER) == null, "no partial mail");
+            helper.assertTrue(Arrays.equals(before, Files.readAllBytes(oldFile)), "the partial file is untouched");
+            helper.assertTrue(Files.notExists(legacy.resolve("maxtech_storage_mail.dat.migrated")),
+                    "nothing is renamed after a partial parse");
+            helper.assertTrue(Files.notExists(data.resolve("maxtech_storage/mail.dat")),
+                    "no new file after a partial parse");
         });
+    }
+
+    /** The nether's 1.21.1 layout ({@code DIM-1/data}) maps to its 26.1 folder and loads. */
+    private static void nether(GameTestHelper helper) {
+        Path root;
+        try {
+            root = Files.createTempDirectory("maxtech_saved_data");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        try {
+            Path legacy = LegacySavedData.legacyFolder(Level.NETHER, root);
+            Path data = DimensionType.getStorageFolder(Level.NETHER, root).resolve("data");
+            helper.assertValueEqual(root.resolve("DIM-1/data"), legacy, "nether legacy folder");
+            CompoundTag wrapped = new CompoundTag();
+            wrapped.put("port_value", encode(helper, mail(helper, "Alex")));
+            writeFile(legacy.resolve("maxtech_storage_mail.dat"), wrapped, DATA_VERSION_1_21_1);
+            MailData loaded = LegacySavedData.computeIfAbsent(storage(helper, data), helper.getLevel(), data, legacy,
+                    MailData.TYPE);
+            helper.assertValueEqual("Alex", String.valueOf(loaded.name(PLAYER)), "name from DIM-1");
+            helper.assertTrue(Files.isRegularFile(data.resolve("maxtech_storage/mail.dat")),
+                    "the new file is in the nether's folder");
+            helper.assertTrue(Files.isRegularFile(legacy.resolve("maxtech_storage_mail.dat.migrated")),
+                    "the old file is kept as .migrated");
+            helper.succeed();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        } finally {
+            delete(root);
+        }
     }
 
     /** Mail that knows {@link #PLAYER} as {@code name}. */
