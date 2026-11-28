@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -39,7 +40,7 @@ public final class ZoneBorders extends SavedData {
 
     /** The level's borders, created on first use. */
     public static ZoneBorders of(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(level, TYPE);
     }
 
     /** Whether the cable at {@code pos} is painted as a zone border. */

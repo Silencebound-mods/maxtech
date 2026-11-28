@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display.task;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -118,7 +119,7 @@ public final class TaskBoardData extends SavedData {
 
     /** The server's task boards. */
     public static TaskBoardData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /** A board name as kept: one line, trimmed, at most {@link #MAX_BOARD_NAME} characters. */

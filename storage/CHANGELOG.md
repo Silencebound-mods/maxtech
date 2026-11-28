@@ -85,6 +85,8 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- Storage's saved data (cells, crafting jobs, networks, mail, research and the rest) from a world played on 1.21.1
+  loads after the upgrade to 26.1 instead of starting empty.
 - Guide scenes no longer crash when no server config is loaded (the guide's web export, a client outside a world):
   server config values read as their defaults until the file loads.
 - An item or fluid of a removed mod no longer makes a whole storage cell unreadable. The unknown entry is kept as

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.research.source;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -52,7 +53,7 @@ public final class SourceData extends SavedData {
 
     /** The server's source data. */
     public static SourceData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /** Records that {@code team} scanned block {@code block}; true the first time. */

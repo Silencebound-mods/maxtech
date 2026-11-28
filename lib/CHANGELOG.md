@@ -61,6 +61,9 @@ Api changes are marked **Api**.
   replaced by Lib's own packing and `packedLookIndex`.
 
 ### Fixed
+- Saved data written by a 1.21.1 world loads after the upgrade to 26.1: `LegacySavedData.computeIfAbsent` (`lib.save`,
+  internal) reads `<namespace>_<path>.dat` from 1.21.1's data folder when the 26.1 file is missing, writes the new file
+  and renames the old one to `.dat.migrated`.
 - A client with Lib but no mod that adds conduit blocks (Lib alone, or Lib with Farms) crashed at startup: the
   facade tint extension was registered with no blocks, which NeoForge refuses.
 

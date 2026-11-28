@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.mail;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
@@ -76,7 +77,7 @@ public final class MailData extends SavedData {
 
     /** The server's mail. */
     public static MailData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /** Remembers {@code name} for {@code player}, so mail addressed to that name reaches them; keeps their home. */

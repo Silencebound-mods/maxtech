@@ -111,6 +111,8 @@ Worlds must survive updates within a major version (PRD §8.2), and beta worlds 
   GameTest that loads old data. Block entities, cable parts, saved data and the cell item save `data_version`; data
   without one is version 1. Storage block entities extend `VersionedBlockEntity` and override `loadSaved`, never
   `loadAdditional`.
+- **Saved data lookups** go through `LegacySavedData.computeIfAbsent(server or level, TYPE)` (`lib.save`), never the
+  storage's own `computeIfAbsent`, so a world from the 1.21.1 port keeps its data (owner decision 2026-11-28).
 - Never drop data on load: a newer or unmigratable save loads unchanged, and steps are never removed or reordered.
 - A stamp never goes down: data loaded from a newer version is saved again with that version, so a step never runs
   twice. Such data may lack the newer format's fields after an older build saved it; a step may only assume the data is
