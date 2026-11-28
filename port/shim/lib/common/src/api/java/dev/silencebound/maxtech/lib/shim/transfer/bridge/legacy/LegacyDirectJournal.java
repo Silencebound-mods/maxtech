@@ -24,6 +24,8 @@ public final class LegacyDirectJournal extends SnapshotJournal<Integer> {
     private final ObjectArrayList<LegacyDirect<?>> handlers = new ObjectArrayList<>();
     private final ObjectArrayList<Object> resources = new ObjectArrayList<>();
     private final IntArrayList amounts = new IntArrayList();
+    /** Undone moves the handler did not take or give back in full, each logged. */
+    private int shortUndos;
 
     /** Inserts up to {@code amount} into {@code handler} at once, undone if {@code transaction} rolls back. */
     public <R> int insert(LegacyDirect<R> handler, R resource, int amount, TransactionContext transaction) {
@@ -50,6 +52,11 @@ public final class LegacyDirectJournal extends SnapshotJournal<Integer> {
         amounts.add(signed);
     }
 
+    /** {@return how many undone moves came up short (each logged); tests read it} */
+    public int shortUndos() {
+        return shortUndos;
+    }
+
     /** {@return how many moves are kept for a rollback; tests read it} */
     public int pending() {
         return handlers.size();
@@ -71,17 +78,19 @@ public final class LegacyDirectJournal extends SnapshotJournal<Integer> {
     }
 
     @SuppressWarnings("unchecked") // each entry's resource is of its handler's resource type
-    private static <R> void undo(LegacyDirect<R> handler, Object resource, int signed) {
+    private <R> void undo(LegacyDirect<R> handler, Object resource, int signed) {
         R what = (R) resource;
         if (signed > 0) {
             int back = LegacyMath.clamp(handler.extractNow(what, signed), signed);
             if (back < signed) {
+                shortUndos++;
                 LOGGER.error("Rolled back a move of {} x {} into {}, which gave back only {}", signed, what, handler,
                         back);
             }
         } else {
             int back = LegacyMath.clamp(handler.insertNow(what, -signed), -signed);
             if (back < -signed) {
+                shortUndos++;
                 LOGGER.error("Rolled back a move of {} x {} out of {}, which took back only {}; {} lost", -signed,
                         what, handler, back, -signed - back);
             }

@@ -162,7 +162,9 @@ Where the 1.21.1 build intentionally differs from main:
 - The GameTest server has no `--tests` filter: `-Pgametest=<namespace>` (default `maxtech_lib`) sets `neoforge.enabledGameTestNamespaces`; a `:pattern` suffix is ignored, so a whole namespace runs.
 - Storage's saved data (`shim.saving.SavedDataType`, `CodecSavedData`) saves through the same codecs as on 26.1, but
   to `data/<namespace>_<path>.dat` instead of 26.1's `data/<namespace>/<path>.dat` (1.21.1 creates no subfolders), so
-  a 1.21.1 world opened on 26.1 would not find it.
+  a 1.21.1 world opened on 26.1 would not find it. Unlike 26.1, a file that cannot be loaded whole (codec error,
+  partial result, unreadable NBT) is copied to `<file>.unreadable` before the first save over it; if the copy fails
+  the data is not saved.
 - Block entity data on items (26.1's `TypedEntityData`) is 1.21.1's `CustomData` with the type's `id`
   (`shim.misc.TypedEntityData`).
 - `useItemOn` of Storage's blocks and parts returns an `ItemInteractionResult`: 26.1's `TRY_WITH_EMPTY_HAND` is
@@ -173,6 +175,7 @@ Where the 1.21.1 build intentionally differs from main:
 - The storage bus (`PortStorage`) moves inside its network's transactions, so on a 1.21.1 handler it cannot move the
   handler last as ports do: it moves at once, counts what really moved, and `LegacyDirectJournal` undoes exactly that
   on rollback. A handler that refuses the opposite move (an insert-only slot) keeps or loses the difference, logged.
+  So no dry run may reach a bus: the terminal's probe (`TerminalComfort.available`) reads the network's cached total.
 
 ## Versions
 

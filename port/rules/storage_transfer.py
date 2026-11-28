@@ -6,6 +6,10 @@ port's moves (PortTransfers) on them go foreign side last through PortDirectMove
 own ports do since #91/#92. The storage bus (PortStorage) moves inside its network's transactions, so its 1.21.1 side
 cannot go last: it moves at once and counts what really moved, and a LegacyDirectJournal undoes exactly that on
 rollback. Storage's other moves on 1.21.1 handlers still go through Lib's ledger (the compile gate's areas).
+
+A dry run that reached the bus would really move the handler and only undo it on rollback, losing what a handler
+refuses back (a furnace's output). The terminal's probe (TerminalComfort.available, on every recipe pull and deposit)
+therefore reads the network's cached total instead of extracting in a transaction it never commits.
 """
 
 import re
@@ -78,7 +82,37 @@ def bus_moves(text: str, rel: str) -> str:
     return text
 
 
+_TERMINAL_COMFORT = ("storage/common/src/main/java/dev/silencebound/maxtech/storage/terminal/TerminalComfort.java",)
+
+_PROBE = """    static long available(TerminalSource source, ItemKey key) {
+        try (Transaction probe = Transaction.openRoot()) {
+            return source.extract(key, Integer.MAX_VALUE, probe);
+        }
+    }
+"""
+_CACHED = """    static long available(TerminalSource source, ItemKey key) {
+        // 1.21.1 (port/rules/storage_transfer.py): a network's cached total, so the probe never reaches a storage bus,
+        // which moves a 1.21.1 handler at once and may not get all of it back on rollback
+        dev.silencebound.maxtech.storage.network.NetworkState network = source.network();
+        if (network != null) {
+            return source.amount(network.contents().keyId(key));
+        }
+        try (Transaction probe = Transaction.openRoot()) {
+            return source.extract(key, Integer.MAX_VALUE, probe);
+        }
+    }
+"""
+
+
+def cached_probe(text: str, rel: str) -> str:
+    """TerminalComfort.available reads a network source's cached total instead of a never-committed extract."""
+    if text.count(_PROBE) != 1:
+        raise SystemExit("storage_transfer.py: TerminalComfort.available changed on main; re-check its 1.21.1 edit")
+    return text.replace(_PROBE, _CACHED)
+
+
 RULES = [
+    Transform(cached_probe, name="TerminalComfort: probe a network's cached total", files=_TERMINAL_COMFORT),
     Transform(bus_moves, name="PortStorage: direct 1.21.1 handlers through a journal", files=_PORT_STORAGE),
     Transform(direct_moves, name="PortTransfers: direct 1.21.1 handlers foreign side last", files=_PORT_TRANSFERS),
 ]

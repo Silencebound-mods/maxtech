@@ -1542,6 +1542,12 @@ Parts, by topic. A new section goes at the end of the part it fits:
   (`id.withSuffix(".dat").resolveAgainst(dataFolder)`, parent folders created), with the codec's result under `data`.
   Loading logs a parse error and keeps a partial result if there is one, else the data is null and
   `computeIfAbsent` makes new data; saving uses `encodeStart(...).getOrThrow()`.
+- 1.21.1's `DimensionDataStorage` (verified 2026-11-29 in neoforge-21.1.268-sources): `readSavedData` catches every
+  exception (corrupt NBT, a throwing deserializer) and gives null, as does a deserializer returning null; `get` caches
+  that null and `computeIfAbsent` then `set`s new data, which `save()` writes over the file. `readTagFromDisk(name,
+  null, version)` is public and throws `FileNotFoundException` for a missing file. `SavedData.save(File, Provider)` is
+  public and overridable; it writes only when dirty, through `IOUtilities.withIOWorker` (tests wait with
+  `IOUtilities.waitUntilIOWorkerComplete()`). The port's `CodecSavedData` copies an unloadable file aside there.
 - `ContainerHelper.saveAllItems(ValueOutput, items)` writes `Items` as `ItemStackWithSlot` (`Slot` unsigned byte plus
   the stack's map codec), skipping empty stacks; `loadAllItems(ValueInput, items)` drops slots outside the list.
 - `Player.preventsBlockDrops()` returns `abilities.instabuild`. `AbstractContainerMenu.addStandardInventorySlots(c,

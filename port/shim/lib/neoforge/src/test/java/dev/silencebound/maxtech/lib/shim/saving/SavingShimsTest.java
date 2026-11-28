@@ -9,7 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.neoforged.neoforge.common.IOUtilities;
+import org.junit.jupiter.api.io.TempDir;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
@@ -74,6 +81,87 @@ class SavingShimsTest {
         broken.putString("count", "not a number");
         assertNull(COUNTER.factory().deserializer().apply(broken, REGISTRIES));
         assertThrows(IllegalStateException.class, () -> new Counter(1).save(new CompoundTag(), REGISTRIES));
+    }
+
+    /** A file as 1.21.1's storage writes it: the codec's result under {@code data}. */
+    private static Path writeFile(Path folder, CompoundTag data) throws IOException {
+        CompoundTag file = new CompoundTag();
+        file.put("data", data);
+        Path path = folder.resolve(COUNTER.fileName() + ".dat");
+        NbtIo.writeCompressed(file, path);
+        return path;
+    }
+
+    private static int savedCount(Path path) throws IOException {
+        return NbtIo.readCompressed(path, net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getCompound("data")
+                .getInt("count");
+    }
+
+    private static Counter startAndSave(Path folder) {
+        // no data fixer: the shim's factory has no fix type, so the storage never uses one
+        var storage = new DimensionDataStorage(folder.toFile(), null, REGISTRIES);
+        Counter loaded = SavedDataType.computeIfAbsent(storage, COUNTER);
+        loaded.setDirty();
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        return loaded;
+    }
+
+    @Test
+    void readableDataSavesOverItsFileWithoutACopy(@TempDir Path folder) throws IOException {
+        CompoundTag data = new CompoundTag();
+        data.putInt("count", 5);
+        Path file = writeFile(folder, data);
+        var storage = new DimensionDataStorage(folder.toFile(), null, REGISTRIES);
+        Counter loaded = SavedDataType.computeIfAbsent(storage, COUNTER);
+        assertEquals(5, loaded.count);
+        assertTrue(!loaded.keepsUnreadableFile());
+        loaded.setDirty();
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        assertTrue(!Files.exists(folder.resolve(file.getFileName() + CodecSavedData.UNREADABLE)));
+    }
+
+    @Test
+    void dataTheCodecCannotReadIsCopiedAsideBeforeTheFirstSave(@TempDir Path folder) throws IOException {
+        CompoundTag broken = new CompoundTag();
+        broken.putString("count", "not a number");
+        Path file = writeFile(folder, broken);
+        var storage = new DimensionDataStorage(folder.toFile(), null, REGISTRIES);
+        Counter fresh = SavedDataType.computeIfAbsent(storage, COUNTER);
+        assertEquals(0, fresh.count);
+        assertTrue(fresh.keepsUnreadableFile());
+        fresh.setDirty();
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        Path copy = folder.resolve(file.getFileName() + CodecSavedData.UNREADABLE);
+        CompoundTag kept = NbtIo.readCompressed(copy, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+        assertEquals("not a number", kept.getCompound("data").getString("count"));
+        assertEquals(0, savedCount(file), "the new data is saved");
+        assertTrue(!fresh.keepsUnreadableFile(), "one copy only");
+    }
+
+    @Test
+    void aFileTheStorageCannotReadIsCopiedAsideToo(@TempDir Path folder) throws IOException {
+        Path file = folder.resolve(COUNTER.fileName() + ".dat");
+        byte[] garbage = {0x1f, (byte) 0x8b, 1, 2, 3};
+        Files.write(file, garbage);
+        Files.write(folder.resolve(file.getFileName() + CodecSavedData.UNREADABLE), new byte[] {9});
+        startAndSave(folder);
+        // an older copy stays; this one gets the next free name
+        Path copy = folder.resolve(file.getFileName() + CodecSavedData.UNREADABLE + ".1");
+        assertArrayEquals(garbage, Files.readAllBytes(copy));
+        assertEquals(0, savedCount(file));
+    }
+
+    @Test
+    void aMissingFileStartsEmptyWithoutACopy(@TempDir Path folder) throws IOException {
+        Counter fresh = startAndSave(folder);
+        assertEquals(0, fresh.count);
+        assertTrue(!fresh.keepsUnreadableFile());
+        try (var files = Files.list(folder)) {
+            assertEquals(1, files.count());
+        }
     }
 
     @Test

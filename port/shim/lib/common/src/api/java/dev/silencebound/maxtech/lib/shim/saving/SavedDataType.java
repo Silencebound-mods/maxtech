@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.lib.shim.saving;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.util.function.Supplier;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -19,8 +22,11 @@ import org.slf4j.Logger;
  * {@link CodecSavedData}, which saves through this type's codec; port/rules/storage_saving.py points
  * {@code storage.computeIfAbsent(TYPE)}, {@code get(TYPE)} and {@code set(TYPE, data)} at the static methods here.
  *
- * <p>Loading matches 26.1's {@code SavedDataStorage}: the codec reads the file's {@code data}, a parse error is logged
- * and the partial result kept if there is one, else the data starts empty. The file is {@code data/<namespace>_<path>
+ * <p>Loading reads the file's {@code data} through the codec, as 26.1's {@code SavedDataStorage} does. Unlike 26.1, data
+ * that could not be read whole (a parse error, with or without a partial result, or a file the storage could not read)
+ * never replaces the file silently: the data starts from the partial result or empty, is marked unreadable, and before
+ * its first save {@link CodecSavedData} copies the file aside ({@code <name>.dat.unreadable}), or refuses to save if
+ * that fails (docs/workflow.md, "never drop data on load"). The file is {@code data/<namespace>_<path>
  * .dat} ({@link #fileName}), not 26.1's {@code data/<namespace>/<path>.dat}: 1.21.1 writes into the data folder
  * itself and creates no subfolders. Server thread only, like the storage.
  */
@@ -41,10 +47,36 @@ public record SavedDataType<T extends SavedData>(ResourceLocation id, Supplier<T
 
     private @Nullable T load(CompoundTag data, HolderLookup.Provider registries) {
         Tag saved = data.contains(VALUE) && data.size() == 1 ? data.get(VALUE) : data;
+        boolean[] failed = {false};
         T loaded = codec.parse(registries.createSerializationContext(NbtOps.INSTANCE), saved)
-                .resultOrPartial(error -> LOGGER.error("Failed to parse saved data for '{}': {}", id, error))
+                .resultOrPartial(error -> {
+                    failed[0] = true;
+                    LOGGER.error("Failed to parse saved data for '{}' ({}.dat): {}", id, fileName(), error);
+                })
                 .orElse(null);
-        return loaded == null ? null : bind(loaded);
+        if (loaded == null) {
+            return null;
+        }
+        bind(loaded);
+        if (failed[0]) {
+            ((CodecSavedData) loaded).markUnreadable();
+        }
+        return loaded;
+    }
+
+    /**
+     * Whether {@code storage} has a file for this type that it could not load (get gave null although the file is
+     * there): the storage logged why, or {@link #load} did.
+     */
+    private boolean fileUnreadable(DimensionDataStorage storage) {
+        try {
+            storage.readTagFromDisk(fileName(), null, 0);
+            return true;
+        } catch (FileNotFoundException | NoSuchFileException missing) {
+            return false;
+        } catch (IOException | RuntimeException corrupt) {
+            return true;
+        }
     }
 
     T bind(T data) {
@@ -58,7 +90,18 @@ public record SavedDataType<T extends SavedData>(ResourceLocation id, Supplier<T
 
     /** 26.1's {@code storage.computeIfAbsent(type)}: the loaded data, or new data the storage keeps and saves. */
     public static <T extends SavedData> T computeIfAbsent(DimensionDataStorage storage, SavedDataType<T> type) {
-        return storage.computeIfAbsent(type.factory(), type.fileName());
+        T loaded = storage.get(type.factory(), type.fileName());
+        if (loaded != null) {
+            return loaded;
+        }
+        T fresh = type.bind(type.constructor.get());
+        if (type.fileUnreadable(storage)) {
+            LOGGER.error("Saved data '{}' ({}.dat) could not be loaded; it starts empty and the file is kept as {}.dat{}",
+                    type.id, type.fileName(), type.fileName(), CodecSavedData.UNREADABLE);
+            ((CodecSavedData) fresh).markUnreadable();
+        }
+        storage.set(type.fileName(), fresh);
+        return fresh;
     }
 
     /** 26.1's {@code storage.get(type)}: the loaded data, or null when there is none. */

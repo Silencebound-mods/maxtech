@@ -99,6 +99,32 @@ class LegacyDirectJournalTest {
         }
         assertEquals(5, handler.count);
         assertEquals(0, journal.pending());
+        assertEquals(1, journal.shortUndos(), "the short undo is logged");
+    }
+
+    @Test
+    void aTakeFromAnOutputThatRefusesInsertsIsLoggedAsLost() {
+        // A furnace's output slot: the bus takes 6 at once; on rollback the slot takes nothing back (logged as lost).
+        var handler = new Handler(6, 0);
+        var journal = new LegacyDirectJournal();
+        try (var root = Transaction.openRoot()) {
+            assertEquals(6, journal.extract(handler, STONE, 64, root));
+        }
+        assertEquals(0, handler.count);
+        assertEquals(1, journal.shortUndos());
+        assertEquals(6, handler.lost);
+    }
+
+    @Test
+    void anExactUndoLogsNothing() {
+        var handler = new Handler(5, 64);
+        var journal = new LegacyDirectJournal();
+        try (var root = Transaction.openRoot()) {
+            journal.extract(handler, STONE, 5, root);
+            journal.insert(handler, STONE, 9, root);
+        }
+        assertEquals(5, handler.count);
+        assertEquals(0, journal.shortUndos());
     }
 
     @Test
@@ -175,7 +201,7 @@ class LegacyDirectJournalTest {
 
         @Override
         public int simulateInsertNow(String resource, int amount) {
-            return Math.min(amount, capacity - count);
+            return Math.max(0, Math.min(amount, capacity - count));
         }
 
         @Override
