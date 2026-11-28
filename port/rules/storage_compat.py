@@ -4,6 +4,8 @@ RefinedStorageCompat.init), so without the classes the 1.21.1 build behaves as m
 installed. Each edit is exact; convert stops when main's text changes.
 """
 
+import re
+
 from framework import Transform
 
 _NEO = "storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/"
@@ -63,4 +65,35 @@ RULES = [
           ("""        event.createProvider(CuriosSlotDatagen.Entities::new);
         event.createProvider(CuriosSlotDatagen.Tags::new);
 """, "")),
+]
+
+# --- mods.toml: no optional compat mod until the compat step; Lib, NeoForge and Minecraft stay ---------------------
+_COMPAT_MODS = ("kubejs", "curios", "ae2", "ftbteams", "refinedstorage")
+# one entry with the comment lines above it, up to the next entry or comment
+_DEPENDENCY = re.compile(r'(?:#[^\n]*\n)*\[\[dependencies\.maxtech_storage\]\]\nmodId = "([^"]+)"\n'
+                         r'(?:(?!\[\[|#)[^\n]*\n)*')
+
+
+def _mods_toml(text: str, rel: str) -> str:
+    found = []
+
+    def drop(m: re.Match[str]) -> str:
+        if m.group(1) in _COMPAT_MODS:
+            found.append(m.group(1))
+            return ""
+        if m.group(1) not in ("maxtech_lib", "neoforge", "minecraft"):
+            raise SystemExit(f"storage_compat.py: neoforge.mods.toml has a new dependency {m.group(1)}; decide if "
+                             "the 1.21.1 build keeps it")
+        return m.group(0)
+
+    text = _DEPENDENCY.sub(drop, text)
+    if sorted(found) != sorted(_COMPAT_MODS):
+        raise SystemExit(f"storage_compat.py: neoforge.mods.toml lists compat mods {found}, expected "
+                         f"{sorted(_COMPAT_MODS)}")
+    return text.rstrip("\n") + "\n"
+
+
+RULES += [
+    Transform(_mods_toml, name="compat mods out of neoforge.mods.toml",
+              files=("storage/neoforge/src/main/resources/META-INF/neoforge.mods.toml",)),
 ]

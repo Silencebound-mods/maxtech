@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyForeignLast;
 import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -25,6 +26,10 @@ import dev.silencebound.maxtech.storage.network.StorageTransfer;
  * the operation's payment comes after its moves on 26.1 and could roll back a move the handler already made. A move
  * takes the resource from or puts it into any of the handler's slots, not one index. Server thread, outside any
  * transaction, like {@link PortTransfers}.
+ *
+ * <p>The storage bus ({@link PortStorage}) moves inside its network's transactions, so its 1.21.1 side cannot go last:
+ * {@link #busInsert} and {@link #busExtract} move a direct handler at once through a {@link LegacyDirectJournal}, which
+ * undoes exactly what moved if the transaction rolls back.
  */
 final class PortDirectMoves {
     private PortDirectMoves() {
@@ -73,6 +78,25 @@ final class PortDirectMoves {
             root.commit();
             return moved;
         }
+    }
+
+    /**
+     * The storage bus's store: into a direct handler at once through {@code journal}, else as on 26.1
+     * ({@link PortTransfers#insertStacking}).
+     */
+    static <T extends Resource> long busInsert(LegacyDirectJournal journal, ResourceHandler<T> handler, T resource,
+            int amount, TransactionContext transaction) {
+        LegacyDirect<T> direct = LegacyDirect.of(handler);
+        return direct != null ? journal.insert(direct, resource, amount, transaction)
+                : PortTransfers.insertStacking(handler, resource, amount, transaction);
+    }
+
+    /** The storage bus's take: from a direct handler at once through {@code journal}, else as on 26.1. */
+    static <T extends Resource> long busExtract(LegacyDirectJournal journal, ResourceHandler<T> handler, T resource,
+            int amount, TransactionContext transaction) {
+        LegacyDirect<T> direct = LegacyDirect.of(handler);
+        return direct != null ? journal.extract(direct, resource, amount, transaction)
+                : handler.extract(resource, amount, transaction);
     }
 
     /** {@link PortTransfers#pull} on a direct handler. */

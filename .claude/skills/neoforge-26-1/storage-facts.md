@@ -1548,3 +1548,8 @@ Parts, by topic. A new section goes at the end of the part it fits:
   left, top)` adds the three inventory rows at `top` and the hotbar at `top + 58`.
 - `TypedEntityData<IdType>` (the value of `DataComponents.BLOCK_ENTITY_DATA`) has `of(type, tag)`, `type()`,
   `copyTagWithoutId()` and `contains(name)`.
+- Transfer transactions (verified 2026-11-28 in NeoForge 26.1.2's `Transaction`, vendored in the port): `close` calls
+  each journal's `onClose` in the order the journals first took a snapshot at that depth (oldest first), with the
+  transaction already marked closed, so a `revertToSnapshot` must not open a transaction; a journal that first changed
+  in a nested transaction moves to the parent's list on commit. `onRootCommit` runs after the root closed
+  (`isInTransaction()` false), unless a root opened from another journal's `onRootCommit` enlisted it again.

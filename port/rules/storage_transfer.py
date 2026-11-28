@@ -1,10 +1,11 @@
 """Storage's transfer area on 1.21.1 (port/storage-errors.md, step 1): ports, interfaces, import/export ports, bridges.
 
 They compile with core's transfer move and storage_api.py; what is left is behaviour. 1.21.1 inventories reach
-Storage through Lib's Legacy* wrappers, which have no transactions. A port's moves (PortTransfers) on a wrapper that
-wants direct moves go foreign side last through PortDirectMoves (port/shim/storage/...), as Lib's own ports do since
-#91/#92; every other move keeps 26.1's transaction order (through Lib's ledger for 1.21.1 item handlers with
-setStackInSlot, whose extraction is real and restored on rollback).
+Storage through Lib's Legacy* wrappers, which have no transactions and all want direct moves (owner 2026-11-28). A
+port's moves (PortTransfers) on them go foreign side last through PortDirectMoves (port/shim/storage/...), as Lib's
+own ports do since #91/#92. The storage bus (PortStorage) moves inside its network's transactions, so its 1.21.1 side
+cannot go last: it moves at once and counts what really moved, and a LegacyDirectJournal undoes exactly that on
+rollback. Storage's other moves on 1.21.1 handlers still go through Lib's ledger (the compile gate's areas).
 """
 
 import re
@@ -46,6 +47,38 @@ def direct_moves(text: str, rel: str) -> str:
     return text
 
 
+_PORT_STORAGE = ("storage/common/src/main/java/dev/silencebound/maxtech/storage/port/PortStorage.java",)
+_JOURNAL = "dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal"
+
+# (old, new, how often old occurs): the bus's stores and takes on direct handlers go through the journal
+_BUS_EDITS = [
+    ("    private final Host host;\n",
+     "    private final Host host;\n"
+     "    /** 1.21.1: the moves on handlers without transactions, undone when their transaction rolls back. */\n"
+     f"    private final {_JOURNAL} direct = new {_JOURNAL}();\n", 1),
+    (": PortTransfers.insertStacking(handler, (ItemResource) StackKeys.toResource(key), ask,\n",
+     ": PortDirectMoves.busInsert(direct, handler, (ItemResource) StackKeys.toResource(key), ask,\n", 1),
+    (": PortTransfers.insertStacking(handler, (FluidResource) StackKeys.toResource(key), ask,\n",
+     ": PortDirectMoves.busInsert(direct, handler, (FluidResource) StackKeys.toResource(key), ask,\n", 1),
+    (": handler.extract((ItemResource) StackKeys.toResource(key), ask, transaction);\n",
+     ": PortDirectMoves.busExtract(direct, handler, (ItemResource) StackKeys.toResource(key), ask,\n"
+     "                                transaction);\n", 1),
+    (": handler.extract((FluidResource) StackKeys.toResource(key), ask, transaction);\n",
+     ": PortDirectMoves.busExtract(direct, handler, (FluidResource) StackKeys.toResource(key), ask,\n"
+     "                                transaction);\n", 1),
+]
+
+
+def bus_moves(text: str, rel: str) -> str:
+    """PortStorage's stores and takes on a direct 1.21.1 handler move at once, undone exactly on rollback."""
+    for old, new, count in _BUS_EDITS:
+        if text.count(old) != count:
+            raise SystemExit(f"storage_transfer.py: PortStorage changed on main; re-check the 1.21.1 edit at:\n{old}")
+        text = text.replace(old, new)
+    return text
+
+
 RULES = [
+    Transform(bus_moves, name="PortStorage: direct 1.21.1 handlers through a journal", files=_PORT_STORAGE),
     Transform(direct_moves, name="PortTransfers: direct 1.21.1 handlers foreign side last", files=_PORT_TRANSFERS),
 ]

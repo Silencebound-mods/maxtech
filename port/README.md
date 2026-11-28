@@ -108,8 +108,8 @@ when one matches nothing). Today that is Storage's compat (owner 2026-11-28: com
 `storage/neoforge/.../compat/` (JEI, REI, AE2, RS, Curios, KubeJS, FTB Teams and the recipe viewer glue), the GameTests
 of those bridges, KubeJS's plugin list and the Curios slot datagen. `rules/storage_compat.py` drops the calls Storage's
 other files make into them; main installs each bridge behind `ModList.isLoaded`, so the 1.21.1 build acts as main does
-with none of those mods installed. `neoforge.mods.toml` still lists them as optional dependencies with their 26.1
-version ranges.
+with none of those mods installed. Storage's `neoforge.mods.toml` drops their optional dependencies (KubeJS, Curios,
+AE2, FTB Teams, Refined Storage) until the compat step; Lib, NeoForge and Minecraft stay.
 
 ## Shims and the transfer api
 
@@ -170,6 +170,9 @@ Where the 1.21.1 build intentionally differs from main:
 - `ComponentCopyingRecipe` (override) reads 26.1's JSON fields but ignores `show_notification`, which 1.21.1's
   shapeless recipes lack.
 - Storage's compat is left out ("Left out").
+- The storage bus (`PortStorage`) moves inside its network's transactions, so on a 1.21.1 handler it cannot move the
+  handler last as ports do: it moves at once, counts what really moved, and `LegacyDirectJournal` undoes exactly that
+  on rollback. A handler that refuses the opposite move (an insert-only slot) keeps or loses the difference, logged.
 
 ## Versions
 

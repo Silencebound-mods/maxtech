@@ -40,8 +40,9 @@ Saving and transfer compile; the rest of this page is the measurement before. Wh
 
 Left for the compile gate in these paths: Storage's part results outside `useItemOn` (`StorageCableBlock.wrench`
 compares a part's `ItemInteractionResult` with Lib's `InteractionResult`), `Item.use` (26.1's `InteractionResult`,
-1.21.1's `InteractionResultHolder`; `PortableCellItem`), and the storage bus (`PortStorage`), whose moves run inside the
-network's transactions and so go through Lib's ledger, not foreign side last.
+1.21.1's `InteractionResultHolder`; `PortableCellItem`). The storage bus (`PortStorage`) moves inside the network's
+transactions, so on 1.21.1 handlers it moves at once and `LegacyDirectJournal` undoes exactly that on rollback
+(`rules/storage_transfer.py`).
 
 ## How it was measured
 
