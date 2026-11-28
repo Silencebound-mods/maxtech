@@ -34,13 +34,13 @@ port/tools/errormap.sh --symbols           # ... plus the most common missing sy
 port/tools/errormap.sh --mod storage --symbols  # Storage against the generated Lib, per area (storage-errors.md)
 ```
 
-Storage is only measured so far (`storage-errors.md`): `convert.py --mod storage` adds `port/out/storage` (about two
-minutes instead of twenty seconds, so Lib's default stays `--mod lib`), and its Gradle projects join only with
-`-PwithStorage=true`, so Lib's `compileJava` and `test` stay green.
+Storage is ported area by area (`storage-errors.md`; saving and transfer compile since step 1): `convert.py --mod
+storage` adds `port/out/storage` (about two minutes instead of twenty seconds, so Lib's default stays `--mod lib`), and
+its Gradle projects join only with `-PwithStorage=true`, so Lib's `compileJava` and `test` stay green.
 
 `:lib:neoforge:test` runs inside FML (ModDevGradle's `unitTest`, tested mod `maxtech_lib`), so tests can use the
 game's registries; it also runs common's tests under `shim/transfer/bridge/legacy`, which skip themselves in common's
-plain run (they need FML to bootstrap the game). Common's other tests run only in plain JUnit: their Platform service
+plain run (they need FML to bootstrap the game), and the saving shims' tests (`shim/saving`). Common's other tests run only in plain JUnit: their Platform service
 (the config outline) must not replace NeoForge's inside the mod.
 
 Gradle's `compileJava` stops at the first failing source set (common's api), so while errors remain use the error map:
@@ -64,11 +64,15 @@ runs in Git Bash on Windows too (`python3` or `python`, `;` classpath separator,
 | `generated/lib/common/resources` | the port's `runData` output, committed (README, "Resources") |
 | `shim/lib/**` | Lib-owned adapters under `dev.silencebound.maxtech.lib.shim`, laid out like `lib/` (e.g. `shim/lib/common/src/api/java/...`) |
 | `shim/.../shim/transfer/**` | NeoForge 26.1.2's transfer api, vendored and relocated (`NOTICE-transfer.md`, `tools/vendor_transfer.py`) |
-| `override/lib/**` | whole-file replacements, same paths as `lib/` |
+| `override/lib/**`, `override/storage/**` | whole-file replacements, same paths as `lib/` and `storage/` |
+| `exclude.txt` | main's files left out of the 1.21.1 build ("Left out") |
 | `ownership.txt` | generated file -> work package (`errors.md`, "Ownership") |
 | `projects/lib-common`, `projects/lib-neoforge` | the Gradle projects; their sources are `out/lib/<piece>/src/<set>/java` |
 | `projects/storage-common`, `projects/storage-neoforge` | Storage's projects (error map only, `-PwithStorage=true`), against the generated Lib |
 | `rules/storage_shared.py` | Lib's package-wide rules and file-scoped shim moves, rescoped to Storage (`storage-errors.md`) |
+| `rules/storage_api.py` | 26.1 api moves every Storage area needs (tooltips, components, block entity data, `useItemOn`, menus) |
+| `rules/storage_<area>.py` | Storage's rules per area (`storage_saving`, `storage_compat`); applied in name order like Lib's |
+| `projects/lib-neoforge` source set `gametestShim` | Lib's GameTest shims (`shim.gametest`) on their own, so Storage's GameTests see them but not Lib's GameTests |
 | `gradle/libs.versions.toml` | 1.21.1 dependency versions (main's catalog stays 26.1.2) |
 
 ## Overrides
@@ -96,6 +100,16 @@ RULES = [
 
 Scope each rule to the package's own files (`ownership.txt`); convert warns when a package rule changes another
 package's file. A move every package needs goes into `core.py`, in its own small commit.
+
+## Left out
+
+`exclude.txt` lists main's files that convert does not copy at all (fnmatch patterns of repository paths; convert warns
+when one matches nothing). Today that is Storage's compat (owner 2026-11-28: compat comes after the core port): all of
+`storage/neoforge/.../compat/` (JEI, REI, AE2, RS, Curios, KubeJS, FTB Teams and the recipe viewer glue), the GameTests
+of those bridges, KubeJS's plugin list and the Curios slot datagen. `rules/storage_compat.py` drops the calls Storage's
+other files make into them; main installs each bridge behind `ModList.isLoaded`, so the 1.21.1 build acts as main does
+with none of those mods installed. `neoforge.mods.toml` still lists them as optional dependencies with their 26.1
+version ranges.
 
 ## Shims and the transfer api
 
@@ -146,6 +160,16 @@ Where the 1.21.1 build intentionally differs from main:
 - `transfer_bridge_chest` checks that a chest's moves happen at once and runs foreign-last moves on the real chest
   (`LegacyChestMoves`) instead of 26.1's rollback checks: 1.21.1 chests have no transactions.
 - The GameTest server has no `--tests` filter: `-Pgametest=<namespace>` (default `maxtech_lib`) sets `neoforge.enabledGameTestNamespaces`; a `:pattern` suffix is ignored, so a whole namespace runs.
+- Storage's saved data (`shim.saving.SavedDataType`, `CodecSavedData`) saves through the same codecs as on 26.1, but
+  to `data/<namespace>_<path>.dat` instead of 26.1's `data/<namespace>/<path>.dat` (1.21.1 creates no subfolders), so
+  a 1.21.1 world opened on 26.1 would not find it.
+- Block entity data on items (26.1's `TypedEntityData`) is 1.21.1's `CustomData` with the type's `id`
+  (`shim.misc.TypedEntityData`).
+- `useItemOn` of Storage's blocks and parts returns an `ItemInteractionResult`: 26.1's `TRY_WITH_EMPTY_HAND` is
+  `PASS_TO_DEFAULT_BLOCK_INTERACTION`, `PASS` is `SKIP_DEFAULT_BLOCK_INTERACTION` (`rules/storage_api.py`).
+- `ComponentCopyingRecipe` (override) reads 26.1's JSON fields but ignores `show_notification`, which 1.21.1's
+  shapeless recipes lack.
+- Storage's compat is left out ("Left out").
 
 ## Versions
 

@@ -7,17 +7,21 @@
    Storage to Lib (only measured so far, port/storage-errors.md; the default lib keeps Lib's loop at seconds).
 2. Applies the rules: port/rules/core.py first, then every other port/rules/<package>.py in name order.
 3. Overlays port/shim/** (new, Lib-owned files; a shim may not replace a generated file).
+   Files matching a pattern in port/exclude.txt are not copied (code left out of the 1.21.1 build, e.g. Storage's
+   compat with mods that have no 1.21.1 build here).
 4. Overlays port/override/** (whole-file replacements of generated files). An override's first line is
    `// port-override: base=<sha256 prefix>` of the main file it replaces; when main's file changes, convert warns so
    the override is re-checked. A file `<name>.port-remove` removes the generated <name>.
 5. Writes port/out/.port/report.txt: rule hit counts, overrides, warnings.
 
---check exits 1 on any warning (stale override, override without a main file, shim shadowing a generated file).
+--check exits 1 on any warning (stale override, override without a main file, shim shadowing a generated file,
+an exclude pattern that matches nothing).
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import importlib.util
 import shutil
@@ -28,6 +32,7 @@ PORT = Path(__file__).resolve().parent
 OUT = PORT / "out"
 MODS = {"lib": ("lib/common/src", "lib/neoforge/src"), "storage": ("storage/common/src", "storage/neoforge/src")}
 REMOVE = ".port-remove"
+EXCLUDE = PORT / "exclude.txt"
 HEADER = "// port-override: base="
 
 sys.path.insert(0, str(PORT / "rules"))
@@ -49,7 +54,15 @@ def load_rules() -> list[tuple[str, list[framework.Rule]]]:
     return loaded
 
 
-def copy_main(main: Path, pieces: tuple[str, ...]) -> list[Path]:
+def load_excludes() -> list[str]:
+    """fnmatch patterns of main's files (paths like storage/neoforge/src/...) that are not converted."""
+    if not EXCLUDE.is_file():
+        return []
+    lines = (line.strip() for line in EXCLUDE.read_text(encoding="utf-8").splitlines())
+    return [line for line in lines if line and not line.startswith("#")]
+
+
+def copy_main(main: Path, pieces: tuple[str, ...], excludes: dict[str, int]) -> list[Path]:
     copied = []
     for piece in pieces:
         src = main / piece
@@ -57,6 +70,11 @@ def copy_main(main: Path, pieces: tuple[str, ...]) -> list[Path]:
             sys.exit(f"convert: {src} not found (is --main a MaxTech checkout?)")
         for f in sorted(src.rglob("*")):
             if f.is_file() and "build" not in f.relative_to(src).parts and ".cache" not in f.parts:
+                rel = f"{piece}/{f.relative_to(src).as_posix()}"
+                hit = next((p for p in excludes if fnmatch.fnmatch(rel, p)), None)
+                if hit is not None:
+                    excludes[hit] += 1
+                    continue
                 dest = OUT / piece / f.relative_to(src)
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(f, dest)
@@ -150,12 +168,18 @@ def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
     pieces = MODS["lib"] + (MODS["storage"] if args.mod == "storage" else ())
-    files = copy_main(main_dir, pieces)
+    excludes = {p: 0 for p in load_excludes()}
+    files = copy_main(main_dir, pieces, excludes)
     rules = load_rules()
     warnings: list[str] = []
+    for pattern, hits in excludes.items():
+        if hits == 0 and any(pattern.startswith(piece.split("/")[0] + "/") for piece in pieces):
+            warnings.append(f"exclude.txt: {pattern} matches no file of main any more")
     apply_rules(files, rules, warnings)
 
-    report = [f"main: {main_dir}", f"files: {len(files)}", "", "rules (hits):"]
+    report = [f"main: {main_dir}", f"files: {len(files)}", "", "excluded (files):"]
+    report += [f"  {hits:6d}  {pattern}" for pattern, hits in excludes.items()]
+    report += ["", "rules (hits):"]
     for name, rs in rules:
         for r in rs:
             report.append(f"  {name:10s} {r.hits:6d}  {r.describe()}")

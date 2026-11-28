@@ -1535,3 +1535,16 @@ Parts, by topic. A new section goes at the end of the part it fits:
 
 - Register in `REIClientPlugin.registerScreens(ScreenRegistry)` with `registry.registerDraggableStackVisitor(DraggableStackVisitor<T>)`. A visitor implements `<R extends Screen> boolean isHandingScreen(R)`, `acceptDraggedStack(DraggingContext<T>, DraggableStack)` (return `CONSUMED` to take it, `PASS` for the next visitor) and optionally `getDraggableAcceptingBounds(context, stack)` returning a `Stream<BoundsProvider>` (`BoundsProvider.ofRectangles(Iterable<Rectangle>)`) that REI highlights while dragging.
 - `context.getCurrentPosition()` is a `me.shedaniel.math.Point` in screen coordinates (same space as a screen's `leftPos + x`); `Rectangle.contains(Point)` tests it. `context.getScreen()` is the screen. `stack.getStack().getValue()` is an `ItemStack` or a NeoForge `FluidStack`, as in `ReiRecipeInputs`.
+
+## 26.1 saving and item details the 1.21.1 port maps (verified 2026-11-28 in minecraft-patched-26.1.2.109-sources)
+
+- `SavedDataStorage` (26.1's `DimensionDataStorage`) files a `SavedDataType` under `data/<namespace>/<path>.dat`
+  (`id.withSuffix(".dat").resolveAgainst(dataFolder)`, parent folders created), with the codec's result under `data`.
+  Loading logs a parse error and keeps a partial result if there is one, else the data is null and
+  `computeIfAbsent` makes new data; saving uses `encodeStart(...).getOrThrow()`.
+- `ContainerHelper.saveAllItems(ValueOutput, items)` writes `Items` as `ItemStackWithSlot` (`Slot` unsigned byte plus
+  the stack's map codec), skipping empty stacks; `loadAllItems(ValueInput, items)` drops slots outside the list.
+- `Player.preventsBlockDrops()` returns `abilities.instabuild`. `AbstractContainerMenu.addStandardInventorySlots(c,
+  left, top)` adds the three inventory rows at `top` and the hotbar at `top + 58`.
+- `TypedEntityData<IdType>` (the value of `DataComponents.BLOCK_ENTITY_DATA`) has `of(type, tag)`, `type()`,
+  `copyTagWithoutId()` and `contains(name)`.

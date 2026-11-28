@@ -29,7 +29,7 @@ tasks.register("errorMapInputs") {
             .filter { it.startsWith(portProjects) && !it.startsWith(projectDir) && !it.name.endsWith(".jar") }
             .distinct()
         dir.resolve("classdirs.txt").writeText(classDirs.joinToString("\n") + "\n")
-        val java = sets.flatMap { it.java.srcDirs }.filter { it.isDirectory }
+        val java = sets.flatMap { it.java.srcDirs }.distinct().filter { it.isDirectory }
             .flatMap { d -> d.walkTopDown().filter { it.isFile && it.name.endsWith(".java") }.toList() }
         dir.resolve("sources.txt").writeText(java.joinToString("\n") { it.absolutePath } + "\n")
         dir.resolve("javac.txt").writeText(javac.get())

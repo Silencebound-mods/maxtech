@@ -2,7 +2,9 @@ package dev.silencebound.maxtech.lib.shim.saving;
 
 import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
@@ -80,6 +82,16 @@ public final class Nbt {
         return tag.get(name) instanceof ListTag list ? list : new ListTag();
     }
 
+    /** 26.1's {@code getIntArray(name)}: the array itself, if the key holds an int array. */
+    public static Optional<int[]> getIntArray(CompoundTag tag, String name) {
+        return tag.get(name) instanceof IntArrayTag array ? Optional.of(array.getAsIntArray()) : Optional.empty();
+    }
+
+    /** 26.1's {@code getLongArray(name)}: the array itself, if the key holds a long array. */
+    public static Optional<long[]> getLongArray(CompoundTag tag, String name) {
+        return tag.get(name) instanceof LongArrayTag array ? Optional.of(array.getAsLongArray()) : Optional.empty();
+    }
+
     // ListTag
 
     public static CompoundTag getCompoundOrEmpty(ListTag list, int index) {
@@ -115,6 +127,10 @@ public final class Nbt {
     }
 
     // ValueInput: same names, passed on
+
+    public static Optional<int[]> getIntArray(ValueInput input, String name) {
+        return input.getIntArray(name);
+    }
 
     public static boolean getBooleanOr(ValueInput input, String name, boolean defaultValue) {
         return input.getBooleanOr(name, defaultValue);
