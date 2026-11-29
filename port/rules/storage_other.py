@@ -143,8 +143,10 @@ RULES = [
     Regex(r"output\.accept\(ResourceKey\.create\(Registries\.RECIPE, id\), build\(\), null\)",
           "output.accept(id, build(), null)", files=(S + "machine/StorageMachineRecipeBuilder.java",)),
     # MachineExport: an ingredient's first item and the tag of a one-tag ingredient (1.21.1's Ingredient.TagValue)
+    # (an empty tag's getItems() is one barrier named "Empty Tag: ..." on 1.21.1; 26.1's items() is empty)
     Regex(r"input\.ingredient\(\)\.items\(\)\.findFirst\(\)",
-          "java.util.Arrays.stream(input.ingredient().getItems()).findFirst()"
+          "(input.ingredient().hasNoItems() ? Optional.<net.minecraft.world.item.ItemStack>empty()\n"
+          "                : java.util.Arrays.stream(input.ingredient().getItems()).findFirst())"
           ".map(net.minecraft.world.item.ItemStack::getItemHolder)", files=(S + "machine/MachineExport.java",)),
     Regex(r"input\.ingredient\(\)\.display\(\) instanceof SlotDisplay\.TagSlotDisplay\(TagKey<Item> key\)",
           "input.ingredient().getValues().length == 1\n"

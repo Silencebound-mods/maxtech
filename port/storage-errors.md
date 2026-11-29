@@ -21,11 +21,12 @@ to **0**. No override was added; it is rules plus shims of 26.1's shapes:
   folder has the same blockstates, recipes, loot, tags, advancements and lang; item definitions become `models/item`;
   no Curios or villager trade data). A second run changes nothing.
 
-GameTests: 1,161 of 1,166 pass with the GameTest fixes of #102 merged (step 2: 1,099; this step alone: 1,143 of
-1,166 before #102). The data run fixed the 26.1-format recipes, loot tables and modifiers and machine data. Left, not
-looked into: `world_collector_radius_and_sleep`, `machine_export_matches_terminal`, `stuck_machine_without_energy`,
-`crafting_terminal_worn_tool_stays` (its hand-written test recipe `maxtech_test:worn_tool_sticks` does not parse) and
-`sensor_reader_furnace`. Nothing of the models and renderers has been seen in a running client.
+GameTests: 1,166 of 1,166 pass (1,161 with #102 merged; step 2: 1,099; this step alone: 1,143 of 1,166 before #102).
+The data run fixed the 26.1-format recipes, loot tables and modifiers and machine data. The last five: the hand-written
+test recipe `maxtech_test:worn_tool_sticks` goes through `rules/resources.py` like Lib's; machine export skips an
+empty tag's "Empty Tag" barrier (`hasNoItems`); the provider's no-power check asks `maxtech_lib:energy_handler` (as
+`FeLookups`); the furnace reader reads 1.21.1's NBT names (README); and the GameTest teardown clears containers before
+removing them, so a barrel's spilled contents no longer keep a later test's collector awake. Nothing of the models and renderers has been seen in a running client.
 
 Main-seam candidates: none needed for a rule; `ScreenPainter` could draw through a Lib render api on both versions.
 

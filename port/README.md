@@ -238,8 +238,11 @@ Where the 1.21.1 build intentionally differs from main:
   tinted one bakes its colours), and the machine recipes run as their own provider ("Storage machine recipes") since
   1.21.1 names every recipe provider "Recipes"; the two loot modifier providers are one, since 1.21.1 lists all of a
   run's modifiers in one file.
-- The librarian's research notes trade is missing: 26.1's villager trades are a datapack registry that 1.21.1 lacks
-  (owner decision open), so its GameTest fails on purpose.
+- The sensor's built-in furnace reader reads 1.21.1's `BurnTime`, `CookTime` and `CookTimeTotal` and has no
+  `burn_total`: 1.21.1 does not save a furnace's fuel total (`rules/storage_datagen.py`).
+- Storage's GameTest teardown clears each block entity's contents (`Clearable.tryClear`) before removing it: 1.21.1
+  has no flag that keeps a vanilla barrel or chest from dropping them, and its GameTest server never clears a finished
+  test's area, so the drops lay next to later tests (`rules/storage_gametest.py`).
 - GuideME 21.1 has no website export, so `guide_guideme_web` is dropped; the texture unit tests (main's generators
   against main's textures) run on main only.
 
