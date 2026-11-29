@@ -24,6 +24,8 @@ Api changes are marked **Api**.
 - Lab tubes are 8 px wide (were 6 px); their bars stay 1 px.
 - Lab tubes have smoky grey glass (was clear cyan) and a near-black stripe on the glass beside their bars.
 - The lab tube item looks like a piece of tube in the world (was a flat glass pane).
+- The sampler is a thin graphite tablet with a glass pane and a screen in hand, on the ground and in frames; the
+  inventory keeps a flat icon.
 - The mod itself: an empty `maxtech_farms` on Lib's api.
 - Server config `maxtech_farms-server.toml` with presets (`standalone`, `pack`); values arrive with the features that
   read them. The `presets_complete` GameTest checks that the presets and the values match.
