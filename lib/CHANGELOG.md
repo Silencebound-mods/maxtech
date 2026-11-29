@@ -75,6 +75,7 @@ Api changes are marked **Api**.
   replaced by Lib's own packing and `packedLookIndex`.
 
 ### Fixed
+- `ConduitItemModels.shell` draws the item at 0.65 in GUI views instead of 0.9, so the full-length tube piece no longer fills the slot.
 - A machine whose step the scheduler budget deferred lost the MU the network delivered on the skipped tick, so a busy server's machines used more energy per recipe; `MachineProcess` now counts the flow of every tick, and MU a run got beyond its need goes to the next run (saved as `paid`).
 - Saved data written by a 1.21.1 world loads after the upgrade to 26.1: `LegacySavedData.computeIfAbsent` (`lib.save`,
   internal) reads `<namespace>_<path>.dat` from 1.21.1's data folder when the 26.1 file is missing, writes the new file
