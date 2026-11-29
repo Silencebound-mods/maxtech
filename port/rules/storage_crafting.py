@@ -47,3 +47,10 @@ RULES = [
           "                ingredients.add(portIngredient.isEmpty() ? Optional.empty() : Optional.of(portIngredient));\n"
           "            }", files=(S + "crafting/assembler/AssemblerGrid.java",)),
 ]
+
+# The provider asks the machine's FE handler whether it has power (stuck reason NO_POWER). 1.21.1's neoforge namespace
+# has no energy_handler capability; the vendored one is maxtech_lib:energy_handler (as Lib's FeLookups, transfer.py).
+RULES += [
+    Regex(r'"neoforge", "energy_handler"', '"maxtech_lib", "energy_handler"', scope="all",
+          files=(S + "crafting/provider/ProviderLogic.java",)),
+]

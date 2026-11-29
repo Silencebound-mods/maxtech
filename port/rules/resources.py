@@ -13,6 +13,7 @@ from typing import Any
 from framework import Transform
 
 GAMETEST = "lib/neoforge/src/gametest/resources/"
+STORAGE_GAMETEST = "storage/neoforge/src/gametest/resources/"
 _FLAT_TEXT = ("minecraft:custom_name", "minecraft:item_name")
 
 
@@ -63,7 +64,7 @@ def _glass_item_model(text: str, rel: str) -> str:
 
 RULES = [
     Transform(_recipe, "26.1 ingredient strings -> 1.21.1 ingredient objects",
-              files=(GAMETEST + "data/*/recipe/**.json",)),
+              files=(GAMETEST + "data/*/recipe/**.json", STORAGE_GAMETEST + "data/*/recipe/**.json")),
     Transform(_glass_item_model, "translucent render type for glass item models",
               files=(GAMETEST + "assets/*/models/item/*.json",)),
 ]

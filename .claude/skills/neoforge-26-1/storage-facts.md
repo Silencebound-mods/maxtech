@@ -1568,6 +1568,16 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - 1.21.1's `netherite_sword_smithing` (and the other netherite upgrades) takes `{"item": "minecraft:netherite_ingot"}`
   as addition; vanilla 1.21.1 has no `netherite_tool_materials` tag. NeoForge 21.1's `c:ingots/netherite` holds the
   ingot.
+- 1.21.1's `AbstractFurnaceBlockEntity` (verified 2026-11-29 in neoforge-21.1.268-sources) saves `BurnTime`,
+  `CookTime` and `CookTimeTotal` as ints and no fuel total: `litDuration` (package-private int) is worked out from
+  the fuel slot on load and set when fuel burns (26.1 saves `lit_time_remaining`, `lit_total_time`,
+  `cooking_time_spent`, `cooking_total_time`). FML 4.0.45 reads a mod's ATs from `[[accessTransformers]] file=` in
+  `neoforge.mods.toml`; ModDevGradle compiles against a non-default AT path with `neoForge { accessTransformers.from(...) }`.
+- 1.21.1's `Ingredient.of(TagKey)` with an empty tag: `getItems()` is one barrier named `Empty Tag: <tag>`, not empty;
+  NeoForge's `hasNoItems()` is true for it (26.1's `items()` is an empty stream).
+- 1.21.1's `GameTestServer` spawns with `StructureGridSpawner(pos, 8, clearOnBatch=false)`: batches never reuse a
+  position and nothing clears a finished test's area, so item entities a test leaves stay next to later tests.
+  `Clearable.tryClear(Object)` clears a block entity's contents (what `/setblock` and structure placement do).
 
 
 ## 1.21.1 client glue the port maps (verified 2026-11-29 in neoforge-21.1.268-sources and FML 4.0.45)

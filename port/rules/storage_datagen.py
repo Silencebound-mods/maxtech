@@ -88,3 +88,13 @@ RULES += [
           '                        id + " is not tinted");',
           scope="all", flags=re.DOTALL, files=_ITEM_MODEL_TESTS),
 ]
+
+# The built-in furnace reader: 1.21.1 saves a furnace's times as BurnTime, CookTime and CookTimeTotal and does not save
+# the fuel's total burn time; the sensor adds that one under 26.1's name lit_total_time (shim/FurnaceData,
+# storage_logic.py), so burn_total keeps main's path.
+_SENSOR_READERS = (_D + "SensorReaderDatagen.java",)
+RULES += [
+    Regex(r'"cooking_time_spent"', '"CookTime"', scope="all", files=_SENSOR_READERS),
+    Regex(r'"cooking_total_time"', '"CookTimeTotal"', scope="all", files=_SENSOR_READERS),
+    Regex(r'"lit_time_remaining"', '"BurnTime"', scope="all", files=_SENSOR_READERS),
+]

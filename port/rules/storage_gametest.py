@@ -275,3 +275,15 @@ RULES = [
           r"new net.minecraft.world.phys.AABB(helper.absolutePos(\1)).inflate(1.0)).forEach("
           r"net.minecraft.world.entity.Entity::discard);", files=GT),
 ]
+
+
+# The batch teardown clears its tests' areas with 26.1's UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS, which also keeps vanilla
+# containers from dropping their contents. Lib's withoutSideEffects (storage_api.py) only reaches Storage's own blocks,
+# so a test's barrels and chests spilled thousands of item entities next to later tests (a collector's drift margin);
+# their contents are cleared first, as main's showcase clears its stations.
+RULES += [
+    Regex(r"(\n\s*)(dev\.silencebound\.maxtech\.lib\.shim\.saving\.PortSaving\.withoutSideEffects\(\(\) -> "
+          r"level\.setBlock\(portPos, Blocks\.AIR\.defaultBlockState\(\))",
+          r"\1net.minecraft.world.Clearable.tryClear(level.getBlockEntity(portPos));\1\2",
+          files=(G + "StorageTestEnvironment.java",)),
+]
