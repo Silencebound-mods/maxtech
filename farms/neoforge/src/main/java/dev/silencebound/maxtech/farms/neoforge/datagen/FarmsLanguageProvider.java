@@ -13,6 +13,8 @@ final class FarmsLanguageProvider extends LanguageProvider {
     @Override
     protected void addTranslations() {
         add("block.maxtech_farms.basic_medium", "Basic Medium");
+        add("block.maxtech_farms.enriched_medium", "Enriched Medium");
+        add("block.maxtech_farms.advanced_medium", "Advanced Medium");
         add("block.maxtech_farms.fluid_port", "Lab Fluid Port");
         add("block.maxtech_farms.gel_vat", "Gel Vat");
         add("block.maxtech_farms.lab_hub", "Lab Hub");
@@ -21,6 +23,8 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("container.maxtech_farms.mixer", "Mixer");
         add("recipe_category.maxtech_farms.mixer", "Mixing");
         add("fluid_type.maxtech_farms.basic_medium", "Basic Medium");
+        add("fluid_type.maxtech_farms.enriched_medium", "Enriched Medium");
+        add("fluid_type.maxtech_farms.advanced_medium", "Advanced Medium");
         add("gui.maxtech_farms.mixer.inventory", "Inventory");
         add("gui.maxtech_farms.sampler_screen.analysing", "analysing...");
         add("gui.maxtech_farms.sampler_screen.distance", "%s m");
@@ -50,6 +54,8 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.sampler_screen.summary", "Species: %s   Generation %s / %s");
         add("gui.maxtech_farms.sampler_screen.traits", "Traits");
         add("item.maxtech_farms.basic_medium_bucket", "Basic Medium Bucket");
+        add("item.maxtech_farms.enriched_medium_bucket", "Enriched Medium Bucket");
+        add("item.maxtech_farms.advanced_medium_bucket", "Advanced Medium Bucket");
         add("item.maxtech_farms.canister_large", "Large Canister");
         add("item.maxtech_farms.canister_medium", "Medium Canister");
         add("item.maxtech_farms.canister_small", "Small Canister");
@@ -88,6 +94,32 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.mixer.tankCapacity", "Tank capacity (mB)");
         add("maxtech_farms.configuration.mixer.boneMealPerRun", "Bone meal per run");
         add("maxtech_farms.configuration.mixer.boneMealPerRun.tooltip", "Bone meal one mixer run uses.");
+        add("maxtech_farms.configuration.mixer.enrichedItemsPerRun", "Enriched additive per run");
+        add("maxtech_farms.configuration.mixer.enrichedItemsPerRun.tooltip", "Additive one enriched mixer run uses.");
+        add("maxtech_farms.configuration.mixer.enrichedWaterPerRun", "Enriched water per run (mB)");
+        add("maxtech_farms.configuration.mixer.enrichedWaterPerRun.tooltip",
+                "Water one enriched mixer run uses, in mB; at most the tank capacity.");
+        add("maxtech_farms.configuration.mixer.enrichedMediumPerRun", "Enriched medium per run (mB)");
+        add("maxtech_farms.configuration.mixer.enrichedMediumPerRun.tooltip",
+                "Medium one enriched mixer run makes, in mB; at most the tank capacity.");
+        add("maxtech_farms.configuration.mixer.enrichedDurationTicks", "Enriched run time (ticks)");
+        add("maxtech_farms.configuration.mixer.enrichedDurationTicks.tooltip", "Ticks one enriched mixer run takes.");
+        add("maxtech_farms.configuration.mixer.enrichedMuPerTick", "Enriched MU per tick");
+        add("maxtech_farms.configuration.mixer.enrichedMuPerTick.tooltip",
+                "MU the mixer draws each tick of a enriched run.");
+        add("maxtech_farms.configuration.mixer.advancedItemsPerRun", "Advanced additive per run");
+        add("maxtech_farms.configuration.mixer.advancedItemsPerRun.tooltip", "Additive one advanced mixer run uses.");
+        add("maxtech_farms.configuration.mixer.advancedWaterPerRun", "Advanced water per run (mB)");
+        add("maxtech_farms.configuration.mixer.advancedWaterPerRun.tooltip",
+                "Water one advanced mixer run uses, in mB; at most the tank capacity.");
+        add("maxtech_farms.configuration.mixer.advancedMediumPerRun", "Advanced medium per run (mB)");
+        add("maxtech_farms.configuration.mixer.advancedMediumPerRun.tooltip",
+                "Medium one advanced mixer run makes, in mB; at most the tank capacity.");
+        add("maxtech_farms.configuration.mixer.advancedDurationTicks", "Advanced run time (ticks)");
+        add("maxtech_farms.configuration.mixer.advancedDurationTicks.tooltip", "Ticks one advanced mixer run takes.");
+        add("maxtech_farms.configuration.mixer.advancedMuPerTick", "Advanced MU per tick");
+        add("maxtech_farms.configuration.mixer.advancedMuPerTick.tooltip",
+                "MU the mixer draws each tick of a advanced run.");
         add("maxtech_farms.configuration.mixer.waterPerRun", "Water per run (mB)");
         add("maxtech_farms.configuration.mixer.waterPerRun.tooltip",
                 "Water one mixer run uses, in mB; at most the tank capacity, or the mixer never runs.");

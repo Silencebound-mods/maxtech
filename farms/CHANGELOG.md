@@ -6,6 +6,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Enriched and advanced nutrient media (`enriched_medium`, `advanced_medium`, with buckets, in `maxtech_farms:nutrient_media`), made in the mixer from 1000 mB water and one additive of their dimension: magma cream or nether wart (Nether) for enriched, chorus fruit (End) for advanced. Each tier has its own mixer numbers in config (`mixer.enriched*`, `mixer.advanced*`; defaults 200 / 400 ticks at 20 / 40 MU per tick). The lab hub's tank holds one medium at a time and reports its tier (`HubStorage#mediumTier`); canisters carry any medium. Colours are placeholder tints.
 - Gel vat (`maxtech_farms:gel_vat`, FM1's minimal specimen block): holds one mob specimen (click to put one in,
   sneak with an empty hand to take it out, empty hand shows its state), drops with it. Beside a lab tube it joins the
   lab: every `rolls.cycleTicks` (400) the lab rolls all its specimens' mob loot tables in one pass into the hub's
