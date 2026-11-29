@@ -14,12 +14,12 @@ import net.neoforged.api.distmarker.OnlyIn;
 /**
  * 26.1's {@code AbstractContainerScreen} API on 1.21.1's: Lib's container screens extend this. 1.21.1's
  * {@code render} draws 26.1's background ({@link #extractBackground}), then the contents
- * ({@link #extractRenderState}: widgets, slots, labels, carried item, slot tooltip). 26.1 has no {@code renderBg}; the
+ * ({@link #extractRenderState}: {@link #extractContents}, then the slot tooltip). 26.1 has no {@code renderBg}; the
  * panel is drawn in {@link #extractBackground}.
  */
 @OnlyIn(Dist.CLIENT)
 public abstract class ExtractContainerScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> {
-    /** True while vanilla's render runs for {@link #extractRenderState}, which must not draw the background again. */
+    /** True while vanilla's render runs for {@link #extractContents}, which must not draw the background again. */
     private boolean inContents;
 
     protected ExtractContainerScreen(T menu, Inventory inventory, Component title) {
@@ -62,13 +62,21 @@ public abstract class ExtractContainerScreen<T extends AbstractContainerMenu> ex
     }
 
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        extractContents(graphics, mouseX, mouseY, a);
+        renderTooltip(graphics.graphics(), mouseX, mouseY);
+    }
+
+    /**
+     * 26.1's contents pass: widgets, slots and labels, before the tooltip. On 1.21.1 it also draws the carried item,
+     * which 26.1 draws after the contents.
+     */
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         inContents = true;
         try {
             super.render(graphics.graphics(), mouseX, mouseY, a);
         } finally {
             inContents = false;
         }
-        renderTooltip(graphics.graphics(), mouseX, mouseY);
     }
 
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

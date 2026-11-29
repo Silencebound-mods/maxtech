@@ -133,6 +133,16 @@ final class PortDirectMoves {
      */
     static <T extends Resource> long pullMany(LegacyDirect<T> direct, ResourceHandler<T> source, int start,
             PortFilter filter, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
+        long moved = pullSlots(direct, source, start, filter, amount, kind, transfer, moves);
+        if (moved > 0) {
+            moves.reportTo(transfer.network());
+        }
+        return moved;
+    }
+
+    /** {@link #pullMany} without the report to the network's observer (the part a unit test can reach). */
+    static <T extends Resource> long pullSlots(LegacyDirect<T> direct, ResourceHandler<T> source, int start,
+            PortFilter filter, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
         moves.clear();
         int size = source.size();
         if (amount <= 0 || size == 0) {
@@ -172,12 +182,8 @@ final class PortDirectMoves {
                     }
                 }
             } finally {
-                close(kind, moved, transfer, root);
+                settle(kind, moved, transfer, root);
             }
-            root.commit();
-        }
-        if (moved > 0) {
-            moves.reportTo(transfer.network());
         }
         return moved;
     }
@@ -234,9 +240,8 @@ final class PortDirectMoves {
                     }
                 }
             } finally {
-                close(kind, moved, transfer, root);
+                settle(kind, moved, transfer, root);
             }
-            root.commit();
         }
         if (moved > 0) {
             moves.reportTo(transfer.network());
@@ -245,13 +250,22 @@ final class PortDirectMoves {
     }
 
     /**
-     * Closes the operation {@link #pullMany} or {@link #pushMany} opened and pays for {@code moved}; a failed payment
-     * after real moves is logged, and the caller commits anyway (the handler already moved).
+     * Ends the operation {@link #pullMany} or {@link #pushMany} opened: pays for {@code moved}, then commits
+     * {@code root}, whatever happened before (it runs in a {@code finally}). Every slot that moved has already changed
+     * the 1.21.1 handler for real and its network side sits in {@code root}, so the root must commit even when a later
+     * slot threw; aborting it would lose (pulled) or duplicate (pushed) what the earlier slots moved. One root for the
+     * whole operation (not one per slot) keeps it one paid operation. A failed payment after real moves is logged and
+     * the moves stay unpaid; that is practically unreachable (the budget is capped by the energy
+     * {@link StorageTransfer#beginOperation} found affordable), and then the transfer is free, never a loss or a dupe.
      */
-    private static void close(StackKey.Kind kind, long moved, StorageTransfer transfer, Transaction root) {
-        if (!transfer.finishOperation(kind, moved, root) && moved > 0) {
-            LOGGER.warn("Port operation of {} x {} moved without a transaction but could not be paid; kept unpaid",
-                    moved, kind);
+    static void settle(StackKey.Kind kind, long moved, StorageTransfer transfer, Transaction root) {
+        try {
+            if (!transfer.finishOperation(kind, moved, root) && moved > 0) {
+                LOGGER.warn("Port operation of {} x {} moved without a transaction but could not be paid; kept unpaid",
+                        moved, kind);
+            }
+        } finally {
+            root.commit();
         }
     }
 }

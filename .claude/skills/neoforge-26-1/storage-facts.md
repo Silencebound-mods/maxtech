@@ -1568,3 +1568,17 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - 1.21.1's `netherite_sword_smithing` (and the other netherite upgrades) takes `{"item": "minecraft:netherite_ingot"}`
   as addition; vanilla 1.21.1 has no `netherite_tool_materials` tag. NeoForge 21.1's `c:ingots/netherite` holds the
   ingot.
+
+
+## 1.21.1 client glue the port maps (verified 2026-11-29 in neoforge-21.1.268-sources and FML 4.0.45)
+
+- `KeyMapping(String name, int key, String category)`: the category is a translation key; `RegisterKeyMappingsEvent`
+  has only `register(KeyMapping)` (no categories). A category missing from `KeyMapping.CATEGORY_SORT_ORDER` sorts after
+  vanilla's by its translated text.
+- 26.1's `AddClientReloadListenersEvent.addListener(id, listener)` is 21.1's
+  `RegisterClientReloadListenersEvent.registerReloadListener(listener)` (no id). `AddPackFindersEvent.addPackFinders`,
+  `InputEvent.InteractionKeyMappingTriggered.isPickBlock()` and `Player.hasInfiniteMaterials()` exist unchanged.
+- `@EventBusSubscriber` without `bus` works for mod bus events on FML 4.0.45: `AutomaticEventSubscriber` sends each
+  `IModBusEvent` listener to the mod's bus and the rest to the game bus.
+- `MultiLineEditBox(font, x, y, w, h, placeholder, message)` has `setCharacterLimit` but no line limit, and
+  `setValue(String)` without 26.1's cursor flag.

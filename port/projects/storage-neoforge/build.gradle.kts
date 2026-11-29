@@ -1,8 +1,9 @@
 import java.util.Properties
 
 // Storage's NeoForge side on 1.21.1 (port/storage-errors.md): main's source sets (main, gametest) from
-// port/out/storage/neoforge, against the generated Lib. Included with -PwithStorage=true. One run so far, the GameTest
-// server (Storage's tests on Lib, without Lib's own tests); client and data runs come with the rendering step.
+// port/out/storage/neoforge, against the generated Lib. Included with -PwithStorage=true. Runs: the GameTest server
+// (Storage's tests on Lib, without Lib's own tests) and the client (step 3a: screens, without Storage's models and
+// renderers); the data run comes with the rendering step.
 // Optional mods stay off as in main's default build; only those with a 1.21.1 line in the port's catalog (KubeJS, FTB
 // Teams) are compiled against, so compat for JEI, REI, Curios, AE2, RS and FTB Library shows as missing packages.
 plugins {
@@ -30,6 +31,11 @@ sourceSets {
         java.setSrcDirs(listOf(gen.resolve("gametest/java")))
         resources.setSrcDirs(listOf(gen.resolve("gametest/resources")))
     }
+    // The port's own unit tests (shim/storage/neoforge/src/test), inside FML for the game's registries.
+    test {
+        java.setSrcDirs(listOf(gen.resolve("test/java")))
+        resources.setSrcDirs(listOf(gen.resolve("test/resources")))
+    }
 }
 val gametest = sourceSets["gametest"]
 
@@ -46,6 +52,13 @@ dependencies {
     // source set in Lib; Lib's GameTests themselves stay out of sight, as on main.
     "gametestCompileOnly"(libGametestShim.output)
     compileOnly(libs.jspecify)
+    testCompileOnly(libs.jspecify)
+    testImplementation(project(common.path))
+    testImplementation(project(":lib:neoforge"))
+    testImplementation(project(":lib:common"))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
     // Lib's guide api and the guide_guideme_* GameTests name GuideME's types (bundled in Lib's jar on main).
     compileOnly(libs.guideme)
     compileOnly(libs.kubejs)
@@ -61,6 +74,8 @@ dependencies {
     // come from the mods' source sets below.
     "gametestRuntimeOnly"(libs.guideme)
     "gametestRuntimeOnly"(libs.jade.neoforge)
+    runtimeOnly(libs.guideme)
+    runtimeOnly(libs.jade.neoforge)
 }
 
 val mainProperties = Properties().apply { rootProject.file("../gradle.properties").reader().use { load(it) } }
@@ -84,6 +99,7 @@ tasks.processResources {
 neoForge {
     version = libs.versions.neoforge.asProvider().get()
     addModdingDependenciesTo(gametest)
+    addModdingDependenciesTo(sourceSets.test.get())
 
     mods {
         register("maxtech_lib") {
@@ -101,6 +117,13 @@ neoForge {
         }
     }
 
+    // JUnit inside FML (ModDevGradle's unit test support), as Lib's, so tests can bootstrap the game's registries.
+    unitTest {
+        enable()
+        testedMod = mods["maxtech_storage"]
+        loadedMods = setOf(mods["maxtech_lib"], mods["maxtech_storage"])
+    }
+
     runs {
         register("gameTestServer") {
             type = "gameTestServer"
@@ -109,6 +132,12 @@ neoForge {
             systemProperty("neoforge.enabledGameTestNamespaces",
                 providers.gradleProperty("gametest").map { it.substringBefore(':') }.orElse("maxtech_storage").get())
             gameDirectory = rootProject.file("run/storage-$name")
+        }
+        register("client") {
+            client()
+            gameDirectory = rootProject.file("run/storage-$name")
+            // -PquickPlay=<world> opens run/storage-client/saves/<world> straight from the start.
+            providers.gradleProperty("quickPlay").orNull?.let { programArguments.addAll("--quickPlaySingleplayer", it) }
         }
     }
 }
@@ -120,6 +149,10 @@ evaluationDependsOn(common.path)
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
     val world = rootProject.file("run/storage-gameTestServer/world")
     doFirst { world.deleteRecursively() }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 
 tasks.withType<JavaCompile>().configureEach {

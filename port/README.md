@@ -35,6 +35,8 @@ port/tools/errormap.sh --symbols           # ... plus the most common missing sy
 port/tools/errormap.sh --mod storage --symbols  # Storage against the generated Lib, per area (storage-errors.md)
 (cd port && ./gradlew -PwithStorage=true :storage:common:test)               # Storage's unit tests (plain JUnit)
 (cd port && ./gradlew -PwithStorage=true :storage:neoforge:runGameTestServer) # Storage's GameTests (after --mod storage)
+(cd port && ./gradlew -PwithStorage=true :storage:neoforge:test)             # the port's own Storage unit tests, inside FML
+(cd port && ./gradlew -PwithStorage=true :storage:neoforge:runClient)         # Storage's dev client; -PquickPlay=<world>
 ```
 
 `convert.py` is incremental: `port/out/.port/manifest.json` records each file's source hash, so a rerun converts only
@@ -84,7 +86,7 @@ runs in Git Bash on Windows too (`python3` or `python`, `;` classpath separator,
 | `projects/storage-common`, `projects/storage-neoforge` | Storage's projects (`-PwithStorage=true`), against the generated Lib: error map, unit tests, GameTest server |
 | `rules/storage_shared.py` | Lib's package-wide rules and file-scoped shim moves, rescoped to Storage (`storage-errors.md`) |
 | `rules/storage_api.py` | 26.1 api moves every Storage area needs (tooltips, components, block entity data, `useItemOn`, menus) |
-| `rules/storage_<area>.py` | Storage's rules per area (`storage_saving`, `storage_transfer`, `storage_network`, `storage_crafting`, `storage_logic`, `storage_tools`, `storage_other`, `storage_gametest`, `storage_gui`, `storage_compat`); applied in name order like Lib's |
+| `rules/storage_<area>.py` | Storage's rules per area (`storage_saving`, `storage_transfer`, `storage_network`, `storage_crafting`, `storage_logic`, `storage_tools`, `storage_other`, `storage_gametest`, `storage_gui`, `storage_client`, `storage_compat`); applied in name order like Lib's |
 | `shim/storage/**/storage/shim/**` | Storage's own small adapters (`ItemResults`, `Remainders`, `SmithingParts`, `CodecJsonReloadListener`, `TickSlots`, `ComponentPatches`, `NameCache`) and the render stand-ins (`shim/render`, step 2) |
 | `projects/lib-neoforge` source set `gametestShim` | Lib's GameTest shims (`shim.gametest`) on their own, so Storage's GameTests see them but not Lib's GameTests |
 | `gradle/libs.versions.toml` | 1.21.1 dependency versions (main's catalog stays 26.1.2) |
@@ -125,12 +127,14 @@ other files make into them; main installs each bridge behind `ModList.isLoaded`,
 with none of those mods installed. Storage's `neoforge.mods.toml` drops their optional dependencies (KubeJS, Curios,
 AE2, FTB Teams, Refined Storage) until the compat step; Lib, NeoForge and Minecraft stay.
 
-Until the rendering step (step 3) `exclude.txt` also leaves out Storage's `neoforge/client` package (models, block
-entity renderers, key mapping and menu screen registration) and the model datagen (`*Models`, `ModelBoxes`,
-`StorageModelProvider`), and the client screenshot harness (`ShootClient`, `StorageScreenshotScenes`) as for Lib. A
-1.21.1 client so has no Storage models, renderers, key mappings or screens yet; servers and GameTests load none of it.
-Common's screens compile through the stand-in rules of `rules/storage_gui.py`, and its display painter against the
-render stand-ins in `shim/storage/.../shim/render`, which nothing reaches until the renderers come back.
+Until the rendering step (step 3) `exclude.txt` also leaves out Storage's models, block entity renderers and world
+overlays in `neoforge/client` (the cable mode marks, display parts, smart labels and ghost previews) and the model
+datagen (`*Models`, `ModelBoxes`, `StorageModelProvider`), and the client screenshot harness (`ShootClient`,
+`StorageScreenshotScenes`) as for Lib. Since step 3a the rest of `neoforge/client` is in: the screen registration, key
+mappings, network pick, tooltip reload and still-effects pack (`rules/storage_client.py`); common's screens go through
+`rules/storage_gui.py`, and the display painter compiles against the render stand-ins in `shim/storage/.../shim/render`,
+which only the left-out renderers reach. A 1.21.1 client so opens Storage's screens but draws its blocks without
+Storage's models; servers and GameTests load none of it.
 
 ## Shims and the transfer api
 
@@ -219,6 +223,12 @@ Where the 1.21.1 build intentionally differs from main:
   `MAXTECH_GUIDE_SCENES=write ./gradlew -PwithStorage=true :storage:neoforge:runGameTestServer` (from `port/`, after
   `convert.py --mod storage`), which writes `port/shim/storage/common/src/main/resources/.../guide/`; convert again and
   rerun without it to check.
+
+- Step 3a: a display text past 24 lines is refused at save ("too long") rather than while typing (1.21.1's
+  `MultiLineEditBox` has no line limit); 26.1's `nextStratum` is a z offset of 200 for the rest of the frame; a
+  container screen's contents pass also draws the carried item (26.1 draws it after), so a device flyout covers it.
+- The librarian's research notes trade is missing: 26.1's villager trades are a datapack registry that 1.21.1 lacks
+  (owner decision open), so its GameTest fails on purpose.
 - GuideME 21.1 has no website export, so `guide_guideme_web` is dropped; the texture unit tests (main's generators
   against main's textures) run on main only.
 
