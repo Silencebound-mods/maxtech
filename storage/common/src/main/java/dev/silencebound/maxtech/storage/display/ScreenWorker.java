@@ -20,6 +20,10 @@ import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.sensor.SensorDevice;
 import dev.silencebound.maxtech.storage.sensor.SensorRef;
+import dev.silencebound.maxtech.storage.display.production.ProductionStats;
+import dev.silencebound.maxtech.storage.display.top.TopItems;
+import dev.silencebound.maxtech.storage.display.top.TopStored;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -128,6 +132,14 @@ public final class ScreenWorker
     private boolean rowsDue;
     private boolean feedWorkDue;
     private int rowSends;
+    /** The network whose {@link ProductionStats} the table's rate column leases while someone sees the screen. */
+    private @Nullable NetworkState leasedOn;
+    private @Nullable ProductionStats leasedStats;
+    private @Nullable TopItems sentTop;
+    private int topSends;
+    /** The stacked bar's bytes by kind: items, fluids, other. */
+    private final long[] kindBytes = new long[3];
+    private long @Nullable [] sentKindBytes;
 
     public ScreenWorker(Host host) {
         this.host = host;
@@ -257,6 +269,7 @@ public final class ScreenWorker
             current.bind(state);
         }
         rateNetwork = null;
+        releaseRates();
         if (state == null) {
             // No task runs outside a network; say so now.
             send(DisplayUpdate.OFFLINE, 0, 0, false);
@@ -268,6 +281,8 @@ public final class ScreenWorker
     private void resend() {
         sentAny = false;
         sentTextValues = null;
+        sentTop = null;
+        sentKindBytes = null;
         sentRows = null;
         rowsDue = true;
         historyDue = true;
@@ -357,12 +372,23 @@ public final class ScreenWorker
         textValues = new long[0];
         textSampled = false;
         unwatchNotices();
+        releaseRates();
         RowFeed current = feed;
         if (current != null) {
             current.unbind();
             feed = null;
         }
         sentRows = null;
+    }
+
+    /** Stops counting item moves for the table's rate column, if this screen started it. */
+    private void releaseRates() {
+        NetworkState current = leasedOn;
+        if (current != null) {
+            leasedOn = null;
+            leasedStats = null;
+            ProductionStats.release(current);
+        }
     }
 
     /** Hears of {@code network}'s display notices while the screen shows them. */
@@ -488,6 +514,7 @@ public final class ScreenWorker
             rowFeed.work(transfer.network(), gameTime);
         }
         if (!hasViewers()) {
+            releaseRates();
             return WAIT;
         }
         if (gameTime < nextSend) {
@@ -546,10 +573,105 @@ public final class ScreenWorker
                 return interval;
             }
         }
+        if (source == DisplaySourceKind.TOP_ITEMS) {
+            TopItems top = topItems(network, settings.mode() == DisplayMode.TABLE, gameTime);
+            if (!top.equals(sentTop)) {
+                sendTop(top);
+                nextSend = gameTime + interval;
+            }
+            return Math.max(interval, TopStored.REFRESH_TICKS);
+        }
+        if (source == DisplaySourceKind.STORAGE_KINDS && settings.mode() == DisplayMode.STACK) {
+            network.usedBytesByKind(kindBytes);
+            long[] sent = sentKindBytes;
+            if (sent == null || !Arrays.equals(sent, kindBytes)) {
+                sendKinds();
+                nextSend = gameTime + interval;
+            }
+        }
         if (source.pushed()) {
             return keepAlive > 0 ? keepAlive : WAIT;
         }
         return interval;
+    }
+
+    /**
+     * The items stored most, with their rates when {@code rates} (the table): the shared pass over the totals
+     * ({@link TopStored}), and the network's production stats leased only while someone sees the screen.
+     */
+    private TopItems topItems(NetworkState network, boolean rates, long now) {
+        TopStored top = TopStored.of(network);
+        int size = top.read(network, now);
+        ProductionStats stats = null;
+        if (rates) {
+            if (leasedOn != network) {
+                releaseRates();
+                leasedStats = ProductionStats.lease(network);
+                leasedOn = network;
+            }
+            stats = leasedStats;
+        }
+        List<TopItems.Entry> entries = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            ItemKey key = top.key(i);
+            if (key != null) {
+                entries.add(
+                        new TopItems.Entry(key.item(), top.count(i), stats == null ? 0 : stats.netPerMinute(key, now)));
+            }
+        }
+        return new TopItems(entries);
+    }
+
+    /** Sends the top list to the players who see the screen. */
+    private void sendTop(TopItems top) {
+        ServerLevel current = level;
+        if (current == null) {
+            return;
+        }
+        sentTop = top;
+        List<ServerPlayer> players = DisplayViewers.players(current, chunk);
+        if (players.isEmpty()) {
+            return;
+        }
+        DisplayTopUpdate update = new DisplayTopUpdate(host.pos(), host.side(), top);
+        for (int i = 0; i < players.size(); i++) {
+            DisplaySync.send(players.get(i), update);
+        }
+        topSends++;
+    }
+
+    /** The top list last sent, null before the first; for tests. */
+    public @Nullable TopItems sentTop() {
+        return sentTop;
+    }
+
+    /** Whether the screen counts item moves for its table's rates now; for tests. */
+    public boolean ratesLeased() {
+        return leasedOn != null;
+    }
+
+    /** Top lists sent so far (one per change, whatever the number of viewers); for tests. */
+    public int topSends() {
+        return topSends;
+    }
+
+    /** Sends the stacked bar's bytes by kind to the players who see the screen. */
+    private void sendKinds() {
+        ServerLevel current = level;
+        if (current == null) {
+            return;
+        }
+        long[] copy = kindBytes.clone();
+        sentKindBytes = copy;
+        List<ServerPlayer> players = DisplayViewers.players(current, chunk);
+        if (players.isEmpty()) {
+            return;
+        }
+        DisplayValuesUpdate update = new DisplayValuesUpdate(host.pos(), host.side(), LongArrayList.wrap(copy.clone()));
+        for (int i = 0; i < players.size(); i++) {
+            DisplaySync.send(players.get(i), update);
+        }
+        valueSends++;
     }
 
     /** Brings {@link #rate} up to date; false when this was the first sample on this network. */
@@ -584,10 +706,10 @@ public final class ScreenWorker
             case TAG_COUNT -> tagTotals.length > 0 ? tagTotals[0] : 0;
             case THROUGHPUT, POWER_IN, POWER_OUT -> rate;
             case POWER_STORED -> network.storedEnergy();
-            case BYTES_USED -> network.usedBytes();
+            case BYTES_USED, STORAGE_KINDS -> network.usedBytes();
             case BYTES_FREE -> Math.max(0, network.totalBytes() - network.usedBytes());
             case LOGIC_NOTICES -> network.displayNotices().posted();
-            case TEXT, TASK_BOARD, ALARMS, MATERIAL_LIST, PRODUCTION, CRAFTING_STATUS -> 0;
+            case TEXT, TASK_BOARD, ALARMS, MATERIAL_LIST, PRODUCTION, CRAFTING_STATUS, TOP_ITEMS -> 0;
             case HISTORY -> {
                 var ring = chart.ring();
                 yield ring == null ? 0 : ring.latest();
@@ -694,7 +816,7 @@ public final class ScreenWorker
     private static long max(NetworkState network, DisplaySourceKind source, ChartRecorder chart) {
         return switch (source) {
             case POWER_STORED -> network.energyCapacity();
-            case BYTES_USED, BYTES_FREE -> network.totalBytes();
+            case BYTES_USED, BYTES_FREE, STORAGE_KINDS -> network.totalBytes();
             // A chart has no maximum; the slot carries its state (recording, limit reached, nothing set).
             case HISTORY -> chart.state();
             default -> 0;

@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.display;
 
+import it.unimi.dsi.fastutil.longs.LongList;
+import java.util.Arrays;
+
 /**
  * The arithmetic of the styled faces ({@link DisplayMode#styled()}), apart from drawing so it can be tested. Pure,
  * allocation-free except parsing, any thread.
@@ -27,6 +30,86 @@ public final class DisplayStyles {
         long span = Math.max(Math.abs(first), Math.abs(last));
         long change = last - first;
         return Math.abs(change) * 1000 <= span * STEADY_PER_MILLE ? 0 : change > 0 ? 1 : -1;
+    }
+
+    /** Longest time the ETA face names (a hundred days, in ticks); further out it reads as steady. */
+    public static final long ETA_MAX_TICKS = 100L * 24 * 3600 * 20;
+    /** Ticks in an hour, the width of one bar of the hourly histogram. */
+    public static final long HOUR_TICKS = 72_000;
+    /** The duration units of {@link #unit}. */
+    public static final int SECONDS = 0;
+    public static final int MINUTES = 1;
+    public static final int HOURS = 2;
+    public static final int DAYS = 3;
+
+    /**
+     * Ticks until the value gets where it is heading at the pace it showed from {@code first} to {@code last} over
+     * {@code spanTicks}: positive until it reaches {@code reference} (rising), negative until it reaches 0 (falling), 0
+     * when it is steady, the window is too short, there is nothing to reach, or it is further off than
+     * {@link #ETA_MAX_TICKS}. A value already at the reference counts as nothing left to fill (0).
+     */
+    public static long eta(long first, long last, long spanTicks, long value, long reference) {
+        long change = last - first;
+        if (spanTicks <= 0 || trend(first, last) == 0) {
+            return 0;
+        }
+        long left = change > 0 ? reference - value : value;
+        if ((change > 0 && reference <= 0) || left <= 0) {
+            return 0;
+        }
+        double ticks = (double) left * spanTicks / Math.abs(change);
+        if (ticks > ETA_MAX_TICKS) {
+            return 0;
+        }
+        long whole = Math.max(1, (long) ticks);
+        return change > 0 ? whole : -whole;
+    }
+
+    /**
+     * The unit {@code ticks} is named in: seconds below a minute, minutes below an hour, hours below a day, else days.
+     */
+    public static int unit(long ticks) {
+        long seconds = Math.abs(ticks) / 20;
+        return seconds < 60 ? SECONDS : seconds < 3600 ? MINUTES : seconds < 86_400 ? HOURS : DAYS;
+    }
+
+    /** {@code ticks} counted in {@code unit} ({@link #unit}), at least 1, rounded up. */
+    public static long amount(long ticks, int unit) {
+        long per = switch (unit) {
+            case SECONDS -> 20L;
+            case MINUTES -> 1200L;
+            case HOURS -> HOUR_TICKS;
+            default -> 24 * HOUR_TICKS;
+        };
+        return Math.max(1, (Math.abs(ticks) + per - 1) / per);
+    }
+
+    /**
+     * Averages the points of a chart ({@code ticksPerPoint} apart, oldest first, the newest now) into one bar per hour:
+     * {@code sums.length} bars, the newest last, each the mean of the points in its hour, or -1 when it has none.
+     * {@code counts} is scratch of the same length.
+     */
+    public static void hourly(LongList points, int ticksPerPoint, long[] sums, int[] counts) {
+        int bars = sums.length;
+        Arrays.fill(sums, 0);
+        Arrays.fill(counts, 0);
+        for (int i = 0; i < points.size(); i++) {
+            if (points.getLong(i) == Long.MIN_VALUE) {
+                // A gap the recorder left open.
+                continue;
+            }
+            long age = (long) (points.size() - 1 - i) * ticksPerPoint;
+            long back = age / HOUR_TICKS;
+            if (back >= bars) {
+                continue;
+            }
+            int bar = (int) (bars - 1 - back);
+            sums[bar] += points.getLong(i);
+            counts[bar]++;
+        }
+        for (int bar = 0; bar < bars; bar++) {
+            sums[bar] = counts[bar] == 0 ? -1 : sums[bar] / counts[bar];
+        }
     }
 
     /**

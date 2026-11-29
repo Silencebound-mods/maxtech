@@ -51,6 +51,9 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private final CellFilter.Matcher filter;
     private final int keptKinds;
     private long usedBytes;
+    /** Of {@link #usedBytes}: what fluid keys use, and what kept entries (keys of a removed mod) use. */
+    private long fluidBytes;
+    private final long keptBytes;
     private boolean closed;
     private boolean draining;
     private boolean extractsHeld;
@@ -90,17 +93,24 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         KeptKeys kept = cell.kept;
         this.keptKinds = kept == null ? 0 : kept.size();
         long used = kept == null ? 0 : kept.bytes(type, kindBytes, componentKindBytes);
+        this.keptBytes = used;
+        long fluid = 0;
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
             StackKey key = keys.key(entry.getIntKey());
             if (key != null) {
                 // Saturates: kept entries of a kind the type refuses count as Long.MAX_VALUE (the cell is full).
-                long sum = used + bytes(key, entry.getLongValue());
+                long own = bytes(key, entry.getLongValue());
+                long sum = used + own;
                 used = sum < used ? Long.MAX_VALUE : sum;
+                if (key.kind() == StackKey.Kind.FLUID) {
+                    fluid += own;
+                }
             }
         }
         this.usedBytes = used;
+        this.fluidBytes = fluid;
     }
 
     /** A position in the undo log; pooled, since one is taken per transaction depth that changes the cell. */
@@ -167,7 +177,11 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private void apply(int id, StackKey key, long delta) {
         long before = counts.count(id);
         long after = counts.add(id, delta);
-        usedBytes += bytes(key, after) - bytes(key, before);
+        long change = bytes(key, after) - bytes(key, before);
+        usedBytes += change;
+        if (key.kind() == StackKey.Kind.FLUID) {
+            fluidBytes += change;
+        }
         logIds.add(id);
         logDeltas.add(delta);
     }
@@ -278,6 +292,16 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         return usedBytes;
     }
 
+    @Override
+    public long fluidBytes() {
+        return fluidBytes;
+    }
+
+    @Override
+    public long keptBytes() {
+        return keptBytes;
+    }
+
     /** The cell's capacity in bytes, as read when it was mounted. */
     @Override
     public long totalBytes() {
@@ -325,7 +349,11 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
             long before = counts.count(id);
             long after = counts.add(id, -logDeltas.getLong(i));
             if (key != null) {
-                usedBytes += bytes(key, after) - bytes(key, before);
+                long change = bytes(key, after) - bytes(key, before);
+                usedBytes += change;
+                if (key.kind() == StackKey.Kind.FLUID) {
+                    fluidBytes += change;
+                }
             }
         }
         logIds.size(snapshot.position);

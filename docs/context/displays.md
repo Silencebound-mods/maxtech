@@ -25,7 +25,9 @@ screens. Verified API facts: `.claude/skills/neoforge-26-1/storage-facts.md`.
 | `smartlabel/` (`LabelWorker`, `SmartLabelBlockEntity`, `LabelMode`) | Small block on any face. `LabelWorker` mirrors `ScreenWorker`: counts pushed by a per-key listener, the block behind read through `MachineReader`, sleeps unwatched. `LabelMode` ids are saved. |
 
 Source ids in use: 0 item_count, 1 tag_count, 2 throughput, 3 power_stored, 4 power_in, 5 power_out, 6 bytes_used,
-7 bytes_free, 8 logic_notices, 9 text, 10 history, 11 task_board (rows), 12 alarms (rows), 14 production (rows).
+7 bytes_free, 8 logic_notices, 9 text, 10 history, 11 task_board (rows), 12 alarms (rows), 14 production (rows), 15 crafting_status (rows), 16 top_items, 17 storage_kinds. Mode ids:
+0 value, 1 line, 2 bar, 3 big, 4 progress, 5 light, 6 gauge, 7 ring, 8 spark, 9 grid, 10 table, 11 stack, 12 eta, 13 hist,
+14 ticker.
 **13 is reserved for the build material list.** Gaps are fine: `byId` reads an unknown id as `ITEM_COUNT`.
 
 ## Threading and refresh

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongLists;
@@ -48,6 +49,10 @@ public final class DisplayView {
     private @Nullable Object layout;
     private @Nullable String layoutText;
     private int layoutKey;
+    private TopItems top = TopItems.EMPTY;
+    private int topVersion;
+    private @Nullable Object topLayout;
+    private int topLayoutKey;
     private ScreenRows rows = ScreenRows.EMPTY;
     private int rowsVersion;
     private @Nullable Object rowsLayout;
@@ -84,6 +89,33 @@ public final class DisplayView {
         this.layout = layout;
         this.layoutText = text;
         this.layoutKey = key;
+    }
+
+    /** Takes the items a top-items screen lists, the server sent. */
+    public void top(TopItems top) {
+        this.top = top;
+        topVersion++;
+    }
+
+    /** The items a top-items screen lists; empty before the first. */
+    public TopItems top() {
+        return top;
+    }
+
+    /** Counts the top lists received; a changed count means the laid-out list is out of date. */
+    public int topVersion() {
+        return topVersion;
+    }
+
+    /** The renderer's laid-out top list for {@code key}, or null when it made it for another key. */
+    public @Nullable Object cachedTop(int key) {
+        return key == topLayoutKey ? topLayout : null;
+    }
+
+    /** Keeps the renderer's laid-out top list for {@link #cachedTop}. */
+    public void cacheTop(Object layout, int key) {
+        topLayout = layout;
+        topLayoutKey = key;
     }
 
     /** Takes a list screen's rows the server sent. */
