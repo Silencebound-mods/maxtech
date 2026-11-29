@@ -4,8 +4,10 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.lib.client.conduit.ConduitLooks;
 import dev.silencebound.maxtech.lib.client.menu.ToolkitScreen;
+import dev.silencebound.maxtech.lib.client.tooltip.RichTooltips;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.conduit.ContentsPacking;
 import dev.silencebound.maxtech.lib.menu.LibMenus;
@@ -22,8 +24,8 @@ import net.neoforged.fml.common.Mod;
 @Mod(value = MaxtechLib.MOD_ID, dist = Dist.CLIENT)
 public final class MaxtechLibClient {
     /** Top sections of Lib's config files, most often changed first. */
-    private static final List<String> CONFIG_ORDER = List.of("overlay", "text", "accessibility", "highlights",
-            "facades", "energy", "networks", "security", "scheduler", "sync", "workers");
+    private static final List<String> CONFIG_ORDER = List.of("overlay", "text", "tooltips", "accessibility",
+            "highlights", "facades", "energy", "networks", "security", "scheduler", "sync", "workers");
 
     public MaxtechLibClient(ModContainer container) {
         ConfigScreens.register(container, CONFIG_ORDER);
@@ -34,5 +36,7 @@ public final class MaxtechLibClient {
         LibMenus.bindScreensWith(ToolkitScreen::bind);
         // Before any addon's construction too, where mods declare their guides (Guides.register).
         LibGuides.install();
+        // Before any item tooltip is built.
+        Tooltips.bindClient(RichTooltips::offer);
     }
 }

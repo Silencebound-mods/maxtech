@@ -1,5 +1,13 @@
 package dev.silencebound.maxtech.storage.cell;
 
+import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
+import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
+import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
+import dev.silencebound.maxtech.lib.api.text.TooltipSection;
+import dev.silencebound.maxtech.lib.api.text.TooltipState;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.recovery.CellRecovery;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -84,29 +92,43 @@ public class StorageCellItem extends Item {
                 ? data.totalBytes()
                 : StorageServerConfig.loadedOr(() -> data.capacity(casing), 0);
         Object shownTotal = total > 0 ? total : "?";
-        lines.accept(Component.translatable(BYTES_KEY, data.usedBytes(), shownTotal).withStyle(ChatFormatting.GRAY));
-        lines.accept(Component.translatable(KINDS_KEY, data.kinds()).withStyle(ChatFormatting.GRAY));
+        TooltipBuilder tooltip = Tooltips.builder(AccentTheme.LIB);
+        Component bytes = Component.translatable(BYTES_KEY, data.usedBytes(), shownTotal)
+                .withStyle(ChatFormatting.GRAY);
+        if (total > 0) {
+            tooltip.bar(TooltipBar.STORAGE, bytes, data.usedBytes(), total);
+        } else {
+            tooltip.stat(TooltipIcon.BYTES, bytes);
+        }
+        tooltip.stat(TooltipIcon.KINDS, Component.translatable(KINDS_KEY, data.kinds()).withStyle(ChatFormatting.GRAY));
         if (data.kept() > 0) {
-            lines.accept(Component.translatable(KEPT_KEY, data.kept()).withStyle(ChatFormatting.GOLD));
+            tooltip.section(TooltipSection.STATE).state(TooltipState.ACTION,
+                    Component.translatable(KEPT_KEY, data.kept()));
         }
-        lines.accept(Component.translatable(MEMORY_KEY, data.memory().size(), casing.memorySlots())
-                .withStyle(ChatFormatting.DARK_GRAY));
-        if (casing.bulk()) {
-            lines.accept(Component.translatable(BULK_KEY).withStyle(ChatFormatting.DARK_GRAY));
-        }
-        for (Item addon : data.addons()) {
-            lines.accept(Component.translatable(ADDONS_KEY, Component.translatable(addon.getDescriptionId()))
-                    .withStyle(ChatFormatting.DARK_AQUA));
-        }
-        if ((data.has(CellAddon.PARTITION) || data.has(CellAddon.VOID_OVERFLOW)) && !data.filter().isBlank()) {
-            lines.accept(Component
-                    .translatable(filterKey(data.filter()),
-                            data.filter().entries().size() + data.filter().kept().size())
-                    .withStyle(ChatFormatting.DARK_AQUA));
-        }
+        // The parts are details: the drawn tooltip shows them while Shift is held, text views always.
+        tooltip.detail(TooltipDetail.SHIFT, parts -> {
+            parts.section(TooltipSection.ABOUT)
+                    .line(Component.translatable(MEMORY_KEY, data.memory().size(), casing.memorySlots())
+                            .withStyle(ChatFormatting.DARK_GRAY));
+            if (casing.bulk()) {
+                parts.line(Component.translatable(BULK_KEY).withStyle(ChatFormatting.DARK_GRAY));
+            }
+            for (Item addon : data.addons()) {
+                parts.line(Component.translatable(ADDONS_KEY, Component.translatable(addon.getDescriptionId()))
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            }
+            if ((data.has(CellAddon.PARTITION) || data.has(CellAddon.VOID_OVERFLOW)) && !data.filter().isBlank()) {
+                parts.line(Component
+                        .translatable(filterKey(data.filter()),
+                                data.filter().entries().size() + data.filter().kept().size())
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            }
+        });
         if (flag.isAdvanced() && data.hasId()) {
-            lines.accept(Component.translatable(ID_KEY, data.id()).withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.section(TooltipSection.ABOUT)
+                    .line(Component.translatable(ID_KEY, data.id()).withStyle(ChatFormatting.DARK_GRAY));
         }
+        tooltip.appendTo(lines);
     }
 
     /** The tooltip line's key for a filter: allow or deny list, exact or fuzzy. */

@@ -138,6 +138,9 @@
   "maxtech_lib.configuration.text": "Text",
   "maxtech_lib.configuration.text.scale": "Text size",
   "maxtech_lib.configuration.text.scale.tooltip": "Text size on MaxTech screens, independent of the GUI scale: normal, large (1.25x) or larger (1.5x).",
+  "maxtech_lib.configuration.tooltips": "Tooltips",
+  "maxtech_lib.configuration.tooltips.accentFrame": "Accent frame",
+  "maxtech_lib.configuration.tooltips.accentFrame.tooltip": "Draw MaxTech item tooltips in their mod's accent frame (graphite, cyan for Storage) instead of vanilla's purple frame. Off keeps the frame of vanilla or of a resource pack.",
   "maxtech_lib.configuration.transfer": "Transfer ports",
   "maxtech_lib.configuration.transfer.energyPerOp": "Energy per operation (MU)",
   "maxtech_lib.configuration.transfer.energyPerOp.tooltip": "Most energy (MU) one operation of a transfer port moves through one face.",
@@ -189,5 +192,16 @@
   "recipe_viewer.maxtech.not_consumed": "Not consumed",
   "tooltip.maxtech.facade.looks_like": "Looks like %s",
   "tooltip.maxtech.jade.more": "...and %s more; use a scanner for the rest",
-  "tooltip.maxtech.scanner": "Use on a block to print its stats and network to chat."
+  "tooltip.maxtech.scanner": "Use on a block to print its stats and network to chat.",
+  "tooltip.maxtech_lib.hint.ctrl": "Hold %s for technical numbers",
+  "tooltip.maxtech_lib.hint.shift": "Hold %s for details",
+  "tooltip.maxtech_lib.key.ctrl": "Ctrl",
+  "tooltip.maxtech_lib.key.shift": "Shift",
+  "tooltip.maxtech_lib.section.about": "About",
+  "tooltip.maxtech_lib.section.hints": "Tips",
+  "tooltip.maxtech_lib.section.state": "State",
+  "tooltip.maxtech_lib.section.stats": "Stats",
+  "tooltip.maxtech_lib.stat": "%s: %s",
+  "tooltip.maxtech_lib.tier": "Tier: %s / %s",
+  "tooltip.maxtech_lib.tier.label": "Tier"
 }
