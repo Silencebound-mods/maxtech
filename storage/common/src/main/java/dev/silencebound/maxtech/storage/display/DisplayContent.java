@@ -92,6 +92,14 @@ public final class DisplayContent {
     public static final String GRAPHS_LOCKED_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.graphs_locked";
     public static final String OFFLINE_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.offline";
     public static final String STOPPED_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.stopped";
+    /** Settings GUI: the source button, the preset grid and the source picker. */
+    public static final String SOURCE_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.source";
+    public static final String PRESETS_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.presets";
+    public static final String PRESETS_TITLE_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.presets_title";
+    public static final String OTHER_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.other";
+    public static final String BACK_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.back";
+    public static final String PRESET_TIP_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.preset_tip";
+    public static final String NO_PREVIEW_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.no_preview";
     /** Settings GUI: what a screen showing logic notices shows. */
     public static final String NOTICES_HINT_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.notices_hint";
     /** On the screen: no notice from the last {@link DisplayView#NOTICE_TICKS} ticks. */
@@ -293,6 +301,36 @@ public final class DisplayContent {
         ModContent.CONTENT.translation(DisplaySourceKind.BYTES_USED.unitKey(), "%s B");
         ModContent.CONTENT.translation(SHOWS_KEY, "Shows: %s (%s)");
         ModContent.CONTENT.translation(WINDOW_KEY, "Window: %s s");
+        for (DisplayControls.Group group : DisplayControls.Group.values()) {
+            ModContent.CONTENT.translation(group.translationKey(), switch (group) {
+                case COUNTS -> "Counts";
+                case RATES -> "Rates";
+                case POWER -> "Power";
+                case STORAGE -> "Storage";
+                case LISTS -> "Text & lists";
+            });
+        }
+        for (DisplayPreset preset : DisplayPreset.values()) {
+            ModContent.CONTENT.translation(preset.translationKey(), switch (preset) {
+                case ITEM_COUNTER -> "Item counter";
+                case STORAGE_USAGE -> "Storage usage";
+                case POWER -> "Power";
+                case TEXT_SIGN -> "Text sign";
+                case TASK_BOARD -> "Task board";
+                case ALARMS -> "Alarms";
+                case PRODUCTION -> "Production";
+                case CRAFTING_STATUS -> "Crafting status";
+                case TOP_ITEMS -> "Top items";
+                case STOCK_TARGET -> "Stock target";
+            });
+        }
+        ModContent.CONTENT.translation(SOURCE_KEY, "Source: %s");
+        ModContent.CONTENT.translation(PRESETS_KEY, "Presets");
+        ModContent.CONTENT.translation(PRESETS_TITLE_KEY, "What should this display show?");
+        ModContent.CONTENT.translation(OTHER_KEY, "Other settings");
+        ModContent.CONTENT.translation(BACK_KEY, "Back");
+        ModContent.CONTENT.translation(PRESET_TIP_KEY, "Shows: %s, as %s");
+        ModContent.CONTENT.translation(NO_PREVIEW_KEY, "No data yet");
         ModContent.CONTENT.translation(ACCENT_KEY, "Colour");
         ModContent.CONTENT.translation(NOTHING_KEY, "Nothing set");
         ModContent.CONTENT.translation(GRAPHS_LOCKED_KEY, "Graphs need research");

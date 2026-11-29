@@ -1,0 +1,42 @@
+package dev.silencebound.maxtech.storage.display;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.Box;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Lib's layout check over every view of the display settings screen: no widget leaves the panel or overlaps one. */
+class DisplaySetupLayoutTest {
+    /** The grid and the picker hide the inventory, so they may use the whole panel; the settings stop above it. */
+    private static List<String> check(List<Box> widgets, int height) {
+        return LayoutCheck.problems(DisplayMenu.WIDTH, height, List.of(), widgets);
+    }
+
+    @Test
+    void presetGridIsClean() {
+        assertEquals(List.of(), check(DisplaySetupLayout.presets(), DisplayMenu.HEIGHT));
+    }
+
+    @Test
+    void sourcePickerIsClean() {
+        assertEquals(List.of(), check(DisplaySetupLayout.picker(), DisplayMenu.HEIGHT));
+        assertEquals(DisplaySourceKind.values().length, DisplaySetupLayout.pickerCells().size());
+    }
+
+    @Test
+    void settingsAreCleanForEverySourceAndStyle() {
+        List<String> problems = new ArrayList<>();
+        for (DisplaySourceKind source : DisplaySourceKind.values()) {
+            for (DisplayMode mode : DisplayControls.modes(source)) {
+                DisplaySettings settings = DisplaySettings.DEFAULT.withSource(source).withMode(mode);
+                for (String problem : check(DisplaySetupLayout.settings(settings), DisplayMenu.INVENTORY_Y)) {
+                    problems.add(source + "/" + mode + ": " + problem);
+                }
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+}

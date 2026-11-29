@@ -11,6 +11,8 @@ Api changes are marked **Api**.
   amount and light thresholds in the settings screen. Old saves load unchanged.
 - Display panels: item icon grid and table (new Top items source), stacked bar by kind (new Storage by kind source),
   time left, hourly bars and a scrolling ticker. Old saves load unchanged.
+- Display panels: a new panel opens on ten presets, the source button opens a grouped picker, the settings show only the
+  controls the source uses and a live preview draws the face.
 - REI: entries can be dragged onto the pattern terminal's draft slots, the request board's request slot, port filter
   slots and the view filter, as with JEI.
 - Guide: 3D scenes on eleven pages (getting started, cables, drives, terminals, ports, pattern providers, crafting
