@@ -52,7 +52,7 @@ world and its seed are in `docs/release/screenshots.md`.
 ## Building something to look at (dev runs only)
 
 - `/maxtech_storage showcase list` lists the stations; `showcase <station> here` builds one around you, `showcase`
-  builds them all next to you, `showcase clear` removes every build in the dimension, `showcase reset-steps` resets
+  builds them all next to you (rows of five, pads 15 blocks wide, each part with a display label), `showcase clear` removes every build in the dimension, `showcase reset-steps` resets
   the step walls.
 - `/maxtech_storage scene place|save|view <scene>` places, saves and frames the five release scenes.
 - `/maxtech_storage shoot <station>` or `shoot all` frames each station and saves

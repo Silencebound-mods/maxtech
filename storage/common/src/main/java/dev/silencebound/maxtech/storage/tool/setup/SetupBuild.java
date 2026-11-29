@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.setup;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.carried.CarriedItems;
@@ -289,7 +290,7 @@ public final class SetupBuild {
     public static Store store(MinecraftServer server) {
         Store loaded = store;
         if (loaded == null) {
-            loaded = server.overworld().getDataStorage().computeIfAbsent(Store.TYPE);
+            loaded = LegacySavedData.computeIfAbsent(server, Store.TYPE);
             store = loaded;
         }
         return loaded;

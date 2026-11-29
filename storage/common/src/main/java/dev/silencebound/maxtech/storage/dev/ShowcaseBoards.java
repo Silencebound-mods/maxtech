@@ -30,9 +30,9 @@ public final class ShowcaseBoards {
     /** Ticks between detector checks. */
     static final int CHECK_INTERVAL = 20;
     /** Wall size in panels, along x and y, and its pad-local corner (west end, bottom) on the north fence line. */
-    static final int WALL_X = 5;
-    static final int WALL_WIDTH = 4;
-    static final int WALL_HEIGHT = 3;
+    public static final int WALL_X = Showcase.PAD / 2 + 1;
+    public static final int WALL_WIDTH = 4;
+    public static final int WALL_HEIGHT = 3;
 
     static final String OPEN_BOX = "☐";
     static final String DONE_MARK = "✔";

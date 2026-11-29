@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.cell;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
@@ -95,7 +96,7 @@ public final class CellStorage extends SavedData {
 
     /** The server's cell storage, from the Overworld's save data. */
     public static CellStorage get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /** One cell's contents and what it was saved as. */
