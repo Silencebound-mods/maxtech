@@ -114,6 +114,17 @@ jobs:
         if: env.PUSH != 'true' && steps.areas.outputs.farms == 'true'
         run: .github/scripts/gametests.sh farms
 
+      # The network bridge against the real AE2 and Refined Storage (dev-only runtime deps from Maven Central and
+      # Modrinth's maven, never in the jar or datagen): nightly, manual, and PRs that touch the bridge. On 1.21.1
+      # -Pgametest selects the namespace only, so each step runs Storage's whole suite with that mod loaded.
+      - name: GameTests (storage, AE2 bridge)
+        if: env.PUSH != 'true' && steps.areas.outputs.ae2 == 'true'
+        run: ./gradlew :storage:neoforge:runGameTestServer -PwithAe2=true "-Pgametest=maxtech_storage:ae2_*" --no-daemon
+
+      - name: GameTests (storage, RS bridge)
+        if: env.PUSH != 'true' && steps.areas.outputs.rs == 'true'
+        run: ./gradlew :storage:neoforge:runGameTestServer -PwithRs=true "-Pgametest=maxtech_storage:rs_*" --no-daemon
+
       # Perf trends (perf skill): every perf_* result of the GameTest steps above as JSON. Nightly and manual runs on
       # main store it as perf-results-main, the baseline; a PR stores perf-results for the perf-trends job.
       - name: Collect perf results

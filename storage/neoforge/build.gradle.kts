@@ -12,8 +12,8 @@ dependencies {
     // REI is optional (compat.rei); only its API is compiled against. Its NeoForge jar also holds the default plugin and
     // the @REIPluginClient annotation.
     compileOnly(libs.rei.neoforge)
-    // KubeJS and FTB Teams are compiled against only, as Lib's optional compat; Storage's other compat packages (AE2,
-    // RS, Curios, KubeJS, FTB Teams, CC: Tweaked) are not on 1.21.1 yet, so those mods do not join its dev runs.
+    // KubeJS and FTB Teams are compiled against only, as Lib's optional compat; Storage's own compat packages for them
+    // (and for Curios, CC: Tweaked) are not on 1.21.1 yet, so those mods do not join its dev runs.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)
     compileOnly(libs.ftb.teams.neoforge) { isTransitive = false }
@@ -30,6 +30,35 @@ dependencies {
         runtimeOnly(libs.jei.neoforge)
     }
     runtimeOnly(libs.jade.neoforge)
+    // Applied Energistics 2 (LGPL-3.0) is optional (compat.ae2, the network bridge's AE2 side); compiled against only,
+    // never bundled. From Maven Central, where AE2 publishes. The full jar, not the api classifier: the ae2_* GameTests
+    // build an AE2 grid from its block entities. With withAe2=true it joins the dev client, server and GameTest runs
+    // (-PwithAe2=true); its POM's GuideME (21.1.1) resolves to Lib's newer one. Never datagen or the jar. On 1.21.1
+    // -Pgametest picks a namespace only, so such a GameTest run is Storage's whole suite with AE2 loaded.
+    val ae2 = "org.appliedenergistics:appliedenergistics2:19.2.20"
+    compileOnly(ae2) { isTransitive = false }
+    val withAe2 = providers.gradleProperty("withAe2").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withAe2) {
+        runtimeOnly(ae2)
+    }
+    // Refined Storage is optional (compat.refinedstorage, the network bridge; MIT). RS publishes no public maven, so this
+    // is its NeoForge mod jar from Modrinth's maven, by version id (lHHiI26k = refinedstorage-neoforge-2.0.9 for
+    // 1.21.1; the plain version number is shared with the Fabric file). Compiled against only, never bundled. It joins
+    // the dev runs only with withRs=true (or withRS), for bridging by hand and for the rs_* GameTests; never the jar or
+    // datagen. CI runs the bridge GameTests in steps of their own (nightly, and on PRs touching the bridge); the plain
+    // suite tests the bridge through a fake.
+    val refinedStorage = "maven.modrinth:refined-storage:lHHiI26k"
+    compileOnly(refinedStorage)
+    // RS's API types carry @API(status = ...) from apiguardian; without the annotation class javac warns, and -Werror
+    // fails the build.
+    compileOnly("org.apiguardian:apiguardian-api:1.1.2")
+    val withRs = (providers.gradleProperty("withRs").orElse(providers.gradleProperty("withRS")))
+        .map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withRs) {
+        runtimeOnly(refinedStorage)
+    }
     // Unit tests run inside FML with both mods loaded; they compile against both.
     testImplementation(project(":storage:common"))
     testImplementation(project(":lib:neoforge"))

@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.neoforge.platform.ConfigTranslations;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageConfigNames;
 import dev.silencebound.maxtech.storage.dev.Showcase;
+import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeViews;
@@ -41,6 +42,8 @@ final class StorageLanguageProvider extends ContentLanguageProvider {
         });
         // The dev showcase command (dev runs only); its texts live beside the builder.
         Showcase.translations().forEach(this::add);
+        // The network bridge's AE2 side; Ae2Lang holds no AE2 classes.
+        Ae2Lang.translations().forEach(this::add);
         // Names and tooltips of every config value and section for NeoForge's config screen.
         ConfigTranslations.english(MaxtechStorage.MOD_ID, StorageConfigNames.NAMES).forEach(this::add);
     }

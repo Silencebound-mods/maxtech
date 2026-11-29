@@ -1468,6 +1468,39 @@ Parts, by topic. A new section goes at the end of the part it fits:
   which calls `networkChanged(null)`), so a bridge unmounts before its network object changes; devices joining or
   leaving the bridge's network reach `ExportedStorage`'s listener as native deltas (`rs_export_follows_network`).
 
+## AE2 and Refined Storage on 1.21.1 (bridges back in main; verified 2026-11-29 in the AE2 19.2.20 sources jar, `javap` on the RS 2.0.9 jar, by compiling and by the bridge GameTests with `-PwithAe2=true` / `-PwithRs=true`)
+
+The 26.1 sections below hold for 1.21.1 except for these points.
+
+- AE2 for 1.21.1 is `org.appliedenergistics:appliedenergistics2:19.2.20` on Maven Central (main jar, `api`, `sources`).
+  Its mods.toml needs NeoForge `[21.1.169,)`, Minecraft `[1.21.1]` and GuideME `[21.1.1,)`; the POM's runtime GuideME
+  21.1.1 resolves to Lib's 21.1.22 in Storage's dev runs.
+- AE2 19 has no transfer-resource keys: `AEItemKey.of(ItemStack)` (null for an empty stack, copies it) and
+  `AEFluidKey.of(FluidStack)` / `of(Fluid)`. Back: `AEItemKey.getItem()` plus `getReadOnlyStack().getComponentsPatch()`,
+  `AEFluidKey.getFluid()` plus `toStack(1).getComponentsPatch()`. The storage, grid, capability and mount APIs
+  (`MEStorage`, `IStorageService.add/removeGlobalStorageProvider`, `AECapabilities.IN_WORLD_GRID_NODE_HOST` as a
+  `Void` capability, `NetworkStorage.priorityInventory`) have the same names and shapes as in 26.1.13-beta.
+- Refined Storage for 1.21.1 is 2.0.9 (released the same day as 3.2.1 for 26.1): `maven.modrinth:refined-storage:lHHiI26k`
+  (`refinedstorage-neoforge-2.0.9.jar`, NeoForge `[21.1.181,)`, one jar without jar-in-jar). Every RS class and method
+  the bridge, its showcase and the `rs_*` tests use exists unchanged (`javap`), including `ItemResource(Item,
+  DataComponentPatch)`, `CompositeAwareChild`, `ParentComposite` and `RefinedStorageNeoForgeApi`; apiguardian is still
+  needed on the compile classpath.
+- 1.21.1 differences on our side: `Level.neighborChanged(BlockPos, Block, BlockPos fromPos)` (26.1 takes an
+  `Orientation`), `Item.inventoryTick(ItemStack, Level, Entity, int slot, boolean selected)`, `BuiltInRegistries.X.get`
+  for `getValue`.
+- On 1.21.1 `-Pgametest` selects a namespace only (`neoforge.enabledGameTestNamespaces`), so
+  `-PwithAe2=true -Pgametest='maxtech_storage:ae2_*'` runs Storage's whole suite with AE2 loaded; the `ae2_*` and `rs_*`
+  tests register only when their mod is loaded.
+- An RS 2.0.9 disk put into a disk drive in the tick the drive was placed (before RS gave its node a network) never
+  joins the network: the root storage stays empty and inserts return 0, although the disk has its
+  `refinedstorage:storage_reference`. Put in once the network is there, it works (`rs_showcase_bridges`, the showcase's
+  RS builder). On 26.1 with RS 3.2.1 the early insert worked.
+- Data components survive both bridges both ways (`ae2_bridge_components_*`, `rs_components_*`: a renamed and
+  enchanted sword, a written book, a potion, named water), and both read amounts above `Integer.MAX_VALUE`. Moves stay
+  within the bridge rate (an int per second). AE2 cells cannot hold that much, so AE2 is tested only reading Storage.
+  An insert into an RS network's root storage also fills a mounted Storage export (up to the bridge rate), so a test
+  that wants items only on an RS disk inserts into the `StorageImpl` before `addSource`.
+
 ## Refined Storage 3.2.1 (M7b item 3; verified 2026-10-10 in the refinedstorage2 `v3.2.1` sources, by compiling and by the `rs_*` GameTests with `-PwithRs=true`)
 
 - No public maven: RS publishes to GitHub Packages (needs a token), not to Maven Central. Use Modrinth's maven by
