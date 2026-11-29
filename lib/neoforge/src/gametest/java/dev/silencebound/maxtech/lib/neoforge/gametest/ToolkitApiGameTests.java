@@ -15,15 +15,15 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -31,7 +31,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The toolkit through its public api, on the demo machine ({@link ToolkitDemo}): the definition opens for a server
@@ -46,7 +46,7 @@ public final class ToolkitApiGameTests {
             "toolkit_api_hotbar_shift_click", "toolkit_api_close", "toolkit_api_first_tick",
             "toolkit_api_value_shown_when"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            Registries.TEST_FUNCTION);
+            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     /** Menu index of the player's first main-inventory slot: after the machine's eleven slots. */
     private static final int MAIN = ToolkitDemo.SIZE;
@@ -72,9 +72,12 @@ public final class ToolkitApiGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("toolkit_api"));
         for (String name : NAMES) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -89,9 +92,10 @@ public final class ToolkitApiGameTests {
     private static void withOpenMenu(GameTestHelper helper, Body body) {
         helper.setBlock(POS, ToolkitDemo.BLOCK.get().defaultBlockState());
         if (!(helper.getLevel().getBlockEntity(helper.absolutePos(POS)) instanceof MachineEntity machine)) {
-            throw helper.assertionException("No machine block entity");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine block entity");
         }
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         try (MenuTesting.Session<MachineEntity> session = MenuTesting.open(ToolkitDemo.DEFINITION, player, machine)) {
             body.run(helper, player, machine, session);
         } finally {
@@ -149,7 +153,7 @@ public final class ToolkitApiGameTests {
         withOpenMenu(helper, (h, player, machine, session) -> {
             Layout.Value line = ToolkitDemo.DEFINITION.plan().boxes().stream().map(LayoutPlan.Box::node)
                     .filter(Layout.Value.class::isInstance).map(Layout.Value.class::cast).findFirst()
-                    .orElseThrow(() -> h.assertionException("No value line"));
+                    .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("No value line"));
             machine.cycles = 0;
             session.tick();
             h.assertFalse(line.shownIn(session.clientValues()), "shown without cycles");
@@ -213,10 +217,10 @@ public final class ToolkitApiGameTests {
             h.assertFalse(slot.mayPlace(new ItemStack(Items.IRON_INGOT)), "output takes items");
             h.assertTrue(slot.mayPickup(player), "output cannot be taken from");
             menu.setCarried(new ItemStack(Items.RAW_IRON, 3));
-            menu.clicked(output, 0, ContainerInput.PICKUP, player);
+            menu.clicked(output, 0, ClickType.PICKUP, player);
             h.assertValueEqual(machine.slots.stack(output).getCount(), 4, "output after a click with a stack");
             menu.setCarried(ItemStack.EMPTY);
-            menu.clicked(output, 0, ContainerInput.QUICK_MOVE, player);
+            menu.clicked(output, 0, ClickType.QUICK_MOVE, player);
             h.assertTrue(machine.slots.stack(output).isEmpty(), "output after the shift-click");
             h.assertTrue(player.getInventory().contains(new ItemStack(Items.IRON_INGOT)), "ingots with the player");
         });
@@ -257,7 +261,7 @@ public final class ToolkitApiGameTests {
             } catch (IndexOutOfBoundsException expected) {
                 return;
             }
-            throw h.assertionException("Player slot 36 was accepted");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("Player slot 36 was accepted");
         });
     }
 

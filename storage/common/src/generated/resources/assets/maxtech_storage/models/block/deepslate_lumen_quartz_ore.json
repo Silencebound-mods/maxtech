@@ -78,6 +78,7 @@
       ]
     }
   ],
+  "render_type": "minecraft:cutout",
   "textures": {
     "layer0": "minecraft:block/deepslate",
     "layer1": "maxtech_storage:block/lumen_quartz_ore_overlay",

@@ -32,7 +32,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -42,7 +42,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Pick block from the network (M7C item 7): middle-clicking a stone bricks block (the test mods give cobblestone
@@ -150,7 +150,7 @@ public final class NetworkPickGameTests {
             helper.assertValueEqual(NetworkPick.pick(player, target), NetworkPick.Outcome.PICKED, "picked");
             helper.assertValueEqual(inventory.getItem(1).getCount(), 64, "a stack in the first free hotbar slot");
             helper.assertTrue(inventory.getItem(1).is(Items.STONE_BRICKS), "stone bricks");
-            helper.assertValueEqual(inventory.getSelectedSlot(), 1, "selected");
+            helper.assertValueEqual(inventory.selected, 1, "selected");
             helper.assertValueEqual(inventory.getItem(0).getCount(), 5, "the dirt stays");
             helper.assertValueEqual(state(helper).contents().amount(BRICKS), 36L, "the rest stored");
             helper.assertTrue(WirelessTerminalItem.energy(terminal) < 10_000, "the terminal paid");
@@ -196,11 +196,11 @@ public final class NetworkPickGameTests {
                     helper.assertValueEqual(state(helper).contents().amount(BRICKS), 100L, "nothing taken");
                     for (ServerPlayer player : List.of(bare, unbound, stranger)) {
                         helper.assertValueEqual(player.getInventory().countItem(Items.STONE_BRICKS), 0,
-                                player.getGameProfile().name() + " got nothing");
+                                player.getGameProfile().getName() + " got nothing");
                     }
                     for (ServerPlayer player : List.of(unbound, stranger, owner, full)) {
                         helper.assertValueEqual(WirelessTerminalItem.energy(player.getInventory().getItem(20)), 10_000,
-                                player.getGameProfile().name() + "'s terminal charge");
+                                player.getGameProfile().getName() + "'s terminal charge");
                     }
                 }).thenSucceed();
     }
@@ -226,7 +226,7 @@ public final class NetworkPickGameTests {
             helper.assertValueEqual(NetworkPick.pick(player, target), NetworkPick.Outcome.PICKED, "picked");
             helper.assertTrue(inventory.getItem(0).is(Items.STONE_BRICKS), "the selected slot holds the stack");
             helper.assertValueEqual(inventory.getItem(0).getCount(), 64, "a full stack");
-            helper.assertValueEqual(inventory.getSelectedSlot(), 0, "selected");
+            helper.assertValueEqual(inventory.selected, 0, "selected");
             helper.assertTrue(inventory.getItem(9).is(Items.DIRT) && inventory.getItem(9).getCount() == 10,
                     "the slot's dirt moved to the first free slot");
             helper.assertValueEqual(inventory.countItem(Items.DIRT), 9 * 10 + 36, "no dirt lost");
@@ -250,8 +250,8 @@ public final class NetworkPickGameTests {
         ServerPlayer spectator = new ServerPlayer(level.getServer(), level,
                 new GameProfile(UUID.randomUUID(), "pick_spectator"), ClientInformation.createDefault()) {
             @Override
-            public GameType gameMode() {
-                return GameType.SPECTATOR;
+            public boolean isSpectator() {
+                return true;
             }
         };
         spectator.setPos(Vec3.atCenterOf(helper.absolutePos(CORE)));

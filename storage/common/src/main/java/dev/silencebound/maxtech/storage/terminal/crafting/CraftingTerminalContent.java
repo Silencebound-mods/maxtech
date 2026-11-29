@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
@@ -45,7 +45,7 @@ public final class CraftingTerminalContent {
     public static final TagKey<Item> TERMINAL_PART_TAG = MaterialTags.component("crafting_terminal_part");
     /** NeoForge's common tag of crafting tables. */
     private static final TagKey<Item> CRAFTING_TABLES = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "player_workstations/crafting_tables"));
+            ResourceLocation.fromNamespaceAndPath("c", "player_workstations/crafting_tables"));
 
     public static final String CLEAR_KEY = key("clear");
     public static final String RESULT_HINT_KEY = key("result.hint");
@@ -66,7 +66,7 @@ public final class CraftingTerminalContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CraftingTerminalBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("crafting_terminal",
-                    () -> new BlockEntityType<>(CraftingTerminalBlockEntity::new, Set.of(TERMINAL.get())));
+                    () -> new BlockEntityType<>(CraftingTerminalBlockEntity::new, Set.of(TERMINAL.get()), null));
 
     /** The crafting terminal as a part on a cable's face; Storage's model provider draws it. */
     public static final RegistryEntry<Item, PartItem> TERMINAL_PART_ITEM = ModContent.CONTENT
@@ -76,8 +76,8 @@ public final class CraftingTerminalContent {
                     .unlockedBy("has_crafting_terminal", recipes.has(TERMINAL_TAG)).save(recipes.output()))
             .recipe((recipes, item) -> recipes.shapeless(RecipeCategory.MISC, TERMINAL.item().get())
                     .requires(TERMINAL_PART_TAG)
-                    .unlockedBy("has_crafting_terminal_part", recipes.has(TERMINAL_PART_TAG)).save(recipes.output(),
-                            ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("crafting_terminal_from_part"))))
+                    .unlockedBy("has_crafting_terminal_part", recipes.has(TERMINAL_PART_TAG))
+                    .save(recipes.output(), MaxtechStorage.id("crafting_terminal_from_part")))
             .creativeTab().register();
     public static final PartType TERMINAL_PART = PartTypes.register(new PartType(MaxtechStorage.id("crafting_terminal"),
             TERMINAL_PART_ITEM, List.of(new AABB(2, 2, 0, 14, 14, 2)), CraftingTerminalPart::new));

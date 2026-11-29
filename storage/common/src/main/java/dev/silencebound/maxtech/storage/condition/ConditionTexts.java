@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
 import java.util.function.Consumer;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
@@ -185,7 +185,7 @@ public final class ConditionTexts {
         }
     }
 
-    static ConditionSettings read(DataComponentGetter components) {
+    static ConditionSettings read(DataComponentHolder components) {
         return components.getOrDefault(ModDataComponents.CONDITION.get(), ConditionSettings.DEFAULT);
     }
 }

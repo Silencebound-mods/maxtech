@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.storage.research.ResearchOption.Task;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
@@ -19,19 +19,19 @@ import net.minecraft.world.item.Item;
  */
 public final class DraftTree {
     /** One shipped node. */
-    public record Draft(Identifier id, String name, ResearchNode node) {
+    public record Draft(ResourceLocation id, String name, ResearchNode node) {
     }
 
-    private static final Identifier SIGNAL_ROUTING = MaxtechStorage.id("signal_routing");
-    private static final Identifier MASK_ALIGNMENT = MaxtechStorage.id("mask_alignment");
-    private static final Identifier BYTE_PACKING = MaxtechStorage.id("byte_packing");
-    private static final Identifier WAVEFORM_TUNING = MaxtechStorage.id("waveform_tuning");
+    private static final ResourceLocation SIGNAL_ROUTING = MaxtechStorage.id("signal_routing");
+    private static final ResourceLocation MASK_ALIGNMENT = MaxtechStorage.id("mask_alignment");
+    private static final ResourceLocation BYTE_PACKING = MaxtechStorage.id("byte_packing");
+    private static final ResourceLocation WAVEFORM_TUNING = MaxtechStorage.id("waveform_tuning");
     private static final TagKey<Item> EMBER_QUARTZ = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "gems/ember_quartz"));
+            ResourceLocation.fromNamespaceAndPath("c", "gems/ember_quartz"));
     private static final TagKey<Item> DATA_CRYSTAL = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "gems/data_crystal"));
+            ResourceLocation.fromNamespaceAndPath("c", "gems/data_crystal"));
     private static final TagKey<Item> VOID_CRYSTAL = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "gems/void_crystal"));
+            ResourceLocation.fromNamespaceAndPath("c", "gems/void_crystal"));
 
     public static final List<Draft> NODES = List.of(
             node("logic_mask", "Logic Mask", "processors", 0, 1, "logic_mask", List.of(), List.of(),
@@ -59,8 +59,9 @@ public final class DraftTree {
                     List.of(Task.kinds(0.03, 300), Task.of(TaskType.DRIVES_RUNNING, 4), new Points(500)),
                     List.of(ResearchGates.LARGE_CASING, ResearchGates.BULK_CASING)),
             node("partition", "Partition", "cells", 0, 2, "small_storage_cell", List.of("memory_2"),
-                    List.of(Task.items(TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "ores")),
-                            256), Task.of(TaskType.CELL_FILL, 90), new Points(150)),
+                    List.of(Task.items(
+                            TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "ores")), 256),
+                            Task.of(TaskType.CELL_FILL, 90), new Points(150)),
                     List.of(ResearchGates.PARTITION_ADDON)),
             node("void_and_lock", "Void and Lock", "cells", 1, 2, "small_storage_cell", List.of("partition"),
                     List.of(Task.of(TaskType.PORTS_THROUGHPUT, 10_000), new Puzzle(WAVEFORM_TUNING, 1),
@@ -232,7 +233,7 @@ public final class DraftTree {
     }
 
     private static Draft node(String path, String name, String branch, int order, int tier, String icon,
-            List<String> requires, List<ResearchOption> options, List<Identifier> unlocks) {
+            List<String> requires, List<ResearchOption> options, List<ResourceLocation> unlocks) {
         return new Draft(MaxtechStorage.id(path), name,
                 new ResearchNode(branch, order, tier, Optional.of(MaxtechStorage.id(icon)),
                         requires.stream().map(MaxtechStorage::id).toList(), options, unlocks));
@@ -244,7 +245,7 @@ public final class DraftTree {
             "Tantalite", "Ember quartz and sculk", "Deep data crystal and niobium", "Void crystal");
 
     /** The English names of the unlock ids the shipped tree grants. */
-    public static String unlockName(Identifier unlock) {
+    public static String unlockName(ResourceLocation unlock) {
         String path = unlock.getPath();
         // Ids that kept the name of what they unlocked before the multiblock controller (M7R).
         switch (path) {

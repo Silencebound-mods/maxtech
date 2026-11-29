@@ -36,9 +36,14 @@ class ResearchRenamesTest {
         ResearchTeam second = ResearchTeam.CODEC.parse(NbtOps.INSTANCE, again).getOrThrow();
         assertTrue(second.completed(MaxtechStorage.id("controller_size_3")));
         assertTrue(second.completed(MaxtechStorage.id("cluster_expansion_3")));
-        assertEquals(2, ((CompoundTag) again).getListOrEmpty("completed").size(), "no id added twice");
-        assertEquals(2, ((CompoundTag) ResearchTeam.CODEC.encodeStart(NbtOps.INSTANCE, second).getOrThrow())
-                .getListOrEmpty("completed").size(), "the second load adds nothing");
+        assertEquals(2,
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(((CompoundTag) again), "completed").size(),
+                "no id added twice");
+        assertEquals(2,
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
+                        ((CompoundTag) ResearchTeam.CODEC.encodeStart(NbtOps.INSTANCE, second).getOrThrow()),
+                        "completed").size(),
+                "the second load adds nothing");
     }
 
     @Test
@@ -69,7 +74,8 @@ class ResearchRenamesTest {
 
     private static CompoundTag saved(String... completed) {
         CompoundTag tag = new CompoundTag();
-        tag.store("anchor", net.minecraft.core.UUIDUtil.CODEC, new UUID(1, 2));
+        tag.put("anchor", net.minecraft.core.UUIDUtil.CODEC
+                .encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, new UUID(1, 2)).getOrThrow());
         ListTag nodes = new ListTag();
         for (String node : completed) {
             nodes.add(StringTag.valueOf(MaxtechStorage.id(node).toString()));

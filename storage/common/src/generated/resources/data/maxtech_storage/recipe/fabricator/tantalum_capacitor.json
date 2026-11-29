@@ -4,10 +4,14 @@
   "energy_per_tick": 12,
   "inputs": [
     {
-      "ingredient": "#c:ingots/tantalum"
+      "ingredient": {
+        "tag": "c:ingots/tantalum"
+      }
     },
     {
-      "ingredient": "#c:wires/copper"
+      "ingredient": {
+        "tag": "c:wires/copper"
+      }
     }
   ],
   "mode": "press",

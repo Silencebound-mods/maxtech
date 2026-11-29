@@ -20,11 +20,11 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * GameTest-only content for the network operation tests: a relay, a storage device whose item handler stores whatever
@@ -39,9 +39,9 @@ final class NetworkOpsTestContent {
             .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, RelayBlock> RELAY = BLOCKS.register("test_relay_device",
-            id -> new RelayBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new RelayBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<RelayDevice>> RELAY_TYPE = BLOCK_ENTITIES
-            .register("test_relay_device", () -> new BlockEntityType<>(RelayDevice::new, Set.of(RELAY.get())));
+            .register("test_relay_device", () -> new BlockEntityType<>(RelayDevice::new, Set.of(RELAY.get()), null));
 
     private NetworkOpsTestContent() {
     }

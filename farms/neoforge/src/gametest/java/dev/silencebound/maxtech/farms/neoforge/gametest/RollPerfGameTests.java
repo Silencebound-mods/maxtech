@@ -26,18 +26,18 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.slf4j.Logger;
 
@@ -49,7 +49,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RollPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_42x4x27");
     private static final String BATCH = "perf_farms_rolls_batch";
     private static final String MODES = "perf_farms_rolls_modes";
     private static final String IDLE = "perf_farms_rolls_idle";
@@ -71,12 +71,12 @@ public final class RollPerfGameTests {
 
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(BATCH),
-                () -> (Consumer<GameTestHelper>) RollPerfGameTests::batch);
-        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(IDLE),
-                () -> (Consumer<GameTestHelper>) RollPerfGameTests::idle);
-        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(MODES),
-                () -> (Consumer<GameTestHelper>) RollPerfGameTests::modes);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                MaxtechFarms.id(BATCH), () -> (Consumer<GameTestHelper>) RollPerfGameTests::batch);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                MaxtechFarms.id(IDLE), () -> (Consumer<GameTestHelper>) RollPerfGameTests::idle);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                MaxtechFarms.id(MODES), () -> (Consumer<GameTestHelper>) RollPerfGameTests::modes);
     }
 
     @SubscribeEvent
@@ -96,7 +96,9 @@ public final class RollPerfGameTests {
             FarmsConfigEnvironment config) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(name), config);
         event.registerTest(MaxtechFarms.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechFarms.id(name)),
                         new TestData<>(environment, STRUCTURE, maxTicks, 0, true)));
     }
 
@@ -232,7 +234,8 @@ public final class RollPerfGameTests {
     /** {@link #build(GameTestHelper)}, adding the vats to {@code vats}. */
     private static LabHubBlockEntity build(GameTestHelper helper, List<GelVatBlockEntity> vats) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
-        LabHubBlockEntity hub = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+        LabHubBlockEntity hub = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, HUB,
+                LabHubBlockEntity.class);
         refill(hub);
         int last = BRANCHES[BRANCHES.length - 1];
         for (int z = 1; z <= last; z++) {
@@ -269,7 +272,7 @@ public final class RollPerfGameTests {
     private static LabNetwork lab(GameTestHelper helper) {
         LabNetwork lab = LabNetwork.at(helper.getLevel(), helper.absolutePos(new BlockPos(0, 1, 1))).orElse(null);
         if (lab == null) {
-            throw helper.assertionException("no lab network");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no lab network");
         }
         return lab;
     }

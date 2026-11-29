@@ -1,3 +1,6 @@
+// port-override: base=4a9818efecb5645c
+// Jade 15 (1.21.1) has no JadeUI or LayoutElement-based elements: the same elements through IElementHelper, with
+// IElement rows; alignSelfCenter becomes the Centred wrapper (Jade 15 draws a row's elements top aligned).
 package dev.silencebound.maxtech.lib.neoforge.compat.jade;
 
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
@@ -8,14 +11,14 @@ import dev.silencebound.maxtech.lib.info.InfoEntry;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.layouts.LayoutElement;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec2;
 import snownee.jade.api.fluid.JadeFluidObject;
 import snownee.jade.api.ui.BoxStyle;
 import snownee.jade.api.ui.Element;
-import snownee.jade.api.ui.JadeUI;
-import snownee.jade.api.view.ProgressView;
+import snownee.jade.api.ui.IElement;
+import snownee.jade.api.ui.IElementHelper;
 
 /**
  * Turns {@link InfoEntry} values into Jade elements: a status as its sprite or a framed dot, a bar as Jade's progress
@@ -36,34 +39,34 @@ final class InfoElements {
     }
 
     /** The elements of one entry, left to right; {@code details} adds a status's word. */
-    static List<LayoutElement> of(InfoEntry entry, boolean details) {
-        List<LayoutElement> out = new ArrayList<>();
+    static List<IElement> of(InfoEntry entry, boolean details) {
+        IElementHelper ui = IElementHelper.get();
+        List<IElement> out = new ArrayList<>();
         switch (entry.kind()) {
-            case TEXT -> out.add(JadeUI.text(entry.text()));
+            case TEXT -> out.add(ui.text(entry.text()));
             case STATUS -> {
-                out.add(entry.sprite().<Element>map(sprite -> JadeUI.sprite(sprite, ICON, ICON))
-                        .orElseGet(() -> new Dot(0xFF000000 | entry.rgb())).alignSelfCenter());
+                out.add(new Centred(entry.sprite().map(sprite -> ui.sprite(sprite, ICON, ICON))
+                        .orElseGet(() -> new Dot(0xFF000000 | entry.rgb()))));
                 if (details) {
-                    out.add(JadeUI.spacer(GAP, 0));
-                    out.add(JadeUI.text(entry.text().copy().withColor(entry.rgb())));
+                    out.add(ui.spacer(GAP, 0));
+                    out.add(ui.text(entry.text().copy().withColor(entry.rgb())));
                 }
             }
             case PROGRESS -> {
                 entry.sprite().ifPresent(sprite -> {
-                    out.add(JadeUI.sprite(sprite, ICON, ICON).alignSelfCenter());
-                    out.add(JadeUI.spacer(GAP, 0));
+                    out.add(new Centred(ui.sprite(sprite, ICON, ICON)));
+                    out.add(ui.spacer(GAP, 0));
                 });
-                out.add(JadeUI
-                        .progress(new ProgressView(ProgressView.Part.of(entry.fraction(), 0xFF000000 | entry.rgb()),
-                                entry.text(), JadeUI.progressStyle(), BoxStyle.nestedBox())));
+                out.add(ui.progress(entry.fraction(), entry.text(), ui.progressStyle().color(0xFF000000 | entry.rgb()),
+                        BoxStyle.getNestedBox(), true));
             }
             case PIPS -> {
                 int capacity = (int) entry.max();
                 int used = (int) entry.value();
-                out.add(new Pips(used, capacity).alignSelfCenter());
+                out.add(new Centred(new Pips(used, capacity)));
                 if (capacity > MAX_PIPS) {
-                    out.add(JadeUI.spacer(GAP, 0));
-                    out.add(JadeUI.text(Component.literal("+" + (capacity - MAX_PIPS))).scale(0.75f));
+                    out.add(ui.spacer(GAP, 0));
+                    out.add(ui.text(Component.literal("+" + (capacity - MAX_PIPS))).scale(0.75f));
                 }
             }
             case STACKS -> {
@@ -71,28 +74,53 @@ final class InfoElements {
                 for (int i = 0; i < shown; i++) {
                     InfoStack stack = entry.stacks().get(i);
                     if (stack.key() instanceof ItemKey item) {
-                        out.add(JadeUI.item(item.toStack(1), 0.75f,
+                        out.add(ui.item(item.toStack(1), 0.75f,
                                 stack.amount() > 1 ? InfoFormat.compact(stack.amount()) : ""));
                     } else if (stack.key() instanceof FluidKey fluid) {
-                        out.add(JadeUI.fluid(JadeFluidObject.of(fluid.fluid(), stack.amount(), fluid.components()))
-                                .size(12, 12));
+                        out.add(ui.fluid(JadeFluidObject.of(fluid.fluid(), stack.amount(), fluid.components()))
+                                .size(new Vec2(12, 12)));
                     }
                 }
             }
             case ICON -> {
                 entry.sprite().ifPresent(sprite -> {
-                    out.add(JadeUI.sprite(sprite, ICON, ICON).alignSelfCenter());
-                    out.add(JadeUI.spacer(GAP, 0));
+                    out.add(new Centred(ui.sprite(sprite, ICON, ICON)));
+                    out.add(ui.spacer(GAP, 0));
                 });
-                out.add(JadeUI.text(entry.text()));
+                out.add(ui.text(entry.text()));
             }
         }
         return out;
     }
 
     /** A spacer to put between two entries on one row. */
-    static LayoutElement gap() {
-        return JadeUI.spacer(GAP * 2, 0);
+    static IElement gap() {
+        return IElementHelper.get().spacer(GAP * 2, 0);
+    }
+
+    /** Draws {@code inner} centred in the height of its row, as 26.1's {@code alignSelfCenter} does. */
+    private static final class Centred extends Element {
+        private final IElement inner;
+
+        Centred(IElement inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public Vec2 getSize() {
+            return inner.getCachedSize();
+        }
+
+        @Override
+        public void render(GuiGraphics graphics, float x, float y, float maxX, float maxY) {
+            float offset = Math.max(0.0F, (maxY - y - inner.getCachedSize().y) / 2.0F);
+            inner.render(graphics, x, y + offset, maxX, maxY);
+        }
+
+        @Override
+        public String getMessage() {
+            return java.util.Objects.requireNonNullElse(inner.getMessage(), "");
+        }
     }
 
     /** A framed dot in the status colour, for a status without a sprite. */
@@ -101,22 +129,26 @@ final class InfoElements {
 
         Dot(int argb) {
             this.argb = argb;
-            this.width = ICON;
-            this.height = ICON;
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            int x = getX();
-            int y = getY();
-            graphics.fill(x + 1, y, x + ICON - 1, y + ICON, FRAME);
-            graphics.fill(x, y + 1, x + ICON, y + ICON - 1, FRAME);
-            graphics.fill(x + 1, y + 1, x + ICON - 1, y + ICON - 1, argb);
+        public Vec2 getSize() {
+            return new Vec2(ICON, ICON);
         }
 
         @Override
-        public Component getNarration() {
-            return Component.empty();
+        public void render(GuiGraphics graphics, float x, float y, float maxX, float maxY) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(x, y, 0.0F);
+            graphics.fill(1, 0, ICON - 1, ICON, FRAME);
+            graphics.fill(0, 1, ICON, ICON - 1, FRAME);
+            graphics.fill(1, 1, ICON - 1, ICON - 1, argb);
+            graphics.pose().popPose();
+        }
+
+        @Override
+        public String getMessage() {
+            return "";
         }
     }
 
@@ -135,22 +167,26 @@ final class InfoElements {
             this.used = used;
             this.count = Math.min(capacity, MAX_PIPS);
             this.fill = 0xFF000000 | InfoBars.fill(used, capacity);
-            this.width = Math.max(1, count * STEP);
-            this.height = PIP + 2;
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            int x = getX();
-            int y = getY() + 1;
+        public Vec2 getSize() {
+            return new Vec2(Math.max(1, count * STEP), PIP + 2);
+        }
+
+        @Override
+        public void render(GuiGraphics graphics, float x, float y, float maxX, float maxY) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(x, y + 1, 0.0F);
             for (int i = 0; i < count; i++) {
-                graphics.fill(x + i * STEP, y, x + i * STEP + PIP, y + PIP, i < used ? fill : PIP_FREE);
+                graphics.fill(i * STEP, 0, i * STEP + PIP, PIP, i < used ? fill : PIP_FREE);
             }
+            graphics.pose().popPose();
         }
 
         @Override
-        public Component getNarration() {
-            return Component.literal(used + "/" + count);
+        public String getMessage() {
+            return used + "/" + count;
         }
     }
 }

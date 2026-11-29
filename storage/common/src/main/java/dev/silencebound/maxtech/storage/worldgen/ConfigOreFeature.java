@@ -61,8 +61,8 @@ public final class ConfigOreFeature extends Feature<NoneFeatureConfiguration> {
      * always the Overworld.
      */
     public boolean placeVeins(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
-        int bottom = Math.max(minY.getAsInt(), level.getMinY());
-        int top = Math.min(maxY.getAsInt(), level.getMaxY());
+        int bottom = Math.max(minY.getAsInt(), level.getMinBuildHeight());
+        int top = Math.min(maxY.getAsInt(), (level.getMaxBuildHeight() - 1));
         int count = veins.getAsInt();
         if (count <= 0 || top < bottom) {
             return false;

@@ -9,16 +9,16 @@ import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Lib's server config values by dotted path ({@link GuideConfigValues}), which a guide's {@code <Config>} tag reads.
@@ -28,7 +28,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 public final class GuideConfigGameTests {
     private static final String NAME = "guide_config_values";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAME, () -> GuideConfigGameTests::configValues);
@@ -40,9 +40,11 @@ public final class GuideConfigGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("guide_config"));
-        Identifier id = MaxtechLib.id(NAME);
-        event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+        ResourceLocation id = MaxtechLib.id(NAME);
+        event.registerTest(id,
+                new FunctionGameTestInstance(ResourceKey
+                        .create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                        new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
     }
 
     /**
@@ -51,14 +53,14 @@ public final class GuideConfigGameTests {
      */
     private static void configValues(GameTestHelper helper) {
         String key = "sync.listUpdatesPerSecond";
-        GuideConfigValues.Source source = GuideConfigValues.source(MaxtechLib.MOD_ID)
-                .orElseThrow(() -> helper.assertionException(Component.literal("Lib registers its config values")));
+        GuideConfigValues.Source source = GuideConfigValues.source(MaxtechLib.MOD_ID).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException("Lib registers its config values"));
         helper.assertTrue(source.keys().contains(key), "the source knows " + key);
         helper.assertFalse(source.keys().contains("preset"), "the preset name is no value for pages");
         helper.assertTrue(source.value("nope.value").isEmpty(), "an unknown path has no value");
         ConfigFile file = ServerConfig.configFile();
         if (file == null) {
-            throw helper.assertionException(Component.literal("Lib's server config is registered"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("Lib's server config is registered");
         }
         GuideConfigValues.Value value = source.value(key).orElseThrow();
         helper.assertValueEqual(value.current(), file.get(key), "the value in effect");

@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.LongSupplier;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 

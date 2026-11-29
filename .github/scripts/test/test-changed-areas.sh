@@ -37,30 +37,24 @@ expect() { # <case> <flags> <key=value>...
     done
 }
 
-out=$(flags port/convert.py port/rules/a.json)
-expect "port only" "$out" port=true docs_only=true all=false lib=false storage=false farms=false
-out=$(flags port/convert.py docs/x.md)
-expect "port and docs" "$out" port=true docs_only=true all=false
-out=$(flags port/convert.py storage/common/src/main/Foo.java)
-expect "port and storage" "$out" port=true docs_only=false storage=true lib=false
-out=$(flags port/convert.py gradlew)
-expect "port and unknown path" "$out" all=true docs_only=false lib=true
 out=$(flags docs/y.md)
-expect "docs only" "$out" port=false docs_only=true
-out=$(flags .github/workflows/x.yml port/a)
-expect "workflow and port" "$out" all=true docs_only=false
-out=$(flags portable/x)
-expect "portable is not port" "$out" port=false all=true docs_only=false
+expect "docs only" "$out" docs_only=true all=false lib=false storage=false farms=false
+out=$(flags storage/common/src/main/Foo.java)
+expect "storage" "$out" docs_only=false storage=true lib=false
+out=$(flags gradlew)
+expect "unknown path" "$out" all=true docs_only=false lib=true
+out=$(flags .github/workflows/x.yml)
+expect "workflow" "$out" all=true docs_only=false
 out=$(flags lib/port/x)
-expect "lib/port is lib" "$out" port=false lib=true docs_only=false
-# A file moved from lib/ into port/ must still count as a lib change (git diff detects renames by default).
+expect "lib/port is lib" "$out" lib=true docs_only=false
+# A file moved from lib/ into docs/ must still count as a lib change (git diff detects renames by default).
 mkdir -p lib/common/src/main/java
 seq 1 50 >lib/common/src/main/java/Moved.java
 git add -A
 git commit -q -m add
-mkdir -p port/moved
-git mv lib/common/src/main/java/Moved.java port/moved/Moved.java
+mkdir -p docs/moved
+git mv lib/common/src/main/java/Moved.java docs/moved/Moved.java
 git commit -q -m move
 out=$(GITHUB_EVENT_NAME=pull_request bash "$script" HEAD^1 HEAD)
-expect "rename from lib into port" "$out" lib=true docs_only=false
+expect "rename from lib into docs" "$out" lib=true docs_only=false
 echo "changed-areas tests passed"

@@ -42,22 +42,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Rules across networks (M7L2 row 13): a rule on network A reads and acts on network B by its name ({@code @name},
@@ -73,7 +73,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicNetworkGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final int B_Z = 5;
@@ -120,26 +120,28 @@ public final class LogicNetworkGameTests {
         NetworkGameTests.device(helper, atB(2));
         helper.setBlock(atB(3), PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, PortMode.IMPORT));
-        helper.getBlockEntity(atB(3), PortBlockEntity.class).setLabel(DeviceLabel.of("lamps", null));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, atB(3), PortBlockEntity.class)
+                .setLabel(DeviceLabel.of("lamps", null));
         helper.setBlock(atB(4), Blocks.CHEST);
         ControllerBlockEntity core = NetworkGameTests.controllerEntity(helper, atB(1));
         core.setOwner(OwnerRecord.of(owner));
         core.buffer().receive(1_000_000);
         NetworkNames.Renamed renamed = core.rename(name);
         if (renamed != NetworkNames.Renamed.DONE) {
-            throw helper.assertionException(Component.literal("network B not renamed: " + renamed));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("network B not renamed: " + renamed));
         }
         return core;
     }
 
     private static PortBlockEntity lamps(GameTestHelper helper) {
-        return helper.getBlockEntity(atB(3), PortBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, atB(3),
+                PortBlockEntity.class);
     }
 
-    private static NetworkState network(GameTestHelper helper, ControllerBlockEntity core) {
+    private static NetworkState network(ControllerBlockEntity core) {
         NetworkState network = core.network();
         if (network == null || network.status() != dev.silencebound.maxtech.storage.api.StorageNetwork.Status.ONLINE) {
-            throw helper.assertionException(Component.literal("network B is not online yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("network B is not online yet");
         }
         return network;
     }
@@ -172,13 +174,13 @@ public final class LogicNetworkGameTests {
                 .wire(1, "past", 2, "value").wire(2, "result", 3, "on").build();
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity) {
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         return entity.worker().evaluator(0)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph 0 is paused")));
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
     }
 
-    private static long count(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity);
+    private static long count(LogicControllerBlockEntity entity) {
+        LogicEvaluator<LogicKey> evaluator = evaluator(entity);
         return evaluator.value(evaluator.graph().slot(4, "count"));
     }
 
@@ -193,8 +195,8 @@ public final class LogicNetworkGameTests {
     }
 
     /** The why reason and text the last run gave for node {@code node}; empty strings for none. */
-    private static String[] why(GameTestHelper helper, LogicControllerBlockEntity entity, int node) {
-        RunTrace trace = evaluator(helper, entity).trace();
+    private static String[] why(LogicControllerBlockEntity entity, int node) {
+        RunTrace trace = evaluator(entity).trace();
         int line = trace.find(node);
         return line < 0 ? new String[]{"", ""} : new String[]{trace.reason(line), trace.text(line)};
     }
@@ -221,7 +223,7 @@ public final class LogicNetworkGameTests {
         ControllerBlockEntity core = networkB(helper, name, owner);
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
-            network(helper, core);
+            network(core);
         }).thenExecute(() -> {
             helper.assertTrue(
                     RemoteNetworks.reachable(helper.getLevel(), entity.ownerRecord(), entity.network()).contains(name),
@@ -235,16 +237,16 @@ public final class LogicNetworkGameTests {
                             "state");
                     helper.assertValueEqual(lamps(helper).switchedOffBy(),
                             Optional.of(new SwitchSource(entity.getBlockPos(), 0, "Lamps")), "turned off by");
-                    helper.assertValueEqual(count(helper, entity), 50L, "the count on B");
-                    int own = evaluator(helper, entity).lastActionPoints();
+                    helper.assertValueEqual(count(entity), 50L, "the count on B");
+                    int own = evaluator(entity).lastActionPoints();
                     helper.assertTrue(own > 0, "the last run switched");
                     helper.assertValueEqual(entity.worker().lastActionPoints(0),
                             own + StorageServerConfig.LOGIC_CROSS_NETWORK_POINTS.getAsInt(), "points with surcharge");
-                    helper.assertTrue(entity.worker().lastCost(0) > evaluator(helper, entity).lastCost(),
+                    helper.assertTrue(entity.worker().lastCost(0) > evaluator(entity).lastCost(),
                             "the reads on B pay a surcharge");
-                    take(network(helper, core), 45);
+                    take(network(core), 45);
                 }).thenWaitUntil(() -> helper.assertFalse(lamps(helper).switchedOff(), "B's lamps are still off"))
-                .thenExecute(() -> helper.assertValueEqual(count(helper, entity), 5L, "the count on B")).thenSucceed();
+                .thenExecute(() -> helper.assertValueEqual(count(entity), 5L, "the count on B")).thenSucceed();
     }
 
     /**
@@ -258,7 +260,7 @@ public final class LogicNetworkGameTests {
         ControllerBlockEntity core = networkB(helper, name, NetworkGameTests.player(helper.getLevel(), "ln_stranger"));
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
-            network(helper, core);
+            network(core);
         }).thenExecute(() -> {
             NetworkGameTests.insert(core.network(), COBBLE, 50);
             entity.worker().setGraph(0, "Lamps", lampsOff(name));
@@ -284,7 +286,7 @@ public final class LogicNetworkGameTests {
         core.setSecurity(rule(owner, AccessLevel.FULL));
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
-            network(helper, core);
+            network(core);
             helper.assertTrue(core.secured(), "the security module is not active yet");
         }).thenExecute(() -> {
             NetworkGameTests.insert(core.network(), COBBLE, 50);
@@ -292,7 +294,7 @@ public final class LogicNetworkGameTests {
         }).thenWaitUntil(() -> helper.assertTrue(lamps(helper).switchedOff(), "B's lamps are still on"))
                 .thenExecute(() -> core.setSecurity(rule(owner, AccessLevel.VIEW)))
                 .thenWaitUntil(() -> assertPausedFor(helper, entity.worker(), 0, LogicLang.NET_DENIED, name))
-                .thenExecute(() -> take(network(helper, core), 45)).thenIdle(20).thenExecute(() -> {
+                .thenExecute(() -> take(network(core), 45)).thenIdle(20).thenExecute(() -> {
                     helper.assertTrue(lamps(helper).switchedOff(), "a paused rule switched B's lamps");
                     core.setSecurity(rule(owner, AccessLevel.LOGIC));
                 }).thenWaitUntil(() -> helper.assertFalse(lamps(helper).switchedOff(), "B's lamps are still off"))
@@ -314,21 +316,21 @@ public final class LogicNetworkGameTests {
         core.setSecurity(rule(owner, AccessLevel.LOGIC));
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
-            network(helper, core);
+            network(core);
             helper.assertTrue(core.secured(), "the security module is not active yet");
         }).thenExecute(() -> {
             NetworkGameTests.insert(core.network(), COBBLE, 50);
             entity.worker().setGraph(0, "Lamps", lampsOff(name));
         }).thenWaitUntil(() -> helper.assertTrue(lamps(helper).switchedOff(), "B's lamps are still on"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(count(helper, entity), 50L, "the count on B");
-                    take(network(helper, core), 45);
+                    helper.assertValueEqual(count(entity), 50L, "the count on B");
+                    take(network(core), 45);
                 }).thenWaitUntil(() -> helper.assertFalse(lamps(helper).switchedOff(), "B's lamps are still off"))
                 .thenSucceed();
     }
 
     private static SecuritySettings rule(ServerPlayer player, AccessLevel level) {
-        return SecuritySettings.DEFAULT.withPlayer(player.getUUID(), player.getGameProfile().name(), level);
+        return SecuritySettings.DEFAULT.withPlayer(player.getUUID(), player.getGameProfile().getName(), level);
     }
 
     /**
@@ -357,32 +359,30 @@ public final class LogicNetworkGameTests {
                 .wire(8, "then", 9, "do").build();
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
-            network(helper, core);
+            network(core);
         }).thenExecute(() -> {
             NetworkGameTests.insert(core.network(), COBBLE, 50);
             entity.worker().setGraph(0, "Feed", graph);
-        }).thenWaitUntil(() -> helper.assertValueEqual(count(helper, entity), 50L, "the count on B"))
-                .thenExecute(() -> {
-                    RemoteNetworks.setLoadedCheck((level, at) -> !at.equals(coreAt));
-                    NetworkNames.changed();
-                })
-                .thenWaitUntil(() -> helper.assertValueEqual(entity.worker().remoteState(name),
-                        Optional.of(LogicWorker.RemoteState.UNAVAILABLE), "state"))
+        }).thenWaitUntil(() -> helper.assertValueEqual(count(entity), 50L, "the count on B")).thenExecute(() -> {
+            RemoteNetworks.setLoadedCheck((level, at) -> !at.equals(coreAt));
+            NetworkNames.changed();
+        }).thenWaitUntil(() -> helper.assertValueEqual(entity.worker().remoteState(name),
+                Optional.of(LogicWorker.RemoteState.UNAVAILABLE), "state"))
                 .thenExecute(() -> NetworkGameTests.insert(core.network(), COBBLE, 10)).thenWaitUntil(() -> helper
-                        .assertValueEqual(why(helper, entity, 4)[0], LogicLang.WHY_NET_UNAVAILABLE, "why on the count"))
+                        .assertValueEqual(why(entity, 4)[0], LogicLang.WHY_NET_UNAVAILABLE, "why on the count"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(why(helper, entity, 4)[1], name, "the why line names B");
-                    helper.assertValueEqual(count(helper, entity), 50L, "the last value seen");
+                    helper.assertValueEqual(why(entity, 4)[1], name, "the why line names B");
+                    helper.assertValueEqual(count(entity), 50L, "the last value seen");
                     helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.RUNNING, "not paused");
                     BlockPos top = NetworkGameTests.at(3).above();
                     helper.setBlock(top, Blocks.REDSTONE_BLOCK);
-                }).thenWaitUntil(() -> helper.assertValueEqual(why(helper, entity, 3)[0],
-                        LogicLang.WHY_NET_UNAVAILABLE_ACT, "why on the move"))
+                }).thenWaitUntil(() -> helper.assertValueEqual(why(entity, 3)[0], LogicLang.WHY_NET_UNAVAILABLE_ACT,
+                        "why on the move"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(why(helper, entity, 3)[1], name, "the why line names B");
-                    helper.assertValueEqual(why(helper, entity, 6)[0], LogicLang.WHY_NET_UNAVAILABLE,
-                            "why on the For each's count: " + traceText(evaluator(helper, entity).trace()));
-                    helper.assertValueEqual(network(helper, core).contents().amount(COBBLE), 60L, "nothing moved");
+                    helper.assertValueEqual(why(entity, 3)[1], name, "the why line names B");
+                    helper.assertValueEqual(why(entity, 6)[0], LogicLang.WHY_NET_UNAVAILABLE,
+                            "why on the For each's count: " + traceText(evaluator(entity).trace()));
+                    helper.assertValueEqual(network(core).contents().amount(COBBLE), 60L, "nothing moved");
                     List<LogicAction> actions = entity.worker().actions();
                     helper.assertTrue(actions.stream().anyMatch(action -> action.to().equals("lamps@" + name)),
                             "the move was asked for: " + actions);
@@ -390,22 +390,20 @@ public final class LogicNetworkGameTests {
                     CompoundTag saved = entity.saveWithoutMetadata(helper.getLevel().registryAccess());
                     helper.setBlock(NetworkGameTests.at(3), Blocks.AIR);
                     helper.setBlock(NetworkGameTests.at(3), LogicContent.CONTROLLER.get());
-                    LogicControllerGameTests.entity(helper, NetworkGameTests.at(3)).loadCustomOnly(TagValueInput
-                            .create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+                    LogicControllerGameTests.entity(helper, NetworkGameTests.at(3)).loadCustomOnly(saved,
+                            helper.getLevel().registryAccess());
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(
-                        why(helper, LogicControllerGameTests.entity(helper, NetworkGameTests.at(3)), 4)[0],
+                        why(LogicControllerGameTests.entity(helper, NetworkGameTests.at(3)), 4)[0],
                         LogicLang.WHY_NET_UNAVAILABLE, "why on the count after the reload"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(
-                            count(helper, LogicControllerGameTests.entity(helper, NetworkGameTests.at(3))), 50L,
+                    helper.assertValueEqual(count(LogicControllerGameTests.entity(helper, NetworkGameTests.at(3))), 50L,
                             "the saved last value");
                     RemoteNetworks.setLoadedCheck(null);
                     NetworkNames.changed();
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(
-                        count(helper, LogicControllerGameTests.entity(helper, NetworkGameTests.at(3))), 60L,
-                        "B read again"))
+                        count(LogicControllerGameTests.entity(helper, NetworkGameTests.at(3))), 60L, "B read again"))
                 .thenExecute(() -> RemoteNetworks.setLoadedCheck(null)).thenSucceed();
     }
 
@@ -425,7 +423,7 @@ public final class LogicNetworkGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, from);
             LogicControllerGameTests.network(helper, to);
-            network(helper, core);
+            network(core);
         }).thenExecute(() -> {
             from.worker().setGraph(0, "Lamps", lampsOff(name));
             LogicShareGameTests.menu(owner, 3, from);
@@ -458,7 +456,7 @@ public final class LogicNetworkGameTests {
         ControllerBlockEntity core = networkB(helper, name, owner);
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
-            network(helper, core);
+            network(core);
         }).thenExecute(() -> {
             NetworkGameTests.insert(core.network(), COBBLE, 50);
             entity.worker().setGraph(0, "Lamps", lampsOff(name));
@@ -469,7 +467,7 @@ public final class LogicNetworkGameTests {
                     && actions.getLast().label().equals("lamps@" + name), "no simulated switch: " + actions);
         }).thenIdle(10).thenExecute(() -> {
             helper.assertFalse(lamps(helper).switchedOff(), "a simulated switch turned B's lamps off");
-            helper.assertValueEqual(count(helper, entity), 50L, "the count on B");
+            helper.assertValueEqual(count(entity), 50L, "the count on B");
         }).thenSucceed();
     }
 
@@ -485,7 +483,7 @@ public final class LogicNetworkGameTests {
         ControllerBlockEntity other = NetworkGameTests.controllerEntity(helper, new BlockPos(1, 1, 9));
         BlockPos again = new BlockPos(1, 1, 13);
         ItemStack[] dropped = {ItemStack.EMPTY};
-        helper.startSequence().thenWaitUntil(() -> network(helper, core)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(core)).thenExecute(() -> {
             helper.assertTrue(other.networkName().startsWith("Network "), "a new name: " + other.networkName());
             NetworkNames names = NetworkNames.get(helper.getLevel().getServer());
             helper.assertTrue(names.find(other.networkName()).isPresent(), "registered");
@@ -494,7 +492,8 @@ public final class LogicNetworkGameTests {
             helper.assertValueEqual(other.rename("ln@names"), NetworkNames.Renamed.DONE, "cleaned");
             helper.assertValueEqual(other.networkName(), "lnnames", "the @ is dropped");
             helper.assertValueEqual(
-                    other.saveWithoutMetadata(helper.getLevel().registryAccess()).getStringOr("network_name", ""),
+                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(
+                            other.saveWithoutMetadata(helper.getLevel().registryAccess()), "network_name", ""),
                     "lnnames", "saved with the core");
             List<ItemStack> drops = Block.getDrops(helper.getBlockState(new BlockPos(1, 1, 9)), helper.getLevel(),
                     helper.absolutePos(new BlockPos(1, 1, 9)), other);

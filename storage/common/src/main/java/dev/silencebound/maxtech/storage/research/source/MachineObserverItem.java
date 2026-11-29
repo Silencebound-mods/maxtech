@@ -7,8 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
@@ -27,15 +25,19 @@ public final class MachineObserverItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
-        TypedEntityData<BlockEntityType<?>> data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
+        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
             return;
         }
-        CompoundTag tag = data.copyTagWithoutId();
-        lines.accept(Component.translatable(POINTS_KEY, tag.getIntOr("points_today", 0), tag.getLongOr("day", 0L)));
-        lines.accept(Component.translatable(RUNS_KEY, tag.getIntOr("runs", 0)));
+        CompoundTag tag = dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data);
+        lines.accept(Component.translatable(POINTS_KEY,
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "points_today", 0),
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, "day", 0L)));
+        lines.accept(Component.translatable(RUNS_KEY,
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "runs", 0)));
     }
 }

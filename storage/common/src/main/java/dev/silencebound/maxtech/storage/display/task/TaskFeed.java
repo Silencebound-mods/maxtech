@@ -300,7 +300,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
         }
         Task task = tasks.get(row);
         if (task.goal().kind() == TaskGoal.Kind.HAND) {
-            data.setDone(current, task.id(), !task.done(), Task.BY_HAND, player.getGameProfile().name(),
+            data.setDone(current, task.id(), !task.done(), Task.BY_HAND, player.getGameProfile().getName(),
                     server.overworld().getGameTime());
         }
         return true;

@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.storage.sensor.reader.PackReaderListener;
 import dev.silencebound.maxtech.storage.sensor.reader.PackReaders;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 /**
@@ -19,12 +19,15 @@ final class SensorReaderSetup {
     }
 
     @SubscribeEvent
-    static void addReloadListeners(AddServerReloadListenersEvent event) {
-        event.addListener(PackReaderListener.ID, new PackReaderListener());
+    static void addReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(new PackReaderListener());
     }
 
     @SubscribeEvent
-    static void tagsUpdated(TagsUpdatedEvent.ServerDataLoad event) {
+    static void tagsUpdated(TagsUpdatedEvent event) {
+        if (event.getUpdateCause() != TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
+            return;
+        }
         PackReaders.tagsChanged();
     }
 }

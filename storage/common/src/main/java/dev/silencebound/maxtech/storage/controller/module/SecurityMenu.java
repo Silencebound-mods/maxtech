@@ -19,11 +19,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
-import net.minecraft.server.players.NameAndId;
-import net.minecraft.server.players.UserNameToIdResolver;
 import net.minecraft.util.StringUtil;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -145,7 +142,7 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
             players.put(rule.id(), rule.name());
         }
         OwnerRecord owner = core.ownerRecord();
-        MinecraftServer server = viewer.level().getServer();
+        MinecraftServer server = viewer.serverLevel().getServer();
         for (UUID trusted : owner.trusted()) {
             if (!players.containsKey(trusted)) {
                 players.put(trusted, nameOf(server, trusted));
@@ -153,7 +150,7 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
         }
         for (ServerPlayer online : server.getPlayerList().getPlayers()) {
             if (!owner.isOwner(online.getUUID())) {
-                players.putIfAbsent(online.getUUID(), online.getGameProfile().name());
+                players.putIfAbsent(online.getUUID(), online.getGameProfile().getName());
             }
         }
         List<Map.Entry<UUID, String>> sortedPlayers = new ArrayList<>(players.entrySet());
@@ -165,7 +162,7 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
         for (SecuritySettings.TeamRule rule : rules.teams()) {
             teams.add(rule.team());
         }
-        for (PlayerTeam team : viewer.level().getScoreboard().getPlayerTeams()) {
+        for (PlayerTeam team : viewer.serverLevel().getScoreboard().getPlayerTeams()) {
             if (!teams.contains(team.getName()) && team.getName().length() <= MAX_NAME) {
                 teams.add(team.getName());
             }
@@ -181,9 +178,10 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
     private static String nameOf(MinecraftServer server, UUID id) {
         ServerPlayer online = server.getPlayerList().getPlayer(id);
         if (online != null) {
-            return online.getGameProfile().name();
+            return online.getGameProfile().getName();
         }
-        return server.services().nameToIdCache().get(id).map(NameAndId::name).orElse(id.toString().substring(0, 8));
+        return dev.silencebound.maxtech.storage.shim.NameCache.of(server).get(id)
+                .map(com.mojang.authlib.GameProfile::getName).orElse(id.toString().substring(0, 8));
     }
 
     /** Opens {@code core}'s security screen for {@code player}, who clicked the module at {@code module}. */
@@ -267,8 +265,7 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
      * trusted players, who could otherwise trust anyone.
      */
     public static boolean canTrust(Player player, OwnerRecord owner) {
-        return owner.isOwned() && (owner.isOwner(player.getUUID())
-                || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
+        return owner.isOwned() && (owner.isOwner(player.getUUID()) || player.hasPermissions(2));
     }
 
     /**
@@ -282,30 +279,31 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
         if (current == null || !StringUtil.isValidPlayerName(name) || !stillValid(player)) {
             return;
         }
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
         ServerPlayer online = server.getPlayerList().getPlayerByName(name);
         if (online != null) {
-            addRule(player, online.getUUID(), online.getGameProfile().name());
+            addRule(player, online.getUUID(), online.getGameProfile().getName());
             return;
         }
         UUID requester = player.getUUID();
         if (!LOOKUPS.add(requester)) {
             return;
         }
-        UserNameToIdResolver names = server.services().nameToIdCache();
+        dev.silencebound.maxtech.storage.shim.NameCache names = dev.silencebound.maxtech.storage.shim.NameCache
+                .of(server);
         // The cache asks Mojang's profile service for a name it does not know, which blocks: never on the server
         // thread. The answer is applied on the server thread, and only while this screen is still open.
         // The handler takes the lookup's failure as "no such player"; nothing else is left to report.
-        CompletableFuture<?> _ = CompletableFuture.supplyAsync(() -> names.get(name), Util.nonCriticalIoPool())
+        CompletableFuture<?> unused0 = CompletableFuture.supplyAsync(() -> names.get(name), Util.nonCriticalIoPool())
                 .whenCompleteAsync((found, error) -> {
                     LOOKUPS.remove(requester);
                     if (player.containerMenu != this) {
                         return;
                     }
                     if (error == null && found != null && found.isPresent()) {
-                        addRule(player, found.get().id(), found.get().name());
+                        addRule(player, found.get().getId(), found.get().getName());
                     } else if (player.connection != null) {
-                        player.sendOverlayMessage(Component.translatable(SecurityTexts.UNKNOWN_PLAYER, name));
+                        player.displayClientMessage(Component.translatable(SecurityTexts.UNKNOWN_PLAYER, name), true);
                     }
                 }, server);
     }

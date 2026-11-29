@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.drive;
 
+import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -75,25 +76,27 @@ public final class DriveBlock extends StorageDeviceBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(stack.getItem() instanceof StorageCellItem)
                 || !(level.getBlockEntity(pos) instanceof DriveBlockEntity drive)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide()) {
             // The client knows which slots are filled from the synced bands.
             for (int slot = 0; slot < DriveBlockEntity.SLOTS; slot++) {
                 if (DriveBlockEntity.band(drive.bands(), slot) == DriveBlockEntity.BAND_EMPTY) {
-                    return InteractionResult.SUCCESS;
+                    return ItemInteractionResult.SUCCESS;
                 }
             }
-            return InteractionResult.PASS;
+            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         }
         if (!NetworkAccess.canConfigure(player, drive)) {
-            return InteractionResult.FAIL;
+            return ItemInteractionResult.FAIL;
         }
-        return drive.insertCell(stack) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        return drive.insertCell(stack)
+                ? ItemInteractionResult.SUCCESS
+                : ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
@@ -135,7 +138,7 @@ public final class DriveBlock extends StorageDeviceBlock {
     /** A creative player gets no drops, so a drive holding cells drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.preventsBlockDrops()
+        if (!level.isClientSide() && player.getAbilities().instabuild
                 && level.getBlockEntity(pos) instanceof DriveBlockEntity drive && drive.hasContents()) {
             ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     drive.toItemStack(level.registryAccess()));

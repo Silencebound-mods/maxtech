@@ -11,7 +11,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
@@ -47,15 +46,17 @@ public final class CreativeEnergyBlock extends StorageDeviceBlock {
                 return InteractionResult.FAIL;
             }
             source.setPushing(!source.pushing());
-            player.sendOverlayMessage(Component.translatable(
-                    source.pushing() ? CreativeEnergyContent.PUSH_ON_KEY : CreativeEnergyContent.PUSH_OFF_KEY));
+            player.displayClientMessage(
+                    Component.translatable(
+                            source.pushing() ? CreativeEnergyContent.PUSH_ON_KEY : CreativeEnergyContent.PUSH_OFF_KEY),
+                    true);
         }
         return InteractionResult.SUCCESS;
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-            @Nullable Orientation orientation, boolean movedByPiston) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+            boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CreativeEnergyBlockEntity source) {
             source.neighbourChanged();

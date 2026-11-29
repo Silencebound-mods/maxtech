@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import java.util.Random;
 // PLATFORM-LEAK: the view is a NeoForge transfer handler; tests drive it through its transactions.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.junit.jupiter.api.Test;
 
 /** Storage's FE view converts at the configured rate, never creates energy, keeps fractions and follows export. */

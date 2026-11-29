@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -17,7 +17,7 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public final class KindTags {
-    private static final Map<ResourceKind<?>, Function<Identifier, ? extends Predicate<?>>> TESTS = new ConcurrentHashMap<>();
+    private static final Map<ResourceKind<?>, Function<ResourceLocation, ? extends Predicate<?>>> TESTS = new ConcurrentHashMap<>();
 
     private KindTags() {
     }
@@ -30,7 +30,7 @@ public final class KindTags {
      * @throws IllegalArgumentException
      *             if {@code kind} already has tags
      */
-    public static <K> void register(ResourceKind<K> kind, Function<Identifier, ? extends Predicate<K>> resolver) {
+    public static <K> void register(ResourceKind<K> kind, Function<ResourceLocation, ? extends Predicate<K>> resolver) {
         if (TESTS.putIfAbsent(kind, resolver) != null) {
             throw new IllegalArgumentException(kind + " already has tag support");
         }
@@ -43,8 +43,8 @@ public final class KindTags {
 
     /** The test of whether a key of {@code kind} is in {@code tag}; empty when the kind has no tags. */
     @SuppressWarnings("unchecked") // register pairs each kind with a resolver of its own key type
-    public static <K> Optional<Predicate<K>> test(ResourceKind<K> kind, Identifier tag) {
-        Function<Identifier, ? extends Predicate<?>> resolver = TESTS.get(kind);
+    public static <K> Optional<Predicate<K>> test(ResourceKind<K> kind, ResourceLocation tag) {
+        Function<ResourceLocation, ? extends Predicate<?>> resolver = TESTS.get(kind);
         return resolver == null ? Optional.empty() : Optional.of((Predicate<K>) resolver.apply(tag));
     }
 }

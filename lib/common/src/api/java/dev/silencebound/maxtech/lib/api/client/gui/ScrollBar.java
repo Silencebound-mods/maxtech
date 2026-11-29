@@ -2,10 +2,10 @@ package dev.silencebound.maxtech.lib.api.client.gui;
 
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import org.jetbrains.annotations.ApiStatus;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * thread only.
  */
 @ApiStatus.Experimental
-public final class ScrollBar extends AbstractWidget {
+public final class ScrollBar extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
     /** The usual width. */
     public static final int WIDTH = 6;
     /** The shortest thumb, so it stays easy to grab. */

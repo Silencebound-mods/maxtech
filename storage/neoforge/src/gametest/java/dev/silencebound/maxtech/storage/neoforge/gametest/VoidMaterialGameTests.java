@@ -33,11 +33,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -55,10 +55,10 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 // PLATFORM-LEAK: the tests empty a module slot directly, as the machine GameTests do.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * M6f void materials: void geodes in the outer End biomes and the End's dimension type only, placed under an island's
@@ -75,10 +75,11 @@ public final class VoidMaterialGameTests {
     private static final int SURFACE = 70;
     private static final BlockPos LITHOGRAPH = new BlockPos(1, 1, 1);
     private static final BlockPos BUDDING = new BlockPos(5, 1, 1);
-    private static final Identifier FARM_STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation FARM_STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String FARM = "material_void_crystal_grows_and_farms";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         StorageTests.function("worldgen_void_geode_where", VoidMaterialGameTests::geodeWhere);
@@ -104,28 +105,31 @@ public final class VoidMaterialGameTests {
         Holder<TestEnvironmentDefinition<?>> farm = event.registerEnvironment(MaxtechStorage.id("void_material_farm"),
                 StorageTestEnvironment.plain());
         event.registerTest(MaxtechStorage.id(FARM),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(FARM)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(FARM)),
                         new TestData<>(farm, FARM_STRUCTURE, 400, 0, true)));
     }
 
     /** Void geodes go to the outer End biomes through the biome tag, not the main island, and only to the End. */
     private static void geodeWhere(GameTestHelper helper) {
-        Registry<Biome> biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
-        PlacedFeature geode = helper.getLevel().registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
-                .getValueOrThrow(WorldgenContent.VOID_GEODE_PLACED);
+        Registry<Biome> biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
+        PlacedFeature geode = helper.getLevel().registryAccess().registryOrThrow(Registries.PLACED_FEATURE)
+                .getOrThrow(WorldgenContent.VOID_GEODE_PLACED);
         for (ResourceKey<Biome> key : List.of(Biomes.END_HIGHLANDS, Biomes.END_MIDLANDS, Biomes.SMALL_END_ISLANDS,
                 Biomes.END_BARRENS)) {
-            helper.assertTrue(biomes.getValueOrThrow(key).getGenerationSettings().hasFeature(geode),
-                    "void geodes in " + key.identifier());
+            helper.assertTrue(biomes.getOrThrow(key).getGenerationSettings().hasFeature(geode),
+                    "void geodes in " + key.location());
         }
         for (ResourceKey<Biome> key : List.of(Biomes.THE_END, Biomes.PLAINS, Biomes.NETHER_WASTES)) {
-            helper.assertFalse(biomes.getValueOrThrow(key).getGenerationSettings().hasFeature(geode),
-                    "no void geodes in " + key.identifier());
+            helper.assertFalse(biomes.getOrThrow(key).getGenerationSettings().hasFeature(geode),
+                    "no void geodes in " + key.location());
         }
-        Registry<DimensionType> types = helper.getLevel().registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE);
-        helper.assertTrue(types.getOrThrow(BuiltinDimensionTypes.END).is(WorldgenContent.VOID_GEODE_DIMENSIONS),
+        Registry<DimensionType> types = helper.getLevel().registryAccess().registryOrThrow(Registries.DIMENSION_TYPE);
+        helper.assertTrue(types.getHolderOrThrow(BuiltinDimensionTypes.END).is(WorldgenContent.VOID_GEODE_DIMENSIONS),
                 "the End may hold void geodes");
-        helper.assertFalse(types.getOrThrow(BuiltinDimensionTypes.OVERWORLD).is(WorldgenContent.VOID_GEODE_DIMENSIONS),
+        helper.assertFalse(
+                types.getHolderOrThrow(BuiltinDimensionTypes.OVERWORLD).is(WorldgenContent.VOID_GEODE_DIMENSIONS),
                 "the Overworld may not");
         helper.succeed();
     }
@@ -148,7 +152,7 @@ public final class VoidMaterialGameTests {
                     RandomSource.create(7L), x0 + CHUNK, SURFACE, z0 + CHUNK), "no geode in air");
             helper.assertFalse(
                     WorldgenContent.VOID_GEODE.get().placeUnder(level, level.getChunkSource().getGenerator(),
-                            RandomSource.create(7L), x0 + CHUNK, level.getMinY(), z0 + CHUNK),
+                            RandomSource.create(7L), x0 + CHUNK, level.getMinBuildHeight(), z0 + CHUNK),
                     "no geode in a column without ground");
             fillBox(level, x0, z0, GROUND_BOTTOM, SURFACE, Blocks.END_STONE.defaultBlockState());
             RandomSource random = RandomSource.create(7L);
@@ -175,8 +179,8 @@ public final class VoidMaterialGameTests {
                             lining++;
                             highest = Math.max(highest, y);
                         } else if (y > SURFACE && !state.isAir()) {
-                            throw helper.assertionException(net.minecraft.network.chat.Component
-                                    .literal("geode block above the surface at y " + y + ": " + state));
+                            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                    ("geode block above the surface at y " + y + ": " + state));
                         }
                     }
                 }
@@ -228,7 +232,8 @@ public final class VoidMaterialGameTests {
         BlockPos budding = NetworkGameTests.at(6);
         helper.setBlock(device,
                 WorldContent.BREAKER.get().defaultBlockState().setValue(WorldDeviceBlock.FACING, Direction.EAST));
-        WorldWorker breaker = helper.getBlockEntity(device, WorldDeviceBlockEntity.class).worker();
+        WorldWorker breaker = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, device, WorldDeviceBlockEntity.class).worker();
         helper.setBlock(budding, VoidCrystalContent.BUDDING_VOID_CRYSTAL.get());
         ItemKey shard = ItemKey.of(VoidCrystalContent.VOID_CRYSTAL.get());
         helper.startSequence().thenWaitUntil(() -> NetworkGameTests.state(helper, NetworkGameTests.at(4)))

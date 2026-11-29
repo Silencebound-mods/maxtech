@@ -30,10 +30,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -41,7 +41,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -51,11 +51,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The cell workbench and the portable cell (M6b area B): building and stripping a cell through the menu with every part
@@ -69,7 +69,8 @@ public final class WorkbenchGameTests {
     private static final String RESEARCH_TEST = "workbench_research_gates";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -101,10 +102,11 @@ public final class WorkbenchGameTests {
         Holder<TestEnvironmentDefinition<?>> research = event
                 .registerEnvironment(MaxtechStorage.id("workbench_research"), StorageTestEnvironment.plain());
         for (String name : NAMES) {
-            event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(name.equals(RESEARCH_TEST) ? research : environment, StorageTests.SMALL, 200,
-                                    0, true)));
+            event.registerTest(MaxtechStorage.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)),
+                    new TestData<>(name.equals(RESEARCH_TEST) ? research : environment, StorageTests.SMALL, 200, 0,
+                            true)));
         }
     }
 
@@ -196,10 +198,10 @@ public final class WorkbenchGameTests {
         player.getInventory().setItem(1, new ItemStack(CellContent.FLUID_CONTROLLER_CHIP.get()));
         player.getInventory().setItem(2, new ItemStack(CellContent.MEMORY_MODULE_1.get(), 3));
         int hotbar = CellWorkbenchMenu.FIRST_INVENTORY + 27;
-        menu.clicked(hotbar, 0, ContainerInput.QUICK_MOVE, player);
-        menu.clicked(hotbar + 1, 0, ContainerInput.QUICK_MOVE, player);
-        menu.clicked(hotbar + 2, 0, ContainerInput.QUICK_MOVE, player);
-        menu.clicked(hotbar + 2, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(hotbar, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(hotbar + 1, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(hotbar + 2, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(hotbar + 2, 0, ClickType.QUICK_MOVE, player);
         CellData data = CellGameTests.data(helper, menu.cell());
         helper.assertTrue(menu.cell().is(CellContent.MEDIUM_STORAGE_CELL.get()), "built " + menu.cell());
         helper.assertValueEqual(data.type(), CellContent.FLUID_TYPE.id(), "type");
@@ -287,7 +289,8 @@ public final class WorkbenchGameTests {
                 CellContent.SMALL_STORAGE_CELL.get().casing(), CellGameTests.data(helper, menu.cell()), () -> {
                 });
         if (inDrive == null) {
-            throw helper.assertionException(Component.literal("could not mount the cell as a drive would"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "could not mount the cell as a drive would");
         }
         helper.assertTrue(!menu.clickMenuButton(player, CellWorkbenchMenu.CLEAR_UNKNOWN), "cleared a cell in use");
         helper.assertValueEqual(menu.notice(), CellWorkbenchMenu.NOTICE_IN_USE, "notice for a cell in use");
@@ -366,7 +369,8 @@ public final class WorkbenchGameTests {
     /** Breaking the workbench drops the block and the cell in it. */
     private static void dropsItsCell(GameTestHelper helper) {
         helper.setBlock(BENCH, WorkbenchContent.CELL_WORKBENCH.get());
-        CellWorkbenchBlockEntity bench = helper.getBlockEntity(BENCH, CellWorkbenchBlockEntity.class);
+        CellWorkbenchBlockEntity bench = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, BENCH, CellWorkbenchBlockEntity.class);
         bench.setCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
         helper.getLevel().destroyBlock(helper.absolutePos(BENCH), true);
         boolean cell = false;
@@ -404,7 +408,7 @@ public final class WorkbenchGameTests {
 
         PortableCellSource source = PortableCellSource.open(player, InteractionHand.MAIN_HAND);
         if (source == null) {
-            throw helper.assertionException(Component.literal("portable cell did not open"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("portable cell did not open");
         }
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), source, update -> {
         });
@@ -419,10 +423,11 @@ public final class WorkbenchGameTests {
             helper.assertValueEqual(source.insert(ItemKey.of(held), 1, transaction), 0L, "the cell into itself");
         }
         // A charger adds FE while the GUI is open, through the item energy capability (which may swap the stack).
-        EnergyHandler battery = ItemAccess.forPlayerSlot(player, player.getInventory().getSelectedSlot())
+        EnergyHandler battery = ItemAccess.forPlayerSlot(player, player.getInventory().selected)
                 .getCapability(Capabilities.Energy.ITEM);
         if (battery == null) {
-            throw helper.assertionException(Component.literal("no item energy capability on the portable cell"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "no item energy capability on the portable cell");
         }
         try (Transaction transaction = Transaction.openRoot()) {
             helper.assertValueEqual(battery.insert(1_000, transaction), 1_000, "charged while open");
@@ -447,7 +452,7 @@ public final class WorkbenchGameTests {
         held.set(ModDataComponents.PORTABLE_ENERGY.get(), 0);
         PortableCellSource empty = PortableCellSource.open(player, InteractionHand.MAIN_HAND);
         if (empty == null) {
-            throw helper.assertionException(Component.literal("portable cell did not reopen"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("portable cell did not reopen");
         }
         helper.assertValueEqual(empty.cell().amount(COBBLE), 100L, "contents after reopening");
         try (Transaction transaction = Transaction.openRoot()) {
@@ -477,11 +482,12 @@ public final class WorkbenchGameTests {
     private static CellWorkbenchMenu menu(GameTestHelper helper, ServerPlayer player) {
         helper.setBlock(BENCH, WorkbenchContent.CELL_WORKBENCH.get());
         return CellWorkbenchMenu.server(1, player.getInventory(),
-                helper.getBlockEntity(BENCH, CellWorkbenchBlockEntity.class));
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, BENCH,
+                        CellWorkbenchBlockEntity.class));
     }
 
     private static void click(CellWorkbenchMenu menu, ServerPlayer player, int slot, int button) {
-        menu.clicked(slot, button, ContainerInput.PICKUP, player);
+        menu.clicked(slot, button, ClickType.PICKUP, player);
     }
 
     /** Clicks {@code slot} with {@code stack} on the cursor, as a player putting it there. */
@@ -495,7 +501,7 @@ public final class WorkbenchGameTests {
     }
 
     private static void takeToInventory(CellWorkbenchMenu menu, ServerPlayer player, int slot) {
-        menu.clicked(slot, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(slot, 0, ClickType.QUICK_MOVE, player);
     }
 
     private static Map<Item, Integer> counts(ServerPlayer player) {

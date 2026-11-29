@@ -26,9 +26,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * M6e area F: the usage report book, the security screen's trust marks and added players, and P2P links under the
@@ -51,7 +51,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ServerSecurityGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String USAGE = "server_usage_report";
     private static final String TRUST = "server_security_trust_and_add";
     private static final String P2P = "server_security_p2p_linker";
@@ -125,7 +125,7 @@ public final class ServerSecurityGameTests {
             useOn(strangers, stranger, helper.absolutePos(core));
             helper.assertValueEqual(stranger.getInventory().countItem(Items.WRITTEN_BOOK), 0, "stranger's report");
 
-            owner.getCooldowns().removeCooldown(owner.getCooldowns().getCooldownGroup(book));
+            owner.getCooldowns().removeCooldown(book.getItem());
             book.use(level, owner, InteractionHand.MAIN_HAND);
             helper.assertValueEqual(owner.getInventory().countItem(Items.WRITTEN_BOOK), 2, "the team report");
             UsageReport team = UsageReport.forTeam(level, "usage_owner", OwnerRecord.of(owner));
@@ -170,7 +170,7 @@ public final class ServerSecurityGameTests {
                             "a view rule");
 
                     SecurityMenu rows = menu(helper, controller, owner, module);
-                    int memberRow = row(helper, rows, member.getUUID());
+                    int memberRow = row(rows, member.getUUID());
                     helper.assertTrue(!rows.trusted(memberRow), "not trusted yet");
                     helper.assertTrue(!rows.clickMenuButton(owner, SecurityMenu.TRUST_BUTTON), "trusting everyone");
                     helper.assertTrue(!rows.clickMenuButton(member, SecurityMenu.TRUST_BUTTON + memberRow),
@@ -191,7 +191,7 @@ public final class ServerSecurityGameTests {
                     }
                     helper.assertTrue(controller.security().playerLevel(member.getUUID()) == null, "rule gone");
                     SecurityMenu again = menu(helper, controller, owner, module);
-                    int kept = row(helper, again, member.getUUID());
+                    int kept = row(again, member.getUUID());
                     helper.assertTrue(again.trusted(kept) && again.level(kept) == null, "a trusted row, no rule");
                     helper.assertTrue(again.clickMenuButton(owner, SecurityMenu.TRUST_BUTTON + kept), "distrust");
                     helper.assertTrue(!controller.ownerRecord().isTrusted(member.getUUID()), "distrusted");
@@ -214,7 +214,8 @@ public final class ServerSecurityGameTests {
         BlockPos endPos = NetworkGameTests.at(2);
         helper.setBlock(endPos,
                 P2PContent.block(P2PKind.ITEM).get().defaultBlockState().setValue(P2PBlock.FACING, Direction.SOUTH));
-        P2PBlockEntity end = helper.getBlockEntity(endPos, P2PBlockEntity.class);
+        P2PBlockEntity end = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, endPos,
+                P2PBlockEntity.class);
         end.setOwner(OwnerRecord.of(owner));
         BlockPos module = core.above();
         helper.startSequence()
@@ -247,13 +248,13 @@ public final class ServerSecurityGameTests {
                 Component.empty());
     }
 
-    private static int row(GameTestHelper helper, SecurityMenu menu, UUID player) {
+    private static int row(SecurityMenu menu, UUID player) {
         for (int i = 0; i < menu.rows().size(); i++) {
             if (player.equals(menu.rows().get(i).player())) {
                 return i;
             }
         }
-        throw helper.assertionException(Component.literal("no row for " + player));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("no row for " + player));
     }
 
     private static FakePlayer fake(ServerLevel level, String name) {
@@ -266,7 +267,7 @@ public final class ServerSecurityGameTests {
     }
 
     private static ItemStack written(Player player) {
-        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+        for (ItemStack stack : player.getInventory().items) {
             if (stack.is(Items.WRITTEN_BOOK)) {
                 return stack;
             }

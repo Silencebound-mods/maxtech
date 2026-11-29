@@ -21,7 +21,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -36,7 +35,18 @@ import org.jspecify.annotations.Nullable;
  * something; looking at anything else costs nothing. Taken off, the last overlay fades within {@link #OVERLAY_TICKS}
  * ticks.
  */
-public final class NetworkGogglesItem extends Item {
+public final class NetworkGogglesItem extends Item implements net.minecraft.world.item.Equipable {
+    @Override
+    public EquipmentSlot getEquipmentSlot() {
+        return EquipmentSlot.HEAD;
+    }
+
+    @Override
+    public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level,
+            net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+        return swapWithEquipmentSlot(this, level, player, hand);
+    }
+
     /** Ticks between two readouts, the cadence the goggles spend FE on. */
     public static final int INTERVAL = 20;
     /** Ticks between two overlays of the same network. */
@@ -50,7 +60,7 @@ public final class NetworkGogglesItem extends Item {
     private static final Object2LongOpenHashMap<UUID> SHOWN_AT = new Object2LongOpenHashMap<>();
 
     public NetworkGogglesItem(Properties properties) {
-        super(properties.stacksTo(1).equippable(EquipmentSlot.HEAD));
+        super(properties.stacksTo(1));
     }
 
     /** FE the goggles hold when full, from config; any thread. */
@@ -74,7 +84,13 @@ public final class NetworkGogglesItem extends Item {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
+    public void inventoryTick(ItemStack stack, net.minecraft.world.level.Level portLevel, Entity owner, int portSlot,
+            boolean portSelected) {
+        if (!(portLevel instanceof ServerLevel level)) {
+            return;
+        }
+        @Nullable
+        EquipmentSlot slot = dev.silencebound.maxtech.storage.shim.TickSlots.of(portSlot, portSelected);
         if (slot == EquipmentSlot.HEAD && owner instanceof ServerPlayer player
                 && (level.getGameTime() + player.getId()) % INTERVAL == 0) {
             show(stack, level, player);
@@ -132,7 +148,7 @@ public final class NetworkGogglesItem extends Item {
     private static void tell(ServerPlayer player, Component message) {
         // A GameTest player has no connection to send the message to.
         if (player.connection != null) {
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 
@@ -153,9 +169,10 @@ public final class NetworkGogglesItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(GogglesContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
         lines.accept(Component.translatable(GogglesContent.ENERGY_KEY, energy(stack), capacity())
                 .withStyle(ChatFormatting.GRAY));

@@ -28,17 +28,17 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,13 +47,13 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -66,7 +66,7 @@ import org.jspecify.annotations.Nullable;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class InterfaceGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos INTERFACE = new BlockPos(3, 1, 1);
@@ -76,7 +76,8 @@ public final class InterfaceGameTests {
     private static final long POWER = 10_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -108,8 +109,9 @@ public final class InterfaceGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -437,24 +439,24 @@ public final class InterfaceGameTests {
         player.setPos(helper.absoluteVec(INTERFACE.above().getCenter()));
         InterfaceMenu menu = InterfaceMenu.forDevice(1, player.getInventory(), iface);
         menu.setCarried(new ItemStack(Items.COBBLESTONE, 12));
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         helper.assertValueEqual(iface.worker().config().getItem(0).getCount(), 12, "set from the stack");
-        menu.clicked(0, 1, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ClickType.PICKUP, player);
         helper.assertValueEqual(iface.worker().config().getItem(0).getCount(), 13, "right-click adds one");
         helper.assertValueEqual(menu.getCarried().getCount(), 12, "the carried stack");
         menu.setCarried(ItemStack.EMPTY);
-        menu.clicked(0, 1, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ClickType.PICKUP, player);
         helper.assertValueEqual(iface.worker().config().getItem(0).getCount(), 12, "right-click takes one");
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         helper.assertTrue(iface.worker().config().getItem(0).isEmpty(), "click clears");
         int fluidSlot = InterfaceWorker.ITEM_SLOTS;
         menu.setCarried(new ItemStack(Items.COBBLESTONE));
-        menu.clicked(fluidSlot, 0, ContainerInput.PICKUP, player);
+        menu.clicked(fluidSlot, 0, ClickType.PICKUP, player);
         helper.assertTrue(iface.worker().config().getItem(fluidSlot).isEmpty(), "an item in a fluid slot");
         menu.setCarried(new ItemStack(Items.WATER_BUCKET));
-        menu.clicked(fluidSlot, 0, ContainerInput.PICKUP, player);
-        menu.clicked(fluidSlot, 1, ContainerInput.PICKUP, player);
-        menu.clicked(fluidSlot, 1, ContainerInput.PICKUP, player);
+        menu.clicked(fluidSlot, 0, ClickType.PICKUP, player);
+        menu.clicked(fluidSlot, 1, ClickType.PICKUP, player);
+        menu.clicked(fluidSlot, 1, ClickType.PICKUP, player);
         helper.assertValueEqual(iface.worker().config().getItem(fluidSlot).getCount(), 3, "three buckets");
         helper.assertValueEqual(iface.worker().fluidTarget(0), 3000, "fluid target");
         menu.setCarried(ItemStack.EMPTY);
@@ -464,7 +466,7 @@ public final class InterfaceGameTests {
         helper.assertValueEqual(iface.worker().config().getItem(0).getCount(), 7, "shift-click names dirt");
         helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 7, "dirt left the inventory");
         iface.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "iface_owner")));
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         helper.assertValueEqual(iface.worker().config().getItem(0).getCount(), 7, "a stranger changed a slot");
         helper.succeed();
     }
@@ -533,7 +535,8 @@ public final class InterfaceGameTests {
     /** Places a fresh interface block at {@link #INTERFACE}. */
     private static InterfaceBlockEntity interfaceBlock(GameTestHelper helper) {
         helper.setBlock(INTERFACE, InterfaceContent.INTERFACE.get());
-        return helper.getBlockEntity(INTERFACE, InterfaceBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, INTERFACE,
+                InterfaceBlockEntity.class);
     }
 
     private static void inNetwork(GameTestHelper helper, TestStorage.TestDevice drive, InterfaceBlockEntity iface) {
@@ -550,7 +553,8 @@ public final class InterfaceGameTests {
     private static ResourceHandler<ItemResource> items(GameTestHelper helper, BlockPos pos, Direction side) {
         ResourceHandler<ItemResource> handler = capability(helper, pos, side);
         if (handler == null) {
-            throw helper.assertionException(Component.literal("No item handler at " + pos + " " + side));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("No item handler at " + pos + " " + side));
         }
         return handler;
     }
@@ -559,7 +563,7 @@ public final class InterfaceGameTests {
         ResourceHandler<FluidResource> handler = helper.getLevel().getCapability(Capabilities.Fluid.BLOCK,
                 helper.absolutePos(INTERFACE), Direction.UP);
         if (handler == null) {
-            throw helper.assertionException(Component.literal("No fluid handler"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No fluid handler");
         }
         return handler;
     }

@@ -4,13 +4,13 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: a machine's own moves take part in NeoForge transfer transactions (ADR-0002, ADR-0019).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * The all-or-nothing item moves behind {@code lib.neoforge.api.inventory.Handlers#insertAll} and {@code #extractAll},

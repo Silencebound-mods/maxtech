@@ -17,9 +17,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
 
 /**
  * GameTest-only blocks for the storage bus tests: a one-tank fluid container of 16,000 mB with a fluid handler on every
@@ -34,9 +34,9 @@ final class BusTestContent {
             .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, TankBlock> TANK = BLOCKS.register("test_bus_tank",
-            id -> new TankBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new TankBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<Tank>> TANK_TYPE = BLOCK_ENTITIES
-            .register("test_bus_tank", () -> new BlockEntityType<>(Tank::new, Set.of(TANK.get())));
+            .register("test_bus_tank", () -> new BlockEntityType<>(Tank::new, Set.of(TANK.get()), null));
 
     private BusTestContent() {
     }

@@ -13,12 +13,12 @@ import io.netty.buffer.Unpooled;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /** The specimen component's codecs round-trip, a fresh sample saves lean, and values stay within their bounds. */
 class SpecimenTest {
-    private static final Identifier ZOMBIE = Identifier.withDefaultNamespace("zombie");
+    private static final ResourceLocation ZOMBIE = ResourceLocation.withDefaultNamespace("zombie");
     private static final Specimen BRED = new Specimen(SpecimenKind.MOB, ZOMBIE, 7, 10, 3, 1,
             EnumSet.of(SpecimenTrait.HARDY, SpecimenTrait.LUCKY));
 

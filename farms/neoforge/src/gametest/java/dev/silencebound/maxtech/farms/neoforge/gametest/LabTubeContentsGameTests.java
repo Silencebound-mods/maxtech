@@ -19,21 +19,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Lab tubes show the hub tank: its fluid and fill step on every tube, flowing from the hub along the network, set again
@@ -41,7 +41,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class LabTubeContentsGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final BlockPos HUB = new BlockPos(1, 1, 1);
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("lab_tube_contents_follow_tank", LabTubeContentsGameTests::followTank),
@@ -58,7 +58,8 @@ public final class LabTubeContentsGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
     }
 
@@ -68,8 +69,9 @@ public final class LabTubeContentsGameTests {
                 .registerEnvironment(MaxtechFarms.id("lab_tube_contents"));
         for (String name : TESTS.keySet()) {
             event.registerTest(MaxtechFarms.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
-                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -206,8 +208,8 @@ public final class LabTubeContentsGameTests {
         tubes(helper, 2, 5);
         boolean[] firstRuns = new boolean[1];
         helper.startSequence().thenWaitUntil(() -> {
-            LabHubBlockEntity running = lab(helper, new BlockPos(2, 1, 1)).hub()
-                    .orElseThrow(() -> helper.assertionException(Component.literal("no hub runs the lab")));
+            LabHubBlockEntity running = lab(helper, new BlockPos(2, 1, 1)).hub().orElseThrow(
+                    () -> new net.minecraft.gametest.framework.GameTestAssertException("no hub runs the lab"));
             firstRuns[0] = running == first;
             helper.assertTrue(contents(helper, new BlockPos(5, 1, 1)).fluid().isPresent(), "tubes show a tank");
         }).thenExecute(() -> {
@@ -293,7 +295,8 @@ public final class LabTubeContentsGameTests {
 
     private static ConduitContents contents(GameTestHelper helper, BlockPos tube) {
         return Conduits.host(helper.getLevel(), helper.absolutePos(tube))
-                .orElseThrow(() -> helper.assertionException(Component.literal("no tube at " + tube))).contents();
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(("no tube at " + tube)))
+                .contents();
     }
 
     private static void fill(LabHubBlockEntity hub, FluidResource fluid, int amount) {
@@ -319,7 +322,8 @@ public final class LabTubeContentsGameTests {
 
     private static LabHubBlockEntity hub(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, FarmsContent.LAB_HUB.get());
-        return helper.getBlockEntity(pos, LabHubBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                LabHubBlockEntity.class);
     }
 
     private static void tubes(GameTestHelper helper, int fromX, int toX) {
@@ -334,7 +338,7 @@ public final class LabTubeContentsGameTests {
     }
 
     private static LabNetwork lab(GameTestHelper helper, BlockPos tube) {
-        return LabNetwork.at(helper.getLevel(), helper.absolutePos(tube))
-                .orElseThrow(() -> helper.assertionException(Component.literal("no lab network at " + tube)));
+        return LabNetwork.at(helper.getLevel(), helper.absolutePos(tube)).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("no lab network at " + tube)));
     }
 }

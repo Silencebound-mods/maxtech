@@ -14,11 +14,11 @@ import java.util.concurrent.ConcurrentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.resources.ResourceLocation;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.slf4j.Logger;
 
 /**
@@ -80,12 +80,14 @@ public final class SaveFormat {
 
     /** The version {@code tag} was saved in; {@link #FIRST_VERSION} when it has none or an invalid one. */
     public static int versionOf(CompoundTag tag) {
-        return Math.max(FIRST_VERSION, tag.getIntOr(VERSION_KEY, FIRST_VERSION));
+        return Math.max(FIRST_VERSION,
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, VERSION_KEY, FIRST_VERSION));
     }
 
     /** The version {@code input} was saved in; {@link #FIRST_VERSION} when it has none or an invalid one. */
     public static int versionOf(ValueInput input) {
-        return Math.max(FIRST_VERSION, input.getIntOr(VERSION_KEY, FIRST_VERSION));
+        return Math.max(FIRST_VERSION,
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, VERSION_KEY, FIRST_VERSION));
     }
 
     /** Writes the current version into {@code output}, next to the data's own fields. */
@@ -137,7 +139,7 @@ public final class SaveFormat {
      * @param kind
      *            what the tag belongs to, passed to the steps and named in logs
      */
-    public Migration migrate(Identifier kind, CompoundTag tag) {
+    public Migration migrate(ResourceLocation kind, CompoundTag tag) {
         int from = versionOf(tag);
         int current = currentVersion();
         if (from == current) {
@@ -167,7 +169,7 @@ public final class SaveFormat {
      * Brings a block entity's or other value-based save to the current version. Returns {@code input} itself when it is
      * current, could not be migrated or is from a newer version; otherwise a new input over the migrated data.
      */
-    public ValueInput migrate(Identifier kind, ValueInput input) {
+    public ValueInput migrate(ResourceLocation kind, ValueInput input) {
         if (isCurrent(input)) {
             return input;
         }
@@ -192,7 +194,7 @@ public final class SaveFormat {
      * @param kind
      *            what the data is (a saved data or data component id), passed to the steps
      */
-    public <A> Codec<A> codec(Identifier kind, Codec<A> codec) {
+    public <A> Codec<A> codec(ResourceLocation kind, Codec<A> codec) {
         return new Codec<>() {
             @Override
             public <T> DataResult<T> encode(A value, DynamicOps<T> ops, T prefix) {
@@ -234,7 +236,7 @@ public final class SaveFormat {
         return "SaveFormat[" + name + " v" + currentVersion() + "]";
     }
 
-    /** What {@link #migrate(Identifier, CompoundTag)} did. */
+    /** What {@link #migrate(ResourceLocation, CompoundTag)} did. */
     public enum Outcome {
         /** Already in the current version; the tag is the one given. */
         CURRENT,

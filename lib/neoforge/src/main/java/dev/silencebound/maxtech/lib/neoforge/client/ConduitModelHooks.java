@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Collects the hooks of {@link RegisterConduitModelsEvent} against the conduits marked {@code customModel}: a hook for
@@ -16,19 +16,19 @@ import net.minecraft.resources.Identifier;
  */
 final class ConduitModelHooks {
     /** One hooked conduit block. */
-    record Hooked(Identifier block, ConduitModelHook hook, boolean translucent) {
+    record Hooked(ResourceLocation block, ConduitModelHook hook, boolean translucent) {
     }
 
-    private final Map<Identifier, Boolean> marked;
-    private final Map<Identifier, Hooked> hooks = new HashMap<>();
+    private final Map<ResourceLocation, Boolean> marked;
+    private final Map<ResourceLocation, Hooked> hooks = new HashMap<>();
 
     /** {@code marked}: the custom-model conduit blocks, with whether each is translucent. */
-    ConduitModelHooks(Map<Identifier, Boolean> marked) {
+    ConduitModelHooks(Map<ResourceLocation, Boolean> marked) {
         this.marked = Map.copyOf(marked);
     }
 
     /** The event's sink. */
-    void add(Identifier block, ConduitModelHook hook) {
+    void add(ResourceLocation block, ConduitModelHook hook) {
         Boolean translucent = marked.get(block);
         if (translucent == null) {
             throw new IllegalStateException("A conduit model hook was registered for " + block
@@ -40,9 +40,9 @@ final class ConduitModelHooks {
     }
 
     /** Every hooked conduit by block id; throws if a marked conduit has no hook. */
-    Map<Identifier, Hooked> finish() {
+    Map<ResourceLocation, Hooked> finish() {
         List<String> missing = new ArrayList<>();
-        for (Identifier block : marked.keySet()) {
+        for (ResourceLocation block : marked.keySet()) {
             if (!hooks.containsKey(block)) {
                 missing.add(block.toString());
             }
@@ -56,10 +56,10 @@ final class ConduitModelHooks {
     }
 
     /** A hook's sprites resolved through {@code atlas}, by atlas id; asks the hook once. */
-    static <S> Map<Identifier, S> sprites(ConduitModelHook hook, Function<Identifier, S> atlas) {
-        Set<Identifier> ids = hook.sprites();
-        Map<Identifier, S> sprites = new HashMap<>();
-        for (Identifier id : ids) {
+    static <S> Map<ResourceLocation, S> sprites(ConduitModelHook hook, Function<ResourceLocation, S> atlas) {
+        Set<ResourceLocation> ids = hook.sprites();
+        Map<ResourceLocation, S> sprites = new HashMap<>();
+        for (ResourceLocation id : ids) {
             sprites.put(id, atlas.apply(id));
         }
         return Map.copyOf(sprites);

@@ -11,10 +11,10 @@ import dev.silencebound.maxtech.storage.controller.module.SecurityTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
@@ -163,7 +163,7 @@ public final class SecurityScreen extends DeviceScreen<SecurityMenu> {
                 return true;
             }
             // Printable keys arrive through charTyped; this keeps "e" and the hotbar keys from acting on the screen.
-            box.keyPressed(event);
+            box.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
         return super.keyPressed(event);

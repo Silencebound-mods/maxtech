@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "G": "#c:dusts/glowstone",
-    "L": "#maxtech_storage:basic_logic_processor",
-    "P": "#c:plates/signal_alloy"
+    "G": {
+      "tag": "c:dusts/glowstone"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    }
   },
   "pattern": [
     " GG",
@@ -12,6 +18,7 @@
     "P  "
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:zone_painter"
   }
 }

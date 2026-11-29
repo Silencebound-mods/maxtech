@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 // PLATFORM-LEAK: NeoForge's fluid content component; the canister is a fluid container item.
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 
@@ -39,8 +38,9 @@ public final class CanisterItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         SimpleFluidContent content = content(stack);
         if (content.isEmpty()) {
             builder.accept(Component.translatable("tooltip.maxtech_farms.canister.empty", tier.capacityMb())

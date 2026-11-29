@@ -27,26 +27,25 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.GameType;
@@ -54,14 +53,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The network chest (M6c area E): a filtered view of the network for hoppers, pipes and players, where every external
@@ -70,7 +69,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class NetworkChestGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String[] NAMES = {"world_chest_view_and_filter", "world_chest_hoppers_conserve",
             "world_chest_part_round_trip", "world_chest_player_menus", "world_chest_access_and_research",
             "world_chest_off_thread_moves_nothing"};
@@ -78,12 +77,13 @@ public final class NetworkChestGameTests {
     private static final StackKey GOLD = ItemKey.of(Items.GOLD_INGOT);
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final TagKey<Item> INGOTS = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "ingots"));
+            ResourceLocation.fromNamespaceAndPath("c", "ingots"));
     private static final long POWER = 10_000;
     /** FE of a one-item operation at the default config: 4 per operation, nothing per item. */
     private static final long ONE_ITEM_FE = 4;
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -109,8 +109,9 @@ public final class NetworkChestGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -127,7 +128,8 @@ public final class NetworkChestGameTests {
     private static NetworkChestBlockEntity chest(GameTestHelper helper) {
         BlockPos pos = NetworkGameTests.at(4);
         helper.setBlock(pos, WorldContent.NETWORK_CHEST.get());
-        return helper.getBlockEntity(pos, NetworkChestBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                NetworkChestBlockEntity.class);
     }
 
     private static long amount(GameTestHelper helper, StackKey key) {
@@ -262,7 +264,7 @@ public final class NetworkChestGameTests {
                         worker.join(5_000);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
-                        throw helper.assertionException(Component.literal("interrupted"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("interrupted");
                     }
                     helper.assertValueEqual(seen[0] + seen[1] + seen[2] + seen[3], 0L,
                             "what another thread saw or moved");
@@ -289,13 +291,16 @@ public final class NetworkChestGameTests {
                     chest.view().filter().setItem(0, new ItemStack(Items.IRON_INGOT));
                     before[0] = network.storedEnergy();
                     helper.setBlock(above, Blocks.HOPPER);
-                    HopperBlockEntity top = helper.getBlockEntity(above, HopperBlockEntity.class);
+                    HopperBlockEntity top = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, above, HopperBlockEntity.class);
                     top.setItem(0, new ItemStack(Items.IRON_INGOT, 10));
                     top.setItem(1, new ItemStack(Items.COBBLESTONE, 5));
                     helper.setBlock(below, Blocks.HOPPER);
                 }).thenIdle(200).thenExecute(() -> {
-                    HopperBlockEntity top = helper.getBlockEntity(above, HopperBlockEntity.class);
-                    HopperBlockEntity bottom = helper.getBlockEntity(below, HopperBlockEntity.class);
+                    HopperBlockEntity top = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, above, HopperBlockEntity.class);
+                    HopperBlockEntity bottom = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, below, HopperBlockEntity.class);
                     long topIron = count(top, Items.IRON_INGOT);
                     long bottomIron = count(bottom, Items.IRON_INGOT);
                     long stored = amount(helper, IRON);
@@ -323,8 +328,11 @@ public final class NetworkChestGameTests {
 
     private static ItemStack craft(GameTestHelper helper, ItemStack input) {
         CraftingInput grid = CraftingInput.of(3, 3, PartGameTests.grid(input.copy()));
-        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid))
-                .orElseThrow(() -> helper.assertionException(Component.literal("No recipe for " + input)));
+        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid,
+                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
+                        .registryAccess()))
+                .orElseThrow(
+                        () -> new net.minecraft.gametest.framework.GameTestAssertException(("No recipe for " + input)));
     }
 
     /**
@@ -353,7 +361,8 @@ public final class NetworkChestGameTests {
                     part.view().setMode(1);
                     helper.setBlock(below, Blocks.HOPPER);
                 }).thenIdle(40).thenExecute(() -> {
-                    HopperBlockEntity hopper = helper.getBlockEntity(below, HopperBlockEntity.class);
+                    HopperBlockEntity hopper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, below, HopperBlockEntity.class);
                     long taken = count(hopper, Items.IRON_INGOT);
                     helper.assertTrue(taken > 0, "the hopper under the part took nothing");
                     helper.assertValueEqual(amount(helper, IRON) + taken, 20L, "iron in the network and hopper");
@@ -369,16 +378,15 @@ public final class NetworkChestGameTests {
                             .useOn(new UseOnContext(helper.getLevel(), placer, InteractionHand.MAIN_HAND, block,
                                     new BlockHitResult(target.getCenter(), Direction.UP, target, false)))
                             .consumesAction(), "placing the block");
-                    NetworkChestBlockEntity placed = helper.getBlockEntity(NetworkGameTests.at(6),
-                            NetworkChestBlockEntity.class);
+                    NetworkChestBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, NetworkGameTests.at(6), NetworkChestBlockEntity.class);
                     helper.assertTrue(placed.view().filter().getItem(0).is(Items.IRON_INGOT), "placed filter");
                     helper.assertTrue(INGOTS.equals(placed.view().filter().tag(4)), "placed tag");
                     helper.assertValueEqual(placed.view().mode(), 1, "placed mode");
                     CompoundTag saved = placed.saveCustomOnly(helper.getLevel().registryAccess());
                     NetworkChestBlockEntity loaded = new NetworkChestBlockEntity(placed.getBlockPos(),
                             placed.getBlockState());
-                    loaded.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved));
+                    loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
                     helper.assertTrue(INGOTS.equals(loaded.view().filter().tag(4)), "loaded tag");
                     helper.assertValueEqual(loaded.view().mode(), 1, "loaded mode");
                     List<ItemStack> drops = Block.getDrops(helper.getBlockState(NetworkGameTests.at(6)),
@@ -386,8 +394,8 @@ public final class NetworkChestGameTests {
                     helper.assertValueEqual(drops.size(), 1, "drops");
                     assertSettings(helper, drops.getFirst(), "in the block's drop");
                     List<Component> lines = new ArrayList<>();
-                    drops.getFirst().getItem().appendHoverText(drops.getFirst(), Item.TooltipContext.EMPTY,
-                            TooltipDisplay.DEFAULT, lines::add, TooltipFlag.NORMAL);
+                    drops.getFirst().getItem().appendHoverText(drops.getFirst(), Item.TooltipContext.EMPTY, lines,
+                            TooltipFlag.NORMAL);
                     String tooltip = lines.toString();
                     helper.assertTrue(tooltip.contains("c:ingots") && tooltip.contains("rows_6"),
                             "tooltip without the settings: " + tooltip);
@@ -402,13 +410,13 @@ public final class NetworkChestGameTests {
         if (PartGameTests.part(helper, PartGameTests.parts(helper, 4), Direction.DOWN) instanceof NetworkChestPart p) {
             return p;
         }
-        throw helper.assertionException(Component.literal("Not a network chest part"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("Not a network chest part");
     }
 
     private static void assertSettings(GameTestHelper helper, ItemStack stack, String step) {
         WorldSettings settings = stack.get(ModDataComponents.WORLD_SETTINGS.get());
         if (settings == null) {
-            throw helper.assertionException(Component.literal("no settings in the item " + step));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no settings in the item " + step));
         }
         helper.assertTrue(settings.filter().getFirst().is(Items.IRON_INGOT), "the filter " + step);
         helper.assertValueEqual(settings.tags().get(4), "c:ingots", "the tag " + step);
@@ -432,16 +440,16 @@ public final class NetworkChestGameTests {
                     NetworkGameTests.insert(NetworkGameTests.state(helper, NetworkGameTests.at(1)), IRON, 100);
                     WorldMenu settings = WorldMenu.forDevice(1, player.getInventory(), chest.view());
                     settings.setCarried(new ItemStack(Items.IRON_INGOT, 5));
-                    settings.clicked(0, 0, ContainerInput.PICKUP, player);
+                    settings.clicked(0, 0, ClickType.PICKUP, player);
                     settings.setCarried(ItemStack.EMPTY);
                     helper.assertTrue(chest.view().filter().getItem(0).is(Items.IRON_INGOT), "slot not named");
                     helper.assertValueEqual(player.getInventory().countItem(Items.IRON_INGOT), 0,
                             "naming a slot moved real items");
-                    settings.clicked(0, 1, ContainerInput.PICKUP, player);
+                    settings.clicked(0, 1, ClickType.PICKUP, player);
                     helper.assertValueEqual(settings.tagIndex(0), 0, "the first tag after a right-click");
                     helper.assertTrue(chest.view().filter().tag(0) != null, "no tag after a right-click");
                     for (int i = 0; i < WorldFilter.tagsOf(new ItemStack(Items.IRON_INGOT)).size(); i++) {
-                        settings.clicked(0, 1, ContainerInput.PICKUP, player);
+                        settings.clicked(0, 1, ClickType.PICKUP, player);
                     }
                     helper.assertValueEqual(settings.tagIndex(0), WorldFilter.EXACT, "back to the exact item");
                     helper.assertTrue(settings.clickMenuButton(player, WorldMenu.CYCLE_MODE), "mode button");
@@ -449,21 +457,21 @@ public final class NetworkChestGameTests {
                     menu[0] = NetworkChestMenu.forView(2, player.getInventory(), chest.view());
                     helper.assertValueEqual(menu[0].getRowCount(), 6, "rows of the menu");
                 }).thenIdle(1).thenExecute(() -> {
-                    menu[0].clicked(0, 0, ContainerInput.PICKUP, player);
+                    menu[0].clicked(0, 0, ClickType.PICKUP, player);
                     helper.assertValueEqual(menu[0].getCarried().getCount(), 64, "a left-click takes a stack");
                     helper.assertValueEqual(amount(helper, IRON), 36L, "iron after the take");
-                    menu[0].clicked(10, 1, ContainerInput.PICKUP, player);
+                    menu[0].clicked(10, 1, ClickType.PICKUP, player);
                     helper.assertValueEqual(menu[0].getCarried().getCount(), 63, "a right-click stores one");
-                    menu[0].clicked(10, 0, ContainerInput.PICKUP, player);
+                    menu[0].clicked(10, 0, ClickType.PICKUP, player);
                     helper.assertTrue(menu[0].getCarried().isEmpty(), "a left-click stores the stack");
                     helper.assertValueEqual(amount(helper, IRON), 100L, "iron after storing");
                 }).thenIdle(1).thenExecute(() -> {
-                    menu[0].clicked(0, 1, ContainerInput.PICKUP, player);
+                    menu[0].clicked(0, 1, ClickType.PICKUP, player);
                     helper.assertValueEqual(menu[0].getCarried().getCount(), 32, "a right-click takes half");
                     player.getInventory().add(menu[0].getCarried());
                     menu[0].setCarried(ItemStack.EMPTY);
                 }).thenIdle(1).thenExecute(() -> {
-                    menu[0].clicked(0, 0, ContainerInput.QUICK_MOVE, player);
+                    menu[0].clicked(0, 0, ClickType.QUICK_MOVE, player);
                     helper.assertValueEqual(player.getInventory().countItem(Items.IRON_INGOT), 96,
                             "a shift-click takes into the inventory");
                     helper.assertValueEqual(amount(helper, IRON), 4L, "iron left");
@@ -511,12 +519,12 @@ public final class NetworkChestGameTests {
                     slot(helper, handler, 0, Items.IRON_INGOT, 64);
                     WorldMenu settings = WorldMenu.forDevice(1, stranger.getInventory(), chest.view());
                     settings.setCarried(new ItemStack(Items.DIRT));
-                    settings.clicked(1, 0, ContainerInput.PICKUP, stranger);
+                    settings.clicked(1, 0, ClickType.PICKUP, stranger);
                     helper.assertTrue(chest.view().filter().getItem(1).isEmpty(), "a stranger named a slot");
                     helper.assertFalse(settings.clickMenuButton(stranger, WorldMenu.CYCLE_MODE), "stranger's mode");
                     helper.assertFalse(settings.stillValid(stranger), "the stranger's settings stay open");
                     NetworkChestMenu menu = NetworkChestMenu.forView(2, stranger.getInventory(), chest.view());
-                    menu.clicked(0, 0, ContainerInput.PICKUP, stranger);
+                    menu.clicked(0, 0, ClickType.PICKUP, stranger);
                     helper.assertTrue(menu.getCarried().isEmpty(), "a stranger took iron");
                     helper.assertFalse(menu.stillValid(stranger), "the stranger's chest stays open");
                     helper.assertValueEqual(amount(helper, IRON), 100L, "iron after the stranger");

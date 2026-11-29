@@ -132,7 +132,7 @@ public final class LogicRemoteMenu extends AbstractContainerMenu {
         if (owner == null) {
             return;
         }
-        RemotePayloads.View update = update(owner.level().getGameTime());
+        RemotePayloads.View update = update(owner.serverLevel().getGameTime());
         // GameTest players have no connection.
         if (update != null && owner.connection != null) {
             Platform.get().network().sendToPlayer(owner, update);
@@ -254,7 +254,7 @@ public final class LogicRemoteMenu extends AbstractContainerMenu {
         if (reach != Reach.OK || network == null) {
             return RemoteResult.OUT_OF_REACH;
         }
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof LogicControllerBlockEntity controller)
                 || controller.network() != network) {
             return RemoteResult.NO_SUCH_RULE;

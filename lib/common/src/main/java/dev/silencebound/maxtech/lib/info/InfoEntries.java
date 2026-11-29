@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A {@link BlockInfoSink} that keeps every entry as an {@link InfoEntry}, statuses, bars, pips, stacks and icons
@@ -26,7 +26,7 @@ public final class InfoEntries implements BlockInfoSink {
     }
 
     @Override
-    public void status(Tone tone, Component text, Identifier sprite) {
+    public void status(Tone tone, Component text, ResourceLocation sprite) {
         entries.add(InfoEntry.status(tone, text, Optional.of(sprite)));
     }
 
@@ -36,7 +36,7 @@ public final class InfoEntries implements BlockInfoSink {
     }
 
     @Override
-    public void progress(Identifier sprite, Component text, long value, long max, int rgb) {
+    public void progress(ResourceLocation sprite, Component text, long value, long max, int rgb) {
         entries.add(InfoEntry.progress(text, value, max, rgb).withSprite(sprite));
     }
 
@@ -53,7 +53,7 @@ public final class InfoEntries implements BlockInfoSink {
     }
 
     @Override
-    public void icon(Identifier sprite, Component text) {
+    public void icon(ResourceLocation sprite, Component text) {
         entries.add(InfoEntry.icon(sprite, text));
     }
 

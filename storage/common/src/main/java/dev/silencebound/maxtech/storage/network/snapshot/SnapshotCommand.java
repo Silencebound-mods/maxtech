@@ -196,8 +196,8 @@ public final class SnapshotCommand {
         long now = source.getServer().overworld().getGameTime();
         for (NetworkSnapshot snapshot : shown) {
             Component row = Component.translatable(ROW_KEY, snapshot.name(), snapshot.devices().size(),
-                    snapshot.dimension().identifier().toString(), snapshot.anchor().toShortString(),
-                    snapshot.createdBy(), RecoveryBin.duration(Math.max(0, now - snapshot.createdAt())));
+                    snapshot.dimension().location().toString(), snapshot.anchor().toShortString(), snapshot.createdBy(),
+                    RecoveryBin.duration(Math.max(0, now - snapshot.createdAt())));
             source.sendSuccess(() -> row, false);
         }
         return shown.size();
@@ -214,7 +214,7 @@ public final class SnapshotCommand {
         ServerLevel level = source.getServer().getLevel(snapshot.dimension());
         if (level == null) {
             source.sendFailure(
-                    Component.translatable(NO_DIMENSION_KEY, snapshot.dimension().identifier().toString(), wanted));
+                    Component.translatable(NO_DIMENSION_KEY, snapshot.dimension().location().toString(), wanted));
             return 0;
         }
         SnapshotDevices.Result result = SnapshotDevices.restore(level, snapshot);

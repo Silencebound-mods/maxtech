@@ -9,7 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The client resources Lib writes for addons' conduits that set a look ({@code Conduits.Builder#look}): the block state
@@ -27,15 +27,15 @@ public final class ConduitAssets {
     }
 
     /** Has Lib write the resources of conduit {@code id} drawn in {@code look}. Call during mod construction. */
-    public static void add(Identifier id, ConduitLook look) {
+    public static void add(ResourceLocation id, ConduitLook look) {
         ENTRIES.add(new Entry(id, look));
     }
 
     /** Every file so far, by resource location under {@code assets/} (e.g. {@code farms:blockstates/tube.json}). */
-    public static Map<Identifier, byte[]> files() {
-        Map<Identifier, byte[]> files = new LinkedHashMap<>();
+    public static Map<ResourceLocation, byte[]> files() {
+        Map<ResourceLocation, byte[]> files = new LinkedHashMap<>();
         for (Entry entry : ENTRIES) {
-            Identifier id = entry.id();
+            ResourceLocation id = entry.id();
             files.put(id.withPath("blockstates/" + id.getPath() + ".json"), bytes(blockState(entry.look())));
             files.put(id.withPath("items/" + id.getPath() + ".json"), bytes(itemDefinition(id)));
         }
@@ -58,7 +58,7 @@ public final class ConduitAssets {
     }
 
     /** An item model definition drawing the model {@code <namespace>:item/<path>}. */
-    static JsonObject itemDefinition(Identifier id) {
+    static JsonObject itemDefinition(ResourceLocation id) {
         JsonObject model = new JsonObject();
         model.addProperty("type", "minecraft:model");
         model.addProperty("model", id.withPath("item/" + id.getPath()).toString());
@@ -71,6 +71,6 @@ public final class ConduitAssets {
         return json.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    private record Entry(Identifier id, ConduitLook look) {
+    private record Entry(ResourceLocation id, ConduitLook look) {
     }
 }

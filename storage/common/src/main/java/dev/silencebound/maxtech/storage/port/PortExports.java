@@ -9,7 +9,7 @@ import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 // PLATFORM-LEAK: ports move NeoForge transfer resources; the list holds each key's resource for the move.
-import net.neoforged.neoforge.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 import org.jspecify.annotations.Nullable;
 
 /**

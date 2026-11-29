@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
@@ -74,7 +74,7 @@ public final class Conduits {
      * block entities; hand it to {@code NetworkType.register} as the connectivity factory's result. A link keeps its
      * bit while the neighbour's chunk is unloaded, so the graph sees a cut edge there.
      */
-    public static NodeConnectivity connectivity(ServerLevel level, Identifier networkType) {
+    public static NodeConnectivity connectivity(ServerLevel level, ResourceLocation networkType) {
         return factory.connectivity(level, networkType);
     }
 
@@ -270,7 +270,7 @@ public final class Conduits {
         Optional<Block> blockOf(ConduitType type);
 
         /** See {@link Conduits#connectivity}. */
-        NodeConnectivity connectivity(ServerLevel level, Identifier networkType);
+        NodeConnectivity connectivity(ServerLevel level, ResourceLocation networkType);
 
         /** See {@link Conduits#isChunkPresent}. */
         boolean isChunkPresent(Level level, int x, int z);
@@ -303,7 +303,7 @@ public final class Conduits {
         }
 
         @Override
-        public NodeConnectivity connectivity(ServerLevel level, Identifier networkType) {
+        public NodeConnectivity connectivity(ServerLevel level, ResourceLocation networkType) {
             throw unset();
         }
 

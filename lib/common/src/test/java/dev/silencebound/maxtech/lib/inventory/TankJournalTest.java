@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 // PLATFORM-LEAK: the tank is NeoForge transaction state; tests drive it through its transactions.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.junit.jupiter.api.Test;
 
 /** Tank contents as transaction state, with string keys (transactions run in plain JUnit). */

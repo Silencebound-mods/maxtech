@@ -25,16 +25,15 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.redstone.Orientation;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,19 +46,20 @@ public final class TestPorts {
     private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry().registrar(MaxtechLib.MOD_ID,
             Registries.BLOCK);
     public static final RegistryEntry<Block, PortBlock> PORT = BLOCKS.register("test_port",
-            id -> new PortBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new PortBlock(BlockBehaviour.Properties.of()));
     public static final RegistryEntry<Block, SinkBlock> SINK = BLOCKS.register("test_port_sink",
-            id -> new SinkBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new SinkBlock(BlockBehaviour.Properties.of()));
     public static final RegistryEntry<Block, StingyBlock> STINGY = BLOCKS.register("test_port_stingy_source",
-            id -> new StingyBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new StingyBlock(BlockBehaviour.Properties.of()));
     private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PortEntity>> PORT_ENTITY = BLOCK_ENTITIES
-            .register("test_port", () -> new BlockEntityType<>(PortEntity::new, Set.of(PORT.get())));
+            .register("test_port", () -> new BlockEntityType<>(PortEntity::new, Set.of(PORT.get()), null));
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SinkEntity>> SINK_ENTITY = BLOCK_ENTITIES
-            .register("test_port_sink", () -> new BlockEntityType<>(SinkEntity::new, Set.of(SINK.get())));
+            .register("test_port_sink", () -> new BlockEntityType<>(SinkEntity::new, Set.of(SINK.get()), null));
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StingyEntity>> STINGY_ENTITY = BLOCK_ENTITIES
-            .register("test_port_stingy_source", () -> new BlockEntityType<>(StingyEntity::new, Set.of(STINGY.get())));
+            .register("test_port_stingy_source",
+                    () -> new BlockEntityType<>(StingyEntity::new, Set.of(STINGY.get()), null));
 
     /** The group the next port block entity made joins; Lib's transfer group when null. */
     private static @Nullable TaskGroup nextGroup;
@@ -132,8 +132,8 @@ public final class TestPorts {
         }
 
         @Override
-        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-                @Nullable Orientation orientation, boolean movedByPiston) {
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+                boolean movedByPiston) {
             if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof PortEntity port) {
                 port.port.neighbourChanged();
             }
@@ -202,16 +202,22 @@ public final class TestPorts {
         }
 
         @Override
-        protected void saveAdditional(ValueOutput output) {
-            super.saveAdditional(output);
+        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.saveAdditional(portTag, portRegistries);
             input.save(output.child("input"));
             this.output.save(output.child("output"));
             port.save(output);
         }
 
         @Override
-        protected void loadAdditional(ValueInput input) {
-            super.loadAdditional(input);
+        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.loadAdditional(portTag, portRegistries);
             this.input.load(input.childOrEmpty("input"));
             output.load(input.childOrEmpty("output"));
             port.load(input);

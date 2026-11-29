@@ -9,8 +9,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * A placer or breaker: it acts on the block it faces, either once per redstone pulse (mode 0, a rising edge of the
@@ -119,6 +119,6 @@ abstract class TriggeredWorker extends WorldWorker {
     @Override
     public void load(ValueInput input) {
         super.load(input);
-        powered = input.getBooleanOr(POWERED, false);
+        powered = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, POWERED, false);
     }
 }

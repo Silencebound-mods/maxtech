@@ -25,10 +25,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -78,7 +77,7 @@ public final class ConditionContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ConditionSwitchBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("condition_switch",
-                    () -> new BlockEntityType<>(ConditionSwitchBlockEntity::new, Set.of(SWITCH.get())));
+                    () -> new BlockEntityType<>(ConditionSwitchBlockEntity::new, Set.of(SWITCH.get()), null));
 
     private ConditionContent() {
     }
@@ -103,9 +102,10 @@ public final class ConditionContent {
 
         @Override
         @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                Consumer<Component> lines, TooltipFlag flag) {
-            super.appendHoverText(stack, context, display, lines, flag);
+        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+                TooltipFlag flag) {
+            Consumer<Component> lines = portLines::add;
+            super.appendHoverText(stack, context, portLines, flag);
             ConditionTexts.appendTooltip(stack, lines);
         }
     }

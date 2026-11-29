@@ -1,3 +1,4 @@
+// port-override: base=8eb0ede0cfc90c2f
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -8,38 +9,29 @@ import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
 import dev.silencebound.maxtech.lib.highlight.HighlightStore;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.util.context.ContextKey;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
-import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
-import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
  * Draws {@link HighlightStore}'s highlights: every shape of every active request goes into one of two batches per
- * frame, depth-tested lines ({@code RenderTypes.lines()}) or lines without a depth test
- * ({@link HighlightRenderTypes#seeThroughLines()}), so the cost is two submissions however many requests are shown.
- * Shapes farther than {@code highlights.renderDistance} from the camera are skipped. Ticks the store's clock and clears
- * it on leaving a world.
+ * frame, depth-tested lines ({@code RenderType.lines()}) or lines without a depth test
+ * ({@link HighlightRenderTypes#seeThroughLines()}), so the cost is two batches however many requests are shown. Shapes
+ * farther than {@code highlights.renderDistance} from the camera are skipped. Ticks the store's clock and clears it on
+ * leaving a world.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 final class HighlightClient {
-    private static final ContextKey<HighlightStore> STORE_KEY = new ContextKey<>(MaxtechLib.id("highlights"));
     private static final ShapeRenderer DEPTH_TESTED = new ShapeRenderer(false);
     private static final ShapeRenderer SEE_THROUGH = new ShapeRenderer(true);
 
     private HighlightClient() {
-    }
-
-    @SubscribeEvent
-    static void registerPipelines(RegisterRenderPipelinesEvent event) {
-        event.registerPipeline(HighlightRenderTypes.SEE_THROUGH_LINES_PIPELINE);
     }
 
     @SubscribeEvent
@@ -53,20 +45,15 @@ final class HighlightClient {
     }
 
     @SubscribeEvent
-    static void extract(ExtractLevelRenderStateEvent event) {
-        HighlightStore store = HighlightStore.client();
-        if (!store.isEmpty()) {
-            event.getRenderState().setRenderData(STORE_KEY, store);
-        }
-    }
-
-    @SubscribeEvent
-    static void submit(SubmitCustomGeometryEvent event) {
-        HighlightStore store = event.getLevelRenderState().getRenderData(STORE_KEY);
-        if (store == null) {
+    static void render(RenderLevelStageEvent event) {
+        if (!event.getStage().equals(RenderLevelStageEvent.Stage.AFTER_PARTICLES)) {
             return;
         }
-        Vec3 camera = event.getLevelRenderState().cameraRenderState.pos;
+        HighlightStore store = HighlightStore.client();
+        if (store.isEmpty()) {
+            return;
+        }
+        Vec3 camera = event.getCamera().getPosition();
         int distance = ClientConfig.highlightRenderDistance();
         List<HighlightStore.Active> active = store.active();
         boolean anyDepthTested = false;
@@ -78,15 +65,18 @@ final class HighlightClient {
                 anyDepthTested = true;
             }
         }
-        PoseStack poseStack = event.getPoseStack();
-        SubmitNodeCollector collector = event.getSubmitNodeCollector();
+        PoseStack.Pose pose = event.getPoseStack().last();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         if (anyDepthTested) {
             DEPTH_TESTED.prepare(active, camera, distance);
-            collector.submitCustomGeometry(poseStack, RenderTypes.lines(), DEPTH_TESTED);
+            DEPTH_TESTED.render(pose, buffers.getBuffer(RenderType.lines()));
+            buffers.endBatch(RenderType.lines());
         }
         if (anySeeThrough) {
+            RenderType seeThrough = HighlightRenderTypes.seeThroughLines();
             SEE_THROUGH.prepare(active, camera, distance);
-            collector.submitCustomGeometry(poseStack, HighlightRenderTypes.seeThroughLines(), SEE_THROUGH);
+            SEE_THROUGH.render(pose, buffers.getBuffer(seeThrough));
+            buffers.endBatch(seeThrough);
         }
     }
 
@@ -94,7 +84,7 @@ final class HighlightClient {
      * Writes the shapes of every request with a matching {@code throughWalls} into one line buffer, relative to the
      * camera. One instance per batch, reused every frame.
      */
-    private static final class ShapeRenderer implements SubmitNodeCollector.CustomGeometryRenderer {
+    private static final class ShapeRenderer {
         private final boolean throughWalls;
         private List<HighlightStore.Active> active = List.of();
         private double cameraX;
@@ -114,10 +104,7 @@ final class HighlightClient {
             maxDistanceSquared = (double) distance * distance;
         }
 
-        @Override
-        public void render(PoseStack.Pose pose, VertexConsumer buffer) {
-            float width = Minecraft.getInstance().gameRenderer
-                    .getGameRenderState().windowRenderState.appropriateLineWidth;
+        void render(PoseStack.Pose pose, VertexConsumer buffer) {
             for (int r = 0; r < active.size(); r++) {
                 HighlightRequest request = active.get(r).request();
                 if (request.throughWalls() != throughWalls) {
@@ -131,7 +118,7 @@ final class HighlightClient {
                     BoxLines.box(buffer, pose, (float) (request.box(i, 0) - cameraX),
                             (float) (request.box(i, 1) - cameraY), (float) (request.box(i, 2) - cameraZ),
                             (float) (request.box(i, 3) - cameraX), (float) (request.box(i, 4) - cameraY),
-                            (float) (request.box(i, 5) - cameraZ), request.boxColour(i), width);
+                            (float) (request.box(i, 5) - cameraZ), request.boxColour(i));
                 }
                 for (int i = 0; i < request.lineCount(); i++) {
                     if (!segmentNear(request.line(i, 0), request.line(i, 1), request.line(i, 2), request.line(i, 3),
@@ -141,7 +128,7 @@ final class HighlightClient {
                     BoxLines.line(buffer, pose, (float) (request.line(i, 0) - cameraX),
                             (float) (request.line(i, 1) - cameraY), (float) (request.line(i, 2) - cameraZ),
                             (float) (request.line(i, 3) - cameraX), (float) (request.line(i, 4) - cameraY),
-                            (float) (request.line(i, 5) - cameraZ), request.lineColour(i), width);
+                            (float) (request.line(i, 5) - cameraZ), request.lineColour(i));
                 }
             }
         }

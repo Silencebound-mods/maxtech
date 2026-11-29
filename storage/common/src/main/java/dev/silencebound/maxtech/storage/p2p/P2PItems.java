@@ -2,13 +2,12 @@ package dev.silencebound.maxtech.storage.p2p;
 
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.function.Consumer;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 
 /**
@@ -25,7 +24,7 @@ public final class P2PItems {
         }
     }
 
-    static P2PSettings read(DataComponentGetter components) {
+    static P2PSettings read(DataComponentHolder components) {
         return components.getOrDefault(ModDataComponents.P2P_LINK.get(), P2PSettings.NONE);
     }
 
@@ -46,9 +45,10 @@ public final class P2PItems {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                Consumer<Component> lines, TooltipFlag flag) {
-            super.appendHoverText(stack, context, display, lines, flag);
+        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+                TooltipFlag flag) {
+            Consumer<Component> lines = portLines::add;
+            super.appendHoverText(stack, context, portLines, flag);
             appendTooltip(stack, lines);
         }
     }

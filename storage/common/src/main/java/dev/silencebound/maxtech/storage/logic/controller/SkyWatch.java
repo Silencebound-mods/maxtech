@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.Optional;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.clock.WorldClock;
 
 /**
  * One day/night and weather check per level, shared by every Logic Controller whose graphs watch them (the daytime and
@@ -33,7 +32,7 @@ public final class SkyWatch {
     private int weather;
 
     private SkyWatch(ServerLevel level) {
-        day = level.isBrightOutside();
+        day = level.isDay();
         weather = weather(level);
     }
 
@@ -89,7 +88,7 @@ public final class SkyWatch {
         if (watch == null || level.getGameTime() % INTERVAL != 0) {
             return;
         }
-        boolean day = level.isBrightOutside();
+        boolean day = level.isDay();
         int weather = weather(level);
         boolean dayChanged = day != watch.day;
         boolean weatherChanged = weather != watch.weather;
@@ -109,9 +108,8 @@ public final class SkyWatch {
      * clock; 0 where it has none) and whether it is bright outside. Allocates nothing.
      */
     public static long daytime(ServerLevel level) {
-        Optional<Holder<WorldClock>> clock = level.dimensionType().defaultClock();
-        long time = clock.isPresent() ? Math.floorMod(level.clockManager().getTotalTicks(clock.get()), DAY_TICKS) : 0;
-        return WatchKind.packDaytime(time, level.isBrightOutside());
+        long time = level.dimensionType().hasFixedTime() ? 0 : Math.floorMod(level.getDayTime(), DAY_TICKS);
+        return WatchKind.packDaytime(time, level.isDay());
     }
 
     /** The {@link WatchKind#WEATHER} value of {@code level}: 2 thunder, 1 rain, 0 clear. */

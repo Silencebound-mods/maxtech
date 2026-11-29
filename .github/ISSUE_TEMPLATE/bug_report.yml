@@ -13,14 +13,14 @@ body:
     id: minecraft
     attributes:
       label: Minecraft version
-      placeholder: "26.1.2"
+      placeholder: "1.21.1"
     validations:
       required: true
   - type: input
     id: neoforge
     attributes:
       label: NeoForge version
-      placeholder: "26.1.2.109"
+      placeholder: "21.1.268"
     validations:
       required: true
   - type: input

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.conduit;
 
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * How a conduit's render value ({@link ConduitBlockEntity#renderValue()}) is saved and synced: under its own key, and
@@ -21,6 +21,6 @@ final class ConduitRenderValue {
 
     /** The saved value, or 0 for data without one. */
     static int read(ValueInput input) {
-        return input.getIntOr(KEY, 0);
+        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, KEY, 0);
     }
 }

@@ -15,7 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -46,11 +45,11 @@ public final class SignalProbeItem extends Item {
         if (player == null) {
             return InteractionResult.PASS;
         }
-        if (player.getCooldowns().isOnCooldown(stack)) {
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) {
             return InteractionResult.FAIL;
         }
         if (context.getLevel() instanceof ServerLevel level) {
-            player.getCooldowns().addCooldown(stack, COOLDOWN_TICKS);
+            player.getCooldowns().addCooldown(stack.getItem(), COOLDOWN_TICKS);
             BlockPos pos = context.getClickedPos();
             if (!ProbeSampler.probeable(level, pos)) {
                 player.sendSystemMessage(Component.translatable(NOT_STORAGE_KEY));
@@ -63,7 +62,12 @@ public final class SignalProbeItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.SUCCESS;
         }
@@ -72,7 +76,7 @@ public final class SignalProbeItem extends Item {
             player.sendSystemMessage(Component.translatable(UNBOUND_KEY));
             return InteractionResult.SUCCESS;
         }
-        ServerLevel at = serverPlayer.level().getServer().getLevel(target.dimension());
+        ServerLevel at = serverPlayer.serverLevel().getServer().getLevel(target.dimension());
         if (at == null || !ProbeSampler.mayRead(at, target.pos(), player)) {
             player.sendSystemMessage(Component.translatable(DENIED_KEY));
             return InteractionResult.SUCCESS;
@@ -83,15 +87,16 @@ public final class SignalProbeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         builder.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
         @Nullable
         GlobalPos target = stack.get(ModDataComponents.PROBE_TARGET.get());
         if (target != null) {
             BlockPos pos = target.pos();
             builder.accept(Component.translatable(BOUND_KEY, pos.getX(), pos.getY(), pos.getZ(),
-                    target.dimension().identifier().toString()).withStyle(ChatFormatting.DARK_AQUA));
+                    target.dimension().location().toString()).withStyle(ChatFormatting.DARK_AQUA));
         }
     }
 }

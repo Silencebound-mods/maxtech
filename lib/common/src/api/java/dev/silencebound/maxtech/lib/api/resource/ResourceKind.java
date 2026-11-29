@@ -5,7 +5,7 @@ import com.mojang.serialization.MapCodec;
 import java.util.function.UnaryOperator;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -19,7 +19,7 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public final class ResourceKind<K> {
-    private final Identifier id;
+    private final ResourceLocation id;
     private final Codec<K> codec;
     private final MapCodec<K> fields;
     private final StreamCodec<RegistryFriendlyByteBuf, K> streamCodec;
@@ -27,8 +27,9 @@ public final class ResourceKind<K> {
     private final AmountUnit unit;
     private final int index;
 
-    ResourceKind(Identifier id, Codec<K> codec, MapCodec<K> fields, StreamCodec<RegistryFriendlyByteBuf, K> streamCodec,
-            UnaryOperator<K> drawBase, AmountUnit unit, int index) {
+    ResourceKind(ResourceLocation id, Codec<K> codec, MapCodec<K> fields,
+            StreamCodec<RegistryFriendlyByteBuf, K> streamCodec, UnaryOperator<K> drawBase, AmountUnit unit,
+            int index) {
         this.id = id;
         this.codec = codec;
         this.fields = fields;
@@ -42,7 +43,7 @@ public final class ResourceKind<K> {
      * The kind's id, which is what saves and the network name it by ({@code maxtech_lib:item}); kinds for other mods'
      * resources are in Lib's namespace too ({@code maxtech_lib:mekanism_chemical}).
      */
-    public Identifier id() {
+    public ResourceLocation id() {
         return id;
     }
 

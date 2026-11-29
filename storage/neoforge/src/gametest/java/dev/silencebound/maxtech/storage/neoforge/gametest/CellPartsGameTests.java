@@ -28,10 +28,10 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
@@ -40,8 +40,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -56,7 +56,8 @@ public final class CellPartsGameTests {
     private static final long KB = 1024;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -86,9 +87,10 @@ public final class CellPartsGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("cell_parts"),
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
-            event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, StorageTests.SMALL, 200, 0, true)));
+            event.registerTest(MaxtechStorage.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)),
+                    new TestData<>(environment, StorageTests.SMALL, 200, 0, true)));
         }
     }
 
@@ -279,7 +281,8 @@ public final class CellPartsGameTests {
                 .getAsJsonObject();
         ItemStack stack = ItemStack.CODEC
                 .parse(helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE), json)
-                .getOrThrow(message -> helper.assertionException(Component.literal("old cell: " + message)));
+                .getOrThrow(message -> new net.minecraft.gametest.framework.GameTestAssertException(
+                        ("old cell: " + message)));
         CellData data = CellGameTests.data(helper, stack);
         helper.assertValueEqual(data.addons(), List.<Item>of(CellContent.PARTITION_ADDON.get()), "add-ons");
         helper.assertValueEqual(data.memory(), List.<Item>of(CellContent.MEMORY_MODULE_1.get()), "memory");
@@ -349,7 +352,8 @@ public final class CellPartsGameTests {
                 "used_bytes": 0, "total_bytes": 0, "kinds": 0}}}""").getAsJsonObject();
         ItemStack stack = ItemStack.CODEC
                 .parse(helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE), json)
-                .getOrThrow(message -> helper.assertionException(Component.literal("old cell: " + message)));
+                .getOrThrow(message -> new net.minecraft.gametest.framework.GameTestAssertException(
+                        ("old cell: " + message)));
         CellData data = CellGameTests.data(helper, stack);
         helper.assertTrue(data.addons().isEmpty() && data.filter().isBlank(), "parts of an old cell " + data);
         DriveBlockEntity drive = CellGameTests.drive(helper, new BlockPos(1, 1, 1));
@@ -375,7 +379,7 @@ public final class CellPartsGameTests {
 
     static ItemStack require(GameTestHelper helper, @Nullable ItemStack stack, String what) {
         if (stack == null) {
-            throw helper.assertionException(Component.literal("Refused: " + what));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("Refused: " + what));
         }
         return stack;
     }

@@ -18,11 +18,11 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -31,13 +31,13 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -46,7 +46,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class MediumTierGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final BlockPos MIXER = new BlockPos(1, 1, 1);
     private static final BlockPos HUB = new BlockPos(3, 1, 1);
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
@@ -67,7 +67,8 @@ public final class MediumTierGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
     }
 
@@ -76,8 +77,9 @@ public final class MediumTierGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("medium_tier"));
         for (String name : TESTS.keySet()) {
             event.registerTest(MaxtechFarms.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
-                            new TestData<>(environment, STRUCTURE, 800, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)), new TestData<>(environment, STRUCTURE, 800, 0, true)));
         }
     }
 
@@ -146,7 +148,7 @@ public final class MediumTierGameTests {
         LabHubBlockEntity hub = hub(helper);
         for (Fluid fluid : new Fluid[]{NutrientFluids.ENRICHED_SOURCE.get(), NutrientFluids.ADVANCED_SOURCE.get()}) {
             ItemStack canister = new ItemStack(FarmsContent.CANISTER_MEDIUM.get());
-            ResourceHandler<FluidResource> handler = required(helper,
+            ResourceHandler<FluidResource> handler = required(
                     canister.getCapability(Capabilities.Fluid.ITEM, ItemAccess.forStack(canister)));
             FluidResource resource = FluidResource.of(fluid);
             try (Transaction transaction = Transaction.openRoot()) {
@@ -168,21 +170,23 @@ public final class MediumTierGameTests {
         helper.succeed();
     }
 
-    private static <T> T required(GameTestHelper helper, @Nullable T value) {
+    private static <T> T required(@Nullable T value) {
         if (value == null) {
-            throw helper.assertionException("missing capability");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("missing capability");
         }
         return value;
     }
 
     private static MixerBlockEntity mixer(GameTestHelper helper) {
         helper.setBlock(MIXER, FarmsContent.MIXER.get());
-        return helper.getBlockEntity(MIXER, MixerBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, MIXER,
+                MixerBlockEntity.class);
     }
 
     private static LabHubBlockEntity hub(GameTestHelper helper) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
-        return helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, HUB,
+                LabHubBlockEntity.class);
     }
 
     private static void power(GameTestHelper helper, MixerBlockEntity mixer) {

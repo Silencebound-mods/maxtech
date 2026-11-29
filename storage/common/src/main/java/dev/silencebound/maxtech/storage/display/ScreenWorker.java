@@ -261,7 +261,7 @@ public final class ScreenWorker
             return;
         }
         this.level = level;
-        this.chunk = ChunkPos.pack(host.pos());
+        this.chunk = ChunkPos.asLong(host.pos());
         viewers = DisplayViewers.register(level, chunk, this);
         subscribe(host.deviceLink().network());
         host.deviceLink().schedule(this);

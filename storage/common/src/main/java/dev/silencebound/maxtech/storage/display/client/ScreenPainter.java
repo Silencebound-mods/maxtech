@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.history.ValueRing;
 import dev.silencebound.maxtech.storage.display.DisplayText;
 import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
@@ -34,13 +34,12 @@ import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.locale.Language;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.LightTexture;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
@@ -199,7 +198,7 @@ public final class ScreenPainter {
                 text(pose, collector, font, status, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
                         w);
             }
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
@@ -210,7 +209,7 @@ public final class ScreenPainter {
                 text(pose, collector, font, offline, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
                         w);
             }
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
@@ -220,7 +219,7 @@ public final class ScreenPainter {
                 text(pose, collector, font, offline, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
                         w);
             }
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
@@ -231,20 +230,20 @@ public final class ScreenPainter {
                 text(pose, collector, font, status, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
                         w);
             }
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
         if (settings.source() == DisplaySourceKind.HISTORY && settings.mode() == DisplayMode.HIST) {
             DataFaces.hourly(pose, collector, font, quads, view, settings, margin, inner, w, h, label, accent, small,
                     generation);
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
         if (settings.source() == DisplaySourceKind.HISTORY) {
             historyChart(pose, collector, font, quads, view, settings, margin, inner, w, h, label, accent, small);
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
@@ -270,7 +269,7 @@ public final class ScreenPainter {
         float graphBottom = margin + label * 2.2F;
         if (settings.source() == DisplaySourceKind.LOGIC_NOTICES) {
             notices(pose, collector, font, view, margin, graphTop, w, label, accent, (long) time);
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
@@ -286,14 +285,14 @@ public final class ScreenPainter {
                 DataFaces.stack(pose, collector, font, quads, view, inner, y0, w - inner, y1, label, accent,
                         generation);
             }
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
         if (settings.mode().styled()) {
             StyleFaces.draw(pose, collector, font, quads, view, settings, margin, inner, w, label, top, accent, small,
                     generation, icon);
-            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
             pose.popPose();
             return;
         }
@@ -327,7 +326,7 @@ public final class ScreenPainter {
                     settings.source().hasMax() ? view.max() : 0);
             text(pose, collector, font, shown, w - margin - label * 0.6F, top, label, accent, false, -1);
         }
-        collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+        collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), quads);
         pose.popPose();
     }
 
@@ -675,7 +674,7 @@ public final class ScreenPainter {
                 continue;
             }
             switch (piece.widget) {
-                case DisplayTemplate.Bar _ -> {
+                case DisplayTemplate.Bar unused0 -> {
                     int colour = piece.colour < 0 ? accent : 0xFF000000 | piece.colour;
                     float x1 = x + TemplateLayout.BAR_WIDTH * pixel;
                     float y1 = top - TemplateLayout.BAR_TOP * pixel;
@@ -685,13 +684,13 @@ public final class ScreenPainter {
                         quads.rect(x, y0, x + (x1 - x) * piece.fill, y1, alpha(colour, 0xB0));
                     }
                 }
-                case DisplayTemplate.Light _ -> {
+                case DisplayTemplate.Light unused1 -> {
                     int colour = toneColour(piece.colour, accent);
                     float radius = TemplateLayout.LIGHT * pixel / 2;
                     quads.arc(x + radius, top - TemplateLayout.MIDDLE * pixel, 0, radius, 0, 2 * (float) Math.PI,
                             alpha(colour, 0xE0));
                 }
-                case DisplayTemplate.Icon _ -> {
+                case DisplayTemplate.Icon unused2 -> {
                     ItemStackRenderState model = piece.model;
                     if (model != null) {
                         item(pose, collector, piece.icon, model, x, top - TemplateLayout.ICON * pixel,
@@ -709,8 +708,8 @@ public final class ScreenPainter {
         pose.pushPose();
         pose.translate(x, top, 0.003F);
         pose.scale(pixel, -pixel, pixel);
-        collector.submitText(pose, 0, 0, text, false, Font.DisplayMode.POLYGON_OFFSET, LightCoordsUtil.FULL_BRIGHT,
-                colour, 0, 0);
+        collector.submitText(pose, 0, 0, text, false, Font.DisplayMode.POLYGON_OFFSET, LightTexture.FULL_BRIGHT, colour,
+                0, 0);
         pose.popPose();
     }
 
@@ -762,20 +761,20 @@ public final class ScreenPainter {
                 pose.pushPose();
                 pose.translate(x, top, 0.003F);
                 pose.scale(pixel, -pixel, pixel);
-                collector.submitText(pose, 0, 0, text, false, Font.DisplayMode.POLYGON_OFFSET,
-                        LightCoordsUtil.FULL_BRIGHT, colour, 0, 0);
+                collector.submitText(pose, 0, 0, text, false, Font.DisplayMode.POLYGON_OFFSET, LightTexture.FULL_BRIGHT,
+                        colour, 0, 0);
                 pose.popPose();
             } else if (model != null) {
                 Minecraft minecraft = Minecraft.getInstance();
                 // Resolved each frame, so a resource reload never leaves a stale model behind; cheap for an icon.
-                minecraft.getItemModelResolver().updateForTopItem(model, piece.icon, ItemDisplayContext.GUI,
-                        minecraft.level, null, 0);
+                ItemStackRenderState.updateForTopItem(model, piece.icon, ItemDisplayContext.GUI, minecraft.level, null,
+                        0);
                 float size = RichLayout.ICON * pixel;
                 pose.pushPose();
                 pose.translate(x + size / 2, top - size / 2, 0.01F);
                 // Flat on the screen: the GUI model's depth squashed to a twentieth.
                 pose.scale(size, size, size * 0.05F);
-                model.submit(pose, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+                model.submit(pose, collector, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
                 pose.popPose();
             }
         }
@@ -956,7 +955,7 @@ public final class ScreenPainter {
         pose.pushPose();
         pose.translate(left, y + font.lineHeight * scale, 0.003F);
         pose.scale(scale, -scale, scale);
-        collector.submitText(pose, 0, 0, sequence, false, Font.DisplayMode.POLYGON_OFFSET, LightCoordsUtil.FULL_BRIGHT,
+        collector.submitText(pose, 0, 0, sequence, false, Font.DisplayMode.POLYGON_OFFSET, LightTexture.FULL_BRIGHT,
                 colour, 0, 0);
         pose.popPose();
     }
@@ -969,12 +968,11 @@ public final class ScreenPainter {
     static void item(PoseStack pose, SubmitNodeCollector collector, ItemStack icon, ItemStackRenderState model, float x,
             float y, float size) {
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.getItemModelResolver().updateForTopItem(model, icon, ItemDisplayContext.GUI, minecraft.level, null,
-                0);
+        ItemStackRenderState.updateForTopItem(model, icon, ItemDisplayContext.GUI, minecraft.level, null, 0);
         pose.pushPose();
         pose.translate(x + size / 2, y + size / 2, 0.01F);
         pose.scale(size, size, size * 0.05F);
-        model.submit(pose, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+        model.submit(pose, collector, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
         pose.popPose();
     }
 

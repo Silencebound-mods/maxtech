@@ -3,7 +3,9 @@
   "mode": "a",
   "inputs": [
     {
-      "ingredient": "minecraft:sand"
+      "ingredient": {
+        "item": "minecraft:sand"
+      }
     }
   ],
   "outputs": [

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import com.mojang.math.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.storage.cable.CableGeometry;
 import dev.silencebound.maxtech.storage.part.PartBoxes;
 import dev.silencebound.maxtech.storage.part.PartType;
@@ -8,8 +8,8 @@ import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortShapes;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.resources.model.cuboid.CuboidFace;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 

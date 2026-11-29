@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.inventory;
 
 // PLATFORM-LEAK: the machine's own steps refuse to run inside NeoForge transfer transactions (ADR-0002).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /** The check behind the inventories' direct changes, which are their own committed step. */
 final class NoTransaction {

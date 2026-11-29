@@ -12,7 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 
 /** The restock belt (M6e), its marks component, its menu type and its texts. */
@@ -24,9 +24,9 @@ public final class BeltContent {
     public static final String HINT_COUNT_KEY = "gui." + PREFIX + "belt.hint_count";
 
     private static final TagKey<Item> LEATHERS = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "leathers"));
+            ResourceLocation.fromNamespaceAndPath("c", "leathers"));
     private static final TagKey<Item> CHESTS = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "chests"));
+            ResourceLocation.fromNamespaceAndPath("c", "chests"));
 
     /** The slots a restock belt keeps filled. Synced for its GUI and tooltip. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<BeltMarks>> MARKS = Platform.get()

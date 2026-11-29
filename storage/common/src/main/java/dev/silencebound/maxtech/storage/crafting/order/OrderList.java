@@ -20,7 +20,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluid;
@@ -118,7 +118,7 @@ public final class OrderList {
 
     /** The key an entry names, empty for an id no registry has (air and empty fluid included). */
     public static Optional<StackKey> key(ListCode.Entry entry) {
-        Identifier id = Identifier.tryParse(entry.id());
+        ResourceLocation id = ResourceLocation.tryParse(entry.id());
         if (id == null) {
             return Optional.empty();
         }

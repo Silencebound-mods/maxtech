@@ -3,8 +3,11 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 0.7,
-  "ingredient": "#c:dusts/tantalum",
+  "ingredient": {
+    "tag": "c:dusts/tantalum"
+  },
   "result": {
+    "count": 1,
     "id": "maxtech_storage:tantalum_ingot"
   }
 }

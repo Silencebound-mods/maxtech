@@ -5,7 +5,7 @@ import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ItemLike;
 
 /**
@@ -30,7 +30,7 @@ public class ConduitType {
     private static final Set<ConduitFaceMode> ALL_FACE_MODES = Collections
             .unmodifiableSet(EnumSet.allOf(ConduitFaceMode.class));
 
-    private final Identifier networkType;
+    private final ResourceLocation networkType;
     private final String tier;
     private final int baseColour;
     private final float thickness;
@@ -52,18 +52,18 @@ public class ConduitType {
      *            the item this conduit drops and is placed from; resolved lazily because items register after conduit
      *            types
      */
-    public ConduitType(Identifier networkType, String tier, int baseColour, Supplier<? extends ItemLike> item) {
+    public ConduitType(ResourceLocation networkType, String tier, int baseColour, Supplier<? extends ItemLike> item) {
         this(networkType, tier, baseColour, DEFAULT_THICKNESS, item);
     }
 
     /**
-     * As {@link #ConduitType(Identifier, String, int, Supplier)}, with the conduit's width.
+     * As {@link #ConduitType(ResourceLocation, String, int, Supplier)}, with the conduit's width.
      *
      * @param thickness
      *            width of the conduit's core and arms as a fraction of a block, above 0 and at most 1, e.g.
      *            {@code 0.125} for a two-pixel cable. Throws {@link IllegalArgumentException} outside that range
      */
-    public ConduitType(Identifier networkType, String tier, int baseColour, float thickness,
+    public ConduitType(ResourceLocation networkType, String tier, int baseColour, float thickness,
             Supplier<? extends ItemLike> item) {
         if (!(thickness > 0.0F && thickness <= 1.0F)) {
             throw new IllegalArgumentException("Conduit thickness must be in (0, 1]: " + thickness);
@@ -76,7 +76,7 @@ public class ConduitType {
     }
 
     /** The network this conduit joins; conduits connect only within one network type. Never null. */
-    public Identifier networkType() {
+    public ResourceLocation networkType() {
         return networkType;
     }
 

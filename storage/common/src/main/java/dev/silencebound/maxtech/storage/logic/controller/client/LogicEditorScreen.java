@@ -63,21 +63,21 @@ import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -103,7 +103,7 @@ import org.jspecify.annotations.Nullable;
  * One player edits a graph at a time: others see it read-only with the editor's name. Save sends the whole graph; the
  * server checks and saves it, and a graph with errors is saved but paused. Client only.
  */
-public final class LogicEditorScreen extends Screen {
+public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     // Layout in units.
     /** The narrowest layout; a wide palette widens it, so text is never cut to fit a fixed size. */
     private static final int DESIGN_WIDTH = 400;
@@ -323,7 +323,7 @@ public final class LogicEditorScreen extends Screen {
 
     @Override
     protected void init() {
-        Window window = minecraft.getWindow();
+        Window window = net.minecraft.client.Minecraft.getInstance().getWindow();
         // Widths from the measured text first, then the largest scale at which that layout fits the window.
         // Sized for every node type, so switching between Common and All keeps the layout.
         List<String> paletteTexts = new ArrayList<>();
@@ -337,8 +337,8 @@ public final class LogicEditorScreen extends Screen {
                 TextFit.widest(paletteTexts, font::width) + PALETTE_TEXT + 6 + SidePanel.SCROLLBAR_WIDTH, PALETTE_MIN,
                 PALETTE_MAX);
         int designWidth = Math.max(DESIGN_WIDTH, paletteWidth + PANEL_WIDTH + MIN_CANVAS + GAP * 4);
-        scale = PixelScale.of(window.getWidth(), window.getHeight(), window.getGuiScale(), designWidth, DESIGN_HEIGHT,
-                MIN_PIXELS);
+        scale = PixelScale.of(window.getWidth(), window.getHeight(), (int) window.getGuiScale(), designWidth,
+                DESIGN_HEIGHT, MIN_PIXELS);
         int w = scale.width();
         int h = scale.height();
         // Each button is as wide as its own longest label; the secondary ones go into the More menu when the bar is
@@ -517,10 +517,12 @@ public final class LogicEditorScreen extends Screen {
     // ---- packets
 
     void receive(EditorPayloads.Graph payload) {
-        if (payload.containerId() != menu.containerId || payload.index() != index || minecraft.level == null) {
+        if (payload.containerId() != menu.containerId || payload.index() != index
+                || net.minecraft.client.Minecraft.getInstance().level == null) {
             return;
         }
-        LogicGraph<LogicKey> loaded = LogicEditing.decode(minecraft.level.registryAccess(), payload.graph())
+        LogicGraph<LogicKey> loaded = LogicEditing
+                .decode(net.minecraft.client.Minecraft.getInstance().level.registryAccess(), payload.graph())
                 .orElse(LogicGraph.empty());
         EditorGraph<LogicKey> current = graph;
         if (current == null) {
@@ -627,7 +629,7 @@ public final class LogicEditorScreen extends Screen {
 
     private void save() {
         EditorGraph<LogicKey> current = graph;
-        if (current == null || readOnly || minecraft.level == null) {
+        if (current == null || readOnly || net.minecraft.client.Minecraft.getInstance().level == null) {
             return;
         }
         // Pins of nodes deleted since are dropped; the server checks again.
@@ -637,8 +639,11 @@ public final class LogicEditorScreen extends Screen {
                 kept.add(pins.getInt(i));
             }
         }
-        Platform.get().network().sendToServer(new EditorPayloads.Save(menu.containerId, index, DeviceLabel.clean(name),
-                LogicEditing.encode(minecraft.level.registryAccess(), current.snapshot()), kept));
+        Platform.get().network()
+                .sendToServer(new EditorPayloads.Save(menu.containerId, index, DeviceLabel.clean(name),
+                        LogicEditing.encode(net.minecraft.client.Minecraft.getInstance().level.registryAccess(),
+                                current.snapshot()),
+                        kept));
     }
 
     /** Whether the graph only simulates its actions, as the server last said. */
@@ -655,8 +660,8 @@ public final class LogicEditorScreen extends Screen {
 
     /** Switches simulate mode through the controller's menu, like its screen's button. */
     private void simulate() {
-        if (minecraft.gameMode != null && index < menu.count()) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+        if (net.minecraft.client.Minecraft.getInstance().gameMode != null && index < menu.count()) {
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
                     LogicControllerMenu.BUTTON_SIMULATE + index);
         }
     }
@@ -666,12 +671,13 @@ public final class LogicEditorScreen extends Screen {
      * (the server sends the graph again, replacing what is open here).
      */
     private void revert() {
-        if (minecraft.gameMode == null || readOnly || !hasPrevious()) {
+        if (net.minecraft.client.Minecraft.getInstance().gameMode == null || readOnly || !hasPrevious()) {
             return;
         }
         if (Util.getMillis() < revertUntil) {
             revertUntil = 0;
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, LogicControllerMenu.BUTTON_REVERT + index);
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
+                    LogicControllerMenu.BUTTON_REVERT + index);
         } else {
             revertUntil = Util.getMillis() + REVERT_MILLIS;
             flash(Component.translatable(EditorTexts.REVERT_ASK), StatusPalette.warn());
@@ -962,9 +968,9 @@ public final class LogicEditorScreen extends Screen {
     static ItemStack icon(LogicKey key) {
         return switch (key) {
             case LogicKey.Stack stack -> KeyDisplay.icon(stack.key());
-            case LogicKey.Tag tag -> BuiltInRegistries.ITEM.get(tag.tag()).filter(set -> set.size() > 0)
+            case LogicKey.Tag tag -> BuiltInRegistries.ITEM.getTag(tag.tag()).filter(set -> set.size() > 0)
                     .map(set -> new ItemStack(set.get(0).value())).orElse(new ItemStack(Items.NAME_TAG));
-            case LogicKey.FluidTag tag -> BuiltInRegistries.FLUID.get(tag.tag()).filter(set -> set.size() > 0)
+            case LogicKey.FluidTag tag -> BuiltInRegistries.FLUID.getTag(tag.tag()).filter(set -> set.size() > 0)
                     .map(set -> KeyDisplay.icon(FluidKey.of(set.get(0).value()))).orElse(new ItemStack(Items.BUCKET));
         };
     }
@@ -992,10 +998,11 @@ public final class LogicEditorScreen extends Screen {
         liveTips.clear();
         liveCountdown = false;
         EditorGraph<LogicKey> current = graph;
-        if (current == null || live == null || minecraft == null || minecraft.level == null) {
+        if (current == null || live == null || minecraft == null
+                || net.minecraft.client.Minecraft.getInstance().level == null) {
             return;
         }
-        long now = minecraft.level.getGameTime();
+        long now = net.minecraft.client.Minecraft.getInstance().level.getGameTime();
         for (LogicNode<LogicKey> node : current.nodes()) {
             Optional<LiveLine.Spec> found = LiveLine.of(node.type());
             Object2LongOpenHashMap<String> values = liveValues.get(node.id());
@@ -1339,10 +1346,10 @@ public final class LogicEditorScreen extends Screen {
             return found;
         }
         if (query.startsWith("#")) {
-            Identifier id = Identifier.tryParse(query.substring(1));
+            ResourceLocation id = ResourceLocation.tryParse(query.substring(1));
             if (id != null) {
                 TagKey<Item> tag = TagKey.create(Registries.ITEM, id);
-                if (BuiltInRegistries.ITEM.get(tag).isPresent()) {
+                if (BuiltInRegistries.ITEM.getTag(tag).isPresent()) {
                     found.add(LogicKey.tag(tag));
                 }
             }
@@ -1352,7 +1359,7 @@ public final class LogicEditorScreen extends Screen {
             if (Items.AIR.equals(item)) {
                 continue;
             }
-            Identifier id = BuiltInRegistries.ITEM.getKey(item);
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
             if ((id != null && id.toString().contains(query))
                     || I18n.get(item.getDescriptionId()).toLowerCase(Locale.ROOT).contains(query)) {
                 found.add(LogicKey.of(ItemKey.of(item)));
@@ -1375,10 +1382,10 @@ public final class LogicEditorScreen extends Screen {
             return found;
         }
         if (query.startsWith("#")) {
-            Identifier id = Identifier.tryParse(query.substring(1));
+            ResourceLocation id = ResourceLocation.tryParse(query.substring(1));
             if (id != null) {
                 TagKey<Fluid> tag = TagKey.create(Registries.FLUID, id);
-                if (BuiltInRegistries.FLUID.get(tag).isPresent()) {
+                if (BuiltInRegistries.FLUID.getTag(tag).isPresent()) {
                     found.add(LogicKey.fluidTag(tag));
                 }
             }
@@ -1390,7 +1397,7 @@ public final class LogicEditorScreen extends Screen {
                 continue;
             }
             FluidKey key = FluidKey.of(fluid);
-            Identifier id = BuiltInRegistries.FLUID.getKey(fluid);
+            ResourceLocation id = BuiltInRegistries.FLUID.getKey(fluid);
             if ((id != null && id.toString().contains(query))
                     || KeyDisplay.name(key).getString().toLowerCase(Locale.ROOT).contains(query)) {
                 found.add(LogicKey.of(key));
@@ -1411,13 +1418,12 @@ public final class LogicEditorScreen extends Screen {
             return found;
         }
         // Allocates a stream per keystroke in the editor only; never on the server.
-        BuiltInRegistries.ITEM.getTags().map(set -> set.key()).filter(tag -> tag.location().toString().contains(plain))
-                .sorted((a, b) -> {
-                    // An exact match first, then by id.
-                    boolean exactA = a.location().toString().equals(plain);
-                    boolean exactB = b.location().toString().equals(plain);
-                    return exactA == exactB ? a.location().compareTo(b.location()) : exactA ? -1 : 1;
-                }).limit(ITEM_RESULTS).forEach(tag -> found.add(LogicKey.tag(tag)));
+        BuiltInRegistries.ITEM.getTagNames().filter(tag -> tag.location().toString().contains(plain)).sorted((a, b) -> {
+            // An exact match first, then by id.
+            boolean exactA = a.location().toString().equals(plain);
+            boolean exactB = b.location().toString().equals(plain);
+            return exactA == exactB ? a.location().compareTo(b.location()) : exactA ? -1 : 1;
+        }).limit(ITEM_RESULTS).forEach(tag -> found.add(LogicKey.tag(tag)));
         return found;
     }
 
@@ -1477,7 +1483,9 @@ public final class LogicEditorScreen extends Screen {
                 }
             }
             case HELD -> {
-                ItemStack held = minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
+                ItemStack held = net.minecraft.client.Minecraft.getInstance().player == null
+                        ? ItemStack.EMPTY
+                        : net.minecraft.client.Minecraft.getInstance().player.getMainHandItem();
                 if (!held.isEmpty()) {
                     setSetting(id, control.setting(), new SettingValue.Item<>(LogicKey.of(ItemKey.of(held.getItem()))),
                             false);
@@ -2471,8 +2479,9 @@ public final class LogicEditorScreen extends Screen {
     @SuppressWarnings("ReferenceEquality") // the menu holds a new history list after each change
     public void tick() {
         super.tick();
-        if (minecraft.player == null || minecraft.player.containerMenu.containerId != menu.containerId) {
-            minecraft.setScreen(null);
+        if (net.minecraft.client.Minecraft.getInstance().player == null
+                || net.minecraft.client.Minecraft.getInstance().player.containerMenu.containerId != menu.containerId) {
+            net.minecraft.client.Minecraft.getInstance().setScreen(null);
             return;
         }
         if (liveCountdown) {
@@ -2499,7 +2508,7 @@ public final class LogicEditorScreen extends Screen {
             flash(Component.translatable(EditorTexts.LEAVE_UNSAVED), StatusPalette.warn());
             return;
         }
-        minecraft.setScreen(parent);
+        net.minecraft.client.Minecraft.getInstance().setScreen(parent);
     }
 
     @Override

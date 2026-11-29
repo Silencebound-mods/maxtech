@@ -3,8 +3,11 @@
   "category": "misc",
   "cookingtime": 100,
   "experience": 0.7,
-  "ingredient": "#c:ores/ember_quartz",
+  "ingredient": {
+    "tag": "c:ores/ember_quartz"
+  },
   "result": {
+    "count": 1,
     "id": "maxtech_storage:ember_quartz"
   }
 }

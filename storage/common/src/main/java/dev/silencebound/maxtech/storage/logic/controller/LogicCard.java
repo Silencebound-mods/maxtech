@@ -42,6 +42,6 @@ public record LogicCard(String name, CompoundTag graph) {
 
     /** How many nodes the data lists, for the tooltip; not checked (loading checks). */
     public int nodes() {
-        return graph.getListOrEmpty("nodes").size();
+        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(graph, "nodes").size();
     }
 }

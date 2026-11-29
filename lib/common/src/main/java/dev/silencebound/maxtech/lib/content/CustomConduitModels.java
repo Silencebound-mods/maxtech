@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.content;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The addon conduits whose client model comes from an addon hook ({@code Conduits.Builder#customModel}), by block id,
@@ -10,18 +10,18 @@ import net.minecraft.resources.Identifier;
  * blocks are registered.
  */
 public final class CustomConduitModels {
-    private static final Map<Identifier, Boolean> BLOCKS = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Boolean> BLOCKS = new ConcurrentHashMap<>();
 
     private CustomConduitModels() {
     }
 
     /** Marks conduit block {@code block} as drawn by an addon hook. Call during mod construction. */
-    public static void add(Identifier block, boolean translucent) {
+    public static void add(ResourceLocation block, boolean translucent) {
         BLOCKS.put(block, translucent);
     }
 
     /** Every marked block, with whether its model is translucent. */
-    public static Map<Identifier, Boolean> all() {
+    public static Map<ResourceLocation, Boolean> all() {
         return Map.copyOf(BLOCKS);
     }
 }

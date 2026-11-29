@@ -15,10 +15,10 @@ import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.TooltipSection;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -31,9 +31,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -52,7 +51,7 @@ public class SamplerItem extends Item {
     public static final int BAR_COLOR = 0x5fe08a;
     /** Mobs no sampler may sample. */
     public static final TagKey<EntityType<?>> BOSSES = TagKey.create(Registries.ENTITY_TYPE,
-            Identifier.fromNamespaceAndPath("c", "bosses"));
+            ResourceLocation.fromNamespaceAndPath("c", "bosses"));
 
     /** Mob each player is sampling; one map per side, since singleplayer runs both in one game. Owner thread only. */
     private static final Map<UUID, Target> SERVER_TARGETS = new HashMap<>();
@@ -79,7 +78,7 @@ public class SamplerItem extends Item {
     }
 
     /** MU in {@code components}: a sampler without the charge component is full. Never above the capacity. */
-    public static long charge(DataComponentGetter components) {
+    public static long charge(DataComponentHolder components) {
         long capacity = capacity();
         Long stored = components.get(FarmsContent.SAMPLER_CHARGE.get());
         return stored == null ? capacity : Mth.clamp(stored, 0, capacity);
@@ -134,7 +133,7 @@ public class SamplerItem extends Item {
         if (!(target instanceof Mob) || !target.isAlive()) {
             return Refusal.NOT_A_MOB;
         }
-        if (target.is(BOSSES)) {
+        if (target.getType().is(BOSSES)) {
             return Refusal.BOSS;
         }
         if (charge(sampler) < costPerSample()) {
@@ -170,7 +169,7 @@ public class SamplerItem extends Item {
         if (refusal != null) {
             String message = refusal.translationKey();
             if (notify && message != null && !player.level().isClientSide()) {
-                player.sendOverlayMessage(Component.translatable(message));
+                player.displayClientMessage(Component.translatable(message), true);
             }
             return InteractionResult.PASS;
         }
@@ -187,7 +186,7 @@ public class SamplerItem extends Item {
         }
         Entity entity = player.level().getEntity(target.id());
         if (!(entity instanceof LivingEntity living) || !entity.getUUID().equals(target.uuid()) || !entity.isAlive()
-                || !player.isWithinEntityInteractionRange(entity, 0)) {
+                || !player.canInteractWithEntity(entity, 0)) {
             return null;
         }
         return living;
@@ -205,8 +204,21 @@ public class SamplerItem extends Item {
     }
 
     @Override
-    public ItemUseAnimation getUseAnimation(ItemStack stack) {
-        return ItemUseAnimation.BOW;
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        // Port: 26.1's ignoreSwapAnimation on the charge component; any other change re-equips as vanilla's.
+        if (slotChanged) {
+            return true;
+        }
+        ItemStack before = oldStack.copy();
+        ItemStack after = newStack.copy();
+        before.remove(FarmsContent.SAMPLER_CHARGE.get());
+        after.remove(FarmsContent.SAMPLER_CHARGE.get());
+        return !ItemStack.matches(before, after);
+    }
+
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.BOW;
     }
 
     @Override
@@ -271,8 +283,9 @@ public class SamplerItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         long charge = charge(stack);
         long capacity = capacity();
         int rangeTier = SamplerUpgrades.tier(stack, SamplerUpgrades.Kind.RANGE);

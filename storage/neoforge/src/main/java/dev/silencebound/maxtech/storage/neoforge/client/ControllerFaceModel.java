@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import com.mojang.math.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.storage.controller.ControllerBlock;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerFace;
@@ -8,17 +8,18 @@ import dev.silencebound.maxtech.storage.controller.ControllerStatus;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.resources.model.cuboid.CuboidFace;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.world.level.BlockAndTintGetter;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
+import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
 
 /**
  * The storage controller's model (M7R item 7, design "Runic sigil" on plate B): the same face on all six sides of every
@@ -143,6 +144,6 @@ final class ControllerFaceModel implements DynamicBlockStateModel {
     @Override
     public int materialFlags() {
         // The glow strips are animated.
-        return BakedQuad.FLAG_ANIMATED;
+        return BlockStateModel.FLAG_ANIMATED;
     }
 }

@@ -15,13 +15,13 @@ import java.util.HexFormat;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -50,12 +50,12 @@ public final class GlassTubeDemoCommand {
     @SubscribeEvent
     static void register(RegisterCommandsEvent event) {
         ArgumentBuilder<CommandSourceStack, ?> fluid = Commands.literal("fluid")
-                .then(Commands.argument("fluid", IdentifierArgument.id()).then(fillAndFlow()));
+                .then(Commands.argument("fluid", ResourceLocationArgument.id()).then(fillAndFlow()));
         ArgumentBuilder<CommandSourceStack, ?> glow = Commands.literal("glow")
                 .then(Commands.argument("value", IntegerArgumentType.integer(0)).then(fillAndFlow()));
         event.getDispatcher()
                 .register(Commands.literal("maxtech_lib_demo")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("tube")
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos()).then(fluid).then(glow)
                                         .then(Commands.literal("empty")
@@ -95,7 +95,7 @@ public final class GlassTubeDemoCommand {
             resource = Optional
                     .of(new KindKey<>(ConduitApiGameTests.TEST_KIND, IntegerArgumentType.getInteger(context, "value")));
         } else {
-            Identifier id = IdentifierArgument.getId(context, "fluid");
+            ResourceLocation id = ResourceLocationArgument.getId(context, "fluid");
             Optional<Fluid> fluid = BuiltInRegistries.FLUID.getOptional(id)
                     .filter(found -> !found.defaultFluidState().isEmpty());
             if (fluid.isEmpty()) {

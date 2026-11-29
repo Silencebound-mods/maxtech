@@ -16,16 +16,16 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * {@code /maxtech_lib profile}'s profiler in a running server: the same tasks run on the same ticks with it on and off,
@@ -34,14 +34,14 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class ProfilerGameTests {
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_1x1x1");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_1x1x1");
     private static final String SAME = "profiler_keeps_behaviour_and_lists_task";
     /** Ticks per phase; a multiple of the cadence task's period. */
     private static final int PHASE_TICKS = 12;
     private static final int CADENCE = 3;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(SAME, () -> ProfilerGameTests::keepsBehaviourAndListsTask);
@@ -52,9 +52,12 @@ public final class ProfilerGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        Identifier id = MaxtechLib.id(SAME);
-        event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                new TestData<>(event.registerEnvironment(id), STRUCTURE, 4 * PHASE_TICKS + 40, 0, true)));
+        ResourceLocation id = MaxtechLib.id(SAME);
+        event.registerTest(id,
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                id),
+                        new TestData<>(event.registerEnvironment(id), STRUCTURE, 4 * PHASE_TICKS + 40, 0, true)));
     }
 
     /** Logs the game time of each run and asks to run again after {@code period} ticks (1: every tick). */

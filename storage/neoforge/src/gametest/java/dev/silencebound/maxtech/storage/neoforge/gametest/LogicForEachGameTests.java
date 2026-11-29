@@ -31,19 +31,19 @@ import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * For each (M7L2 row 18) in a real controller against the stand-in job queue: over a tag it asks for crafts of only the
@@ -53,7 +53,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicForEachGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey ANVIL = ItemKey.of(Items.ANVIL);
     private static final StackKey CHIPPED = ItemKey.of(Items.CHIPPED_ANVIL);
@@ -126,13 +126,13 @@ public final class LogicForEachGameTests {
         return keys;
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        return entity.worker().evaluator(0)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph 0 is not running")));
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
+        return entity.worker().evaluator(0).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is not running"));
     }
 
-    private static long checked(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity);
+    private static long checked(LogicControllerBlockEntity entity) {
+        LogicEvaluator<LogicKey> evaluator = evaluator(entity);
         return evaluator.value(evaluator.graph().slot(2, ForEach.CHECKED));
     }
 
@@ -148,12 +148,11 @@ public final class LogicForEachGameTests {
         }).thenWaitUntil(
                 () -> helper.assertValueEqual(requested(helper, entity), List.of(CHIPPED, DAMAGED), "crafts asked for"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(checked(helper, entity), 3L, "items checked");
+                    helper.assertValueEqual(checked(entity), 3L, "items checked");
                     for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
                         helper.assertValueEqual(call.request().amount(), 64L, "amount");
                     }
-                    helper.assertTrue(evaluator(helper, entity).graph().watches().isEmpty(),
-                            "the branch watches nothing");
+                    helper.assertTrue(evaluator(entity).graph().watches().isEmpty(), "the branch watches nothing");
                     runs[0] = entity.worker().runs();
                 }).thenIdle(40).thenExecute(() -> {
                     helper.assertValueEqual(entity.worker().runs(), runs[0], "no runs without the trigger");
@@ -172,14 +171,15 @@ public final class LogicForEachGameTests {
             entity.worker().setGraph(0, "List", graph);
         }).thenWaitUntil(() -> helper.assertValueEqual(requested(helper, entity),
                 List.of(STICK, ANVIL, CHIPPED, DAMAGED), "crafts asked for"))
-                .thenExecute(() -> helper.assertValueEqual(checked(helper, entity), 5L, "sticks once")).thenSucceed();
+                .thenExecute(() -> helper.assertValueEqual(checked(entity), 5L, "sticks once")).thenSucceed();
     }
 
     /** The items of a labelled stock keeper's rules: cobblestone is stored, sticks are not. */
     private static void stockKeeper(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "le_keeper");
         helper.setBlock(NetworkGameTests.at(4), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = helper.getBlockEntity(NetworkGameTests.at(4), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(4), StockKeeperBlockEntity.class);
         keeper.setLabel(DeviceLabel.of("keeper", null));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 2_000);
@@ -191,7 +191,7 @@ public final class LogicForEachGameTests {
             entity.worker().setGraph(0, "Keeper",
                     keepStocked(s -> s.withText("source", "stock_keeper").withText("label", "keeper")));
         }).thenWaitUntil(() -> helper.assertValueEqual(requested(helper, entity), List.of(STICK), "crafts asked for"))
-                .thenExecute(() -> helper.assertValueEqual(checked(helper, entity), 2L, "items checked")).thenSucceed();
+                .thenExecute(() -> helper.assertValueEqual(checked(entity), 2L, "items checked")).thenSucceed();
     }
 
     /**
@@ -201,7 +201,8 @@ public final class LogicForEachGameTests {
     private static void stockStatus(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "le_status");
         helper.setBlock(NetworkGameTests.at(4), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = helper.getBlockEntity(NetworkGameTests.at(4), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(4), StockKeeperBlockEntity.class);
         keeper.setLabel(DeviceLabel.of("keeper", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
                 .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "stock_keeper").withText("label", "keeper"))
@@ -215,17 +216,16 @@ public final class LogicForEachGameTests {
             keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(100));
             keeper.worker().setRule(1, StockRule.EMPTY.withKey(Optional.of(STICK)).withKeep(10));
             entity.worker().setGraph(0, "Status", graph);
-        }).thenWaitUntil(() -> helper.assertValueEqual(checked(helper, entity), 2L, "items checked"))
-                .thenExecute(() -> {
-                    // The keeper asks for its own crafts too; logic's are the ones of 7.
-                    List<StackKey> logic = new ArrayList<>();
-                    for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
-                        if (call.request().amount() == 7) {
-                            logic.add(call.request().key());
-                        }
-                    }
-                    helper.assertValueEqual(logic, List.of(COBBLE), "only cobblestone is below its rule");
-                }).thenSucceed();
+        }).thenWaitUntil(() -> helper.assertValueEqual(checked(entity), 2L, "items checked")).thenExecute(() -> {
+            // The keeper asks for its own crafts too; logic's are the ones of 7.
+            List<StackKey> logic = new ArrayList<>();
+            for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
+                if (call.request().amount() == 7) {
+                    logic.add(call.request().key());
+                }
+            }
+            helper.assertValueEqual(logic, List.of(COBBLE), "only cobblestone is below its rule");
+        }).thenSucceed();
     }
 
     /**
@@ -252,18 +252,18 @@ public final class LogicForEachGameTests {
                 .thenWaitUntil(() -> helper
                         .assertTrue(entity.worker().evaluator(0).map(LogicEvaluator::runs).orElse(0L) > 0, "ran"))
                 .thenExecute(() -> {
-                    long checked = checked(helper, entity);
+                    long checked = checked(entity);
                     helper.assertTrue(checked >= 1 && checked < 4, "stopped between items, after " + checked);
                     helper.assertValueEqual((long) requested(helper, entity).size(), checked,
                             "a craft for every item gone through, none for the rest");
-                    RunTrace trace = evaluator(helper, entity).trace();
+                    RunTrace trace = evaluator(entity).trace();
                     boolean said = false;
                     for (int i = 0; i < trace.size(); i++) {
                         said |= trace.reason(i).equals(LogicLang.WHY_EACH_BUDGET) && trace.first(i) == checked;
                     }
                     helper.assertTrue(said, "the why line says the budget stopped it");
                 }).thenIdle(40).thenExecute(() -> helper.assertValueEqual((long) requested(helper, entity).size(),
-                        checked(helper, entity), "nothing more without a trigger"))
+                        checked(entity), "nothing more without a trigger"))
                 .thenSucceed();
     }
 
@@ -278,8 +278,8 @@ public final class LogicForEachGameTests {
                 .thenWaitUntil(
                         () -> helper.assertValueEqual(requested(helper, entity), List.of(STICK, ANVIL), "first two"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(checked(helper, entity), 2L, "items checked");
-                    RunTrace trace = evaluator(helper, entity).trace();
+                    helper.assertValueEqual(checked(entity), 2L, "items checked");
+                    RunTrace trace = evaluator(entity).trace();
                     boolean said = false;
                     for (int i = 0; i < trace.size(); i++) {
                         said |= trace.reason(i).equals(LogicLang.WHY_EACH_CAP) && trace.first(i) == 2
@@ -342,12 +342,12 @@ public final class LogicForEachGameTests {
                     saved[0] = first.saveWithoutMetadata(helper.getLevel().registryAccess());
                     helper.setBlock(pos, Blocks.AIR);
                     helper.setBlock(pos, LogicContent.CONTROLLER.get());
-                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(TagValueInput
-                            .create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved[0]));
+                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(saved[0],
+                            helper.getLevel().registryAccess());
                 }).thenWaitUntil(() -> {
                     LogicControllerBlockEntity loaded = LogicControllerGameTests.entity(helper, pos);
                     helper.assertValueEqual(loaded.worker().graph(0), graph, "the graph after a save and load");
-                    helper.assertValueEqual(checked(helper, loaded), 3L, "the loaded graph went through the tag");
+                    helper.assertValueEqual(checked(loaded), 3L, "the loaded graph went through the tag");
                     // The network may be a new one after the controller was replaced; then all its requests are new.
                     List<StackKey> asked = requested(helper, loaded);
                     int base = network(helper, loaded) == before[0] ? askedBefore[0] : 0;

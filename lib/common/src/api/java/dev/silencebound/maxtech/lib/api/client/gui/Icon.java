@@ -2,9 +2,9 @@ package dev.silencebound.maxtech.lib.api.client.gui;
 
 import org.jetbrains.annotations.ApiStatus;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -29,7 +29,7 @@ public interface Icon {
     }
 
     /** A GUI atlas sprite {@code width} by {@code height}, drawn white and tinted with the button's colour. */
-    static Icon sprite(Identifier sprite, int width, int height) {
+    static Icon sprite(ResourceLocation sprite, int width, int height) {
         return new Sprite(sprite, width, height);
     }
 
@@ -65,7 +65,7 @@ public interface Icon {
      * @param height
      *            the drawn height
      */
-    record Sprite(Identifier sprite, int width, int height) implements Icon {
+    record Sprite(ResourceLocation sprite, int width, int height) implements Icon {
         @Override
         public void draw(GuiGraphicsExtractor graphics, int x, int y, int colour) {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, colour);

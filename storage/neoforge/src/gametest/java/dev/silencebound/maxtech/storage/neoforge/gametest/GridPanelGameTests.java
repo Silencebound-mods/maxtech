@@ -35,20 +35,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The network grid on the pattern terminal and the request board (B09 item 30): a grid click sets a draft slot without
@@ -104,13 +104,14 @@ public final class GridPanelGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(DRIVE_X));
         BlockPos pos = NetworkGameTests.at(DRIVE_X).south();
         helper.setBlock(pos, PatternTerminalContent.TERMINAL.get());
-        return helper.getBlockEntity(pos, PatternTerminalBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                PatternTerminalBlockEntity.class);
     }
 
-    private static NetworkState net(GameTestHelper helper, PatternTerminal terminal) {
+    private static NetworkState net(PatternTerminal terminal) {
         NetworkState network = terminal.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the pattern terminal has no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern terminal has no network");
         }
         return network;
     }
@@ -127,10 +128,10 @@ public final class GridPanelGameTests {
         });
     }
 
-    private static PatternPanel panel(GameTestHelper helper, TerminalMenu menu) {
+    private static PatternPanel panel(TerminalMenu menu) {
         PatternPanel panel = menu.patternPanel();
         if (panel == null) {
-            throw helper.assertionException(Component.literal("the menu has no pattern panel"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the menu has no pattern panel");
         }
         return panel;
     }
@@ -154,11 +155,11 @@ public final class GridPanelGameTests {
     private static void patternGhost(GameTestHelper helper) {
         PatternTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "grid_ghost");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, IRON, 10);
             TerminalMenu menu = menu(terminal, player);
-            PatternPanel panel = panel(helper, menu);
+            PatternPanel panel = panel(menu);
             helper.assertTrue(java.util.Objects.equals(menu.getType(), ModMenus.PATTERN_TERMINAL.get()),
                     "the pattern terminal's menu type");
             helper.assertTrue(terminal.contents().containsKey(network.contents().keyId(IRON)),
@@ -184,14 +185,14 @@ public final class GridPanelGameTests {
         player.getInventory().clearContent();
         player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
         click(menu, player, Action.ENCODE, 0);
-        helper.assertTrue(panel(helper, menu).result() == PatternEncoder.Result.ENCODED, "encoded");
+        helper.assertTrue(panel(menu).result() == PatternEncoder.Result.ENCODED, "encoded");
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
             if (stack.is(PatternContent.ENCODED_PATTERN.get())) {
                 return stack.copy();
             }
         }
-        throw helper.assertionException(Component.literal("no encoded pattern"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("no encoded pattern");
     }
 
     private static void carried(TerminalMenu menu, ServerPlayer player, Action action, int slot, Item item, int n) {
@@ -211,9 +212,11 @@ public final class GridPanelGameTests {
         helper.setBlock(second, PatternTerminalContent.TERMINAL.get());
         ServerPlayer player = player(helper, "grid_same");
         player.setPos(helper.absoluteVec(NetworkGameTests.at(3).getCenter()));
-        TerminalMenu ghosts = menu(helper.getBlockEntity(first, PatternTerminalBlockEntity.class), player);
-        TerminalMenu stacks = menu(helper.getBlockEntity(second, PatternTerminalBlockEntity.class), player);
-        PatternPanel panel = panel(helper, ghosts);
+        TerminalMenu ghosts = menu(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                first, PatternTerminalBlockEntity.class), player);
+        TerminalMenu stacks = menu(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                second, PatternTerminalBlockEntity.class), player);
+        PatternPanel panel = panel(ghosts);
 
         click(ghosts, player, Action.MODE_PROCESSING, 0);
         panel.ghost(player, 0, ORE);
@@ -253,7 +256,7 @@ public final class GridPanelGameTests {
         PatternTerminalBlockEntity terminal = network(helper);
         NetworkGameTests.cables(helper, 6, 6, CableContent.STORAGE_CABLE_TIER_1.type().get());
         ServerPlayer player = player(helper, "grid_old");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             helper.assertTrue(
                     java.util.Objects.equals(MaxtechStorage.id("pattern_terminal"),
                             BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(PatternTerminalContent.BLOCK_ENTITY.get())),
@@ -270,7 +273,7 @@ public final class GridPanelGameTests {
                     new ItemStack(PatternTerminalContent.TERMINAL_PART_ITEM.get())), "part placed");
             CablePart part = PartGameTests.part(helper, parts, Direction.UP);
             if (!(part instanceof PatternTerminal partTerminal)) {
-                throw helper.assertionException(Component.literal("not a pattern terminal part"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("not a pattern terminal part");
             }
             partTerminal.encoder().load(TagValueInput.create(ProblemReporter.DISCARDING,
                     helper.getLevel().registryAccess(), output.buildResult()));
@@ -282,7 +285,7 @@ public final class GridPanelGameTests {
                 helper.assertTrue(java.util.Objects.equals(menu.getType(), ModMenus.PATTERN_TERMINAL.get()),
                         "the pattern menu type");
                 helper.assertTrue(menu.stillValid(player), "the menu stays open");
-                helper.assertValueEqual(panel(helper, menu).draft().inputs().get(0).orElseThrow().key(), IRON,
+                helper.assertValueEqual(panel(menu).draft().inputs().get(0).orElseThrow().key(), IRON,
                         "the saved draft");
             }
         }).thenSucceed();
@@ -304,13 +307,14 @@ public final class GridPanelGameTests {
     }
 
     private static ServiceBlockEntity board(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, ServiceBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ServiceBlockEntity.class);
     }
 
     private static NetworkState boardNet(GameTestHelper helper, BlockPos pos) {
         NetworkState network = board(helper, pos).network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the board has no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the board has no network");
         }
         return network;
     }

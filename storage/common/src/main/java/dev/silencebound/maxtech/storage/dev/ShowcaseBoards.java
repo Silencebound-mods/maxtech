@@ -215,8 +215,11 @@ public final class ShowcaseBoards {
                 line = Component.empty()
                         .append(Component.translatable(done ? Showcase.Messages.UNTICK : Showcase.Messages.TICK)
                                 .withStyle(style -> style.withColor(ChatFormatting.GOLD)
-                                        .withClickEvent(new ClickEvent.RunCommand(command))
-                                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(command)))))
+                                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                                                net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, command))
+                                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
+                                                net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
+                                                Component.literal(command)))))
                         .append(" ").append(line);
             }
             lines.add(line);

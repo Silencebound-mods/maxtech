@@ -54,7 +54,7 @@ public final class IoPortContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<IoPortBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("io_port", () -> new BlockEntityType<>(IoPortBlockEntity::new, Set.of(IO_PORT.get())));
+            .register("io_port", () -> new BlockEntityType<>(IoPortBlockEntity::new, Set.of(IO_PORT.get()), null));
 
     /** The IO port's screen: input and output cells, speed cards, mode and output setting. */
     public static final RegistryEntry<MenuType<?>, MenuType<IoPortMenu>> MENU = Platform.get().registry()

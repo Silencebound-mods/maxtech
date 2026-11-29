@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "A": "#maxtech_storage:antenna_tier_2",
-    "C": "#c:gems/data_crystal",
-    "P": "#c:plates/signal_alloy",
-    "S": "#maxtech_storage:elite_signal_processor"
+    "A": {
+      "tag": "maxtech_storage:antenna_tier_2"
+    },
+    "C": {
+      "tag": "c:gems/data_crystal"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:elite_signal_processor"
+    }
   },
   "pattern": [
     "PSP",
@@ -13,6 +21,7 @@
     "PSP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:antenna_tier_3"
   }
 }

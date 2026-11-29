@@ -8,9 +8,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "P": "#c:plates/signal_alloy",
-    "X": "#maxtech_storage:advanced_io_processor",
-    "Y": "#maxtech_storage:oscillator"
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "X": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "Y": {
+      "tag": "maxtech_storage:oscillator"
+    }
   },
   "pattern": [
     "PXP",
@@ -18,6 +24,7 @@
     "PXP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:controller_wireless_access_mount"
   }
 }

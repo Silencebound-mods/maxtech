@@ -16,17 +16,17 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The research terminal and the server side of the research screen: the terminal works only on an online, powered
@@ -37,7 +37,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ResearchScreenGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String[] NAMES = {"research_terminal_needs_power_and_access", "research_menu_syncs_and_acts"};
 
     static {
@@ -86,7 +86,7 @@ public final class ResearchScreenGameTests {
         ResearchMenu menu = ResearchMenu.server(7, owner, terminal, sent::add);
         ResearchTree tree = Research.tree(server);
         ResearchTeam team = Research.team(owner, true);
-        int familyMasks = index(helper, tree, "family_masks");
+        int familyMasks = index(tree, "family_masks");
         helper.startSequence().thenExecute(() -> {
             menu.broadcastChanges();
             helper.assertValueEqual(sent.size(), 0, "views before the screen asks");
@@ -136,17 +136,18 @@ public final class ResearchScreenGameTests {
 
     private static ResearchTerminalBlockEntity terminal(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(2), ResearchContent.TERMINAL.get());
-        return helper.getBlockEntity(NetworkGameTests.at(2), ResearchTerminalBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                ResearchTerminalBlockEntity.class);
     }
 
-    private static int index(GameTestHelper helper, ResearchTree tree, String path) {
+    private static int index(ResearchTree tree, String path) {
         List<ResearchTree.Entry> entries = tree.entries();
         for (int i = 0; i < entries.size(); i++) {
             if (entries.get(i).id().equals(MaxtechStorage.id(path))) {
                 return i;
             }
         }
-        throw helper.assertionException(Component.literal("no research node " + path));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("no research node " + path));
     }
 
     private static ResearchView.State state(ResearchView view, ResearchTree tree, String path) {

@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.api.network.NodeConnectivity;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 
@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  * scheduler.
  */
 public final class StorageNetworks {
-    public static final Identifier ID = MaxtechStorage.id("storage");
+    public static final ResourceLocation ID = MaxtechStorage.id("storage");
     public static final NetworkType TYPE = register(ID, UnaryOperator.identity());
 
     private StorageNetworks() {
@@ -27,13 +27,13 @@ public final class StorageNetworks {
      * Registers a storage network type under {@code id}, its connectivity passed through {@code connectivity}; the game
      * has one ({@link #TYPE}), GameTests add their own to simulate unloaded chunks. During mod construction.
      */
-    public static NetworkType register(Identifier id, UnaryOperator<NodeConnectivity> connectivity) {
+    public static NetworkType register(ResourceLocation id, UnaryOperator<NodeConnectivity> connectivity) {
         return NetworkType.register(id, level -> connectivity.apply(new StorageConnectivity(level, id)),
                 level -> new StorageNetworkLogic(level, id));
     }
 
     /** The logic of storage network type {@code id} in {@code level}; null if no such type is registered. */
-    public static @Nullable StorageNetworkLogic logic(ServerLevel level, Identifier id) {
+    public static @Nullable StorageNetworkLogic logic(ServerLevel level, ResourceLocation id) {
         NetworkType type = NetworkType.byId(id).orElse(null);
         if (type == null) {
             return null;
@@ -45,7 +45,7 @@ public final class StorageNetworks {
      * The storage network of the node at {@code pos} in the network type {@code id}, or null when there is no node
      * there yet or it is not of that type. Server thread.
      */
-    public static @Nullable NetworkState network(ServerLevel level, Identifier id, BlockPos pos) {
+    public static @Nullable NetworkState network(ServerLevel level, ResourceLocation id, BlockPos pos) {
         StorageNetworkLogic logic = logic(level, id);
         NetworkType type = NetworkType.byId(id).orElse(null);
         if (logic == null || type == null) {

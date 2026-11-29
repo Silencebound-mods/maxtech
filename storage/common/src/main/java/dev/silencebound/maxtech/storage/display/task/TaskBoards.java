@@ -11,9 +11,9 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -76,8 +76,8 @@ public final class TaskBoards {
             if (controller == null) {
                 return Optional.empty();
             }
-            return Optional.of(
-                    networkPrefix(network.level().dimension().identifier().toString(), controller.nodePos()) + board);
+            return Optional
+                    .of(networkPrefix(network.level().dimension().location().toString(), controller.nodePos()) + board);
         }
         if (!network.owner().isOwned()) {
             return Optional.empty();
@@ -117,7 +117,7 @@ public final class TaskBoards {
         if (own.isPresent()) {
             return own;
         }
-        Optional<Identifier> node = goal.research();
+        Optional<ResourceLocation> node = goal.research();
         if (node.isPresent() && Research.tree(server).node(node.get()) == null) {
             return Optional.of(TaskTexts.NO_RESEARCH);
         }
@@ -126,7 +126,7 @@ public final class TaskBoards {
 
     /** Whether the team behind {@code network}'s owner completed the node of a research goal. */
     static boolean researched(NetworkState network, TaskGoal goal) {
-        Optional<Identifier> node = goal.research();
+        Optional<ResourceLocation> node = goal.research();
         MinecraftServer server = network.level().getServer();
         if (node.isEmpty() || !network.owner().isOwned()) {
             return false;

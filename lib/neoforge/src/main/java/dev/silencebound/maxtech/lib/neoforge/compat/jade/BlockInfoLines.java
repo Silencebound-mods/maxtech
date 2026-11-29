@@ -13,7 +13,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class BlockInfoLines {
     /** Uid of both Jade providers; also names the tooltip entry in the server payload. */
-    public static final Identifier UID = MaxtechLib.id("block_info");
+    public static final ResourceLocation UID = MaxtechLib.id("block_info");
     /** Jade's name for the provider's toggle in its plugin config ({@code config.jade.plugin_<ns>.<path>}). */
     public static final String CONFIG_KEY = "config.jade.plugin_" + UID.toLanguageKey();
     public static final String MORE_KEY = "tooltip.maxtech.jade.more";
@@ -43,7 +43,7 @@ public final class BlockInfoLines {
      * Whether Jade's own energy bar is hidden on {@code block}: on every block of a MaxTech mod ({@code maxtech_lib},
      * {@code maxtech_storage}, ...), whose lines show MU instead. Blocks of other mods keep it.
      */
-    public static boolean hidesJadeEnergy(Identifier block) {
+    public static boolean hidesJadeEnergy(ResourceLocation block) {
         return block.getNamespace().startsWith("maxtech_");
     }
 

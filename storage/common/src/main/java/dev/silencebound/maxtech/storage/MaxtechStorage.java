@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.guide.StorageGuideData;
 import dev.silencebound.maxtech.storage.registry.ModContent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public final class MaxtechStorage {
     public static final String MOD_ID = "maxtech_storage";
@@ -15,8 +15,8 @@ public final class MaxtechStorage {
     private MaxtechStorage() {
     }
 
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
     /** Called once from the loader entrypoint during mod construction. */

@@ -16,7 +16,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -113,7 +113,21 @@ public final class StockKeeperMenu extends AbstractContainerMenu implements Labe
         this.keeper = keeper;
         this.ghost = ghost;
         addSlot(new GhostSlot(ghost, SLOT_X, SLOT_Y));
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         for (int i = 0; i < DATA; i++) {
             data[i] = keeper == null ? DataSlot.standalone() : new Live(i);
             addDataSlot(data[i]);
@@ -278,12 +292,12 @@ public final class StockKeeperMenu extends AbstractContainerMenu implements Labe
 
     /** The ghost slot takes a copy of the carried item, or clears the rule's item with an empty hand. */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
         if (slotIndex == 0) {
             StockKeeperBlockEntity current = keeper;
             if (current != null && NetworkAccess.canConfigure(player, current)
-                    && (containerInput == ContainerInput.PICKUP || containerInput == ContainerInput.QUICK_MOVE)) {
-                setItem(current, containerInput == ContainerInput.PICKUP ? getCarried() : ItemStack.EMPTY);
+                    && (containerInput == ClickType.PICKUP || containerInput == ClickType.QUICK_MOVE)) {
+                setItem(current, containerInput == ClickType.PICKUP ? getCarried() : ItemStack.EMPTY);
             }
             return;
         }

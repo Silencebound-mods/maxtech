@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.api.conduit.model;
 
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  */
 @ApiStatus.Experimental
 public record ConduitQuad(AABB box, Direction facing, ConduitTexture texture, int argb, boolean culled,
-        ConduitLayer layer, @Nullable Identifier sprite, @Nullable ConduitUv uv, int lightEmission) {
+        ConduitLayer layer, @Nullable ResourceLocation sprite, @Nullable ConduitUv uv, int lightEmission) {
     /** The highest {@link #lightEmission}. */
     public static final int MAX_LIGHT = 15;
 
@@ -55,12 +55,12 @@ public record ConduitQuad(AABB box, Direction facing, ConduitTexture texture, in
 
     /** A quad drawn in the light around the block. */
     public ConduitQuad(AABB box, Direction facing, ConduitTexture texture, int argb, boolean culled, ConduitLayer layer,
-            @Nullable Identifier sprite, @Nullable ConduitUv uv) {
+            @Nullable ResourceLocation sprite, @Nullable ConduitUv uv) {
         this(box, facing, texture, argb, culled, layer, sprite, uv, 0);
     }
     /** A quad showing its whole sprite unturned. */
     public ConduitQuad(AABB box, Direction facing, ConduitTexture texture, int argb, boolean culled, ConduitLayer layer,
-            @Nullable Identifier sprite) {
+            @Nullable ResourceLocation sprite) {
         this(box, facing, texture, argb, culled, layer, sprite, null);
     }
 
@@ -78,7 +78,7 @@ public record ConduitQuad(AABB box, Direction facing, ConduitTexture texture, in
     /**
      * A quad of a custom conduit model drawn with {@code sprite} (see the record's {@code sprite}). Lib 0.14.0.
      */
-    public static ConduitQuad ofSprite(AABB box, Direction facing, Identifier sprite, int argb, boolean culled,
+    public static ConduitQuad ofSprite(AABB box, Direction facing, ResourceLocation sprite, int argb, boolean culled,
             ConduitLayer layer) {
         return new ConduitQuad(box, facing, ConduitTexture.FLAT, argb, culled, layer, sprite);
     }

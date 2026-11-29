@@ -14,14 +14,17 @@ val libs = the<VersionCatalogsExtension>().named("libs")
 group = "dev.silencebound.maxtech.${project.parent?.name ?: "root"}"
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
     withSourcesJar()
 }
 
 dependencies {
     "errorprone"(libs.findLibrary("errorprone-core").get())
     "errorprone"(libs.findLibrary("nullaway").get())
-    // JSpecify comes with Minecraft (strictly pinned by minecraft-dependencies), so it is not declared here.
+    // JSpecify's annotations (26.1 brought them with Minecraft; 1.21.1 does not). Compile only: nothing reads them at
+    // run time.
+    compileOnly(libs.findLibrary("jspecify").get())
+    testCompileOnly(libs.findLibrary("jspecify").get())
     testImplementation(platform(libs.findLibrary("junit-bom").get()))
     testImplementation(libs.findLibrary("junit-jupiter").get())
     testRuntimeOnly(libs.findLibrary("junit-launcher").get())
@@ -35,7 +38,9 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.add("-Werror")
     options.errorprone {
         disableWarningsInGeneratedCode = true
-        excludedPaths = ".*/build/generated/.*"
+        // The 1.21.1 compatibility layer (<mod>.shim: 26.1's api shapes and NeoForge's vendored transfer api, see each
+        // package-info) mirrors upstream code as it is and is left out of Error Prone and NullAway.
+        excludedPaths = ".*/build/generated/.*|.*/dev/silencebound/maxtech/[a-z]+/(neoforge/)?shim/.*"
         check("NullAway", CheckSeverity.ERROR)
         option("NullAway:AnnotatedPackages", "dev.silencebound.maxtech")
         option("NullAway:JSpecifyMode", "true")

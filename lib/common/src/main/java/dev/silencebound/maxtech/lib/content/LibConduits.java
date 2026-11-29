@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -39,8 +39,8 @@ public final class LibConduits implements Conduits.Factory {
         ConduitHooks hooks = new ConduitHooks(registration.wrench(), registration.connectionRule(),
                 registration.attachesToBlocks());
         ConduitBuilder<T> builder = content.conduit(registration.name(), registration.type())
-                .model(ItemModel
-                        .existing(Identifier.fromNamespaceAndPath(registration.modId(), "item/" + registration.name())))
+                .model(ItemModel.existing(
+                        ResourceLocation.fromNamespaceAndPath(registration.modId(), "item/" + registration.name())))
                 .block((properties, type) -> new ConduitBlock(properties, type, hooks));
         registration.look().ifPresent(builder::look);
         ConduitEntry<T> entry = builder.register();
@@ -67,7 +67,7 @@ public final class LibConduits implements Conduits.Factory {
     }
 
     @Override
-    public NodeConnectivity connectivity(ServerLevel level, Identifier networkType) {
+    public NodeConnectivity connectivity(ServerLevel level, ResourceLocation networkType) {
         return new ConduitConnectivity(level, networkType);
     }
 

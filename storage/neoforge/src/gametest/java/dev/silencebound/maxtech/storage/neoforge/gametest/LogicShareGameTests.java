@@ -24,14 +24,14 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicShareGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -95,7 +95,7 @@ public final class LogicShareGameTests {
 
     static <T> T present(GameTestHelper helper, @Nullable T value, String what) {
         if (value == null) {
-            throw helper.assertionException(Component.literal("expected " + what));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected " + what));
         }
         return value;
     }
@@ -167,8 +167,8 @@ public final class LogicShareGameTests {
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core)
                 .setSecurity(SecuritySettings.DEFAULT
-                        .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.CRAFT)
-                        .withPlayer(logician.getUUID(), logician.getGameProfile().name(), AccessLevel.LOGIC));
+                        .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT)
+                        .withPlayer(logician.getUUID(), logician.getGameProfile().getName(), AccessLevel.LOGIC));
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
             helper.assertTrue(NetworkGameTests.controllerEntity(helper, core).secured(), "module active");

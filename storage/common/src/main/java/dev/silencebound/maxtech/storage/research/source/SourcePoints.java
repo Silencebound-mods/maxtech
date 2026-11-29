@@ -68,7 +68,7 @@ public final class SourcePoints {
     /** Shows {@code message} above the hotbar; a player a GameTest built has no connection to send it to. */
     static void tell(ServerPlayer player, Component message) {
         if (player.connection != null) {
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 }

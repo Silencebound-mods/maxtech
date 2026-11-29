@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import com.mojang.math.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceKey;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitLook;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitQuad;
@@ -26,19 +26,19 @@ import dev.silencebound.maxtech.storage.part.PartTypes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.resources.model.cuboid.CuboidFace;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.world.level.BlockAndTintGetter;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
+import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -77,7 +77,7 @@ final class StorageCableModel implements DynamicBlockStateModel {
     private final PartCache<ConduitFaceKey, BlockStateModelPart> faces = new PartCache<>(this::bakeFace);
     // Bounded by part types x looks x 6 faces x 17 colours.
     private final PartCache<PartKey, BlockStateModelPart> partPieces = new PartCache<>(this::bakePart);
-    private final Map<Identifier, PartBaker> partBakers;
+    private final Map<ResourceLocation, PartBaker> partBakers;
     /** The front line overlay per {@link LinkLook} but online ({@link LinkLineModel}). */
     private final Map<LinkLook, Material.Baked> lines;
 
@@ -117,7 +117,7 @@ final class StorageCableModel implements DynamicBlockStateModel {
     }
 
     StorageCableModel(BlockStateModel lib, StorageCableConduitType type, Sprites sprites,
-            Map<Identifier, PartBaker> partBakers, Map<LinkLook, Material.Baked> lines) {
+            Map<ResourceLocation, PartBaker> partBakers, Map<LinkLook, Material.Baked> lines) {
         this.lib = lib;
         this.type = type;
         this.sprites = sprites;
@@ -189,7 +189,7 @@ final class StorageCableModel implements DynamicBlockStateModel {
     /** The glass sleeve's quads are in the translucent layer; a covered cable has none. */
     @Override
     public int materialFlags() {
-        return covered() ? 0 : BakedQuad.FLAG_TRANSLUCENT;
+        return covered() ? 0 : BlockStateModel.FLAG_TRANSLUCENT;
     }
 
     private boolean covered() {

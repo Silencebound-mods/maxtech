@@ -14,7 +14,7 @@ import java.util.OptionalLong;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The energy lines of MaxTech energy blocks (MLE item 3) for the scanner, Jade and Storage's analyzer: what the block's
@@ -51,7 +51,7 @@ public final class EnergyInfo {
     /** A stored-energy bar's label: "83%". */
     public static final String BAR_KEY = "info.maxtech.energy.bar";
     /** The bolt drawn before a stored-energy bar (8 x 8, drawn by Storage's {@code mtx_info.py}). */
-    public static final Identifier SPRITE = MaxtechLib.id("info/energy");
+    public static final ResourceLocation SPRITE = MaxtechLib.id("info/energy");
 
     private static final long TICKS_PER_SECOND = 20;
 

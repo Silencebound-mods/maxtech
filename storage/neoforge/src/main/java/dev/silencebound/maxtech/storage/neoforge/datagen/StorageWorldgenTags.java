@@ -6,7 +6,7 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.tags.KeyTagProvider;
+import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
@@ -21,9 +21,11 @@ final class StorageWorldgenTags {
     }
 
     /** {@code data/maxtech_storage/tags/worldgen/biome/}. */
-    static final class Biomes extends KeyTagProvider<Biome> {
+    static final class Biomes extends TagsProvider<Biome> {
         Biomes(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-            super(output, Registries.BIOME, registries, MaxtechStorage.MOD_ID);
+            super(output, Registries.BIOME, registries, MaxtechStorage.MOD_ID,
+                    new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(), java.util.Set.of(),
+                            false, null, null));
         }
 
         @Override
@@ -41,9 +43,11 @@ final class StorageWorldgenTags {
     }
 
     /** {@code data/maxtech_storage/tags/dimension_type/}. */
-    static final class DimensionTypes extends KeyTagProvider<DimensionType> {
+    static final class DimensionTypes extends TagsProvider<DimensionType> {
         DimensionTypes(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-            super(output, Registries.DIMENSION_TYPE, registries, MaxtechStorage.MOD_ID);
+            super(output, Registries.DIMENSION_TYPE, registries, MaxtechStorage.MOD_ID,
+                    new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(), java.util.Set.of(),
+                            false, null, null));
         }
 
         @Override

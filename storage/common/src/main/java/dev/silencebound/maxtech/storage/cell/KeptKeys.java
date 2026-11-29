@@ -65,13 +65,15 @@ final class KeptKeys {
 
     /** The kind a saved key tag names; an item for a tag without a readable kind (the codec's default type). */
     static StackKey.Kind kind(Tag key) {
-        return key instanceof CompoundTag tag && "fluid".equals(tag.getStringOr("kind", ""))
-                ? StackKey.Kind.FLUID
-                : StackKey.Kind.ITEM;
+        return key instanceof CompoundTag tag
+                && "fluid".equals(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(tag, "kind", ""))
+                        ? StackKey.Kind.FLUID
+                        : StackKey.Kind.ITEM;
     }
 
     /** Whether a saved key tag carries a non-empty {@code components} map. */
     static boolean hasComponents(Tag key) {
-        return key instanceof CompoundTag tag && !tag.getCompoundOrEmpty("components").isEmpty();
+        return key instanceof CompoundTag tag
+                && !dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(tag, "components").isEmpty();
     }
 }

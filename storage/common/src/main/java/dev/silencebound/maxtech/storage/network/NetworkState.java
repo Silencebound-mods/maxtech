@@ -54,13 +54,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 // PLATFORM-LEAK: FE and transfers are NeoForge's transfer types; Storage runs on them (PRD 7.2).
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -2958,7 +2958,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     private static long chunkOf(long pos) {
-        return ChunkPos.pack(BlockPos.getX(pos) >> 4, BlockPos.getZ(pos) >> 4);
+        return ChunkPos.asLong(BlockPos.getX(pos) >> 4, BlockPos.getZ(pos) >> 4);
     }
 
     @Override

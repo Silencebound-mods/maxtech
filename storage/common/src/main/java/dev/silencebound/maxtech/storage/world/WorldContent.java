@@ -30,10 +30,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -82,7 +81,7 @@ public final class WorldContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<NetworkChestBlockEntity>> NETWORK_CHEST_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("network_chest",
-                    () -> new BlockEntityType<>(NetworkChestBlockEntity::new, Set.of(NETWORK_CHEST.get())));
+                    () -> new BlockEntityType<>(NetworkChestBlockEntity::new, Set.of(NETWORK_CHEST.get()), null));
 
     /** Blocks a breaker never breaks, whatever their hardness. */
     public static final TagKey<Block> BREAKER_BLACKLIST = TagKey.create(Registries.BLOCK,
@@ -124,7 +123,7 @@ public final class WorldContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<WorldDeviceBlockEntity>> DEVICE_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("world_device", () -> new BlockEntityType<>(WorldDeviceBlockEntity::new,
-                    Set.of(COLLECTOR.get(), PLACER.get(), BREAKER.get())));
+                    Set.of(COLLECTOR.get(), PLACER.get(), BREAKER.get()), null));
 
     public static final String FILTER_LABEL_KEY = "gui." + MaxtechStorage.MOD_ID + ".world.filter";
     public static final String MODE_LABEL_KEY = "gui." + MaxtechStorage.MOD_ID + ".world.mode";
@@ -258,9 +257,10 @@ public final class WorldContent {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                Consumer<Component> lines, TooltipFlag flag) {
-            super.appendHoverText(stack, context, display, lines, flag);
+        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+                TooltipFlag flag) {
+            Consumer<Component> lines = portLines::add;
+            super.appendHoverText(stack, context, portLines, flag);
             WorldSettings.appendTooltip(stack, kind, lines);
         }
     }

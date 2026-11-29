@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.registry.ModDataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -27,14 +27,16 @@ public final class FacadeRecipe extends CustomRecipe {
                             ItemStackTemplate.CODEC.fieldOf("result").forGetter(r -> r.result))
                     .apply(i, FacadeRecipe::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, FacadeRecipe> STREAM_CODEC = StreamCodec.composite(
-            Ingredient.CONTENTS_STREAM_CODEC, r -> r.binder, ItemStackTemplate.STREAM_CODEC, r -> r.result,
-            FacadeRecipe::new);
-    public static final RecipeSerializer<FacadeRecipe> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
+            dev.silencebound.maxtech.lib.shim.misc.IngredientStreamCodec.INSTANCE, r -> r.binder,
+            ItemStackTemplate.STREAM_CODEC, r -> r.result, FacadeRecipe::new);
+    public static final RecipeSerializer<FacadeRecipe> SERIALIZER = dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers
+            .of(MAP_CODEC, STREAM_CODEC);
 
     private final Ingredient binder;
     private final ItemStackTemplate result;
 
     public FacadeRecipe(Ingredient binder, ItemStackTemplate result) {
+        super(net.minecraft.world.item.crafting.CraftingBookCategory.MISC);
         this.binder = binder;
         this.result = result;
     }
@@ -55,7 +57,7 @@ public final class FacadeRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input) {
+    public ItemStack assemble(CraftingInput input, net.minecraft.core.HolderLookup.Provider registries) {
         BlockState block = block(input);
         if (block == null) {
             return ItemStack.EMPTY;
@@ -85,6 +87,12 @@ public final class FacadeRecipe extends CustomRecipe {
             block = mimic;
         }
         return bound ? block : null;
+    }
+
+    /** Two ingredients: the binder and the block. */
+    @Override
+    public boolean canCraftInDimensions(int width, int height) {
+        return width * height >= 2;
     }
 
     @Override

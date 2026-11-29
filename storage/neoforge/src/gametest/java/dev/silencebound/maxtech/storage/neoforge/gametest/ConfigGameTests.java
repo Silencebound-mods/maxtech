@@ -35,8 +35,8 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -48,7 +48,7 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.conditions.ICondition;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The config step: module switches drop their recipes and hide their items (and leave placed devices inert), puzzle
@@ -122,14 +122,14 @@ public final class ConfigGameTests {
 
     /** With every module on, each gated recipe loaded and its conditions hold. */
     private static void modulesOn(GameTestHelper helper) {
-        Set<Identifier> loaded = new HashSet<>();
-        for (RecipeHolder<?> holder : helper.getLevel().recipeAccess().getRecipes()) {
-            loaded.add(holder.id().identifier());
+        Set<ResourceLocation> loaded = new HashSet<>();
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            loaded.add(holder.id());
         }
         for (Gated gated : gated()) {
             helper.assertTrue(gated.module().isEnabled(), gated.module().id() + " should be on");
             for (String recipe : gated.recipes()) {
-                Identifier id = MaxtechStorage.id(recipe);
+                ResourceLocation id = MaxtechStorage.id(recipe);
                 helper.assertTrue(loaded.contains(id), id + " did not load");
                 helper.assertTrue(conditionsHold(helper, id, gated.module()), id + " conditions should hold");
             }
@@ -151,7 +151,7 @@ public final class ConfigGameTests {
             try {
                 helper.assertFalse(ContentToggle.isEnabled(module.id()), module.id() + " should read off");
                 for (String recipe : gated.recipes()) {
-                    Identifier id = MaxtechStorage.id(recipe);
+                    ResourceLocation id = MaxtechStorage.id(recipe);
                     helper.assertFalse(conditionsHold(helper, id, module), id + " conditions hold with it off");
                 }
                 Set<Item> shown = tabItems(helper);
@@ -160,7 +160,7 @@ public final class ConfigGameTests {
                 for (String recipe : gated.recipes()) {
                     if (!recipe.endsWith("_from_part")) {
                         hidden.add(BuiltInRegistries.ITEM
-                                .getValue(MaxtechStorage.id(recipe.substring(recipe.indexOf('/') + 1))));
+                                .get(MaxtechStorage.id(recipe.substring(recipe.indexOf('/') + 1))));
                     }
                 }
                 if (module == StorageModules.VOID_GEODES) {
@@ -195,7 +195,7 @@ public final class ConfigGameTests {
 
     /** Byte packing's offset of 1 raises every node's difficulty by one, clamped at hard; others keep theirs. */
     private static void puzzleOffset(GameTestHelper helper) {
-        Identifier packing = MaxtechStorage.id("byte_packing");
+        ResourceLocation packing = MaxtechStorage.id("byte_packing");
         helper.assertValueEqual(Research.difficulty(new ResearchOption.Puzzle(packing, 0)), 1, "easy + 1");
         helper.assertValueEqual(Research.difficulty(new ResearchOption.Puzzle(packing, 2)), 2, "hard stays hard");
         helper.assertValueEqual(Research.difficulty(new ResearchOption.Puzzle(MaxtechStorage.id("signal_routing"), 0)),
@@ -265,7 +265,7 @@ public final class ConfigGameTests {
 
     /** The blacklist tag is loaded (empty by default), and only block items outside it are placeable. */
     private static void placerBlacklist(GameTestHelper helper) {
-        helper.assertTrue(BuiltInRegistries.BLOCK.get(WorldContent.PLACER_BLACKLIST).isPresent(),
+        helper.assertTrue(BuiltInRegistries.BLOCK.getTag(WorldContent.PLACER_BLACKLIST).isPresent(),
                 "placer_blacklist tag not loaded");
         helper.assertTrue(WorldContent.placeable(ItemKey.of(new ItemStack(Items.STONE))), "stone placeable");
         helper.assertFalse(WorldContent.placeable(ItemKey.of(new ItemStack(Items.STICK))), "a stick is no block");
@@ -274,11 +274,11 @@ public final class ConfigGameTests {
 
     /** Both ores' dimension tags hold the Overworld's dimension type and not the Nether's or the End's. */
     private static void oreDimensions(GameTestHelper helper) {
-        Registry<DimensionType> types = helper.getLevel().registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE);
+        Registry<DimensionType> types = helper.getLevel().registryAccess().registryOrThrow(Registries.DIMENSION_TYPE);
         for (var tag : List.of(WorldgenContent.LUMEN_QUARTZ_DIMENSIONS, WorldgenContent.TANTALITE_DIMENSIONS)) {
-            helper.assertTrue(types.getOrThrow(BuiltinDimensionTypes.OVERWORLD).is(tag), "overworld in " + tag);
-            helper.assertFalse(types.getOrThrow(BuiltinDimensionTypes.NETHER).is(tag), "nether in " + tag);
-            helper.assertFalse(types.getOrThrow(BuiltinDimensionTypes.END).is(tag), "end in " + tag);
+            helper.assertTrue(types.getHolderOrThrow(BuiltinDimensionTypes.OVERWORLD).is(tag), "overworld in " + tag);
+            helper.assertFalse(types.getHolderOrThrow(BuiltinDimensionTypes.NETHER).is(tag), "nether in " + tag);
+            helper.assertFalse(types.getHolderOrThrow(BuiltinDimensionTypes.END).is(tag), "end in " + tag);
         }
         helper.assertTrue(helper.getLevel().dimensionTypeRegistration().is(WorldgenContent.LUMEN_QUARTZ_DIMENSIONS),
                 "the test level's dimension type is tagged");
@@ -297,15 +297,16 @@ public final class ConfigGameTests {
     }
 
     /** Whether every condition of the shipped recipe file {@code recipe}, which must name {@code module}, holds. */
-    private static boolean conditionsHold(GameTestHelper helper, Identifier recipe, StorageModules.Module module) {
-        Identifier file = recipe.withPath(path -> "recipe/" + path + ".json");
+    private static boolean conditionsHold(GameTestHelper helper, ResourceLocation recipe,
+            StorageModules.Module module) {
+        ResourceLocation file = recipe.withPath(path -> "recipe/" + path + ".json");
         Optional<Resource> resource = helper.getLevel().getServer().getResourceManager().getResource(file);
         helper.assertTrue(resource.isPresent(), file + " is missing");
         JsonObject json;
         try (Reader reader = resource.orElseThrow().openAsReader()) {
             json = JsonParser.parseReader(reader).getAsJsonObject();
         } catch (IOException e) {
-            throw helper.assertionException(file + " unreadable: " + e);
+            throw new net.minecraft.gametest.framework.GameTestAssertException(file + " unreadable: " + e);
         }
         JsonElement conditions = json.get("neoforge:conditions");
         helper.assertTrue(conditions != null, file + " has no conditions");

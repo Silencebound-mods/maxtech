@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.research.puzzle;
 
 import dev.silencebound.maxtech.storage.registry.ModContent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /** Lang keys of the puzzle screens and their English text, declared through Storage's content builder. */
 public final class PuzzleTexts {
@@ -35,7 +35,7 @@ public final class PuzzleTexts {
     }
 
     /** The screen title of puzzle {@code id}. */
-    public static String title(Identifier id) {
+    public static String title(ResourceLocation id) {
         return "gui." + id.getNamespace() + ".puzzle." + id.getPath();
     }
 

@@ -3,12 +3,12 @@ package dev.silencebound.maxtech.lib.neoforge.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import com.mojang.math.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitUv;
 import dev.silencebound.maxtech.lib.client.conduit.ConduitUvs;
 import java.util.OptionalInt;
 import net.minecraft.client.renderer.FaceInfo;
-import net.minecraft.client.resources.model.cuboid.CuboidFace;
+import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import org.joml.Vector3f;
@@ -70,7 +70,7 @@ class ConduitFaceUvsTest {
     private static Vector3f position(Direction face, int vertex) {
         Vector3f from = new Vector3f((float) BOX.minX, (float) BOX.minY, (float) BOX.minZ);
         Vector3f to = new Vector3f((float) BOX.maxX, (float) BOX.maxY, (float) BOX.maxZ);
-        return FaceInfo.fromFacing(face).getVertexInfo(vertex).select(from, to);
+        return CuboidFace.select(FaceInfo.fromFacing(face).getVertexInfo(vertex), from, to);
     }
 
     private static float u(ConduitUv uv, int vertex) {

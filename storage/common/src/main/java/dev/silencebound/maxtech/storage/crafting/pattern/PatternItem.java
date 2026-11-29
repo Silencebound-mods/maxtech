@@ -21,7 +21,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -85,7 +84,13 @@ public final class PatternItem extends Item {
 
     /** Sneak-use clears the stack into as many blank patterns. */
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player, hand),
+                player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Level level, Player player, InteractionHand hand) {
         if (!player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         }
@@ -97,8 +102,9 @@ public final class PatternItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         CraftingPattern pattern = pattern(stack);
         if (pattern == null) {
             if (unreadable(stack)) {

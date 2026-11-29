@@ -16,7 +16,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +26,7 @@ import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import dev.silencebound.maxtech.storage.priority.PriorityMenu;
 import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -100,7 +100,21 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
                 addSlot(new FilterSlot(filter, row * 3 + column, FILTER_X + column * 18, FILTER_Y + row * 18));
             }
         }
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         // The card slots show in the screen's upgrades flyout (B09 item 21b).
         for (int i = 0; i < cardSlots; i++) {
             addSlot(new UpgradeSlot(cards, i, DeviceTabLayout.slotX(WIDTH, i), DeviceTabLayout.slotY(i), cardsShown));
@@ -274,7 +288,7 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
     }
 
     /** The tag filter slot {@code slot} matches by in tag mode, as synced. */
-    public Optional<Identifier> matchTag(int slot) {
+    public Optional<ResourceLocation> matchTag(int slot) {
         return PortFilter.dataTag(matches[slot].get(), slots.get(slot).getItem());
     }
 
@@ -369,9 +383,9 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
      * click with an empty hand on a named slot steps its match mode. Nothing real moves.
      */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
         if (slotIndex >= 0 && slotIndex < PortFilter.SIZE) {
-            if (containerInput == ContainerInput.PICKUP) {
+            if (containerInput == ClickType.PICKUP) {
                 ItemStack carried = getCarried();
                 if (carried.isEmpty() && buttonNum == 1 && !filter.getItem(slotIndex).isEmpty()) {
                     PortDevice current = port;
@@ -381,7 +395,7 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
                     return;
                 }
                 filter.setItem(slotIndex, carried.isEmpty() ? ItemStack.EMPTY : carried.copyWithCount(1));
-            } else if (containerInput == ContainerInput.QUICK_MOVE) {
+            } else if (containerInput == ClickType.QUICK_MOVE) {
                 filter.setItem(slotIndex, ItemStack.EMPTY);
             }
             return;

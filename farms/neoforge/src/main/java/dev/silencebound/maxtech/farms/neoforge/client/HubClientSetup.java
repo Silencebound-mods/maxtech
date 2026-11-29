@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import dev.silencebound.maxtech.farms.shim.FuelValues;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,7 +22,7 @@ final class HubClientSetup {
     static void setup(FMLClientSetupEvent event) {
         HubStorage.setClientFuels(() -> {
             ClientLevel level = Minecraft.getInstance().level;
-            return level == null ? null : level.fuelValues();
+            return level == null ? null : FuelValues.of(level);
         });
     }
 }

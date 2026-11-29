@@ -12,7 +12,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -33,7 +33,8 @@ record EnergyConfigEnvironment(String option, String value) implements TestEnvir
 
     private static final ObjectArrayList<Runnable> CLEANUPS = new ObjectArrayList<>();
     private static final RegistryHelper.Registrar<MapCodec<? extends TestEnvironmentDefinition<?>>> TYPES = Platform
-            .get().registry().registrar(MaxtechLib.MOD_ID, Registries.TEST_ENVIRONMENT_DEFINITION_TYPE);
+            .get().registry().registrar(MaxtechLib.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE);
 
     static {
         TYPES.register("energy_config", () -> CODEC);
@@ -71,9 +72,9 @@ record EnergyConfigEnvironment(String option, String value) implements TestEnvir
         for (int i = 0; i < paths.length; i++) {
             Object before = file.get(paths[i]);
             Object parsed = switch (before) {
-                case Integer _ -> Integer.parseInt(values[i]);
-                case Long _ -> Long.parseLong(values[i]);
-                case Boolean _ -> Boolean.parseBoolean(values[i]);
+                case Integer unused0 -> Integer.parseInt(values[i]);
+                case Long unused1 -> Long.parseLong(values[i]);
+                case Boolean unused2 -> Boolean.parseBoolean(values[i]);
                 default -> throw new IllegalArgumentException("Unsupported option type for " + paths[i]);
             };
             previous.add(before);

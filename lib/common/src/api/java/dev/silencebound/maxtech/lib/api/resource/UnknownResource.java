@@ -12,7 +12,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -31,7 +31,7 @@ import org.jetbrains.annotations.ApiStatus;
  *            the saved tag as it was loaded, with {@code kind} naming the missing kind
  */
 @ApiStatus.Experimental
-public record UnknownResource(Identifier kind, CompoundTag raw) {
+public record UnknownResource(ResourceLocation kind, CompoundTag raw) {
     private static final Codec<UnknownResource> RAW_CODEC = new RawCodec();
 
     /**
@@ -41,7 +41,8 @@ public record UnknownResource(Identifier kind, CompoundTag raw) {
      * included.
      */
     public static final ResourceKind<UnknownResource> KIND = new ResourceKind<>(
-            Identifier.fromNamespaceAndPath("maxtech_lib", "unknown"), RAW_CODEC, MapCodec.assumeMapUnsafe(RAW_CODEC),
+            ResourceLocation.fromNamespaceAndPath("maxtech_lib", "unknown"), RAW_CODEC,
+            MapCodec.assumeMapUnsafe(RAW_CODEC),
             StreamCodec.of(UnknownResource::refuseEncode, UnknownResource::refuseDecode), key -> key, AmountUnit.ITEMS,
             -1);
 
@@ -52,19 +53,20 @@ public record UnknownResource(Identifier kind, CompoundTag raw) {
     public UnknownResource {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(raw, "raw");
-        if (!Objects.equals(Identifier.tryParse(raw.getStringOr(KindKey.KIND_FIELD, "")), kind)) {
+        if (!Objects.equals(ResourceLocation.tryParse(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(raw, KindKey.KIND_FIELD, "")), kind)) {
             throw new IllegalArgumentException(
                     "Unknown resource of kind " + kind + " with a tag of kind " + raw.get(KindKey.KIND_FIELD));
         }
     }
 
     /** {@code raw} saved under the missing kind {@code kind}, as the key {@link KindKey#CODEC} decodes it to. */
-    public static KindKey<UnknownResource> key(Identifier kind, CompoundTag raw) {
+    public static KindKey<UnknownResource> key(ResourceLocation kind, CompoundTag raw) {
         return new KindKey<>(KIND, new UnknownResource(kind, raw));
     }
 
     /** What a receiver gets for a kind it does not have: a tag with only the kind id. */
-    static KindKey<UnknownResource> received(Identifier kind) {
+    static KindKey<UnknownResource> received(ResourceLocation kind) {
         CompoundTag raw = new CompoundTag();
         raw.putString(KindKey.KIND_FIELD, kind.toString());
         return key(kind, raw);
@@ -87,7 +89,7 @@ public record UnknownResource(Identifier kind, CompoundTag raw) {
                 if (kind == null) {
                     return DataResult.error(() -> "No " + KindKey.KIND_FIELD + " in " + input);
                 }
-                return Identifier.CODEC.parse(ops, kind).flatMap(id -> {
+                return ResourceLocation.CODEC.parse(ops, kind).flatMap(id -> {
                     if (!(ops.convertTo(NbtOps.INSTANCE, input) instanceof CompoundTag raw)) {
                         return DataResult.error(() -> "Not a compound: " + input);
                     }

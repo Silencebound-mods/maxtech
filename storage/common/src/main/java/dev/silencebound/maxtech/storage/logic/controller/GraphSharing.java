@@ -29,7 +29,7 @@ import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -235,7 +235,8 @@ public final class GraphSharing {
      * or it has more nodes than {@code logic.maxNodes}. The rule takes the template's English name. Null when the menu
      * or access is wrong.
      */
-    public static SharePayloads.@Nullable Imported addTemplate(ServerPlayer player, int containerId, Identifier id) {
+    public static SharePayloads.@Nullable Imported addTemplate(ServerPlayer player, int containerId,
+            ResourceLocation id) {
         return addTemplate(player, containerId, id, List.of());
     }
 
@@ -243,10 +244,10 @@ public final class GraphSharing {
      * Adds template {@code id} with {@code values} for its parameters (M7L2 row 19), in the order the template declares
      * them, as text; an empty text keeps the template's default. The values become the defaults of the added rule's
      * parameters. A value that does not read as its parameter's kind is refused with
-     * {@link ControllerTexts#SHARE_BAD_VALUE}. Otherwise as {@link #addTemplate(ServerPlayer, int, Identifier)}.
+     * {@link ControllerTexts#SHARE_BAD_VALUE}. Otherwise as {@link #addTemplate(ServerPlayer, int, ResourceLocation)}.
      */
-    public static SharePayloads.@Nullable Imported addTemplate(ServerPlayer player, int containerId, Identifier id,
-            List<String> values) {
+    public static SharePayloads.@Nullable Imported addTemplate(ServerPlayer player, int containerId,
+            ResourceLocation id, List<String> values) {
         LogicControllerBlockEntity controller = controller(player, containerId);
         if (controller == null) {
             return null;
@@ -330,12 +331,12 @@ public final class GraphSharing {
             }
             case Parameters.ITEM -> {
                 if (clean.startsWith("#")) {
-                    Identifier tag = Identifier.tryParse(clean.substring(1));
+                    ResourceLocation tag = ResourceLocation.tryParse(clean.substring(1));
                     return tag == null
                             ? Optional.empty()
                             : Optional.of(new SettingValue.Item<>(LogicKey.tag(TagKey.create(Registries.ITEM, tag))));
                 }
-                Identifier item = Identifier.tryParse(clean);
+                ResourceLocation item = ResourceLocation.tryParse(clean);
                 Optional<Item> found = item == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(item);
                 return found.filter(value -> !Items.AIR.equals(value))
                         .map(value -> new SettingValue.Item<>(LogicKey.of(ItemKey.of(value))));
@@ -353,7 +354,7 @@ public final class GraphSharing {
      * refusal with {@link GraphText#TOO_MANY_NODES} or {@link GraphText#TOO_LONG}; an empty error when it fits.
      */
     private static GraphText.Read<LogicKey> cardLimits(String name, CompoundTag data) {
-        int nodes = data.getListOrEmpty("nodes").size();
+        int nodes = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(data, "nodes").size();
         int maxNodes = StorageServerConfig.LOGIC_MAX_NODES.getAsInt();
         if (nodes > maxNodes) {
             return new GraphText.Read<>(Optional.empty(), "", GraphText.TOO_MANY_NODES,
@@ -407,7 +408,7 @@ public final class GraphSharing {
      */
     public static ItemStack findCard(ServerPlayer player, boolean written) {
         Inventory inventory = player.getInventory();
-        ItemStack main = inventory.getSelectedItem();
+        ItemStack main = inventory.getSelected();
         if (isCard(main, written)) {
             return main;
         }
@@ -442,7 +443,7 @@ public final class GraphSharing {
     }
 
     private static boolean allow(ServerPlayer player, int kind, int interval) {
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         long now = server == null ? 0 : server.getTickCount();
         return LIMITS.allow(player.getUUID(), kind, interval, now);
     }

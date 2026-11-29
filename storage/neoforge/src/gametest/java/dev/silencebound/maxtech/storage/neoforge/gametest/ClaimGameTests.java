@@ -34,11 +34,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.CropBlock;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
@@ -60,8 +60,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -70,7 +70,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
@@ -82,8 +82,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ClaimGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
-    private static final Identifier WIDE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation WIDE = MaxtechStorage.id("empty_42x4x27");
     private static final String CACHED = "claim_kept_answer_asks_nothing";
     private static final List<String> NAMES = new ArrayList<>();
     /** Tests that need the default 30-second answer, so expiry cannot hide what they look at. */
@@ -175,7 +175,8 @@ public final class ClaimGameTests {
 
     private static ChestBlockEntity chest(GameTestHelper helper, ItemStack... stacks) {
         helper.setBlock(TARGET, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(TARGET, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                TARGET, ChestBlockEntity.class);
         for (int i = 0; i < stacks.length; i++) {
             chest.setItem(i, stacks[i]);
         }
@@ -186,7 +187,8 @@ public final class ClaimGameTests {
     private static PortBlockEntity importPort(GameTestHelper helper) {
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, PortMode.IMPORT));
-        return helper.getBlockEntity(PORT, PortBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
+                PortBlockEntity.class);
     }
 
     private static long stored(GameTestHelper helper, StackKey key) {
@@ -236,7 +238,8 @@ public final class ClaimGameTests {
         claim(helper, TARGET);
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, PortMode.EXPORT));
-        PortBlockEntity port = helper.getBlockEntity(PORT, PortBlockEntity.class);
+        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
+                PortBlockEntity.class);
         port.setOwner(owner(helper, "claim_logic_owner"));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.network(helper, PORT) != null, "no network"))
@@ -278,13 +281,15 @@ public final class ClaimGameTests {
         BlockPos at = NetworkGameTests.at(2);
         BlockPos target = NetworkGameTests.at(3);
         helper.setBlock(target, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(target, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                target, ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.DIRT, 18));
         chest.setChanged();
         claim(helper, target);
         helper.setBlock(at,
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        SensorBlockEntity entity = helper.getBlockEntity(at, SensorBlockEntity.class);
+        SensorBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, at,
+                SensorBlockEntity.class);
         entity.setOwner(owner(helper, "claim_sensor_owner"));
         SensorWorker sensor = entity.sensor();
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "claim_sensor_viewer");
@@ -312,7 +317,8 @@ public final class ClaimGameTests {
                 List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty());
         helper.setBlock(PORT, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
                 Direction.EAST));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(PORT, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, PORT, PatternProviderBlockEntity.class);
         provider.setOwner(owner(helper, "claim_provider_owner"));
         provider.logic().slots().setItem(0, PatternItem.encode(pattern));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "claim_provider_viewer");
@@ -346,7 +352,8 @@ public final class ClaimGameTests {
             helper.setBlock(floor.above(),
                     PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.UP));
             helper.setBlock(floor.above(2), Blocks.BARREL);
-            PortBlockEntity port = helper.getBlockEntity(floor.above(), PortBlockEntity.class);
+            PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    floor.above(), PortBlockEntity.class);
             port.setOwner(owner);
             ports.add(port);
         }
@@ -386,7 +393,8 @@ public final class ClaimGameTests {
         P2PBlockEntity output = p2pEnd(helper, 6, P2PRole.OUTPUT, OwnerRecord.of(player));
         BlockPos chestPos = new BlockPos(6, 1, 3);
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                chestPos, ChestBlockEntity.class);
         claim(helper, chestPos);
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, controller);
@@ -408,7 +416,8 @@ public final class ClaimGameTests {
         BlockPos pos = new BlockPos(x, 1, 2);
         helper.setBlock(pos,
                 P2PContent.block(P2PKind.ITEM).get().defaultBlockState().setValue(P2PBlock.FACING, Direction.SOUTH));
-        P2PBlockEntity end = helper.getBlockEntity(pos, P2PBlockEntity.class);
+        P2PBlockEntity end = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                P2PBlockEntity.class);
         end.setOwner(owner);
         end.endpoint().link(new P2PSettings(role, 41));
         return end;
@@ -419,7 +428,7 @@ public final class ClaimGameTests {
         ResourceHandler<ItemResource> handler = helper.getLevel().getCapability(Capabilities.Item.BLOCK,
                 helper.absolutePos(new BlockPos(3, 1, 2)), Direction.SOUTH);
         if (handler == null) {
-            throw helper.assertionException(Component.literal("no item handler on the input"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no item handler on the input");
         }
         try (Transaction transaction = Transaction.openRoot()) {
             int moved = ResourceHandlerUtil.insertStacking(handler, ItemResource.of(Items.COBBLESTONE), amount,
@@ -467,7 +476,8 @@ public final class ClaimGameTests {
     private static SensorWorker pollingSensor(GameTestHelper helper, BlockPos pos, OwnerRecord owner) {
         helper.setBlock(pos,
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        SensorBlockEntity entity = helper.getBlockEntity(pos, SensorBlockEntity.class);
+        SensorBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                pos, SensorBlockEntity.class);
         entity.setOwner(owner);
         SensorWorker sensor = entity.sensor();
         sensor.setSettings(sensor.settings().withPoll(SensorPoll.ONE_SECOND));

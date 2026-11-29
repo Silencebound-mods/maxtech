@@ -27,9 +27,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -40,11 +40,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -55,7 +55,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CableLayerGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
     /** The runs go from here along X, then Z. */
@@ -100,10 +100,11 @@ public final class CableLayerGameTests {
             NetworkState network = NetworkGameTests.state(helper, CORE);
             store(network, glassItem, 10);
             player.getInventory().setItem(0, bound(helper, new ItemStack(LayerContent.CABLE_LAYER.get())));
-            player.getInventory().setSelectedSlot(0);
+            player.getInventory().selected = 0;
             EnergyHandler battery = ItemAccess.forPlayerSlot(player, 0).getCapability(Capabilities.Energy.ITEM);
             if (battery == null) {
-                throw helper.assertionException(Component.literal("no item energy capability on the layer"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "no item energy capability on the layer");
             }
             int charged;
             try (Transaction transaction = Transaction.openRoot()) {
@@ -126,7 +127,8 @@ public final class CableLayerGameTests {
             assertCable(helper, new BlockPos(14, 1, 9), glass, DyeColor.RED);
             assertCable(helper, new BlockPos(14, 1, 10), glass, DyeColor.RED);
             helper.assertBlockPresent(Blocks.AIR, new BlockPos(10, 1, 9));
-            ConduitBlockEntity corner = helper.getBlockEntity(new BlockPos(14, 1, 8), ConduitBlockEntity.class);
+            ConduitBlockEntity corner = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, new BlockPos(14, 1, 8), ConduitBlockEntity.class);
             helper.assertTrue(Integer.bitCount(corner.conduit().connections()) == 2, "corner joins both legs");
             helper.assertValueEqual(network.contents().amount(ItemKey.of(glassItem)), 3L, "cables left");
             helper.assertValueEqual(CableLayerItem.energy(layer), charged - 7 * CableLayerItem.energyPerCable(),
@@ -228,7 +230,8 @@ public final class CableLayerGameTests {
 
     private static void assertCable(GameTestHelper helper, BlockPos pos, StorageCableConduitType type,
             @Nullable DyeColor colour) {
-        ConduitBlockEntity conduit = helper.getBlockEntity(pos, ConduitBlockEntity.class);
+        ConduitBlockEntity conduit = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                pos, ConduitBlockEntity.class);
         helper.assertValueEqual(conduit.type(), type, "cable at " + pos);
         helper.assertTrue(conduit.conduit().colour() == colour, "colour at " + pos);
     }

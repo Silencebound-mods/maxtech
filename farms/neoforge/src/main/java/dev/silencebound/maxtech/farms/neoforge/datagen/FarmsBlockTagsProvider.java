@@ -11,7 +11,7 @@ import net.neoforged.neoforge.common.data.BlockTagsProvider;
 /** Mining tags: the hub, the port, the mixer and the gel vat need a pickaxe. */
 final class FarmsBlockTagsProvider extends BlockTagsProvider {
     FarmsBlockTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-        super(output, registries, MaxtechFarms.MOD_ID);
+        super(output, registries, MaxtechFarms.MOD_ID, null);
     }
 
     @Override

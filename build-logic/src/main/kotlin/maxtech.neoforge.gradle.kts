@@ -1,4 +1,5 @@
 import dev.silencebound.maxtech.gradle.CheckApiJavadoc
+import dev.silencebound.maxtech.gradle.GAMETEST_SHIM
 import dev.silencebound.maxtech.gradle.MaxtechNeoForgeExtension
 import dev.silencebound.maxtech.gradle.hasNeoForgeApi
 import dev.silencebound.maxtech.gradle.maxtechModId
@@ -22,18 +23,37 @@ val common = maxtech.commonProject(project.parent!!.path)
 
 // GameTests (CLAUDE.md, Testing). Loaded as part of this project's mod in dev runs, never packed into the jar.
 val gametest = sourceSets.create("gametest")
-// The client screenshot harness (runScreenshots below) lives in Lib and is compiled into every mod's GameTest source
-// set, so each mod's scenes can use it and no jar contains it.
-gametest.java.srcDir(rootProject.file("lib/neoforge/src/screenshots/java"))
 
-configurations.named(gametest.compileOnlyConfigurationName) {
-    extendsFrom(configurations.compileOnly.get())
+// Lib's GameTest compatibility layer (lib.shim.gametest: 26.1's test registries, TestData, RegisterGameTestsEvent on
+// 1.21.1's GameTest framework) is a source set of its own inside Lib's GameTest folder, so other mods' GameTests compile
+// against it without seeing Lib's GameTests; it is part of Lib's mod in every dev run (MaxtechNeoForgeExtension).
+val gametestShimPackage = "dev/silencebound/maxtech/lib/shim/gametest/**"
+val gametestShim = if (modGroupName == "lib") {
+    sourceSets.create(GAMETEST_SHIM) {
+        java.setSrcDirs(listOf(file("src/gametest/java")))
+        java.include(gametestShimPackage)
+        resources.setSrcDirs(emptyList<File>())
+    }.also { gametest.java.exclude(gametestShimPackage) }
+} else {
+    null
+}
+
+for (set in listOfNotNull(gametest, gametestShim)) {
+    configurations.named(set.compileOnlyConfigurationName) {
+        extendsFrom(configurations.compileOnly.get())
+    }
 }
 
 dependencies {
     // compileOnly: at dev runtime common is loaded as part of the mod through fml.modFolders (ADR-0001).
     compileOnly(project(common.path))
     "gametestImplementation"(sourceSets.main.get().output)
+    if (gametestShim != null) {
+        "gametestImplementation"(gametestShim.output)
+    } else {
+        val libNeoForge = evaluationDependsOn(":lib:neoforge")
+        "gametestCompileOnly"(libNeoForge.extensions.getByType<SourceSetContainer>()[GAMETEST_SHIM].output)
+    }
 }
 
 // A NeoForge-side public api (hasNeoForgeApi, Lib only so far): types an addon needs that name NeoForge classes,
@@ -46,6 +66,7 @@ val neoforgeApi = if (hasNeoForgeApi) sourceSets.create("api") else null
 if (neoforgeApi != null) {
     dependencies {
         neoforgeApi.compileOnlyConfigurationName(project(common.path, "modApi"))
+        neoforgeApi.compileOnlyConfigurationName(libs.findLibrary("jspecify").get())
         // compileOnlyApi, so mods compiling against this one (Storage) see the api too; at dev runtime the api is part
         // of the mod's folders (MaxtechNeoForgeExtension).
         compileOnlyApi(neoforgeApi.output)
@@ -54,12 +75,13 @@ if (neoforgeApi != null) {
 
     // Same Javadoc rules as common's api (maxtech.common).
     tasks.named<JavaCompile>(neoforgeApi.compileJavaTaskName) {
-        options.compilerArgs.addAll(listOf("-Xdoclint:all/protected", "-Xdoclint:-missing"))
+        options.compilerArgs.addAll(listOf("-Xdoclint:all/protected", "-Xdoclint:-missing",
+            "-Xdoclint/package:-dev.silencebound.maxtech.lib.shim.*,-dev.silencebound.maxtech.lib.neoforge.shim.*"))
     }
 
     val checkApiJavadoc = tasks.register<CheckApiJavadoc>("checkApiJavadoc") {
         projectDir = layout.projectDirectory
-        sources.from(neoforgeApi.java)
+        sources.from(neoforgeApi.java.matching { exclude("**/shim/**") })
         marker = layout.buildDirectory.file("checkApiJavadoc/ok")
     }
 
@@ -105,6 +127,7 @@ if (neoforgeApi != null) {
 neoForge {
     version = libs.findVersion("neoforge").get().requiredVersion
     addModdingDependenciesTo(gametest)
+    gametestShim?.let { addModdingDependenciesTo(it) }
     neoforgeApi?.let { addModdingDependenciesTo(it) }
 
     runs {
@@ -117,38 +140,27 @@ neoForge {
         }
         register("gameTestServer") {
             type = "gameTestServer"
-            // Vanilla's GameTest server options, for iterating on or re-running one test instead of the whole suite:
-            // -Pgametest=<modid>:foo (wildcards allowed, e.g. maxtech_storage:cable_*) and -Pgametest.repeat=25, which
-            // the game only applies together with a selector.
-            // CI passes neither and runs everything.
-            programArguments.addAll(providers.gradleProperty("gametest").map { listOf("--tests", it) }
-                .orElse(emptyList()))
-            programArguments.addAll(providers.gradleProperty("gametest.repeat").map { listOf("--repeatCount", it) }
-                .orElse(emptyList()))
+            // 1.21.1's GameTest server has no per-test filter. -Pgametest=<namespace> sets NeoForge's
+            // neoforge.enabledGameTestNamespaces (GameTestHooks); the default is this mod's namespace, so a mod's run
+            // has its own tests only. A `<namespace>:<pattern>` is cut to the namespace. CI passes nothing.
+            systemProperty("neoforge.enabledGameTestNamespaces",
+                providers.gradleProperty("gametest").map { it.substringBefore(':') }.orElse(modId).get())
             // -Pgametest.jfr=<file.jfr> records a Java Flight Recording of the run for profiling (the perf skill).
             jvmArguments.addAll(providers.gradleProperty("gametest.jfr")
                 .map { listOf("-XX:StartFlightRecording=settings=profile,filename=$it") }
                 .orElse(emptyList()))
         }
-        // ./gradlew :<mod>:neoforge:runScreenshots -Pscene=<name>: a client starts, creates a fresh flat world, builds the
-        // scene, saves its shots to runs/<mod>-neoforge/screenshots/auto/<scene>/<shot>.png and quits (the client-check
-        // skill; the scenes are in each mod's GameTest source set). -Pscreenshots.width/height set the window size.
-        register("screenshots") {
-            client()
-            systemProperty("maxtech.screenshots.scene", providers.gradleProperty("scene").orElse("").get())
-            systemProperty("maxtech.screenshots.dir", runDirectory("screenshots").dir("auto").asFile.absolutePath)
-            programArguments.addAll(
-                "--width", providers.gradleProperty("screenshots.width").orElse("1280").get(),
-                "--height", providers.gradleProperty("screenshots.height").orElse("720").get(),
-            )
-        }
         register("data") {
-            clientData()
+            data()
             programArguments.addAll(
                 "--mod", modId, "--all",
                 "--output", common.file("src/generated/resources").absolutePath,
                 "--existing", common.file("src/main/resources").absolutePath,
             )
+            // Other mods' models name Lib's textures; 1.21.1's ExistingFileHelper checks that they exist.
+            if (modGroupName != "lib") {
+                programArguments.addAll("--existing", rootProject.file("lib/common/src/main/resources").absolutePath)
+            }
         }
         configureEach {
             // MDG's default is "<project name> - <Run>", and every mod's project is called "neoforge".
@@ -157,6 +169,13 @@ neoForge {
             logLevel = org.slf4j.event.Level.INFO
         }
     }
+}
+
+// 1.21.1's GameTest server reuses its world folder, so saved data (network names, teams) would leak from the last run
+// into the next; the folder goes before each run.
+tasks.matching { it.name == "runGameTestServer" }.configureEach {
+    val world = runDirectory("gameTestServer").dir("world").asFile
+    doFirst { world.deleteRecursively() }
 }
 
 // Every other mod builds on Lib, so every run loads it and every neoforge project compiles against Lib's
@@ -179,104 +198,26 @@ if (modGroupName != "lib") {
 }
 
 // ---- Guides (lib.neoforge.api.guide.Guides) ------------------------------------------------------------------------
-// A mod with pages under assets/<modid>/guides/<modid>/guide gets guide hot reload in runClient and the guide website
-// (docs/milestones/MGM/web-export.md); release tags publish Storage's through .github/workflows/guide-site.yml:
-//   ./gradlew :<mod>:neoforge:runExportGuide        a client starts, GuideME exports the guide, the game quits
-//   ./gradlew :<mod>:neoforge:createGuideWebsite    GuideME's generator turns the export into a static site
-//   ./gradlew :<mod>:neoforge:serveGuideWebsite     serves the site on http://localhost:8000 until stopped
-// The export needs a client with an OpenGL context (it renders item icons and scenes). GuideME 26.1.15-beta has no
-// title, logo or favicon arguments and calls every guide "Applied Energistics 2", so the site uses our copy of its page
-// template (build-logic/guide-web/templates/layout.html) with the mod's name and its logo from docs/branding.
+// A mod with pages under assets/<modid>/guides/<modid>/guide gets guide hot reload in runClient: GuideME reads the
+// pages from the source folder and reloads a page as soon as its file is saved. GuideME 21.1 has no website export,
+// so there is no guide website task on 1.21.1.
 val guidePages = common.file("src/main/resources/assets/$modId/guides/$modId/guide")
 if (guidePages.isDirectory) {
-    val guideId = "$modId:guide"
-    val guideExportDir = layout.buildDirectory.dir("exportedGuide")
-    val guideWebsiteDir = layout.buildDirectory.dir("guideWebsite")
-    // Hot reload for writing pages: in the dev client GuideME reads the pages from the source folder and reloads a page
-    // as soon as its file is saved.
     neoForge.runs.named("client") {
         systemProperty("guideme.$modId.guide.sources", guidePages.absolutePath)
-    }
-    // GuideME writes icons and scene pictures as WebP through FFmpeg (bytedeco), which it does not ship. MDG 2.0.147 has
-    // no per-run classpath, so FFmpeg (this machine's natives only) joins the runtime classpath only when the export
-    // runs; never the jar or other runs. The version is the one GuideME 26.1.15-beta builds against.
-    if (gradle.startParameter.taskNames.any { it.contains("ExportGuide") }) {
-        val osName = System.getProperty("os.name").lowercase()
-        val arch = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x86_64"
-        val platform = when {
-            osName.contains("win") -> "windows-$arch"
-            osName.contains("mac") -> "macosx-$arch"
-            else -> "linux-$arch"
-        }
-        dependencies {
-            runtimeOnly("org.bytedeco:ffmpeg:6.0-1.5.9")
-            runtimeOnly("org.bytedeco:ffmpeg:6.0-1.5.9:$platform")
-            runtimeOnly("org.bytedeco:javacpp:1.5.9:$platform")
-        }
-    }
-    neoForge.runs.register("exportGuide") {
-        client()
-        systemProperty("guideme.exportOnStartupAndExit", guideId)
-        systemProperty("guideme.exportDestination.$modId.guide", guideExportDir.get().asFile.absolutePath)
-        systemProperty("guideme.exportModVersion.$modId.guide", project.version.toString())
-    }
-    tasks.matching { it.name == "runExportGuide" }.configureEach {
-        outputs.dir(guideExportDir)
-        // The export is the game's output: always run it, never restore it from a cache.
-        outputs.upToDateWhen { false }
-        val dir = guideExportDir.get().asFile
-        doFirst { dir.deleteRecursively() }
-    }
-    // The generator's --web-assets: our page template with the mod's name, plus the logo and favicon.
-    // Local copies, so the filter captures plain strings instead of the script (configuration cache).
-    val modName = "MaxTech " + modGroupName.replaceFirstChar { it.uppercase() }
-    val guideModId = modId
-    val guideWebAssets = tasks.register<Sync>("guideWebAssets") {
-        into(layout.buildDirectory.dir("guideWebAssets"))
-        from(rootProject.file("build-logic/guide-web")) {
-            filter { line: String -> line.replace("@MOD_NAME@", modName).replace("@MOD_ID@", guideModId) }
-        }
-        from(rootProject.file("docs/branding/${guideModId}_icon_256.png")) {
-            into("assets")
-            rename { "${guideModId}_logo.png" }
-        }
-    }
-    val createGuideWebsite = tasks.register<JavaExec>("createGuideWebsite") {
-        group = "guide"
-        description = "Builds the static guide website from the last runExportGuide."
-        dependsOn(guideWebAssets)
-        inputs.dir(guideExportDir)
-        inputs.files(guideWebAssets)
-        outputs.dir(guideWebsiteDir)
-        classpath = sourceSets.main.get().runtimeClasspath
-        // A package-private class with a public main, which the launcher accepts. GuideME's docs name
-        // guideme.web.WebSiteGenerator (with --title, --logo, --clean, ...), which 26.1.15-beta does not have yet.
-        mainClass = "guideme.internal.web.StaticSiteGenerator"
-        val output = guideWebsiteDir.get().asFile
-        doFirst { output.deleteRecursively() } // no --clean in 26.1.15-beta
-        args(
-            "--data", guideExportDir.get().asFile.absolutePath,
-            "--output", output.absolutePath,
-            "--web-assets", layout.buildDirectory.dir("guideWebAssets").get().asFile.absolutePath,
-        )
-    }
-    // GuideME 26.1.15-beta has no preview server (its docs' WebSiteServer came later); the JDK's jwebserver serves the
-    // folder instead.
-    tasks.register<Exec>("serveGuideWebsite") {
-        group = "guide"
-        description = "Serves the guide website on http://localhost:8000 until stopped."
-        mustRunAfter(createGuideWebsite)
-        val javaHome = the<JavaToolchainService>().launcherFor(the<JavaPluginExtension>().toolchain)
-            .map { it.metadata.installationPath }
-        val windows = System.getProperty("os.name").lowercase().contains("win")
-        executable = javaHome.get().file(if (windows) "bin/jwebserver.exe" else "bin/jwebserver").asFile.absolutePath
-        args("-d", guideWebsiteDir.get().asFile.absolutePath, "-p", "8000")
     }
 }
 // ---- end guides ----------------------------------------------------------------------------------------------------
 maxtech.loadMod(project.parent!!.path)
 neoForge.mods.named(modId) {
     sourceSet(gametest)
+}
+
+// JUnit inside FML (ModDevGradle's unit tests), so unit tests can bootstrap the game's registries, which NeoForge 21.1
+// cannot do in plain JUnit.
+neoForge.unitTest {
+    enable()
+    testedMod = neoForge.mods[modId]
 }
 
 // The GameTest source set is part of the mod in every dev run, so every run must compile it first; otherwise a client

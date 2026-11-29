@@ -112,12 +112,12 @@ public final class ProbeMenu extends AbstractContainerMenu {
         if (to == null || out == null || at == null) {
             return;
         }
-        long now = to.level().getGameTime();
+        long now = to.serverLevel().getGameTime();
         if (now < nextSample) {
             return;
         }
         nextSample = now + sampleTicks;
-        ServerLevel level = to.level().getServer().getLevel(at.dimension());
+        ServerLevel level = to.serverLevel().getServer().getLevel(at.dimension());
         ProbeSampler.Sample sample = level == null || !ProbeSampler.mayRead(level, at.pos(), to)
                 ? ProbeSampler.Sample.NONE
                 : ProbeSampler.sample(level, at.pos());

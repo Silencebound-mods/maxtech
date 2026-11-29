@@ -13,16 +13,16 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Menu server actions on the toolkit demo machine's redstone button ({@link ToolkitDemo}): a click sets the host's
@@ -33,7 +33,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 public final class MenuActionGameTests {
     private static final String[] NAMES = {"menu_action_cycles", "menu_action_invalid_ids"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            Registries.TEST_FUNCTION);
+            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final BlockPos POS = BlockPos.ZERO;
 
     static {
@@ -48,9 +48,12 @@ public final class MenuActionGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("menu_action"));
         for (String name : NAMES) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -63,9 +66,10 @@ public final class MenuActionGameTests {
     private static void withOpenMenu(GameTestHelper helper, Body body) {
         helper.setBlock(POS, ToolkitDemo.BLOCK.get().defaultBlockState());
         if (!(helper.getLevel().getBlockEntity(helper.absolutePos(POS)) instanceof MachineEntity machine)) {
-            throw helper.assertionException("No machine block entity");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine block entity");
         }
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         try (MenuTesting.Session<MachineEntity> session = MenuTesting.open(ToolkitDemo.DEFINITION, player, machine)) {
             body.run(helper, player, machine, session);
         } finally {

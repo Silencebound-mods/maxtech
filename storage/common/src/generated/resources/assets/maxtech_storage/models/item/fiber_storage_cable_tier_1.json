@@ -589,6 +589,7 @@
       ]
     }
   ],
+  "render_type": "minecraft:translucent",
   "textures": {
     "core": "maxtech_storage:block/cable/sleeve_core",
     "end": "maxtech_storage:block/cable/sleeve_core",

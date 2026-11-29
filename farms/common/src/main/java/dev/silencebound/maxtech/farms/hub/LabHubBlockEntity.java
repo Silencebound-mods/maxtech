@@ -14,15 +14,14 @@ import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -263,7 +262,7 @@ public final class LabHubBlockEntity extends BlockEntity {
     public void writeContents(ItemStack stack, HolderLookup.Provider registries) {
         if (!isPristine()) {
             stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    TypedEntityData.<BlockEntityType<?>>of(getType(), saveCustomOnly(registries)));
+                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
     }
 
@@ -324,8 +323,11 @@ public final class LabHubBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput out) {
-        super.saveAdditional(out);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         storage.save(out);
         out.putLong("energy", energy.stored());
         out.putInt("burn_left", burner.burnLeft());
@@ -336,12 +338,16 @@ public final class LabHubBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(ValueInput in) {
-        super.loadAdditional(in);
+    protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput
+                .create(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.loadAdditional(portTag, portRegistries);
         storage.load(in);
-        energy.setStored(in.getLongOr("energy", 0));
-        burner.load(in.getIntOr("burn_left", 0), in.getIntOr("burn_total", 0));
-        nextRoll = in.getLongOr("next_roll", -1);
+        energy.setStored(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(in, "energy", 0));
+        burner.load(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "burn_left", 0),
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "burn_total", 0));
+        nextRoll = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(in, "next_roll", -1);
     }
 
     /** Charges the sampler and burns fuel into the MU store while there is work; sleeps otherwise. */

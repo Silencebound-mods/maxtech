@@ -4,7 +4,9 @@
   "energy_per_tick": 10,
   "inputs": [
     {
-      "ingredient": "#c:raw_materials/tantalite"
+      "ingredient": {
+        "tag": "c:raw_materials/tantalite"
+      }
     }
   ],
   "mode": "refine",

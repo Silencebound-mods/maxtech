@@ -13,7 +13,7 @@ import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * {@link CraftingJobs} so a delivery survives a restart. An entry leaves when its job completes (after the one try) or
  * ends. Server thread.
  */
-public final class CraftDeliveries extends SavedData {
+public final class CraftDeliveries extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
     private record Entry(UUID job, CraftDelivery delivery) {
         static final Codec<Entry> CODEC = RecordCodecBuilder
                 .create(i -> i

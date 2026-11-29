@@ -11,7 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -53,7 +53,7 @@ class PortMatchLogicTest {
     @Test
     void entrySettingsSaveByNameAndLeaveDefaultsOut() {
         List<PortEntrySettings> settings = List.of(
-                new PortEntrySettings(0, MatchMode.TAG, Optional.of(Identifier.parse("c:ingots")), 0),
+                new PortEntrySettings(0, MatchMode.TAG, Optional.of(ResourceLocation.parse("c:ingots")), 0),
                 new PortEntrySettings(4, MatchMode.EXACT, Optional.empty(), 64));
         JsonElement json = PortEntrySettings.LIST_CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow();
         assertEquals(JsonParser.parseString(

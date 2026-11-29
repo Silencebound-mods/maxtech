@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
@@ -30,7 +30,7 @@ import net.neoforged.neoforge.fluids.FluidType;
 public final class NutrientFluids {
     /** The registry of NeoForge's fluid types; built by key since common does not import NeoForge's registries. */
     private static final ResourceKey<net.minecraft.core.Registry<FluidType>> TYPE_REGISTRY = ResourceKey
-            .createRegistryKey(Identifier.fromNamespaceAndPath("neoforge", "fluid_type"));
+            .createRegistryKey(ResourceLocation.fromNamespaceAndPath("neoforge", "fluid_type"));
 
     private static final Registrar<FluidType> TYPES = Registrars.create(MaxtechFarms.MOD_ID, TYPE_REGISTRY);
     private static final Registrar<Fluid> FLUIDS = Registrars.create(MaxtechFarms.MOD_ID, Registries.FLUID);
@@ -112,13 +112,12 @@ public final class NutrientFluids {
         RegistryEntry<Fluid, BaseFlowingFluid.Flowing> flowing = FLUIDS.register("flowing_" + name,
                 () -> new BaseFlowingFluid.Flowing(properties.get()));
         RegistryEntry<Block, LiquidBlock> block = BLOCKS.register(name,
-                (Identifier id) -> new LiquidBlock(source.get(),
-                        BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id)).mapColor(color)
-                                .replaceable().noCollision().strength(100.0F).pushReaction(PushReaction.DESTROY)
-                                .noLootTable().liquid().sound(SoundType.EMPTY)));
+                (ResourceLocation id) -> new LiquidBlock(source.get(),
+                        BlockBehaviour.Properties.of().mapColor(color).replaceable().noCollission().strength(100.0F)
+                                .pushReaction(PushReaction.DESTROY).noLootTable().liquid().sound(SoundType.EMPTY)));
         RegistryEntry<Item, BucketItem> bucket = ITEMS.register(name + "_bucket",
-                (Identifier id) -> new BucketItem(source.get(), new Item.Properties()
-                        .setId(ResourceKey.create(Registries.ITEM, id)).craftRemainder(Items.BUCKET).stacksTo(1)));
+                (ResourceLocation id) -> new BucketItem(source.get(),
+                        new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
         self[0] = new Medium(type, source, flowing, block, bucket);
         return self[0];
     }

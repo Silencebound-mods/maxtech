@@ -46,14 +46,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.ToLongFunction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -653,7 +653,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
             return making;
         }
         if (settings.type() == ConditionType.RESEARCH) {
-            Optional<Identifier> node = settings.node();
+            Optional<ResourceLocation> node = settings.node();
             return node.isPresent() && ResearchUnlocks.isUnlocked(level, device.ownerRecord(), node.get());
         }
         long value = 0;
@@ -933,10 +933,11 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
 
     public void load(ValueInput in) {
         settings = in.read(SETTINGS, ConditionSettings.CODEC).orElse(ConditionSettings.DEFAULT);
-        output = in.getBooleanOr(OUTPUT, false);
-        strength = Math.clamp(in.getIntOr(STRENGTH, output ? 15 : 0), 0, 15);
-        logicStrength = Math.clamp(in.getIntOr(LOGIC_STRENGTH, 0), 0, 15);
-        input = Math.clamp(in.getIntOr(CHANNEL_INPUT, 0), 0, 15);
+        output = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(in, OUTPUT, false);
+        strength = Math.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, STRENGTH, output ? 15 : 0), 0,
+                15);
+        logicStrength = Math.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, LOGIC_STRENGTH, 0), 0, 15);
+        input = Math.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, CHANNEL_INPUT, 0), 0, 15);
         orders.load(in, CRAFT_ORDERS);
         carried = orders.isEmpty() ? 0 : Math.max(0, in.read(CRAFT_CARRIED, Codec.LONG).orElse(0L));
     }

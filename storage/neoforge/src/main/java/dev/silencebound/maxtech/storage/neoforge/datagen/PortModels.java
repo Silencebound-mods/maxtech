@@ -7,19 +7,19 @@ import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortShapes;
 import dev.silencebound.maxtech.storage.port.PortTier;
 import java.util.List;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.MultiVariant;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.blockstates.PropertyDispatch;
-import net.minecraft.client.data.models.model.ModelLocationUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.PropertyDispatch;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The ports' models, one per tier and {@link PortMode}: the block is a plain full cube (owner, 2026-10-17) with the
@@ -31,7 +31,7 @@ import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemp
 final class PortModels {
     static final TextureSlot STEP = TextureSlot.create("step");
     static final TextureSlot TIP = TextureSlot.create("tip");
-    static final Identifier STEP_TIP = texture("step_tip");
+    static final ResourceLocation STEP_TIP = texture("step_tip");
     /** Where a thin side of a grey step samples its texture: the plain inset in the top-left corner. */
     static final float[] STEP_EDGE_UV = {0, 0, 2, 2};
 
@@ -60,9 +60,10 @@ final class PortModels {
                 })).with(BlockModelGenerators.ROTATION_FACING));
     }
 
-    private static Identifier model(BlockModelGenerators blockModels, Identifier id, PortTier tier, PortMode mode) {
+    private static ResourceLocation model(BlockModelGenerators blockModels, ResourceLocation id, PortTier tier,
+            PortMode mode) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(TextureSlot.FRONT)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(TextureSlot.FRONT)
                 .requiredTextureSlot(TextureSlot.SIDE).requiredTextureSlot(TextureSlot.BACK)
                 .requiredTextureSlot(TextureSlot.PARTICLE);
         builder.element(element -> element.from(0, 0, 0).to(16, 16, 16).allFaces((face, f) -> {
@@ -120,12 +121,12 @@ final class PortModels {
     }
 
     /** The block's front texture of {@code tier}'s port in {@code mode}: tier 1 has none of the tier pips. */
-    static Identifier front(PortTier tier, PortMode mode) {
+    static ResourceLocation front(PortTier tier, PortMode mode) {
         return texture("front_" + mode.getSerializedName() + suffix(tier));
     }
 
     /** The grey step texture of {@code tier}'s cable part, with the tier's pips from tier 2. */
-    static Identifier partStep(PortTier tier) {
+    static ResourceLocation partStep(PortTier tier) {
         return texture("part_step" + suffix(tier));
     }
 
@@ -133,7 +134,7 @@ final class PortModels {
         return tier == PortTier.TIER_1 ? "" : "_tier_" + tier.number();
     }
 
-    private static Identifier texture(String name) {
+    private static ResourceLocation texture(String name) {
         return MaxtechStorage.id("block/port/" + name);
     }
 }

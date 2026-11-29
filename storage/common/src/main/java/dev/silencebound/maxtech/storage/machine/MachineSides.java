@@ -2,13 +2,13 @@ package dev.silencebound.maxtech.storage.machine;
 
 import dev.silencebound.maxtech.lib.resource.MachineItemStorage;
 // PLATFORM-LEAK: machines expose NeoForge's item transfer handler on every side (ADR-0002).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * What hoppers and pipes see of a Storage machine on any side (PRD 7.2: every machine is hopper- and pipe-friendly):

@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "L": "#maxtech_storage:glass_fibre",
-    "O": "#maxtech_storage:basic_io_processor",
-    "P": "#c:plates/signal_alloy",
-    "S": "#maxtech_storage:basic_signal_processor"
+    "L": {
+      "tag": "maxtech_storage:glass_fibre"
+    },
+    "O": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:basic_signal_processor"
+    }
   },
   "pattern": [
     "PSP",
@@ -13,6 +21,7 @@
     "PSP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:network_bridge_tier_2"
   }
 }

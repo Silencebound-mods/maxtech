@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.api.resource;
 import com.mojang.serialization.Codec;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A kind registry of its own for JUnit tests outside this package, which cannot load {@link ResourceKinds} (its
@@ -14,9 +14,9 @@ public final class TestKindTable {
 
     /**
      * A kind saved under {@code value}; see
-     * {@link ResourceKinds#register(Identifier, Codec, StreamCodec, java.util.function.UnaryOperator, AmountUnit)}.
+     * {@link ResourceKinds#register(ResourceLocation, Codec, StreamCodec, java.util.function.UnaryOperator, AmountUnit)}.
      */
-    public <K> ResourceKind<K> register(Identifier id, Codec<K> codec,
+    public <K> ResourceKind<K> register(ResourceLocation id, Codec<K> codec,
             StreamCodec<RegistryFriendlyByteBuf, K> streamCodec, AmountUnit unit) {
         return table.register(id, codec, streamCodec, key -> key, unit);
     }

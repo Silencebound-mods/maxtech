@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 
 /**
  * A soft fade at the edges of a node canvas (owner decision 2026-10-09): {@link #STEPS} rings of {@link #BAND} pixels

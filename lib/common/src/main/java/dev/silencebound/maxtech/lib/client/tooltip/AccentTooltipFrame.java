@@ -4,9 +4,9 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class AccentTooltipFrame {
     /** The tooltip style whose background and frame sprites are transparent. */
-    public static final Identifier STYLE = Identifier.fromNamespaceAndPath(MaxtechLib.MOD_ID, "accent");
+    public static final ResourceLocation STYLE = ResourceLocation.fromNamespaceAndPath(MaxtechLib.MOD_ID, "accent");
     /** The fill, as the Accent mockup's graphite. */
     static final int BACKGROUND = 0xF214181C;
 
@@ -44,7 +44,7 @@ public final class AccentTooltipFrame {
         int h = components.size() == 1 ? -2 : 0;
         for (ClientTooltipComponent component : components) {
             w = Math.max(w, component.getWidth(font));
-            h += component.getHeight(font);
+            h += component.getHeight();
         }
         // Vanilla's background spans x-4..x+w+3 with the corners cut; its frame ring lies one pixel inside.
         graphics.fill(x - 3, y - 4, x + w + 3, y + h + 4, BACKGROUND);
@@ -65,7 +65,7 @@ public final class AccentTooltipFrame {
         }
 
         @Override
-        public int getHeight(Font font) {
+        public int getHeight() {
             return 0;
         }
 

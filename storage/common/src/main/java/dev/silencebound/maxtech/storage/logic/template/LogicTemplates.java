@@ -6,7 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The rule templates the server loaded ({@link LogicTemplateListener}), ordered by file id (namespace, then path). A
@@ -15,10 +15,10 @@ import net.minecraft.resources.Identifier;
  */
 public final class LogicTemplates {
     /** One loaded template file. */
-    public record Entry(Identifier id, LogicTemplate<LogicKey> template) {
+    public record Entry(ResourceLocation id, LogicTemplate<LogicKey> template) {
     }
 
-    // By the id as text: Identifier#compareTo compares the path first.
+    // By the id as text: ResourceLocation#compareTo compares the path first.
     private static final Comparator<Entry> BY_ID = Comparator.comparing(entry -> entry.id().toString());
 
     private static volatile List<Entry> templates = List.of();
@@ -27,9 +27,9 @@ public final class LogicTemplates {
     }
 
     /** Takes the templates of a (re)load, replacing all earlier ones. */
-    public static void apply(Map<Identifier, LogicTemplate<LogicKey>> loaded) {
+    public static void apply(Map<ResourceLocation, LogicTemplate<LogicKey>> loaded) {
         List<Entry> sorted = new ArrayList<>(loaded.size());
-        for (Map.Entry<Identifier, LogicTemplate<LogicKey>> entry : loaded.entrySet()) {
+        for (Map.Entry<ResourceLocation, LogicTemplate<LogicKey>> entry : loaded.entrySet()) {
             sorted.add(new Entry(entry.getKey(), entry.getValue()));
         }
         sorted.sort(BY_ID);
@@ -42,7 +42,7 @@ public final class LogicTemplates {
     }
 
     /** The template in file {@code id}; empty when no pack has it (any more). */
-    public static Optional<LogicTemplate<LogicKey>> get(Identifier id) {
+    public static Optional<LogicTemplate<LogicKey>> get(ResourceLocation id) {
         for (Entry entry : templates) {
             if (entry.id().equals(id)) {
                 return Optional.of(entry.template());

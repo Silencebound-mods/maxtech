@@ -4,7 +4,9 @@
   "energy_per_tick": 10,
   "inputs": [
     {
-      "ingredient": "#c:ingots/signal_alloy"
+      "ingredient": {
+        "tag": "c:ingots/signal_alloy"
+      }
     }
   ],
   "mode": "press",

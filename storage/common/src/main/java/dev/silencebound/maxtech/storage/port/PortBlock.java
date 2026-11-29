@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.port;
 
+import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -26,7 +27,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
@@ -104,8 +104,8 @@ public final class PortBlock extends StorageDeviceBlock {
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-            @Nullable Orientation orientation, boolean movedByPiston) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+            boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
         if (level.getBlockEntity(pos) instanceof PortBlockEntity port) {
             port.inventoryChanged();
@@ -126,16 +126,16 @@ public final class PortBlock extends StorageDeviceBlock {
 
     /** A wrench switches the mode; anything else falls through to opening the GUI. */
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (!stack.is(ToolTags.ACTS_AS_WRENCH)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PortBlockEntity port
                 && NetworkAccess.canConfigure(player, port)) {
             port.setMode(state.getValue(MODE).next());
         }
-        return InteractionResult.SUCCESS;
+        return ItemInteractionResult.SUCCESS;
     }
 
     /** Opens the port's GUI for players its owner lets in. */

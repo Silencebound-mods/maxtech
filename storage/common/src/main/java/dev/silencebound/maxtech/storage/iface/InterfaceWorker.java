@@ -22,7 +22,7 @@ import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.Tag;
@@ -33,33 +33,33 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the interface offers NeoForge transfer handlers to its neighbours and moves stock in transactions
 // (PRD 7.2: every transfer is a transaction against the real handlers).
 import net.neoforged.neoforge.fluids.FluidStack;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.StacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.StacksResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.RootCommitJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.RootCommitJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -717,10 +717,10 @@ public final class InterfaceWorker {
 
     /** Writes the ghost slots and the stock. */
     public void save(ValueOutput output) {
-        ContainerHelper.saveAllItems(output.child(CONFIG), config.getItems());
+        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(CONFIG), config.getItems());
         output.child(ITEMS).store(StacksResourceHandler.VALUE_IO_KEY, ITEM_STOCK_CODEC, items.saved());
         output.child(FLUIDS).store(StacksResourceHandler.VALUE_IO_KEY, FLUID_STOCK_CODEC, fluids.saved());
-        ContainerHelper.saveAllItems(output.child(CARD), card.getItems());
+        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(CARD), card.getItems());
         redstone.save(output);
     }
 
@@ -798,7 +798,8 @@ public final class InterfaceWorker {
     /** Reads what {@link #save} wrote, without saving or waking. */
     public void load(ValueInput input) {
         config.getItems().clear();
-        input.child(CONFIG).ifPresent(child -> ContainerHelper.loadAllItems(child, config.getItems()));
+        input.child(CONFIG).ifPresent(
+                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, config.getItems()));
         rebuild();
         Arrays.fill(keptItems, null);
         Arrays.fill(keptTanks, null);
@@ -809,7 +810,8 @@ public final class InterfaceWorker {
         // Builds before #332 kept tanks only here, beside every tank; such a save loads them from it.
         input.read(OLD_KEPT_FLUIDS, FluidStock.LIST_CODEC).ifPresent(this::readTanks);
         card.getItems().clear();
-        input.child(CARD).ifPresent(child -> ContainerHelper.loadAllItems(child, card.getItems()));
+        input.child(CARD).ifPresent(
+                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, card.getItems()));
         redstone.load(input);
     }
 
@@ -857,7 +859,7 @@ public final class InterfaceWorker {
     }
 
     /** Reads {@link #write}'s components (a placed item), replacing the settings and the stock. */
-    public void read(DataComponentGetter components) {
+    public void read(DataComponentHolder components) {
         config.getItems().clear();
         ItemContainerContents slots = components.get(InterfaceItems.configType());
         if (slots != null) {

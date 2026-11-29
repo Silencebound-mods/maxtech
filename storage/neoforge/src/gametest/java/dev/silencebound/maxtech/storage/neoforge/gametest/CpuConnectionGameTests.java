@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -116,7 +116,8 @@ public final class CpuConnectionGameTests {
     }
 
     private static CpuCoreBlockEntity cpu(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, CpuCoreBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                CpuCoreBlockEntity.class);
     }
 
     /**
@@ -156,7 +157,7 @@ public final class CpuConnectionGameTests {
         BlockPos core = new BlockPos(5, 2, 5);
         BlockPos storage = core.east();
         BlockPos lane = core.above();
-        int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ON_PLACE;
+        int quiet = Block.UPDATE_CLIENTS;
         helper.getLevel().setBlock(helper.absolutePos(storage), CpuContent.STORAGE.get().defaultBlockState(), quiet);
         helper.getLevel().setBlock(helper.absolutePos(lane), CpuContent.LANE.get().defaultBlockState(), quiet);
         helper.getLevel().setBlock(helper.absolutePos(core), CpuContent.CORE_1.get().defaultBlockState(), quiet);

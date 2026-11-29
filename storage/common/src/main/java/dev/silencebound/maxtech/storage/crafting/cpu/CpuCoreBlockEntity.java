@@ -35,8 +35,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -191,6 +191,10 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
 
     @Override
     public void setRemoved() {
+        if (!portUnloading && !isRemoved()
+                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            preRemoveSideEffects(worldPosition, getBlockState());
+        }
         if (registered && level instanceof ServerLevel server) {
             JobQueue.unregister(server, this);
             registered = false;
@@ -199,9 +203,16 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     /** Broken (not unloaded): the job is cancelled and the core's items go back. */
+    private boolean portUnloading;
+
     @Override
+    public void onChunkUnloaded() {
+        portUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
         UUID current = job;
         if (current != null) {
             cancel(current);
@@ -333,8 +344,11 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         UUID current = job;
         if (current != null) {
             output.store(JOB, UUIDUtil.CODEC, current);

@@ -23,16 +23,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -42,7 +42,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -53,7 +53,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class LabHubMenuGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final BlockPos HUB = new BlockPos(1, 1, 1);
     /** The menu's slots: the hub's, then the player's main inventory and hotbar. */
     private static final int MENU_SLOTS = HubStorage.SIZE + 36;
@@ -78,7 +78,8 @@ public final class LabHubMenuGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
     }
 
@@ -87,8 +88,9 @@ public final class LabHubMenuGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("lab_hub_menu"));
         for (String name : TESTS.keySet()) {
             event.registerTest(MaxtechFarms.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
-                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -100,7 +102,8 @@ public final class LabHubMenuGameTests {
     /** Opens the hub's screen over {@code hub} for a mock server player and runs {@code body}. */
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static void withMenu(GameTestHelper helper, LabHubBlockEntity hub, Body body) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         try (MenuTesting.Session<LabHubBlockEntity> session = MenuTesting.open(HubMenu.MENU, player, hub)) {
             body.run(player, session);
         } finally {
@@ -205,7 +208,8 @@ public final class LabHubMenuGameTests {
     }
 
     private static LabHubBlockEntity refused(GameTestHelper helper) {
-        return helper.getBlockEntity(new BlockPos(3, 1, 1), LabHubBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, new BlockPos(3, 1, 1),
+                LabHubBlockEntity.class);
     }
 
     /** The status a client menu shows after one tick with the hub as it is now. */
@@ -256,11 +260,11 @@ public final class LabHubMenuGameTests {
             Slot slot = menu.getSlot(output);
             helper.assertFalse(slot.mayPlace(new ItemStack(Items.BONE)), "output takes items");
             menu.setCarried(new ItemStack(Items.COAL, 3));
-            menu.clicked(output, 0, ContainerInput.PICKUP, player);
+            menu.clicked(output, 0, ClickType.PICKUP, player);
             helper.assertValueEqual(hub.storage().slots().stack(output).getCount(), 4, "output after a click");
             helper.assertTrue(ItemStack.matches(menu.getCarried(), new ItemStack(Items.COAL, 3)), "carried coal");
             menu.setCarried(new ItemStack(Items.COAL, 3));
-            menu.clicked(HubStorage.OUTPUT_FIRST, 0, ContainerInput.PICKUP, player);
+            menu.clicked(HubStorage.OUTPUT_FIRST, 0, ClickType.PICKUP, player);
             helper.assertTrue(hub.storage().slots().stack(HubStorage.OUTPUT_FIRST).isEmpty(), "coal into output");
             menu.setCarried(ItemStack.EMPTY);
             session.shiftClick(HubMenu.OUTPUT, 4);
@@ -282,11 +286,11 @@ public final class LabHubMenuGameTests {
             int bones = HubStorage.OUTPUT_FIRST + 1;
             hub.storage().slots().set(bones, new ItemStack(Items.BONE, 4));
             player.getInventory().setItem(0, new ItemStack(Items.COAL, 5));
-            menu.clicked(empty, 0, ContainerInput.SWAP, player);
+            menu.clicked(empty, 0, ClickType.SWAP, player);
             helper.assertTrue(hub.storage().slots().stack(empty).isEmpty(), "swapped into an empty output");
             helper.assertTrue(ItemStack.matches(player.getInventory().getItem(0), new ItemStack(Items.COAL, 5)),
                     "hotbar after a swap onto an empty output: " + player.getInventory().getItem(0));
-            menu.clicked(bones, 0, ContainerInput.SWAP, player);
+            menu.clicked(bones, 0, ClickType.SWAP, player);
             helper.assertTrue(ItemStack.matches(hub.storage().slots().stack(bones), new ItemStack(Items.BONE, 4)),
                     "output after a swap: " + hub.storage().slots().stack(bones));
             helper.assertTrue(ItemStack.matches(player.getInventory().getItem(0), new ItemStack(Items.COAL, 5)),
@@ -295,11 +299,11 @@ public final class LabHubMenuGameTests {
             player.getInventory().setItem(0, ItemStack.EMPTY);
             menu.setCarried(new ItemStack(Items.COAL, 6));
             int playerSlot = HubStorage.SIZE; // the first slot of the player's main inventory
-            menu.clicked(-999, AbstractContainerMenu.getQuickcraftMask(0, 0), ContainerInput.QUICK_CRAFT, player);
-            menu.clicked(empty, AbstractContainerMenu.getQuickcraftMask(1, 0), ContainerInput.QUICK_CRAFT, player);
-            menu.clicked(bones, AbstractContainerMenu.getQuickcraftMask(1, 0), ContainerInput.QUICK_CRAFT, player);
-            menu.clicked(playerSlot, AbstractContainerMenu.getQuickcraftMask(1, 0), ContainerInput.QUICK_CRAFT, player);
-            menu.clicked(-999, AbstractContainerMenu.getQuickcraftMask(2, 0), ContainerInput.QUICK_CRAFT, player);
+            menu.clicked(-999, AbstractContainerMenu.getQuickcraftMask(0, 0), ClickType.QUICK_CRAFT, player);
+            menu.clicked(empty, AbstractContainerMenu.getQuickcraftMask(1, 0), ClickType.QUICK_CRAFT, player);
+            menu.clicked(bones, AbstractContainerMenu.getQuickcraftMask(1, 0), ClickType.QUICK_CRAFT, player);
+            menu.clicked(playerSlot, AbstractContainerMenu.getQuickcraftMask(1, 0), ClickType.QUICK_CRAFT, player);
+            menu.clicked(-999, AbstractContainerMenu.getQuickcraftMask(2, 0), ClickType.QUICK_CRAFT, player);
             helper.assertTrue(hub.storage().slots().stack(empty).isEmpty(), "dragged into an empty output");
             helper.assertTrue(ItemStack.matches(hub.storage().slots().stack(bones), new ItemStack(Items.BONE, 4)),
                     "output after a drag: " + hub.storage().slots().stack(bones));
@@ -385,7 +389,8 @@ public final class LabHubMenuGameTests {
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static void handOpensMenu(GameTestHelper helper) {
         LabHubBlockEntity hub = hub(helper, HUB);
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         List<LabHubBlockEntity> opened = new ArrayList<>();
         LabHubBlock.openScreenWith((who, which) -> {
             helper.assertTrue(who.equals(player), "opened for another player");
@@ -420,7 +425,8 @@ public final class LabHubMenuGameTests {
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static void heldBlockPlaces(GameTestHelper helper) {
         LabHubBlockEntity hub = hub(helper, HUB);
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         player.setGameMode(GameType.SURVIVAL);
         Vec3 away = helper.absoluteVec(new Vec3(5.5, 1, 2.5)); // clear of every block placed here
         player.setPos(away.x, away.y, away.z);
@@ -460,7 +466,8 @@ public final class LabHubMenuGameTests {
 
     private static LabHubBlockEntity hub(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, FarmsContent.LAB_HUB.get());
-        return helper.getBlockEntity(pos, LabHubBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                LabHubBlockEntity.class);
     }
 
     private static void tube(GameTestHelper helper, BlockPos pos) {

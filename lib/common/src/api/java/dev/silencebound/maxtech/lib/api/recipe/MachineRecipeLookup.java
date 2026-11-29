@@ -48,7 +48,7 @@ public final class MachineRecipeLookup {
      * matches. Returns the same {@code Optional} instance while the remembered recipe keeps matching.
      */
     public Optional<RecipeHolder<MachineRecipe>> find(ServerLevel level, MachineRecipeInput input) {
-        return find(level.recipeAccess(), level, input);
+        return find(level.getRecipeManager(), level, input);
     }
 
     /**
@@ -81,7 +81,7 @@ public final class MachineRecipeLookup {
                 return same;
             }
         }
-        for (RecipeHolder<MachineRecipe> holder : recipes.recipeMap().byType(type.recipeType())) {
+        for (RecipeHolder<MachineRecipe> holder : recipes.getAllRecipesFor(type.recipeType())) {
             Optional<RecipeHolder<MachineRecipe>> found = adjusted(holder, adjuster, input, level);
             if (found.isPresent()) {
                 lastRaw = holder;

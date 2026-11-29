@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.storage.display.production.ProductionStats;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import net.minecraft.server.level.ServerLevel;
 // PLATFORM-LEAK: counted outputs leave storage in NeoForge's transfer transaction (PRD 7.2, cache is a view).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Counts crafting outputs for running jobs (M7 C13): the {@link CraftingDeliveries} listener. Providers report what
@@ -25,7 +25,7 @@ public final class CraftingOutputs implements CraftingDeliveries.Listener {
 
     @Override
     public boolean expects(NetworkState network, StackKey key) {
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
         if (runs.all().isEmpty()) {
             return false;
@@ -43,7 +43,7 @@ public final class CraftingOutputs implements CraftingDeliveries.Listener {
     /** O(1) while the level has no unfinished job. */
     @Override
     public void delivered(NetworkState network, StackKey key, long amount) {
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
         if (runs.all().isEmpty() || amount <= 0) {
             return;

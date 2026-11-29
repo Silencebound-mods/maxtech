@@ -4,7 +4,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.Consumer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -24,19 +24,20 @@ import org.jspecify.annotations.Nullable;
 public final class Guides {
     /** The path of every mod's guide id. */
     public static final String PATH = "guide";
-    private static final Set<Identifier> REGISTERED = new LinkedHashSet<>();
-    private static @Nullable Consumer<Identifier> declarer;
+    private static final Set<ResourceLocation> REGISTERED = new LinkedHashSet<>();
+    private static @Nullable Consumer<ResourceLocation> declarer;
 
     private Guides() {
     }
 
     /**
      * Declares the guide of {@code modId} and returns its id, {@code <modId>:guide}. A second call for the same mod
-     * returns the id and declares nothing. Throws {@link net.minecraft.IdentifierException} for an invalid mod id.
+     * returns the id and declares nothing. Throws {@link net.minecraft.ResourceLocationException} for an invalid mod
+     * id.
      */
-    public static synchronized Identifier register(String modId) {
-        Identifier id = Identifier.fromNamespaceAndPath(modId, PATH);
-        Consumer<Identifier> target = declarer;
+    public static synchronized ResourceLocation register(String modId) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(modId, PATH);
+        Consumer<ResourceLocation> target = declarer;
         if (REGISTERED.add(id) && target != null) {
             target.accept(id);
         }
@@ -44,7 +45,7 @@ public final class Guides {
     }
 
     /** The guides declared so far, in the order they were registered; never null. Any thread. */
-    public static synchronized Set<Identifier> registered() {
+    public static synchronized Set<ResourceLocation> registered() {
         return Collections.unmodifiableSet(new LinkedHashSet<>(REGISTERED));
     }
 
@@ -53,7 +54,7 @@ public final class Guides {
      * declared now. Not for mods.
      */
     @ApiStatus.Internal
-    public static synchronized void declareWith(Consumer<Identifier> target) {
+    public static synchronized void declareWith(Consumer<ResourceLocation> target) {
         declarer = target;
         REGISTERED.forEach(target);
     }

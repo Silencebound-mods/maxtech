@@ -21,12 +21,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -55,7 +54,7 @@ public final class PipeShowcase {
     static final String TAG = "maxtech_lib_demo_pipes";
     private static final String AREA = TAG + "_area=";
     private static final String MOD_ID = ConduitApiGameTests.MOD_ID;
-    private static final Identifier NETWORK_ID = Identifier.fromNamespaceAndPath(MOD_ID, "test_pipe_demo");
+    private static final ResourceLocation NETWORK_ID = ResourceLocation.fromNamespaceAndPath(MOD_ID, "test_pipe_demo");
 
     static {
         // Holds nothing: the showcase sets each pipe's contents itself.
@@ -70,7 +69,7 @@ public final class PipeShowcase {
     private static final float THICKNESS = 0.5F;
     private static final int GUNMETAL = 0x2C3238;
     private static final int OWN_COLOURS = 0xFFFFFF;
-    private static final Identifier CYAN = demo("glass_cyan");
+    private static final ResourceLocation CYAN = demo("glass_cyan");
     private static final ConduitLook.Shell LAB = ConduitLook.shell(CYAN).withBorderColour(GUNMETAL).withBorder(1)
             .withFrameBars();
     /** The look picked for all pipes (2026-11-28), with the lab tube's smoky glass; a tier stripe goes on per tier. */
@@ -153,7 +152,7 @@ public final class PipeShowcase {
     static void register(RegisterCommandsEvent event) {
         event.getDispatcher()
                 .register(Commands.literal("maxtech_lib_demo")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("pipes").executes(context -> build(context.getSource()))
                                 .then(Commands.literal("clear").executes(context -> {
                                     int removed = clear(context.getSource().getLevel());
@@ -246,10 +245,10 @@ public final class PipeShowcase {
     /** Removes every showcase whose title is in a loaded chunk: its blocks and labels; returns how many. */
     static int clear(ServerLevel level) {
         List<? extends Display.TextDisplay> labels = level.getEntities(EntityType.TEXT_DISPLAY,
-                display -> display.entityTags().contains(TAG));
+                display -> display.getTags().contains(TAG));
         int removed = 0;
         for (Display.TextDisplay display : labels) {
-            for (String tag : display.entityTags()) {
+            for (String tag : display.getTags()) {
                 if (tag.startsWith(AREA)) {
                     removeDemo(level, unpack(tag.substring(AREA.length())));
                     removed++;
@@ -292,8 +291,8 @@ public final class PipeShowcase {
         for (BlockPos pos : BlockPos.betweenClosed(area.minX(), area.minY(), area.minZ(), area.maxX(), area.maxY(),
                 area.maxZ())) {
             if (isDemo(level.getBlockState(pos))) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(),
-                        Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+                dev.silencebound.maxtech.lib.shim.saving.PortSaving.withoutSideEffects(
+                        () -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
             }
         }
     }
@@ -322,8 +321,8 @@ public final class PipeShowcase {
         transformation.put("right_rotation", floats(0, 0, 0, 1));
         tag.put("transformation", transformation);
         Vec3 at = Vec3.atBottomCenterOf(pos).add(0, lift, 0);
-        Entity entity = EntityType.loadEntityRecursive(tag, level, EntitySpawnReason.COMMAND, e -> {
-            e.snapTo(at.x, at.y, at.z, 0, 0);
+        Entity entity = EntityType.loadEntityRecursive(tag, level, e -> {
+            e.moveTo(at.x, at.y, at.z, 0, 0);
             return e;
         });
         if (!(entity instanceof Display.TextDisplay display)) {
@@ -388,7 +387,7 @@ public final class PipeShowcase {
         return LAB.withBorderColour(OWN_COLOURS).withBarTexture(demo(bar));
     }
 
-    private static Identifier demo(String sprite) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, "block/pipe_demo/" + sprite);
+    private static ResourceLocation demo(String sprite) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, "block/pipe_demo/" + sprite);
     }
 }

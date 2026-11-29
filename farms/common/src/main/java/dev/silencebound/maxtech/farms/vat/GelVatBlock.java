@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.vat;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import java.util.List;
@@ -56,26 +57,26 @@ public final class GelVatBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(stack.getItem() instanceof SpecimenItem)
                 || !(level.getBlockEntity(pos) instanceof GelVatBlockEntity vat)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
         if (!vat.specimen().isEmpty()) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (!GelVatBlockEntity.accepts(stack)) {
-            player.sendOverlayMessage(Component.translatable("message.maxtech_farms.gel_vat.refused"));
-            return InteractionResult.SUCCESS;
+            player.displayClientMessage(Component.translatable("message.maxtech_farms.gel_vat.refused"), true);
+            return ItemInteractionResult.SUCCESS;
         }
         // The specimen moves into the vat, in creative too: it is a culture, not a material.
         vat.insert(stack);
         stack.shrink(1);
-        return InteractionResult.SUCCESS;
+        return ItemInteractionResult.SUCCESS;
     }
 
     @Override
@@ -114,7 +115,7 @@ public final class GelVatBlock extends Block implements EntityBlock {
     /** A creative player gets no drops, so a vat with contents drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.preventsBlockDrops()
+        if (!level.isClientSide() && player.getAbilities().instabuild
                 && level.getBlockEntity(pos) instanceof GelVatBlockEntity vat && !vat.isPristine()) {
             ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     vat.toItemStack(level.registryAccess()));

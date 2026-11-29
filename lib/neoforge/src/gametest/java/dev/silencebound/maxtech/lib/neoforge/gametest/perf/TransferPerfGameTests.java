@@ -23,10 +23,10 @@ import java.util.function.LongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -37,8 +37,8 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -54,7 +54,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class TransferPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_42x4x27");
     private static final String IDLE = "perf_transfer_idle";
     private static final String IDLE_FLUIDS = "perf_transfer_idle_fluids";
     private static final String IDLE_ENERGY = "perf_transfer_idle_energy";
@@ -87,7 +87,7 @@ public final class TransferPerfGameTests {
     private static final long STORM_BUDGET_NANOS = 60_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         PerfEnvironment.init();
@@ -111,9 +111,10 @@ public final class TransferPerfGameTests {
         register(event, STORM, STRUCTURE, 100 + measuring);
     }
 
-    private static void register(RegisterGameTestsEvent event, String name, Identifier structure, int maxTicks) {
-        Identifier id = MaxtechLib.id(name);
-        event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
+    private static void register(RegisterGameTestsEvent event, String name, ResourceLocation structure, int maxTicks) {
+        ResourceLocation id = MaxtechLib.id(name);
+        event.registerTest(id, new FunctionGameTestInstance(
+                ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
                 new TestData<>(event.registerEnvironment(id, new PerfEnvironment()), structure, maxTicks, 0, true)));
     }
 
@@ -132,7 +133,8 @@ public final class TransferPerfGameTests {
         for (int i = 0; i < PORTS; i++) {
             BlockPos pos = new BlockPos((i % 14) * 3, 0, i / 14);
             helper.setBlock(pos.east(), Blocks.CHEST);
-            ChestBlockEntity chest = helper.getBlockEntity(pos.east(), ChestBlockEntity.class);
+            ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    pos.east(), ChestBlockEntity.class);
             for (int slot = 0; slot < chest.getContainerSize(); slot++) {
                 chest.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
             }

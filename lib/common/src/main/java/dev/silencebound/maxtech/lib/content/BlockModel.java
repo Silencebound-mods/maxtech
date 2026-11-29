@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * How datagen draws a block, as plain data. Common can't hold model callbacks: the model generators
@@ -17,12 +17,12 @@ import net.minecraft.resources.Identifier;
  */
 public sealed interface BlockModel {
     /** A cube with one texture on every face. */
-    static BlockModel cubeAll(Identifier texture) {
+    static BlockModel cubeAll(ResourceLocation texture) {
         return new CubeAll(texture);
     }
 
     /** A cube with one texture and the colour {@code rgb} baked into its quads, so no colour handler is needed. */
-    static BlockModel tintedCubeAll(Identifier texture, int rgb) {
+    static BlockModel tintedCubeAll(ResourceLocation texture, int rgb) {
         return new TintedCubeAll(texture, rgb);
     }
 
@@ -44,7 +44,7 @@ public sealed interface BlockModel {
     }
 
     /** A column whose end faces the block's {@code facing} property, up by default. */
-    static BlockModel facingColumn(Identifier side, Identifier end) {
+    static BlockModel facingColumn(ResourceLocation side, ResourceLocation end) {
         return new FacingColumn(side, end);
     }
 
@@ -52,12 +52,12 @@ public sealed interface BlockModel {
      * A column with {@code side} on the four sides and {@code end} on top and bottom (and as particle), with the colour
      * {@code rgb} baked into its quads.
      */
-    static BlockModel tintedColumn(Identifier side, Identifier end, int rgb) {
+    static BlockModel tintedColumn(ResourceLocation side, ResourceLocation end, int rgb) {
         return new TintedColumn(side, end, end, rgb);
     }
 
-    /** Like {@link #tintedColumn(Identifier, Identifier, int)}, with its own particle texture. */
-    static BlockModel tintedColumn(Identifier side, Identifier end, Identifier particle, int rgb) {
+    /** Like {@link #tintedColumn(ResourceLocation, ResourceLocation, int)}, with its own particle texture. */
+    static BlockModel tintedColumn(ResourceLocation side, ResourceLocation end, ResourceLocation particle, int rgb) {
         return new TintedColumn(side, end, particle, rgb);
     }
 
@@ -65,7 +65,7 @@ public sealed interface BlockModel {
      * Vanilla's orientable cube ({@code front}, {@code side}, {@code top}; the bottom is the top texture), turned to
      * the block's horizontal {@code facing} property.
      */
-    static BlockModel orientable(Identifier front, Identifier side, Identifier top) {
+    static BlockModel orientable(ResourceLocation front, ResourceLocation side, ResourceLocation top) {
         return new Orientable(front, side, top);
     }
 
@@ -73,12 +73,12 @@ public sealed interface BlockModel {
      * A model with only a particle texture and no faces, for blocks drawn some other way, like vanilla's water: a
      * liquid block's fluid model draws it.
      */
-    static BlockModel particleOnly(Identifier particle) {
+    static BlockModel particleOnly(ResourceLocation particle) {
         return new ParticleOnly(particle);
     }
 
     /** A block state pointing at a model that is generated elsewhere. */
-    static BlockModel existing(Identifier model) {
+    static BlockModel existing(ResourceLocation model) {
         return new Existing(model);
     }
 
@@ -86,14 +86,14 @@ public sealed interface BlockModel {
      * A model of the block's own that only inherits {@code parent}, so blocks sharing a look still get distinct model
      * files (machines on their tier's casing).
      */
-    static BlockModel child(Identifier parent) {
+    static BlockModel child(ResourceLocation parent) {
         return new Child(parent);
     }
 
-    record CubeAll(Identifier texture) implements BlockModel {
+    record CubeAll(ResourceLocation texture) implements BlockModel {
     }
 
-    record TintedCubeAll(Identifier texture, int rgb) implements BlockModel {
+    record TintedCubeAll(ResourceLocation texture, int rgb) implements BlockModel {
     }
 
     record LayeredCube(List<ModelLayer> layers) implements BlockModel {
@@ -173,22 +173,23 @@ public sealed interface BlockModel {
         }
     }
 
-    record FacingColumn(Identifier side, Identifier end) implements BlockModel {
+    record FacingColumn(ResourceLocation side, ResourceLocation end) implements BlockModel {
     }
 
-    record TintedColumn(Identifier side, Identifier end, Identifier particle, int rgb) implements BlockModel {
+    record TintedColumn(ResourceLocation side, ResourceLocation end, ResourceLocation particle,
+            int rgb) implements BlockModel {
     }
 
-    record Orientable(Identifier front, Identifier side, Identifier top) implements BlockModel {
+    record Orientable(ResourceLocation front, ResourceLocation side, ResourceLocation top) implements BlockModel {
     }
 
-    record ParticleOnly(Identifier particle) implements BlockModel {
+    record ParticleOnly(ResourceLocation particle) implements BlockModel {
     }
 
-    record Existing(Identifier model) implements BlockModel {
+    record Existing(ResourceLocation model) implements BlockModel {
     }
 
-    record Child(Identifier parent) implements BlockModel {
+    record Child(ResourceLocation parent) implements BlockModel {
     }
 
     /**

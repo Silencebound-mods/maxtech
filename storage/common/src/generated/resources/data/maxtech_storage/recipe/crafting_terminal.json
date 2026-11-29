@@ -2,11 +2,18 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#maxtech_storage:storage_terminal",
-    "#c:player_workstations/crafting_tables",
-    "#maxtech_storage:basic_logic_processor"
+    {
+      "tag": "maxtech_storage:storage_terminal"
+    },
+    {
+      "tag": "c:player_workstations/crafting_tables"
+    },
+    {
+      "tag": "maxtech_storage:basic_logic_processor"
+    }
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:crafting_terminal"
   }
 }

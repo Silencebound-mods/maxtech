@@ -21,15 +21,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -47,7 +47,7 @@ public final class PortOpBenchGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = "1".equals(System.getenv("MAXTECH_BENCH"));
     private static final String NAME = "bench_port_operations";
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final int PAIRS = 24;
     private static final int WARM_TICKS = 400;
@@ -152,7 +152,8 @@ public final class PortOpBenchGameTests {
     private static BarrelBlockEntity port(GameTestHelper helper, BlockPos pos, Direction facing, PortMode mode) {
         helper.setBlock(pos, PortContent.PORT_TIER_3.get().defaultBlockState().setValue(PortBlock.FACING, facing)
                 .setValue(PortBlock.MODE, mode));
-        PortBlockEntity port = helper.getBlockEntity(pos, PortBlockEntity.class);
+        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                PortBlockEntity.class);
         port.worker().cards().setItem(0, new ItemStack(PortContent.SPEED_CARD.get()));
         port.worker().cards().setItem(1, new ItemStack(PortContent.SPEED_CARD.get()));
         if (mode == PortMode.EXPORT) {
@@ -160,6 +161,7 @@ public final class PortOpBenchGameTests {
         }
         BlockPos barrel = pos.relative(facing);
         helper.setBlock(barrel, Blocks.BARREL);
-        return helper.getBlockEntity(barrel, BarrelBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, barrel,
+                BarrelBlockEntity.class);
     }
 }

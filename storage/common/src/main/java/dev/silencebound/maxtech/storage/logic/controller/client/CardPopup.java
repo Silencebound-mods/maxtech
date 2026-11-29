@@ -19,9 +19,9 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
@@ -434,7 +434,7 @@ final class CardPopup {
         }
         EditBox shown = box;
         if (shown != null) {
-            shown.keyPressed(event);
+            shown.keyPressed(event.key(), event.scancode(), event.modifiers());
         }
         return true;
     }

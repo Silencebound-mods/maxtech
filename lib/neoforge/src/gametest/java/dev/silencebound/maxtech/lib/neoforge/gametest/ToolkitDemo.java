@@ -64,13 +64,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.redstone.Orientation;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -111,12 +110,11 @@ public final class ToolkitDemo {
 
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechLib.MOD_ID, Registries.BLOCK);
     static final RegistryEntry<Block, MachineBlock> BLOCK = BLOCKS.register("test_toolkit_machine",
-            id -> new MachineBlock(
-                    BlockBehaviour.Properties.of().strength(1.5F).setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new MachineBlock(BlockBehaviour.Properties.of().strength(1.5F)));
     private static final Registrar<BlockEntityType<?>> ENTITIES = Registrars.create(MaxtechLib.MOD_ID,
             Registries.BLOCK_ENTITY_TYPE);
-    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineEntity>> ENTITY = ENTITIES
-            .register("test_toolkit_machine", () -> new BlockEntityType<>(MachineEntity::new, Set.of(BLOCK.get())));
+    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineEntity>> ENTITY = ENTITIES.register(
+            "test_toolkit_machine", () -> new BlockEntityType<>(MachineEntity::new, Set.of(BLOCK.get()), null));
 
     /** What the status line says. */
     enum Status implements MenuStatus {
@@ -284,8 +282,8 @@ public final class ToolkitDemo {
         }
 
         @Override
-        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-                @Nullable Orientation orientation, boolean movedByPiston) {
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+                boolean movedByPiston) {
             if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof MachineEntity machine) {
                 machine.redstone.neighbourChanged(level, pos);
                 machine.port.neighbourChanged();
@@ -369,6 +367,10 @@ public final class ToolkitDemo {
 
         @Override
         public void setRemoved() {
+            if (!portUnloading && !isRemoved()
+                    && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+                preRemoveSideEffects(worldPosition, getBlockState());
+            }
             port.stop();
             TaskGroup group = task.group();
             if (group != null) {
@@ -377,7 +379,15 @@ public final class ToolkitDemo {
             super.setRemoved();
         }
 
+        private boolean portUnloading;
+
         @Override
+        public void onChunkUnloaded() {
+            portUnloading = true;
+            super.onChunkUnloaded();
+        }
+
+        /** Port: run by setRemoved. */
         public void preRemoveSideEffects(BlockPos pos, BlockState state) {
             if (level != null) {
                 slots.dropContents(level, pos);
@@ -385,8 +395,11 @@ public final class ToolkitDemo {
         }
 
         @Override
-        protected void saveAdditional(ValueOutput out) {
-            super.saveAdditional(out);
+        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.saveAdditional(portTag, portRegistries);
             slots.save(out.child("slots"));
             tank.save(out.child("tank"));
             out.putLong("energy", energy.stored());
@@ -399,14 +412,17 @@ public final class ToolkitDemo {
         }
 
         @Override
-        protected void loadAdditional(ValueInput in) {
-            super.loadAdditional(in);
+        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.loadAdditional(portTag, portRegistries);
             in.child("slots").ifPresent(slots::load);
             in.child("tank").ifPresent(tank::load);
-            energy.setStored(in.getLongOr("energy", 0));
-            progress = in.getIntOr("progress", 0);
-            burn = in.getIntOr("burn", 0);
-            cycles = in.getIntOr("cycles", 0);
+            energy.setStored(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(in, "energy", 0));
+            progress = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "progress", 0);
+            burn = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "burn", 0);
+            cycles = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "cycles", 0);
             in.child("redstone").ifPresent(redstone::load);
             in.child("port").ifPresent(port::load);
             filter = in.read("filter", FILTER_CODEC).orElseGet(() -> SlotFilter.items(FILTER_SLOTS, FILTER_TAGS));

@@ -39,23 +39,23 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The hook node types of batch 4 in a real controller: item moves fire once per committed transfer through the labelled
@@ -66,7 +66,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicHookNodeGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
@@ -114,29 +114,27 @@ public final class LogicHookNodeGameTests {
 
     // ---- helpers
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity,
-            int graph) {
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int graph) {
         if (entity.worker().size() <= graph) {
-            throw helper.assertionException(Component.literal("no graph " + graph + " yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no graph " + graph + " yet"));
         }
-        return entity.worker().evaluator(graph)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph " + graph + " is paused")));
+        return entity.worker().evaluator(graph).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity, int graph) {
-        helper.assertTrue(evaluator(helper, entity, graph).runs() > 0, "graph " + graph + " has not run yet");
+        helper.assertTrue(evaluator(entity, graph).runs() > 0, "graph " + graph + " has not run yet");
     }
 
     /** Output {@code output} of node {@code node} of graph {@code graph}. */
-    private static long value(GameTestHelper helper, LogicControllerBlockEntity entity, int graph, int node,
-            String output) {
-        LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity, graph);
+    private static long value(LogicControllerBlockEntity entity, int graph, int node, String output) {
+        LogicEvaluator<LogicKey> evaluator = evaluator(entity, graph);
         return evaluator.value(evaluator.graph().slot(node, output));
     }
 
     /** The why reason the last run of graph {@code graph} gave for node {@code node}; empty for none. */
-    private static String why(GameTestHelper helper, LogicControllerBlockEntity entity, int graph, int node) {
-        RunTrace trace = evaluator(helper, entity, graph).trace();
+    private static String why(LogicControllerBlockEntity entity, int graph, int node) {
+        RunTrace trace = evaluator(entity, graph).trace();
         int i = trace.find(node);
         return i < 0 ? "" : trace.reason(i);
     }
@@ -152,11 +150,11 @@ public final class LogicHookNodeGameTests {
     }
 
     /** One operation of {@code device} through its own transfer, committed or rolled back. */
-    private static long deviceMove(GameTestHelper helper, TestStorage.TestDevice device, StackKey key, long amount,
-            boolean insert, boolean commit) {
+    private static long deviceMove(TestStorage.TestDevice device, StackKey key, long amount, boolean insert,
+            boolean commit) {
         StorageTransfer transfer = device.deviceLink().transfer();
         if (transfer == null) {
-            throw helper.assertionException(Component.literal("the device is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the device is in no network");
         }
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = insert
@@ -174,8 +172,7 @@ public final class LogicHookNodeGameTests {
         CompoundTag saved = entity.saveWithoutMetadata(helper.getLevel().registryAccess());
         helper.setBlock(pos, Blocks.AIR);
         helper.setBlock(pos, LogicContent.CONTROLLER.get());
-        LogicControllerGameTests.entity(helper, pos).loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        LogicControllerGameTests.entity(helper, pos).loadCustomOnly(saved, helper.getLevel().registryAccess());
     }
 
     // ---- item moves
@@ -202,25 +199,23 @@ public final class LogicHookNodeGameTests {
             entity.worker().setGraph(0, "Moves", graph);
         }).thenWaitUntil(() -> ran(helper, entity, 0)).thenExecute(() -> {
             helper.assertTrue(LogicControllerGameTests.network(helper, entity).hearsItemMoves(), "the graph listens");
-            helper.assertValueEqual(deviceMove(helper, intake, COBBLE, 32, true, true), 32L, "inserted");
-        }).thenWaitUntil(() -> helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "labelled, into"))
+            helper.assertValueEqual(deviceMove(intake, COBBLE, 32, true, true), 32L, "inserted");
+        }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "labelled, into"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 1, "amount"), 32L, "the amount");
-                    helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 1L, "any item, any device");
-                    helper.assertValueEqual(deviceMove(helper, intake, COBBLE, 8, true, false), 8L, "simulated");
+                    helper.assertValueEqual(value(entity, 0, 1, "amount"), 32L, "the amount");
+                    helper.assertValueEqual(value(entity, 0, 4, "count"), 1L, "any item, any device");
+                    helper.assertValueEqual(deviceMove(intake, COBBLE, 8, true, false), 8L, "simulated");
                 }).thenIdle(3).thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "a rollback is no move");
-                    helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 1L, "a rollback is no move");
+                    helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "a rollback is no move");
+                    helper.assertValueEqual(value(entity, 0, 4, "count"), 1L, "a rollback is no move");
                     NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 10);
-                })
-                .thenWaitUntil(
-                        () -> helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 2L, "a player's insert"))
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 0, 4, "count"), 2L, "a player's insert"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "a player is no labelled device");
-                    helper.assertValueEqual(deviceMove(helper, intake, COBBLE, 5, false, true), 5L, "extracted");
-                }).thenWaitUntil(() -> helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 3L, "an extract"))
+                    helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "a player is no labelled device");
+                    helper.assertValueEqual(deviceMove(intake, COBBLE, 5, false, true), 5L, "extracted");
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 0, 4, "count"), 3L, "an extract"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "\"into\" ignores extracts");
+                    helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "\"into\" ignores extracts");
                     entity.worker().removeGraph(0);
                     helper.assertFalse(LogicControllerGameTests.network(helper, entity).hearsItemMoves(),
                             "nothing listens once the graph is gone");
@@ -244,7 +239,9 @@ public final class LogicHookNodeGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        helper.getBlockEntity(NetworkGameTests.at(3), CraftingTestContent.Host.class).setPatterns(List.of(sticks()));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
+                .setPatterns(List.of(sticks()));
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(5), LogicContent.CONTROLLER.get());
         LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, NetworkGameTests.at(5));
@@ -264,13 +261,12 @@ public final class LogicHookNodeGameTests {
                     helper.assertTrue(JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                             JobQueue.Request.player(UUID.randomUUID())).job().isPresent(), "the job is queued");
                 })
-                .thenWaitUntil(
-                        () -> helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "the stick job failed"))
+                .thenWaitUntil(() -> helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "the stick job failed"))
                 .thenIdle(5).thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "once");
-                    helper.assertValueEqual(value(helper, entity, 0, 1, "missing"), 4L, "4 planks were missing");
-                    helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 0L, "no planks job");
-                    helper.assertValueEqual(value(helper, entity, 0, 6, "count"), 1L, "sticks are wooden rods");
+                    helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "once");
+                    helper.assertValueEqual(value(entity, 0, 1, "missing"), 4L, "4 planks were missing");
+                    helper.assertValueEqual(value(entity, 0, 4, "count"), 0L, "no planks job");
+                    helper.assertValueEqual(value(entity, 0, 6, "count"), 1L, "sticks are wooden rods");
                 }).thenSucceed();
     }
 
@@ -286,7 +282,8 @@ public final class LogicHookNodeGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        helper.getBlockEntity(NetworkGameTests.at(3), CraftingTestContent.Host.class)
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
                 .setPatterns(List.of(new CraftingPattern(CraftingPattern.Kind.CRAFTING,
                         List.of(new PatternInput(new PatternIngredient.Exact(coal), 1, Optional.empty(), false),
                                 new PatternInput(new PatternIngredient.Exact(STICK), 1, Optional.empty(), false)),
@@ -306,10 +303,10 @@ public final class LogicHookNodeGameTests {
                     CraftingPlanner.Result plan = CraftingPlanner.planNow(network, torch, 8);
                     helper.assertTrue(JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                             JobQueue.Request.player(UUID.randomUUID())).job().isPresent(), "the job is queued");
-                }).thenWaitUntil(() -> helper.assertValueEqual(why(helper, entity, 0, 1), LogicLang.WHY_MISSING,
+                }).thenWaitUntil(() -> helper.assertValueEqual(why(entity, 0, 1), LogicLang.WHY_MISSING,
                         "the failed node's why line"))
                 .thenExecute(() -> {
-                    RunTrace trace = evaluator(helper, entity, 0).trace();
+                    RunTrace trace = evaluator(entity, 0).trace();
                     String listed = trace.text(trace.find(1));
                     helper.assertTrue(listed.contains("Coal") && listed.contains("Stick"), "both listed: " + listed);
                     String first = listed.substring(listed.indexOf(' ') + 1, listed.indexOf(','));
@@ -335,7 +332,8 @@ public final class LogicHookNodeGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lh_near");
         TestStorage.TestDevice door = NetworkGameTests.device(helper, NetworkGameTests.at(4));
         door.setLabel(DeviceLabel.of("door", null));
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         Vec3 far = helper.absoluteVec(new Vec3(30.5, 1, 20.5));
         Vec3 near = helper.absoluteVec(Vec3.atBottomCenterOf(NetworkGameTests.at(4).south(2)));
         player.setPos(far);
@@ -354,14 +352,14 @@ public final class LogicHookNodeGameTests {
                     helper.assertTrue(looks >= 4 && looks <= 7, "looks every 20 ticks, not " + looks + " in 100");
                     helper.assertValueEqual(entity.worker().runs(), start[1], "graph runs while nobody came");
                     player.setPos(near);
-                }).thenWaitUntil(() -> helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "came"))
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "came"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 1, "near"), 1L, "near");
-                    helper.assertValueEqual(value(helper, entity, 0, 1, "players"), 1L, "one player");
+                    helper.assertValueEqual(value(entity, 0, 1, "near"), 1L, "near");
+                    helper.assertValueEqual(value(entity, 0, 1, "players"), 1L, "one player");
                     player.setPos(far);
-                }).thenWaitUntil(() -> helper.assertValueEqual(value(helper, entity, 0, 3, "count"), 1L, "left"))
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 0, 3, "count"), 1L, "left"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "came once");
+                    helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "came once");
                     helper.getLevel().getServer().getPlayerList().remove(player);
                 }).thenSucceed();
     }
@@ -378,8 +376,10 @@ public final class LogicHookNodeGameTests {
         BlockPos otherPos = NetworkGameTests.at(5);
         helper.setBlock(deskPos, TerminalContent.TERMINAL.get());
         helper.setBlock(otherPos, TerminalContent.TERMINAL.get());
-        TerminalBlockEntity desk = helper.getBlockEntity(deskPos, TerminalBlockEntity.class);
-        TerminalBlockEntity other = helper.getBlockEntity(otherPos, TerminalBlockEntity.class);
+        TerminalBlockEntity desk = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                deskPos, TerminalBlockEntity.class);
+        TerminalBlockEntity other = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                otherPos, TerminalBlockEntity.class);
         desk.setLabel(DeviceLabel.of("Desk", null));
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "lh_terminal_user");
         LogicGraph<LogicKey> graph = graph().node(1, NodeTypes.PLAYER_USES_TERMINAL, s -> s.withText("label", "desk"))
@@ -392,21 +392,21 @@ public final class LogicHookNodeGameTests {
                 .thenWaitUntil(() -> ran(helper, entity, 0))
                 // Not in a terminal's menu: nothing to tell.
                 .thenExecute(() -> TerminalMenu.opened(player, desk)).thenIdle(3).thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 0L, "no terminal menu open");
+                    helper.assertValueEqual(value(entity, 0, 4, "count"), 0L, "no terminal menu open");
                     player.containerMenu = TerminalMenu.server(1, player.getInventory(), desk, update -> {
                     });
                     TerminalMenu.opened(player, desk);
                 }).thenWaitUntil(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "the desk");
-                    helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 1L, "any terminal");
+                    helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "the desk");
+                    helper.assertValueEqual(value(entity, 0, 4, "count"), 1L, "any terminal");
                 }).thenExecute(() -> {
                     player.containerMenu = TerminalMenu.server(2, player.getInventory(), other, update -> {
                     });
                     TerminalMenu.opened(player, other);
-                }).thenWaitUntil(() -> helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 2L, "the other"))
+                }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 0, 4, "count"), 2L, "the other"))
                 .thenIdle(3).thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 0, 2, "count"), 1L, "not the desk");
-                    helper.assertValueEqual(value(helper, entity, 0, 4, "count"), 2L, "once each");
+                    helper.assertValueEqual(value(entity, 0, 2, "count"), 1L, "not the desk");
+                    helper.assertValueEqual(value(entity, 0, 4, "count"), 2L, "once each");
                 }).thenSucceed();
     }
 
@@ -431,11 +431,10 @@ public final class LogicHookNodeGameTests {
             ran(helper, first, 0);
             ran(helper, first, 1);
         }).thenExecute(() -> toggle(helper, pos))
-                .thenWaitUntil(
-                        () -> helper.assertValueEqual(value(helper, first, 1, 1, "value"), 15L, "the reader sees 15"))
+                .thenWaitUntil(() -> helper.assertValueEqual(value(first, 1, 1, "value"), 15L, "the reader sees 15"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(first.worker().variable("level"), 15L, "kept by the controller");
-                    helper.assertValueEqual(value(helper, first, 1, 1, "yes"), 1L, "15 is yes");
+                    helper.assertValueEqual(value(first, 1, 1, "yes"), 1L, "15 is yes");
                     first.worker().removeGraph(0);
                     helper.assertValueEqual(first.worker().variables(), List.of(new SharedVariable("level", 15, false)),
                             "one number variable");
@@ -443,7 +442,7 @@ public final class LogicHookNodeGameTests {
                 }).thenWaitUntil(() -> ran(helper, LogicControllerGameTests.entity(helper, pos), 0)).thenExecute(() -> {
                     LogicControllerBlockEntity loaded = LogicControllerGameTests.entity(helper, pos);
                     helper.assertValueEqual(loaded.worker().variable("level"), 15L, "saved");
-                    helper.assertValueEqual(value(helper, loaded, 0, 1, "value"), 15L, "read after the load");
+                    helper.assertValueEqual(value(loaded, 0, 1, "value"), 15L, "read after the load");
                 }).thenSucceed();
     }
 
@@ -513,7 +512,7 @@ public final class LogicHookNodeGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(entity.worker().variable("a"), 15L, "a is set"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(entity.worker().variables().size(), 1, "b is refused");
-                    helper.assertValueEqual(why(helper, entity, 0, 3), LogicLang.WHY_VARIABLES_FULL, "why");
+                    helper.assertValueEqual(why(entity, 0, 3), LogicLang.WHY_VARIABLES_FULL, "why");
                     toggle(helper, pos);
                 }).thenWaitUntil(() -> helper.assertValueEqual(entity.worker().variable("a"), 0L, "a still changes"))
                 .thenSucceed();
@@ -554,10 +553,9 @@ public final class LogicHookNodeGameTests {
             ran(helper, entity, 0);
             ran(helper, entity, 1);
         }).thenExecute(() -> toggle(helper, pos))
-                .thenWaitUntil(
-                        () -> helper.assertValueEqual(value(helper, entity, 1, 3, "count"), 1L, "the callee ran"))
+                .thenWaitUntil(() -> helper.assertValueEqual(value(entity, 1, 3, "count"), 1L, "the callee ran"))
                 .thenIdle(3).thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 1, 3, "count"), 1L, "once");
+                    helper.assertValueEqual(value(entity, 1, 3, "count"), 1L, "once");
                     worker.setGraph(3, "Loop B", calls("callee"));
                     helper.assertValueEqual(worker.status(2), LogicWorker.Status.RUNNING, "A runs again");
                     helper.assertValueEqual(worker.status(3), LogicWorker.Status.RUNNING, "B runs again");
@@ -576,10 +574,10 @@ public final class LogicHookNodeGameTests {
             entity.worker().setGraph(1, "B", calls("C"));
             entity.worker().setGraph(2, "C", calls("Nobody"));
         }).thenWaitUntil(() -> ran(helper, entity, 2)).thenExecute(() -> toggle(helper, pos))
-                .thenWaitUntil(() -> helper.assertValueEqual(value(helper, entity, 1, 3, "count"), 1L, "B ran"))
-                .thenIdle(3).thenExecute(() -> {
-                    helper.assertValueEqual(value(helper, entity, 2, 3, "count"), 0L, "C did not");
-                    helper.assertValueEqual(why(helper, entity, 1, 2), LogicLang.WHY_RULE_DEPTH, "why");
+                .thenWaitUntil(() -> helper.assertValueEqual(value(entity, 1, 3, "count"), 1L, "B ran")).thenIdle(3)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(value(entity, 2, 3, "count"), 0L, "C did not");
+                    helper.assertValueEqual(why(entity, 1, 2), LogicLang.WHY_RULE_DEPTH, "why");
                 }).thenSucceed();
     }
 
@@ -601,20 +599,19 @@ public final class LogicHookNodeGameTests {
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, first))
                 .thenExecute(() -> first.worker().setGraph(0, "Wait", graph)).thenWaitUntil(() -> ran(helper, first, 0))
                 .thenExecute(() -> toggle(helper, pos))
-                .thenWaitUntil(() -> helper.assertValueEqual(value(helper, first, 0, 3, "held"), 1L, "one held"))
+                .thenWaitUntil(() -> helper.assertValueEqual(value(first, 0, 3, "held"), 1L, "one held"))
                 .thenExecute(() -> toggle(helper, pos))
-                .thenWaitUntil(() -> helper.assertValueEqual(value(helper, first, 0, 3, "held"), 2L, "two held"))
+                .thenWaitUntil(() -> helper.assertValueEqual(value(first, 0, 3, "held"), 2L, "two held"))
                 .thenExecute(() -> reload(helper, first, pos))
                 .thenWaitUntil(() -> ran(helper, LogicControllerGameTests.entity(helper, pos), 0)).thenIdle(2)
                 .thenExecute(() -> {
                     LogicControllerBlockEntity loaded = LogicControllerGameTests.entity(helper, pos);
-                    helper.assertValueEqual(value(helper, loaded, 0, 3, "held"), 2L, "still held after the load");
-                    helper.assertValueEqual(value(helper, loaded, 0, 5, "count"), 0L, "none let through");
+                    helper.assertValueEqual(value(loaded, 0, 3, "held"), 2L, "still held after the load");
+                    helper.assertValueEqual(value(loaded, 0, 5, "count"), 0L, "none let through");
                     NetworkGameTests.insert(LogicControllerGameTests.network(helper, loaded), COBBLE, 1);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(
-                        value(helper, LogicControllerGameTests.entity(helper, pos), 0, 5, "count"), 2L,
-                        "both let through"))
+                        value(LogicControllerGameTests.entity(helper, pos), 0, 5, "count"), 2L, "both let through"))
                 .thenSucceed();
     }
 }

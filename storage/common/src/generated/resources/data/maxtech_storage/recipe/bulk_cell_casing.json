@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#maxtech_storage:medium_cell_casing",
-    "D": "#maxtech_storage:display_glass",
-    "P": "#c:plates/signal_alloy",
-    "X": "#c:obsidians"
+    "C": {
+      "tag": "maxtech_storage:medium_cell_casing"
+    },
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "X": {
+      "tag": "c:obsidians"
+    }
   },
   "pattern": [
     "PDP",
@@ -13,6 +21,7 @@
     "PPP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:bulk_cell_casing"
   }
 }

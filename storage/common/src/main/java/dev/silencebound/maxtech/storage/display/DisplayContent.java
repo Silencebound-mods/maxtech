@@ -26,13 +26,12 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.data.recipes.TransmuteRecipeBuilder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
@@ -49,7 +48,7 @@ public final class DisplayContent {
     public static final TagKey<Item> PANEL_PART_TAG = MaterialTags.component("display_panel_part");
     public static final TagKey<Item> FULL_TAG = MaterialTags.component("full_display");
     /** The unlock the line and bar graph modes need (research node {@code holo_displays}). */
-    public static final Identifier HOLO_GRAPHS = MaxtechStorage.id("holo_graphs");
+    public static final ResourceLocation HOLO_GRAPHS = MaxtechStorage.id("holo_graphs");
 
     public static final BlockEntry<DisplayPanelBlock, DisplayItems.PanelItem> PANEL = ModContent.CONTENT
             .block("display_panel", DisplayPanelBlock::new)
@@ -81,10 +80,10 @@ public final class DisplayContent {
             .item(DisplayItems.FullItem::new).lang("Full-Block Display").loot(BlockLoot.SELF)
             .tag(BlockTags.MINEABLE_WITH_PICKAXE).itemTag(FULL_TAG)
             // A transmute recipe: the result takes the panel's data components, so its settings stay.
-            .recipe((recipes, item) -> TransmuteRecipeBuilder
-                    .transmute(RecipeCategory.REDSTONE, recipes.ingredient(PANEL_TAG),
-                            recipes.ingredient(CellContent.casingTag(CellCasing.SMALL)), item)
-                    .unlockedBy("has_display_panel", recipes.has(PANEL_TAG)).save(recipes.output()))
+            .recipe((recipes, item) -> ComponentCopyingRecipe.save(recipes.output(),
+                    ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("full_display")), RecipeCategory.REDSTONE,
+                    new ItemStackTemplate(item), recipes.ingredient(PANEL_TAG),
+                    recipes.ingredient(CellContent.casingTag(CellCasing.SMALL))))
             .recipe((recipes, item) -> ComponentCopyingRecipe.save(recipes.output(),
                     ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("display_panel_from_full")),
                     RecipeCategory.REDSTONE, new ItemStackTemplate(DisplayContent.PANEL.get().asItem()),
@@ -107,7 +106,7 @@ public final class DisplayContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<DisplayPanelBlockEntity>> PANEL_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("display_panel",
-                    () -> new BlockEntityType<>(DisplayPanelBlockEntity::new, Set.of(PANEL.get(), FULL.get())));
+                    () -> new BlockEntityType<>(DisplayPanelBlockEntity::new, Set.of(PANEL.get(), FULL.get()), null));
 
     /** Tooltip: what the screen shows ({@code %s} source, {@code %s} mode). */
     public static final String SHOWS_KEY = "tooltip." + MaxtechStorage.MOD_ID + ".display.shows";

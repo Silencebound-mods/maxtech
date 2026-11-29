@@ -6,7 +6,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerSynchronizer;
-import net.minecraft.world.inventory.RemoteSlot;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -38,28 +37,28 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Port filter entries beyond exact (B09 item 18): fuzzy, tag and mod entries on import, export and storage bus ports,
@@ -70,7 +69,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class PortMatchGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos PORT = new BlockPos(3, 1, 1);
@@ -81,7 +80,7 @@ public final class PortMatchGameTests {
     private static final StackKey BIRCH = ItemKey.of(Items.BIRCH_LOG);
     private static final StackKey SPRUCE = ItemKey.of(Items.SPRUCE_LOG);
     private static final StackKey COAL = ItemKey.of(Items.COAL);
-    private static final Identifier LOGS = Identifier.withDefaultNamespace("logs");
+    private static final ResourceLocation LOGS = ResourceLocation.withDefaultNamespace("logs");
     private static final long POWER = 100_000;
     /** A test with {@code ports.filter.exportKeysPerOperation} at 2, in its own environment. */
     private static final String CAP = "port_match_cap_skips_full_kinds";
@@ -89,7 +88,8 @@ public final class PortMatchGameTests {
     private static final int OVERFLOW_KINDS = 1100;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -127,13 +127,16 @@ public final class PortMatchGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 800, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 800, 0, true)));
         }
         Holder<TestEnvironmentDefinition<?>> capped = event.registerEnvironment(MaxtechStorage.id(CAP),
                 new StorageTestEnvironment("ports.filter.exportKeysPerOperation", "2", false));
         event.registerTest(MaxtechStorage.id(CAP),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(CAP)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(CAP)),
                         new TestData<>(capped, STRUCTURE, 400, 0, true)));
     }
 
@@ -476,8 +479,7 @@ public final class PortMatchGameTests {
 
         CompoundTag saved = port.saveCustomOnly(helper.getLevel().registryAccess());
         PortBlockEntity loaded = new PortBlockEntity(port.getBlockPos(), port.getBlockState());
-        loaded.loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
         same(helper, loaded, "loaded");
 
         // The item a broken port drops, placed again.
@@ -490,13 +492,15 @@ public final class PortMatchGameTests {
                 item.useOn(new UseOnContext(helper.getLevel(), placer, InteractionHand.MAIN_HAND, item,
                         new BlockHitResult(target.getCenter(), Direction.UP, target, false))).consumesAction(),
                 "placing the item");
-        same(helper, helper.getBlockEntity(PORT.south(4), PortBlockEntity.class), "placed");
+        same(helper, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT.south(4),
+                PortBlockEntity.class), "placed");
 
         // The blueprint card onto a fresh port.
         helper.setBlock(PORT.south(2), PortContent.PORT.get().defaultBlockState());
-        PortBlockEntity pasted = helper.getBlockEntity(PORT.south(2), PortBlockEntity.class);
+        PortBlockEntity pasted = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                PORT.south(2), PortBlockEntity.class);
         DeviceSettings copied = port.copyableSettings();
-        pasted.copyableSettings().paste().accept(copied.copy().get());
+        pasted.copyableSettings().paste().accept(() -> copied.copy().get());
         same(helper, pasted, "pasted");
 
         // A save from before the entry settings: the filter alone.
@@ -504,8 +508,7 @@ public final class PortMatchGameTests {
         old.remove("filter_entries");
         old.remove("order");
         PortBlockEntity before = new PortBlockEntity(port.getBlockPos(), port.getBlockState());
-        before.loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), old));
+        before.loadCustomOnly(old, helper.getLevel().registryAccess());
         for (int i = 0; i < 3; i++) {
             helper.assertValueEqual(before.filter().mode(i), MatchMode.EXACT, "old save slot " + i);
             helper.assertValueEqual(before.filter().keep(i), 0, "old save keep " + i);
@@ -538,16 +541,17 @@ public final class PortMatchGameTests {
     @SuppressWarnings("removal") // makeMockServerPlayerInLevel is the way to put a player on the player list
     private static void menu(GameTestHelper helper) {
         PortBlockEntity port = port(helper, PortMode.EXPORT);
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         BlockPos near = helper.absolutePos(PORT.west());
-        player.snapTo(near.getX() + 0.5, near.getY(), near.getZ() + 0.5);
+        player.moveTo(near.getX() + 0.5, near.getY(), near.getZ() + 0.5);
         PortMenu menu = PortMenu.forPort(1, player.getInventory(), port);
         player.containerMenu = menu;
         port.filter().setItem(0, new ItemStack(Items.OAK_LOG));
-        menu.clicked(0, 1, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ClickType.PICKUP, player);
         helper.assertTrue(port.filter().getItem(0).is(Items.OAK_LOG), "right click kept the item");
         helper.assertValueEqual(port.filter().mode(0), MatchMode.FUZZY, "after one right click");
-        menu.clicked(0, 1, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ClickType.PICKUP, player);
         helper.assertValueEqual(port.filter().mode(0), MatchMode.TAG, "after two right clicks");
         int tags = PortFilter.tagOptions(new ItemStack(Items.OAK_LOG)).size();
         helper.assertTrue(tags > 0, "oak logs have tags");
@@ -570,8 +574,8 @@ public final class PortMatchGameTests {
         int[][] sent = new int[1][];
         menu.setSynchronizer(new ContainerSynchronizer() {
             @Override
-            public void sendInitialData(AbstractContainerMenu container, List<ItemStack> slotItems, ItemStack carried,
-                    int[] dataSlots) {
+            public void sendInitialData(AbstractContainerMenu container,
+                    net.minecraft.core.NonNullList<ItemStack> slotItems, ItemStack carried, int[] dataSlots) {
                 sent[0] = dataSlots.clone();
             }
 
@@ -585,11 +589,6 @@ public final class PortMatchGameTests {
 
             @Override
             public void sendDataChange(AbstractContainerMenu container, int id, int value) {
-            }
-
-            @Override
-            public RemoteSlot createSlot() {
-                return RemoteSlot.PLACEHOLDER;
             }
         });
         int[] values = sent[0];
@@ -621,12 +620,14 @@ public final class PortMatchGameTests {
     private static PortBlockEntity port(GameTestHelper helper, PortMode mode) {
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        return helper.getBlockEntity(PORT, PortBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
+                PortBlockEntity.class);
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper, ItemStack... stacks) {
         helper.setBlock(INVENTORY, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(INVENTORY, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                INVENTORY, ChestBlockEntity.class);
         for (int i = 0; i < stacks.length; i++) {
             chest.setItem(i, stacks[i]);
         }

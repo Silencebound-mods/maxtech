@@ -15,11 +15,11 @@ import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import java.util.UUID;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * What a request board does (M6e area G). A board shows the requests of its owner's team (the owner's research team,
@@ -71,9 +71,9 @@ public final class BoardService {
         if (!NetworkAccess.level(player, board).atLeast(AccessLevel.VIEW)) {
             return POST_DENIED_KEY;
         }
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         BoardData.Request request = BoardData.get(server).post(team(server, board), player.getUUID(),
-                player.getGameProfile().name(), item, wanted, StorageServerConfig.BOARD_MAX_REQUESTS.getAsInt());
+                player.getGameProfile().getName(), item, wanted, StorageServerConfig.BOARD_MAX_REQUESTS.getAsInt());
         return request == null ? FULL_KEY : POSTED_KEY;
     }
 
@@ -88,7 +88,7 @@ public final class BoardService {
                 || network.accessLevel(player) != AccessLevel.FULL) {
             return 0;
         }
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         UUID team = team(server, board);
         BoardData data = BoardData.get(server);
         BoardData.Request request = data.request(team, id);
@@ -147,7 +147,7 @@ public final class BoardService {
 
     /** Takes request {@code id} down for its poster or a player with full access to the board; false otherwise. */
     public static boolean cancel(ServerPlayer player, StorageDeviceBlockEntity board, int id) {
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         UUID team = team(server, board);
         BoardData data = BoardData.get(server);
         BoardData.Request request = data.request(team, id);

@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.storage.iface.InterfaceMenu;
 import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -58,8 +58,10 @@ public final class InterfaceScreen extends DeviceScreen<InterfaceMenu> {
 
     /** Over the ghost slots, says how to set them; over a fluid slot, the tank's amount and target. */
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        super.extractTooltip(graphics, mouseX, mouseY);
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         if (!menu.getCarried().isEmpty()) {
             return;
         }

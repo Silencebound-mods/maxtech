@@ -20,8 +20,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.slf4j.Logger;
 
 /**
@@ -71,7 +71,7 @@ public final class BulkDrivePerfGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             for (BulkDriveBlockEntity drive : drives) {
                 if (drive.network() == null) {
-                    throw helper.assertionException(Component.literal("a bulk drive is in no network"));
+                    throw new net.minecraft.gametest.framework.GameTestAssertException("a bulk drive is in no network");
                 }
             }
         }).thenExecute(() -> {

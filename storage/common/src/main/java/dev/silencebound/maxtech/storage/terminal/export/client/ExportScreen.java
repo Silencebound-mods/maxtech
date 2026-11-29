@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -235,7 +235,7 @@ public final class ExportScreen extends TerminalSubScreen {
             message = Component.literal(String.valueOf(e.getMessage()));
             failed = true;
         }
-        SystemToast.add(minecraft.getToastManager(), TOAST, title, message);
+        SystemToast.add(minecraft.getToasts(), TOAST, title, message);
         show(Component.empty().append(title).append(": ").append(message), failed);
     }
 

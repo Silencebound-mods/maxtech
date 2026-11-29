@@ -126,18 +126,20 @@ public final class GuideScenes {
      */
     public static CompoundTag capture(ServerLevel level, Scene scene, BlockPos origin) {
         StructureTemplate template = new StructureTemplate();
-        template.fillFromWorld(level, origin, scene.size(), false, List.of(Blocks.AIR, Blocks.STRUCTURE_VOID));
+        template.fillFromWorld(level, origin, scene.size(), false, Blocks.AIR);
         CompoundTag root = template.save(new CompoundTag());
         HolderLookup.Provider registries = level.registryAccess();
-        ListTag blocks = root.getListOrEmpty("blocks");
+        ListTag blocks = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "blocks");
         for (int i = 0; i < blocks.size(); i++) {
-            CompoundTag block = blocks.getCompoundOrEmpty(i);
+            CompoundTag block = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(blocks, i);
             if (block.getCompound("nbt").isEmpty()) {
                 continue;
             }
-            ListTag pos = block.getListOrEmpty("pos");
+            ListTag pos = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(block, "pos");
             BlockEntity entity = level
-                    .getBlockEntity(origin.offset(pos.getIntOr(0, 0), pos.getIntOr(1, 0), pos.getIntOr(2, 0)));
+                    .getBlockEntity(origin.offset(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(pos, 0, 0),
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(pos, 1, 0),
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(pos, 2, 0)));
             CompoundTag look = entity == null ? new CompoundTag() : entity.getUpdateTag(registries);
             if (look.isEmpty()) {
                 block.remove("nbt");

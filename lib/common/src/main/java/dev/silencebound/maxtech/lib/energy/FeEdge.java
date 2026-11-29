@@ -9,9 +9,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; edges reach other mods' blocks through it (MLE).
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**

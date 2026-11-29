@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.api.network.NodeConnectivity;
 import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  * {@link RemoteLinkNode} adds the far ends it links to. Asked only when a node is added or invalidated, never per tick.
  * Server thread only.
  */
-record StorageConnectivity(ServerLevel level, Identifier networkId) implements NodeConnectivity {
+record StorageConnectivity(ServerLevel level, ResourceLocation networkId) implements NodeConnectivity {
     private static final Direction[] SIDES = Direction.values();
 
     @Override

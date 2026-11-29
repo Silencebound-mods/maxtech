@@ -6,7 +6,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.neoforged.neoforge.common.data.ItemTagsProvider;
+import net.minecraft.data.tags.ItemTagsProvider;
 
 /** The item tags a mod's content declared. A subclass adding more calls {@code super.addTags} first. */
 public class ContentItemTagsProvider extends ItemTagsProvider {
@@ -14,7 +14,10 @@ public class ContentItemTagsProvider extends ItemTagsProvider {
 
     public ContentItemTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries,
             Content content) {
-        super(output, registries, content.modId());
+        super(output, registries,
+                CompletableFuture.completedFuture(net.minecraft.data.tags.TagsProvider.TagLookup.empty()),
+                content.modId(), new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(),
+                        java.util.Set.of(), false, null, null));
         this.content = content;
     }
 

@@ -25,26 +25,26 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The controller's upgrade cards (M7R item 2): the slots grow and shrink with the multiblock and no card is lost or
@@ -54,9 +54,10 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ControllerCardGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -87,8 +88,9 @@ public final class ControllerCardGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(plain, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(plain, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -97,7 +99,8 @@ public final class ControllerCardGameTests {
         ControllerCards cards = NetworkGameTests.controllerEntity(helper, core).cards();
         for (int i = 0; i < count; i++) {
             if (!cards.insert(card(kind), ClusterStats.Cards.fromConfig()).isEmpty()) {
-                throw helper.assertionException(Component.literal("card " + i + " of " + kind + " refused"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        ("card " + i + " of " + kind + " refused"));
             }
         }
     }
@@ -228,7 +231,7 @@ public final class ControllerCardGameTests {
                     // Shift-clicking a fifth amplifier from the inventory finds no slot either.
                     int inventoryStart = ClusterStats.Cards.MOST;
                     menu.slots.get(inventoryStart).set(card(CardKind.BATCH_AMPLIFIER));
-                    menu.clicked(inventoryStart, 0, ContainerInput.QUICK_MOVE, owner);
+                    menu.clicked(inventoryStart, 0, ClickType.QUICK_MOVE, owner);
                     helper.assertFalse(menu.slots.get(inventoryStart).getItem().isEmpty(), "stays in the inventory");
                     helper.assertValueEqual(controller.stats().batchPercent(), 200, "four amplifiers: +100 %");
                     helper.assertValueEqual(controller.stats().surgeReservePercent(), 10, "the regulator");
@@ -253,19 +256,19 @@ public final class ControllerCardGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, core);
             helper.assertTrue(device.network() == network, "network formed");
-            helper.assertValueEqual(transfer(helper, device).batchLimit(StackKey.Kind.ITEM), 64L, "plain batch");
+            helper.assertValueEqual(transfer(device).batchLimit(StackKey.Kind.ITEM), 64L, "plain batch");
         }).thenExecute(() -> install(helper, core, CardKind.BATCH_AMPLIFIER, 2)).thenExecute(() -> {
-            helper.assertValueEqual(transfer(helper, device).batchLimit(StackKey.Kind.ITEM), 96L, "two amplifiers");
+            helper.assertValueEqual(transfer(device).batchLimit(StackKey.Kind.ITEM), 96L, "two amplifiers");
             NetworkGameTests.controllerEntity(helper, core).cards().takeAll(stack -> {
             });
-            helper.assertValueEqual(transfer(helper, device).batchLimit(StackKey.Kind.ITEM), 64L, "cards out");
+            helper.assertValueEqual(transfer(device).batchLimit(StackKey.Kind.ITEM), 64L, "cards out");
         }).thenSucceed();
     }
 
-    private static StorageTransfer transfer(GameTestHelper helper, TestStorage.TestDevice device) {
+    private static StorageTransfer transfer(TestStorage.TestDevice device) {
         StorageTransfer transfer = device.deviceLink().transfer();
         if (transfer == null) {
-            throw helper.assertionException(Component.literal("device in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("device in no network");
         }
         return transfer;
     }
@@ -288,11 +291,13 @@ public final class ControllerCardGameTests {
                     install(helper, core, CardKind.SURGE_REGULATOR, 1);
                     helper.getLevel().destroyBlock(helper.absolutePos(core), true);
                 }).thenWaitUntil(() -> {
-                    ControllerBlockEntity successor = helper.getBlockEntity(next, ControllerBlockEntity.class);
+                    ControllerBlockEntity successor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, next, ControllerBlockEntity.class);
                     helper.assertTrue(successor.isPrimary(), "the next block took over");
                     helper.assertValueEqual(successor.cards().usable(), 5, "two blocks: 5 slots");
                 }).thenExecute(() -> {
-                    ControllerBlockEntity successor = helper.getBlockEntity(next, ControllerBlockEntity.class);
+                    ControllerBlockEntity successor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, next, ControllerBlockEntity.class);
                     helper.assertValueEqual(held(successor.cards()), 4, "all four cards moved");
                     helper.assertValueEqual(successor.cards(CardKind.BATCH_AMPLIFIER), 2, "amplifiers");
                     helper.assertValueEqual(successor.stats().surgeReservePercent(), 10, "the regulator works");
@@ -329,8 +334,10 @@ public final class ControllerCardGameTests {
                     helper.assertValueEqual(controller.cards(CardKind.BATCH_AMPLIFIER), 4, "four amplifiers");
                     helper.assertValueEqual(controller.cards(CardKind.SURGE_REGULATOR), 1, "the regulator");
                     helper.assertValueEqual(held(controller.cards()), 5, "five held");
-                    helper.assertValueEqual(held(helper.getBlockEntity(b, ControllerBlockEntity.class).cards()), 0,
-                            "B holds none");
+                    helper.assertValueEqual(
+                            held(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                                    .getBlockEntity(helper, b, ControllerBlockEntity.class).cards()),
+                            0, "B holds none");
                     helper.assertValueEqual(droppedCards(helper, b), 1, "one amplifier dropped at B");
                 }).thenSucceed();
     }
@@ -393,8 +400,7 @@ public final class ControllerCardGameTests {
                     CompoundTag tag = controller.saveWithoutMetadata(helper.getLevel().registryAccess());
                     ControllerBlockEntity copy = new ControllerBlockEntity(controller.getBlockPos(),
                             controller.getBlockState());
-                    copy.loadCustomOnly(
-                            TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
+                    copy.loadCustomOnly(tag, helper.getLevel().registryAccess());
                     helper.assertValueEqual(copy.cards().usable(), 4, "slot count");
                     helper.assertTrue(copy.cards().getItem(2).is(CardContent.SURGE_REGULATOR.get()), "slot 3");
                     helper.assertTrue(copy.cards().getItem(3).is(CardContent.EFFICIENCY_CORE.get()), "slot 4");

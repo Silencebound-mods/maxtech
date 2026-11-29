@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.platform;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 
 public interface RegistryHelper {
@@ -24,6 +24,6 @@ public interface RegistryHelper {
          * for {@code Properties.setId(...)} before they are constructed.
          */
         @Override
-        <T extends R> RegistryEntry<R, T> register(String name, Function<Identifier, ? extends T> factory);
+        <T extends R> RegistryEntry<R, T> register(String name, Function<ResourceLocation, ? extends T> factory);
     }
 }

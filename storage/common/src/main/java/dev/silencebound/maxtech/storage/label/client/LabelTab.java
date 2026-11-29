@@ -12,16 +12,16 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.DyeColor;
 
@@ -37,7 +37,7 @@ import net.minecraft.world.item.DyeColor;
  * controller, and the device's power priority. Clicking the status tab steps the power priority (M7L2). The status is
  * asked again once a second while the screen is open, so it follows the graphs and the energy. Client only.
  */
-public final class LabelTab extends AbstractButton {
+public final class LabelTab extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
     public static final int SIZE = 20;
     /** The power sign of a device turned off by logic: a plain warning red. */
     private static final int OFF_COLOUR = 0xFFFF5555;

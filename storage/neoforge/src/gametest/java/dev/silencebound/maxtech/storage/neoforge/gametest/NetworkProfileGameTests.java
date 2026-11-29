@@ -17,17 +17,15 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.server.permissions.PermissionSet;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The network profiler (M7C item 26): of two networks, the one whose device works hard every tick comes first in the
@@ -35,7 +33,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class NetworkProfileGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     /** How long the busy task works on each run. */
     private static final long BUSY_NANOS = 200_000;
@@ -68,8 +66,8 @@ public final class NetworkProfileGameTests {
         return new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), name),
                 ClientInformation.createDefault()) {
             @Override
-            public PermissionSet permissions() {
-                return LevelBasedPermissionSet.GAMEMASTER;
+            public int getPermissionLevel() {
+                return 2;
             }
         };
     }
@@ -81,7 +79,7 @@ public final class NetworkProfileGameTests {
         try {
             return dispatcher.execute(command, source);
         } catch (CommandSyntaxException e) {
-            throw helper.assertionException(Component.literal(command + ": " + e.getMessage()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException((command + ": " + e.getMessage()));
         }
     }
 

@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A button on the terminal screen's right edge that opens another screen over the same menu, such as the crafting jobs
@@ -32,10 +32,10 @@ import net.minecraft.resources.Identifier;
  *            the tab's red or amber badge with its reason, null for none (B09 item 21d); read every frame, so it must
  *            hand out a cached badge
  */
-public record TerminalTab(Identifier id, Identifier icon, Component title, Predicate<TerminalMenu> visible,
+public record TerminalTab(ResourceLocation id, ResourceLocation icon, Component title, Predicate<TerminalMenu> visible,
         Opener opener, Supplier<SideTabs.@Nullable Badge> badge) {
     /** A tab without a badge. */
-    public TerminalTab(Identifier id, Identifier icon, Component title, Predicate<TerminalMenu> visible,
+    public TerminalTab(ResourceLocation id, ResourceLocation icon, Component title, Predicate<TerminalMenu> visible,
             Opener opener) {
         this(id, icon, title, visible, opener, () -> null);
     }
@@ -47,7 +47,7 @@ public record TerminalTab(Identifier id, Identifier icon, Component title, Predi
     }
 
     /** The id of Storage's GUI sprite {@code terminal/<name>}. */
-    public static Identifier sprite(String name) {
+    public static ResourceLocation sprite(String name) {
         return MaxtechStorage.id("terminal/" + name);
     }
 }

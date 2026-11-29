@@ -9,13 +9,13 @@ import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.VarInt;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 class HighlightStoreTest {
-    private static final Identifier A = Identifier.fromNamespaceAndPath("test", "a");
-    private static final Identifier B = Identifier.fromNamespaceAndPath("test", "b");
+    private static final ResourceLocation A = ResourceLocation.fromNamespaceAndPath("test", "a");
+    private static final ResourceLocation B = ResourceLocation.fromNamespaceAndPath("test", "b");
 
     @Test
     void requestsExpireAndReplaceTheirChannel() {
@@ -38,7 +38,7 @@ class HighlightStoreTest {
     void dropsTheOldestChannelPastTheCap() {
         HighlightStore store = new HighlightStore();
         for (int i = 0; i <= HighlightStore.MAX_CHANNELS; i++) {
-            store.show(HighlightRequest.builder(Identifier.fromNamespaceAndPath("test", "c" + i))
+            store.show(HighlightRequest.builder(ResourceLocation.fromNamespaceAndPath("test", "c" + i))
                     .block(BlockPos.ZERO, -1).build());
         }
         assertEquals(HighlightStore.MAX_CHANNELS, store.active().size());
@@ -62,7 +62,7 @@ class HighlightStoreTest {
         assertEquals(0xFFFF0000, decoded.lineColour(0));
 
         FriendlyByteBuf bad = new FriendlyByteBuf(Unpooled.buffer());
-        bad.writeIdentifier(A);
+        bad.writeResourceLocation(A);
         VarInt.write(bad, 20);
         bad.writeBoolean(false);
         VarInt.write(bad, HighlightRequest.MAX_SHAPES + 1);

@@ -6,7 +6,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -23,7 +23,8 @@ final class NeoForgeRegistryHelper implements RegistryHelper {
             }
 
             @Override
-            public <T extends R> RegistryEntry<R, T> register(String name, Function<Identifier, ? extends T> factory) {
+            public <T extends R> RegistryEntry<R, T> register(String name,
+                    Function<ResourceLocation, ? extends T> factory) {
                 return new Entry<>(register.register(name, factory));
             }
         };
@@ -36,7 +37,7 @@ final class NeoForgeRegistryHelper implements RegistryHelper {
         }
 
         @Override
-        public Identifier id() {
+        public ResourceLocation id() {
             return holder.getId();
         }
 

@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#c:ingots/iron",
-    "#c:ingots/copper",
-    "#c:dusts/lumen_quartz",
-    "#c:dusts/lumen_quartz"
+    {
+      "tag": "c:ingots/iron"
+    },
+    {
+      "tag": "c:ingots/copper"
+    },
+    {
+      "tag": "c:dusts/lumen_quartz"
+    },
+    {
+      "tag": "c:dusts/lumen_quartz"
+    }
   ],
   "result": {
     "count": 2,

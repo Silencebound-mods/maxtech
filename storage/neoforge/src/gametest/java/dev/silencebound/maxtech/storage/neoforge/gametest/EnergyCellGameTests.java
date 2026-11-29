@@ -21,10 +21,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -33,7 +33,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -42,10 +41,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Energy cells (M6c area C): they fill with a generator's surplus once the controller is full and drain once it is
@@ -54,7 +53,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class EnergyCellGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -87,7 +86,8 @@ public final class EnergyCellGameTests {
 
     static EnergyCellBlockEntity cell(GameTestHelper helper, BlockPos pos, Block block) {
         helper.setBlock(pos, block);
-        return helper.getBlockEntity(pos, EnergyCellBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                EnergyCellBlockEntity.class);
     }
 
     private static int charge(GameTestHelper helper, BlockPos pos) {
@@ -108,8 +108,8 @@ public final class EnergyCellGameTests {
                 .thenExecute(() -> {
                     NetworkGameTests.power(helper, controller, 1_000_000);
                     helper.setBlock(generatorPos, MachineContent.block(MachineKind.FUEL_GENERATOR));
-                    MachineGameTests.insert(helper.getBlockEntity(generatorPos, FuelGeneratorBlockEntity.class),
-                            new ItemStack(Items.COAL));
+                    MachineGameTests.insert(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(
+                            helper, generatorPos, FuelGeneratorBlockEntity.class), new ItemStack(Items.COAL));
                 }).thenWaitUntil(() -> helper.assertTrue(cell.cellStore().stored() >= 4000, "cell not filling"))
                 .thenExecute(() -> {
                     helper.setBlock(generatorPos, Blocks.AIR);
@@ -187,8 +187,7 @@ public final class EnergyCellGameTests {
                 "FE in the item");
         helper.assertTrue(drop.getItem().isBarVisible(drop), "no charge bar");
         List<Component> lines = new ArrayList<>();
-        drop.getItem().appendHoverText(drop, Item.TooltipContext.EMPTY, TooltipDisplay.DEFAULT, lines::add,
-                TooltipFlag.NORMAL);
+        drop.getItem().appendHoverText(drop, Item.TooltipContext.EMPTY, lines, TooltipFlag.NORMAL);
         helper.assertTrue(lines.stream().anyMatch(line -> line.getContents() instanceof TranslatableContents t
                 && t.getKey().equals(EnergyContent.STORED_KEY)), "no stored line in " + lines);
         ItemStack empty = new ItemStack(EnergyContent.TIER_2.item().get());
@@ -222,7 +221,7 @@ public final class EnergyCellGameTests {
                         EnergyHandler handler = helper.getLevel().getCapability(Capabilities.Energy.BLOCK,
                                 helper.absolutePos(NetworkGameTests.at(3)), side);
                         if (handler == null) {
-                            throw helper.assertionException(Component.literal("no FE on " + side));
+                            throw new net.minecraft.gametest.framework.GameTestAssertException(("no FE on " + side));
                         }
                         try (Transaction transaction = Transaction.openRoot()) {
                             helper.assertValueEqual(handler.insert(limit * 3, transaction), limit, "in on " + side);
@@ -234,7 +233,7 @@ public final class EnergyCellGameTests {
                     EnergyHandler handler = helper.getLevel().getCapability(Capabilities.Energy.BLOCK,
                             helper.absolutePos(NetworkGameTests.at(3)), Direction.UP);
                     if (handler == null) {
-                        throw helper.assertionException(Component.literal("no FE"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("no FE");
                     }
                     try (Transaction transaction = Transaction.openRoot()) {
                         helper.assertValueEqual(handler.extract(limit * 3, transaction), limit, "out");

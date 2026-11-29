@@ -15,14 +15,14 @@ import java.util.UUID;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The executor's progress of every unfinished job of a level ({@link JobRun}), keyed by job id beside
  * {@link CraftingJobs}, saved with the level so a job survives restarts and its CPU's chunk unloading. Server thread.
  */
-public final class CraftingRuns extends SavedData {
+public final class CraftingRuns extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
     /**
      * A run naming an item of a removed mod (in its buffer, say) is kept as saved ({@link KeptList}) instead of losing
      * every run and the items their buffers hold.
@@ -77,7 +77,7 @@ public final class CraftingRuns extends SavedData {
      * Jobs not held are left alone. Called on those events only, never per tick; server thread, allocation-free.
      */
     public static void wakeHeld(NetworkState network) {
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         for (JobRun run : get(level).runs.values()) {
             Runnable wake = run.wake;
             if (run.lockHeld && wake != null

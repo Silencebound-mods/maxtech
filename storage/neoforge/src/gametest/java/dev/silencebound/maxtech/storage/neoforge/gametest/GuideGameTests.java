@@ -36,13 +36,13 @@ import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -64,7 +64,7 @@ import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.resource.ResourcePackLoader;
 import net.neoforged.neoforgespi.language.IModFileInfo;
 import org.jspecify.annotations.Nullable;
@@ -78,7 +78,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class GuideGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_7x2x3");
     private static final String[] NAMES = {"guide_pages", "guide_item", "guide_advancements", "guide_covers_items"};
     /** GuideME's folder for the guide {@code maxtech_storage:guide}, under a mod's {@code assets/<namespace>/}. */
     private static final String FOLDER = "guides/" + GuideContent.GUIDE.getNamespace() + "/"
@@ -119,7 +119,8 @@ public final class GuideGameTests {
             "usage_report_book", "quarantine_tag", "sensor", "sensor_part", "logic_controller", "logic_remote",
             "storage_block_tier_1");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> GuideGameTests::pages);
@@ -136,19 +137,20 @@ public final class GuideGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("guide"));
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 20, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 20, 0, true)));
         }
     }
 
     /** Every page parses, names real items and config values, links to shipped pages, and sits where expected. */
     private static void pages(GameTestHelper helper) {
         List<String> problems = new ArrayList<>();
-        Map<Identifier, ParsedGuidePage> pages = readPages(problems);
-        Map<Identifier, Identifier> itemPages = new TreeMap<>();
+        Map<ResourceLocation, ParsedGuidePage> pages = readPages(problems);
+        Map<ResourceLocation, ResourceLocation> itemPages = new TreeMap<>();
         for (ParsedGuidePage page : pages.values()) {
             checkPage(page, pages, problems);
-            for (Identifier item : itemIds(page, problems)) {
+            for (ResourceLocation item : itemIds(page, problems)) {
                 if (itemPages.put(item, page.getId()) != null) {
                     problems.add(page.getId() + ": item_ids entry " + item + " opens another page too");
                 }
@@ -169,14 +171,14 @@ public final class GuideGameTests {
         }
         helper.assertValueEqual(List.of(), problems, "guide page problems");
         for (String page : TOP_LEVEL) {
-            Identifier id = MaxtechStorage.id(page);
+            ResourceLocation id = MaxtechStorage.id(page);
             helper.assertTrue(pages.containsKey(id), "Storage ships guide page " + page);
             helper.assertValueEqual(Optional.empty(), parent(pages.get(id)), page + " should be top-level");
         }
         for (List<String> child : CHILDREN) {
-            Identifier id = MaxtechStorage.id(child.get(0));
+            ResourceLocation id = MaxtechStorage.id(child.get(0));
             helper.assertTrue(pages.containsKey(id), "Storage ships guide page " + id);
-            Identifier parent = MaxtechStorage.id(child.get(1));
+            ResourceLocation parent = MaxtechStorage.id(child.get(1));
             helper.assertValueEqual(Optional.of(parent), parent(pages.get(id)), id + " parent");
         }
         for (String item : ITEM_PAGES) {
@@ -186,7 +188,7 @@ public final class GuideGameTests {
         helper.succeed();
     }
 
-    private static Optional<Identifier> parent(@Nullable ParsedGuidePage page) {
+    private static Optional<ResourceLocation> parent(@Nullable ParsedGuidePage page) {
         FrontmatterNavigation navigation = page == null ? null : page.getFrontmatter().navigationEntry();
         return navigation == null ? Optional.empty() : Optional.ofNullable(navigation.parent());
     }
@@ -198,7 +200,7 @@ public final class GuideGameTests {
      */
     private static void coversItems(GameTestHelper helper) {
         List<String> problems = new ArrayList<>();
-        Set<Identifier> named = new HashSet<>();
+        Set<ResourceLocation> named = new HashSet<>();
         for (ParsedGuidePage page : readPages(problems).values()) {
             named.addAll(itemIds(page, problems));
             String namespace = page.getId().getNamespace();
@@ -226,7 +228,8 @@ public final class GuideGameTests {
      */
     @SuppressWarnings("removal") // makeMockServerPlayerInLevel is the way to put a player on the player list
     private static void advancements(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         AdvancementHolder previous = null;
         int lastStep = 0;
         for (StorageAdvancements.Entry entry : StorageAdvancements.STEPS) {
@@ -234,7 +237,8 @@ public final class GuideGameTests {
             lastStep = entry.step();
             AdvancementHolder holder = helper.getLevel().getServer().getAdvancements().get(entry.id());
             if (holder == null) {
-                throw helper.assertionException(Component.literal("advancement " + entry.id() + " is not loaded"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        ("advancement " + entry.id() + " is not loaded"));
             }
             helper.assertValueEqual(previous == null ? Optional.empty() : Optional.of(previous.id()),
                     holder.value().parent(), "parent of " + entry.id());
@@ -242,7 +246,7 @@ public final class GuideGameTests {
             helper.assertTrue(Language.getInstance().has(entry.titleKey()), "lang " + entry.titleKey());
             helper.assertTrue(Language.getInstance().has(entry.descriptionKey()), "lang " + entry.descriptionKey());
             helper.assertFalse(player.getAdvancements().getOrStartProgress(holder).isDone(), entry.id() + " not yet");
-            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(MaxtechStorage.id(entry.item())));
+            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(MaxtechStorage.id(entry.item())));
             player.getInventory().add(stack.copy());
             CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), stack);
             helper.assertTrue(player.getAdvancements().getOrStartProgress(holder).isDone(),
@@ -256,15 +260,15 @@ public final class GuideGameTests {
      * The pages of every loaded mod under the guide's folder, as the client's resource manager would list them; a
      * client asset read through each mod file's pack, since a server has no client resources.
      */
-    private static Map<Identifier, ParsedGuidePage> readPages(List<String> problems) {
-        Map<Identifier, ParsedGuidePage> pages = new TreeMap<>();
+    private static Map<ResourceLocation, ParsedGuidePage> readPages(List<String> problems) {
+        Map<ResourceLocation, ParsedGuidePage> pages = new TreeMap<>();
         PackLocationInfo location = new PackLocationInfo("maxtech_guide_check", Component.empty(), PackSource.DEFAULT,
                 Optional.empty());
         for (IModFileInfo file : ModList.get().getModFiles()) {
             try (PackResources pack = ResourcePackLoader.createPackForMod(file).openPrimary(location)) {
                 for (String namespace : pack.getNamespaces(PackType.CLIENT_RESOURCES)) {
                     pack.listResources(PackType.CLIENT_RESOURCES, namespace, FOLDER, (resourceId, resource) -> {
-                        Identifier id = resourceId.withPath(resourceId.getPath().substring(FOLDER.length() + 1));
+                        ResourceLocation id = resourceId.withPath(resourceId.getPath().substring(FOLDER.length() + 1));
                         if (!id.getPath().endsWith(".md") || id.getPath().startsWith("_")) {
                             return;
                         }
@@ -283,9 +287,9 @@ public final class GuideGameTests {
         return pages;
     }
 
-    private static void checkPage(ParsedGuidePage page, Map<Identifier, ParsedGuidePage> shipped,
+    private static void checkPage(ParsedGuidePage page, Map<ResourceLocation, ParsedGuidePage> shipped,
             List<String> problems) {
-        Identifier id = page.getId();
+        ResourceLocation id = page.getId();
         String namespace = id.getNamespace();
         FrontmatterNavigation navigation = page.getFrontmatter().navigationEntry();
         if (navigation == null) {
@@ -313,13 +317,13 @@ public final class GuideGameTests {
         });
     }
 
-    private static void checkTag(Identifier page, String namespace, MdxJsxElementFields element,
+    private static void checkTag(ResourceLocation page, String namespace, MdxJsxElementFields element,
             List<String> problems) {
         String name = element.name() == null ? "" : element.name();
         String idText = element.getAttributeString("id", "");
         switch (name) {
             case "ItemLink", "RecipeFor" -> {
-                Optional<Identifier> item = resolve(idText, namespace);
+                Optional<ResourceLocation> item = resolve(idText, namespace);
                 if (item.isEmpty() || !BuiltInRegistries.ITEM.containsKey(item.get())) {
                     problems.add(page + ": <" + name + "> " + idText + " is not an item");
                 }
@@ -347,21 +351,21 @@ public final class GuideGameTests {
      * A link to a page of the guide ({@code cells.md}, {@code cells.md#drives}, {@code #drives}) leads to a shipped
      * page and, with a {@code #fragment}, to an anchor on it.
      */
-    private static void checkLink(Identifier page, String url, Map<Identifier, ParsedGuidePage> shipped,
+    private static void checkLink(ResourceLocation page, String url, Map<ResourceLocation, ParsedGuidePage> shipped,
             List<String> problems) {
         if (url.contains("://")) {
             return;
         }
         int hash = url.indexOf('#');
         String target = hash < 0 ? url : url.substring(0, hash);
-        Optional<Identifier> id;
+        Optional<ResourceLocation> id;
         if (target.isEmpty()) {
             id = Optional.of(page);
         } else if (target.contains(":")) {
-            id = Optional.ofNullable(Identifier.tryParse(target));
+            id = Optional.ofNullable(ResourceLocation.tryParse(target));
         } else {
             String path = URI.create(page.getPath()).resolve(target).normalize().getPath();
-            id = Optional.ofNullable(Identifier.tryBuild(page.getNamespace(), path));
+            id = Optional.ofNullable(ResourceLocation.tryBuild(page.getNamespace(), path));
         }
         ParsedGuidePage to = id.map(shipped::get).orElse(null);
         if (to == null) {
@@ -393,7 +397,7 @@ public final class GuideGameTests {
     }
 
     /** The page's {@code item_ids}, resolved in its namespace; an entry that is no item is a problem. */
-    private static List<Identifier> itemIds(ParsedGuidePage page, List<String> problems) {
+    private static List<ResourceLocation> itemIds(ParsedGuidePage page, List<String> problems) {
         Object raw = page.getFrontmatter().additionalProperties().get("item_ids");
         if (raw == null) {
             return List.of();
@@ -402,9 +406,9 @@ public final class GuideGameTests {
             problems.add(page.getId() + ": item_ids is not a list");
             return List.of();
         }
-        List<Identifier> ids = new ArrayList<>();
+        List<ResourceLocation> ids = new ArrayList<>();
         for (Object entry : list) {
-            Optional<Identifier> id = resolve(String.valueOf(entry), page.getId().getNamespace());
+            Optional<ResourceLocation> id = resolve(String.valueOf(entry), page.getId().getNamespace());
             if (id.isEmpty() || !BuiltInRegistries.ITEM.containsKey(id.get())) {
                 problems.add(page.getId() + ": item_ids entry " + entry + " is not an item");
             } else {
@@ -427,12 +431,12 @@ public final class GuideGameTests {
     }
 
     /** An id as GuideME reads it: without a namespace it is in the page's. */
-    private static Optional<Identifier> resolve(String text, String namespace) {
+    private static Optional<ResourceLocation> resolve(String text, String namespace) {
         if (text.isEmpty()) {
             return Optional.empty();
         }
-        return Optional
-                .ofNullable(text.contains(":") ? Identifier.tryParse(text) : Identifier.tryBuild(namespace, text));
+        return Optional.ofNullable(
+                text.contains(":") ? ResourceLocation.tryParse(text) : ResourceLocation.tryBuild(namespace, text));
     }
 
     /**
@@ -442,11 +446,12 @@ public final class GuideGameTests {
      */
     private static void guideItem(GameTestHelper helper) {
         helper.assertTrue(ModList.get().isLoaded("guideme"), "GuideME is loaded");
-        helper.assertTrue(BuiltInRegistries.ITEM.containsKey(Identifier.fromNamespaceAndPath("guideme", "guide")),
+        helper.assertTrue(BuiltInRegistries.ITEM.containsKey(ResourceLocation.fromNamespaceAndPath("guideme", "guide")),
                 "GuideME's items are registered");
         ItemStack manual = new ItemStack(GuideContent.STORAGE_MANUAL.get());
         if (!(manual.getItem() instanceof StorageManualItem book)) {
-            throw helper.assertionException(Component.literal("the manual should be a StorageManualItem"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "the manual should be a StorageManualItem");
         }
         helper.assertValueEqual(MaxtechStorage.id("guide"), book.guide(), "the manual's guide");
         helper.assertTrue(
@@ -454,19 +459,22 @@ public final class GuideGameTests {
                 "the guide's start page ships in GuideME's folder for its id");
 
         ResourceKey<Recipe<?>> key = ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("storage_manual"));
-        RecipeHolder<?> recipe = helper.getLevel().recipeAccess().byKey(key)
-                .orElseThrow(() -> helper.assertionException(Component.literal("the manual's recipe should load")));
+        RecipeHolder<?> recipe = helper.getLevel().getRecipeManager().byKey(key.location()).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException("the manual's recipe should load"));
         if (!(recipe.value() instanceof ShapelessRecipe shapeless)) {
-            throw helper.assertionException(Component.literal("the manual's recipe is shapeless: " + recipe.value()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("the manual's recipe is shapeless: " + recipe.value()));
         }
         // The c:gems/lumen_quartz ingredient holds Storage's lumen quartz.
-        ItemStack quartz = new ItemStack(BuiltInRegistries.ITEM.getValue(MaxtechStorage.id("lumen_quartz")));
+        ItemStack quartz = new ItemStack(BuiltInRegistries.ITEM.get(MaxtechStorage.id("lumen_quartz")));
         CraftingInput input = CraftingInput.of(2, 1, List.of(new ItemStack(Items.BOOK), quartz));
         helper.assertTrue(shapeless.matches(input, helper.getLevel()), "a book and a lumen quartz make the manual");
         helper.assertFalse(
                 shapeless.matches(CraftingInput.of(1, 1, List.of(new ItemStack(Items.BOOK))), helper.getLevel()),
                 "a book alone makes nothing");
-        helper.assertTrue(shapeless.assemble(input).is(GuideContent.STORAGE_MANUAL.get()), "the result");
+        helper.assertTrue(shapeless.assemble(input, java.util.Objects
+                .requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer()).registryAccess())
+                .is(GuideContent.STORAGE_MANUAL.get()), "the result");
 
         CreativeModeTab tab = ModCreativeTabs.STORAGE.get();
         tab.buildContents(new CreativeModeTab.ItemDisplayParameters(helper.getLevel().enabledFeatures(), false,
@@ -479,7 +487,7 @@ public final class GuideGameTests {
 
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, manual);
-        InteractionResult result = manual.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        InteractionResult result = manual.use(helper.getLevel(), player, InteractionHand.MAIN_HAND).getResult();
         helper.assertTrue(result.consumesAction(), "using the manual succeeds: " + result);
         helper.assertTrue(player.getMainHandItem().is(GuideContent.STORAGE_MANUAL.get()), "the manual stays");
         helper.succeed();

@@ -6,7 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -16,14 +16,14 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public final class PackReaders {
     /** One loaded reader file. */
-    public record Entry(Identifier id, PackReader reader) {
+    public record Entry(ResourceLocation id, PackReader reader) {
     }
 
     /** One value a block gets from its readers after overrides: which reader gives it, and how. */
-    public record Merged(String name, Identifier reader, ReaderValue value) {
+    public record Merged(String name, ResourceLocation reader, ReaderValue value) {
     }
 
-    // By the id as text (namespace, then path): Identifier#compareTo compares the path first.
+    // By the id as text (namespace, then path): ResourceLocation#compareTo compares the path first.
     private static final Comparator<Entry> BY_ID = Comparator.comparing(entry -> entry.id().toString());
 
     // Safe across threads: in single player the tag update that bumps the generation may come from the client thread.
@@ -34,9 +34,9 @@ public final class PackReaders {
     }
 
     /** Takes the readers of a (re)load, replacing all earlier ones. */
-    public static void apply(Map<Identifier, PackReader> loaded) {
+    public static void apply(Map<ResourceLocation, PackReader> loaded) {
         List<Entry> sorted = new ArrayList<>(loaded.size());
-        for (Map.Entry<Identifier, PackReader> entry : loaded.entrySet()) {
+        for (Map.Entry<ResourceLocation, PackReader> entry : loaded.entrySet()) {
             sorted.add(new Entry(entry.getKey(), entry.getValue()));
         }
         sorted.sort(BY_ID);

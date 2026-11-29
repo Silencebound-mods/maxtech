@@ -27,8 +27,8 @@ public final class CreativeEnergyContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CreativeEnergyBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("creative_energy_source",
-                    () -> new BlockEntityType<>(CreativeEnergyBlockEntity::new, Set.of(CREATIVE_ENERGY_SOURCE.get())));
+            .register("creative_energy_source", () -> new BlockEntityType<>(CreativeEnergyBlockEntity::new,
+                    Set.of(CREATIVE_ENERGY_SOURCE.get()), null));
 
     public static final String PUSH_ON_KEY = "message." + MaxtechStorage.MOD_ID + ".creative_energy.push_on";
     public static final String PUSH_OFF_KEY = "message." + MaxtechStorage.MOD_ID + ".creative_energy.push_off";

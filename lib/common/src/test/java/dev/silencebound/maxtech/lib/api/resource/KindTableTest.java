@@ -9,13 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.serialization.Codec;
 import java.util.Optional;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /** Registration, freezing and lookups of {@link KindTable}, the registry behind {@link ResourceKinds}. */
 class KindTableTest {
     private static ResourceKind<String> register(KindTable table, String path) {
-        return table.register(Identifier.fromNamespaceAndPath("test", path), Codec.STRING,
+        return table.register(ResourceLocation.fromNamespaceAndPath("test", path), Codec.STRING,
                 ByteBufCodecs.STRING_UTF8.cast(), key -> key, AmountUnit.ITEMS);
     }
 
@@ -29,8 +29,8 @@ class KindTableTest {
         assertEquals(2, table.count());
         assertSame(first, table.byIndex(0));
         assertSame(second, table.byIndex(1));
-        assertEquals(Optional.of(second), table.byId(Identifier.fromNamespaceAndPath("test", "second")));
-        assertEquals(Optional.empty(), table.byId(Identifier.fromNamespaceAndPath("test", "third")));
+        assertEquals(Optional.of(second), table.byId(ResourceLocation.fromNamespaceAndPath("test", "second")));
+        assertEquals(Optional.empty(), table.byId(ResourceLocation.fromNamespaceAndPath("test", "third")));
         assertThrows(IndexOutOfBoundsException.class, () -> table.byIndex(2));
         assertThrows(IndexOutOfBoundsException.class, () -> table.byIndex(-1));
     }

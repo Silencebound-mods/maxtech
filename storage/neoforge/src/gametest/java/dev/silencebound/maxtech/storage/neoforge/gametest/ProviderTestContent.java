@@ -19,10 +19,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
 
 /**
  * GameTest-only content for the provider tests: a fluid machine with an input tank on top and an output tank on every
@@ -36,11 +36,10 @@ final class ProviderTestContent {
             .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, FluidMachineBlock> FLUID_MACHINE = BLOCKS.register("test_fluid_machine",
-            id -> new FluidMachineBlock(
-                    BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new FluidMachineBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<FluidMachine>> FLUID_MACHINE_TYPE = BLOCK_ENTITIES
             .register("test_fluid_machine",
-                    () -> new BlockEntityType<>(FluidMachine::new, Set.of(FLUID_MACHINE.get())));
+                    () -> new BlockEntityType<>(FluidMachine::new, Set.of(FLUID_MACHINE.get()), null));
 
     private ProviderTestContent() {
     }

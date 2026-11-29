@@ -35,11 +35,11 @@ public record Alarm(String key, int kind, Component text, long raised, boolean a
     /** Longest name of who acknowledged an alarm. */
     public static final int MAX_BY = 64;
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, Alarm> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.stringUtf8(MAX_KEY), Alarm::key, ByteBufCodecs.VAR_INT, Alarm::kind,
-            ComponentSerialization.TRUSTED_STREAM_CODEC, Alarm::text, ByteBufCodecs.VAR_LONG, Alarm::raised,
-            ByteBufCodecs.BOOL, Alarm::active, ByteBufCodecs.VAR_LONG, Alarm::cleared, ByteBufCodecs.stringUtf8(MAX_BY),
-            Alarm::ackBy, ByteBufCodecs.VAR_LONG, Alarm::ackAt, Alarm::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, Alarm> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
+            .composite(ByteBufCodecs.stringUtf8(MAX_KEY), Alarm::key, ByteBufCodecs.VAR_INT, Alarm::kind,
+                    ComponentSerialization.TRUSTED_STREAM_CODEC, Alarm::text, ByteBufCodecs.VAR_LONG, Alarm::raised,
+                    ByteBufCodecs.BOOL, Alarm::active, ByteBufCodecs.VAR_LONG, Alarm::cleared,
+                    ByteBufCodecs.stringUtf8(MAX_BY), Alarm::ackBy, ByteBufCodecs.VAR_LONG, Alarm::ackAt, Alarm::new);
 
     /** An alarm as the controller saves it. */
     public static final Codec<Alarm> CODEC = RecordCodecBuilder

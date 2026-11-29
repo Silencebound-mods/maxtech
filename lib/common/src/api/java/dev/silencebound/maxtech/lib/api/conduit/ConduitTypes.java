@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.api.conduit;
 import java.util.Optional;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import org.jspecify.annotations.Nullable;
 
@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 public final class ConduitTypes {
     /** Key of the conduit type registry, {@code maxtech_lib:conduit_type}. */
     public static final ResourceKey<Registry<ConduitType>> REGISTRY_KEY = ResourceKey
-            .createRegistryKey(Identifier.fromNamespaceAndPath("maxtech_lib", "conduit_type"));
+            .createRegistryKey(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "conduit_type"));
 
     private static volatile @Nullable Registry<ConduitType> registry;
 
@@ -29,10 +29,10 @@ public final class ConduitTypes {
     public static Registry<ConduitType> registry() {
         Registry<ConduitType> result = registry;
         if (result == null) {
-            Registry<?> found = BuiltInRegistries.REGISTRY.getValue(REGISTRY_KEY.identifier());
+            Registry<?> found = BuiltInRegistries.REGISTRY.get(REGISTRY_KEY.location());
             if (found == null) {
                 throw new IllegalStateException(
-                        "Conduit type registry " + REGISTRY_KEY.identifier() + " has not been created");
+                        "Conduit type registry " + REGISTRY_KEY.location() + " has not been created");
             }
             result = (Registry<ConduitType>) found;
             registry = result;
@@ -41,13 +41,13 @@ public final class ConduitTypes {
     }
 
     /** The conduit type registered under {@code id}, or empty if there is none. */
-    public static Optional<ConduitType> byId(Identifier id) {
+    public static Optional<ConduitType> byId(ResourceLocation id) {
         return registry().getOptional(id);
     }
 
     /** The id {@code type} is registered under; throws {@link IllegalArgumentException} if it is not registered. */
-    public static Identifier idOf(ConduitType type) {
-        Identifier id = registry().getKey(type);
+    public static ResourceLocation idOf(ConduitType type) {
+        ResourceLocation id = registry().getKey(type);
         if (id == null) {
             throw new IllegalArgumentException(type + " is not registered");
         }

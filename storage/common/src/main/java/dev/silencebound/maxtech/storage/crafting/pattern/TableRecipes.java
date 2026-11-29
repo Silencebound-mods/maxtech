@@ -7,13 +7,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SelectableRecipe;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
@@ -50,13 +49,14 @@ public final class TableRecipes {
         }
         SingleRecipeInput input = new SingleRecipeInput(item.toStack(1));
         StonecutterRecipe named = byId(level, pattern.recipe(), StonecutterRecipe.class);
-        if (named != null && named.matches(input, level) && gives(pattern, named.assemble(input))) {
-            return () -> named.assemble(input);
+        if (named != null && named.matches(input, level)
+                && gives(pattern, named.assemble(input, level.registryAccess()))) {
+            return () -> named.assemble(input, level.registryAccess());
         }
         for (RecipeHolder<StonecutterRecipe> holder : stonecutting(level, input.item())) {
             StonecutterRecipe recipe = holder.value();
-            if (gives(pattern, recipe.assemble(input))) {
-                return () -> recipe.assemble(input);
+            if (gives(pattern, recipe.assemble(input, level.registryAccess()))) {
+                return () -> recipe.assemble(input, level.registryAccess());
             }
         }
         return null;
@@ -86,12 +86,13 @@ public final class TableRecipes {
                 slots[place[i]] = stacks[i];
             }
             SmithingRecipeInput input = new SmithingRecipeInput(slots[0], slots[1], slots[2]);
-            if (named != null && named.matches(input, level) && gives(pattern, named.assemble(input))) {
-                return () -> named.assemble(input);
+            if (named != null && named.matches(input, level)
+                    && gives(pattern, named.assemble(input, level.registryAccess()))) {
+                return () -> named.assemble(input, level.registryAccess());
             }
             SmithingRecipe found = smithing(level, input).map(RecipeHolder::value).orElse(null);
-            if (found != null && gives(pattern, found.assemble(input))) {
-                return () -> found.assemble(input);
+            if (found != null && gives(pattern, found.assemble(input, level.registryAccess()))) {
+                return () -> found.assemble(input, level.registryAccess());
             }
         }
         return null;
@@ -103,24 +104,22 @@ public final class TableRecipes {
         if (input.isEmpty()) {
             return out;
         }
-        for (SelectableRecipe.SingleInputEntry<StonecutterRecipe> entry : level.recipeAccess().stonecutterRecipes()
-                .selectByInput(input).entries()) {
-            entry.recipe().recipe().ifPresent(out::add);
-        }
+        out.addAll(
+                level.getRecipeManager().getRecipesFor(RecipeType.STONECUTTING, new SingleRecipeInput(input), level));
         return out;
     }
 
     /** The smithing recipe {@code input} matches, if any. */
     public static Optional<RecipeHolder<SmithingRecipe>> smithing(ServerLevel level, SmithingRecipeInput input) {
-        return level.recipeAccess().getRecipeFor(RecipeType.SMITHING, input, level);
+        return level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, input, level);
     }
 
     /** The recipe with id {@code id} if it is a {@code type}. */
-    private static <T> @Nullable T byId(ServerLevel level, Optional<Identifier> id, Class<T> type) {
+    private static <T> @Nullable T byId(ServerLevel level, Optional<ResourceLocation> id, Class<T> type) {
         if (id.isEmpty()) {
             return null;
         }
-        Optional<RecipeHolder<?>> holder = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, id.get()));
+        Optional<RecipeHolder<?>> holder = level.getRecipeManager().byKey(id.get());
         return holder.isPresent() && type.isInstance(holder.get().value()) ? type.cast(holder.get().value()) : null;
     }
 

@@ -21,7 +21,7 @@ public final class RemoteClient {
         if (!StorageClientConfig.remotePings()) {
             return;
         }
-        SystemToast.add(Minecraft.getInstance().getToastManager(), ID, Component.translatable(RemoteContent.PING_KEY),
+        SystemToast.add(Minecraft.getInstance().getToasts(), ID, Component.translatable(RemoteContent.PING_KEY),
                 payload.notice().line());
     }
 }

@@ -35,7 +35,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -45,8 +45,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The pattern overview and pattern priorities (M7C items 1 and 2): the terminal tab lists both providers' patterns with
@@ -103,17 +103,18 @@ public final class PatternOverviewGameTests {
         helper.setBlock(pos.north(), Blocks.STONE);
         helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
                 Direction.NORTH));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(pos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, PatternProviderBlockEntity.class);
         for (int i = 0; i < patterns.size(); i++) {
             provider.logic().slots().setItem(i, PatternItem.encode(patterns.get(i)));
         }
         return provider;
     }
 
-    private static NetworkState network(GameTestHelper helper, PatternProviderBlockEntity provider) {
+    private static NetworkState network(PatternProviderBlockEntity provider) {
         NetworkState network = provider.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the provider is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the provider is in no network");
         }
         return network;
     }
@@ -121,19 +122,21 @@ public final class PatternOverviewGameTests {
     private static CraftingSession session(GameTestHelper helper, ServerPlayer player, List<CustomPacketPayload> sent,
             int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                helper.getBlockEntity(NetworkGameTests.at(4), TerminalBlockEntity.class), update -> {
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                        NetworkGameTests.at(4), TerminalBlockEntity.class),
+                update -> {
                 }, sent::add);
         player.containerMenu = menu;
         return Objects.requireNonNull(menu.crafting());
     }
 
-    private static PatternOverview.Patterns last(GameTestHelper helper, List<CustomPacketPayload> sent) {
+    private static PatternOverview.Patterns last(List<CustomPacketPayload> sent) {
         for (int i = sent.size() - 1; i >= 0; i--) {
             if (sent.get(i) instanceof PatternOverview.Patterns patterns) {
                 return patterns;
             }
         }
-        throw helper.assertionException(Component.literal("no pattern list sent"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("no pattern list sent");
     }
 
     /** Owner and crafter on a secured network with two providers and a terminal. */
@@ -147,7 +150,7 @@ public final class PatternOverviewGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
-                .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.CRAFT));
+                .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT));
         return new ServerPlayer[]{owner, crafter};
     }
 
@@ -163,11 +166,11 @@ public final class PatternOverviewGameTests {
         List<CustomPacketPayload> toOwner = new ArrayList<>();
         List<CustomPacketPayload> toCrafter = new ArrayList<>();
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, first) == network(helper, second), "one network");
+            helper.assertTrue(network(first) == network(second), "one network");
         }).thenExecute(() -> {
             CraftingSession mine = session(helper, players[0], toOwner, 51);
             helper.assertTrue(PatternOverview.watch(mine), "owner's list");
-            PatternOverview.Patterns list = last(helper, toOwner);
+            PatternOverview.Patterns list = last(toOwner);
             helper.assertTrue(list.canEdit(), "owner may edit");
             helper.assertValueEqual(list.rows().size(), 3, "three patterns");
             helper.assertValueEqual(list.rows().get(0).pos(), helper.absolutePos(NetworkGameTests.at(3)),
@@ -187,7 +190,7 @@ public final class PatternOverviewGameTests {
                             new PatternOverview.SetPriority(51, birch.pos(), birch.facing(), birch.slot(), 7)),
                     "owner's priority");
             helper.assertValueEqual(PatternItem.priority(second.logic().slots().getItem(0)), 7, "on the item");
-            helper.assertValueEqual(last(helper, toOwner).rows().get(2).priority(), 7, "in the next list");
+            helper.assertValueEqual(last(toOwner).rows().get(2).priority(), 7, "in the next list");
             helper.assertFalse(PatternOverview.setPriority(mine,
                     new PatternOverview.SetPriority(51, birch.pos(), birch.facing(), 5, 3)), "an empty slot");
             helper.assertFalse(
@@ -203,13 +206,13 @@ public final class PatternOverviewGameTests {
 
             RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());
-            PatternOverview.Patterns.CODEC.encode(buffer, last(helper, toOwner));
-            helper.assertValueEqual(PatternOverview.Patterns.CODEC.decode(buffer), last(helper, toOwner),
+            PatternOverview.Patterns.CODEC.encode(buffer, last(toOwner));
+            helper.assertValueEqual(PatternOverview.Patterns.CODEC.decode(buffer), last(toOwner),
                     "list after the codec");
 
             CraftingSession theirs = session(helper, players[1], toCrafter, 52);
             helper.assertTrue(PatternOverview.watch(theirs), "crafter's list");
-            helper.assertFalse(last(helper, toCrafter).canEdit(), "crafter may not edit");
+            helper.assertFalse(last(toCrafter).canEdit(), "crafter may not edit");
             helper.assertFalse(
                     PatternOverview.setPriority(theirs,
                             new PatternOverview.SetPriority(52, birch.pos(), birch.facing(), birch.slot(), 1)),
@@ -233,21 +236,20 @@ public final class PatternOverviewGameTests {
         PatternProviderBlockEntity oak = provider(helper, 3, List.of(sticks(OAK)));
         PatternProviderBlockEntity birch = provider(helper, 5, List.of(sticks(BIRCH)));
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, oak) == network(helper, birch), "one network");
+            helper.assertTrue(network(oak) == network(birch), "one network");
         }).thenExecute(() -> {
-            NetworkState network = network(helper, oak);
+            NetworkState network = network(oak);
             NetworkGameTests.insert(network, OAK, 64);
             NetworkGameTests.insert(network, BIRCH, 64);
             helper.assertTrue(birch.logic().setPriority(0, 5), "birch first");
         }).thenExecute(() -> {
-            NetworkState network = network(helper, oak);
+            NetworkState network = network(oak);
             assertUses(helper, network, BIRCH, OAK, "the higher priority pattern");
             extract(network, BIRCH, 64);
             assertUses(helper, network, OAK, BIRCH, "the fallback without birch");
             NetworkGameTests.insert(network, BIRCH, 64);
             helper.assertTrue(oak.logic().setPriority(0, 9), "oak first now");
-        }).thenExecute(() -> assertUses(helper, network(helper, oak), OAK, BIRCH, "oak after its priority rose"))
-                .thenSucceed();
+        }).thenExecute(() -> assertUses(helper, network(oak), OAK, BIRCH, "oak after its priority rose")).thenSucceed();
     }
 
     private static void extract(NetworkState network, StackKey key, long amount) {
@@ -273,8 +275,8 @@ public final class PatternOverviewGameTests {
         ServerPlayer[] players = secured(helper);
         PatternProviderBlockEntity provider = provider(helper, 3, List.of(sticks(OAK)));
         List<CustomPacketPayload> sent = new ArrayList<>();
-        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
-            NetworkState network = network(helper, provider);
+        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
+            NetworkState network = network(provider);
             CraftingSession mine = session(helper, players[0], sent, 61);
             BlockPos pos = helper.absolutePos(NetworkGameTests.at(3));
             ProviderLogic found = PatternOverview.find(network, pos, Direction.NORTH);
@@ -282,7 +284,8 @@ public final class PatternOverviewGameTests {
             helper.assertTrue(PatternOverview.find(network, pos, Direction.SOUTH) == null, "wrong facing");
             helper.assertFalse(PatternOverview.open(mine, new PatternOverview.Open(61, pos.above(), Direction.NORTH)),
                     "no provider there");
-            TerminalBlockEntity terminal = helper.getBlockEntity(NetworkGameTests.at(4), TerminalBlockEntity.class);
+            TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, NetworkGameTests.at(4), TerminalBlockEntity.class);
             Predicate<Player> valid = PatternOverview.remoteValid(provider.logic(), network, terminal);
             BlockPos at = helper.absolutePos(NetworkGameTests.at(4)).above();
             players[0].setPos(at.getX(), at.getY(), at.getZ());
@@ -309,7 +312,7 @@ public final class PatternOverviewGameTests {
         PatternProviderBlockEntity foreign = provider(helper, 9, List.of(sticks(BIRCH)));
         List<CustomPacketPayload> sent = new ArrayList<>();
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, own) != network(helper, foreign), "two networks");
+            helper.assertTrue(network(own) != network(foreign), "two networks");
         }).thenExecute(() -> {
             CraftingSession mine = session(helper, players[0], sent, 71);
             BlockPos ownPos = helper.absolutePos(NetworkGameTests.at(3));
@@ -340,9 +343,9 @@ public final class PatternOverviewGameTests {
         PatternProviderBlockEntity first = provider(helper, 3, List.of(sticks(OAK), torch()));
         PatternProviderBlockEntity second = provider(helper, 5, List.of(sticks(BIRCH)));
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, first) == network(helper, second), "one network");
+            helper.assertTrue(network(first) == network(second), "one network");
         }).thenExecute(() -> {
-            NetworkState network = network(helper, first);
+            NetworkState network = network(first);
             PatternOverview.Patterns all = PatternOverview.patterns(1, network, true);
             helper.assertValueEqual(all.rows().size(), 3, "all rows within the real bound");
             RegistryFriendlyByteBuf one = new RegistryFriendlyByteBuf(Unpooled.buffer(),

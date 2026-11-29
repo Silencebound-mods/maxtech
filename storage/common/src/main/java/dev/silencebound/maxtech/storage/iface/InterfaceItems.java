@@ -13,7 +13,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 
 /**
@@ -51,7 +50,7 @@ public final class InterfaceItems {
     public static void appendTooltip(ItemStack stack, Consumer<Component> lines) {
         ItemContainerContents config = stack.get(configType());
         if (config != null) {
-            long set = config.nonEmptyItemCopyStream().count();
+            long set = config.nonEmptyStream().map(net.minecraft.world.item.ItemStack::copy).count();
             if (set > 0) {
                 lines.accept(Component.translatable(InterfaceContent.TOOLTIP_SLOTS_KEY, set));
             }
@@ -79,7 +78,7 @@ public final class InterfaceItems {
         }
         ItemContainerContents card = stack.get(cardType());
         if (card != null) {
-            card.nonEmptyItemCopyStream().findFirst().ifPresent(held -> lines
+            card.nonEmptyStream().map(net.minecraft.world.item.ItemStack::copy).findFirst().ifPresent(held -> lines
                     .accept(Component.translatable(InterfaceContent.TOOLTIP_CARD_KEY, held.getHoverName())));
         }
     }
@@ -91,9 +90,10 @@ public final class InterfaceItems {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                Consumer<Component> lines, TooltipFlag flag) {
-            super.appendHoverText(stack, context, display, lines, flag);
+        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+                TooltipFlag flag) {
+            Consumer<Component> lines = portLines::add;
+            super.appendHoverText(stack, context, portLines, flag);
             appendTooltip(stack, lines);
         }
     }

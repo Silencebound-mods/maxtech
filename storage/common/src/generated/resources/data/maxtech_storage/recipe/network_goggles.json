@@ -2,15 +2,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "D": "#maxtech_storage:display_glass",
-    "L": "#maxtech_storage:basic_logic_processor",
-    "P": "#c:plates/signal_alloy"
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    }
   },
   "pattern": [
     "PLP",
     "D D"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:network_goggles"
   }
 }

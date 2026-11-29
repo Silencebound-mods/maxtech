@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: the store runs in a NeoForge transaction, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Pickup overflow (M6e): when a player touches an item on the ground that their inventory has no room for at all, the

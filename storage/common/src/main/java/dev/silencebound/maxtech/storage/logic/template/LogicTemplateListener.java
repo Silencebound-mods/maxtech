@@ -6,9 +6,9 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.resources.FileToIdConverter;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import dev.silencebound.maxtech.storage.shim.CodecJsonReloadListener;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
@@ -22,27 +22,27 @@ import org.slf4j.Logger;
  */
 public final class LogicTemplateListener
         extends
-            SimplePreparableReloadListener<Map<Identifier, LogicTemplate<LogicKey>>> {
+            SimplePreparableReloadListener<Map<ResourceLocation, LogicTemplate<LogicKey>>> {
     /** The folder inside a namespace's data that holds template files. */
     public static final String DIRECTORY = MaxtechStorage.MOD_ID + "/logic_templates";
     /** The listener's key for the loader. */
-    public static final Identifier ID = MaxtechStorage.id("logic_templates");
+    public static final ResourceLocation ID = MaxtechStorage.id("logic_templates");
     /** The codec of a template file. */
     public static final com.mojang.serialization.Codec<LogicTemplate<LogicKey>> CODEC = LogicTemplate
             .codec(LogicKey.GRAPH_CODEC);
     private static final Logger LOGGER = LogUtils.getLogger();
 
     @Override
-    protected Map<Identifier, LogicTemplate<LogicKey>> prepare(ResourceManager manager, ProfilerFiller profiler) {
-        Map<Identifier, LogicTemplate<LogicKey>> loaded = new HashMap<>();
+    protected Map<ResourceLocation, LogicTemplate<LogicKey>> prepare(ResourceManager manager, ProfilerFiller profiler) {
+        Map<ResourceLocation, LogicTemplate<LogicKey>> loaded = new HashMap<>();
         // makeConditionalOps() carries the server's registries and the condition context.
-        SimpleJsonResourceReloadListener.scanDirectory(manager, FileToIdConverter.json(DIRECTORY), makeConditionalOps(),
-                CODEC, loaded);
+        CodecJsonReloadListener.scanDirectory(manager, FileToIdConverter.json(DIRECTORY), makeConditionalOps(), CODEC,
+                loaded);
         return loaded;
     }
 
     @Override
-    protected void apply(Map<Identifier, LogicTemplate<LogicKey>> loaded, ResourceManager manager,
+    protected void apply(Map<ResourceLocation, LogicTemplate<LogicKey>> loaded, ResourceManager manager,
             ProfilerFiller profiler) {
         LogicTemplates.apply(loaded);
         LOGGER.info("Loaded {} logic rule templates", loaded.size());

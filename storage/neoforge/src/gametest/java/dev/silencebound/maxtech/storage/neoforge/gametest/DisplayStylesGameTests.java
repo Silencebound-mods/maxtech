@@ -25,7 +25,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,8 +36,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The second batch of display styles: the top items list that feeds the icon grid and the table (what it holds, that it
@@ -84,18 +84,19 @@ public final class DisplayStylesGameTests {
         return panel;
     }
 
-    private static TopItems sent(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static TopItems sent(DisplayPanelBlockEntity panel) {
         TopItems top = panel.worker().sentTop();
         if (top == null) {
-            throw helper.assertionException(Component.literal("no list has reached the viewer yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no list has reached the viewer yet");
         }
         return top;
     }
 
-    private static java.util.List<Item> heldOf(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static java.util.List<Item> heldOf(DisplayPanelBlockEntity panel) {
         java.util.List<Item> held = panel.worker().sentHeld();
         if (held == null) {
-            throw helper.assertionException(Component.literal("no held list has reached the viewer yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "no held list has reached the viewer yet");
         }
         return held;
     }
@@ -112,7 +113,7 @@ public final class DisplayStylesGameTests {
     private static void topItems(GameTestHelper helper) {
         DisplayPanelBlockEntity panel = panel(helper, DisplayMode.GRID);
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "top_viewer");
-        long chunk = ChunkPos.pack(helper.absolutePos(NetworkGameTests.at(3)));
+        long chunk = ChunkPos.asLong(helper.absolutePos(NetworkGameTests.at(3)));
         int[] sends = new int[1];
         helper.startSequence().thenWaitUntil(
                 () -> helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen runs"))
@@ -127,7 +128,7 @@ public final class DisplayStylesGameTests {
                             "passes without a viewer");
                     DisplayViewers.watch(helper.getLevel(), viewer, chunk);
                 }).thenWaitUntil(() -> {
-                    TopItems top = sent(helper, panel);
+                    TopItems top = sent(panel);
                     helper.assertValueEqual(top.entries().size(), 3, "items listed");
                     helper.assertValueEqual(top.entries().get(0).item(), Items.COBBLESTONE, "largest");
                     helper.assertValueEqual(top.entries().get(0).count(), 500L, "its count");
@@ -145,7 +146,7 @@ public final class DisplayStylesGameTests {
                     insert(panel, SAND, 900);
                 }).thenWaitUntil(() -> {
                     helper.assertTrue(panel.worker().topSends() > sends[0], "the change reached the viewer");
-                    helper.assertValueEqual(sent(helper, panel).entries().get(0).item(), Items.SAND, "new leader");
+                    helper.assertValueEqual(sent(panel).entries().get(0).item(), Items.SAND, "new leader");
                     sends[0] = panel.worker().topSends();
                     DisplayViewers.unwatch(helper.getLevel(), viewer, chunk);
                 }).thenExecute(() -> insert(panel, DIRT, 5000)).thenIdle(100).thenExecute(() -> helper
@@ -164,7 +165,7 @@ public final class DisplayStylesGameTests {
         DisplayGameTests.rowCables(helper, Direction.SOUTH, 2, 3);
         panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TAG_COUNT).withTag(ItemTags.PLANKS));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "held_viewer");
-        long chunk = ChunkPos.pack(helper.absolutePos(NetworkGameTests.at(3)));
+        long chunk = ChunkPos.asLong(helper.absolutePos(NetworkGameTests.at(3)));
         int[] sends = new int[1];
         helper.startSequence().thenWaitUntil(
                 () -> helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen runs"))
@@ -175,7 +176,7 @@ public final class DisplayStylesGameTests {
                     helper.assertValueEqual(panel.worker().heldSends(), 0, "sends without a viewer");
                     DisplayViewers.watch(helper.getLevel(), viewer, chunk);
                 }).thenWaitUntil(() -> {
-                    java.util.List<Item> held = heldOf(helper, panel);
+                    java.util.List<Item> held = heldOf(panel);
                     helper.assertValueEqual(held, java.util.List.of(Items.OAK_PLANKS), "only the tag's held member");
                     RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                             helper.getLevel().registryAccess());
@@ -188,7 +189,7 @@ public final class DisplayStylesGameTests {
                     insert(panel, ItemKey.of(Items.BIRCH_PLANKS), 1);
                 }).thenWaitUntil(() -> {
                     helper.assertTrue(panel.worker().heldSends() > sends[0], "a new member reached the viewer");
-                    helper.assertValueEqual(heldOf(helper, panel).size(), 2, "both members");
+                    helper.assertValueEqual(heldOf(panel).size(), 2, "both members");
                 }).thenSucceed();
     }
 
@@ -199,7 +200,7 @@ public final class DisplayStylesGameTests {
     private static void topRates(GameTestHelper helper) {
         DisplayPanelBlockEntity panel = panel(helper, DisplayMode.TABLE);
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "rates_viewer");
-        long chunk = ChunkPos.pack(helper.absolutePos(NetworkGameTests.at(3)));
+        long chunk = ChunkPos.asLong(helper.absolutePos(NetworkGameTests.at(3)));
         helper.startSequence().thenWaitUntil(
                 () -> helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen runs"))
                 .thenExecute(() -> {
@@ -236,7 +237,7 @@ public final class DisplayStylesGameTests {
                 () -> {
                 });
         if (fluid == null || items == null) {
-            throw helper.assertionException(Component.literal("cells not mounted"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("cells not mounted");
         }
         helper.assertValueEqual(fluid.fluidBytes(), 0L, "empty fluid cell");
         try (Transaction transaction = Transaction.openRoot()) {

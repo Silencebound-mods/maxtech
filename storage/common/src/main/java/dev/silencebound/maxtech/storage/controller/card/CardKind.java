@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.controller.card;
 
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,7 +30,7 @@ public enum CardKind {
     }
 
     /** The research unlock a player's team needs to install the card, or null for none (the batch amplifier). */
-    public @Nullable Identifier unlock() {
+    public @Nullable ResourceLocation unlock() {
         return module.unlock();
     }
 

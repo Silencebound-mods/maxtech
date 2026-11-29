@@ -15,8 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -37,8 +35,12 @@ public final class SubnetItem extends BlockItem {
         if (player != null && !ResearchUnlocks.isUnlocked(player, ResearchGates.SUBNET_CONTROLLER)) {
             // A GameTest player has no connection to send the message to.
             if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
-                serverPlayer.sendOverlayMessage(Component.translatable(ExpansionContent.NEEDS_RESEARCH_KEY,
-                        Component.translatable(ResearchNode.unlockKey(ResearchGates.SUBNET_CONTROLLER))));
+                serverPlayer
+                        .displayClientMessage(
+                                Component.translatable(ExpansionContent.NEEDS_RESEARCH_KEY,
+                                        Component
+                                                .translatable(ResearchNode.unlockKey(ResearchGates.SUBNET_CONTROLLER))),
+                                true);
             }
             return InteractionResult.FAIL;
         }
@@ -47,16 +49,19 @@ public final class SubnetItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
-        TypedEntityData<BlockEntityType<?>> data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
+        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
             return;
         }
-        CompoundTag tag = data.copyTagWithoutId();
-        SubnetMode mode = SubnetMode.byId(tag.getIntOr("mode", SubnetMode.MERGED.id()));
+        CompoundTag tag = dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data);
+        SubnetMode mode = SubnetMode
+                .byId(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "mode", SubnetMode.MERGED.id()));
         lines.accept(Component.translatable(SubnetTexts.TOOLTIP_MODE, Component.translatable(mode.translationKey()),
-                tag.getIntOr("priority", 0), StorageSaveFormats.savedMu(tag)));
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "priority", 0),
+                StorageSaveFormats.savedMu(tag)));
     }
 }

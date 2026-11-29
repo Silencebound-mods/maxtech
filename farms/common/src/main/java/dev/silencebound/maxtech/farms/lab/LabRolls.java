@@ -31,7 +31,7 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 // PLATFORM-LEAK: NeoForge's transfer transaction: nutrient out and loot in commit together (root CLAUDE.md: transfers).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
@@ -403,7 +403,9 @@ public final class LabRolls extends ScheduledTask {
      */
     private void roll(GelVatBlockEntity vat) {
         Entity mob = vat.rollEntity(level);
-        ResourceKey<LootTable> key = mob == null ? null : mob.getLootTable().orElse(null);
+        ResourceKey<LootTable> key = mob == null
+                ? null
+                : (mob instanceof net.minecraft.world.entity.LivingEntity living ? living.getLootTable() : null);
         if (mob == null || key == null) {
             return;
         }

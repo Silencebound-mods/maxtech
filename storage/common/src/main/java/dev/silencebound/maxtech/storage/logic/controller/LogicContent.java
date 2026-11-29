@@ -57,7 +57,7 @@ public final class LogicContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<LogicControllerBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("logic_controller",
-                    () -> new BlockEntityType<>(LogicControllerBlockEntity::new, Set.of(CONTROLLER.get())));
+                    () -> new BlockEntityType<>(LogicControllerBlockEntity::new, Set.of(CONTROLLER.get()), null));
 
     private LogicContent() {
     }

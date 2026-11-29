@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.farms.sampler;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -41,7 +41,7 @@ public final class SamplerUpgrades {
     }
 
     /** The tier of {@code kind} in {@code components}; 0 when not upgraded. */
-    public static int tier(DataComponentGetter components, Kind kind) {
+    public static int tier(DataComponentHolder components, Kind kind) {
         Integer stored = components.get(kind.component());
         return stored == null ? 0 : Mth.clamp(stored, 0, MAX_TIER);
     }

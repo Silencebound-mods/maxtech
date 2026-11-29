@@ -14,32 +14,32 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import net.neoforged.neoforge.transfer.fluid.ItemAccessFluidHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.ItemAccessFluidHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -52,7 +52,7 @@ public final class MenuSlotsGameTests {
             "menu_slots_full_inventory", "menu_slots_client_mirror", "menu_tank_bucket_clicks",
             "menu_tank_partial_container", "menu_slots_shift_between_sections", "menu_slots_refuse_unknown"};
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.DATA_COMPONENT_TYPE);
     private static final RegistryEntry<DataComponentType<?>, DataComponentType<SimpleFluidContent>> FLASK_CONTENT = COMPONENTS
@@ -62,7 +62,7 @@ public final class MenuSlotsGameTests {
             Registries.ITEM);
     /** A container of 300 mB that fills and empties in any amount. */
     private static final RegistryEntry<Item, Item> FLASK = ITEMS.register("test_flask",
-            id -> new Item(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).stacksTo(1)));
+            id -> new Item(new Item.Properties().stacksTo(1)));
     private static final int FLASK_CAPACITY = 300;
 
     /** 0: coal input. 1: output. 2: display. 3: open input. 4: open input left out of shift-clicks. */
@@ -98,9 +98,12 @@ public final class MenuSlotsGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("menu_slots"));
         for (String name : NAMES) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -148,7 +151,7 @@ public final class MenuSlotsGameTests {
     }
 
     private static void quickMove(TestMenu menu, Player player, int index) {
-        menu.clicked(index, 0, ContainerInput.QUICK_MOVE, player);
+        menu.clicked(index, 0, ClickType.QUICK_MOVE, player);
     }
 
     private static int count(Player player, Item item) {
@@ -202,12 +205,12 @@ public final class MenuSlotsGameTests {
         TestMenu menu = new TestMenu(player, host);
         host.slots.set(1, new ItemStack(Items.IRON_INGOT, 20));
         menu.setCarried(new ItemStack(Items.DIRT, 5));
-        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        menu.clicked(1, 0, ClickType.PICKUP, player);
         helper.assertTrue(ItemStack.matches(host.slots.stack(1), new ItemStack(Items.IRON_INGOT, 20)),
                 "output after placing dirt: " + host.slots.stack(1));
         helper.assertTrue(ItemStack.matches(menu.getCarried(), new ItemStack(Items.DIRT, 5)), "carried dirt");
         menu.setCarried(ItemStack.EMPTY);
-        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        menu.clicked(1, 0, ClickType.PICKUP, player);
         helper.assertTrue(ItemStack.matches(menu.getCarried(), new ItemStack(Items.IRON_INGOT, 20)), "taken by click");
         helper.assertTrue(host.slots.stack(1).isEmpty(), "output after the take");
         menu.setCarried(ItemStack.EMPTY);
@@ -427,15 +430,18 @@ public final class MenuSlotsGameTests {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
         saved.save(out);
         CompoundTag tag = out.buildResult();
-        tag.getListOrEmpty("items").getCompoundOrEmpty(0).getCompoundOrEmpty("item").putString("id", "gone_mod:widget");
+        dev.silencebound.maxtech.lib.shim.saving.Nbt
+                .getCompoundOrEmpty(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
+                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(tag, "items"), 0), "item")
+                .putString("id", "gone_mod:widget");
         host.slots.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
         helper.assertTrue(host.slots.unknown(3), "slot 3 not unknown");
         TestMenu menu = new TestMenu(player, host);
         helper.assertFalse(menu.getSlot(3).mayPlace(new ItemStack(Items.DIRT)), "unknown slot may take dirt");
 
         menu.setCarried(new ItemStack(Items.DIRT, 5));
-        menu.clicked(3, 0, ContainerInput.PICKUP, player);
-        menu.clicked(3, 1, ContainerInput.PICKUP, player);
+        menu.clicked(3, 0, ClickType.PICKUP, player);
+        menu.clicked(3, 1, ClickType.PICKUP, player);
         helper.assertTrue(ItemStack.matches(menu.getCarried(), new ItemStack(Items.DIRT, 5)),
                 "carried dirt after clicking: " + menu.getCarried());
         menu.setCarried(ItemStack.EMPTY);

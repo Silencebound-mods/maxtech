@@ -6,7 +6,6 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerSynchronizer;
-import net.minecraft.world.inventory.RemoteSlot;
 import net.neoforged.neoforge.network.payload.AdvancedContainerSetDataPayload;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -45,19 +44,19 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * A network's limits for automated crafting (M7L2 chunk 20): CPUs kept free for players, player requests ahead of
@@ -113,35 +112,35 @@ public final class CraftLimitsGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        helper.getBlockEntity(hostPos, CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
         for (int i = 0; i < cpus; i++) {
             helper.setBlock(NetworkGameTests.at(4 + i), CpuContent.CORE_1.get());
         }
         return NetworkGameTests.controllerEntity(helper, core);
     }
 
-    private static NetworkState network(GameTestHelper helper, ControllerBlockEntity controller) {
+    private static NetworkState network(ControllerBlockEntity controller) {
         NetworkState network = controller.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the controller is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
         }
         return network;
     }
 
     private static void cpusReady(GameTestHelper helper, ControllerBlockEntity controller, int cpus) {
-        helper.assertValueEqual(JobQueue.freeCpus(network(helper, controller)), cpus, "free CPUs");
+        helper.assertValueEqual(JobQueue.freeCpus(network(controller)), cpus, "free CPUs");
     }
 
     /** Plans 4 sticks now and queues them as a background job, or for a player with {@code player}. */
-    private static UUID submit(GameTestHelper helper, NetworkState network, boolean player) {
+    private static UUID submit(NetworkState network, boolean player) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 4);
         JobQueue.Request request = player
                 ? JobQueue.Request.player(UUID.randomUUID())
                 : new JobQueue.Request(Optional.empty(), 0, 0, null);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan, request);
-        return submission.job()
-                .orElseThrow(() -> helper.assertionException(Component.literal("refused: " + submission.refusal())))
-                .id();
+        return submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
+                ("refused: " + submission.refusal()))).id();
     }
 
     private static JobState state(GameTestHelper helper, UUID id) {
@@ -150,9 +149,9 @@ public final class CraftLimitsGameTests {
     }
 
     /** The unfinished background jobs for sticks on the controller's network (other tests share the level). */
-    private static List<CraftingJob> backgroundSticks(GameTestHelper helper, ControllerBlockEntity controller) {
+    private static List<CraftingJob> backgroundSticks(ControllerBlockEntity controller) {
         List<CraftingJob> jobs = new ArrayList<>();
-        for (CraftingJob job : JobQueue.jobsOn(network(helper, controller))) {
+        for (CraftingJob job : JobQueue.jobsOn(network(controller))) {
             if (job.key().equals(STICK) && job.requester().isEmpty()) {
                 jobs.add(job);
             }
@@ -169,17 +168,17 @@ public final class CraftLimitsGameTests {
         ControllerBlockEntity controller = setUp(helper, 2);
         UUID[] ids = new UUID[3];
         helper.startSequence().thenWaitUntil(() -> cpusReady(helper, controller, 2)).thenExecute(() -> {
-            NetworkState network = network(helper, controller);
+            NetworkState network = network(controller);
             NetworkGameTests.insert(network, PLANKS, 16);
             controller.setCraftLimits(new CraftLimits(CraftLimits.FOLLOW_CONFIG, 1));
             helper.assertValueEqual(JobQueue.freeForAutomation(network), 1, "two free, one kept");
-            ids[0] = submit(helper, network, false);
+            ids[0] = submit(network, false);
             helper.assertValueEqual(state(helper, ids[0]), JobState.RUNNING, "the first background job runs");
-            ids[1] = submit(helper, network, false);
+            ids[1] = submit(network, false);
             helper.assertValueEqual(state(helper, ids[1]), JobState.PLANNED, "the second waits for the kept CPU");
             helper.assertValueEqual(JobQueue.freeCpus(network), 1, "one CPU still free");
             helper.assertValueEqual(JobQueue.freeForAutomation(network), 0, "none for automation");
-            ids[2] = submit(helper, network, true);
+            ids[2] = submit(network, true);
             helper.assertValueEqual(state(helper, ids[2]), JobState.RUNNING, "the player's job takes the last CPU");
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), ids[2]), "player's job cancelled");
             helper.assertValueEqual(state(helper, ids[1]), JobState.PLANNED, "still waiting with one CPU free");
@@ -195,12 +194,12 @@ public final class CraftLimitsGameTests {
     private static void playersJumpQueue(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper, 1);
         helper.startSequence().thenWaitUntil(() -> cpusReady(helper, controller, 1)).thenExecute(() -> {
-            NetworkState network = network(helper, controller);
+            NetworkState network = network(controller);
             NetworkGameTests.insert(network, PLANKS, 16);
             controller.setCraftLimits(new CraftLimits(CraftLimits.FOLLOW_CONFIG, 0));
-            UUID running = submit(helper, network, false);
-            UUID background = submit(helper, network, false);
-            UUID player = submit(helper, network, true);
+            UUID running = submit(network, false);
+            UUID background = submit(network, false);
+            UUID player = submit(network, true);
             helper.assertValueEqual(state(helper, running), JobState.RUNNING, "the first job runs");
             helper.assertValueEqual(state(helper, player), JobState.PLANNED, "the player's job waits for the CPU");
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), running), "cancelled");
@@ -213,16 +212,15 @@ public final class CraftLimitsGameTests {
     private static void capPerJob(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper, 0);
         List<BackgroundCrafting.Outcome> outcomes = new ArrayList<>();
-        helper.startSequence().thenWaitUntil(() -> network(helper, controller)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(controller)).thenExecute(() -> {
             controller.setCraftLimits(new CraftLimits(16, CraftLimits.FOLLOW_CONFIG));
             helper.assertTrue(
-                    QueueBackgroundCrafting.INSTANCE.submit(network(helper, controller),
+                    QueueBackgroundCrafting.INSTANCE.submit(network(controller),
                             new BackgroundCrafting.Request(STICK, 40, 0, 0, OwnerRecord.UNOWNED), outcomes::add),
                     "taken");
-        }).thenWaitUntil(
-                () -> helper.assertValueEqual(backgroundSticks(helper, controller).size(), 1, "one job queued"))
-                .thenExecute(() -> helper.assertValueEqual(backgroundSticks(helper, controller).getFirst().amount(),
-                        16L, "capped to the most per job"))
+        }).thenWaitUntil(() -> helper.assertValueEqual(backgroundSticks(controller).size(), 1, "one job queued"))
+                .thenExecute(() -> helper.assertValueEqual(backgroundSticks(controller).getFirst().amount(), 16L,
+                        "capped to the most per job"))
                 .thenSucceed();
     }
 
@@ -235,21 +233,23 @@ public final class CraftLimitsGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = helper.getBlockEntity(NetworkGameTests.at(3), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), StockKeeperBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(4), CraftingTestContent.HOST.get());
-        helper.getBlockEntity(NetworkGameTests.at(4), CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
+                .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(5), CpuContent.CORE_1.get());
         ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);
         helper.startSequence().thenWaitUntil(() -> cpusReady(helper, controller, 1)).thenExecute(() -> {
-            NetworkState network = network(helper, controller);
+            NetworkState network = network(controller);
             NetworkGameTests.insert(network, PLANKS, 40);
             controller.setCraftLimits(new CraftLimits(16, 1));
             StockKeepingGameTests.QUEUE.real(network);
             keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(STICK)).withKeep(40));
-        }).thenWaitUntil(
-                () -> helper.assertValueEqual(backgroundSticks(helper, controller).size(), 1, "the keeper's job"))
+        }).thenWaitUntil(() -> helper.assertValueEqual(backgroundSticks(controller).size(), 1, "the keeper's job"))
                 .thenIdle(5).thenExecute(() -> {
-                    CraftingJob job = backgroundSticks(helper, controller).getFirst();
+                    CraftingJob job = backgroundSticks(controller).getFirst();
                     helper.assertValueEqual(job.amount(), 16L, "capped to the most per job");
                     helper.assertValueEqual(job.state(), JobState.PLANNED, "the only CPU is kept free");
                     controller.setCraftLimits(new CraftLimits(16, 0));
@@ -266,7 +266,7 @@ public final class CraftLimitsGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "limits_owner");
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "limits_stranger");
         controller.setOwner(OwnerRecord.of(owner));
-        helper.startSequence().thenWaitUntil(() -> network(helper, controller)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(controller)).thenExecute(() -> {
             ControllerMenu menu = ControllerMenu.server(1, controller, owner, payload -> {
             });
             controller.setCraftLimits(new CraftLimits(1024, 0));
@@ -279,13 +279,12 @@ public final class CraftLimitsGameTests {
             helper.assertValueEqual(controller.craftLimits(), set, "stepped");
             helper.assertValueEqual(menu.limitData(ControllerMenu.DATA_MAX_PER_JOB), 256, "data: per job");
             helper.assertValueEqual(menu.limitData(ControllerMenu.DATA_KEPT_FREE), 2, "data: kept free");
-            helper.assertValueEqual(network(helper, controller).craftLimits(), set, "the network's limits");
+            helper.assertValueEqual(network(controller).craftLimits(), set, "the network's limits");
 
             CompoundTag saved = controller.saveWithoutMetadata(helper.getLevel().registryAccess());
             ControllerBlockEntity copy = new ControllerBlockEntity(controller.getBlockPos(),
                     controller.getBlockState());
-            copy.loadWithComponents(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+            copy.loadWithComponents(saved, helper.getLevel().registryAccess());
             helper.assertValueEqual(copy.craftLimits(), set, "after a reload");
 
             List<ItemStack> drops = Block.getDrops(controller.getBlockState(), helper.getLevel(),
@@ -326,7 +325,9 @@ public final class CraftLimitsGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "limits_logic");
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(5), CraftingTestContent.HOST.get());
-        helper.getBlockEntity(NetworkGameTests.at(5), CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(5), CraftingTestContent.Host.class)
+                .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(6), CpuContent.CORE_1.get());
         ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1));
         BlockPos top = NetworkGameTests.at(3).above();
@@ -345,9 +346,9 @@ public final class CraftLimitsGameTests {
                 entity.worker().evaluator(0).map(evaluator -> evaluator.runs() > 0).orElse(false), "ran once"))
                 .thenExecute(() -> helper.setBlock(top, Blocks.REDSTONE_BLOCK))
                 .thenWaitUntil(() -> helper.assertValueEqual(
-                        StockKeepingGameTests.QUEUE.calls(network(helper, controller)).size(), 1, "one request"))
+                        StockKeepingGameTests.QUEUE.calls(network(controller)).size(), 1, "one request"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, controller);
+                    NetworkState network = network(controller);
                     helper.assertValueEqual(StockKeepingGameTests.QUEUE.calls(network).getFirst().request().amount(),
                             64L, "capped");
                     helper.assertValueEqual(reasons(entity),
@@ -356,12 +357,12 @@ public final class CraftLimitsGameTests {
                             .accept(BackgroundCrafting.Outcome.DONE);
                     controller.setCraftLimits(new CraftLimits(64, 1));
                     NetworkGameTests.insert(network, PLANKS, 8);
-                    submit(helper, network, true);
+                    submit(network, true);
                     helper.assertValueEqual(JobQueue.freeCpus(network), 1, "one CPU busy, one free");
                     helper.setBlock(top, Blocks.AIR);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(
-                        StockKeepingGameTests.QUEUE.calls(network(helper, controller)).size(), 2, "second request"))
+                        StockKeepingGameTests.QUEUE.calls(network(controller)).size(), 2, "second request"))
                 .thenExecute(() -> helper.assertValueEqual(reasons(entity),
                         List.of(LogicLang.WHY_CRAFT_CAPPED, LogicLang.WHY_CRAFT_KEPT_FREE), "why lines, one kept"))
                 .thenSucceed();
@@ -380,19 +381,18 @@ public final class CraftLimitsGameTests {
             controller.setCraftLimits(new CraftLimits(CraftLimits.FOLLOW_CONFIG, 0));
             entity.worker().setGraph(0, "CPUs",
                     new LogicControllerGameTests.Graph().node(1, NodeTypes.CRAFT_STATUS, s -> s).build());
-        }).thenWaitUntil(() -> helper.assertValueEqual(cpuOut(helper, entity, "auto_cpus"), 1L, "none kept"))
-                .thenIdle(40)
+        }).thenWaitUntil(() -> helper.assertValueEqual(cpuOut(entity, "auto_cpus"), 1L, "none kept")).thenIdle(40)
                 // Settled: nothing else changes now, so only the limits edit can update the read value.
                 .thenExecute(() -> controller.setCraftLimits(new CraftLimits(CraftLimits.FOLLOW_CONFIG, 1))).thenIdle(3)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(cpuOut(helper, entity, "auto_cpus"), 0L, "one kept");
-                    helper.assertValueEqual(cpuOut(helper, entity, "free_cpus"), 1L, "still free");
+                    helper.assertValueEqual(cpuOut(entity, "auto_cpus"), 0L, "one kept");
+                    helper.assertValueEqual(cpuOut(entity, "free_cpus"), 1L, "still free");
                 }).thenSucceed();
     }
 
-    private static long cpuOut(GameTestHelper helper, LogicControllerBlockEntity entity, String output) {
+    private static long cpuOut(LogicControllerBlockEntity entity, String output) {
         LogicEvaluator<LogicKey> evaluator = entity.worker().evaluator(0)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph 0 is paused")));
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
         return evaluator.value(evaluator.graph().slot(1, output));
     }
 
@@ -411,8 +411,8 @@ public final class CraftLimitsGameTests {
             int[][] sent = new int[1][];
             server.setSynchronizer(new ContainerSynchronizer() {
                 @Override
-                public void sendInitialData(AbstractContainerMenu container, List<ItemStack> slotItems,
-                        ItemStack carried, int[] dataSlots) {
+                public void sendInitialData(AbstractContainerMenu container,
+                        net.minecraft.core.NonNullList<ItemStack> slotItems, ItemStack carried, int[] dataSlots) {
                     sent[0] = dataSlots.clone();
                 }
 
@@ -427,15 +427,10 @@ public final class CraftLimitsGameTests {
                 @Override
                 public void sendDataChange(AbstractContainerMenu container, int id, int value) {
                 }
-
-                @Override
-                public RemoteSlot createSlot() {
-                    return RemoteSlot.PLACEHOLDER;
-                }
             });
             int[] values = sent[0];
             if (values == null) {
-                throw helper.assertionException(Component.literal("no initial data"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("no initial data");
             }
             RegistryFriendlyByteBuf open = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());

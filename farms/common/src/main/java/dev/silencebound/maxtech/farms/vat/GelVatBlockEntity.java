@@ -25,15 +25,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -195,7 +193,7 @@ public final class GelVatBlockEntity extends BlockEntity {
         }
         rollEntityKnown = true;
         EntityType<?> type = mobType(specimen()).orElse(null);
-        Entity made = type == null ? null : type.create(level, EntitySpawnReason.LOAD);
+        Entity made = type == null ? null : type.create(level);
         if (made != null) {
             made.setPos(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
         }
@@ -350,7 +348,8 @@ public final class GelVatBlockEntity extends BlockEntity {
             // A placed vat starts a fresh cycle, so breaking and placing it never makes a roll due early.
             data.remove(NEXT_ROLL);
             data.remove(BOOSTING);
-            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.<BlockEntityType<?>>of(getType(), data));
+            stack.set(DataComponents.BLOCK_ENTITY_DATA,
+                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), data));
         }
     }
 
@@ -362,8 +361,11 @@ public final class GelVatBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput out) {
-        super.saveAdditional(out);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         slots.save(out.child(ITEMS));
         if (!filter.equals(NO_FILTER)) {
             out.store(FILTER, FILTER_CODEC, filter);
@@ -380,16 +382,19 @@ public final class GelVatBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(ValueInput in) {
-        super.loadAdditional(in);
+    protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput
+                .create(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.loadAdditional(portTag, portRegistries);
         in.child(ITEMS).ifPresent(slots::load);
         if (specimen().isEmpty() && !slots.unknown(SPECIMEN)) {
             in.read(LEGACY_SPECIMEN, ItemStack.CODEC).ifPresent(stack -> slots.set(SPECIMEN, stack));
         }
         filter = in.read(FILTER, FILTER_CODEC).orElse(NO_FILTER);
-        nextRoll = in.getLongOr(NEXT_ROLL, -1);
-        chosenRate = parseRate(in.getStringOr(RATE_MODE, ""));
-        boosting = in.getBooleanOr(BOOSTING, false);
+        nextRoll = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(in, NEXT_ROLL, -1);
+        chosenRate = parseRate(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(in, RATE_MODE, ""));
+        boosting = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(in, BOOSTING, false);
         rollEntity = null;
         rollEntityKnown = false;
     }

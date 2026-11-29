@@ -64,7 +64,7 @@ class PortSettingsTest {
         gone.putInt("faces", 5);
         gone.putString("anything", "kept as is");
         CompoundTag saved = (CompoundTag) CODEC.encodeStart(NbtOps.INSTANCE, sample()).getOrThrow();
-        saved.getListOrEmpty("kinds").add(gone);
+        dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "kinds").add(gone);
 
         PortSettings loaded = CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
         assertEquals(List.<Tag>of(gone), loaded.unknownKinds());

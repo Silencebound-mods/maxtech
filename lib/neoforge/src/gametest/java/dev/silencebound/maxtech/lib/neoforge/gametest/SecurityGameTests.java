@@ -15,28 +15,25 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.server.permissions.PermissionSet;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Owner and team security: the owner, trusted players and the owner's scoreboard team get in, strangers do not, team
@@ -48,7 +45,7 @@ public final class SecurityGameTests {
             "security_owner_record_round_trip", "security_ops_bypass_config"};
     private static final String OPTION = "security.opsBypassOwnership";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> SecurityGameTests::ownerTrustedAndStrangers);
@@ -64,9 +61,12 @@ public final class SecurityGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("security"));
         for (String name : NAMES) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -80,8 +80,7 @@ public final class SecurityGameTests {
         ServerPlayer owner = player(level, "sec_owner");
         ServerPlayer friend = player(level, "sec_friend");
         ServerPlayer stranger = player(level, "sec_stranger");
-        helper.assertFalse(stranger.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER),
-                "test players must not be ops");
+        helper.assertFalse(stranger.hasPermissions(2), "test players must not be ops");
         OwnerRecord record = OwnerRecord.of(owner).withTrusted(friend.getUUID());
         helper.assertTrue(OwnerSecurity.canAccess(owner, record), "owner");
         helper.assertTrue(OwnerSecurity.canAccess(friend, record), "trusted");
@@ -125,14 +124,14 @@ public final class SecurityGameTests {
         ServerPlayer op = new ServerPlayer(level.getServer(), level,
                 new GameProfile(UUID.randomUUID(), "sec_ops_admin"), ClientInformation.createDefault()) {
             @Override
-            public PermissionSet permissions() {
-                return LevelBasedPermissionSet.GAMEMASTER;
+            public int getPermissionLevel() {
+                return 2;
             }
         };
         ServerPlayer stranger = player(level, "sec_ops_stranger");
         ConfigFile config = ServerConfig.configFile();
         if (config == null || !config.isLoaded()) {
-            throw helper.assertionException("server config not loaded");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("server config not loaded");
         }
         OwnerRecord record = OwnerRecord.of(owner);
         Object previous = config.get(OPTION);

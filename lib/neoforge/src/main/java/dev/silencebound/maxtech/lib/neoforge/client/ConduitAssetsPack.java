@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.AbstractPackResources;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
@@ -44,7 +44,7 @@ final class ConduitAssetsPack {
         if (event.getPackType() != PackType.CLIENT_RESOURCES) {
             return;
         }
-        Map<Identifier, byte[]> files = ConduitAssets.files();
+        Map<ResourceLocation, byte[]> files = ConduitAssets.files();
         if (files.isEmpty()) {
             return;
         }
@@ -69,13 +69,13 @@ final class ConduitAssetsPack {
 
     /** Serves {@code files} as client resources; there is nothing at the pack root. */
     static final class Resources extends AbstractPackResources {
-        private final Map<Identifier, byte[]> files;
+        private final Map<ResourceLocation, byte[]> files;
         private final Set<String> namespaces = new HashSet<>();
 
-        Resources(PackLocationInfo location, Map<Identifier, byte[]> files) {
+        Resources(PackLocationInfo location, Map<ResourceLocation, byte[]> files) {
             super(location);
             this.files = files;
-            for (Identifier id : files.keySet()) {
+            for (ResourceLocation id : files.keySet()) {
                 namespaces.add(id.getNamespace());
             }
         }
@@ -86,7 +86,7 @@ final class ConduitAssetsPack {
         }
 
         @Override
-        public @Nullable IoSupplier<InputStream> getResource(PackType type, Identifier location) {
+        public @Nullable IoSupplier<InputStream> getResource(PackType type, ResourceLocation location) {
             byte[] bytes = type == PackType.CLIENT_RESOURCES ? files.get(location) : null;
             return bytes == null ? null : () -> new ByteArrayInputStream(bytes);
         }
@@ -97,8 +97,8 @@ final class ConduitAssetsPack {
                 return;
             }
             String prefix = directory + "/";
-            for (Map.Entry<Identifier, byte[]> file : files.entrySet()) {
-                Identifier id = file.getKey();
+            for (Map.Entry<ResourceLocation, byte[]> file : files.entrySet()) {
+                ResourceLocation id = file.getKey();
                 byte[] bytes = file.getValue();
                 if (id.getNamespace().equals(namespace) && id.getPath().startsWith(prefix)) {
                     output.accept(id, () -> new ByteArrayInputStream(bytes));

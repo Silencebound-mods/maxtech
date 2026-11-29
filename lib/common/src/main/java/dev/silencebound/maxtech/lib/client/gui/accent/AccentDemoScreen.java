@@ -31,15 +31,15 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.Util;
 import net.minecraft.world.level.material.Fluids;
 import org.jspecify.annotations.Nullable;
 
@@ -53,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  * Opened with the client command {@code /maxtech_lib accent_demo}, which the loader glue registers only outside
  * production. The texts are example data, not player-facing, so they are literals rather than lang keys. Client only.
  */
-public final class AccentDemoScreen extends Screen {
+public final class AccentDemoScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     /** The width of the widget column on the left; the bars sit right of it. */
     static final int MAIN = 176;
     /** Tanks and the energy bar are this tall, outline included. */
@@ -61,7 +61,7 @@ public final class AccentDemoScreen extends Screen {
     static final int WIDTH = MAIN + 3 * AccentTank.WIDTH + 3 * 4 + AccentEnergyBar.WIDTH + 8;
     static final int HEIGHT = 202;
     private static final long TANK = 8_000;
-    private static final Identifier GLOW = Identifier.fromNamespaceAndPath(MaxtechLib.MOD_ID, "test_glow");
+    private static final ResourceLocation GLOW = ResourceLocation.fromNamespaceAndPath(MaxtechLib.MOD_ID, "test_glow");
     private static final long CELL = 8_000_000_000L;
     private static final long ARROW_TICKS = 200;
     private static final long FLAME_TICKS = 300;
@@ -233,7 +233,7 @@ public final class AccentDemoScreen extends Screen {
 
     /** Contents of a kind no mod registers, as a tank of a removed mod would hold them. */
     private static KindKey<?> unknown() {
-        Identifier gone = Identifier.fromNamespaceAndPath("removed_mod", "essence");
+        ResourceLocation gone = ResourceLocation.fromNamespaceAndPath("removed_mod", "essence");
         CompoundTag raw = new CompoundTag();
         raw.putString(KindKey.KIND_FIELD, gone.toString());
         return UnknownResource.key(gone, raw);

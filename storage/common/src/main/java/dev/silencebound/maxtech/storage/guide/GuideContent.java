@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -16,7 +16,7 @@ import net.minecraft.world.item.Items;
  */
 public final class GuideContent {
     /** Storage's guide id. */
-    public static final Identifier GUIDE = MaxtechStorage.id("guide");
+    public static final ResourceLocation GUIDE = MaxtechStorage.id("guide");
     /** The manual's tooltip line. */
     public static final String DESCRIPTION_KEY = "tooltip." + MaxtechStorage.MOD_ID + ".storage_manual";
 

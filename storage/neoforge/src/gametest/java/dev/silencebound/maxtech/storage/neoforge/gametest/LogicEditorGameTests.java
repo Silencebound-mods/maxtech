@@ -27,16 +27,16 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,7 +47,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicEditorGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -102,9 +102,9 @@ public final class LogicEditorGameTests {
         return new EditorPayloads.Save(id, index, name, LogicEditing.encode(helper.getLevel().registryAccess(), graph));
     }
 
-    private static <T> T present(GameTestHelper helper, @Nullable T value, String what) {
+    private static <T> T present(@Nullable T value, String what) {
         if (value == null) {
-            throw helper.assertionException(Component.literal("expected " + what));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected " + what));
         }
         return value;
     }
@@ -122,8 +122,8 @@ public final class LogicEditorGameTests {
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core)
                 .setSecurity(SecuritySettings.DEFAULT
-                        .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.CRAFT)
-                        .withPlayer(logician.getUUID(), logician.getGameProfile().name(), AccessLevel.LOGIC));
+                        .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT)
+                        .withPlayer(logician.getUUID(), logician.getGameProfile().getName(), AccessLevel.LOGIC));
     }
 
     // ---- tests
@@ -140,24 +140,24 @@ public final class LogicEditorGameTests {
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             menu(owner, 5, entity);
             helper.assertTrue(LogicEditing.open(owner, 4, 0) == null, "another container id");
-            EditorPayloads.Graph opened = present(helper, LogicEditing.open(owner, 5, 0), "the new graph");
+            EditorPayloads.Graph opened = present(LogicEditing.open(owner, 5, 0), "the new graph");
             helper.assertTrue(!opened.readOnly(), "the opener edits");
             helper.assertTrue(opened.notes().isEmpty(), "nothing to note on an empty graph");
             helper.assertTrue(LogicEditing.open(owner, 5, 0) == null, "a second open in the same tick");
 
             CompoundTag future = new CompoundTag();
             future.putInt("version", 99);
-            EditorPayloads.Saved unreadable = present(helper,
+            EditorPayloads.Saved unreadable = present(
                     LogicEditing.save(owner, new EditorPayloads.Save(5, 0, "future", future)), "an answer");
             helper.assertTrue(!unreadable.saved(), "an unreadable graph is refused");
             helper.assertValueEqual(unreadable.refusal(), EditorTexts.REFUSED_UNREADABLE, "refusal");
             helper.assertValueEqual(entity.worker().size(), 0, "nothing saved");
-            EditorPayloads.Saved afterRefused = present(helper,
+            EditorPayloads.Saved afterRefused = present(
                     LogicEditing.save(owner, save(helper, 5, 0, "x", crossesNotify())), "an answer");
             helper.assertValueEqual(afterRefused.refusal(), EditorTexts.REFUSED_TOO_FAST,
                     "a refused save counts against the limit");
         }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
-            EditorPayloads.Saved saved = present(helper,
+            EditorPayloads.Saved saved = present(
                     LogicEditing.save(owner, save(helper, 5, 0, "Cobble§c full\n", crossesNotify())), "an answer");
             helper.assertTrue(saved.saved(), "saved");
             helper.assertTrue(saved.notes().isEmpty(), "no notes: " + saved.notes());
@@ -165,23 +165,23 @@ public final class LogicEditorGameTests {
             helper.assertValueEqual(entity.worker().name(0), "Cobblec full", "name cleaned");
             helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.RUNNING, "running");
 
-            EditorPayloads.Saved again = present(helper,
-                    LogicEditing.save(owner, save(helper, 5, 0, "again", broken())), "an answer");
+            EditorPayloads.Saved again = present(LogicEditing.save(owner, save(helper, 5, 0, "again", broken())),
+                    "an answer");
             helper.assertTrue(!again.saved(), "a second save in the same tick");
             helper.assertValueEqual(again.refusal(), EditorTexts.REFUSED_TOO_FAST, "refusal");
 
             // Closing the screen and opening it again (a new menu) does not reset the limit.
             menu(owner, 12, entity);
-            present(helper, LogicEditing.open(owner, 12, 0), "reopened");
-            EditorPayloads.Saved reopened = present(helper,
-                    LogicEditing.save(owner, save(helper, 12, 0, "again", broken())), "an answer");
+            present(LogicEditing.open(owner, 12, 0), "reopened");
+            EditorPayloads.Saved reopened = present(LogicEditing.save(owner, save(helper, 12, 0, "again", broken())),
+                    "an answer");
             helper.assertValueEqual(reopened.refusal(), EditorTexts.REFUSED_TOO_FAST, "limit after reopening");
             helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.RUNNING, "unchanged");
         }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
             menu(owner, 5, entity);
-            present(helper, LogicEditing.open(owner, 5, 0), "the first menu again");
-            EditorPayloads.Saved other = present(helper,
-                    LogicEditing.save(owner, save(helper, 5, 1, "other", broken())), "an answer");
+            present(LogicEditing.open(owner, 5, 0), "the first menu again");
+            EditorPayloads.Saved other = present(LogicEditing.save(owner, save(helper, 5, 1, "other", broken())),
+                    "an answer");
             helper.assertTrue(!other.saved(), "a save to a graph the editor did not open");
             helper.assertValueEqual(other.refusal(), EditorTexts.REFUSED_NOT_EDITOR, "refusal");
             helper.assertValueEqual(entity.worker().size(), 1, "still one graph");
@@ -204,10 +204,10 @@ public final class LogicEditorGameTests {
         }).thenIdle(LogicEditing.OPEN_INTERVAL).thenExecute(() -> {
             helper.assertTrue(LogicEditing.open(owner, 13, -1) == null, "a negative index");
         }).thenIdle(LogicEditing.OPEN_INTERVAL).thenExecute(() -> {
-            present(helper, LogicEditing.open(owner, 13, 1), "the next free graph");
+            present(LogicEditing.open(owner, 13, 1), "the next free graph");
             entity.worker().removeGraph(0);
-            EditorPayloads.Saved saved = present(helper,
-                    LogicEditing.save(owner, save(helper, 13, 1, "Gone", crossesNotify())), "an answer");
+            EditorPayloads.Saved saved = present(LogicEditing.save(owner, save(helper, 13, 1, "Gone", crossesNotify())),
+                    "an answer");
             helper.assertTrue(!saved.saved(), "graph 1 of a controller with none");
             helper.assertValueEqual(saved.refusal(), EditorTexts.REFUSED_NO_SLOT, "refusal");
             helper.assertValueEqual(entity.worker().size(), 0, "nothing saved");
@@ -232,9 +232,9 @@ public final class LogicEditorGameTests {
                 big.node(id, NodeTypes.CONSTANT, s -> s);
             }
             menu(owner, 14, entity);
-            present(helper, LogicEditing.open(owner, 14, 0), "the editor");
-            EditorPayloads.Saved saved = present(helper,
-                    LogicEditing.save(owner, save(helper, 14, 0, "Big", big.build())), "an answer");
+            present(LogicEditing.open(owner, 14, 0), "the editor");
+            EditorPayloads.Saved saved = present(LogicEditing.save(owner, save(helper, 14, 0, "Big", big.build())),
+                    "an answer");
             helper.assertTrue(saved.saved(), "saved");
             EditorNote note = saved.notes().isEmpty() ? null : saved.notes().getFirst();
             helper.assertTrue(
@@ -253,12 +253,12 @@ public final class LogicEditorGameTests {
         entity.setOwner(OwnerRecord.of(owner));
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             menu(owner, 6, entity);
-            present(helper, LogicEditing.open(owner, 6, 0), "the editor");
-            present(helper, LogicEditing.save(owner, save(helper, 6, 0, "Good", crossesNotify())), "saved");
+            present(LogicEditing.open(owner, 6, 0), "the editor");
+            present(LogicEditing.save(owner, save(helper, 6, 0, "Good", crossesNotify())), "saved");
             helper.assertTrue(entity.worker().evaluator(0).isPresent(), "the good graph runs");
         }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
-            EditorPayloads.Saved saved = present(helper,
-                    LogicEditing.save(owner, save(helper, 6, 0, "Broken", broken())), "an answer");
+            EditorPayloads.Saved saved = present(LogicEditing.save(owner, save(helper, 6, 0, "Broken", broken())),
+                    "an answer");
             helper.assertTrue(saved.saved(), "a graph with errors is still saved");
             EditorNote note = saved.notes().isEmpty() ? null : saved.notes().getFirst();
             helper.assertTrue(note != null && note.error() && note.node() == 1 && note.port().equals("do"),
@@ -289,10 +289,9 @@ public final class LogicEditorGameTests {
                     "craft access saves nothing");
             helper.assertValueEqual(entity.worker().size(), 0, "nothing saved");
             menu(logician, 8, entity);
-            present(helper, LogicEditing.open(logician, 8, 0), "logic access opens the editor");
+            present(LogicEditing.open(logician, 8, 0), "logic access opens the editor");
             helper.assertTrue(
-                    present(helper, LogicEditing.save(logician, save(helper, 8, 0, "x", crossesNotify())), "an answer")
-                            .saved(),
+                    present(LogicEditing.save(logician, save(helper, 8, 0, "x", crossesNotify())), "an answer").saved(),
                     "logic access saves");
         }).thenSucceed();
     }
@@ -311,29 +310,27 @@ public final class LogicEditorGameTests {
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             menu(owner, 9, entity);
             LogicControllerMenu second = menu(logician, 10, entity);
-            helper.assertTrue(!present(helper, LogicEditing.open(owner, 9, 0), "first").readOnly(), "the first edits");
-            EditorPayloads.Graph seen = present(helper, LogicEditing.open(logician, 10, 0), "second");
+            helper.assertTrue(!present(LogicEditing.open(owner, 9, 0), "first").readOnly(), "the first edits");
+            EditorPayloads.Graph seen = present(LogicEditing.open(logician, 10, 0), "second");
             helper.assertTrue(seen.readOnly(), "the second only looks");
             helper.assertValueEqual(seen.editor(), "le_first", "and sees who edits");
-            EditorPayloads.Saved refused = present(helper,
+            EditorPayloads.Saved refused = present(
                     LogicEditing.save(logician, save(helper, 10, 0, "mine", crossesNotify())), "an answer");
             helper.assertTrue(!refused.saved(), "a viewer cannot save");
             helper.assertValueEqual(entity.worker().size(), 0, "nothing saved");
             helper.assertTrue(
-                    present(helper, LogicEditing.save(owner, save(helper, 9, 0, "ours", crossesNotify())), "an answer")
-                            .saved(),
+                    present(LogicEditing.save(owner, save(helper, 9, 0, "ours", crossesNotify())), "an answer").saved(),
                     "the editor saves");
             helper.assertTrue(second.editorUpdate(helper.getLevel().getGameTime()) instanceof EditorPayloads.Graph,
                     "the viewer gets the saved graph");
         }).thenIdle(LogicEditing.OPEN_INTERVAL).thenExecute(() -> {
             LogicEditing.close(owner, 9);
-            helper.assertTrue(!present(helper, LogicEditing.open(logician, 10, 0), "reopened").readOnly(),
+            helper.assertTrue(!present(LogicEditing.open(logician, 10, 0), "reopened").readOnly(),
                     "free once the editor closed");
-            helper.assertTrue(present(helper, LogicEditing.open(owner, 9, 0), "back").readOnly(),
-                    "now the first only looks");
+            helper.assertTrue(present(LogicEditing.open(owner, 9, 0), "back").readOnly(), "now the first only looks");
         }).thenIdle(LogicEditing.OPEN_INTERVAL).thenExecute(() -> {
             logician.containerMenu = logician.inventoryMenu;
-            helper.assertTrue(!present(helper, LogicEditing.open(owner, 9, 0), "after").readOnly(),
+            helper.assertTrue(!present(LogicEditing.open(owner, 9, 0), "after").readOnly(),
                     "free once the editor's screen closed");
         }).thenSucceed();
     }
@@ -354,7 +351,7 @@ public final class LogicEditorGameTests {
         }).thenWaitUntil(() -> helper.assertTrue(entity.worker().runs() > 0, "the graph ran once")).thenExecute(() -> {
             long time = helper.getLevel().getGameTime();
             helper.assertTrue(menu[0].editorUpdate(time) == null, "no editor, no live values");
-            present(helper, LogicEditing.open(owner, 11, 0), "the editor");
+            present(LogicEditing.open(owner, 11, 0), "the editor");
             CustomPacketPayload first = menu[0].editorUpdate(time);
             helper.assertTrue(first instanceof EditorPayloads.Live, "live values once the editor opens");
             helper.assertTrue(menu[0].editorUpdate(time + LogicEditing.LIVE_INTERVAL) == null,
@@ -365,7 +362,8 @@ public final class LogicEditorGameTests {
                 .thenExecute(() -> {
                     CustomPacketPayload update = menu[0].editorUpdate(helper.getLevel().getGameTime() + 100);
                     if (!(update instanceof EditorPayloads.Live live)) {
-                        throw helper.assertionException(Component.literal("expected live values, got " + update));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                ("expected live values, got " + update));
                     }
                     helper.assertTrue(live.values().contains(new EditorPayloads.LiveValue(1, "count", 20)),
                             "the count on the wire: " + live.values());
@@ -394,7 +392,7 @@ public final class LogicEditorGameTests {
                     LogicControllerGameTests.crossesNotify(COBBLE, 100, "lamp"));
             menu[0] = menu(owner, 12, entity);
         }).thenWaitUntil(() -> helper.assertTrue(entity.worker().runs() > 0, "the graph ran once")).thenExecute(() -> {
-            present(helper, LogicEditing.open(owner, 12, 0), "the editor");
+            present(LogicEditing.open(owner, 12, 0), "the editor");
             time[0] = helper.getLevel().getGameTime();
             helper.assertTrue(menu[0].editorUpdate(time[0]) instanceof EditorPayloads.Live, "first live values");
             runs[0] = entity.worker().runs();
@@ -418,7 +416,7 @@ public final class LogicEditorGameTests {
 
     private static void watched(GameTestHelper helper, @Nullable CustomPacketPayload update, long count) {
         if (!(update instanceof EditorPayloads.Live live)) {
-            throw helper.assertionException(Component.literal("expected live values, got " + update));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected live values, got " + update));
         }
         helper.assertTrue(live.values().contains(new EditorPayloads.LiveValue(1, LiveLine.WATCHED, count)),
                 "the watched count " + count + " in the live values: " + live.values());

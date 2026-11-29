@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.research.puzzle;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.Arrays;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Byte packing (memory nodes): store every item kind, each a block of bytes, in memory banks of fixed size without
@@ -11,14 +11,14 @@ import net.minecraft.resources.Identifier;
  * up to all banks' capacity, any assignment that overfills no bank fills them all exactly.
  */
 public final class BytePacking implements PuzzleType<BytePacking.Puzzle> {
-    public static final Identifier ID = MaxtechStorage.id("byte_packing");
+    public static final ResourceLocation ID = MaxtechStorage.id("byte_packing");
     /** The start configuration: nothing is stored yet. */
     public static final int UNPLACED = -1;
     private static final int[] BANKS = {3, 4, 5};
     private static final int[] CAPACITY = {8, 12, 16};
 
     @Override
-    public Identifier id() {
+    public ResourceLocation id() {
         return ID;
     }
 

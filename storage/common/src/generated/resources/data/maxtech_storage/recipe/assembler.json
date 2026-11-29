@@ -2,11 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "I": "#c:ingots/iron",
-    "R": "#c:dusts/redstone",
-    "S": "#c:silicon",
-    "T": "minecraft:crafting_table",
-    "W": "#c:wires/copper"
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "S": {
+      "tag": "c:silicon"
+    },
+    "T": {
+      "item": "minecraft:crafting_table"
+    },
+    "W": {
+      "tag": "c:wires/copper"
+    }
   },
   "pattern": [
     "ITI",
@@ -14,6 +24,7 @@
     "IRI"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:assembler"
   }
 }

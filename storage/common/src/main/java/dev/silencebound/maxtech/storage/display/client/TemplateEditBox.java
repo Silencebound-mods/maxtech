@@ -1,41 +1,39 @@
+// port-override: base=395a19bd24479a1d
 package dev.silencebound.maxtech.storage.display.client;
 
-import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import java.util.function.Consumer;
-import net.minecraft.client.Minecraft;
+import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractScrollArea;
-import net.minecraft.client.gui.components.AbstractTextAreaWidget;
-import net.minecraft.client.gui.components.IMEPreeditOverlay;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractScrollWidget;
 import net.minecraft.client.gui.components.MultilineTextField;
-import net.minecraft.client.gui.components.TextCursorUtils;
 import net.minecraft.client.gui.components.Whence;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.PreeditEvent;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.util.StringUtil;
 
 /**
  * The template editor's text box: vanilla's multi-line text field drawn like {@code MultiLineEditBox}, but with the
  * cursor known, so the editor can complete the word at it and put its suggestions under it (vanilla's box keeps its
  * field private). The visible lines, the cursor and the selection are measured again only after input, never per frame.
  * Client only.
+ * <p>
+ * 1.21.1 port: built on 1.21.1's {@code AbstractScrollWidget} and drawn as 1.21.1's {@code MultiLineEditBox} draws
+ * (26.1's {@code AbstractTextAreaWidget}, cursor shapes, IME pre-edit and I-beam pointer do not exist); a double click
+ * places the cursor instead of selecting the word, as 1.21.1's field has no word selection.
  */
-final class TemplateEditBox extends AbstractTextAreaWidget {
+final class TemplateEditBox extends AbstractScrollWidget {
     private static final int LINE = 9;
     private static final int COUNT_COLOUR = 0xFFA0A0A0;
+    private static final int HIGHLIGHT = 0xFF0000FF;
 
     private final Font font;
     private final Field field;
     private final int textColour;
     private final int cursorColour;
-    private @Nullable IMEPreeditOverlay preedit;
     private long focusedTime = Util.getMillis();
     private boolean dirty = true;
     private String[] lines = new String[0];
@@ -47,7 +45,7 @@ final class TemplateEditBox extends AbstractTextAreaWidget {
 
     TemplateEditBox(Font font, int x, int y, int width, int height, Component narration, int textColour,
             int cursorColour) {
-        super(x, y, width, height, narration, AbstractScrollArea.defaultSettings(LINE / 2), true, true);
+        super(x, y, width, height, narration);
         this.font = font;
         this.textColour = textColour;
         this.cursorColour = cursorColour;
@@ -72,7 +70,7 @@ final class TemplateEditBox extends AbstractTextAreaWidget {
     }
 
     void setValue(String value) {
-        field.setValue(value, true);
+        field.setValue(value);
         dirty = true;
     }
 
@@ -95,13 +93,13 @@ final class TemplateEditBox extends AbstractTextAreaWidget {
     /** The cursor's left edge on the screen. */
     int cursorScreenX() {
         refresh();
-        return getInnerLeft() + cursorX;
+        return getX() + innerPadding() + cursorX;
     }
 
     /** The bottom of the cursor's line on the screen, scrolled; may lie outside the box. */
     int cursorScreenBottom() {
         refresh();
-        return getInnerTop() + (cursorLine + 1) * LINE - (int) scrollAmount();
+        return getY() + innerPadding() + (cursorLine + 1) * LINE - (int) scrollAmount();
     }
 
     private void cursorMoved() {
@@ -151,35 +149,13 @@ final class TemplateEditBox extends AbstractTextAreaWidget {
     }
 
     @Override
-    public void onClick(MouseButtonEvent event, boolean doubleClick) {
-        if (doubleClick) {
-            field.selectWordAtCursor();
-        } else {
-            field.setSelecting(event.hasShiftDown());
-            seekCursorScreen(event.x(), event.y());
+    public boolean mouseClicked(double x, double y, int button) {
+        if (super.mouseClicked(x, y, button)) {
+            return true;
         }
-        dirty = true;
-    }
-
-    @Override
-    protected void onDrag(MouseButtonEvent event, double dx, double dy) {
-        field.setSelecting(true);
-        seekCursorScreen(event.x(), event.y());
-        field.setSelecting(event.hasShiftDown());
-        dirty = true;
-    }
-
-    @Override
-    public boolean keyPressed(KeyEvent event) {
-        boolean used = field.keyPressed(event);
-        dirty = true;
-        return used;
-    }
-
-    @Override
-    public boolean charTyped(CharacterEvent event) {
-        if (visible && isFocused() && event.isAllowedChatCharacter()) {
-            field.insertText(event.codepointAsString());
+        if (withinContentAreaPoint(x, y) && button == 0) {
+            field.setSelecting(Screen.hasShiftDown());
+            seekCursorScreen(x, y);
             dirty = true;
             return true;
         }
@@ -187,56 +163,85 @@ final class TemplateEditBox extends AbstractTextAreaWidget {
     }
 
     @Override
-    public boolean preeditUpdated(@Nullable PreeditEvent event) {
-        preedit = event != null ? new IMEPreeditOverlay(event, font, LINE + 1) : null;
-        return true;
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (super.mouseDragged(x, y, button, dx, dy)) {
+            return true;
+        }
+        if (withinContentAreaPoint(x, y) && button == 0) {
+            field.setSelecting(true);
+            seekCursorScreen(x, y);
+            field.setSelecting(Screen.hasShiftDown());
+            dirty = true;
+            return true;
+        }
+        return false;
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+        boolean used = field.keyPressed(key);
+        dirty = true;
+        return used;
+    }
+
+    @Override
+    public boolean charTyped(char c, int modifiers) {
+        if (visible && isFocused() && StringUtil.isAllowedChatCharacter(c)) {
+            field.insertText(Character.toString(c));
+            dirty = true;
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         refresh();
-        int left = getInnerLeft();
-        int top = getInnerTop();
+        int left = getX() + innerPadding();
+        int top = getY() + innerPadding();
         for (int i = 0; i < lines.length; i++) {
             int y = top + i * LINE;
             if (withinContentAreaTopBottom(y, y + LINE)) {
-                graphics.text(font, lines[i], left, y, textColour, false);
+                graphics.drawString(font, lines[i], left, y, textColour, false);
                 if (selection[i * 2] >= 0) {
-                    graphics.textHighlight(left + selection[i * 2], y, left + selection[i * 2 + 1], y + LINE, true);
+                    graphics.fill(RenderType.guiTextHighlight(), left + selection[i * 2], y,
+                            left + selection[i * 2 + 1], y + LINE, HIGHLIGHT);
                 }
             }
         }
         int cursorY = top + cursorLine * LINE;
-        if (isFocused() && TextCursorUtils.isCursorVisible(Util.getMillis() - focusedTime)
-                && withinContentAreaTopBottom(cursorY, cursorY + LINE)) {
+        boolean blink = (Util.getMillis() - focusedTime) / 300L % 2L == 0L;
+        if (isFocused() && blink && withinContentAreaTopBottom(cursorY, cursorY + LINE)) {
             if (field.cursor() < field.value().length()) {
-                TextCursorUtils.extractInsertCursor(graphics, left + cursorX, cursorY, cursorColour, LINE + 1);
+                graphics.fill(left + cursorX - 1, cursorY - 1, left + cursorX, cursorY + 1 + LINE, cursorColour);
             } else {
-                TextCursorUtils.extractAppendCursor(graphics, font, left + cursorX, cursorY, cursorColour, false);
+                graphics.drawString(font, "_", left + cursorX, cursorY, cursorColour, false);
             }
-        }
-        if (isHovered()) {
-            graphics.requestCursor(CursorTypes.IBEAM);
-        }
-        IMEPreeditOverlay overlay = preedit;
-        if (overlay != null) {
-            overlay.updateInputPosition(left + cursorX, cursorY);
-            graphics.setPreeditOverlay(overlay);
         }
     }
 
     @Override
-    protected void extractDecorations(GuiGraphicsExtractor graphics) {
-        super.extractDecorations(graphics);
+    protected void renderDecorations(GuiGraphics graphics) {
+        super.renderDecorations(graphics);
         if (field.hasCharacterLimit()) {
             refresh();
-            graphics.text(font, count, getX() + width - font.width(count), getY() + height + 4, COUNT_COLOUR);
+            graphics.drawString(font, count, getX() + width - font.width(count), getY() + height + 4, COUNT_COLOUR);
         }
     }
 
     @Override
     public int getInnerHeight() {
         return LINE * field.getLineCount();
+    }
+
+    @Override
+    protected boolean scrollbarVisible() {
+        return field.getLineCount() > (height - totalInnerPadding()) / (double) LINE;
+    }
+
+    @Override
+    protected double scrollRate() {
+        return LINE / 2.0;
     }
 
     private void scrollToCursor() {
@@ -262,7 +267,6 @@ final class TemplateEditBox extends AbstractTextAreaWidget {
         if (focused) {
             focusedTime = Util.getMillis();
         }
-        Minecraft.getInstance().onTextInputFocusChange(this, focused);
     }
 
     /** Vanilla's field with its line and selection bounds readable (its line type is protected). */

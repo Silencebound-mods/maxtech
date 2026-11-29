@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -49,7 +49,7 @@ public final class TooltipBuilder {
     private final List<TooltipLayout.Comparison> comparisons = new ArrayList<>();
     private TooltipSection section = TooltipSection.STATS;
     private int level;
-    private @Nullable Identifier compareGroup;
+    private @Nullable ResourceLocation compareGroup;
 
     TooltipBuilder(@Nullable AccentTheme theme) {
         this.theme = theme;
@@ -156,7 +156,7 @@ public final class TooltipBuilder {
      * {@link #compare} differ, green where this item is better and red where it is worse, and a dim "Compared with
      * held" line naming the other item. Text-only views never show differences.
      */
-    public TooltipBuilder comparesAs(Identifier group) {
+    public TooltipBuilder comparesAs(ResourceLocation group) {
         this.compareGroup = group;
         return this;
     }

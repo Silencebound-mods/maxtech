@@ -21,21 +21,21 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.slf4j.Logger;
 
 /**
@@ -55,7 +55,8 @@ public final class CellPerfGameTests {
     private static final long BUDGET_NANOS = 10_000_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         StorageTestEnvironment.init();
@@ -67,9 +68,11 @@ public final class CellPerfGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        Identifier id = MaxtechStorage.id(SAVE);
+        ResourceLocation id = MaxtechStorage.id(SAVE);
         event.registerTest(id,
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                id),
                         new TestData<>(event.registerEnvironment(id, StorageTestEnvironment.plain()),
                                 StorageTests.SMALL, 100, 0, true)));
     }
@@ -93,7 +96,7 @@ public final class CellPerfGameTests {
             CellInventory cell = storage.mount(storage.newId(), type, CellCasing.SMALL, data, () -> {
             });
             if (cell == null) {
-                throw helper.assertionException(Component.literal("cell " + i + " not mounted"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(("cell " + i + " not mounted"));
             }
             try (Transaction transaction = Transaction.openRoot()) {
                 for (StackKey key : keys) {

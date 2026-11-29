@@ -32,22 +32,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: ports move items and fluids through NeoForge transfer handlers in transactions (PRD 7.2).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 // PLATFORM-LEAK: see above; a storage bus looks only while no transaction is open.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -341,7 +341,7 @@ public final class PortWorker {
      * the storage access and priority.
      */
     public void save(ValueOutput output) {
-        ContainerHelper.saveAllItems(output.child(FILTER), filter.getItems());
+        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(FILTER), filter.getItems());
         List<PortEntrySettings> entries = filter.settings();
         if (!entries.isEmpty()) {
             output.store(ENTRIES, PortEntrySettings.LIST_CODEC, entries);
@@ -349,7 +349,7 @@ public final class PortWorker {
         if (order != PortOrder.FILTER) {
             output.putString(ORDER, order.getSerializedName());
         }
-        ContainerHelper.saveAllItems(output.child(CARDS), cards.getItems());
+        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(CARDS), cards.getItems());
         if (busAccess != BusAccess.BOTH) {
             output.putString(ACCESS, busAccess.getSerializedName());
         }
@@ -362,16 +362,18 @@ public final class PortWorker {
     /** Reads the filter and the cards straight into the slots: loading must not save or wake. */
     public void load(ValueInput input) {
         filter.getItems().clear();
-        input.child(FILTER).ifPresent(child -> ContainerHelper.loadAllItems(child, filter.getItems()));
+        input.child(FILTER).ifPresent(
+                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, filter.getItems()));
         // Ports saved before the entry settings existed have none: every slot loads as exact.
         filter.loadSettings(input.read(ENTRIES, PortEntrySettings.LIST_CODEC).orElse(List.of()));
         filter.rebuild();
-        order = PortOrder.byName(input.getStringOr(ORDER, ""));
+        order = PortOrder.byName(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, ORDER, ""));
         cards.getItems().clear();
-        input.child(CARDS).ifPresent(child -> ContainerHelper.loadAllItems(child, cards.getItems()));
+        input.child(CARDS).ifPresent(
+                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, cards.getItems()));
         cards.recount();
-        busAccess = BusAccess.byName(input.getStringOr(ACCESS, ""));
-        priority = PriorityControl.clamp(input.getIntOr(PRIORITY, 0));
+        busAccess = BusAccess.byName(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, ACCESS, ""));
+        priority = PriorityControl.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PRIORITY, 0));
         redstone.load(input);
     }
 
@@ -624,7 +626,7 @@ public final class PortWorker {
      * without it joins {@link PortResearchWaits}.
      */
     private boolean researchReady() {
-        Identifier gate = tier.research();
+        ResourceLocation gate = tier.research();
         ServerLevel current = level;
         if (gate == null || researched || current == null) {
             return true;

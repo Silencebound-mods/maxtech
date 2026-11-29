@@ -12,7 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
@@ -65,7 +65,7 @@ public final class DisplayText {
     public static Optional<CountTarget> count(String argument) {
         String text = argument.trim();
         if (text.startsWith("#")) {
-            Identifier id = Identifier.tryParse(text.substring(1));
+            ResourceLocation id = ResourceLocation.tryParse(text.substring(1));
             return id == null
                     ? Optional.empty()
                     : Optional.of(new CountTarget(null, TagKey.create(Registries.ITEM, id)));
@@ -89,10 +89,10 @@ public final class DisplayText {
 
     /** The item with id {@code id} ({@code minecraft} without a namespace), or null if there is none. */
     public static @Nullable Item item(String id) {
-        Identifier parsed = Identifier.tryParse(id.trim());
+        ResourceLocation parsed = ResourceLocation.tryParse(id.trim());
         return parsed == null || !BuiltInRegistries.ITEM.containsKey(parsed)
                 ? null
-                : BuiltInRegistries.ITEM.getValue(parsed);
+                : BuiltInRegistries.ITEM.get(parsed);
     }
 
     /**

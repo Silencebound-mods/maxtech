@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "B": "maxtech_storage:blank_pattern",
-    "L": "#maxtech_storage:basic_logic_processor",
-    "P": "#c:plates/signal_alloy",
-    "R": "#c:dusts/redstone"
+    "B": {
+      "item": "maxtech_storage:blank_pattern"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
   },
   "pattern": [
     " B ",
@@ -13,6 +21,7 @@
     "PPP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:crafting_card"
   }
 }

@@ -20,14 +20,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Copy settings to many devices (M7C item 8): a port's filter and mode go to the other ports labelled the same that the
@@ -75,20 +75,24 @@ public final class LabelCopyGameTests {
             BlockPos pos = NetworkGameTests.at(x).south();
             helper.setBlock(pos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.SOUTH)
                     .setValue(PortBlock.MODE, PortMode.IMPORT));
-            PortBlockEntity port = helper.getBlockEntity(pos, PortBlockEntity.class);
+            PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    pos, PortBlockEntity.class);
             port.setOwner(OwnerRecord.of(x == 4 ? someoneElse : owner));
             port.setLabel(x == 3 ? DeviceLabel.of("SMELT", DyeColor.RED) : smelt);
             ports.add(port);
         }
         BlockPos ifacePos = NetworkGameTests.at(5).south();
         helper.setBlock(ifacePos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = helper.getBlockEntity(ifacePos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                ifacePos, InterfaceBlockEntity.class);
         iface.setLabel(smelt);
         DeviceLabel bankLabel = DeviceLabel.of("bank", null);
         helper.setBlock(NetworkGameTests.at(6).south(), DriveContent.DRIVE.get());
         helper.setBlock(NetworkGameTests.at(7).south(), DriveContent.DRIVE.get());
-        DriveBlockEntity bank = helper.getBlockEntity(NetworkGameTests.at(6).south(), DriveBlockEntity.class);
-        DriveBlockEntity other = helper.getBlockEntity(NetworkGameTests.at(7).south(), DriveBlockEntity.class);
+        DriveBlockEntity bank = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(6).south(), DriveBlockEntity.class);
+        DriveBlockEntity other = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(7).south(), DriveBlockEntity.class);
         bank.setLabel(bankLabel);
         other.setLabel(bankLabel);
         return new Layout(ports, iface, bank, other);

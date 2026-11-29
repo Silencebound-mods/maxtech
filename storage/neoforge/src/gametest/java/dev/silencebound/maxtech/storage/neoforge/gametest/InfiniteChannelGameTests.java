@@ -24,16 +24,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Infinite channels (B09 item 12, {@code network.channels.mode = infinite}): a tier-1 cable carries more devices than
@@ -48,7 +48,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 @SuppressWarnings("ReferenceEquality")
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class InfiniteChannelGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String FULL_TIER_1 = "channels_infinite_full_tier1_online";
     private static final String LOOKS = "channels_infinite_link_look";
     private static final String SWITCH = "channels_infinite_mode_switch";
@@ -123,7 +123,8 @@ public final class InfiniteChannelGameTests {
 
     private static void own(GameTestHelper helper, BlockPos pos) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "channels_infinite_owner");
-        if (helper.getBlockEntity(pos, BlockEntity.class) instanceof StorageDeviceBlockEntity device) {
+        if (dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                BlockEntity.class) instanceof StorageDeviceBlockEntity device) {
             device.setOwner(OwnerRecord.of(owner));
         }
     }
@@ -161,7 +162,7 @@ public final class InfiniteChannelGameTests {
                 }
             }
             if (bar == null) {
-                throw helper.assertionException(Component.literal("no channel bar on the cable"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("no channel bar on the cable");
             }
             helper.assertValueEqual(bar.max(), 100L, "the bar's scale");
             helper.assertTrue(bar.value() < bar.max(), "the bar is full");
@@ -171,7 +172,8 @@ public final class InfiniteChannelGameTests {
                     || !(label.getArgs()[1] instanceof Component limit)
                     || !(limit.getContents() instanceof TranslatableContents unlimited)
                     || !unlimited.getKey().equals(NetworkInfo.UNLIMITED_KEY)) {
-                throw helper.assertionException(Component.literal("the bar's label is not used/unlimited"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "the bar's label is not used/unlimited");
             }
         }).thenSucceed();
     }
@@ -198,7 +200,7 @@ public final class InfiniteChannelGameTests {
                             "terminal block");
                     CablePart part = parts(helper).part(Direction.SOUTH);
                     if (part == null) {
-                        throw helper.assertionException(Component.literal("no terminal part"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("no terminal part");
                     }
                     helper.assertValueEqual(part.deviceLink().linkLook(), LinkLook.ONLINE, "terminal part");
                 }).thenExecute(() -> {
@@ -293,13 +295,13 @@ public final class InfiniteChannelGameTests {
                 return translatable.getKey();
             }
         }
-        throw helper.assertionException(Component.literal("no status at " + pos.toShortString()));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("no status at " + pos.toShortString()));
     }
 
     private static CableParts parts(GameTestHelper helper) {
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), helper.absolutePos(PART_CABLE));
         if (parts == null) {
-            throw helper.assertionException(Component.literal("no cable parts"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable parts");
         }
         return parts;
     }

@@ -53,7 +53,21 @@ public final class MailMenu extends AbstractContainerMenu implements LabelMenu {
         for (int i = 0; i < OUTBOX_SLOTS; i++) {
             addSlot(new Slot(outbox, i, 8 + i * 18, OUTBOX_Y));
         }
-        addStandardInventorySlots(inventory, 8, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = 8;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         for (int i = 0; i < DATA; i++) {
             data[i] = addDataSlot(DataSlot.standalone());
         }
@@ -102,7 +116,7 @@ public final class MailMenu extends AbstractContainerMenu implements LabelMenu {
         NetworkState network = current.network();
         MailService.Result result = MailService.send(player, network, name, outbox);
         if (player.connection != null) {
-            player.sendOverlayMessage(Component.translatable(result.translationKey(), name));
+            player.displayClientMessage(Component.translatable(result.translationKey(), name), true);
         }
         broadcastChanges();
         return result;
@@ -116,8 +130,8 @@ public final class MailMenu extends AbstractContainerMenu implements LabelMenu {
         }
         int collected = MailService.collect(serverPlayer, current.network());
         if (serverPlayer.connection != null) {
-            serverPlayer
-                    .sendOverlayMessage(Component.translatable(MailService.COLLECTED_KEY, Integer.toString(collected)));
+            serverPlayer.displayClientMessage(
+                    Component.translatable(MailService.COLLECTED_KEY, Integer.toString(collected)), true);
         }
         return true;
     }

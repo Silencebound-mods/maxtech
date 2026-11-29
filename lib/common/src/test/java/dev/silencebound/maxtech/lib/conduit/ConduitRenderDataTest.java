@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitBodyKey;
 import java.util.List;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import org.jspecify.annotations.Nullable;
@@ -142,7 +142,7 @@ class ConduitRenderDataTest {
     }
 
     private static ConduitType type(String network, int colour) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", network), "basic", colour,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", network), "basic", colour,
                 ConduitRenderDataTest::noItem);
     }
 

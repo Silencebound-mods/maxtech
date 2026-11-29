@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "D": "#maxtech_storage:display_glass",
-    "O": "#maxtech_storage:basic_io_processor",
-    "P": "#c:plates/signal_alloy",
-    "X": "#c:chests"
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "O": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "X": {
+      "tag": "c:chests"
+    }
   },
   "pattern": [
     "PDP",
@@ -13,6 +21,7 @@
     "PPP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:network_chest"
   }
 }

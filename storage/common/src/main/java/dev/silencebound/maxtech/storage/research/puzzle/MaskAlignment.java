@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.research.puzzle;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Mask alignment (processor nodes): stacked lithography masks expose only the cells open in all of them; turn (and on
@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
  * clockwise (0 to 3) plus 4 when the mask is mirrored left to right first; mirroring is only allowed from medium up.
  */
 public final class MaskAlignment implements PuzzleType<MaskAlignment.Puzzle> {
-    public static final Identifier ID = MaxtechStorage.id("mask_alignment");
+    public static final ResourceLocation ID = MaxtechStorage.id("mask_alignment");
     public static final int SIZE = 6;
     static final int MAX_SOLUTIONS = 3;
     private static final long ALL = (1L << (SIZE * SIZE)) - 1;
@@ -24,7 +24,7 @@ public final class MaskAlignment implements PuzzleType<MaskAlignment.Puzzle> {
     private static final int STRICT_TRIES = 1000;
 
     @Override
-    public Identifier id() {
+    public ResourceLocation id() {
         return ID;
     }
 

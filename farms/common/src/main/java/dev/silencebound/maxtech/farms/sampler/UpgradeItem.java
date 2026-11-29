@@ -7,7 +7,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 
 /**
  * A sampler upgrade of one kind and tier. Crafted together with a sampler it sets that tier on the sampler; the item
@@ -34,8 +33,9 @@ public class UpgradeItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         builder.accept(Component
                 .translatable("tooltip.maxtech_farms.upgrade.effect",
                         Component.translatable("tooltip.maxtech_farms.sampler."

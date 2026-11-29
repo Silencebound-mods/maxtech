@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
@@ -19,7 +19,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.BlockPlaceContext;
 
 /**
@@ -29,7 +28,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
  */
 public final class EnergyCellItem extends BlockItem {
     /** Energy cells compare with energy cells: held over another, the tooltip shows the difference in capacity. */
-    public static final Identifier COMPARE_GROUP = MaxtechStorage.id("energy_cell");
+    public static final ResourceLocation COMPARE_GROUP = MaxtechStorage.id("energy_cell");
     /** The compared stat: the capacity in MU. */
     public static final String CAPACITY_STAT = "capacity";
     private static final int BAR_COLOUR = 0x3CB8D0;
@@ -48,13 +47,13 @@ public final class EnergyCellItem extends BlockItem {
 
     @Override
     public InteractionResult place(BlockPlaceContext context) {
-        Identifier unlock = tier.unlock();
+        ResourceLocation unlock = tier.unlock();
         Player player = context.getPlayer();
         if (unlock != null && player != null && !ResearchUnlocks.isUnlocked(player, unlock)) {
             // A GameTest player has no connection to send the message to.
             if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
-                serverPlayer.sendOverlayMessage(Component.translatable(EnergyContent.NEEDS_RESEARCH_KEY,
-                        Component.translatable(ResearchNode.unlockKey(unlock))));
+                serverPlayer.displayClientMessage(Component.translatable(EnergyContent.NEEDS_RESEARCH_KEY,
+                        Component.translatable(ResearchNode.unlockKey(unlock))), true);
             }
             return InteractionResult.FAIL;
         }
@@ -79,9 +78,10 @@ public final class EnergyCellItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         long stored = stored(stack);
         Tooltips.builder(AccentTheme.LIB).comparesAs(COMPARE_GROUP).bar(TooltipBar.ENERGY,
                 Component.translatable(EnergyContent.STORED_KEY, InfoFormat.number(stored),

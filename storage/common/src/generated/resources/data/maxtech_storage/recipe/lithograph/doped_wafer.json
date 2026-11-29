@@ -4,10 +4,14 @@
   "energy_per_tick": 10,
   "inputs": [
     {
-      "ingredient": "#maxtech_storage:silicon_wafer"
+      "ingredient": {
+        "tag": "maxtech_storage:silicon_wafer"
+      }
     },
     {
-      "ingredient": "#c:dusts/redstone"
+      "ingredient": {
+        "tag": "c:dusts/redstone"
+      }
     }
   ],
   "mode": "dope",

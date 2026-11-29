@@ -2,10 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "equipment",
   "ingredients": [
-    "minecraft:writable_book",
-    "#maxtech_storage:basic_logic_processor"
+    {
+      "item": "minecraft:writable_book"
+    },
+    {
+      "tag": "maxtech_storage:basic_logic_processor"
+    }
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:usage_report_book"
   }
 }

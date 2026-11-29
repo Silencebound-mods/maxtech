@@ -61,7 +61,7 @@ public final class ControllerContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ControllerBlockEntity>> CONTROLLER_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("storage_controller",
-                    () -> new BlockEntityType<>(ControllerBlockEntity::new, Set.of(CONTROLLER.get())));
+                    () -> new BlockEntityType<>(ControllerBlockEntity::new, Set.of(CONTROLLER.get()), null));
 
     static {
         ModContent.CONTENT.translation(CLUSTER_KEY, "Controller: %s blocks of at most %s");

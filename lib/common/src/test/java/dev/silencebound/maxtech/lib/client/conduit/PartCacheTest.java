@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;
 
@@ -23,8 +23,8 @@ class PartCacheTest {
     private static final Direction.Axis[] AXES = {Direction.Axis.X, Direction.Axis.Y, Direction.Axis.Z};
     private static final Direction[] SIDES = {Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH,
             Direction.WEST, Direction.EAST};
-    private static final ConduitType CABLE = new ConduitType(Identifier.fromNamespaceAndPath("test", "cable"), "cable",
-            0x4078D8, 0.5F, () -> (ItemLike) () -> {
+    private static final ConduitType CABLE = new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "cable"),
+            "cable", 0x4078D8, 0.5F, () -> (ItemLike) () -> {
                 throw new UnsupportedOperationException();
             });
 

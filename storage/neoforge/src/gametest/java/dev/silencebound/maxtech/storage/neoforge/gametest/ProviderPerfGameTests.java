@@ -24,16 +24,16 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -44,7 +44,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ProviderPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String IDLE = "perf_storage_idle_providers";
     private static final int COLUMNS = 20;
     private static final int ROWS = 10;
@@ -64,9 +64,11 @@ public final class ProviderPerfGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        Identifier id = MaxtechStorage.id(IDLE);
+        ResourceLocation id = MaxtechStorage.id(IDLE);
         event.registerTest(id,
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                id),
                         new TestData<>(event.registerEnvironment(id, StorageTestEnvironment.roomy("", "", true)),
                                 STRUCTURE, WARMUP_TICKS + 2 * (MEASURED_TICKS + 1) + 300, 0, true)));
     }
@@ -87,8 +89,9 @@ public final class ProviderPerfGameTests {
                 helper.setBlock(floor.above(), ProviderContent.PROVIDER.get().defaultBlockState()
                         .setValue(PatternProviderBlock.FACING, Direction.UP));
                 helper.setBlock(floor.above(2), Blocks.FURNACE);
-                helper.getBlockEntity(floor.above(), PatternProviderBlockEntity.class).logic().slots().setItem(0,
-                        PatternItem.encode(pattern));
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                        .getBlockEntity(helper, floor.above(), PatternProviderBlockEntity.class).logic().slots()
+                        .setItem(0, PatternItem.encode(pattern));
             }
         }
         NetworkGraph graph = NetworkManager.get(helper.getLevel()).graph(StorageNetworks.TYPE);

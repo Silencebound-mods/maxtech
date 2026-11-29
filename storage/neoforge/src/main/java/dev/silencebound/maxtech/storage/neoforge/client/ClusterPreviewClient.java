@@ -12,7 +12,7 @@ import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID, value = Dist.CLIENT)
 final class ClusterPreviewClient {
-    static final Identifier CHANNEL = MaxtechStorage.id("cluster_preview");
+    static final ResourceLocation CHANNEL = MaxtechStorage.id("cluster_preview");
     /** The cluster's blocks, as the locate outlines. */
     private static final int MEMBER_COLOUR = 0xFF40E0FF;
     /** The alpha of the growth cubes' faces. */

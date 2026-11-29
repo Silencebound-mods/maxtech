@@ -21,7 +21,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -34,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  * moved to another network graph, a rename, new security rules) so logic controllers find the networks they use again;
  * they are kept weakly. Server thread only.
  */
-public final class NetworkNames extends SavedData {
+public final class NetworkNames extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
     /**
      * Where a name lives: the core's dimension and block position, and its owner when it has one (for listing networks
      * that are not loaded).

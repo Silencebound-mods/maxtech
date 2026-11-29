@@ -2,9 +2,12 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#maxtech_storage:crafting_terminal_part"
+    {
+      "tag": "maxtech_storage:crafting_terminal_part"
+    }
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:crafting_terminal"
   }
 }

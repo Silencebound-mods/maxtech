@@ -23,22 +23,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * M7R item 5: the controller capacitor bank folded into the energy cells. An old bank loads as a tier-1 energy cell in
@@ -48,8 +48,8 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CapacitorMigrationGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
-    private static final Identifier EXPANSION_TYPE = MaxtechStorage.id("controller_expansion");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation EXPANSION_TYPE = MaxtechStorage.id("controller_expansion");
     private static final String CONFIG_TEST = "energy_cell_tier_1_from_config";
     private static final List<String> NAMES = new ArrayList<>();
 
@@ -109,7 +109,8 @@ public final class CapacitorMigrationGameTests {
                     old.putInt(SaveFormat.VERSION_KEY, 5);
                     old.putLong("core", corePos);
                     old.remove("energy");
-                    old.store("owner", OwnerRecord.CODEC, owner);
+                    old.put("owner",
+                            OwnerRecord.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, owner).getOrThrow());
                     BlockEntity loaded = load(helper, bank, old);
                     helper.assertTrue(loaded instanceof EnergyCellBlockEntity, "loads as an energy cell");
                     EnergyCellBlockEntity cell = (EnergyCellBlockEntity) loaded;
@@ -123,14 +124,16 @@ public final class CapacitorMigrationGameTests {
                     saved.putLong("energy", 200_000L);
                     saved.putLongArray("members", new long[]{bankPos});
                     saved.putIntArray("kinds", new int[]{ModuleKind.CAPACITOR_BANK.index()});
-                    controller.loadWithComponents(
-                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                    controller.loadWithComponents(saved, level.registryAccess());
                     CompoundTag migrated = controller.saveWithoutMetadata(level.registryAccess());
-                    helper.assertTrue(migrated.getBooleanOr(ControllerBlockEntity.REDETECT, false), "asks for a fill");
+                    helper.assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(migrated,
+                            ControllerBlockEntity.REDETECT, false), "asks for a fill");
                     helper.assertValueEqual(
-                            migrated.getLongArray(StorageSaveFormats.BANK_CELLS).map(a -> a.length).orElse(0), 1,
-                            "remembers the bank");
-                    helper.assertValueEqual(migrated.getIntOr(SaveFormat.VERSION_KEY, 0),
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt
+                                    .getLongArray(migrated, StorageSaveFormats.BANK_CELLS).map(a -> a.length).orElse(0),
+                            1, "remembers the bank");
+                    helper.assertValueEqual(
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(migrated, SaveFormat.VERSION_KEY, 0),
                             StorageSaveFormats.BLOCK_ENTITIES.currentVersion(), "saved in the new version");
                     helper.assertValueEqual(controller.expansions(ModuleKind.CAPACITOR_BANK), 1,
                             "listed until the fill");
@@ -181,7 +184,8 @@ public final class CapacitorMigrationGameTests {
         helper.assertValueEqual(total, 10_000L, "the controller full");
         long full = 0;
         for (BlockPos bank : banks) {
-            long stored = helper.getBlockEntity(bank, EnergyCellBlockEntity.class).cellStore().stored();
+            long stored = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, bank, EnergyCellBlockEntity.class).cellStore().stored();
             total += stored;
             if (stored == 140_000L) {
                 full++;
@@ -216,8 +220,10 @@ public final class CapacitorMigrationGameTests {
                 .thenExecute(() -> {
                     ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);
                     helper.assertValueEqual(controller.buffer().stored(), 200_000L, "all FE kept in the controller");
-                    long[] left = controller.saveWithoutMetadata(helper.getLevel().registryAccess())
-                            .getLongArray(StorageSaveFormats.BANK_CELLS).orElse(new long[0]);
+                    long[] left = dev.silencebound.maxtech.lib.shim.saving.Nbt
+                            .getLongArray(controller.saveWithoutMetadata(helper.getLevel().registryAccess()),
+                                    StorageSaveFormats.BANK_CELLS)
+                            .orElse(new long[0]);
                     helper.assertValueEqual(left.length, 1, "only the unloaded bank waits");
                     helper.assertValueEqual(left[0], unloadedPos, "the unloaded bank");
                 }).thenSucceed();
@@ -232,7 +238,7 @@ public final class CapacitorMigrationGameTests {
         saved.putLong("energy", energy);
         saved.putLongArray("members", members);
         saved.putIntArray("kinds", kinds);
-        controller.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+        controller.loadWithComponents(saved, level.registryAccess());
         helper.assertValueEqual(controller.expansions(ModuleKind.CAPACITOR_BANK), members.length,
                 "listed until the fill");
         controller.requestDetect();
@@ -240,7 +246,8 @@ public final class CapacitorMigrationGameTests {
 
     private static void checkOverflow(GameTestHelper helper, BlockPos core, BlockPos bank) {
         ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);
-        EnergyCellBlockEntity cell = helper.getBlockEntity(bank, EnergyCellBlockEntity.class);
+        EnergyCellBlockEntity cell = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                bank, EnergyCellBlockEntity.class);
         helper.assertValueEqual(cell.cellStore().stored(), 140_000L, "the cell full");
         helper.assertValueEqual(controller.buffer().stored(), 60_000L, "the rest stays in the controller");
         helper.assertValueEqual(controller.buffer().stored() + cell.cellStore().stored(), 200_000L, "no FE lost");
@@ -253,9 +260,9 @@ public final class CapacitorMigrationGameTests {
      */
     private static void bankIds(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Identifier old = RetiredIds.CAPACITOR_BANK;
-        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(old) == EnergyContent.TIER_1.get(), "block id");
-        helper.assertTrue(BuiltInRegistries.ITEM.getValue(old).equals(EnergyContent.TIER_1.get().asItem()), "item id");
+        ResourceLocation old = RetiredIds.CAPACITOR_BANK;
+        helper.assertTrue(BuiltInRegistries.BLOCK.get(old) == EnergyContent.TIER_1.get(), "block id");
+        helper.assertTrue(BuiltInRegistries.ITEM.get(old).equals(EnergyContent.TIER_1.get().asItem()), "item id");
         DynamicOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
 
         CompoundTag state = new CompoundTag();
@@ -277,8 +284,8 @@ public final class CapacitorMigrationGameTests {
         StackKey cellKey = ItemKey.of(EnergyContent.TIER_1.get().asItem());
         KeyPalette<StackKey> palette = new KeyPalette<>(List.of(cellKey, cellKey), new int[]{0, 1}, new long[]{7, 5});
         CompoundTag saved = (CompoundTag) KeyPalette.codec(StackKey.CODEC).encodeStart(ops, palette).getOrThrow();
-        ListTag keys = saved.getListOrEmpty("keys");
-        CompoundTag oldKey = keys.getCompoundOrEmpty(1);
+        ListTag keys = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "keys");
+        CompoundTag oldKey = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(keys, 1);
         oldKey.putString("id", old.toString());
         KeyCounts<StackKey> counts = new KeyCounts<>(KeyRegistry.stackKeys());
         counts.load(KeyPalette.codec(StackKey.CODEC).parse(ops, saved).getOrThrow());
@@ -294,7 +301,7 @@ public final class CapacitorMigrationGameTests {
         helper.startSequence().thenIdle(1).thenExecute(() -> {
             helper.assertValueEqual(cell.cellStore().capacity(), 50_000L, "capacity from config");
             helper.assertValueEqual(cell.tier().maxTransfer(), 700, "transfer from config");
-            try (var transaction = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+            try (var transaction = dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction.openRoot()) {
                 helper.assertValueEqual(cell.energyInput().insert(5_000, transaction), 700, "one transfer");
             }
         }).thenSucceed();
@@ -305,7 +312,8 @@ public final class CapacitorMigrationGameTests {
         BlockPos abs = helper.absolutePos(pos);
         BlockEntity entity = helper.getLevel().getBlockEntity(abs);
         if (entity == null) {
-            throw helper.assertionException(Component.literal("Nothing to unload at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("Nothing to unload at " + pos.toShortString()));
         }
         CompoundTag tag = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
         entity.onChunkUnloaded();
@@ -319,7 +327,8 @@ public final class CapacitorMigrationGameTests {
         BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
                 helper.getLevel().registryAccess());
         if (loaded == null) {
-            throw helper.assertionException(Component.literal("Nothing loaded at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("Nothing loaded at " + pos.toShortString()));
         }
         helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(loaded);
         return loaded;

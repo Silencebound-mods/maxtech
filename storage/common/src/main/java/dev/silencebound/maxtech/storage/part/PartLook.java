@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.part;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import java.util.List;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * What a cable's parts look like, handed to the cable model as model data: one {@link Face} per part, plus a smart
@@ -24,7 +24,7 @@ public record PartLook(List<Face> faces, int load) {
      * The part on {@code side}: its type, the type's look variant ({@link CablePart#lookVariant()}) and the look of the
      * line on its front ({@link LinkLook}).
      */
-    public record Face(Direction side, Identifier type, int variant, LinkLook link) {
+    public record Face(Direction side, ResourceLocation type, int variant, LinkLook link) {
     }
 
     /** Sides that carry a part, one bit per {@link Direction#get3DDataValue()}. */

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
@@ -71,7 +71,7 @@ public final class ConduitContentsGeometry {
      * @param light
      *            the light level of the quads, 0 to 15
      */
-    public record Paint(Identifier still, Identifier flowing, int argb, int light) {
+    public record Paint(ResourceLocation still, ResourceLocation flowing, int argb, int light) {
     }
 
     /**

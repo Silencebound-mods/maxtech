@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.storage.world.WorldFilter;
 import dev.silencebound.maxtech.storage.world.WorldKind;
 import dev.silencebound.maxtech.storage.world.WorldMenu;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
@@ -126,8 +126,10 @@ public final class WorldScreen extends DeviceScreen<WorldMenu> {
 
     /** Over a named filter slot: the tag it matches and how to change it; over a blank chest filter: what it does. */
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        super.extractTooltip(graphics, mouseX, mouseY);
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         if (!menu.getCarried().isEmpty()) {
             return;
         }

@@ -4,7 +4,9 @@
   "energy_per_tick": 8,
   "inputs": [
     {
-      "ingredient": "#c:silicon"
+      "ingredient": {
+        "tag": "c:silicon"
+      }
     }
   ],
   "mode": "slice",

@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "D": "#maxtech_storage:display_glass",
-    "I": "#c:ingots/iron",
-    "R": "#c:dusts/redstone"
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
   },
   "pattern": [
     "IRI",
@@ -12,6 +18,7 @@
     "IRI"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:logic_mask"
   }
 }

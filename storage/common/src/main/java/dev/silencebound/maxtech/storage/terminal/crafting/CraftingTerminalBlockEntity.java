@@ -15,10 +15,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,7 +30,7 @@ public final class CraftingTerminalBlockEntity extends StorageDeviceBlockEntity 
     static final double RANGE_BUFFER = 4.0;
 
     private final NetworkTerminal terminal = new NetworkTerminal(this,
-            player -> !isRemoved() && player.isWithinBlockInteractionRange(getBlockPos(), RANGE_BUFFER));
+            player -> !isRemoved() && player.canInteractWithBlock(getBlockPos(), RANGE_BUFFER));
     private final TerminalGrid grid = new TerminalGrid(this::setChanged);
     private final ViewFilterSlots viewFilters = new ViewFilterSlots(this::setChanged);
 
@@ -60,9 +60,25 @@ public final class CraftingTerminalBlockEntity extends StorageDeviceBlockEntity 
     }
 
     /** Broken or replaced (never on chunk unload): the grid's items drop where the terminal was. */
+    private boolean portUnloading;
+
     @Override
+    public void onChunkUnloaded() {
+        portUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (!portUnloading && !isRemoved()
+                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            preRemoveSideEffects(worldPosition, getBlockState());
+        }
+        super.setRemoved();
+    }
+
+    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
         if (level != null && !level.isClientSide()) {
             for (ItemStack stack : grid.takeAll()) {
                 Block.popResource(level, pos, stack);
@@ -140,8 +156,11 @@ public final class CraftingTerminalBlockEntity extends StorageDeviceBlockEntity 
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         viewFilters.save(output);
         grid.save(output);
     }

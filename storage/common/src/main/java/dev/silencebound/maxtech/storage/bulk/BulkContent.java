@@ -19,7 +19,7 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.SoundType;
@@ -33,7 +33,7 @@ import net.minecraft.world.level.material.MapColor;
  */
 public final class BulkContent {
     /** The research unlock that gates placing a bulk drive, from the Void branch. */
-    public static final Identifier UNLOCK = ResearchGates.BULK_DRIVE;
+    public static final ResourceLocation UNLOCK = ResearchGates.BULK_DRIVE;
 
     private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
             .registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE);
@@ -75,8 +75,8 @@ public final class BulkContent {
             .creativeTab().register();
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<BulkDriveBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("bulk_drive", () -> new BlockEntityType<>(BulkDriveBlockEntity::new, Set.of(BULK_DRIVE.get())));
+            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("bulk_drive",
+                    () -> new BlockEntityType<>(BulkDriveBlockEntity::new, Set.of(BULK_DRIVE.get()), null));
 
     static {
         ModContent.CONTENT.translation(BulkTexts.HOLDS, "Holds %s %s");

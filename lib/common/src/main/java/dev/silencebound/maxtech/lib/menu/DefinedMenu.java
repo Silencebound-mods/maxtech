@@ -20,7 +20,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.function.BiPredicate;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -197,7 +197,7 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
         if (carried.isEmpty()) {
             return filterButton(filter, MenuDefinition.Filter.CLEAR_TAG + slot);
         }
-        List<Identifier> choices = FilterValue.tagChoices(carried);
+        List<ResourceLocation> choices = FilterValue.tagChoices(carried);
         if (choices.isEmpty()) {
             return -1;
         }

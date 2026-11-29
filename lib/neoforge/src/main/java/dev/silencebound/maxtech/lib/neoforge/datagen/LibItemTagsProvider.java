@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.tool.ToolTags;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
-import net.neoforged.neoforge.common.data.ItemTagsProvider;
+import net.minecraft.data.tags.ItemTagsProvider;
 
 /**
  * The tool tag Lib's wrench checks read (PRD 5.5). The wrenches themselves are content mods', which put them into
@@ -13,7 +13,10 @@ import net.neoforged.neoforge.common.data.ItemTagsProvider;
  */
 final class LibItemTagsProvider extends ItemTagsProvider {
     LibItemTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-        super(output, registries, MaxtechLib.MOD_ID);
+        super(output, registries,
+                CompletableFuture.completedFuture(net.minecraft.data.tags.TagsProvider.TagLookup.empty()),
+                MaxtechLib.MOD_ID, new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(),
+                        java.util.Set.of(), false, null, null));
     }
 
     @Override

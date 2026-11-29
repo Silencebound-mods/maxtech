@@ -7,7 +7,7 @@ import java.util.List;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 
 /**
  * The view filter slots of an item terminal opened from a carried slot (#322): a wireless terminal or portable cell,

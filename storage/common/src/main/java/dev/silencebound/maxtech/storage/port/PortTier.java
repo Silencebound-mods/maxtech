@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import java.util.Locale;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.Nullable;
 
@@ -50,7 +50,7 @@ public enum PortTier implements StringRepresentable {
     }
 
     /** The unlock the owner's team needs before the port works, or null for none (tier 1). */
-    public @Nullable Identifier research() {
+    public @Nullable ResourceLocation research() {
         return switch (this) {
             case TIER_1 -> null;
             case TIER_2 -> ResearchGates.PORT_TIER_2;

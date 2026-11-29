@@ -23,16 +23,16 @@ import java.util.function.Consumer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Items;
@@ -40,8 +40,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /** Port filters and settings over the built-in kinds, which need registries and tags (JUnit covers the rest). */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
@@ -52,7 +52,7 @@ public final class TransferPortGameTests {
     private static final String BRIDGE = "transfer_bridge_chest";
     private static final String ENERGY = "transfer_energy_buffer";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(TAGS, () -> TransferPortGameTests::tags);
@@ -69,21 +69,24 @@ public final class TransferPortGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("transfer"));
         for (String name : List.of(TAGS, SAVED, RAW_KEYS, BRIDGE, ENERGY)) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
 
     /** Item and fluid tags match their members; Lib bridges items and fluids, not energy. */
     private static void tags(GameTestHelper helper) {
         PortFilter<ItemKey> logs = PortFilter.of(ResourceKinds.ITEM, PortFilter.Mode.ALLOW,
-                List.of(ItemKey.of(Items.STONE)), List.of(Identifier.withDefaultNamespace("logs")));
+                List.of(ItemKey.of(Items.STONE)), List.of(ResourceLocation.withDefaultNamespace("logs")));
         helper.assertTrue(logs.test(ItemKey.of(Items.OAK_LOG)), "oak log in #logs");
         helper.assertTrue(logs.test(ItemKey.of(Items.STONE)), "stone listed");
         helper.assertFalse(logs.test(ItemKey.of(Items.DIRT)), "dirt allowed");
         PortFilter<FluidKey> water = PortFilter.of(ResourceKinds.FLUID, PortFilter.Mode.DENY, List.of(),
-                List.of(Identifier.withDefaultNamespace("water")));
+                List.of(ResourceLocation.withDefaultNamespace("water")));
         helper.assertFalse(water.test(FluidKey.of(Fluids.WATER)), "water denied");
         helper.assertTrue(water.test(FluidKey.of(Fluids.LAVA)), "lava allowed");
         helper.assertTrue(KindBridges.get(ResourceKinds.ITEM).isPresent(), "item bridge");
@@ -95,9 +98,8 @@ public final class TransferPortGameTests {
     /** Settings with item and fluid filters and energy faces save by kind id and load back equal. */
     private static void saved(GameTestHelper helper) {
         PortSettings settings = PortSettings.EMPTY.withMode(ResourceKinds.ITEM, Direction.UP, PortFaceMode.PUSH)
-                .withFilter(ResourceKinds.ITEM,
-                        Optional.of(PortFilter.of(ResourceKinds.ITEM, PortFilter.Mode.DENY,
-                                List.of(ItemKey.of(Items.DIRT)), List.of(Identifier.withDefaultNamespace("logs")))))
+                .withFilter(ResourceKinds.ITEM, Optional.of(PortFilter.of(ResourceKinds.ITEM, PortFilter.Mode.DENY,
+                        List.of(ItemKey.of(Items.DIRT)), List.of(ResourceLocation.withDefaultNamespace("logs")))))
                 .withMode(ResourceKinds.FLUID, Direction.DOWN, PortFaceMode.PULL).withRate(ResourceKinds.FLUID, 500)
                 .withMode(ResourceKinds.ENERGY, Direction.NORTH, PortFaceMode.PUSH);
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
@@ -134,13 +136,16 @@ public final class TransferPortGameTests {
         helper.assertFalse(filter.test(ItemKey.of(Items.STONE)), "stone denied");
         helper.assertTrue(filter.test(ItemKey.of(Items.DIRT)), "raw keys match nothing");
         CompoundTag again = (CompoundTag) PortFilter.codec(ResourceKinds.ITEM).encodeStart(ops, filter).getOrThrow();
-        ListTag savedKeys = again.getListOrEmpty("keys");
+        ListTag savedKeys = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(again, "keys");
         helper.assertTrue(savedKeys.contains(goneItem) && savedKeys.contains(goneComponent) && savedKeys.size() == 3,
                 "raw keys saved back: " + savedKeys);
         helper.succeed();
     }
 
-    /** The item bridge on a real chest: one wrapper per handler, simulations and open transactions roll back. */
+    /**
+     * The item bridge on a real chest: one wrapper per handler, simulations change nothing; on 1.21.1 the chest has no
+     * transactions, so its moves happen at once and Lib moves through it foreign side last.
+     */
     @SuppressWarnings("ReferenceEquality") // identity is what the cache promises
     private static void bridgeChest(GameTestHelper helper) {
         helper.setBlock(BlockPos.ZERO, Blocks.CHEST);
@@ -150,27 +155,23 @@ public final class TransferPortGameTests {
                 });
         KindHandler<ItemKey> chest = cache.handler().orElseThrow();
         helper.assertTrue(chest == cache.handler().orElseThrow(), "the cache keeps one wrapper per handler");
-        helper.assertTrue(chest.transactional(), "chests roll back");
+        helper.assertFalse(chest.transactional(), "1.21.1 chests move foreign side last");
         ItemKey stone = ItemKey.of(Items.STONE);
 
         try (Transaction tx = Transaction.openRoot()) {
-            helper.assertValueEqual(chest.simulateInsert(stone, 10, tx), 10L, "simulated insert");
+            helper.assertValueEqual(chest.simulateInsert(stone, 14, tx), 14L, "simulated insert");
             helper.assertValueEqual(total(chest), 0L, "a simulated insert changed the chest");
-            helper.assertValueEqual(chest.insert(stone, 10, tx), 10L, "insert in an open transaction");
-        }
-        helper.assertValueEqual(total(chest), 0L, "an insert without commit rolled back");
-
-        try (Transaction tx = Transaction.openRoot()) {
-            helper.assertValueEqual(chest.insert(stone, 10, tx), 10L, "insert");
+            helper.assertValueEqual(chest.insert(stone, 14, tx), 14L, "insert");
+            helper.assertValueEqual(total(chest), 14L, "an insert happens at once");
             tx.commit();
         }
-        helper.assertValueEqual(total(chest), 10L, "committed insert");
         try (Transaction tx = Transaction.openRoot()) {
             helper.assertValueEqual(chest.simulateExtract(stone, 4, tx), 4L, "simulated extract");
-            helper.assertValueEqual(total(chest), 10L, "a simulated extract changed the chest");
-            helper.assertValueEqual(chest.extract(stone, 4, tx), 4L, "extract in an open transaction");
+            helper.assertValueEqual(total(chest), 14L, "a simulated extract changed the chest");
+            helper.assertValueEqual(chest.extract(stone, 4, tx), 4L, "extract");
+            tx.commit();
         }
-        helper.assertValueEqual(total(chest), 10L, "an extract without commit rolled back");
+        helper.assertValueEqual(total(chest), 10L, "an extract happens at once");
 
         // Amounts above int range saturate instead of wrapping to zero or below.
         try (Transaction tx = Transaction.openRoot()) {
@@ -181,6 +182,7 @@ public final class TransferPortGameTests {
             helper.assertValueEqual(chest.simulateInsert(ItemKey.of(Items.DIRT), Long.MAX_VALUE, tx), 26L * 64,
                     "insert Long.MAX fills the free slots");
         }
+        dev.silencebound.maxtech.lib.shim.gametest.LegacyChestMoves.check(helper, helper.absolutePos(BlockPos.ZERO));
         helper.succeed();
     }
 

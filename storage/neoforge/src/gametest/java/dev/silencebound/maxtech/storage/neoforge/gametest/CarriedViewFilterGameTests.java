@@ -25,7 +25,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -35,15 +35,14 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -114,7 +113,7 @@ public final class CarriedViewFilterGameTests {
     private static TerminalMenu menu(GameTestHelper helper, ServerPlayer player, Kind kind) {
         TerminalSource source = kind.open(player);
         if (source == null) {
-            throw helper.assertionException(Component.literal(kind + " does not open"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException((kind + " does not open"));
         }
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), source, update -> {
         });
@@ -213,7 +212,8 @@ public final class CarriedViewFilterGameTests {
     private static void chestDrop(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, StorageChestContent.STORAGE_CHEST.get());
-        StorageChestBlockEntity chest = helper.getBlockEntity(pos, StorageChestBlockEntity.class);
+        StorageChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, StorageChestBlockEntity.class);
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "view_filter_chest");
         player.setPos(helper.absoluteVec(pos.above().getCenter()));
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), chest, update -> {
@@ -226,7 +226,7 @@ public final class CarriedViewFilterGameTests {
         CompoundTag saved = chest.saveWithFullMetadata(helper.getLevel().registryAccess());
         if (!(BlockEntity.loadStatic(chest.getBlockPos(), chest.getBlockState(), saved,
                 helper.getLevel().registryAccess()) instanceof StorageChestBlockEntity copy)) {
-            throw helper.assertionException(Component.literal("the reloaded chest is no chest"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the reloaded chest is no chest");
         }
         helper.assertValueEqual(ViewFilterItem.filter(copy.viewFilters().getItem(0)), COBBLE, "after a reload");
 
@@ -238,9 +238,9 @@ public final class CarriedViewFilterGameTests {
                 dropped = entity.getItem();
             }
         }
-        TypedEntityData<BlockEntityType<?>> data = dropped.get(DataComponents.BLOCK_ENTITY_DATA);
+        net.minecraft.world.item.component.CustomData data = dropped.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
-            throw helper.assertionException(Component.literal("the dropped chest carries no data"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the dropped chest carries no data");
         }
         StorageChestBlockEntity placed = new StorageChestBlockEntity(BlockPos.ZERO,
                 StorageChestContent.STORAGE_CHEST.get().defaultBlockState());
@@ -272,9 +272,9 @@ public final class CarriedViewFilterGameTests {
     private static void tryAll(ServerPlayer player, TerminalMenu menu) {
         int first = firstFilter(menu);
         menu.quickMoveStack(player, first);
-        menu.clicked(first, 0, ContainerInput.PICKUP, player);
-        menu.clicked(first, 0, ContainerInput.SWAP, player);
-        menu.clicked(first, 0, ContainerInput.THROW, player);
+        menu.clicked(first, 0, ClickType.PICKUP, player);
+        menu.clicked(first, 0, ClickType.SWAP, player);
+        menu.clicked(first, 0, ClickType.THROW, player);
         if (!menu.getCarried().isEmpty()) {
             player.getInventory().add(menu.getCarried());
             menu.setCarried(ItemStack.EMPTY);

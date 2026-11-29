@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
@@ -85,7 +85,7 @@ public final class WorldFilter extends SimpleContainer {
     }
 
     /** Sets slot {@code slot}'s tag without saving or waking (loading); the tag is dropped if the item lacks it. */
-    void loadTag(int slot, @Nullable Identifier tag) {
+    void loadTag(int slot, @Nullable ResourceLocation tag) {
         TagKey<Item> key = tag == null ? null : TagKey.create(Registries.ITEM, tag);
         tags[slot] = key != null && tagsOf(getItem(slot)).contains(key) ? key : null;
     }

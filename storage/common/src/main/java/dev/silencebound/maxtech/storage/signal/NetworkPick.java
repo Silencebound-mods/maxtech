@@ -14,7 +14,7 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -22,7 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 // PLATFORM-LEAK: the pick runs in a NeoForge transaction, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Pick block from the network (M7C item 7): a survival player who middle-clicks a block they do not carry, while
@@ -90,17 +90,18 @@ public final class NetworkPick {
 
     /** Picks the block at {@code pos} from the network for {@code player}; see the class comment. */
     public static Outcome pick(ServerPlayer player, BlockPos pos) {
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         // The server tick count, not the level's time, so a change of dimension cannot reset or extend the wait.
         long now = level.getServer().getTickCount();
         Long last = LAST.get(player);
         if (player.hasInfiniteMaterials() || player.isSpectator() || (last != null && now - last < PICK_TICKS)
-                || !player.isWithinBlockInteractionRange(pos, 1.0) || !level.isLoaded(pos)) {
+                || !player.canInteractWithBlock(pos, 1.0) || !level.isLoaded(pos)) {
             return Outcome.IGNORED;
         }
         LAST.put(player, now);
         BlockState state = level.getBlockState(pos);
-        ItemStack clone = state.getCloneItemStack(pos, level, false, player);
+        ItemStack clone = state.getCloneItemStack(new net.minecraft.world.phys.BlockHitResult(pos.getCenter(),
+                net.minecraft.core.Direction.UP, pos, false), level, pos, player);
         if (clone.isEmpty()) {
             return Outcome.IGNORED;
         }
@@ -137,9 +138,9 @@ public final class NetworkPick {
             inventory.setItem(free, inventory.getItem(target));
         }
         inventory.setItem(target, key.toStack((int) taken));
-        inventory.setSelectedSlot(target);
+        inventory.selected = target;
         if (player.connection != null) {
-            player.connection.send(new ClientboundSetHeldSlotPacket(target));
+            player.connection.send(new ClientboundSetCarriedItemPacket(target));
         }
         player.inventoryMenu.broadcastChanges();
         return Outcome.PICKED;

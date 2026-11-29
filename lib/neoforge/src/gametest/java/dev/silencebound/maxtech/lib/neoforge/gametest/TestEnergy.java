@@ -25,14 +25,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.redstone.Orientation;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.SimpleEnergyHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -44,15 +43,15 @@ public final class TestEnergy {
     private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry().registrar(MaxtechLib.MOD_ID,
             Registries.BLOCK);
     public static final RegistryEntry<Block, PortBlock> PORT = BLOCKS.register("test_energy_port",
-            id -> new PortBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new PortBlock(BlockBehaviour.Properties.of()));
     public static final RegistryEntry<Block, StoreBlock> STORE = BLOCKS.register("test_energy_store",
-            id -> new StoreBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new StoreBlock(BlockBehaviour.Properties.of()));
     private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PortEntity>> PORT_ENTITY = BLOCK_ENTITIES
-            .register("test_energy_port", () -> new BlockEntityType<>(PortEntity::new, Set.of(PORT.get())));
+            .register("test_energy_port", () -> new BlockEntityType<>(PortEntity::new, Set.of(PORT.get()), null));
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StoreEntity>> STORE_ENTITY = BLOCK_ENTITIES
-            .register("test_energy_store", () -> new BlockEntityType<>(StoreEntity::new, Set.of(STORE.get())));
+            .register("test_energy_store", () -> new BlockEntityType<>(StoreEntity::new, Set.of(STORE.get()), null));
 
     /** The group the next port block entity made joins; Lib's transfer group when null. */
     private static @Nullable TaskGroup nextGroup;
@@ -110,8 +109,8 @@ public final class TestEnergy {
         }
 
         @Override
-        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-                @Nullable Orientation orientation, boolean movedByPiston) {
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+                boolean movedByPiston) {
             if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof PortEntity port) {
                 port.port.neighbourChanged();
             }
@@ -174,18 +173,24 @@ public final class TestEnergy {
         }
 
         @Override
-        protected void saveAdditional(ValueOutput output) {
-            super.saveAdditional(output);
+        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.saveAdditional(portTag, portRegistries);
             output.putLong("input", input.stored());
             output.putLong("output", this.output.stored());
             port.save(output);
         }
 
         @Override
-        protected void loadAdditional(ValueInput input) {
-            super.loadAdditional(input);
-            this.input.setStored(input.getLongOr("input", 0L));
-            output.setStored(input.getLongOr("output", 0L));
+        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.loadAdditional(portTag, portRegistries);
+            this.input.setStored(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, "input", 0L));
+            output.setStored(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, "output", 0L));
             port.load(input);
         }
     }

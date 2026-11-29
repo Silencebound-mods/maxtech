@@ -18,8 +18,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -68,7 +68,8 @@ public final class StorageBlockPerfGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             for (StorageBlockEntity block : blocks) {
                 if (block.network() == null || block.cell() == null) {
-                    throw helper.assertionException(Component.literal("a storage block is in no network"));
+                    throw new net.minecraft.gametest.framework.GameTestAssertException(
+                            "a storage block is in no network");
                 }
             }
         }).thenExecute(() -> {
@@ -82,7 +83,7 @@ public final class StorageBlockPerfGameTests {
                 helper.assertValueEqual(block.scheduledTasks(), 0, "tasks of an idle storage block");
                 CellInventory cell = block.cell();
                 if (cell == null) {
-                    throw helper.assertionException(Component.literal("a storage block has no cell"));
+                    throw new net.minecraft.gametest.framework.GameTestAssertException("a storage block has no cell");
                 }
                 try (Transaction transaction = Transaction.openRoot()) {
                     cell.insert(kinds.get(i), 1, transaction);

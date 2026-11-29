@@ -13,7 +13,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.LevelReader;
 
 /**
@@ -40,7 +39,7 @@ public final class P2PLinkerItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (!NetworkAccess.canConfigure(player, device)) {
-            player.sendOverlayMessage(Component.translatable(P2PContent.DENIED_KEY));
+            player.displayClientMessage(Component.translatable(P2PContent.DENIED_KEY), true);
             return InteractionResult.SUCCESS;
         }
         P2PEndpoint end = device.endpoint();
@@ -52,20 +51,21 @@ public final class P2PLinkerItem extends Item {
             }
             end.link(new P2PSettings(P2PRole.INPUT, frequency));
             tool.set(ModDataComponents.P2P_LINKER.get(), new Held(end.kind(), frequency));
-            player.sendOverlayMessage(
-                    Component.translatable(P2PContent.LINKED_INPUT_KEY, kind, P2PEndpoint.frequencyText(frequency)));
+            player.displayClientMessage(
+                    Component.translatable(P2PContent.LINKED_INPUT_KEY, kind, P2PEndpoint.frequencyText(frequency)),
+                    true);
             return InteractionResult.SUCCESS;
         }
         Held held = tool.get(ModDataComponents.P2P_LINKER.get());
         if (held == null) {
-            player.sendOverlayMessage(Component.translatable(P2PContent.NO_INPUT_KEY));
+            player.displayClientMessage(Component.translatable(P2PContent.NO_INPUT_KEY), true);
         } else if (held.kind() != end.kind()) {
-            player.sendOverlayMessage(Component.translatable(P2PContent.WRONG_KIND_KEY,
-                    Component.translatable(held.kind().translationKey()), kind));
+            player.displayClientMessage(Component.translatable(P2PContent.WRONG_KIND_KEY,
+                    Component.translatable(held.kind().translationKey()), kind), true);
         } else {
             end.link(new P2PSettings(P2PRole.OUTPUT, held.frequency()));
-            player.sendOverlayMessage(Component.translatable(P2PContent.LINKED_OUTPUT_KEY, kind,
-                    P2PEndpoint.frequencyText(held.frequency())));
+            player.displayClientMessage(Component.translatable(P2PContent.LINKED_OUTPUT_KEY, kind,
+                    P2PEndpoint.frequencyText(held.frequency())), true);
         }
         return InteractionResult.SUCCESS;
     }
@@ -80,9 +80,10 @@ public final class P2PLinkerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         Held held = stack.get(ModDataComponents.P2P_LINKER.get());
         lines.accept(held == null
                 ? Component.translatable(P2PContent.TOOLTIP_EMPTY_KEY)

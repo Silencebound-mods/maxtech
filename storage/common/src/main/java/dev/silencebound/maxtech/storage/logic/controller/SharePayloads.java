@@ -13,7 +13,7 @@ import java.util.Optional;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -144,15 +144,17 @@ public final class SharePayloads {
      * lang file has the keys), category, icon item id, node count and parameters (M7L2 row 19), whose values the screen
      * asks for before adding it.
      */
-    public record TemplateInfo(Identifier id, String name, String description, String category,
-            Optional<Identifier> icon, int nodes, List<ParamInfo> params) {
-        public static final StreamCodec<ByteBuf, TemplateInfo> STREAM_CODEC = StreamCodec.composite(
-                Identifier.STREAM_CODEC, TemplateInfo::id, ByteBufCodecs.stringUtf8(LogicTemplate.MAX_NAME),
-                TemplateInfo::name, ByteBufCodecs.stringUtf8(LogicTemplate.MAX_DESCRIPTION), TemplateInfo::description,
-                ByteBufCodecs.stringUtf8(LogicTemplate.MAX_CATEGORY), TemplateInfo::category,
-                ByteBufCodecs.optional(Identifier.STREAM_CODEC), TemplateInfo::icon, ByteBufCodecs.VAR_INT,
-                TemplateInfo::nodes, ParamInfo.STREAM_CODEC.apply(ByteBufCodecs.list(Parameters.MAX)),
-                TemplateInfo::params, TemplateInfo::new);
+    public record TemplateInfo(ResourceLocation id, String name, String description, String category,
+            Optional<ResourceLocation> icon, int nodes, List<ParamInfo> params) {
+        public static final StreamCodec<ByteBuf, TemplateInfo> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
+                .composite(ResourceLocation.STREAM_CODEC, TemplateInfo::id,
+                        ByteBufCodecs.stringUtf8(LogicTemplate.MAX_NAME), TemplateInfo::name,
+                        ByteBufCodecs.stringUtf8(LogicTemplate.MAX_DESCRIPTION), TemplateInfo::description,
+                        ByteBufCodecs.stringUtf8(LogicTemplate.MAX_CATEGORY), TemplateInfo::category,
+                        ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), TemplateInfo::icon,
+                        ByteBufCodecs.VAR_INT, TemplateInfo::nodes,
+                        ParamInfo.STREAM_CODEC.apply(ByteBufCodecs.list(Parameters.MAX)), TemplateInfo::params,
+                        TemplateInfo::new);
 
         public TemplateInfo {
             params = List.copyOf(params);
@@ -191,10 +193,11 @@ public final class SharePayloads {
      * Client to server: add template {@code id} to the open controller, with the values for its parameters in the order
      * {@link TemplateInfo#params} lists them, as text; an empty text keeps the default (M7L2 row 19).
      */
-    public record TemplateAdd(int containerId, Identifier id, List<String> values) implements CustomPacketPayload {
+    public record TemplateAdd(int containerId, ResourceLocation id,
+            List<String> values) implements CustomPacketPayload {
         public static final Type<TemplateAdd> TYPE = new Type<>(MaxtechStorage.id("logic_share_template_add"));
         public static final StreamCodec<ByteBuf, TemplateAdd> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, TemplateAdd::containerId, Identifier.STREAM_CODEC, TemplateAdd::id,
+                ByteBufCodecs.VAR_INT, TemplateAdd::containerId, ResourceLocation.STREAM_CODEC, TemplateAdd::id,
                 ByteBufCodecs.stringUtf8(SettingSpec.MAX_TEXT).apply(ByteBufCodecs.list(Parameters.MAX)),
                 TemplateAdd::values, TemplateAdd::new);
 

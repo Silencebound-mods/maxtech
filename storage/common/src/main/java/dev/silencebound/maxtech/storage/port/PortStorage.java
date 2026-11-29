@@ -13,17 +13,17 @@ import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 // PLATFORM-LEAK: a storage bus moves through the mounted inventory's NeoForge transfer handlers inside the caller's
 // transaction (PRD 7.2: every move is a transaction against the real handler).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -79,6 +79,8 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     }
 
     private final Host host;
+    /** 1.21.1: the moves on handlers without transactions, undone when their transaction rolls back. */
+    private final dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal direct = new dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal();
     /** What the network was told the inventory holds: the last look, changed since by committed moves. */
     private Object2LongOpenHashMap<StackKey> seen = new Object2LongOpenHashMap<>();
     /** The next look, swapped with {@link #seen}. */
@@ -115,13 +117,13 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
                 ResourceHandler<ItemResource> handler = host.items();
                 moved = handler == null
                         ? 0
-                        : PortTransfers.insertStacking(handler, (ItemResource) StackKeys.toResource(key), ask,
+                        : PortDirectMoves.busInsert(direct, handler, (ItemResource) StackKeys.toResource(key), ask,
                                 transaction);
             } else {
                 ResourceHandler<FluidResource> handler = host.fluids();
                 moved = handler == null
                         ? 0
-                        : PortTransfers.insertStacking(handler, (FluidResource) StackKeys.toResource(key), ask,
+                        : PortDirectMoves.busInsert(direct, handler, (FluidResource) StackKeys.toResource(key), ask,
                                 transaction);
             }
         } finally {
@@ -154,12 +156,14 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
                 ResourceHandler<ItemResource> handler = host.items();
                 moved = handler == null
                         ? 0
-                        : handler.extract((ItemResource) StackKeys.toResource(key), ask, transaction);
+                        : PortDirectMoves.busExtract(direct, handler, (ItemResource) StackKeys.toResource(key), ask,
+                                transaction);
             } else {
                 ResourceHandler<FluidResource> handler = host.fluids();
                 moved = handler == null
                         ? 0
-                        : handler.extract((FluidResource) StackKeys.toResource(key), ask, transaction);
+                        : PortDirectMoves.busExtract(direct, handler, (FluidResource) StackKeys.toResource(key), ask,
+                                transaction);
             }
         } finally {
             busy = false;

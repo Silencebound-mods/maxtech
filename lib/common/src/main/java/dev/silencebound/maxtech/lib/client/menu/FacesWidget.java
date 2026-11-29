@@ -14,12 +14,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * start), and a click on one of its faces works like that face's button. Every face's tooltip names it, its kind and
  * mode; the widget narrates the hovered face. Client thread.
  */
-final class FacesWidget extends AbstractWidget {
+final class FacesWidget extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
     /** The colour of a pushing face. */
     static final int PUSH = 0xFFE0802A;
     /** The colour of a pulling face. */

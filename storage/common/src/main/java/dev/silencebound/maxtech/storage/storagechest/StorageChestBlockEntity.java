@@ -22,21 +22,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.TypedEntityData;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
 import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the chest's slots are a NeoForge item handler, so hoppers and pipes use them on every side.
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -128,9 +127,25 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     }
 
     /** Broken or replaced (never on chunk unload): ports facing a full chest stop counting it. */
+    private boolean portUnloading;
+
     @Override
+    public void onChunkUnloaded() {
+        portUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (!portUnloading && !isRemoved()
+                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            preRemoveSideEffects(worldPosition, getBlockState());
+        }
+        super.setRemoved();
+    }
+
+    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
         if (isFull()) {
             fullChanged(false);
         }
@@ -138,7 +153,7 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
 
     @Override
     public boolean stillValid(Player player) {
-        return !isRemoved() && player.isWithinBlockInteractionRange(getBlockPos(), RANGE_BUFFER);
+        return !isRemoved() && player.canInteractWithBlock(getBlockPos(), RANGE_BUFFER);
     }
 
     @Override
@@ -284,14 +299,17 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         if (!isEmpty()) {
             stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    TypedEntityData.<BlockEntityType<?>>of(getType(), saveCustomOnly(registries)));
+                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
         return stack;
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         items.serialize(output.child(ITEMS));
         viewFilters.save(output);
         // Read by the item's tooltip only, which cannot decode the stacks without registries.

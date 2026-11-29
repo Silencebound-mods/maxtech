@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.research.puzzle;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.Arrays;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Signal routing (network nodes): rotate wire tiles on a square grid until the source reaches every output. Generation
@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
  * Tiles are four-bit masks of their open sides: north 1, east 2, south 4, west 8.
  */
 public final class SignalRouting implements PuzzleType<SignalRouting.Puzzle> {
-    public static final Identifier ID = MaxtechStorage.id("signal_routing");
+    public static final ResourceLocation ID = MaxtechStorage.id("signal_routing");
     private static final int[] SIZES = {5, 6, 7};
     private static final int[] OUTPUTS = {2, 3, 4};
     private static final int[] DX = {0, 1, 0, -1};
@@ -22,7 +22,7 @@ public final class SignalRouting implements PuzzleType<SignalRouting.Puzzle> {
     private static final int TREE_ATTEMPTS = 64;
 
     @Override
-    public Identifier id() {
+    public ResourceLocation id() {
         return ID;
     }
 

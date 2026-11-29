@@ -9,10 +9,10 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.Arrays;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 
 /**
  * The storage cables painted as zone borders in one level (M6e, the zone painter): a painted cable always starts a zone
@@ -20,8 +20,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * in the level's saved data, since the cable block entity belongs to Lib's shared conduit type; a mark is dropped when
  * its cable is broken, not when its chunk unloads ({@link StorageNetworkLogic#onNodeRemoved}). Server thread only.
  */
-public final class ZoneBorders extends SavedData {
-    static final Identifier ID = MaxtechStorage.id("zone_borders");
+public final class ZoneBorders extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+    static final ResourceLocation ID = MaxtechStorage.id("zone_borders");
     private static final Codec<ZoneBorders> CODEC = Codec.LONG_STREAM.xmap(
             stream -> new ZoneBorders(new LongOpenHashSet(stream.toArray())),
             borders -> Arrays.stream(borders.painted.toLongArray()));
@@ -57,7 +57,7 @@ public final class ZoneBorders extends SavedData {
      * Paints ({@code border} true) or clears the mark on the cable at {@code pos} and has the storage network of type
      * {@code networkId} there rebuild its routes and zones. Returns whether the mark changed.
      */
-    public static boolean set(ServerLevel level, Identifier networkId, BlockPos pos, boolean border) {
+    public static boolean set(ServerLevel level, ResourceLocation networkId, BlockPos pos, boolean border) {
         ZoneBorders borders = of(level);
         long key = pos.asLong();
         boolean changed = border ? borders.painted.add(key) : borders.painted.remove(key);

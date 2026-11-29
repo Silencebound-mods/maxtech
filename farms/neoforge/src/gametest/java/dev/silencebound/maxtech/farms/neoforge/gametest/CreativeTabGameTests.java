@@ -11,11 +11,11 @@ import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -23,13 +23,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /** Farms' own creative tab lists its items in order, and the vanilla tabs no longer list any of them. */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class CreativeTabGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final String NAME = "creative_tab_lists_farms";
 
     private CreativeTabGameTests() {
@@ -38,14 +38,17 @@ public final class CreativeTabGameTests {
     /** The test function, registered on the mod bus; the GameTest source set only exists in dev runs. */
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(NAME), () -> CreativeTabGameTests::listsFarms);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                MaxtechFarms.id(NAME), () -> CreativeTabGameTests::listsFarms);
     }
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("creative_tab"));
         event.registerTest(MaxtechFarms.id(NAME),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(NAME)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechFarms.id(NAME)),
                         new TestData<>(environment, STRUCTURE, 20, 0, true)));
     }
 
@@ -65,9 +68,9 @@ public final class CreativeTabGameTests {
         helper.assertValueEqual(farms, expected, "Farms tab");
         for (ResourceKey<CreativeModeTab> key : List.of(CreativeModeTabs.FUNCTIONAL_BLOCKS,
                 CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-            List<Item> vanilla = items(helper, BuiltInRegistries.CREATIVE_MODE_TAB.getValueOrThrow(key));
+            List<Item> vanilla = items(helper, BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(key));
             for (Item item : expected) {
-                helper.assertFalse(vanilla.contains(item), item + " in " + key.identifier());
+                helper.assertFalse(vanilla.contains(item), item + " in " + key.location());
             }
         }
         helper.succeed();

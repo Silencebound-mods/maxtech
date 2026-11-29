@@ -13,7 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -23,7 +23,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -78,7 +78,21 @@ public final class ConditionMenu extends AbstractContainerMenu implements LabelM
         this.device = device;
         this.ghost = ghost;
         addSlot(new GhostSlot(ghost, SLOT_X, SLOT_Y));
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         for (int i = 0; i < SLOTS; i++) {
             data[i] = device == null ? DataSlot.standalone() : new Live(device, inventory.player, i);
             addDataSlot(data[i]);
@@ -111,13 +125,13 @@ public final class ConditionMenu extends AbstractContainerMenu implements LabelM
     }
 
     /** Every research node, by id; the order the node button steps through, on both sides. */
-    public static List<Identifier> nodes(RegistryAccess registries) {
-        List<Identifier> nodes = new ArrayList<>();
+    public static List<ResourceLocation> nodes(RegistryAccess registries) {
+        List<ResourceLocation> nodes = new ArrayList<>();
         for (ResourceKey<ResearchNode> key : registries.lookupOrThrow(ResearchNode.REGISTRY).listElementIds()
                 .toList()) {
-            nodes.add(key.identifier());
+            nodes.add(key.location());
         }
-        nodes.sort(Comparator.comparing(Identifier::toString));
+        nodes.sort(Comparator.comparing(ResourceLocation::toString));
         return nodes;
     }
 
@@ -241,12 +255,12 @@ public final class ConditionMenu extends AbstractContainerMenu implements LabelM
      * also picks its first tag, so a tag count works at once.
      */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
         if (slotIndex == 0) {
             ConditionDevice current = device;
             if (current != null && NetworkAccess.canConfigure(player, current)
-                    && (containerInput == ContainerInput.PICKUP || containerInput == ContainerInput.QUICK_MOVE)) {
-                ItemStack carried = containerInput == ContainerInput.PICKUP ? getCarried() : ItemStack.EMPTY;
+                    && (containerInput == ClickType.PICKUP || containerInput == ClickType.QUICK_MOVE)) {
+                ItemStack carried = containerInput == ClickType.PICKUP ? getCarried() : ItemStack.EMPTY;
                 setItem(current.worker(), carried);
             }
             return;

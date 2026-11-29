@@ -5,11 +5,11 @@ import java.util.Optional;
 
 // Wrapping NeoForge's transfer types would duplicate their resource and transaction model on hot paths.
 // PLATFORM-LEAK: transfer types are used directly in common (ADR-0002).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 
 /**
  * Sided lookups for other blocks' item and fluid storage, as NeoForge's transfer handlers. Cables, devices and machines

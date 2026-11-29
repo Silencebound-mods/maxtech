@@ -3,15 +3,15 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.model.ModelLocationUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import net.minecraft.resources.ResourceLocation;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * Models of the two blocks with glass windows (B09 item 29): the crafting assembler (glass on its four sides, the
@@ -32,11 +32,12 @@ final class CrafterModels {
     }
 
     static void generate(BlockModelGenerators blockModels) {
-        Identifier assembler = model(blockModels, ModelLocationUtils.getModelLocation(AssemblerContent.ASSEMBLER.get()),
-                id("crafting_assembler_window"), id("crafting_assembler_window"), true);
+        ResourceLocation assembler = model(blockModels,
+                ModelLocationUtils.getModelLocation(AssemblerContent.ASSEMBLER.get()), id("crafting_assembler_window"),
+                id("crafting_assembler_window"), true);
         blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(AssemblerContent.ASSEMBLER.get(),
                 BlockModelGenerators.plainVariant(assembler)));
-        Identifier crafter = model(blockModels, ModelLocationUtils.getModelLocation(CrafterContent.CRAFTER.get()),
+        ResourceLocation crafter = model(blockModels, ModelLocationUtils.getModelLocation(CrafterContent.CRAFTER.get()),
                 id("crafter_front"), id("storage_controller_side"), false);
         blockModels.blockStateOutput.accept(
                 MultiVariantGenerator.dispatch(CrafterContent.CRAFTER.get(), BlockModelGenerators.plainVariant(crafter))
@@ -48,10 +49,10 @@ final class CrafterModels {
      * crafting grid on top and bottom ({@code allSides}) or on top only, {@code casing} elsewhere, and the inside
      * walls.
      */
-    private static Identifier model(BlockModelGenerators blockModels, Identifier id, Identifier window,
-            Identifier casing, boolean allSides) {
+    private static ResourceLocation model(BlockModelGenerators blockModels, ResourceLocation id,
+            ResourceLocation window, ResourceLocation casing, boolean allSides) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(WINDOW)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(WINDOW)
                 .requiredTextureSlot(INNER).requiredTextureSlot(GRID).requiredTextureSlot(CASE)
                 .requiredTextureSlot(TextureSlot.PARTICLE);
         builder.element(element -> element.from(0, 0, 0).to(16, 16, 16).allFaces((face, f) -> {
@@ -87,7 +88,7 @@ final class CrafterModels {
                 f -> f.texture(INNER).uvs(0, 0, 16, 16)));
     }
 
-    private static Identifier id(String path) {
+    private static ResourceLocation id(String path) {
         return MaxtechStorage.id("block/" + path);
     }
 }

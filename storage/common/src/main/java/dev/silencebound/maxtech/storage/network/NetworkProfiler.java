@@ -160,7 +160,7 @@ public final class NetworkProfiler {
             if (logic == null) {
                 continue;
             }
-            String dimension = level.dimension().identifier().toString();
+            String dimension = level.dimension().location().toString();
             for (NetworkState network : logic.networks()) {
                 long nanos = network.profile.nanos();
                 if (nanos <= 0) {

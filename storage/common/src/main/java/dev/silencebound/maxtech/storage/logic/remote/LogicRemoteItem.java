@@ -28,7 +28,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -117,7 +116,12 @@ public final class LogicRemoteItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             open(serverPlayer, CarriedSlot.hand(player, hand));
         }
@@ -189,7 +193,7 @@ public final class LogicRemoteItem extends Item {
     static void tell(ServerPlayer player, Component message) {
         // A GameTest player has no connection to send the message to.
         if (player.connection != null) {
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 
@@ -210,15 +214,16 @@ public final class LogicRemoteItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         GlobalPos link = stack.get(ModDataComponents.WIRELESS_LINK.get());
         lines.accept(
                 (link == null
                         ? Component.translatable(SignalContent.WIRELESS_TOOLTIP_UNBOUND_KEY)
                         : Component.translatable(SignalContent.WIRELESS_TOOLTIP_KEY, link.pos().getX(),
-                                link.pos().getY(), link.pos().getZ(), link.dimension().identifier().toString()))
+                                link.pos().getY(), link.pos().getZ(), link.dimension().location().toString()))
                         .withStyle(ChatFormatting.GRAY));
         lines.accept(Component.translatable(SignalContent.WIRELESS_ENERGY_TOOLTIP_KEY, energy(stack), capacity())
                 .withStyle(ChatFormatting.GRAY));

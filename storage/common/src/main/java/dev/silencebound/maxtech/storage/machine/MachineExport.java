@@ -22,7 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
@@ -30,7 +30,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
@@ -112,20 +111,24 @@ public final class MachineExport {
         if (inputs.size() > PatternDraft.INPUTS || outputs.size() > PatternDraft.OUTPUTS) {
             return null;
         }
-        Identifier type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+        ResourceLocation type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
         return new PatternDraft(PatternDraft.Mode.PROCESSING, inputs, outputs, Optional.ofNullable(type),
-                Optional.of(holder.id().identifier())).toPattern().orElse(null);
+                Optional.of(holder.id())).toPattern().orElse(null);
     }
 
     /** One recipe input as a draft input: the tag it came from, else its first item; a catalyst comes back. */
     private static PatternDraft.@Nullable Input input(ItemInput input) {
-        Optional<Holder<Item>> holder = input.ingredient().items().findFirst();
+        Optional<Holder<Item>> holder = (input.ingredient().hasNoItems()
+                ? Optional.<net.minecraft.world.item.ItemStack>empty()
+                : java.util.Arrays.stream(input.ingredient().getItems()).findFirst())
+                .map(net.minecraft.world.item.ItemStack::getItemHolder);
         if (holder.isEmpty()) {
             return null;
         }
         Item first = holder.get().value();
         Optional<PatternIngredient> tag = Optional.empty();
-        if (input.ingredient().display() instanceof SlotDisplay.TagSlotDisplay(TagKey<Item> key)) {
+        if (input.ingredient().getValues().length == 1 && input.ingredient()
+                .getValues()[0] instanceof net.minecraft.world.item.crafting.Ingredient.TagValue(TagKey<Item> key)) {
             tag = Optional.of(new PatternIngredient.ItemTag(key));
         }
         return new PatternDraft.Input(ItemKey.of(first), input.count(), tag, false, Optional.empty(),

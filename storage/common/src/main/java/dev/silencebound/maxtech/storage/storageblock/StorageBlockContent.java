@@ -57,7 +57,7 @@ public final class StorageBlockContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("storage_block", () -> new BlockEntityType<>(StorageBlockEntity::new,
-                    Set.of(STORAGE_BLOCK_1.get(), STORAGE_BLOCK_2.get(), STORAGE_BLOCK_3.get())));
+                    Set.of(STORAGE_BLOCK_1.get(), STORAGE_BLOCK_2.get(), STORAGE_BLOCK_3.get()), null));
 
     static {
         ModContent.CONTENT.translation(CellTypes.translationKey(UNIVERSAL.id()), "Universal");

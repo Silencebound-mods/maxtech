@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -467,8 +467,8 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
 
     public void load(ValueInput in) {
         loadRules(in.read(RULES, StockRule.CODEC.listOf()).orElse(List.of()));
-        int mask = in.getIntOr(FILLING, 0);
-        int shortMask = in.getIntOr(SHORT, 0);
+        int mask = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, FILLING, 0);
+        int shortMask = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, SHORT, 0);
         for (int i = 0; i < MAX_RULES; i++) {
             filling[i] = (mask & (1 << i)) != 0;
             shortOf[i] = (shortMask & (1 << i)) != 0;

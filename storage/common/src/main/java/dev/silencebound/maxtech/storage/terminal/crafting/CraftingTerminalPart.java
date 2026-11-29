@@ -21,10 +21,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -32,8 +32,8 @@ import org.jspecify.annotations.Nullable;
  * cable. When the part comes off, its grid's items drop with it ({@link #takeContents}). Never ticks.
  */
 public final class CraftingTerminalPart extends CablePart implements CraftingTerminal {
-    private final NetworkTerminal terminal = new NetworkTerminal(this, player -> !isRemoved()
-            && player.isWithinBlockInteractionRange(pos(), CraftingTerminalBlockEntity.RANGE_BUFFER));
+    private final NetworkTerminal terminal = new NetworkTerminal(this,
+            player -> !isRemoved() && player.canInteractWithBlock(pos(), CraftingTerminalBlockEntity.RANGE_BUFFER));
     private final TerminalGrid grid = new TerminalGrid(host()::changed);
     private final ViewFilterSlots viewFilters = new ViewFilterSlots(host()::changed);
 
@@ -63,7 +63,7 @@ public final class CraftingTerminalPart extends CablePart implements CraftingTer
             if (canAccess(serverPlayer)) {
                 TerminalMenu.open(serverPlayer, this, pos(), type().item().getName(toItem()));
             } else {
-                serverPlayer.sendOverlayMessage(Component.translatable(TerminalContent.DENIED_KEY));
+                serverPlayer.displayClientMessage(Component.translatable(TerminalContent.DENIED_KEY), true);
             }
         }
         return InteractionResult.SUCCESS;

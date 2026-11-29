@@ -27,27 +27,25 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.server.permissions.PermissionSet;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: tests drive the network through NeoForge transfer transactions.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The recovery bin (M7C item 20): void overflow lands in the controller's bin (a rolled-back insert does not);
@@ -117,14 +115,15 @@ public final class RecoveryGameTests {
     }
 
     private static DriveBlockEntity drive(GameTestHelper helper) {
-        return helper.getBlockEntity(NetworkGameTests.at(2), DriveBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                DriveBlockEntity.class);
     }
 
     /** The core's network, owned and with the drive's cell mounted; fails (to be retried) until then. */
     private static NetworkState ready(GameTestHelper helper, ControllerBlockEntity core, ServerPlayer owner) {
         NetworkState network = core.network();
         if (network == null || !network.owner().isOwner(owner.getUUID())) {
-            throw helper.assertionException(Component.literal("the network is not owned yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the network is not owned yet");
         }
         CellGameTests.mounted(helper, drive(helper), 0);
         helper.assertTrue(network.nativeAmount(COBBLE) >= 0 && drive(helper).network() == network, "drive not joined");
@@ -145,8 +144,8 @@ public final class RecoveryGameTests {
         return new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), name),
                 ClientInformation.createDefault()) {
             @Override
-            public PermissionSet permissions() {
-                return LevelBasedPermissionSet.GAMEMASTER;
+            public int getPermissionLevel() {
+                return 2;
             }
         };
     }
@@ -269,8 +268,7 @@ public final class RecoveryGameTests {
             long now = helper.getLevel().getGameTime();
             CompoundTag saved = core.saveWithoutMetadata(helper.getLevel().registryAccess());
             ControllerBlockEntity copy = new ControllerBlockEntity(core.getBlockPos(), core.getBlockState());
-            copy.loadWithComponents(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+            copy.loadWithComponents(saved, helper.getLevel().registryAccess());
             List<RecoveryBin.Row> rows = copy.recovery().rows(now);
             helper.assertValueEqual(rows.size(), 1, "one row after a reload");
             helper.assertValueEqual(rows.getFirst().amount(), 42L, "amount");
@@ -296,7 +294,7 @@ public final class RecoveryGameTests {
             ItemEntity entity = new ItemEntity(helper.getLevel(), at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5,
                     cell);
             helper.getLevel().addFreshEntity(entity);
-            entity.hurtServer(helper.getLevel(), helper.getLevel().damageSources().lava(), 100);
+            entity.hurt(helper.getLevel().damageSources().lava(), 100);
             helper.assertTrue(entity.isRemoved(), "the item burnt");
             helper.assertValueEqual(binned(core, COBBLE, helper.getLevel().getGameTime()), 300L, "in the bin");
             helper.assertTrue(!storage.contains(id), "gone from the save data");
@@ -320,7 +318,7 @@ public final class RecoveryGameTests {
                         "maxtech network recovery " + pos.getX() + " " + pos.getY() + " " + pos.getZ(), source);
                 helper.assertValueEqual(listed, 2, "two rows listed");
             } catch (CommandSyntaxException e) {
-                throw helper.assertionException(Component.literal(String.valueOf(e.getMessage())));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(String.valueOf(e.getMessage()));
             }
         }).thenSucceed();
     }
@@ -351,7 +349,7 @@ public final class RecoveryGameTests {
             ItemStack cell = drive(helper).removeCell();
             long id = CellGameTests.data(helper, cell).id();
             CellStorage storage = CellGameTests.storage(helper);
-            String dimension = helper.getLevel().dimension().identifier().toString();
+            String dimension = helper.getLevel().dimension().location().toString();
             storage.setHome(id, dimension, 123_456L);
             CellStorage copy = CellStorage.CODEC.encodeStart(NbtOps.INSTANCE, storage)
                     .flatMap(tag -> CellStorage.CODEC.parse(NbtOps.INSTANCE, tag)).getOrThrow();

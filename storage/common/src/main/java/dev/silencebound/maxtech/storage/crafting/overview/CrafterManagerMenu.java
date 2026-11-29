@@ -77,7 +77,21 @@ public final class CrafterManagerMenu extends AbstractContainerMenu {
         for (int i = 0; i < ProviderLogic.MAX_SLOTS; i++) {
             addSlot(new PatternSlot(window, i, SLOTS_X + (i % 9) * 18, SLOTS_Y + (i / 9) * 18));
         }
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         addDataSlots(data);
     }
 

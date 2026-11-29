@@ -3,10 +3,14 @@
   "mode": "a",
   "inputs": [
     {
-      "ingredient": "minecraft:clay_ball"
+      "ingredient": {
+        "item": "minecraft:clay_ball"
+      }
     },
     {
-      "ingredient": "minecraft:diamond",
+      "ingredient": {
+        "item": "minecraft:diamond"
+      },
       "consumed": false
     }
   ],

@@ -2,15 +2,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "G": "#maxtech_storage:display_glass",
-    "L": "#maxtech_storage:basic_logic_processor",
-    "Q": "#c:gems/lumen_quartz"
+    "G": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "Q": {
+      "tag": "c:gems/lumen_quartz"
+    }
   },
   "pattern": [
     " G ",
     "QLQ"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:view_filter"
   }
 }

@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.lib.content;
 
 import java.util.function.BiFunction;
 import net.minecraft.advancements.Criterion;
-import net.minecraft.advancements.criterion.InventoryChangeTrigger;
-import net.minecraft.advancements.criterion.ItemPredicate;
+import net.minecraft.advancements.critereon.InventoryChangeTrigger;
+import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
@@ -55,34 +55,34 @@ public final class RecipeContext {
     }
 
     public ShapedRecipeBuilder shaped(RecipeCategory category, ItemLike result) {
-        return ShapedRecipeBuilder.shaped(items, category, result);
+        return ShapedRecipeBuilder.shaped(category, result);
     }
 
     public ShapedRecipeBuilder shaped(RecipeCategory category, ItemLike result, int count) {
-        return ShapedRecipeBuilder.shaped(items, category, result, count);
+        return ShapedRecipeBuilder.shaped(category, result, count);
     }
 
     public ShapelessRecipeBuilder shapeless(RecipeCategory category, ItemLike result) {
-        return ShapelessRecipeBuilder.shapeless(items, category, result);
+        return ShapelessRecipeBuilder.shapeless(category, result);
     }
 
     public ShapelessRecipeBuilder shapeless(RecipeCategory category, ItemLike result, int count) {
-        return ShapelessRecipeBuilder.shapeless(items, category, result, count);
+        return ShapelessRecipeBuilder.shapeless(category, result, count);
     }
 
     /** The unlock criterion {@code RecipeProvider.has(TagKey)} makes. */
     public Criterion<InventoryChangeTrigger.TriggerInstance> has(TagKey<Item> tag) {
-        return InventoryChangeTrigger.TriggerInstance.hasItems(ItemPredicate.Builder.item().of(items, tag));
+        return InventoryChangeTrigger.TriggerInstance.hasItems(ItemPredicate.Builder.item().of(tag));
     }
 
     /** The unlock criterion {@code RecipeProvider.has(ItemLike)} makes. */
     public Criterion<InventoryChangeTrigger.TriggerInstance> has(ItemLike item) {
-        return InventoryChangeTrigger.TriggerInstance.hasItems(ItemPredicate.Builder.item().of(items, item));
+        return InventoryChangeTrigger.TriggerInstance.hasItems(ItemPredicate.Builder.item().of(item));
     }
 
     /** An ingredient matching {@code tag}, for builders that take no tag directly (cooking, counted shapeless). */
     public Ingredient ingredient(TagKey<Item> tag) {
-        return Ingredient.of(items.getOrThrow(tag));
+        return Ingredient.of(tag);
     }
 
     public RecipeOutput output() {

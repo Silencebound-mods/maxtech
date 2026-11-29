@@ -50,7 +50,7 @@ public final class DisplayViewers {
     }
 
     /**
-     * Starts telling {@code screen} about the viewers of chunk {@code chunk} ({@link ChunkPos#pack()}) and returns
+     * Starts telling {@code screen} about the viewers of chunk {@code chunk} ({@link ChunkPos#toLong()}) and returns
      * them: a live list, kept up to date while the screen stays registered and emptied once the chunk is forgotten, so
      * a screen asks whether anyone sees it without a lookup. Read only.
      */
@@ -59,7 +59,7 @@ public final class DisplayViewers {
         Watch watch = chunks.get(chunk);
         if (watch == null) {
             watch = new Watch();
-            watch.players.addAll(level.getChunkSource().chunkMap.getPlayers(ChunkPos.unpack(chunk), false));
+            watch.players.addAll(level.getChunkSource().chunkMap.getPlayers(new ChunkPos(chunk), false));
             chunks.put(chunk, watch);
         }
         if (!watch.screens.contains(screen)) {

@@ -10,8 +10,8 @@ import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * The cell workbench's one slot: the casing or cell being built. The parts live in the cell's own data, so this is all
@@ -57,7 +57,24 @@ public final class CellWorkbenchBlockEntity extends VersionedBlockEntity {
         slot.setItem(0, stack);
     }
 
+    private boolean portUnloading;
+
     @Override
+    public void onChunkUnloaded() {
+        portUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (!portUnloading && !isRemoved()
+                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            preRemoveSideEffects(worldPosition, getBlockState());
+        }
+        super.setRemoved();
+    }
+
+    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level != null) {
             Containers.dropContents(level, pos, slot);
@@ -65,8 +82,11 @@ public final class CellWorkbenchBlockEntity extends VersionedBlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         ItemStack stack = slot.getItem(0);
         output.storeNullable(CELL, ItemStack.CODEC, stack.isEmpty() ? null : stack);
     }

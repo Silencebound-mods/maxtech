@@ -33,14 +33,14 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
@@ -50,9 +50,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import dev.silencebound.maxtech.storage.network.ChannelShortage;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: tests move items in NeoForge transactions like the network does.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Network depth (M6d): a cable removed or cut reroutes only the nodes behind it (no full rebuild), also when part of
@@ -63,7 +63,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 @SuppressWarnings("ReferenceEquality")
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class NetworkDepthGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final String PATCH = "network_patch_cable_removal";
     private static final String TRUNCATE = "network_patch_unloaded_truncate";
@@ -75,7 +75,8 @@ public final class NetworkDepthGameTests {
     private static final String OFFLINE = "network_offline_cells";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -119,7 +120,9 @@ public final class NetworkDepthGameTests {
 
     private static void test(RegisterGameTestsEvent event, String name, Holder<TestEnvironmentDefinition<?>> env) {
         event.registerTest(MaxtechStorage.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(name)),
                         new TestData<>(env, STRUCTURE, 300, 0, true)));
     }
 
@@ -196,7 +199,7 @@ public final class NetworkDepthGameTests {
             }
             node = network.routeParent(node);
         }
-        throw helper.assertionException(Component.literal("x = 5 not on the device's route"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("x = 5 not on the device's route");
     }
 
     /**
@@ -262,7 +265,8 @@ public final class NetworkDepthGameTests {
     private static ServerPlayer owned(GameTestHelper helper, String name, BlockPos... positions) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), name);
         for (BlockPos pos : positions) {
-            BlockEntity entity = helper.getBlockEntity(pos, BlockEntity.class);
+            BlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                    BlockEntity.class);
             if (entity instanceof StorageDeviceBlockEntity device) {
                 device.setOwner(OwnerRecord.of(owner));
             }
@@ -487,7 +491,7 @@ public final class NetworkDepthGameTests {
                     BlockEntity loaded = BlockEntity.loadStatic(helper.absolutePos(drivePos), state, saved[0],
                             helper.getLevel().registryAccess());
                     if (loaded == null) {
-                        throw helper.assertionException(Component.literal("drive did not load"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("drive did not load");
                     }
                     helper.getLevel().setBlockEntity(loaded);
                 }).thenWaitUntil(() -> {

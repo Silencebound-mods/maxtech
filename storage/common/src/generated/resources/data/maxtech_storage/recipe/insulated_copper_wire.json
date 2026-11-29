@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#c:wires/copper",
-    "#c:wires/copper",
-    "minecraft:dried_kelp"
+    {
+      "tag": "c:wires/copper"
+    },
+    {
+      "tag": "c:wires/copper"
+    },
+    {
+      "item": "minecraft:dried_kelp"
+    }
   ],
   "result": {
     "count": 2,

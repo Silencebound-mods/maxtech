@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#maxtech_storage:tantalum_capacitor",
-    "E": "#c:gems/ember_quartz",
-    "P": "#maxtech_storage:advanced_signal_processor",
-    "X": "#maxtech_storage:superconductor_wire"
+    "C": {
+      "tag": "maxtech_storage:tantalum_capacitor"
+    },
+    "E": {
+      "tag": "c:gems/ember_quartz"
+    },
+    "P": {
+      "tag": "maxtech_storage:advanced_signal_processor"
+    },
+    "X": {
+      "tag": "maxtech_storage:superconductor_wire"
+    }
   },
   "pattern": [
     "EXE",
@@ -13,6 +21,7 @@
     "EXE"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:speed_module"
   }
 }

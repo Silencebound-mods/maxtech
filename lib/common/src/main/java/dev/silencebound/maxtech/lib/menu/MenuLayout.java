@@ -26,7 +26,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -61,7 +61,7 @@ final class MenuLayout<H> {
      * The fluid kind's id. Kind tanks are told apart from fluid tanks by id, so a layout without fluids never loads
      * {@link ResourceKinds}, whose built-in kinds need registries that JUnit tests lack.
      */
-    private static final Identifier FLUID_ID = Identifier.fromNamespaceAndPath("maxtech_lib", "fluid");
+    private static final ResourceLocation FLUID_ID = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "fluid");
     /** A {@link ResourceTank} getter's change key while the tank holds unknown contents. */
     private static final Object UNKNOWN = new Object();
 

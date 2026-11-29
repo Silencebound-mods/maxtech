@@ -18,17 +18,17 @@ import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.CharacterEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
@@ -45,7 +45,7 @@ import org.jspecify.annotations.Nullable;
  * the settings when saved, the server's reason on the error line when refused. Escape goes back to the settings. What
  * the frame draws is made on input, updates and ticks, not per frame. Client only.
  */
-public final class DisplayTemplateScreen extends Screen {
+public final class DisplayTemplateScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     public static final int WIDTH = 320;
     public static final int HEIGHT = 206;
     private static final int PAD = 8;
@@ -373,7 +373,7 @@ public final class DisplayTemplateScreen extends Screen {
         List<String> out = items;
         if (out == null) {
             out = new ArrayList<>(BuiltInRegistries.ITEM.size());
-            for (Identifier id : BuiltInRegistries.ITEM.keySet()) {
+            for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
                 if (!id.getPath().equals("air")) {
                     out.add(id.toString());
                 }
@@ -389,7 +389,7 @@ public final class DisplayTemplateScreen extends Screen {
         List<String> out = tags;
         if (out == null) {
             List<String> made = new ArrayList<>();
-            BuiltInRegistries.ITEM.getTags().forEach(tag -> made.add("#" + tag.key().location()));
+            BuiltInRegistries.ITEM.getTagNames().forEach(tag -> made.add("#" + tag.location()));
             made.sort(null);
             tags = made;
             out = made;
@@ -419,7 +419,7 @@ public final class DisplayTemplateScreen extends Screen {
         if (suggestionTexts.isEmpty()) {
             return;
         }
-        graphics.nextStratum();
+        graphics.graphics().pose().translate(0.0F, 0.0F, 200.0F);
         int h = suggestionTexts.size() * SUGGESTION_ROW + 2;
         graphics.fill(popupX - 1, popupY - 1, popupX + suggestionWidth + 1, popupY + h + 1, AccentFrame.SLOT_EDGE);
         graphics.fill(popupX, popupY, popupX + suggestionWidth, popupY + h, POPUP_BACK);

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.pattern;
 
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,7 +22,7 @@ public enum PatternTable {
     SMITHING;
 
     /** The vanilla recipe type id that marks a pattern of this table. */
-    public Identifier recipeType() {
+    public ResourceLocation recipeType() {
         return switch (this) {
             case CRAFTING -> Ids.CRAFTING;
             case STONECUTTING -> Ids.STONECUTTING;
@@ -44,7 +44,7 @@ public enum PatternTable {
     }
 
     /** The table of a crafting pattern with recipe type {@code type}: crafting unless it names another table. */
-    public static PatternTable byType(Optional<Identifier> type) {
+    public static PatternTable byType(Optional<ResourceLocation> type) {
         if (type.isPresent()) {
             for (PatternTable table : values()) {
                 if (table.recipeType().equals(type.get())) {
@@ -63,8 +63,8 @@ public enum PatternTable {
 
     /** The ids, outside the enum so its constants hold no mutable-looking state. */
     private static final class Ids {
-        static final Identifier CRAFTING = Identifier.withDefaultNamespace("crafting");
-        static final Identifier STONECUTTING = Identifier.withDefaultNamespace("stonecutting");
-        static final Identifier SMITHING = Identifier.withDefaultNamespace("smithing");
+        static final ResourceLocation CRAFTING = ResourceLocation.withDefaultNamespace("crafting");
+        static final ResourceLocation STONECUTTING = ResourceLocation.withDefaultNamespace("stonecutting");
+        static final ResourceLocation SMITHING = ResourceLocation.withDefaultNamespace("smithing");
     }
 }

@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Highlights {
     /** The channel {@link #locate} uses. */
-    public static final Identifier LOCATE = MaxtechLib.id("locate");
+    public static final ResourceLocation LOCATE = MaxtechLib.id("locate");
     /** Locate outlines: cyan, so they stand out against most blocks. */
     public static final int LOCATE_COLOUR = 0xFF40E0FF;
 

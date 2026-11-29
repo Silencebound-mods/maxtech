@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.content;
 
 import java.util.List;
 import java.util.function.Supplier;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import org.jspecify.annotations.Nullable;
 
@@ -12,12 +12,12 @@ import org.jspecify.annotations.Nullable;
  */
 public sealed interface ItemModel {
     /** A flat item with one texture. */
-    static ItemModel flat(Identifier texture) {
+    static ItemModel flat(ResourceLocation texture) {
         return new Flat(texture);
     }
 
     /** A flat item with one texture, tinted with the constant colour {@code rgb}. */
-    static ItemModel tintedFlat(Identifier texture, int rgb) {
+    static ItemModel tintedFlat(ResourceLocation texture, int rgb) {
         return new TintedFlat(texture, rgb);
     }
 
@@ -26,7 +26,7 @@ public sealed interface ItemModel {
      * naming it shares, tinted per item with the constant colour {@code rgb} (material forms: one base texture per
      * form, PRD 5.5). Items sharing a model must name the same texture.
      */
-    static ItemModel tintedShared(Identifier model, Identifier texture, int rgb) {
+    static ItemModel tintedShared(ResourceLocation model, ResourceLocation texture, int rgb) {
         return new Layered(model, List.of(ModelLayer.tinted(texture, rgb)));
     }
 
@@ -36,7 +36,7 @@ public sealed interface ItemModel {
      * and every item naming it shares it, so such items must name the same textures in the same order and differ only
      * in their tints; without one, the item gets a model of its own.
      */
-    static ItemModel layered(@Nullable Identifier sharedModel, List<ModelLayer> layers) {
+    static ItemModel layered(@Nullable ResourceLocation sharedModel, List<ModelLayer> layers) {
         return new Layered(sharedModel, layers);
     }
 
@@ -46,7 +46,7 @@ public sealed interface ItemModel {
      * it shows while its fluid item capability reports nothing, e.g. a bucket's own fluid, or empty for a cell whose
      * contents vary; with {@code flipGas} a gas is drawn upside down.
      */
-    static ItemModel fluidContainer(Identifier base, Identifier fluidMask, Supplier<? extends Fluid> fluid,
+    static ItemModel fluidContainer(ResourceLocation base, ResourceLocation fluidMask, Supplier<? extends Fluid> fluid,
             boolean flipGas) {
         return new FluidContainer(base, fluidMask, fluid, flipGas);
     }
@@ -56,24 +56,24 @@ public sealed interface ItemModel {
      * elements); Lib's datagen only writes the item definition naming it. For items whose look the other kinds cannot
      * express, such as a conduit drawn as a piece of its block.
      */
-    static ItemModel existing(Identifier model) {
+    static ItemModel existing(ResourceLocation model) {
         return new Existing(model);
     }
 
-    record Flat(Identifier texture) implements ItemModel {
+    record Flat(ResourceLocation texture) implements ItemModel {
     }
 
-    record TintedFlat(Identifier texture, int rgb) implements ItemModel {
+    record TintedFlat(ResourceLocation texture, int rgb) implements ItemModel {
     }
 
-    record Existing(Identifier model) implements ItemModel {
+    record Existing(ResourceLocation model) implements ItemModel {
     }
 
-    record FluidContainer(Identifier base, Identifier fluidMask, Supplier<? extends Fluid> fluid,
+    record FluidContainer(ResourceLocation base, ResourceLocation fluidMask, Supplier<? extends Fluid> fluid,
             boolean flipGas) implements ItemModel {
     }
 
-    record Layered(@Nullable Identifier sharedModel, List<ModelLayer> layers) implements ItemModel {
+    record Layered(@Nullable ResourceLocation sharedModel, List<ModelLayer> layers) implements ItemModel {
         public Layered {
             layers = List.copyOf(layers);
             if (layers.isEmpty() || layers.size() > 5) {

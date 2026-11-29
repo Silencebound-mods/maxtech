@@ -24,15 +24,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -43,19 +43,19 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -66,7 +66,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class MixerGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final BlockPos MIXER = new BlockPos(1, 1, 1);
     private static final BlockPos HUB = new BlockPos(3, 1, 1);
     /** The recipe's duration in ticks. */
@@ -96,7 +96,8 @@ public final class MixerGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
     }
 
@@ -105,8 +106,9 @@ public final class MixerGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("mixer"));
         for (String name : TESTS.keySet()) {
             event.registerTest(MaxtechFarms.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -260,18 +262,20 @@ public final class MixerGameTests {
             // The test reloads the saved state into a second mixer: remove the first so only one runs.
             helper.setBlock(MIXER, Blocks.AIR);
             helper.setBlock(MIXER, FarmsContent.MIXER.get());
-            MixerBlockEntity loaded = helper.getBlockEntity(MIXER, MixerBlockEntity.class);
-            loaded.loadWithComponents(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved[0]));
+            MixerBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    MIXER, MixerBlockEntity.class);
+            loaded.loadWithComponents(saved[0], helper.getLevel().registryAccess());
             power(helper, loaded);
             helper.assertValueEqual(loaded.process().progress(), progress[0], "progress after the load");
             helper.assertValueEqual(loaded.water().amount(), WATER, "water after the load");
         }).thenWaitUntil(() -> {
-            MixerBlockEntity loaded = helper.getBlockEntity(MIXER, MixerBlockEntity.class);
+            MixerBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    MIXER, MixerBlockEntity.class);
             helper.assertValueEqual(loaded.medium().amount(), WATER, "medium after the saved run finished");
             helper.assertValueEqual(loaded.slots().stack(MixerBlockEntity.INPUT).getCount(), 1, "one bone meal used");
         }).thenIdle(DURATION / 2).thenExecute(() -> {
-            MixerBlockEntity loaded = helper.getBlockEntity(MIXER, MixerBlockEntity.class);
+            MixerBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    MIXER, MixerBlockEntity.class);
             helper.assertValueEqual(loaded.medium().amount(), WATER, "no second run without water");
         }).thenSucceed();
     }
@@ -298,7 +302,7 @@ public final class MixerGameTests {
     /** Pipes: water goes in and never out, medium comes out and never in; an aborted transaction changes nothing. */
     private static void pipeHandler(GameTestHelper helper) {
         MixerBlockEntity mixer = mixer(helper);
-        ResourceHandler<FluidResource> pipe = required(helper,
+        ResourceHandler<FluidResource> pipe = required(
                 helper.getLevel().getCapability(Capabilities.Fluid.BLOCK, helper.absolutePos(MIXER), Direction.UP));
         FluidResource water = FluidResource.of(Fluids.WATER);
         FluidResource medium = FluidResource.of(NutrientFluids.BASIC_SOURCE.get());
@@ -388,7 +392,7 @@ public final class MixerGameTests {
     /** A canister takes only nutrient media, in any amount up to its capacity, and drains back into a tank. */
     private static void canisterRefusesOtherFluids(GameTestHelper helper) {
         ItemStack canister = new ItemStack(FarmsContent.CANISTER_MEDIUM.get());
-        ResourceHandler<FluidResource> handler = required(helper,
+        ResourceHandler<FluidResource> handler = required(
                 canister.getCapability(Capabilities.Fluid.ITEM, ItemAccess.forStack(canister)));
         try (Transaction transaction = Transaction.openRoot()) {
             helper.assertValueEqual(handler.insert(FluidResource.of(Fluids.WATER), 1000, transaction), 0, "water");
@@ -409,7 +413,7 @@ public final class MixerGameTests {
                 "default sizes " + expected.values());
         for (Map.Entry<Item, Integer> entry : expected.entrySet()) {
             ItemStack canister = new ItemStack(entry.getKey());
-            ResourceHandler<FluidResource> handler = required(helper,
+            ResourceHandler<FluidResource> handler = required(
                     canister.getCapability(Capabilities.Fluid.ITEM, ItemAccess.forStack(canister)));
             helper.assertValueEqual(handler.getCapacityAsInt(0, FluidResource.of(NutrientFluids.BASIC_SOURCE.get())),
                     entry.getValue(), "capacity of " + entry.getKey());
@@ -417,9 +421,9 @@ public final class MixerGameTests {
         helper.succeed();
     }
 
-    private static <T> T required(GameTestHelper helper, @Nullable T value) {
+    private static <T> T required(@Nullable T value) {
         if (value == null) {
-            throw helper.assertionException("missing capability");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("missing capability");
         }
         return value;
     }
@@ -448,7 +452,8 @@ public final class MixerGameTests {
 
     private static MixerBlockEntity mixerAt(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, FarmsContent.MIXER.get());
-        return helper.getBlockEntity(pos, MixerBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                MixerBlockEntity.class);
     }
 
     private static LabHubBlockEntity hub(GameTestHelper helper) {
@@ -457,7 +462,8 @@ public final class MixerGameTests {
 
     private static LabHubBlockEntity hubAt(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, FarmsContent.LAB_HUB.get());
-        return helper.getBlockEntity(pos, LabHubBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                LabHubBlockEntity.class);
     }
 
     /** Joins {@code mixer} to a network with a producer that powers it. */
@@ -471,7 +477,8 @@ public final class MixerGameTests {
 
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static ServerPlayer player(GameTestHelper helper, GameType mode) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         player.setGameMode(mode);
         return player;
     }
@@ -499,6 +506,7 @@ public final class MixerGameTests {
         BlockPos below = helper.absolutePos(place.below());
         item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(below), Direction.UP, below, false)));
-        return helper.getBlockEntity(place, MixerBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, place,
+                MixerBlockEntity.class);
     }
 }

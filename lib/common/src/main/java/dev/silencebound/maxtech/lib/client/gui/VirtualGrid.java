@@ -2,12 +2,12 @@ package dev.silencebound.maxtech.lib.client.gui;
 
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
  * frame does not grow with the list. Cells are drawn by a {@link CellRenderer}; clicks with any mouse button on an
  * entry go to a {@link ClickHandler}. The mouse wheel scrolls a row per notch; the thumb can be dragged.
  */
-public class VirtualGrid extends AbstractWidget {
+public class VirtualGrid extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
     public static final int SCROLLBAR_WIDTH = 6;
     private static final int SCROLLBAR_GAP = 2;
     private static final int MIN_THUMB = 8;

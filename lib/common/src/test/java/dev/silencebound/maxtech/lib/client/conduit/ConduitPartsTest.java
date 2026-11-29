@@ -9,14 +9,14 @@ import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitBodyKey;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitParts;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;
 
 class ConduitPartsTest {
-    private static final ConduitType TYPE = new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test",
-            0x4078D8, 0.5F, () -> (ItemLike) () -> {
+    private static final ConduitType TYPE = new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"),
+            "test", 0x4078D8, 0.5F, () -> (ItemLike) () -> {
                 throw new UnsupportedOperationException();
             });
 

@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "D": "#maxtech_storage:display_glass",
-    "L": "#maxtech_storage:basic_logic_processor",
-    "P": "#c:plates/signal_alloy",
-    "W": "#maxtech_storage:insulated_copper_wire"
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
   },
   "pattern": [
     "PDP",
@@ -13,6 +21,7 @@
     "PPP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:request_board"
   }
 }

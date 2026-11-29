@@ -32,17 +32,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -57,13 +57,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Cable parts (M6b area P): a part goes on any face of a storage cable from its item, joins the cable's network as a
@@ -75,13 +75,14 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 // Networks and part types are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class PartGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String[] NAMES = {"part_place_on_each_face", "part_cuts_cable_link",
             "part_terminal_lists_network", "part_break_keeps_cable", "part_save_and_sync_round_trip",
             "part_conversion_recipes"};
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -107,8 +108,9 @@ public final class PartGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -117,25 +119,26 @@ public final class PartGameTests {
     }
 
     private static ConduitBlockEntity cable(GameTestHelper helper, int x) {
-        return helper.getBlockEntity(NetworkGameTests.at(x), ConduitBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(x),
+                ConduitBlockEntity.class);
     }
 
     static CableParts parts(GameTestHelper helper, int x) {
-        return partsOf(helper, cable(helper, x));
+        return partsOf(cable(helper, x));
     }
 
-    private static CableParts partsOf(GameTestHelper helper, ConduitBlockEntity cable) {
+    private static CableParts partsOf(ConduitBlockEntity cable) {
         if (cable.conduit().state() instanceof CableParts parts) {
             return parts;
         }
-        throw helper.assertionException(Component.literal("Storage cable without parts state"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("Storage cable without parts state");
     }
 
     /** The part on {@code face}; fails the test (to be retried) while there is none. */
     static CablePart part(GameTestHelper helper, CableParts parts, Direction face) {
         CablePart part = parts.part(face);
         if (part == null) {
-            throw helper.assertionException(Component.literal("No part on " + face));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("No part on " + face));
         }
         return part;
     }
@@ -335,9 +338,11 @@ public final class PartGameTests {
         player.setPos(abs.getX() + 0.5, abs.getY() + 2.0, abs.getZ() + 0.5);
         player.setXRot(90.0F);
         BlockState state = helper.getBlockState(pos);
-        helper.assertTrue(state.getCloneItemStack(abs, helper.getLevel(), false, player)
+        helper.assertTrue(state
+                .getCloneItemStack(new net.minecraft.world.phys.BlockHitResult(abs.getCenter(),
+                        net.minecraft.core.Direction.UP, abs, false), helper.getLevel(), abs, player)
                 .is(TerminalContent.TERMINAL_PART_ITEM.get()), "pick-block on the part");
-        boolean removed = state.onDestroyedByPlayer(helper.getLevel(), abs, player, ItemStack.EMPTY, true,
+        boolean removed = state.onDestroyedByPlayer(helper.getLevel(), abs, player, true,
                 helper.getLevel().getFluidState(abs));
         helper.assertFalse(removed, "the cable was removed with the part");
         helper.assertTrue(parts(helper, 2).part(Direction.UP) == null, "the part is still on");
@@ -365,9 +370,8 @@ public final class PartGameTests {
         BlockState state = helper.getBlockState(NetworkGameTests.at(2));
         CompoundTag saved = cable.saveCustomOnly(helper.getLevel().registryAccess());
         ConduitBlockEntity loaded = new ConduitBlockEntity(abs, state);
-        loaded.loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
-        CableParts loadedParts = partsOf(helper, loaded);
+        loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
+        CableParts loadedParts = partsOf(loaded);
         helper.assertValueEqual(loadedParts.deviceCount(), 2, "parts after loading");
         CablePart up = part(helper, loadedParts, Direction.UP);
         helper.assertTrue(up instanceof TerminalPart && up.ownerRecord().isOwned()
@@ -376,9 +380,8 @@ public final class PartGameTests {
         CompoundTag update = cable.getUpdateTag(helper.getLevel().registryAccess());
         helper.assertFalse(update.toString().contains("part_owner"), "the owner went to clients");
         ConduitBlockEntity client = new ConduitBlockEntity(abs, state);
-        client.loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), update));
-        CableParts clientParts = partsOf(helper, client);
+        client.loadCustomOnly(update, helper.getLevel().registryAccess());
+        CableParts clientParts = partsOf(client);
         helper.assertTrue(
                 clientParts.part(Direction.SOUTH) instanceof TerminalPart
                         && clientParts.part(Direction.UP) instanceof TerminalPart && clientParts.deviceCount() == 2,
@@ -407,7 +410,12 @@ public final class PartGameTests {
             }
             CraftingInput input = CraftingInput.of(3, 3, grid(new ItemStack(type.item())));
             ItemStack block = CrafterBlock.getPotentialResults(helper.getLevel(), input)
-                    .map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+                    .map(recipe -> recipe.value().assemble(input,
+                            java.util.Objects
+                                    .requireNonNull(
+                                            net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
+                                    .registryAccess()))
+                    .orElse(ItemStack.EMPTY);
             helper.assertTrue(block.getCount() == 1 && block.getItem() instanceof BlockItem,
                     type.id() + " does not craft into a block form: " + block);
             TerminalGameTests.crafts(helper, grid(new ItemStack(block.getItem())), type.item());

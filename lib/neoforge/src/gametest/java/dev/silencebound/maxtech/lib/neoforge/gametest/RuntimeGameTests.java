@@ -28,11 +28,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -43,11 +43,11 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -56,20 +56,20 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class RuntimeGameTests {
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
     private static final String[] NAMES = {"fe_buffer_capability", "scheduler_budget_in_level",
             "scheduler_wakes_on_event", "worker_pool_commits_on_server_thread"};
 
     private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry().registrar(MaxtechLib.MOD_ID,
             Registries.BLOCK);
     static final RegistryEntry<Block, FeBlock> FE_BLOCK = BLOCKS.register("test_fe_buffer",
-            id -> new FeBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new FeBlock(BlockBehaviour.Properties.of()));
     private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<FeEntity>> FE_BLOCK_ENTITY = BLOCK_ENTITIES
-            .register("test_fe_buffer", () -> new BlockEntityType<>(FeEntity::new, Set.of(FE_BLOCK.get())));
+            .register("test_fe_buffer", () -> new BlockEntityType<>(FeEntity::new, Set.of(FE_BLOCK.get()), null));
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> RuntimeGameTests::feBufferCapability);
@@ -95,8 +95,9 @@ public final class RuntimeGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("runtime"));
         for (String name : NAMES) {
             event.registerTest(MaxtechLib.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechLib.id(name)),
-                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechLib.id(name)), new TestData<>(environment, STRUCTURE, 100, 0, true)));
         }
     }
 
@@ -108,8 +109,10 @@ public final class RuntimeGameTests {
         ServerLevel level = helper.getLevel();
         helper.setBlock(new BlockPos(1, 1, 1), FE_BLOCK.get());
         helper.setBlock(new BlockPos(3, 1, 1), FE_BLOCK.get());
-        FeEntity source = helper.getBlockEntity(new BlockPos(1, 1, 1), FeEntity.class);
-        FeEntity target = helper.getBlockEntity(new BlockPos(3, 1, 1), FeEntity.class);
+        FeEntity source = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                new BlockPos(1, 1, 1), FeEntity.class);
+        FeEntity target = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                new BlockPos(3, 1, 1), FeEntity.class);
         source.buffer.load(5000);
         BlockPos sourcePos = helper.absolutePos(new BlockPos(1, 1, 1));
         BlockPos targetPos = helper.absolutePos(new BlockPos(3, 1, 1));

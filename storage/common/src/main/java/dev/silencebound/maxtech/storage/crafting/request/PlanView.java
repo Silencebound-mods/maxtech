@@ -24,7 +24,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
@@ -388,7 +388,7 @@ public record PlanView(StackKey key, long amount, Status status, boolean stale, 
         if (pattern.kind() == CraftingPattern.Kind.CRAFTING) {
             return Component.translatable(RequestContent.PROVIDER_CRAFTING_KEY);
         }
-        Optional<Identifier> type = pattern.recipeType();
+        Optional<ResourceLocation> type = pattern.recipeType();
         if (type.isEmpty()) {
             return Component.translatable(RequestContent.PROVIDER_MACHINE_KEY);
         }
@@ -405,7 +405,7 @@ public record PlanView(StackKey key, long amount, Status status, boolean stale, 
         return block == null ? Component.literal(type.get().toString()) : name(block);
     }
 
-    private static @Nullable Block machineFor(Identifier type) {
+    private static @Nullable Block machineFor(ResourceLocation type) {
         for (MachineKind kind : MachineKind.values()) {
             if (kind.processes() && MaxtechStorage.id(kind.id()).equals(type)) {
                 return MachineContent.block(kind);
@@ -432,14 +432,13 @@ public record PlanView(StackKey key, long amount, Status status, boolean stale, 
         if (pattern.recipe().isEmpty()) {
             return -1;
         }
-        Optional<RecipeHolder<?>> holder = level.recipeAccess()
-                .byKey(ResourceKey.create(Registries.RECIPE, pattern.recipe().get()));
+        Optional<RecipeHolder<?>> holder = level.getRecipeManager().byKey(pattern.recipe().get());
         if (holder.isEmpty()) {
             return -1;
         }
         Recipe<?> recipe = holder.get().value();
         if (recipe instanceof AbstractCookingRecipe cooking) {
-            return cooking.cookingTime();
+            return cooking.getCookingTime();
         }
         if (recipe instanceof StorageMachineRecipe machine) {
             return machine.duration();

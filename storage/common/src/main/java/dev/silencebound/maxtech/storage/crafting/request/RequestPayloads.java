@@ -153,11 +153,12 @@ public final class RequestPayloads {
             boolean mine, long cpu, int cpuTier) {
         /** {@link #cpu} of a job no CPU runs. */
         public static final long NO_CPU = Long.MIN_VALUE;
-        public static final StreamCodec<RegistryFriendlyByteBuf, JobSummary> CODEC = StreamCodec.composite(
-                UUIDUtil.STREAM_CODEC, JobSummary::id, StackKey.STREAM_CODEC, JobSummary::key, ByteBufCodecs.VAR_LONG,
-                JobSummary::amount, STATE_CODEC, JobSummary::state, ByteBufCodecs.VAR_LONG, JobSummary::crafts,
-                ByteBufCodecs.VAR_LONG, JobSummary::remaining, ByteBufCodecs.BOOL, JobSummary::mine, ByteBufCodecs.LONG,
-                JobSummary::cpu, ByteBufCodecs.VAR_INT, JobSummary::cpuTier, JobSummary::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, JobSummary> CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
+                .composite(UUIDUtil.STREAM_CODEC, JobSummary::id, StackKey.STREAM_CODEC, JobSummary::key,
+                        ByteBufCodecs.VAR_LONG, JobSummary::amount, STATE_CODEC, JobSummary::state,
+                        ByteBufCodecs.VAR_LONG, JobSummary::crafts, ByteBufCodecs.VAR_LONG, JobSummary::remaining,
+                        ByteBufCodecs.BOOL, JobSummary::mine, ByteBufCodecs.VAR_LONG, JobSummary::cpu,
+                        ByteBufCodecs.VAR_INT, JobSummary::cpuTier, JobSummary::new);
 
         /** Whether a CPU runs it. */
         public boolean onCpu() {

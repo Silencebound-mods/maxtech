@@ -31,17 +31,16 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.redstone.Orientation;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -61,19 +60,20 @@ public final class TestTanks {
     private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry().registrar(MaxtechLib.MOD_ID,
             Registries.BLOCK);
     public static final RegistryEntry<Block, PortBlock> PORT = BLOCKS.register("test_tank_port",
-            id -> new PortBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new PortBlock(BlockBehaviour.Properties.of()));
     public static final RegistryEntry<Block, PlainBlock> TANK = BLOCKS.register("test_tank",
-            id -> new PlainBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id)), 0));
+            id -> new PlainBlock(BlockBehaviour.Properties.of(), 0));
     public static final RegistryEntry<Block, PlainBlock> FOREIGN = BLOCKS.register("test_foreign_glow",
-            id -> new PlainBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id)), 1));
+            id -> new PlainBlock(BlockBehaviour.Properties.of(), 1));
     private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PortEntity>> PORT_ENTITY = BLOCK_ENTITIES
-            .register("test_tank_port", () -> new BlockEntityType<>(PortEntity::new, Set.of(PORT.get())));
+            .register("test_tank_port", () -> new BlockEntityType<>(PortEntity::new, Set.of(PORT.get()), null));
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<TankEntity>> TANK_ENTITY = BLOCK_ENTITIES
-            .register("test_tank", () -> new BlockEntityType<>(TankEntity::new, Set.of(TANK.get())));
+            .register("test_tank", () -> new BlockEntityType<>(TankEntity::new, Set.of(TANK.get()), null));
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ForeignEntity>> FOREIGN_ENTITY = BLOCK_ENTITIES
-            .register("test_foreign_glow", () -> new BlockEntityType<>(ForeignEntity::new, Set.of(FOREIGN.get())));
+            .register("test_foreign_glow",
+                    () -> new BlockEntityType<>(ForeignEntity::new, Set.of(FOREIGN.get()), null));
 
     static {
         KindBridges.register(ConduitApiGameTests.TEST_KIND, new GlowBridge());
@@ -145,8 +145,8 @@ public final class TestTanks {
         }
 
         @Override
-        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-                @Nullable Orientation orientation, boolean movedByPiston) {
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+                boolean movedByPiston) {
             if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof PortEntity port) {
                 port.port.neighbourChanged();
             }
@@ -211,8 +211,11 @@ public final class TestTanks {
         }
 
         @Override
-        protected void saveAdditional(ValueOutput output) {
-            super.saveAdditional(output);
+        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.saveAdditional(portTag, portRegistries);
             inputA.save(output.child("input_a"));
             inputB.save(output.child("input_b"));
             this.output.save(output.child("output"));
@@ -220,8 +223,11 @@ public final class TestTanks {
         }
 
         @Override
-        protected void loadAdditional(ValueInput input) {
-            super.loadAdditional(input);
+        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.loadAdditional(portTag, portRegistries);
             inputA.load(input.childOrEmpty("input_a"));
             inputB.load(input.childOrEmpty("input_b"));
             output.load(input.childOrEmpty("output"));

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.api.registry;
 
 import java.util.function.Supplier;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 
 /**
@@ -16,7 +16,7 @@ import net.minecraft.resources.ResourceKey;
  */
 public interface RegistryEntry<R, T extends R> extends Supplier<T> {
     /** The entry's id, {@code <modid>:<name>}. */
-    Identifier id();
+    ResourceLocation id();
 
     /** The entry's key in its registry. */
     ResourceKey<R> key();

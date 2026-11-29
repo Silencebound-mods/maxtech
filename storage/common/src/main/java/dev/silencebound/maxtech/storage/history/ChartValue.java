@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -147,11 +147,11 @@ public final class ChartValue {
     }
 
     private static @Nullable Fluid fluid(String id) {
-        Identifier parsed = Identifier.tryParse(id.strip());
+        ResourceLocation parsed = ResourceLocation.tryParse(id.strip());
         if (parsed == null || !BuiltInRegistries.FLUID.containsKey(parsed)) {
             return null;
         }
-        Fluid fluid = BuiltInRegistries.FLUID.getValue(parsed);
+        Fluid fluid = BuiltInRegistries.FLUID.get(parsed);
         return fluid.isSame(Fluids.EMPTY) ? null : fluid;
     }
 

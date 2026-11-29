@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
@@ -28,7 +28,7 @@ public final class LabTubes {
     /** How the tube is drawn; its item model is built from the same look. */
     public static final ConduitLook.Shell LOOK = ConduitLook.shell(MaxtechFarms.id("block/lab_tube_glass"))
             .withBorderColour(BORDER_COLOUR).withBorder(1.0F).withFrameBars().withTierStripe(TIER_STRIPE);
-    public static final Identifier NETWORK_ID = MaxtechFarms.id("lab");
+    public static final ResourceLocation NETWORK_ID = MaxtechFarms.id("lab");
     public static final NetworkType NETWORK = NetworkType.register(NETWORK_ID,
             level -> Conduits.connectivity(level, NETWORK_ID), LabNetworkLogic::new);
     public static final ConduitEntry<ConduitType> TUBE = Conduits

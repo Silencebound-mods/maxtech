@@ -7,9 +7,9 @@ import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Objects;
 // PLATFORM-LEAK: bulk drive changes are journaled in NeoForge's transfer transactions, like a cell's (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**

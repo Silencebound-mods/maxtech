@@ -104,9 +104,8 @@ public final class ConduitBuilder<T extends ConduitType> {
         RegistryEntry<Block, ConduitBlock> block = registerBlock(content, name, typeEntry, this.block);
         content.declare(new BlockDeclaration<>(block, new BlockModel.Conduit(look), lang, BlockLoot.SELF,
                 List.of(BlockTags.MINEABLE_WITH_PICKAXE)));
-        RegistryEntry<Item, ConduitItem> registered = content.itemRegistrar().register(name, id -> new ConduitItem(
-                block.get(),
-                new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).useBlockDescriptionPrefix()));
+        RegistryEntry<Item, ConduitItem> registered = content.itemRegistrar().register(name,
+                id -> new ConduitItem(block.get(), new Item.Properties()));
         itemEntry.set(registered);
         content.declare(new ItemDeclaration<>(registered, itemModel, null, List.copyOf(itemTags), List.copyOf(recipes)),
                 creativeTab);
@@ -119,10 +118,8 @@ public final class ConduitBuilder<T extends ConduitType> {
      */
     static RegistryEntry<Block, ConduitBlock> registerBlock(Content content, String name,
             Supplier<? extends ConduitType> type, BlockFactory factory) {
-        return content.blockRegistrar().register(name,
-                id -> factory.create(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))
-                        .mapColor(MapColor.METAL).strength(1.0F).sound(SoundType.METAL).noOcclusion().dynamicShape(),
-                        type));
+        return content.blockRegistrar().register(name, id -> factory.create(BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL).strength(1.0F).sound(SoundType.METAL).noOcclusion().dynamicShape(), type));
     }
 
     /** Makes a conduit's block from its properties and its lazily resolved type; {@code ConduitBlock::new} fits. */

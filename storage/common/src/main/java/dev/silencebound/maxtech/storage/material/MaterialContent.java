@@ -14,7 +14,7 @@ import java.util.function.Function;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.SimpleCookingRecipeBuilder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
@@ -68,10 +68,10 @@ public final class MaterialContent {
                 cook(recipes, recipes.ingredient(blend), blend, item, BLEND_XP, "silicon");
                 // Kerf from slicing goes back into the furnace, so slicing loses nothing in the long run.
                 SimpleCookingRecipeBuilder
-                        .smelting(recipes.ingredient(MaterialTags.SILICON_DUST), RecipeCategory.MISC,
-                                CookingBookCategory.MISC, item, BLEND_XP, SMELTING_TICKS)
+                        .smelting(recipes.ingredient(MaterialTags.SILICON_DUST), RecipeCategory.MISC, item, BLEND_XP,
+                                SMELTING_TICKS)
                         .unlockedBy("has_kerf", recipes.has(MaterialTags.SILICON_DUST))
-                        .save(recipes.output(), key("silicon_from_kerf"));
+                        .save(recipes.output(), key("silicon_from_kerf").location());
             }).creativeTab().register();
     public static final RegistryEntry<Item, Item> SILICON_KERF = material("silicon_kerf", "Silicon Kerf",
             MaterialTags.SILICON_DUST, MaterialLooks.tinted(MaterialLooks.Form.DUST, MaterialLooks.SILICON));
@@ -99,7 +99,7 @@ public final class MaterialContent {
                 recipes.shapeless(RecipeCategory.MISC, item, 2).requires(MaterialTags.COPPER_WIRE)
                         .requires(MaterialTags.COPPER_WIRE).requires(ItemTags.WOOL)
                         .unlockedBy("has_copper_wire", recipes.has(MaterialTags.COPPER_WIRE))
-                        .save(recipes.output(), key("insulated_copper_wire_from_wool"));
+                        .save(recipes.output(), key("insulated_copper_wire_from_wool").location());
             });
     public static final RegistryEntry<Item, Item> SIGNAL_ALLOY_BLEND = component("signal_alloy_blend",
             "Signal Alloy Blend",
@@ -168,8 +168,8 @@ public final class MaterialContent {
                 : p.requiresCorrectToolForDrops().mapColor(MapColor.STONE).strength(3.0F, 3.0F).sound(SoundType.STONE))
                 .simpleItem()
                 .model(BlockModel.layeredCube(List.of(
-                        ModelLayer
-                                .plain(Identifier.withDefaultNamespace(deepslate ? "block/deepslate" : "block/stone")),
+                        ModelLayer.plain(
+                                ResourceLocation.withDefaultNamespace(deepslate ? "block/deepslate" : "block/stone")),
                         ModelLayer.plain(MaxtechStorage.id("block/lumen_quartz_ore_overlay")))))
                 .lang(english)
                 // Loot is the neoforge datagen's StorageOreLoot: fortune needs the enchantment registry.
@@ -206,12 +206,12 @@ public final class MaterialContent {
     /** Smelting and blasting {@code ingredient} (the items of {@code unlock}) into {@code result}. */
     static void cook(RecipeContext recipes, Ingredient ingredient, TagKey<Item> unlock, Item result, float experience,
             String name) {
-        SimpleCookingRecipeBuilder
-                .smelting(ingredient, RecipeCategory.MISC, CookingBookCategory.MISC, result, experience, SMELTING_TICKS)
-                .unlockedBy("has_input", recipes.has(unlock)).save(recipes.output(), key(name + "_smelting"));
-        SimpleCookingRecipeBuilder
-                .blasting(ingredient, RecipeCategory.MISC, CookingBookCategory.MISC, result, experience, BLASTING_TICKS)
-                .unlockedBy("has_input", recipes.has(unlock)).save(recipes.output(), key(name + "_blasting"));
+        SimpleCookingRecipeBuilder.smelting(ingredient, RecipeCategory.MISC, result, experience, SMELTING_TICKS)
+                .unlockedBy("has_input", recipes.has(unlock))
+                .save(recipes.output(), key(name + "_smelting").location());
+        SimpleCookingRecipeBuilder.blasting(ingredient, RecipeCategory.MISC, result, experience, BLASTING_TICKS)
+                .unlockedBy("has_input", recipes.has(unlock))
+                .save(recipes.output(), key(name + "_blasting").location());
     }
 
     static ResourceKey<Recipe<?>> key(String name) {

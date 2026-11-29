@@ -11,7 +11,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -24,7 +24,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Ore generation: the biome modifiers put lumen quartz and tantalite into Overworld biomes only, and one run of each
@@ -61,16 +61,16 @@ public final class WorldgenGameTests {
     }
 
     private static void inOverworld(GameTestHelper helper, ResourceKey<PlacedFeature> feature) {
-        Registry<Biome> biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
-        PlacedFeature ore = helper.getLevel().registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
-                .getValueOrThrow(feature);
+        Registry<Biome> biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
+        PlacedFeature ore = helper.getLevel().registryAccess().registryOrThrow(Registries.PLACED_FEATURE)
+                .getOrThrow(feature);
         for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DEEP_DARK, Biomes.DESERT)) {
-            helper.assertTrue(biomes.getValueOrThrow(key).getGenerationSettings().hasFeature(ore),
-                    feature.identifier() + " in " + key.identifier());
+            helper.assertTrue(biomes.getOrThrow(key).getGenerationSettings().hasFeature(ore),
+                    feature.location() + " in " + key.location());
         }
         for (ResourceKey<Biome> key : List.of(Biomes.NETHER_WASTES, Biomes.THE_END)) {
-            helper.assertFalse(biomes.getValueOrThrow(key).getGenerationSettings().hasFeature(ore),
-                    "no " + feature.identifier() + " in " + key.identifier());
+            helper.assertFalse(biomes.getOrThrow(key).getGenerationSettings().hasFeature(ore),
+                    "no " + feature.location() + " in " + key.location());
         }
         helper.succeed();
     }
@@ -86,8 +86,8 @@ public final class WorldgenGameTests {
         // A vanilla ore blob of size n stays well within n / 2 + 3 blocks of its centre (OreFeature).
         int reach = StorageServerConfig.LUMEN_QUARTZ_VEIN_SIZE.getAsInt() / 2 + 3;
         // Host rock well beyond the range, so ore placed outside it would be found.
-        int bottom = Math.max(level.getMinY(), minY - MARGIN);
-        int top = Math.min(level.getMaxY(), maxY + MARGIN);
+        int bottom = Math.max(level.getMinBuildHeight(), minY - MARGIN);
+        int top = Math.min((level.getMaxBuildHeight() - 1), maxY + MARGIN);
         int x0 = CHUNK_X * CHUNK;
         int z0 = CHUNK_Z * CHUNK;
         level.setChunkForced(CHUNK_X, CHUNK_Z, true);
@@ -131,9 +131,9 @@ public final class WorldgenGameTests {
         int minY = StorageServerConfig.TANTALITE_MIN_Y.getAsInt();
         int maxY = StorageServerConfig.TANTALITE_MAX_Y.getAsInt();
         int reach = StorageServerConfig.TANTALITE_VEIN_SIZE.getAsInt() / 2 + 3;
-        int bottom = Math.max(level.getMinY(), minY - MARGIN);
+        int bottom = Math.max(level.getMinBuildHeight(), minY - MARGIN);
         // Stone well above y 0, so a vein reaching into stone would be found.
-        int top = Math.min(level.getMaxY(), Math.max(maxY, 0) + MARGIN);
+        int top = Math.min((level.getMaxBuildHeight() - 1), Math.max(maxY, 0) + MARGIN);
         int x0 = CHUNK_X * CHUNK;
         int z0 = CHUNK_Z * CHUNK;
         level.setChunkForced(CHUNK_X, CHUNK_Z, true);

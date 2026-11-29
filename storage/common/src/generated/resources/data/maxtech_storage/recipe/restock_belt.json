@@ -8,11 +8,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "C": "#c:chests",
-    "I": "#maxtech_storage:advanced_io_processor",
-    "L": "#c:leathers",
-    "O": "#maxtech_storage:oscillator",
-    "P": "#c:plates/signal_alloy"
+    "C": {
+      "tag": "c:chests"
+    },
+    "I": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "L": {
+      "tag": "c:leathers"
+    },
+    "O": {
+      "tag": "maxtech_storage:oscillator"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    }
   },
   "pattern": [
     "LCL",
@@ -20,6 +30,7 @@
     "LPL"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:restock_belt"
   }
 }

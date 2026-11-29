@@ -39,20 +39,19 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the drive hands its cell LEDs to its baked model through getModelData (ADR-0002 allows it there).
-import net.neoforged.neoforge.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelData;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.model.data.ModelProperty;
+import net.neoforged.neoforge.client.model.data.ModelProperty;
 // PLATFORM-LEAK: the cell slots are NeoForge's item resource handler, exposed as the drive's item capability.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -236,7 +235,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         if (hasContents()) {
             stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    TypedEntityData.<BlockEntityType<?>>of(getType(), saveCustomOnly(registries)));
+                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
         stack.applyComponents(collectComponents());
         return stack;
@@ -428,7 +427,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         NetworkState network = network();
         NetworkDevice controller = network == null ? null : network.controllerDevice();
         if (controller != null && level != null) {
-            storage.setHome(inventory.id(), level.dimension().identifier().toString(), controller.nodePos());
+            storage.setHome(inventory.id(), level.dimension().location().toString(), controller.nodePos());
         }
     }
 
@@ -545,8 +544,11 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         for (int slot = 0; slot < SLOTS; slot++) {
             refreshStats(slot);
         }
@@ -565,11 +567,11 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         cells.deserialize(input.childOrEmpty(CELLS));
-        bands = input.getIntOr(BANDS, bands);
+        bands = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, BANDS, bands);
         // Read before mountAll below, which hands it to the cells.
-        priority = PriorityControl.clamp(input.getIntOr(PRIORITY, 0));
+        priority = PriorityControl.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PRIORITY, 0));
         // Before mountAll too: a cell being emptied is mounted draining.
-        transfer.loadModes(input.getIntOr(TRANSFERS, 0));
+        transfer.loadModes(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, TRANSFERS, 0));
         if (level != null && level.isClientSide()) {
             requestModelDataUpdate();
             // The server's block update carries an unchanged state, which re-meshes nothing on its own.

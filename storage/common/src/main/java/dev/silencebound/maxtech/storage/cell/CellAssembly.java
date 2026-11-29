@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CellAssembly {
     /** Chip item per cell type; items are registered before any cell is built, so the map never goes stale. */
-    private static final Map<Identifier, Item> CHIPS = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Item> CHIPS = new ConcurrentHashMap<>();
 
     private CellAssembly() {
     }
@@ -54,11 +54,11 @@ public final class CellAssembly {
      * A stack of the chip that gives cells {@code type}; empty when no registered chip does. The workbench menu asks
      * for it on every slot sync, so the registry is walked once per type.
      */
-    public static ItemStack chip(Identifier type) {
+    public static ItemStack chip(ResourceLocation type) {
         return new ItemStack(CHIPS.computeIfAbsent(type, CellAssembly::findChip));
     }
 
-    private static Item findChip(Identifier type) {
+    private static Item findChip(ResourceLocation type) {
         for (Item item : BuiltInRegistries.ITEM) {
             if (item instanceof ControllerChipItem chip && chip.type().equals(type)) {
                 return chip;
@@ -84,7 +84,7 @@ public final class CellAssembly {
 
     /**
      * Takes the chip out of a cell without other parts and contents, giving its casing back; the caller hands back the
-     * chip ({@link #chip(Identifier)} of the cell's type).
+     * chip ({@link #chip(ResourceLocation)} of the cell's type).
      */
     public static @Nullable ItemStack removeChip(ItemStack stack, CellStorage storage) {
         CellCasing casing = casing(stack);

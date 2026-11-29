@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.network;
 
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; Storage runs on it (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * The energy store of a network with a {@link NetworkPowerSource}: it reports far more FE than any operation costs and

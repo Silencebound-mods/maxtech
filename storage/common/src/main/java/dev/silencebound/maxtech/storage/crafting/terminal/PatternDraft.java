@@ -19,7 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
  *            the recipe it filled the grid from
  */
 public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optional<Output>> outputs,
-        Optional<Identifier> recipeType, Optional<Identifier> recipe) {
+        Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe) {
     public static final int INPUTS = 9;
     public static final int OUTPUTS = 3;
     public static final PatternDraft EMPTY = new PatternDraft(Mode.CRAFTING,
@@ -206,8 +206,8 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
                             .forGetter(PatternDraft::inputs),
                     Output.CODEC.optionalFieldOf("value").codec().listOf().fieldOf("outputs")
                             .forGetter(PatternDraft::outputs),
-                    Identifier.CODEC.optionalFieldOf("recipe_type").forGetter(PatternDraft::recipeType),
-                    Identifier.CODEC.optionalFieldOf("recipe").forGetter(PatternDraft::recipe))
+                    ResourceLocation.CODEC.optionalFieldOf("recipe_type").forGetter(PatternDraft::recipeType),
+                    ResourceLocation.CODEC.optionalFieldOf("recipe").forGetter(PatternDraft::recipe))
             .apply(instance, (crafting, mode, inputs, outputs, type, recipe) -> new PatternDraft(
                     mode.orElse(crafting ? Mode.CRAFTING : Mode.PROCESSING), inputs, outputs, type, recipe)));
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternDraft> STREAM_CODEC = ByteBufCodecs
@@ -268,7 +268,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
         return new PatternDraft(mode, inputs, list, recipeType, recipe);
     }
 
-    public PatternDraft withRecipe(Optional<Identifier> type, Optional<Identifier> id) {
+    public PatternDraft withRecipe(Optional<ResourceLocation> type, Optional<ResourceLocation> id) {
         return new PatternDraft(mode, inputs, outputs, type, id);
     }
 
@@ -300,7 +300,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
             return Optional.empty();
         }
         PatternTable patternTable = mode.patternTable();
-        Optional<Identifier> type = patternTable != null && patternTable != PatternTable.CRAFTING
+        Optional<ResourceLocation> type = patternTable != null && patternTable != PatternTable.CRAFTING
                 ? Optional.of(patternTable.recipeType())
                 : recipeType;
         CraftingPattern pattern = new CraftingPattern(

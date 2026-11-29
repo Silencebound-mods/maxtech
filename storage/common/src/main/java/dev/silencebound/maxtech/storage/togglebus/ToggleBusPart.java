@@ -15,8 +15,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -150,7 +150,7 @@ public final class ToggleBusPart extends CablePart implements ChannelFree {
             for (int z = minZ; z <= maxZ; z++) {
                 if (!chunkCheck.loaded(server, x, z)) {
                     loaded = false;
-                    ToggleBusWaits.await(server, ChunkPos.pack(x, z), this);
+                    ToggleBusWaits.await(server, ChunkPos.asLong(x, z), this);
                 }
             }
         }
@@ -212,6 +212,6 @@ public final class ToggleBusPart extends CablePart implements ChannelFree {
     @Override
     protected void load(ValueInput input) {
         super.load(input);
-        linked = input.getBooleanOr(LINKED, false);
+        linked = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, LINKED, false);
     }
 }

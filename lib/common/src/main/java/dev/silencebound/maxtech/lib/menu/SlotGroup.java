@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.lib.menu;
 
 import dev.silencebound.maxtech.lib.inventory.LibItemSlots;
 // PLATFORM-LEAK: a group's slots as one NeoForge handler, for shift-click transfers (ADR-0002).
-import net.neoforged.neoforge.transfer.RangedResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.RangedResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 
 /**
  * A run of a toolkit menu's slots over one {@link LibItemSlots}: slots {@code from} to {@code to} (exclusive) of the

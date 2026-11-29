@@ -20,9 +20,8 @@ import dev.silencebound.maxtech.lib.api.recipe.KindInput;
 import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import org.jspecify.annotations.Nullable;
 
@@ -35,24 +34,26 @@ import org.jspecify.annotations.Nullable;
  */
 public final class MachineRecipeComponents {
     /** An item input: the JSON object of {@link ItemInput#CODEC} or a (sized) ingredient. */
-    public static final RecipeComponent<ItemInput> ITEM_INPUT = new ItemInputComponent(type("item_input"));
+    public static final RecipeComponent<ItemInput> ITEM_INPUT = RecipeComponentType
+            .unit(MaxtechLib.id("item_input"), ItemInputComponent::new).instance();
     /** An item output: the JSON object of {@link ItemOutput#CODEC} or an item stack. */
-    public static final RecipeComponent<ItemOutput> ITEM_OUTPUT = new ItemOutputComponent(type("item_output"));
+    public static final RecipeComponent<ItemOutput> ITEM_OUTPUT = RecipeComponentType
+            .unit(MaxtechLib.id("item_output"), ItemOutputComponent::new).instance();
     /**
      * A tank input: the JSON object of {@link KindInput#CODEC}, {@code {kind: 'maxtech_lib:fluid', tag: 'c:water',
      * amount: 1000}} for a tag or {@code {resource: {...}, amount: 1000}} for one resource.
      */
-    public static final RecipeComponent<KindInput> KIND_INPUT = new CodecComponent<>(type("kind_input"),
-            KindInput.CODEC, KindInput.class);
+    public static final RecipeComponent<KindInput> KIND_INPUT = RecipeComponentType
+            .<KindInput>unit(MaxtechLib.id("kind_input"),
+                    type -> new CodecComponent<>(type, KindInput.CODEC, KindInput.class))
+            .instance();
     /** A tank output: the JSON object of {@link KindOutput#CODEC}. */
-    public static final RecipeComponent<KindOutput> KIND_OUTPUT = new CodecComponent<>(type("kind_output"),
-            KindOutput.CODEC, KindOutput.class);
+    public static final RecipeComponent<KindOutput> KIND_OUTPUT = RecipeComponentType
+            .<KindOutput>unit(MaxtechLib.id("kind_output"),
+                    type -> new CodecComponent<>(type, KindOutput.CODEC, KindOutput.class))
+            .instance();
 
     private MachineRecipeComponents() {
-    }
-
-    private static ResourceKey<RecipeComponentType<?>> type(String name) {
-        return RecipeComponentType.key(MaxtechLib.id(name));
     }
 
     /** {@code from} parsed with {@code codec} when it is a script object holding {@code field}; null otherwise. */
@@ -66,7 +67,7 @@ public final class MachineRecipeComponents {
         return codec.parse(cx.ops().json(), json).getOrThrow();
     }
 
-    private record ItemInputComponent(ResourceKey<RecipeComponentType<?>> type) implements RecipeComponent<ItemInput> {
+    private record ItemInputComponent(RecipeComponentType<?> type) implements RecipeComponent<ItemInput> {
         @Override
         public Codec<ItemInput> codec() {
             return ItemInput.CODEC;
@@ -97,12 +98,11 @@ public final class MachineRecipeComponents {
 
         @Override
         public String toString() {
-            return type.identifier().toString();
+            return type.id().toString();
         }
     }
 
-    private record ItemOutputComponent(
-            ResourceKey<RecipeComponentType<?>> type) implements RecipeComponent<ItemOutput> {
+    private record ItemOutputComponent(RecipeComponentType<?> type) implements RecipeComponent<ItemOutput> {
         @Override
         public Codec<ItemOutput> codec() {
             return ItemOutput.CODEC;
@@ -141,12 +141,12 @@ public final class MachineRecipeComponents {
 
         @Override
         public String toString() {
-            return type.identifier().toString();
+            return type.id().toString();
         }
     }
 
     /** A part a script writes as its JSON object only, read and written by the part's codec. */
-    private record CodecComponent<T>(ResourceKey<RecipeComponentType<?>> type, Codec<T> codec,
+    private record CodecComponent<T>(RecipeComponentType<?> type, Codec<T> codec,
             Class<T> valueClass) implements RecipeComponent<T> {
         @Override
         public TypeInfo typeInfo() {
@@ -164,7 +164,7 @@ public final class MachineRecipeComponents {
 
         @Override
         public String toString() {
-            return type.identifier().toString();
+            return type.id().toString();
         }
     }
 }

@@ -4,7 +4,9 @@
   "energy_per_tick": 6,
   "inputs": [
     {
-      "ingredient": "#c:gems/lumen_quartz"
+      "ingredient": {
+        "tag": "c:gems/lumen_quartz"
+      }
     }
   ],
   "mode": "press",

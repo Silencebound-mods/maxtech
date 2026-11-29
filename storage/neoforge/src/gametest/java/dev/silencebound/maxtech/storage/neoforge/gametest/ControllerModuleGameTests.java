@@ -22,13 +22,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -36,13 +36,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The controller modules of M6c2 area G that shape energy, as upgrade cards since M7R item 2: efficiency core cards cut
@@ -54,7 +54,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 @SuppressWarnings("ReferenceEquality")
 public final class ControllerModuleGameTests {
     private static final String EFFICIENCY = "controller_efficiency_core_saves_fe";
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final List<String> NAMES = new ArrayList<>();
 
@@ -115,7 +115,7 @@ public final class ControllerModuleGameTests {
                     NetworkState network = NetworkGameTests.state(helper, core);
                     StorageTransfer transfer = device.deviceLink().transfer();
                     if (transfer == null) {
-                        throw helper.assertionException(Component.literal("device in no network"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("device in no network");
                     }
                     long before = network.storedEnergy();
                     try (Transaction transaction = Transaction.openRoot()) {
@@ -176,7 +176,7 @@ public final class ControllerModuleGameTests {
         NetworkState network = NetworkGameTests.state(helper, core);
         StorageTransfer transfer = device.deviceLink().transfer();
         if (transfer == null) {
-            throw helper.assertionException(Component.literal("device in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("device in no network");
         }
         long before = network.storedEnergy();
         try (Transaction transaction = Transaction.openRoot()) {
@@ -191,7 +191,7 @@ public final class ControllerModuleGameTests {
         NetworkState network = NetworkGameTests.state(helper, core);
         StorageTransfer transfer = device.deviceLink().transfer();
         if (transfer == null) {
-            throw helper.assertionException(Component.literal("device in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("device in no network");
         }
         long before = network.storedEnergy();
         for (int i = 0; i < count; i++) {
@@ -320,8 +320,7 @@ public final class ControllerModuleGameTests {
                 absolute.west().asLong(), absolute.north().asLong()});
         saved.putIntArray("kinds", new int[]{4, ModuleKind.BATCH_AMPLIFIER.index(), 5, 12, 13});
         ControllerBlockEntity copy = new ControllerBlockEntity(controller.getBlockPos(), controller.getBlockState());
-        copy.loadWithComponents(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        copy.loadWithComponents(saved, helper.getLevel().registryAccess());
         helper.assertValueEqual(List.copyOf(copy.members()), List.of(bank), "members after the load");
         helper.assertValueEqual(copy.expansions(ModuleKind.BATCH_AMPLIFIER), 1, "batch amplifiers");
         helper.succeed();

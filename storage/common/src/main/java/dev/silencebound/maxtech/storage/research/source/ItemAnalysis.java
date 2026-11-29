@@ -48,7 +48,7 @@ public final class ItemAnalysis {
             SourcePoints.tell(player, Component.translatable(ResearchScannerItem.OFF_KEY));
             return Result.OFF;
         }
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         ResearchTeam team = Research.team(player, false);
         Component name = stack.getHoverName();
         if (!SourceData.get(server).analyse(team, BuiltInRegistries.ITEM.getKey(stack.getItem()))) {

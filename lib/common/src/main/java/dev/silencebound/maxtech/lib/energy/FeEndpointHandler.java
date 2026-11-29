@@ -9,13 +9,13 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; MaxTech blocks expose it to other mods (MLE).
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * A MaxTech energy buffer as an FE handler, for the FE capability of a MaxTech block: other mods' cables and machines

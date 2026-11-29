@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#c:ender_pearls",
-    "M": "#c:gems/diamond"
+    "C": {
+      "tag": "c:ender_pearls"
+    },
+    "M": {
+      "tag": "c:gems/diamond"
+    }
   },
   "pattern": [
     " M ",
@@ -11,6 +15,7 @@
     " M "
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_farms:sampler_range_upgrade_3"
   }
 }

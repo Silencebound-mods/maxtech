@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "L": "#maxtech_storage:basic_logic_processor",
-    "P": "#c:plates/signal_alloy",
-    "W": "#c:wires/copper"
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "c:wires/copper"
+    }
   },
   "pattern": [
     "  L",
@@ -12,6 +18,7 @@
     "P  "
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:trace_pen"
   }
 }

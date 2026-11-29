@@ -34,7 +34,7 @@ import dev.silencebound.maxtech.lib.schedule.LevelTasks;
 import dev.silencebound.maxtech.lib.transfer.LibTransferPorts;
 import dev.silencebound.maxtech.lib.transfer.PortRegistry;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 
 /** MaxTech Lib: the shared code every MaxTech mod builds on, with no player-facing content of its own (ADR-0014). */
@@ -44,8 +44,8 @@ public final class MaxtechLib {
     private MaxtechLib() {
     }
 
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
     /** Called once from the loader entrypoint during mod construction, before any other MaxTech mod's. */

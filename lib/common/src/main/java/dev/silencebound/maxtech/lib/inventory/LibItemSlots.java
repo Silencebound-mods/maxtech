@@ -16,15 +16,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // Lib's slots are NeoForge item handlers, so transactions, pipes and hoppers use them directly (ADR-0002).
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -268,7 +268,7 @@ public final class LibItemSlots extends ItemStacksResourceHandler implements Ite
         strays.clear();
         int unknownCount = 0;
         for (ValueInput entry : input.childrenListOrEmpty(ITEMS)) {
-            int slot = entry.getIntOr(SLOT, -1);
+            int slot = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(entry, SLOT, -1);
             boolean fits = slot >= 0 && slot < stacks.size() && stacks.get(slot).isEmpty() && unknown[slot] == null;
             Optional<Dynamic<?>> raw = entry.read(ITEM, Codec.PASSTHROUGH);
             if (raw.isEmpty()) {

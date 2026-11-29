@@ -20,7 +20,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
  * the plain item); item filters need registries and are left to the {@code menu_filter_*} GameTests.
  */
 class SlotFilterTest {
-    private static final Identifier LONG = Identifier.fromNamespaceAndPath("test", "long");
+    private static final ResourceLocation LONG = ResourceLocation.fromNamespaceAndPath("test", "long");
 
     static {
         // Word tag test:long holds the words of more than five letters.
@@ -73,7 +73,7 @@ class SlotFilterTest {
     void tagsOfAKindWithoutTagsAndEmptySlotsMatchNothing() {
         SlotFilter<Integer> numbers = SlotFilter.empty(TestKinds.NUMBER, 1, 1).withMode(Mode.ALLOW).withTag(0, LONG);
         assertFalse(numbers.test(1234567));
-        assertFalse(words().withMode(Mode.ALLOW).withTag(1, Identifier.fromNamespaceAndPath("test", "none"))
+        assertFalse(words().withMode(Mode.ALLOW).withTag(1, ResourceLocation.fromNamespaceAndPath("test", "none"))
                 .test("banana"));
     }
 
@@ -140,7 +140,7 @@ class SlotFilterTest {
 
         CompoundTag back = (CompoundTag) SlotFilter.codec(TestKinds.WORD, 3, 2).encodeStart(NbtOps.INSTANCE, filter)
                 .getOrThrow();
-        ListTag savedKeys = back.getListOrEmpty("keys");
+        ListTag savedKeys = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(back, "keys");
         assertEquals(2, savedKeys.size());
         assertEquals(entry(1, "key", IntTag.valueOf(7)), savedKeys.get(1));
         assertFalse(filter.withKey(1, "pear").isUnknown(1));

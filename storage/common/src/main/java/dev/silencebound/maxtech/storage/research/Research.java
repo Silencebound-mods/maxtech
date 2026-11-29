@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -120,7 +120,7 @@ public final class Research {
 
     /** {@code player}'s team; see {@link ResearchData#team(ServerPlayer, boolean)}. */
     public static ResearchTeam team(ServerPlayer player, boolean recheck) {
-        return data(player.level().getServer()).team(player, recheck);
+        return data(java.util.Objects.requireNonNull(player.level().getServer())).team(player, recheck);
     }
 
     /** Whether {@code entry} is complete for {@code team}. */
@@ -131,7 +131,7 @@ public final class Research {
     /** Whether every node {@code entry} requires is complete; unknown requirements are ignored. */
     public static boolean isAvailable(MinecraftServer server, ResearchTeam team, ResearchTree.Entry entry) {
         ResearchTree tree = tree(server);
-        for (Identifier required : entry.node().requires()) {
+        for (ResourceLocation required : entry.node().requires()) {
             ResearchTree.Entry parent = tree.node(required);
             if (parent != null && !isComplete(team, parent)) {
                 return false;
@@ -149,7 +149,7 @@ public final class Research {
             return BuiltInRegistries.ITEM.containsKey(task.item().get());
         }
         if (task.tag().isPresent()) {
-            return BuiltInRegistries.ITEM.get(task.tag().get()).map(set -> set.size() > 0).orElse(false);
+            return BuiltInRegistries.ITEM.getTag(task.tag().get()).map(set -> set.size() > 0).orElse(false);
         }
         return true;
     }
@@ -264,7 +264,7 @@ public final class Research {
     }
 
     /** Completes {@code node} by spending the points of its cheapest points option. */
-    public static Result spendPoints(MinecraftServer server, ResearchTeam team, Identifier node) {
+    public static Result spendPoints(MinecraftServer server, ResearchTeam team, ResourceLocation node) {
         ResearchTree.Entry entry = tree(server).node(node);
         Result refused = refusal(server, team, entry);
         if (refused != null || entry == null) {
@@ -288,7 +288,7 @@ public final class Research {
     }
 
     /** Completes {@code node} with one of the team's skip tokens. */
-    public static Result useToken(MinecraftServer server, ResearchTeam team, Identifier node) {
+    public static Result useToken(MinecraftServer server, ResearchTeam team, ResourceLocation node) {
         ResearchTree.Entry entry = tree(server).node(node);
         Result refused = refusal(server, team, entry);
         if (refused != null || entry == null) {
@@ -306,8 +306,8 @@ public final class Research {
      * Opens option {@code option} of {@code node} (a puzzle) for {@code player}; solving it completes the node for the
      * player's team.
      */
-    public static Result startPuzzle(ServerPlayer player, Identifier node, int option) {
-        MinecraftServer server = player.level().getServer();
+    public static Result startPuzzle(ServerPlayer player, ResourceLocation node, int option) {
+        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
         ResearchTeam team = team(player, false);
         ResearchTree.Entry entry = tree(server).node(node);
         Result refused = refusal(server, team, entry);
@@ -340,8 +340,9 @@ public final class Research {
     }
 
     /** A solved puzzle completes its node when the node still offers that puzzle at that difficulty. */
-    private static void puzzleSolved(ServerPlayer player, Identifier node, Identifier puzzle, int difficulty) {
-        MinecraftServer server = player.level().getServer();
+    private static void puzzleSolved(ServerPlayer player, ResourceLocation node, ResourceLocation puzzle,
+            int difficulty) {
+        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
         ResearchTeam team = team(player, false);
         ResearchTree.Entry entry = tree(server).node(node);
         if (refusal(server, team, entry) != null || entry == null) {
@@ -372,11 +373,11 @@ public final class Research {
      * {@code player} earned advancement {@code id}; the first time anyone on the team earns it, the team gets points.
      * Advancements without a display (recipe unlocks) give nothing; the caller passes only displayed ones.
      */
-    public static void advancementEarned(ServerPlayer player, Identifier id) {
+    public static void advancementEarned(ServerPlayer player, ResourceLocation id) {
         if (!active()) {
             return;
         }
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
         ResearchTeam team = team(player, false);
         if (team.advancements.add(id)) {
             team.dirty();

@@ -45,9 +45,9 @@ public interface ResearchStation extends ChannelFree {
     /** Opens the screen for {@code player}, or says why not in the action bar. */
     static void use(ServerPlayer player, ResearchStation station, Component title) {
         if (!station.networkWorks()) {
-            player.sendOverlayMessage(Component.translatable(ResearchTerminalBlock.NO_POWER_KEY));
+            player.displayClientMessage(Component.translatable(ResearchTerminalBlock.NO_POWER_KEY), true);
         } else if (!station.canAccess(player)) {
-            player.sendOverlayMessage(Component.translatable(ResearchTerminalBlock.DENIED_KEY));
+            player.displayClientMessage(Component.translatable(ResearchTerminalBlock.DENIED_KEY), true);
         } else {
             ResearchMenu.open(player, station, title);
         }

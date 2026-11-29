@@ -28,19 +28,19 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: a finished run takes its inputs and puts out its outputs in one NeoForge transaction (ADR-0019).
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -92,7 +92,7 @@ public final class LibMachineProcess implements MachineProcess {
     /** The item outputs of {@link #current} as resources, made once per recipe. */
     private ItemResource[] outputResources = NO_RESOURCES;
     /** The run's recipe id from a save, until the first lookup after the load decides whether the run goes on. */
-    private @Nullable Identifier savedRecipe;
+    private @Nullable ResourceLocation savedRecipe;
     private String mode;
     private long progress;
     /** Whether a run started (room checked, pulse used); it holds until the run ends or resets. */
@@ -368,7 +368,7 @@ public final class LibMachineProcess implements MachineProcess {
             output.putLong(PAID, unspent);
         }
         RecipeHolder<MachineRecipe> holder = current;
-        Identifier id = holder != null ? holder.id().identifier() : savedRecipe;
+        ResourceLocation id = holder != null ? holder.id() : savedRecipe;
         if (id != null && (progress > 0 || active)) {
             output.putString(RECIPE, id.toString());
         }
@@ -383,7 +383,7 @@ public final class LibMachineProcess implements MachineProcess {
         active = input.getBooleanOr(ACTIVE, false);
         unspent = Math.max(0, input.getLongOr(PAID, 0));
         String saved = input.getStringOr(RECIPE, "");
-        savedRecipe = saved.isEmpty() ? null : Identifier.tryParse(saved);
+        savedRecipe = saved.isEmpty() ? null : ResourceLocation.tryParse(saved);
         String savedMode = input.getStringOr(MODE, "");
         mode = modes.contains(savedMode) ? savedMode : modes.isEmpty() ? "" : modes.get(0);
         current = null;
@@ -403,7 +403,7 @@ public final class LibMachineProcess implements MachineProcess {
     /** One step of the machine; see the class comment. */
     @SuppressWarnings("ReferenceEquality") // a reload makes a new recipe manager; identity is the point
     private int step(ServerLevel at, long gameTime) {
-        RecipeManager recipes = at.recipeAccess();
+        RecipeManager recipes = at.getRecipeManager();
         if (recipes != manager) {
             manager = recipes;
             lookUp = true;
@@ -547,9 +547,9 @@ public final class LibMachineProcess implements MachineProcess {
     private void resolve(ServerLevel at) {
         RecipeHolder<MachineRecipe> next = input.isEmpty() ? null : lookup.find(at, input).orElse(null);
         RecipeHolder<MachineRecipe> previous = current;
-        Identifier keep = previous != null ? previous.id().identifier() : savedRecipe;
+        ResourceLocation keep = previous != null ? previous.id() : savedRecipe;
         savedRecipe = null;
-        if (next == null || keep == null || !next.id().identifier().equals(keep)) {
+        if (next == null || keep == null || !next.id().equals(keep)) {
             resetRun();
         }
         if (next != previous) {

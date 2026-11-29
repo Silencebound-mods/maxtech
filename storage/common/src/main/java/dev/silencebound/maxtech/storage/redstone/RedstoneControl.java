@@ -4,11 +4,11 @@ import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -200,7 +200,7 @@ public final class RedstoneControl {
     }
 
     /** The mode an item's components name; {@link RedstoneMode#IGNORE} when they name none. */
-    public static RedstoneMode mode(DataComponentGetter components) {
+    public static RedstoneMode mode(DataComponentHolder components) {
         return components.getOrDefault(ModDataComponents.REDSTONE_MODE.get(), RedstoneMode.IGNORE);
     }
 
@@ -216,7 +216,8 @@ public final class RedstoneControl {
 
     /** Reads what {@link #save} wrote, without saving or waking. */
     public void load(ValueInput input) {
-        powered = input.getBooleanOr(POWERED, false);
-        restore(RedstoneMode.byId(input.getIntOr(MODE, RedstoneMode.IGNORE.id())));
+        powered = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, POWERED, false);
+        restore(RedstoneMode
+                .byId(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, MODE, RedstoneMode.IGNORE.id())));
     }
 }

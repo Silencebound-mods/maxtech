@@ -21,23 +21,23 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The drive's cell transfer (M7C item 12): a cell empties into the network or fills from it in bounded batches, every
@@ -53,7 +53,8 @@ public final class CellTransferGameTests {
     private static final long POWER = 10_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -83,9 +84,10 @@ public final class CellTransferGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event
                 .registerEnvironment(MaxtechStorage.id("cell_transfers"), StorageTestEnvironment.plain());
         for (String name : NAMES) {
-            event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, StorageTests.SMALL, 400, 0, true)));
+            event.registerTest(MaxtechStorage.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)),
+                    new TestData<>(environment, StorageTests.SMALL, 400, 0, true)));
         }
     }
 
@@ -250,7 +252,7 @@ public final class CellTransferGameTests {
                     BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), saved[0],
                             helper.getLevel().registryAccess());
                     if (!(loaded instanceof DriveBlockEntity drive)) {
-                        throw helper.assertionException(Component.literal("the drive did not load"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("the drive did not load");
                     }
                     again[0] = drive;
                     helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(drive);
@@ -340,7 +342,7 @@ public final class CellTransferGameTests {
         }).thenWaitUntil(() -> helper.assertTrue(total(setup.target(helper)) > 0, "nothing moved yet"))
                 .thenExecute(() -> {
                     DriveMenu menu = DriveMenu.forDrive(1, setup.owner.getInventory(), setup.source);
-                    menu.clicked(0, 0, ContainerInput.QUICK_MOVE, setup.owner);
+                    menu.clicked(0, 0, ClickType.QUICK_MOVE, setup.owner);
                     helper.assertValueEqual(setup.source.cellCount(), 0, "cells in the drive after taking it out");
                     helper.assertValueEqual(setup.source.transfer().mode(0), CellTransfer.NONE, "mode after removal");
                     atRemoval[0] = CellGameTests.storage(helper).amount(id[0], COBBLE);
@@ -351,7 +353,7 @@ public final class CellTransferGameTests {
                     helper.assertValueEqual(CellGameTests.storage(helper).amount(id[0], COBBLE), atRemoval[0],
                             "moved after the removal");
                     ItemStack cell = ItemStack.EMPTY;
-                    for (ItemStack stack : setup.owner.getInventory().getNonEquipmentItems()) {
+                    for (ItemStack stack : setup.owner.getInventory().items) {
                         if (stack.getItem() instanceof StorageCellItem) {
                             cell = stack;
                         }

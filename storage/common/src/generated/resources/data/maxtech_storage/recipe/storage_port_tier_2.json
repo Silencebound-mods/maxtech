@@ -2,11 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "F": "#maxtech_storage:glass_fibre",
-    "H": "minecraft:hopper",
-    "O": "#maxtech_storage:basic_io_processor",
-    "P": "#c:plates/signal_alloy",
-    "S": "#maxtech_storage:basic_signal_processor"
+    "F": {
+      "tag": "maxtech_storage:glass_fibre"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "O": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:basic_signal_processor"
+    }
   },
   "pattern": [
     "PHP",
@@ -14,6 +24,7 @@
     "PFP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:storage_port_tier_2"
   }
 }

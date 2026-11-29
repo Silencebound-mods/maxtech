@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.inventory.LibItemSlots;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: a menu slot over Lib's NeoForge slots (ADR-0002).
-import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ResourceHandlerSlot;
 
 /**
  * A menu slot over one slot of a {@link LibItemSlots}, following its role: inputs take what their filter accepts and

@@ -7,11 +7,8 @@ import guideme.Guide;
 import guideme.GuideBuilder;
 import guideme.GuidesCommon;
 import guideme.compiler.TagCompiler;
-import guideme.siteexport.ExportPostProcessor;
 import java.util.List;
-import java.util.Optional;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -36,20 +33,12 @@ public final class LibGuides {
      * Declares the guide {@code id}, during mod construction, so GuideME loads its pages on the first resource reload.
      * GuideME reads the hot reload property {@code guideme.<ns>.<path>.sources} here.
      */
-    static Guide declare(Identifier id) {
+    static Guide declare(ResourceLocation id) {
         GuideBuilder builder = Guide.builder(id);
         for (TagCompiler tag : tagCompilers()) {
             builder.extension(TagCompiler.EXTENSION_POINT, tag);
         }
-        builder.extension(ExportPostProcessor.EXTENSION_POINT,
-                new GuideWebExport(id.getNamespace(), LibGuides::defaultKeyName));
         return builder.build();
-    }
-
-    /** The name of a key mapping's default key, for the website (which knows no player's bindings). */
-    private static Optional<String> defaultKeyName(String id) {
-        KeyMapping mapping = KeyMapping.get(id);
-        return mapping == null ? Optional.empty() : Optional.of(mapping.getDefaultKey().getDisplayName().getString());
     }
 
     /**

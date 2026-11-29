@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
-import com.mojang.math.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitShapes;
 import dev.silencebound.maxtech.lib.content.ConduitEntry;
@@ -12,16 +12,16 @@ import dev.silencebound.maxtech.storage.cable.CableLook;
 import dev.silencebound.maxtech.storage.cable.CableTierMarks;
 import dev.silencebound.maxtech.storage.cable.SmartLoad;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
-import net.minecraft.client.data.models.ItemModelGenerators;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.ItemModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The storage cables' item models (owner decision 2026-10-15): a straight east-west piece of the cable as the block
@@ -58,7 +58,7 @@ final class CableItemModels {
         int lineArgb = CableLane.argb(type, null, SmartLoad.IDLE);
         int emission = CableTierMarks.lineEmission(CableLane.brightness(type, SmartLoad.IDLE), true);
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(TextureSlot.PARTICLE)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(TextureSlot.PARTICLE)
                 .requiredTextureSlot(SLEEVE).requiredTextureSlot(CORE).requiredTextureSlot(END)
                 // The normal block angle like other pipe mods, but larger than a block so the thin piece fills
                 // the slot (owner decision 2026-10-18).
@@ -107,7 +107,7 @@ final class CableItemModels {
                     .put(LANE, sprite(type.look() == CableLook.FIBER ? "fiber_lane" : "lane"))
                     .put(LANE_CORE, sprite("lane_core_tier_" + level)).put(TextureSlot.PARTICLE, sprite("sleeve"));
         }
-        Identifier id = BuiltInRegistries.ITEM.getKey(entry.item().get()).withPrefix("item/");
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(entry.item().get()).withPrefix("item/");
         builder.build().create(id, textures, itemModels.modelOutput);
     }
 

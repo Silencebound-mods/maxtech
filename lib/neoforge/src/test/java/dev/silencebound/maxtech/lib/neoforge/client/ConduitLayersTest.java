@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.mojang.blaze3d.platform.Transparency;
+import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitLayer;
 import java.util.List;
 import org.junit.jupiter.api.Test;

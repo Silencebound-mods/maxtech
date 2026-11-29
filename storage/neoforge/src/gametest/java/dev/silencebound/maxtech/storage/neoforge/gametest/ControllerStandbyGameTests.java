@@ -21,16 +21,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * One controller per network (M7N item 3, PRD 7.2 Controller): when two networks with a controller each are joined by a
@@ -47,7 +47,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 @SuppressWarnings("ReferenceEquality")
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ControllerStandbyGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String JOIN = "controller_standby_join_keeps_older";
     private static final String HANDOVER = "controller_standby_handover";
     private static final String RELOAD = "controller_standby_order_after_reload";
@@ -228,7 +228,8 @@ public final class ControllerStandbyGameTests {
                     10L, "twice " + (at + 1) + " ticks later"));
         }
         sequence.thenWaitUntil(() -> {
-            SubnetBlockEntity second = helper.getBlockEntity(secondPos, SubnetBlockEntity.class);
+            SubnetBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    secondPos, SubnetBlockEntity.class);
             NetworkState child = NetworkGameTests.net(helper, subnetDevice);
             helper.assertValueEqual(child.controllerCount(), 2, "two subnet controllers");
             helper.assertTrue(child.controllerDevice() == first, "the first in charge");
@@ -240,7 +241,8 @@ public final class ControllerStandbyGameTests {
             helper.assertTrue(lines.contains(ControllerContent.STANDBY_KEY), "standby line: " + lines);
             helper.destroyBlock(firstPos);
         }).thenWaitUntil(() -> {
-            SubnetBlockEntity second = helper.getBlockEntity(secondPos, SubnetBlockEntity.class);
+            SubnetBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    secondPos, SubnetBlockEntity.class);
             helper.assertFalse(second.isStandby(), "the second took over");
             helper.assertValueEqual(parentCobble(helper, parentCore), 10L,
                     "the parent sees the cobble through the second");
@@ -302,8 +304,9 @@ public final class ControllerStandbyGameTests {
                     helper.assertTrue(a.isStandby(), "A on standby");
                 }).thenExecute(() -> {
                     CompoundTag tag = core(helper, A).saveWithoutMetadata(helper.getLevel().registryAccess());
-                    helper.assertValueEqual(tag.getLongOr("placed_at", Long.MIN_VALUE), core(helper, A).placedAt(),
-                            "A saves its new time");
+                    helper.assertValueEqual(
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, "placed_at", Long.MIN_VALUE),
+                            core(helper, A).placedAt(), "A saves its new time");
                 }).thenSucceed();
     }
 
@@ -353,7 +356,8 @@ public final class ControllerStandbyGameTests {
     }
 
     private static ResearchTerminalBlockEntity terminal(GameTestHelper helper) {
-        return helper.getBlockEntity(TERMINAL, ResearchTerminalBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, TERMINAL,
+                ResearchTerminalBlockEntity.class);
     }
 
     private static void cable(GameTestHelper helper, BlockPos pos) {
@@ -366,7 +370,8 @@ public final class ControllerStandbyGameTests {
         BlockPos abs = helper.absolutePos(pos);
         BlockEntity entity = helper.getLevel().getBlockEntity(abs);
         if (entity == null) {
-            throw helper.assertionException(Component.literal("Nothing to unload at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("Nothing to unload at " + pos.toShortString()));
         }
         CompoundTag tag = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
         entity.onChunkUnloaded();
@@ -380,7 +385,8 @@ public final class ControllerStandbyGameTests {
         BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
                 helper.getLevel().registryAccess());
         if (loaded == null) {
-            throw helper.assertionException(Component.literal("Nothing loaded at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("Nothing loaded at " + pos.toShortString()));
         }
         helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(loaded);
     }

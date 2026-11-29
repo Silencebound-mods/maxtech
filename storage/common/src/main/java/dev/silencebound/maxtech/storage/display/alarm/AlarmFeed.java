@@ -151,7 +151,7 @@ public final class AlarmFeed implements RowFeed {
         }
         Alarm alarm = alarms.get(row);
         if (alarm.fresh()) {
-            current.acknowledge(alarm.key(), player.getGameProfile().name(), network.level().getGameTime());
+            current.acknowledge(alarm.key(), player.getGameProfile().getName(), network.level().getGameTime());
         }
         return true;
     }

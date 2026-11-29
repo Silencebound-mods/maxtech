@@ -180,7 +180,7 @@ public final class ReaderPath {
                 if (!(at instanceof CollectionTag list) || position >= list.size()) {
                     return null;
                 }
-                at = list.get(position);
+                at = (Tag) list.get(position);
             }
         }
         return at;

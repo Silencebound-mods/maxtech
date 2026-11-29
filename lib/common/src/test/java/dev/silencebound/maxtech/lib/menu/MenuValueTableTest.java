@@ -18,8 +18,8 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.TestKindTable;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import io.netty.buffer.Unpooled;
 import java.lang.management.ManagementFactory;
 import java.util.Optional;
@@ -28,7 +28,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -68,7 +68,7 @@ class MenuValueTableTest {
     private static final TestKindTable KINDS = new TestKindTable();
     /** A kind counted one by one, with integer keys. */
     private static final ResourceKind<Integer> SPARK = KINDS.register(
-            Identifier.fromNamespaceAndPath("test", "menu_spark"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
+            ResourceLocation.fromNamespaceAndPath("test", "menu_spark"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
             AmountUnit.ITEMS);
 
     static final class KindHost {
@@ -274,7 +274,7 @@ class MenuValueTableTest {
     /** Unknown contents travel as their kind id alone and arrive unknown, not empty. */
     @Test
     void unknownContentsArriveAsUnknown() {
-        Identifier gone = Identifier.fromNamespaceAndPath("removed", "essence");
+        ResourceLocation gone = ResourceLocation.fromNamespaceAndPath("removed", "essence");
         CompoundTag raw = new CompoundTag();
         raw.putString(KindKey.KIND_FIELD, gone.toString());
         raw.putInt("value", 12);

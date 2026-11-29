@@ -21,7 +21,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -63,13 +63,13 @@ public final class SlotFilter<K> {
     /** Per slot: the base a key without components is compared by, for kinds that are not stack keys. */
     private final @Nullable Object[] bases;
     private final @Nullable Tag[] unknown;
-    private final @Nullable Identifier[] tags;
+    private final @Nullable ResourceLocation[] tags;
     private final Predicate<K>[] tagTests;
     private final int listedKeys;
 
     @SuppressWarnings("unchecked") // arrays of the kind's own keys and tests
     private SlotFilter(ResourceKind<K> kind, Mode mode, boolean matchComponents, @Nullable Object[] keys,
-            @Nullable Tag[] unknown, @Nullable Identifier[] tags) {
+            @Nullable Tag[] unknown, @Nullable ResourceLocation[] tags) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.mode = Objects.requireNonNull(mode, "mode");
         this.matchComponents = matchComponents;
@@ -88,7 +88,7 @@ public final class SlotFilter<K> {
         this.listedKeys = count;
         this.tagTests = new Predicate[tags.length];
         for (int i = 0; i < tags.length; i++) {
-            Identifier tag = tags[i];
+            ResourceLocation tag = tags[i];
             tagTests[i] = tag == null ? SlotFilter::nothing : KindTags.test(kind, tag).orElse(SlotFilter::nothing);
         }
     }
@@ -102,7 +102,7 @@ public final class SlotFilter<K> {
      */
     public static <K> SlotFilter<K> empty(ResourceKind<K> kind, int slots, int tags) {
         checkShape(slots, tags);
-        return new SlotFilter<>(kind, Mode.DENY, false, new Object[slots], new Tag[slots], new Identifier[tags]);
+        return new SlotFilter<>(kind, Mode.DENY, false, new Object[slots], new Tag[slots], new ResourceLocation[tags]);
     }
 
     /** {@link #empty} of {@link ResourceKinds#ITEM}: what Lib's menu filter edits. */
@@ -196,7 +196,7 @@ public final class SlotFilter<K> {
     }
 
     /** The tag tag slot {@code slot} names; empty for an empty slot. */
-    public Optional<Identifier> tag(int slot) {
+    public Optional<ResourceLocation> tag(int slot) {
         return Optional.ofNullable(tags[Objects.checkIndex(slot, tags.length)]);
     }
 
@@ -210,7 +210,7 @@ public final class SlotFilter<K> {
                 return false;
             }
         }
-        for (Identifier tag : tags) {
+        for (ResourceLocation tag : tags) {
             if (tag != null) {
                 return false;
             }
@@ -250,14 +250,14 @@ public final class SlotFilter<K> {
     }
 
     /** This filter with tag slot {@code slot} naming {@code tag}. */
-    public SlotFilter<K> withTag(int slot, Identifier tag) {
+    public SlotFilter<K> withTag(int slot, ResourceLocation tag) {
         Objects.requireNonNull(tag, "tag");
         Objects.checkIndex(slot, tags.length);
         if (Objects.equals(tags[slot], tag)) {
             return this;
         }
         @Nullable
-        Identifier[] next = tags.clone();
+        ResourceLocation[] next = tags.clone();
         next[slot] = tag;
         return new SlotFilter<>(kind, mode, matchComponents, keys, unknown, next);
     }
@@ -269,7 +269,7 @@ public final class SlotFilter<K> {
             return this;
         }
         @Nullable
-        Identifier[] next = tags.clone();
+        ResourceLocation[] next = tags.clone();
         next[slot] = null;
         return new SlotFilter<>(kind, mode, matchComponents, keys, unknown, next);
     }
@@ -309,7 +309,7 @@ public final class SlotFilter<K> {
                         keysCodec(kind.codec(), slots)
                                 .optionalFieldOf("keys", new Keys(new Object[slots], new Tag[slots]))
                                 .forGetter(f -> new Keys(f.keys, f.unknown)),
-                        tagsCodec(tags).optionalFieldOf("tags", new Identifier[tags]).forGetter(f -> f.tags))
+                        tagsCodec(tags).optionalFieldOf("tags", new ResourceLocation[tags]).forGetter(f -> f.tags))
                 .apply(filter, (mode, components, keys, named) -> new SlotFilter<>(kind, mode, components, keys.keys(),
                         keys.unknown(), named)));
     }
@@ -344,10 +344,10 @@ public final class SlotFilter<K> {
                     }
                 }
                 for (int i = 0; i < tags; i++) {
-                    Identifier tag = filter.tags[i];
+                    ResourceLocation tag = filter.tags[i];
                     buf.writeBoolean(tag != null);
                     if (tag != null) {
-                        buf.writeIdentifier(tag);
+                        buf.writeResourceLocation(tag);
                     }
                 }
             }
@@ -369,10 +369,10 @@ public final class SlotFilter<K> {
                     }
                 }
                 @Nullable
-                Identifier[] named = new Identifier[tags];
+                ResourceLocation[] named = new ResourceLocation[tags];
                 for (int i = 0; i < tags; i++) {
                     if (buf.readBoolean()) {
-                        named[i] = buf.readIdentifier();
+                        named[i] = buf.readResourceLocation();
                     }
                 }
                 return new SlotFilter<>(kind, mode, components, keys, unknown, named);
@@ -445,19 +445,19 @@ public final class SlotFilter<K> {
     }
 
     /** {@code [{"slot": n, "tag": "ns:path"}]}; an entry that is no identifier is dropped. */
-    private static Codec<@Nullable Identifier[]> tagsCodec(int size) {
+    private static Codec<@Nullable ResourceLocation[]> tagsCodec(int size) {
         return new Codec<>() {
             @Override
-            public <T> DataResult<Pair<@Nullable Identifier[], T>> decode(DynamicOps<T> ops, T input) {
+            public <T> DataResult<Pair<@Nullable ResourceLocation[], T>> decode(DynamicOps<T> ops, T input) {
                 return ops.getList(input).map(elements -> {
                     @Nullable
-                    Identifier[] tags = new Identifier[size];
+                    ResourceLocation[] tags = new ResourceLocation[size];
                     elements.accept(element -> {
                         int slot = slotOf(ops, element, size);
                         if (slot < 0 || tags[slot] != null) {
                             return;
                         }
-                        ops.get(element, "tag").flatMap(saved -> Identifier.CODEC.parse(ops, saved))
+                        ops.get(element, "tag").flatMap(saved -> ResourceLocation.CODEC.parse(ops, saved))
                                 .ifSuccess(tag -> tags[slot] = tag);
                     });
                     return Pair.of(tags, ops.empty());
@@ -465,10 +465,10 @@ public final class SlotFilter<K> {
             }
 
             @Override
-            public <T> DataResult<T> encode(@Nullable Identifier[] input, DynamicOps<T> ops, T prefix) {
+            public <T> DataResult<T> encode(@Nullable ResourceLocation[] input, DynamicOps<T> ops, T prefix) {
                 ListBuilder<T> list = ops.listBuilder();
                 for (int i = 0; i < input.length; i++) {
-                    Identifier tag = input[i];
+                    ResourceLocation tag = input[i];
                     if (tag != null) {
                         list.add(ops.mapBuilder().add("slot", ops.createInt(i))
                                 .add("tag", ops.createString(tag.toString())).build(ops.empty()));

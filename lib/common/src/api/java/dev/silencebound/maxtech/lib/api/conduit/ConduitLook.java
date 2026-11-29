@@ -5,7 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Objects;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.ApiStatus;
@@ -36,7 +36,7 @@ public sealed interface ConduitLook {
     /** Use the conduit type's base colour. */
     int TYPE_COLOUR = -1;
     /** The plain white sprite that flat faces are tinted on. */
-    Identifier FLAT = Identifier.fromNamespaceAndPath("maxtech_lib", "block/conduit/flat");
+    ResourceLocation FLAT = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "block/conduit/flat");
     /** A flat conduit in its type's colour; what a conduit block without a look of its own gets. */
     ConduitLook DEFAULT = wire();
 
@@ -55,7 +55,7 @@ public sealed interface ConduitLook {
      * A conduit whose open ends show {@code end} with {@code overlay} drawn over it in {@code overlayColour}, its flat
      * faces and end in {@code colour}: an insulated cable with its wire core showing.
      */
-    static Solid solid(Identifier end, @Nullable Identifier overlay, int colour, int overlayColour) {
+    static Solid solid(ResourceLocation end, @Nullable ResourceLocation overlay, int colour, int overlayColour) {
         return new Solid(end, overlay, colour, overlayColour);
     }
 
@@ -63,7 +63,7 @@ public sealed interface ConduitLook {
      * A glass tube drawn with {@code shell}, its borders in the type's colour at the default widths
      * ({@link Shell#DEFAULT_BORDER}, {@link Shell#DEFAULT_RIM}). Lib 0.14.0.
      */
-    static Shell shell(Identifier shell) {
+    static Shell shell(ResourceLocation shell) {
         return new Shell(shell, TYPE_COLOUR, Shell.DEFAULT_BORDER, Shell.DEFAULT_RIM, Shell.DEFAULT_INSET,
                 Shell.DEFAULT_LANE_WIDTH);
     }
@@ -85,16 +85,16 @@ public sealed interface ConduitLook {
      * @param overlayColour
      *            overlay colour, or {@link #TYPE_COLOUR}; dyes leave it alone
      */
-    record Solid(Identifier end, @Nullable Identifier overlay, int colour, int overlayColour) implements ConduitLook {
-        static final MapCodec<Solid> CODEC = RecordCodecBuilder
-                .mapCodec(i -> i
-                        .group(Identifier.CODEC.fieldOf("end").forGetter(Solid::end),
-                                Identifier.CODEC.optionalFieldOf("overlay")
-                                        .forGetter(s -> Optional.ofNullable(s.overlay())),
-                                colourField("colour").forGetter(Solid::colour),
-                                colourField("overlay_colour").forGetter(Solid::overlayColour))
-                        .apply(i, (end, overlay, colour, overlayColour) -> new Solid(end, overlay.orElse(null), colour,
-                                overlayColour)));
+    record Solid(ResourceLocation end, @Nullable ResourceLocation overlay, int colour,
+            int overlayColour) implements ConduitLook {
+        static final MapCodec<Solid> CODEC = RecordCodecBuilder.mapCodec(i -> i
+                .group(ResourceLocation.CODEC.fieldOf("end").forGetter(Solid::end),
+                        ResourceLocation.CODEC.optionalFieldOf("overlay").forGetter(
+                                s -> Optional.ofNullable(s.overlay())),
+                        colourField("colour").forGetter(Solid::colour),
+                        colourField("overlay_colour").forGetter(Solid::overlayColour))
+                .apply(i, (end, overlay, colour, overlayColour) -> new Solid(end, overlay.orElse(null), colour,
+                        overlayColour)));
 
         @Override
         public Kind kind() {
@@ -160,8 +160,9 @@ public sealed interface ConduitLook {
      * @param tierStripe
      *            colour of the tier stripes beside the frame bars ({@code 0xRRGGBB}), or empty for none; never null
      */
-    record Shell(Identifier shell, int borderColour, float border, float rim, float inset, float laneWidth,
-            boolean frameBars, Optional<Identifier> barTexture, Optional<Integer> tierStripe) implements ConduitLook {
+    record Shell(ResourceLocation shell, int borderColour, float border, float rim, float inset, float laneWidth,
+            boolean frameBars, Optional<ResourceLocation> barTexture,
+            Optional<Integer> tierStripe) implements ConduitLook {
         /** Default {@link #border}, in pixels. */
         public static final float DEFAULT_BORDER = 0.5F;
         /** Default {@link #rim}, in pixels. */
@@ -173,17 +174,19 @@ public sealed interface ConduitLook {
         /** The widest {@link #border} or {@link #rim}, in pixels. */
         public static final float MAX_WIDTH = 4.0F;
 
-        static final MapCodec<Shell> CODEC = RecordCodecBuilder.mapCodec(i -> i
-                .group(Identifier.CODEC.fieldOf("shell").forGetter(Shell::shell),
-                        colourField("border_colour").forGetter(Shell::borderColour),
-                        widthField("border", DEFAULT_BORDER).forGetter(Shell::border),
-                        widthField("rim", DEFAULT_RIM).forGetter(Shell::rim),
-                        widthField("inset", DEFAULT_INSET).forGetter(Shell::inset),
-                        widthField("lane_width", DEFAULT_LANE_WIDTH).forGetter(Shell::laneWidth),
-                        Codec.BOOL.optionalFieldOf("frame_bars", false).forGetter(Shell::frameBars),
-                        Identifier.CODEC.optionalFieldOf("bar_texture").forGetter(Shell::barTexture),
-                        ExtraCodecs.STRING_RGB_COLOR.optionalFieldOf("tier_stripe").forGetter(Shell::tierStripe))
-                .apply(i, Shell::new));
+        static final MapCodec<Shell> CODEC = RecordCodecBuilder
+                .mapCodec(i -> i
+                        .group(ResourceLocation.CODEC.fieldOf("shell").forGetter(Shell::shell),
+                                colourField("border_colour").forGetter(Shell::borderColour),
+                                widthField("border", DEFAULT_BORDER).forGetter(Shell::border),
+                                widthField("rim", DEFAULT_RIM).forGetter(Shell::rim),
+                                widthField("inset", DEFAULT_INSET).forGetter(Shell::inset),
+                                widthField("lane_width", DEFAULT_LANE_WIDTH).forGetter(Shell::laneWidth),
+                                Codec.BOOL.optionalFieldOf("frame_bars", false).forGetter(Shell::frameBars),
+                                ResourceLocation.CODEC.optionalFieldOf("bar_texture").forGetter(Shell::barTexture),
+                                dev.silencebound.maxtech.lib.shim.misc.RgbCodecs.STRING_RGB_COLOR
+                                        .optionalFieldOf("tier_stripe").forGetter(Shell::tierStripe))
+                        .apply(i, Shell::new));
 
         /**
          * Checks the widths.
@@ -204,24 +207,24 @@ public sealed interface ConduitLook {
         }
 
         /** A shell with the default {@link #inset} and {@link #laneWidth}, as the first shells had. */
-        public Shell(Identifier shell, int borderColour, float border, float rim) {
+        public Shell(ResourceLocation shell, int borderColour, float border, float rim) {
             this(shell, borderColour, border, rim, DEFAULT_INSET, DEFAULT_LANE_WIDTH);
         }
 
         /** A shell with border lines, as shells before Lib 0.15.0 were. */
-        public Shell(Identifier shell, int borderColour, float border, float rim, float inset, float laneWidth) {
+        public Shell(ResourceLocation shell, int borderColour, float border, float rim, float inset, float laneWidth) {
             this(shell, borderColour, border, rim, inset, laneWidth, false);
         }
 
         /** A shell with flat borders, as shells before {@link #barTexture} were. */
-        public Shell(Identifier shell, int borderColour, float border, float rim, float inset, float laneWidth,
+        public Shell(ResourceLocation shell, int borderColour, float border, float rim, float inset, float laneWidth,
                 boolean frameBars) {
             this(shell, borderColour, border, rim, inset, laneWidth, frameBars, Optional.empty());
         }
 
         /** A shell without tier stripes, as shells before {@link #tierStripe} were. */
-        public Shell(Identifier shell, int borderColour, float border, float rim, float inset, float laneWidth,
-                boolean frameBars, Optional<Identifier> barTexture) {
+        public Shell(ResourceLocation shell, int borderColour, float border, float rim, float inset, float laneWidth,
+                boolean frameBars, Optional<ResourceLocation> barTexture) {
             this(shell, borderColour, border, rim, inset, laneWidth, frameBars, barTexture, Optional.empty());
         }
 
@@ -259,12 +262,12 @@ public sealed interface ConduitLook {
          * This look with its borders, rims and bars showing {@code texture} (a block atlas sprite id, e.g.
          * {@code farms:block/pipe_bar}) tinted with {@link #borderColour}, instead of flat ({@link #barTexture}).
          */
-        public Shell withBarTexture(Identifier texture) {
+        public Shell withBarTexture(ResourceLocation texture) {
             return withBarTexture(Optional.of(texture));
         }
 
         /** This look with its bar sprite set to {@code texture}, or, when empty, back to flat bars. */
-        public Shell withBarTexture(Optional<Identifier> texture) {
+        public Shell withBarTexture(Optional<ResourceLocation> texture) {
             return new Shell(shell, borderColour, border, rim, inset, laneWidth, frameBars, texture, tierStripe);
         }
 
@@ -332,7 +335,7 @@ public sealed interface ConduitLook {
 
     /** An optional {@code #RRGGBB} field; absent means {@link #TYPE_COLOUR}. */
     private static MapCodec<Integer> colourField(String name) {
-        return ExtraCodecs.STRING_RGB_COLOR.optionalFieldOf(name).xmap(
+        return dev.silencebound.maxtech.lib.shim.misc.RgbCodecs.STRING_RGB_COLOR.optionalFieldOf(name).xmap(
                 colour -> colour.map(c -> c & 0xFFFFFF).orElse(TYPE_COLOUR),
                 colour -> colour == TYPE_COLOUR ? Optional.empty() : Optional.of(colour));
     }

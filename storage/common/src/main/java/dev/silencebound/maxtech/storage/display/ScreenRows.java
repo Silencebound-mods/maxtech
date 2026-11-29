@@ -62,12 +62,13 @@ public record ScreenRows(Component title, Component status, int fill, List<Row> 
      */
     public record Row(int style, Optional<Item> icon, Component text, Component note, int fill, List<Long> spark,
             long time) {
-        public static final StreamCodec<RegistryFriendlyByteBuf, Row> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Row::style, ByteBufCodecs.optional(ByteBufCodecs.registry(Registries.ITEM)),
-                Row::icon, ComponentSerialization.TRUSTED_STREAM_CODEC, Row::text,
-                ComponentSerialization.TRUSTED_STREAM_CODEC, Row::note, ByteBufCodecs.VAR_INT, Row::fill,
-                ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(MAX_SPARK)), Row::spark, ByteBufCodecs.VAR_LONG,
-                Row::time, Row::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, Row> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
+                .composite(ByteBufCodecs.VAR_INT, Row::style,
+                        ByteBufCodecs.optional(ByteBufCodecs.registry(Registries.ITEM)), Row::icon,
+                        ComponentSerialization.TRUSTED_STREAM_CODEC, Row::text,
+                        ComponentSerialization.TRUSTED_STREAM_CODEC, Row::note, ByteBufCodecs.VAR_INT, Row::fill,
+                        ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(MAX_SPARK)), Row::spark, ByteBufCodecs.VAR_LONG,
+                        Row::time, Row::new);
 
         public Row {
             fill = fill < 0 ? NO_FILL : Math.min(fill, 1000);

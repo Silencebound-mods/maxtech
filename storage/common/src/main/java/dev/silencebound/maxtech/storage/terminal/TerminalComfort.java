@@ -8,7 +8,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The terminal's comfort actions on the server, for any {@link TerminalSource}: deposit what the source already holds,
@@ -134,6 +134,12 @@ public final class TerminalComfort {
 
     /** How much of {@code key} the source would hand out now, found in a transaction that is never committed. */
     static long available(TerminalSource source, ItemKey key) {
+        // 1.21.1 (port/rules/storage_transfer.py): a network's cached total, so the probe never reaches a storage bus,
+        // which moves a 1.21.1 handler at once and may not get all of it back on rollback
+        dev.silencebound.maxtech.storage.network.NetworkState network = source.network();
+        if (network != null) {
+            return source.amount(network.contents().keyId(key));
+        }
         try (Transaction probe = Transaction.openRoot()) {
             return source.extract(key, Integer.MAX_VALUE, probe);
         }

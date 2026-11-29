@@ -15,21 +15,21 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.resources.ResourceLocation;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import org.junit.jupiter.api.Test;
 
 /** The migration chain: order, versions, newer data and failing steps, through tags, values and codecs. */
 class SaveFormatTest {
-    private static final Identifier KIND = Identifier.fromNamespaceAndPath("test", "thing");
+    private static final ResourceLocation KIND = ResourceLocation.fromNamespaceAndPath("test", "thing");
 
     /** A step that appends {@code letter} to the {@code trail} string, so the order the steps ran in is visible. */
     private static MigrationStep append(String letter) {
         return (kind, tag) -> {
-            tag.putString("trail", tag.getStringOr("trail", "") + letter);
+            tag.putString("trail", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(tag, "trail", "") + letter);
             return tag;
         };
     }
@@ -62,16 +62,17 @@ class SaveFormatTest {
         CompoundTag old = tag("");
         SaveFormat.Migration all = format.migrate(KIND, old);
         assertEquals(SaveFormat.Outcome.MIGRATED, all.outcome());
-        assertEquals("abc", all.tag().getStringOr("trail", "?"));
-        assertEquals(4, all.tag().getIntOr(SaveFormat.VERSION_KEY, 0));
-        assertEquals(7, all.tag().getIntOr("kept", 0));
+        assertEquals("abc", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(all.tag(), "trail", "?"));
+        assertEquals(4, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(all.tag(), SaveFormat.VERSION_KEY, 0));
+        assertEquals(7, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(all.tag(), "kept", 0));
         // The given tag is never changed.
-        assertEquals("", old.getStringOr("trail", "?"));
+        assertEquals("", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(old, "trail", "?"));
         assertFalse(old.contains(SaveFormat.VERSION_KEY));
 
         CompoundTag second = tag("a");
         second.putInt(SaveFormat.VERSION_KEY, 2);
-        assertEquals("abc", format.migrate(KIND, second).tag().getStringOr("trail", "?"));
+        assertEquals("abc", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(format.migrate(KIND, second).tag(),
+                "trail", "?"));
     }
 
     @Test
@@ -81,8 +82,8 @@ class SaveFormatTest {
         SaveFormat.Migration migration = threeSteps().migrate(KIND, future);
         assertEquals(SaveFormat.Outcome.FUTURE, migration.outcome());
         assertSame(future, migration.tag());
-        assertEquals("from the future", future.getStringOr("trail", "?"));
-        assertEquals(9, future.getIntOr(SaveFormat.VERSION_KEY, 0));
+        assertEquals("from the future", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(future, "trail", "?"));
+        assertEquals(9, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(future, SaveFormat.VERSION_KEY, 0));
     }
 
     @Test
@@ -94,7 +95,7 @@ class SaveFormatTest {
         SaveFormat.Migration migration = format.migrate(KIND, old);
         assertEquals(SaveFormat.Outcome.FAILED, migration.outcome());
         assertSame(old, migration.tag());
-        assertEquals("", old.getStringOr("trail", "?"));
+        assertEquals("", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(old, "trail", "?"));
     }
 
     @Test
@@ -109,8 +110,8 @@ class SaveFormatTest {
 
         ValueInput oldInput = TagValueInput.create(ProblemReporter.DISCARDING, lookup, tag(""));
         ValueInput migrated = format.migrate(KIND, oldInput);
-        assertEquals("abc", migrated.getStringOr("trail", "?"));
-        assertEquals(7, migrated.getIntOr("kept", 0));
+        assertEquals("abc", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(migrated, "trail", "?"));
+        assertEquals(7, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(migrated, "kept", 0));
 
         CompoundTag future = tag("x");
         future.putInt(SaveFormat.VERSION_KEY, 9);
@@ -125,7 +126,7 @@ class SaveFormatTest {
     }
 
     private static final SaveFormat RENAMED = SaveFormat.builder("test").step((kind, tag) -> {
-        tag.getString("old").ifPresent(old -> tag.putString("name", old));
+        dev.silencebound.maxtech.lib.shim.saving.Nbt.getString(tag, "old").ifPresent(old -> tag.putString("name", old));
         tag.remove("old");
         return tag;
     }).build();
@@ -134,7 +135,8 @@ class SaveFormatTest {
     void codecsStampTheVersionAndMigrateOlderSaves() {
         Codec<Named> codec = RENAMED.codec(KIND, Named.CODEC);
         Tag saved = codec.encodeStart(NbtOps.INSTANCE, new Named("x")).getOrThrow();
-        assertEquals(2, ((CompoundTag) saved).getIntOr(SaveFormat.VERSION_KEY, 0));
+        assertEquals(2, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(((CompoundTag) saved),
+                SaveFormat.VERSION_KEY, 0));
         assertEquals(new Named("x"), codec.parse(NbtOps.INSTANCE, saved).getOrThrow());
 
         CompoundTag old = new CompoundTag();
@@ -165,10 +167,12 @@ class SaveFormatTest {
         future.putInt(SaveFormat.VERSION_KEY, 5);
         Named loaded = codec.parse(NbtOps.INSTANCE, future).getOrThrow();
         Tag again = codec.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
-        assertEquals(5, ((CompoundTag) again).getIntOr(SaveFormat.VERSION_KEY, 0));
+        assertEquals(5, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(((CompoundTag) again),
+                SaveFormat.VERSION_KEY, 0));
         // An equal value made by this build is in this build's format.
         Tag fresh = codec.encodeStart(NbtOps.INSTANCE, new Named("kept")).getOrThrow();
-        assertEquals(2, ((CompoundTag) fresh).getIntOr(SaveFormat.VERSION_KEY, 0));
+        assertEquals(2, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(((CompoundTag) fresh),
+                SaveFormat.VERSION_KEY, 0));
     }
 
     @Test
@@ -189,7 +193,7 @@ class SaveFormatTest {
     private static int stamp(SaveFormat format, Object owner) {
         TagValueOutput output = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
         format.write(output, owner);
-        return output.buildResult().getIntOr(SaveFormat.VERSION_KEY, 0);
+        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(output.buildResult(), SaveFormat.VERSION_KEY, 0);
     }
 
     @Test

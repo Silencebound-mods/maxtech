@@ -32,7 +32,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -136,7 +135,7 @@ public final class WirelessTerminalItem extends Item {
      * loaded.
      */
     public static @Nullable ControllerBlockEntity core(ServerPlayer player, GlobalPos link) {
-        ServerLevel level = player.level().getServer().getLevel(link.dimension());
+        ServerLevel level = java.util.Objects.requireNonNull(player.level().getServer()).getLevel(link.dimension());
         BlockPos pos = link.pos();
         return level != null && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ControllerBlockEntity block
                 ? block.primary()
@@ -177,7 +176,12 @@ public final class WirelessTerminalItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             open(serverPlayer, CarriedSlot.hand(player, hand));
         }
@@ -225,7 +229,7 @@ public final class WirelessTerminalItem extends Item {
     private static void tell(ServerPlayer player, Component message) {
         // A GameTest player has no connection to send the message to.
         if (player.connection != null) {
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 
@@ -246,9 +250,10 @@ public final class WirelessTerminalItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         GlobalPos link = stack.get(ModDataComponents.WIRELESS_LINK.get());
         int energy = energy(stack);
         int capacity = capacity();
@@ -261,7 +266,7 @@ public final class WirelessTerminalItem extends Item {
             tooltip.state(TooltipState.ACTION, Component.translatable(SignalContent.WIRELESS_TOOLTIP_UNBOUND_KEY));
         } else {
             tooltip.state(TooltipState.OK, Component.translatable(SignalContent.WIRELESS_TOOLTIP_KEY, link.pos().getX(),
-                    link.pos().getY(), link.pos().getZ(), link.dimension().identifier().toString()));
+                    link.pos().getY(), link.pos().getZ(), link.dimension().location().toString()));
         }
         tooltip.appendTo(lines);
     }

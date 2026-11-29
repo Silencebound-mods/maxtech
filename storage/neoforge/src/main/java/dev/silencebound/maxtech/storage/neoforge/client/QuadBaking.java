@@ -1,22 +1,22 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import com.mojang.blaze3d.platform.Transparency;
-import com.mojang.math.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import java.util.List;
-import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.resources.model.ModelBaker;
-import net.minecraft.client.resources.model.SimpleModelWrapper;
-import net.minecraft.client.resources.model.cuboid.CuboidFace;
-import net.minecraft.client.resources.model.cuboid.FaceBakery;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.geometry.QuadCollection;
-import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.client.resources.model.BlockModelRotation;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
+import net.minecraft.client.renderer.block.model.BlockElementFace;
+import dev.silencebound.maxtech.storage.shim.model.SimpleModelWrapper;
+import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
+import net.minecraft.client.renderer.block.model.FaceBakery;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import dev.silencebound.maxtech.storage.shim.model.QuadCollection;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.ExtraFaceData;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
+import org.apache.commons.lang3.mutable.MutableObject;
 
 /**
  * Bakes the faces of Storage's code-built model parts (cable bodies, drive cells) into quads, the way Lib's conduit
@@ -25,17 +25,8 @@ import org.joml.Vector3fc;
  * layer).
  */
 final class QuadBaking {
-    private static final ModelBaker.Interner NO_INTERNING = new ModelBaker.Interner() {
-        @Override
-        public Vector3fc vector(Vector3fc vector) {
-            return vector;
-        }
-
-        @Override
-        public BakedQuad.MaterialInfo materialInfo(BakedQuad.MaterialInfo material) {
-            return material;
-        }
-    };
+    // Holds no state; each bake gets its own BlockFaceUV, which bakeQuad changes in place.
+    private static final FaceBakery FACE_BAKERY = new FaceBakery();
 
     private QuadBaking() {
     }
@@ -67,13 +58,13 @@ final class QuadBaking {
     }
 
     private static BakedQuad quad(Face face) {
-        Transparency transparency = face.sprite().sprite().contents().transparency();
-        BakedQuad.MaterialInfo info = BakedQuad.MaterialInfo.of(face.sprite(), transparency, -1, true, face.emission(),
-                true);
         AABB box = face.box();
         Vector3f from = new Vector3f((float) box.minX, (float) box.minY, (float) box.minZ);
         Vector3f to = new Vector3f((float) box.maxX, (float) box.maxY, (float) box.maxZ);
-        return FaceBakery.bakeQuad(NO_INTERNING, from, to, face.uvs(), face.rotation(), info, face.facing(),
-                BlockModelRotation.IDENTITY, null, new ExtraFaceData(face.argb(), face.emission(), true));
+        // 1.21.1: colour and light as NeoForge face data, block and sky light alike (as Lib's conduit model).
+        BlockElementFace element = new BlockElementFace(null, -1, "", face.uvs().toBlockFaceUV(face.rotation()),
+                new ExtraFaceData(face.argb(), face.emission(), face.emission(), true), new MutableObject<>());
+        return FACE_BAKERY.bakeQuad(from, to, element, face.sprite().sprite(), face.facing(), BlockModelRotation.X0_Y0,
+                null, true);
     }
 }

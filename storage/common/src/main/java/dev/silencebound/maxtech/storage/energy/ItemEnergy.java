@@ -3,17 +3,17 @@ package dev.silencebound.maxtech.storage.energy;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: carried items show their MU to chargers as NeoForge's FE item capability (MLE).
-import net.neoforged.neoforge.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.ItemAccessEnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 
 /**
  * Energy in Storage's items (MLE item 4): the carried items' charge (portable cell, wireless terminal, crafting tablet,
@@ -29,7 +29,7 @@ public final class ItemEnergy {
     }
 
     /** MU in {@code components} under {@code type}, converting an item from before MLE. */
-    public static long get(DataComponentGetter components, DataComponentType<Long> type) {
+    public static long get(DataComponentHolder components, DataComponentType<Long> type) {
         Long raw = components.get(type);
         if (raw == null) {
             return 0;
@@ -38,7 +38,7 @@ public final class ItemEnergy {
     }
 
     /** MU in {@code components} under the int component {@code type}, converting an item from before MLE. */
-    public static int getInt(DataComponentGetter components, DataComponentType<Integer> type) {
+    public static int getInt(DataComponentHolder components, DataComponentType<Integer> type) {
         Integer raw = components.get(type);
         if (raw == null) {
             return 0;

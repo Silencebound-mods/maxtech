@@ -41,7 +41,7 @@ public final class SourceContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineObserverBlockEntity>> OBSERVER_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("machine_observer",
-                    () -> new BlockEntityType<>(MachineObserverBlockEntity::new, Set.of(MACHINE_OBSERVER.get())));
+                    () -> new BlockEntityType<>(MachineObserverBlockEntity::new, Set.of(MACHINE_OBSERVER.get()), null));
 
     public static final RegistryEntry<Item, ResearchScannerItem> RESEARCH_SCANNER = ModContent.CONTENT
             .item("research_scanner", p -> new ResearchScannerItem(p.stacksTo(1)))

@@ -5,7 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A rule shipped in a datapack (M7L2 sharing): {@code data/<namespace>/maxtech_storage/logic_templates/<path>.json}
@@ -27,7 +27,7 @@ import net.minecraft.resources.Identifier;
  * @param graph
  *            the rule
  */
-public record LogicTemplate<K>(String name, String description, String category, Optional<Identifier> icon,
+public record LogicTemplate<K>(String name, String description, String category, Optional<ResourceLocation> icon,
         LogicGraph<K> graph) {
     /** Longest name, the controller's name limit. */
     public static final int MAX_NAME = 32;
@@ -50,18 +50,18 @@ public record LogicTemplate<K>(String name, String description, String category,
                         Codec.string(0, MAX_DESCRIPTION).optionalFieldOf("description", "")
                                 .forGetter(LogicTemplate::description),
                         CATEGORY.optionalFieldOf("category", OTHER).forGetter(LogicTemplate::category),
-                        Identifier.CODEC.optionalFieldOf("icon").forGetter(LogicTemplate::icon),
+                        ResourceLocation.CODEC.optionalFieldOf("icon").forGetter(LogicTemplate::icon),
                         graphCodec.fieldOf("graph").forGetter(LogicTemplate::graph))
                 .apply(instance, LogicTemplate::new));
     }
 
     /** The lang key that translates the name of the template in file {@code id}. */
-    public static String nameKey(Identifier id) {
+    public static String nameKey(ResourceLocation id) {
         return key(id) + ".name";
     }
 
     /** The lang key that translates the description of the template in file {@code id}. */
-    public static String descriptionKey(Identifier id) {
+    public static String descriptionKey(ResourceLocation id) {
         return key(id) + ".description";
     }
 
@@ -70,7 +70,7 @@ public record LogicTemplate<K>(String name, String description, String category,
         return "gui.maxtech_storage.logic.template.category." + category;
     }
 
-    private static String key(Identifier id) {
+    private static String key(ResourceLocation id) {
         return "logic_template." + id.getNamespace() + "." + id.getPath().replace('/', '.');
     }
 }

@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": "#maxtech_storage:storage_cable_tier_1",
-    "P": "#c:plates/signal_alloy",
-    "S": "#maxtech_storage:basic_signal_processor"
+    "C": {
+      "tag": "maxtech_storage:storage_cable_tier_1"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:basic_signal_processor"
+    }
   },
   "pattern": [
     "CPC",

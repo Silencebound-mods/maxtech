@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "minecraft:glass_bottle",
-    "#c:nuggets/iron"
+    {
+      "item": "minecraft:glass_bottle"
+    },
+    {
+      "tag": "c:nuggets/iron"
+    }
   ],
   "result": {
     "count": 4,

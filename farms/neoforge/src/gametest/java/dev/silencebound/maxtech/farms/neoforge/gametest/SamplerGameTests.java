@@ -20,12 +20,12 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -34,9 +34,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -45,13 +44,13 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The sampler on a zombie next to a mock player: a finished sample gives a fresh specimen and costs MU, refusals and
@@ -62,7 +61,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 public final class SamplerGameTests {
     private static final int VIAL_SLOT = 20;
     private static final int VIALS = 8;
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("sampler_takes_specimen", SamplerGameTests::takesSpecimen),
             Map.entry("sampler_refuses_boss_and_player", SamplerGameTests::refusesBossAndPlayer),
@@ -86,7 +85,8 @@ public final class SamplerGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
     }
 
@@ -95,8 +95,9 @@ public final class SamplerGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("sampler"));
         for (String name : TESTS.keySet()) {
             event.registerTest(MaxtechFarms.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
-                            new TestData<>(environment, STRUCTURE, 20, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)), new TestData<>(environment, STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -117,17 +118,17 @@ public final class SamplerGameTests {
 
     private static void refusesBossAndPlayer(GameTestHelper helper) {
         Player player = player(helper);
-        Entity wither = EntityType.WITHER.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+        Entity wither = EntityType.WITHER.create(helper.getLevel());
         if (wither == null) {
-            throw helper.assertionException(Component.literal("no wither"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no wither");
         }
         wither.setPos(player.position().add(1, 0, 0));
         assertRefused(helper, player, wither, SamplerItem.Refusal.BOSS);
         Player other = player(helper);
         assertRefused(helper, player, other, SamplerItem.Refusal.PLAYER);
-        Entity minecart = EntityType.MINECART.create(helper.getLevel(), EntitySpawnReason.COMMAND);
+        Entity minecart = EntityType.MINECART.create(helper.getLevel());
         if (minecart == null) {
-            throw helper.assertionException(Component.literal("no minecart"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no minecart");
         }
         minecart.setPos(player.position().add(1, 0, 0));
         assertRefused(helper, player, minecart, SamplerItem.Refusal.NOT_A_MOB);
@@ -183,7 +184,8 @@ public final class SamplerGameTests {
         SamplerItem.setCharge(sampler(player), 0);
         EnergyHandler battery = ItemAccess.forPlayerSlot(player, 0).getCapability(Capabilities.Energy.ITEM);
         if (battery == null) {
-            throw helper.assertionException(Component.literal("no item energy capability on the sampler"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "no item energy capability on the sampler");
         }
         long capacityFe = EnergyNetworks.feRate().toFe(SamplerItem.capacity());
         helper.assertValueEqual(battery.getCapacityAsLong(), capacityFe, "capacity in FE");
@@ -286,7 +288,7 @@ public final class SamplerGameTests {
         ItemStack range2 = new ItemStack(FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 2).get());
         CraftingInput input = CraftingInput.of(2, 2, List.of(ItemStack.EMPTY, range2, sampler, ItemStack.EMPTY));
         helper.assertTrue(recipe.matches(input, helper.getLevel()), "sampler and upgrade match");
-        ItemStack result = recipe.assemble(input);
+        ItemStack result = recipe.assemble(input, helper.getLevel().registryAccess());
         helper.assertValueEqual(SamplerUpgrades.tier(result, SamplerUpgrades.Kind.RANGE), 2, "range tier");
         helper.assertValueEqual(SamplerUpgrades.tier(result, SamplerUpgrades.Kind.SPEED), 2, "speed tier is kept");
         helper.assertValueEqual(SamplerItem.charge(result), 1234L, "charge is kept");
@@ -408,7 +410,7 @@ public final class SamplerGameTests {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setPos(helper.absoluteVec(new Vec3(1.5, 1, 1.5)));
         player.getInventory().setItem(0, new ItemStack(FarmsContent.SAMPLER.get()));
-        player.getInventory().setSelectedSlot(0);
+        player.getInventory().selected = 0;
         player.getInventory().setItem(VIAL_SLOT, new ItemStack(FarmsContent.VIAL.get(), VIALS));
         return player;
     }
@@ -441,7 +443,7 @@ public final class SamplerGameTests {
         long before = SamplerItem.charge(sampler(player));
         helper.assertTrue(SamplerItem.refusal(player, sampler(player), target) == expected, "refusal " + expected);
         InteractionResult result = SamplerItem.startSampling(player, InteractionHand.MAIN_HAND, target);
-        helper.assertTrue(result instanceof InteractionResult.Pass, "a refusal passes to the entity's own interaction");
+        helper.assertTrue(result == InteractionResult.PASS, "a refusal passes to the entity's own interaction");
         helper.assertFalse(player.isUsingItem(), "not using the sampler");
         helper.assertValueEqual(SamplerItem.charge(sampler(player)), before, "charge unchanged");
     }

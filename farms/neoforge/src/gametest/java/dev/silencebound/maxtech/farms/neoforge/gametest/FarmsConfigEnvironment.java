@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -43,7 +43,8 @@ record FarmsConfigEnvironment(String batch, String option, String value) impleme
 
     @SubscribeEvent
     static void registerType(RegisterEvent event) {
-        event.register(Registries.TEST_ENVIRONMENT_DEFINITION_TYPE, MaxtechFarms.id("farms_config"), () -> CODEC);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE,
+                MaxtechFarms.id("farms_config"), () -> CODEC);
     }
 
     @Override

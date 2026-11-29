@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.storage.tool.setup.SetupGhosts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
@@ -26,7 +26,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID, value = Dist.CLIENT)
 final class SetupGhostClient {
-    static final Identifier CHANNEL = MaxtechStorage.id("setup_ghosts");
+    static final ResourceLocation CHANNEL = MaxtechStorage.id("setup_ghosts");
     private static final int CHECK_TICKS = 10;
     /** The locate cyan, as the cluster preview's outlines. */
     private static final int TO_BUILD = 0xFF40E0FF;

@@ -5,10 +5,14 @@
   "inputs": [
     {
       "count": 2,
-      "ingredient": "#maxtech_storage:glass_fibre"
+      "ingredient": {
+        "tag": "maxtech_storage:glass_fibre"
+      }
     },
     {
-      "ingredient": "minecraft:honeycomb"
+      "ingredient": {
+        "item": "minecraft:honeycomb"
+      }
     }
   ],
   "mode": "press",

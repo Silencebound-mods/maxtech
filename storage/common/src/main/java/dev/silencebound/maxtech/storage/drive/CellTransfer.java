@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 // PLATFORM-LEAK: every move of a cell transfer is one NeoForge transfer transaction (PRD 7.2, never dupe or lose).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * A drive's cell transfer (M7C item 12): per slot, empty its cell into the network or fill it from the network, to

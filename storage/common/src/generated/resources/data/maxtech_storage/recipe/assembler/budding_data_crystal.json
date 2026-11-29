@@ -11,24 +11,36 @@
   "inputs": [
     {
       "count": 32,
-      "ingredient": "#c:gems/data_crystal"
+      "ingredient": {
+        "tag": "c:gems/data_crystal"
+      }
     },
     {
-      "ingredient": "#maxtech_storage:elite_logic_processor"
+      "ingredient": {
+        "tag": "maxtech_storage:elite_logic_processor"
+      }
     },
     {
-      "ingredient": "#maxtech_storage:elite_memory_processor"
+      "ingredient": {
+        "tag": "maxtech_storage:elite_memory_processor"
+      }
     },
     {
-      "ingredient": "#maxtech_storage:elite_signal_processor"
+      "ingredient": {
+        "tag": "maxtech_storage:elite_signal_processor"
+      }
     },
     {
       "count": 8,
-      "ingredient": "#maxtech_storage:superconductor_wire"
+      "ingredient": {
+        "tag": "maxtech_storage:superconductor_wire"
+      }
     },
     {
       "count": 16,
-      "ingredient": "#c:gems/ember_quartz"
+      "ingredient": {
+        "tag": "c:gems/ember_quartz"
+      }
     }
   ],
   "outputs": [

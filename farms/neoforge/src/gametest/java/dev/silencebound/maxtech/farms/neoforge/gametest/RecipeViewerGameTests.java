@@ -9,16 +9,16 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -33,8 +33,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class RecipeViewerGameTests {
     private static final String NAME = "recipe_types_have_viewer_categories";
     /** A crafting recipe (vanilla's type, shown by the crafting viewers), not a machine recipe. */
-    private static final Identifier SAMPLER_UPGRADE = MaxtechFarms.id("sampler_upgrade");
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation SAMPLER_UPGRADE = MaxtechFarms.id("sampler_upgrade");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
 
     private RecipeViewerGameTests() {
     }
@@ -42,20 +42,22 @@ public final class RecipeViewerGameTests {
     /** The test functions, registered on the mod bus; the GameTest source set only exists in dev runs. */
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(NAME),
-                () -> (Consumer<GameTestHelper>) RecipeViewerGameTests::covered);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                MaxtechFarms.id(NAME), () -> (Consumer<GameTestHelper>) RecipeViewerGameTests::covered);
     }
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("recipe_viewer"));
         event.registerTest(MaxtechFarms.id(NAME),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(NAME)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechFarms.id(NAME)),
                         new TestData<>(environment, STRUCTURE, 20, 0, true)));
     }
 
     private static void covered(GameTestHelper helper) {
-        Set<Identifier> viewed = new HashSet<>();
+        Set<ResourceLocation> viewed = new HashSet<>();
         for (MachineRecipeType type : MachineRecipeType.all()) {
             if (type.id().getNamespace().equals(MaxtechFarms.MOD_ID)) {
                 viewed.add(type.id());
@@ -68,13 +70,13 @@ public final class RecipeViewerGameTests {
             }
         }
         helper.assertFalse(viewed.isEmpty(), "Farms defines no machine recipe type");
-        for (Identifier id : BuiltInRegistries.RECIPE_TYPE.keySet()) {
+        for (ResourceLocation id : BuiltInRegistries.RECIPE_TYPE.keySet()) {
             if (id.getNamespace().equals(MaxtechFarms.MOD_ID)) {
                 helper.assertTrue(viewed.contains(id),
                         "recipe type " + id + " is no MachineRecipeType, so it has no JEI category or KubeJS schema");
             }
         }
-        for (Identifier id : BuiltInRegistries.RECIPE_SERIALIZER.keySet()) {
+        for (ResourceLocation id : BuiltInRegistries.RECIPE_SERIALIZER.keySet()) {
             if (id.getNamespace().equals(MaxtechFarms.MOD_ID)) {
                 helper.assertTrue(viewed.contains(id) || id.equals(SAMPLER_UPGRADE),
                         "recipe serializer " + id + " has no recipe type of its own");

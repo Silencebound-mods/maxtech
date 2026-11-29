@@ -14,21 +14,20 @@ import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ModelFeatureRenderer;
+import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
+import dev.silencebound.maxtech.storage.shim.render.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -80,7 +79,7 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
     private final Font font;
 
     SmartLabelRenderer(BlockEntityRendererProvider.Context context) {
-        this.font = context.font();
+        this.font = context.getFont();
     }
 
     /** What one frame draws of one label. */
@@ -116,9 +115,9 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
         Optional<Item> item = settings.item();
         state.hasIcon = settings.mode() == LabelMode.ITEM && item.isPresent();
         if (state.hasIcon && item.isPresent()) {
-            Minecraft minecraft = Minecraft.getInstance();
-            minecraft.getItemModelResolver().updateForTopItem(state.icon, icon(view, item.get()),
-                    ItemDisplayContext.GUI, label.getLevel(), null, 0);
+
+            ItemStackRenderState.updateForTopItem(state.icon, icon(view, item.get()), ItemDisplayContext.GUI,
+                    label.getLevel(), null, 0);
         }
     }
 
@@ -167,7 +166,7 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
             pose.translate(MARGIN + size / 2, HEIGHT / 2, 0.01F);
             // Flat on the plate: the GUI model's depth squashed to a twentieth.
             pose.scale(size, size, size * 0.05F);
-            state.icon.submit(pose, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+            state.icon.submit(pose, collector, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
             pose.popPose();
         }
         float left = MARGIN + size + 0.03F;
@@ -185,7 +184,7 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
         float barBottom = barTop - 0.05F;
         Bar bar = state.bar;
         bar.set(MARGIN, barBottom, WIDTH - MARGIN, barTop, MARGIN + (WIDTH - 2 * MARGIN) * fraction, colour);
-        collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), bar);
+        collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), bar);
     }
 
     private void machine(State state, PoseStack pose, SubmitNodeCollector collector) {
@@ -233,7 +232,7 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
         pose.pushPose();
         pose.translate(left, y + font.lineHeight * scale, 0.003F);
         pose.scale(scale, -scale, scale);
-        collector.submitText(pose, 0, 0, sequence, false, Font.DisplayMode.POLYGON_OFFSET, LightCoordsUtil.FULL_BRIGHT,
+        collector.submitText(pose, 0, 0, sequence, false, Font.DisplayMode.POLYGON_OFFSET, LightTexture.FULL_BRIGHT,
                 colour, 0, 0);
         pose.popPose();
     }

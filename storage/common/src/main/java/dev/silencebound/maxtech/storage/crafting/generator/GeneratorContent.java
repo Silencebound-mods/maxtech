@@ -12,7 +12,7 @@ import java.util.Set;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
@@ -27,7 +27,7 @@ import net.minecraft.world.level.material.MapColor;
  */
 public final class GeneratorContent {
     private static final TagKey<Item> REDSTONE_DUSTS = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "dusts/redstone"));
+            ResourceLocation.fromNamespaceAndPath("c", "dusts/redstone"));
 
     public static final BlockEntry<GeneratorProviderBlock, BlockItem> GENERATOR = ModContent.CONTENT
             .block("generator_provider", GeneratorProviderBlock::new)
@@ -45,7 +45,7 @@ public final class GeneratorContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<GeneratorProviderBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("generator_provider",
-                    () -> new BlockEntityType<>(GeneratorProviderBlockEntity::new, Set.of(GENERATOR.get())));
+                    () -> new BlockEntityType<>(GeneratorProviderBlockEntity::new, Set.of(GENERATOR.get()), null));
 
     public static final String ITEM_KEY = key("item");
     public static final String FLUID_KEY = key("fluid");

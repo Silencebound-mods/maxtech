@@ -109,7 +109,7 @@ public final class CarriedOpen {
             case NONE -> {
                 // A GameTest player has no connection to send the message to.
                 if (player.connection != null) {
-                    player.sendOverlayMessage(Component.translatable(CarriedContent.NONE_KEY));
+                    player.displayClientMessage(Component.translatable(CarriedContent.NONE_KEY), true);
                 }
             }
             case OPEN -> open(player, found.getFirst());
@@ -139,7 +139,7 @@ public final class CarriedOpen {
         if (slot.isEmpty()) {
             // A GameTest player has no connection to send the message to.
             if (player.connection != null) {
-                player.sendOverlayMessage(Component.translatable(CarriedContent.noneKey(gadget)));
+                player.displayClientMessage(Component.translatable(CarriedContent.noneKey(gadget)), true);
             }
             return false;
         }

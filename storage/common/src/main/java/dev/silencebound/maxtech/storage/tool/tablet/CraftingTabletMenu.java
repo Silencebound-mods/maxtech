@@ -103,7 +103,21 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
                 addSlot(new Slot(craftSlots, x + y * 3, GRID_X + x * 18, GRID_Y + y * 18));
             }
         }
-        addStandardInventorySlots(inventory, 8, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = 8;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         addDataSlots(data);
     }
 
@@ -201,8 +215,8 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
             var maybeRecipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
             if (maybeRecipe.isPresent()) {
                 RecipeHolder<CraftingRecipe> holder = maybeRecipe.get();
-                if (resultSlots.setRecipeUsed(serverPlayer, holder)) {
-                    ItemStack assembled = holder.value().assemble(input);
+                if (resultSlots.setRecipeUsed(level, serverPlayer, holder)) {
+                    ItemStack assembled = holder.value().assemble(input, level.registryAccess());
                     if (assembled.isItemEnabled(level.enabledFeatures())) {
                         result = assembled;
                     }
@@ -230,13 +244,13 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
         if (id != REQUEST || current == null || !(clicker instanceof ServerPlayer serverPlayer)) {
             return false;
         }
-        long now = serverPlayer.level().getGameTime();
+        long now = serverPlayer.serverLevel().getGameTime();
         if (now - lastRequest < REQUEST_COOLDOWN) {
             return false;
         }
         lastRequest = now;
         NetworkState network = current.network();
-        ServerLevel level = current.level();
+        ServerLevel level = (ServerLevel) current.level();
         if (network == null || level == null || !current.canCraft()) {
             CraftingTabletItem.tell(serverPlayer, Component.translatable(CraftingTabletContent.DENIED_KEY));
             return false;
@@ -351,7 +365,7 @@ public final class CraftingTabletMenu extends AbstractContainerMenu implements C
             ItemStack stack = slot.getItem();
             clicked = stack.copy();
             if (slotIndex == 0) {
-                stack.getItem().onCraftedBy(stack, clicker);
+                stack.getItem().onCraftedBy(stack, clicker.level(), clicker);
                 if (!moveItemStackTo(stack, 10, 46, true)) {
                     return ItemStack.EMPTY;
                 }

@@ -9,11 +9,11 @@ import java.util.Optional;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeOutput;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.material.Fluid;
@@ -29,7 +29,6 @@ import org.jspecify.annotations.Nullable;
 @ApiStatus.Experimental
 public final class MachineRecipeBuilder {
     private final MachineRecipeType type;
-    private final HolderGetter<Item> items;
     private final List<ItemInput> inputs = new ArrayList<>();
     private final List<KindInput> tankInputs = new ArrayList<>();
     private final List<ItemOutput> outputs = new ArrayList<>();
@@ -38,14 +37,16 @@ public final class MachineRecipeBuilder {
     private int energyPerTick;
     private int duration;
 
-    private MachineRecipeBuilder(MachineRecipeType type, HolderGetter<Item> items) {
+    private MachineRecipeBuilder(MachineRecipeType type) {
         this.type = type;
-        this.items = items;
     }
 
-    /** A recipe of {@code type}; {@code items} resolves item tags (the datagen provider's item lookup). */
+    /**
+     * A recipe of {@code type}; {@code items} is the datagen provider's item lookup (1.21.1 writes tags by id, so it is
+     * not read).
+     */
     public static MachineRecipeBuilder of(MachineRecipeType type, HolderGetter<Item> items) {
-        return new MachineRecipeBuilder(type, items);
+        return new MachineRecipeBuilder(type);
     }
 
     /** The mode the recipe runs in, one of the shape's. */
@@ -56,7 +57,7 @@ public final class MachineRecipeBuilder {
 
     /** {@code count} items of {@code tag}, used up by each run. */
     public MachineRecipeBuilder input(TagKey<Item> tag, int count) {
-        return input(Ingredient.of(items.getOrThrow(tag)), count);
+        return input(Ingredient.of(tag), count);
     }
 
     /** {@code count} of an {@code item} that has no convention tag, used up by each run. */
@@ -72,7 +73,7 @@ public final class MachineRecipeBuilder {
 
     /** One item of {@code tag} that must sit in a catalyst slot and is kept, such as a mask. */
     public MachineRecipeBuilder catalyst(TagKey<Item> tag) {
-        return catalyst(Ingredient.of(items.getOrThrow(tag)));
+        return catalyst(Ingredient.of(tag));
     }
 
     /** One {@code item} without a convention tag that must sit in a catalyst slot and is kept. */
@@ -152,7 +153,7 @@ public final class MachineRecipeBuilder {
     }
 
     /** Builds the recipe and hands it to {@code output} under {@code id}, without an advancement. */
-    public void save(RecipeOutput output, Identifier id) {
-        output.accept(ResourceKey.create(Registries.RECIPE, id), build(), null);
+    public void save(RecipeOutput output, ResourceLocation id) {
+        output.accept(id, build(), null);
     }
 }

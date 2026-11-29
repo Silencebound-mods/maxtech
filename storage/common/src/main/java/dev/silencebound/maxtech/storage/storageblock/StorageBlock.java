@@ -113,7 +113,7 @@ public final class StorageBlock extends StorageDeviceBlock {
     /** A creative player gets no drops, so a block holding something drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.preventsBlockDrops()
+        if (!level.isClientSide() && player.getAbilities().instabuild
                 && level.getBlockEntity(pos) instanceof StorageBlockEntity block && block.holdsAnything()) {
             ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     block.toItemStack());

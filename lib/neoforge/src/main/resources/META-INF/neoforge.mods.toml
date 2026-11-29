@@ -37,7 +37,7 @@ side = "BOTH"
 [[dependencies.maxtech_lib]]
 modId = "guideme"
 type = "required"
-versionRange = "[26.1.15-beta,26.2-)"
+versionRange = "[21.1.22,21.2)"
 ordering = "NONE"
 side = "BOTH"
 
@@ -46,7 +46,7 @@ side = "BOTH"
 [[dependencies.maxtech_lib]]
 modId = "jade"
 type = "optional"
-versionRange = "[26.1.11,)"
+versionRange = "[15.10.6,)"
 ordering = "NONE"
 side = "BOTH"
 
@@ -55,6 +55,6 @@ side = "BOTH"
 [[dependencies.maxtech_lib]]
 modId = "ftbteams"
 type = "optional"
-versionRange = "[26.1.2.4,)"
+versionRange = "[2101.1.12,)"
 ordering = "NONE"
 side = "BOTH"

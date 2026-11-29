@@ -35,15 +35,15 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -54,7 +54,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicCardViewGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -99,10 +99,10 @@ public final class LogicCardViewGameTests {
         return menu;
     }
 
-    private static CardPayloads.Edited edit(GameTestHelper helper, ServerPlayer player, CardPayloads.Edit edit) {
+    private static CardPayloads.Edited edit(ServerPlayer player, CardPayloads.Edit edit) {
         CardPayloads.Edited answer = LogicEditing.cardEdit(player, edit);
         if (answer == null) {
-            throw helper.assertionException(Component.literal("expected an answer to " + edit));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected an answer to " + edit));
         }
         return answer;
     }
@@ -162,7 +162,7 @@ public final class LogicCardViewGameTests {
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             entity.worker().setGraph(0, "Rule", LogicControllerGameTests.crossesNotify(COBBLE, 10, "x"));
             screen[0] = menu(owner, 60, entity);
-            assertDone(helper, edit(helper, owner, set(helper, 60, 0, 1, "threshold", new SettingValue.Num<>(50))),
+            assertDone(helper, edit(owner, set(helper, 60, 0, 1, "threshold", new SettingValue.Num<>(50))),
                     "set the limit");
             LogicWorker worker = entity.worker();
             helper.assertValueEqual(threshold(worker), 50L, "saved");
@@ -172,14 +172,12 @@ public final class LogicCardViewGameTests {
             helper.assertTrue(screen[0].cardUpdate(helper.getLevel().getGameTime() + 100) != null,
                     "the card goes out again");
             // Too soon after the last: refused, nothing changed.
-            CardPayloads.Edited fast = edit(helper, owner,
-                    set(helper, 60, 0, 1, "threshold", new SettingValue.Num<>(7)));
+            CardPayloads.Edited fast = edit(owner, set(helper, 60, 0, 1, "threshold", new SettingValue.Num<>(7)));
             helper.assertTrue(!fast.done() && fast.refusal().equals(EditorTexts.REFUSED_TOO_FAST), "rate limited");
             helper.assertValueEqual(threshold(worker), 50L, "unchanged");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
             LogicWorker worker = entity.worker();
-            assertDone(helper, edit(helper, owner, add(60, 0, CardEdits.Add.CONDITION, NodeTypes.DAYTIME)),
-                    "add a condition");
+            assertDone(helper, edit(owner, add(60, 0, CardEdits.Add.CONDITION, NodeTypes.DAYTIME)), "add a condition");
             helper.assertTrue(id(worker.graph(0), NodeTypes.IF) > 0, "an If joins the chain");
             assertNewest(helper, worker, 0, owner, CardEdits.HISTORY_CONDITION, "the condition");
             helper.assertValueEqual(worker.history(0).getLast().changes().getFirst().args(),
@@ -188,24 +186,23 @@ public final class LogicCardViewGameTests {
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
             LogicWorker worker = entity.worker();
             int daytime = id(worker.graph(0), NodeTypes.DAYTIME);
-            assertDone(helper, edit(helper, owner, remove(60, 0, RuleCard.Section.IF, daytime)), "remove the check");
+            assertDone(helper, edit(owner, remove(60, 0, RuleCard.Section.IF, daytime)), "remove the check");
             helper.assertValueEqual(worker.graph(0).nodes().size(), 2, "back to two nodes");
             assertNewest(helper, worker, 0, owner, CardEdits.HISTORY_REMOVED, "the removal");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
             LogicWorker worker = entity.worker();
             assertDone(helper,
-                    edit(helper, owner,
-                            new CardPayloads.Edit(60, 1, CardPayloads.OP_NEW, 0, "", "", new CompoundTag(), "")),
+                    edit(owner, new CardPayloads.Edit(60, 1, CardPayloads.OP_NEW, 0, "", "", new CompoundTag(), "")),
                     "new rule");
             helper.assertValueEqual(worker.size(), 2, "a second rule");
             helper.assertValueEqual(worker.status(1), LogicWorker.Status.DISABLED, "off while blank");
             assertNewest(helper, worker, 1, owner, CardEdits.HISTORY_NEW, "started");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
-            assertDone(helper, edit(helper, owner, add(60, 1, CardEdits.Add.TRIGGER, NodeTypes.TIMER)), "a trigger");
+            assertDone(helper, edit(owner, add(60, 1, CardEdits.Add.TRIGGER, NodeTypes.TIMER)), "a trigger");
             helper.assertValueEqual(entity.worker().status(1), LogicWorker.Status.DISABLED, "still off");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
             LogicWorker worker = entity.worker();
-            assertDone(helper, edit(helper, owner, add(60, 1, CardEdits.Add.ACTION, NodeTypes.RUN_RULE)), "an action");
+            assertDone(helper, edit(owner, add(60, 1, CardEdits.Add.ACTION, NodeTypes.RUN_RULE)), "an action");
             helper.assertTrue(worker.enabled(1), "switched on with a trigger and an action");
             assertNewest(helper, worker, 1, owner, LogicLang.HISTORY_SWITCHED_ON, "switched on");
         }).thenSucceed();
@@ -221,13 +218,13 @@ public final class LogicCardViewGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
-                .withPlayer(logician.getUUID(), logician.getGameProfile().name(), AccessLevel.LOGIC));
+                .withPlayer(logician.getUUID(), logician.getGameProfile().getName(), AccessLevel.LOGIC));
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             entity.worker().setGraph(0, "Shared", LogicControllerGameTests.crossesNotify(COBBLE, 10, "a"));
             menu(owner, 70, entity);
             menu(logician, 71, entity);
-            helper.assertTrue(present(helper, LogicEditing.open(owner, 70, 0)).index() == 0, "the owner edits");
-            CardPayloads.Edited refused = edit(helper, logician,
+            helper.assertTrue(present(LogicEditing.open(owner, 70, 0)).index() == 0, "the owner edits");
+            CardPayloads.Edited refused = edit(logician,
                     set(helper, 71, 0, 1, "threshold", new SettingValue.Num<>(99)));
             helper.assertTrue(!refused.done(), "refused while the owner edits");
             helper.assertValueEqual(refused.refusal(), EditorTexts.REFUSED_LOCKED, "the lock");
@@ -235,14 +232,14 @@ public final class LogicCardViewGameTests {
             helper.assertValueEqual(threshold(entity.worker()), 10L, "unchanged");
             LogicEditing.close(owner, 70);
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
-            assertDone(helper, edit(helper, logician, set(helper, 71, 0, 1, "threshold", new SettingValue.Num<>(99))),
+            assertDone(helper, edit(logician, set(helper, 71, 0, 1, "threshold", new SettingValue.Num<>(99))),
                     "free once the editor closed");
             helper.assertValueEqual(threshold(entity.worker()), 99L, "saved");
             assertNewest(helper, entity.worker(), 0, logician, LogicLang.HISTORY_SETTING, "the logician's edit");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
             // The owner opens the editor on a new rule: the logician cannot start one as a card in that row.
-            present(helper, LogicEditing.open(owner, 70, 1));
-            CardPayloads.Edited fresh = edit(helper, logician,
+            present(LogicEditing.open(owner, 70, 1));
+            CardPayloads.Edited fresh = edit(logician,
                     new CardPayloads.Edit(71, 1, CardPayloads.OP_NEW, 0, "", "", new CompoundTag(), ""));
             helper.assertTrue(!fresh.done() && fresh.refusal().equals(EditorTexts.REFUSED_LOCKED),
                     "a new rule waits for the editor too: " + fresh.refusal());
@@ -263,8 +260,7 @@ public final class LogicCardViewGameTests {
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             screen[0] = menu(owner, 85, entity);
             assertDone(helper,
-                    edit(helper, owner,
-                            new CardPayloads.Edit(85, 0, CardPayloads.OP_NEW, 0, "", "", new CompoundTag(), "")),
+                    edit(owner, new CardPayloads.Edit(85, 0, CardPayloads.OP_NEW, 0, "", "", new CompoundTag(), "")),
                     "new rule");
             LogicWorker worker = entity.worker();
             helper.assertTrue(worker.waiting(0), "waits to be filled");
@@ -272,9 +268,9 @@ public final class LogicCardViewGameTests {
             helper.assertTrue(screen[0].clickMenuButton(owner, 0), "and off again");
             helper.assertTrue(!worker.waiting(0) && !worker.enabled(0), "off and no longer waiting");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
-            assertDone(helper, edit(helper, owner, add(85, 0, CardEdits.Add.TRIGGER, NodeTypes.TIMER)), "a trigger");
+            assertDone(helper, edit(owner, add(85, 0, CardEdits.Add.TRIGGER, NodeTypes.TIMER)), "a trigger");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
-            assertDone(helper, edit(helper, owner, add(85, 0, CardEdits.Add.ACTION, NodeTypes.RUN_RULE)), "an action");
+            assertDone(helper, edit(owner, add(85, 0, CardEdits.Add.ACTION, NodeTypes.RUN_RULE)), "an action");
             helper.assertTrue(!entity.worker().enabled(0), "the player switched it off, so it stays off");
         }).thenSucceed();
     }
@@ -324,7 +320,7 @@ public final class LogicCardViewGameTests {
             CardPayloads.Edit edit = forged.get(i);
             String key = expected.get(i);
             sequence = sequence.thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
-                CardPayloads.Edited answer = edit(helper, owner, edit);
+                CardPayloads.Edited answer = edit(owner, edit);
                 helper.assertTrue(!answer.done(), "refused: " + edit);
                 helper.assertValueEqual(answer.refusal(), key, "why: " + edit);
                 helper.assertValueEqual(entity.worker().graph(0), before.get(0), "rule 0 unchanged");
@@ -362,21 +358,21 @@ public final class LogicCardViewGameTests {
             }
             entity.worker().setGraph(0, "Full", new LogicGraph<>(nodes, rule.wires()));
             menu(owner, 80, entity);
-            CardPayloads.Edited refused = edit(helper, owner, add(80, 0, CardEdits.Add.CONDITION, NodeTypes.DAYTIME));
+            CardPayloads.Edited refused = edit(owner, add(80, 0, CardEdits.Add.CONDITION, NodeTypes.DAYTIME));
             helper.assertTrue(!refused.done(), "refused past the limit");
             helper.assertValueEqual(refused.refusal(), EditorTexts.FULL, "the limit");
             helper.assertValueEqual(refused.args(), List.of(String.valueOf(max)), "names it");
             helper.assertValueEqual(entity.worker().graph(0).nodes().size(), max - 1, "unchanged");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
-            assertDone(helper, edit(helper, owner, set(helper, 80, 0, 1, "threshold", new SettingValue.Num<>(20))),
+            assertDone(helper, edit(owner, set(helper, 80, 0, 1, "threshold", new SettingValue.Num<>(20))),
                     "a setting still changes");
             helper.assertValueEqual(threshold(entity.worker()), 20L, "saved");
         }).thenSucceed();
     }
 
-    private static <T> T present(GameTestHelper helper, @Nullable T value) {
+    private static <T> T present(@Nullable T value) {
         if (value == null) {
-            throw helper.assertionException(Component.literal("expected a value"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("expected a value");
         }
         return value;
     }

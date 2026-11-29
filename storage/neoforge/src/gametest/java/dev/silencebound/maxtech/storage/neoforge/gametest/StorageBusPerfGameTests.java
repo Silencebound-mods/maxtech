@@ -28,10 +28,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,7 +42,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -54,7 +54,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class StorageBusPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String IDLE = "perf_storage_idle_buses";
     private static final int COLUMNS = 10;
     private static final int ROWS = 5;
@@ -67,7 +67,8 @@ public final class StorageBusPerfGameTests {
     private static final long IDLE_BUDGET_NANOS = 20_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -80,9 +81,11 @@ public final class StorageBusPerfGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        Identifier id = MaxtechStorage.id(IDLE);
+        ResourceLocation id = MaxtechStorage.id(IDLE);
         event.registerTest(id,
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                id),
                         new TestData<>(event.registerEnvironment(id, StorageTestEnvironment.roomy("", "", true)),
                                 STRUCTURE, WARMUP_TICKS + 2 * (WINDOWS * MAX_WINDOW_TICKS + 1) + 200, 0, true)));
     }
@@ -111,8 +114,10 @@ public final class StorageBusPerfGameTests {
                         .setValue(ChestBlock.TYPE, ChestType.LEFT);
                 helper.setBlock(new BlockPos(x, 3, z), left);
                 helper.setBlock(new BlockPos(x + 1, 3, z), left.setValue(ChestBlock.TYPE, ChestType.RIGHT));
-                ChestBlockEntity first = helper.getBlockEntity(new BlockPos(x, 3, z), ChestBlockEntity.class);
-                ChestBlockEntity second = helper.getBlockEntity(new BlockPos(x + 1, 3, z), ChestBlockEntity.class);
+                ChestBlockEntity first = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                        .getBlockEntity(helper, new BlockPos(x, 3, z), ChestBlockEntity.class);
+                ChestBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                        .getBlockEntity(helper, new BlockPos(x + 1, 3, z), ChestBlockEntity.class);
                 for (int slot = 0; slot < 27; slot++) {
                     first.setItem(slot, new ItemStack(kinds.get(slot), 64));
                     second.setItem(slot, new ItemStack(kinds.get(27 + slot), 64));
@@ -120,7 +125,8 @@ public final class StorageBusPerfGameTests {
                 BlockPos at = new BlockPos(x, 2, z);
                 helper.setBlock(at, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.UP)
                         .setValue(PortBlock.MODE, PortMode.STORAGE));
-                buses.add(helper.getBlockEntity(at, PortBlockEntity.class));
+                buses.add(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, at,
+                        PortBlockEntity.class));
             }
         }
         NetworkGraph graph = NetworkManager.get(helper.getLevel()).graph(StorageNetworks.TYPE);

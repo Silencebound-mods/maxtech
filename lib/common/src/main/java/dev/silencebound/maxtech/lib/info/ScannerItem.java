@@ -13,7 +13,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 
 /**
@@ -39,12 +38,12 @@ public final class ScannerItem extends Item {
         if (player == null) {
             return InteractionResult.PASS;
         }
-        if (player.getCooldowns().isOnCooldown(stack)) {
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) {
             // Not PASS: the block's own use would run instead.
             return InteractionResult.FAIL;
         }
         if (context.getLevel() instanceof ServerLevel level) {
-            player.getCooldowns().addCooldown(stack, COOLDOWN_TICKS);
+            player.getCooldowns().addCooldown(stack.getItem(), COOLDOWN_TICKS);
             List<Component> lines = scan(new BlockInfoRequest(level, context.getClickedPos(), context.getClickedFace(),
                     context.getClickLocation(), BlockInfoRequest.Detail.FULL));
             for (Component line : lines) {
@@ -74,8 +73,8 @@ public final class ScannerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
-        builder.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> builder,
+            TooltipFlag flag) {
+        builder.add(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

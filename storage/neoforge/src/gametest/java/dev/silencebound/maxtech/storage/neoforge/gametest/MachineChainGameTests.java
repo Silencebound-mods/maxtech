@@ -15,7 +15,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.RegistryOps;
@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The first production line end to end, from lumen quartz and vanilla items to a basic logic processor, through the
@@ -137,8 +137,8 @@ public final class MachineChainGameTests {
             }
             var codec = StorageMachineRecipe.codec(kind).codec();
             StreamCodec<RegistryFriendlyByteBuf, StorageMachineRecipe> stream = StorageMachineRecipe.streamCodec(kind);
-            for (RecipeHolder<StorageMachineRecipe> holder : level.recipeAccess().recipeMap()
-                    .byType(MachineContent.recipeType(kind))) {
+            for (RecipeHolder<StorageMachineRecipe> holder : level.getRecipeManager()
+                    .getAllRecipesFor(MachineContent.recipeType(kind))) {
                 JsonElement json = codec.encodeStart(ops, holder.value()).getOrThrow();
                 StorageMachineRecipe decoded = codec.parse(ops, json).getOrThrow();
                 helper.assertValueEqual(codec.encodeStart(ops, decoded).getOrThrow(), json, holder.id() + " JSON");
@@ -164,7 +164,8 @@ public final class MachineChainGameTests {
     }
 
     static ProcessingMachineBlockEntity machine(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, ProcessingMachineBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ProcessingMachineBlockEntity.class);
     }
 
     /** Selects {@code mode}, hands the machine {@code inputs} through its side handler and fills its buffer. */
@@ -211,15 +212,19 @@ public final class MachineChainGameTests {
         CraftingInput input = CraftingInput.of(width, height, List.of(grid));
         Optional<RecipeHolder<CraftingRecipe>> recipe = CrafterBlock.getPotentialResults(helper.getLevel(), input);
         helper.assertTrue(recipe.isPresent(), "a crafting recipe for " + List.of(grid));
-        return recipe.orElseThrow().value().assemble(input);
+        return recipe.orElseThrow().value().assemble(input,
+                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
+                        .registryAccess());
     }
 
     static ItemStack smelt(GameTestHelper helper, ItemStack stack) {
         ServerLevel level = helper.getLevel();
-        Optional<RecipeHolder<SmeltingRecipe>> recipe = level.recipeAccess().getRecipeFor(RecipeType.SMELTING,
+        Optional<RecipeHolder<SmeltingRecipe>> recipe = level.getRecipeManager().getRecipeFor(RecipeType.SMELTING,
                 new SingleRecipeInput(stack), level);
         helper.assertTrue(recipe.isPresent(), "a furnace smelts " + stack);
-        return recipe.orElseThrow().value().assemble(new SingleRecipeInput(stack));
+        return recipe.orElseThrow().value().assemble(new SingleRecipeInput(stack),
+                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
+                        .registryAccess());
     }
 
     private static ItemStack stack(Item item, int count) {

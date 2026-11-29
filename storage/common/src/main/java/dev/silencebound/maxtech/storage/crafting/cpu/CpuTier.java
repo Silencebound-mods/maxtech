@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.cpu;
 
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.Nullable;
 
@@ -15,9 +15,9 @@ public enum CpuTier implements StringRepresentable {
     /**
      * The unlock that placing a tier-2 core needs; the Crafting research branch lists it.
      */
-    public static final Identifier TIER_2_UNLOCK = ResearchGates.CPU_TIER_2;
+    public static final ResourceLocation TIER_2_UNLOCK = ResearchGates.CPU_TIER_2;
     /** The unlock that placing a tier-3 core needs; see {@link #TIER_2_UNLOCK}. */
-    public static final Identifier TIER_3_UNLOCK = ResearchGates.CPU_TIER_3;
+    public static final ResourceLocation TIER_3_UNLOCK = ResearchGates.CPU_TIER_3;
 
     private final int level;
 
@@ -31,7 +31,7 @@ public enum CpuTier implements StringRepresentable {
     }
 
     /** The research unlock placing a core of this tier needs; null for tier 1, which is open. */
-    public @Nullable Identifier unlock() {
+    public @Nullable ResourceLocation unlock() {
         return switch (this) {
             case TIER_1 -> null;
             case TIER_2 -> TIER_2_UNLOCK;

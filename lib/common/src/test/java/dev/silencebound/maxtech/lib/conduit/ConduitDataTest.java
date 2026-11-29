@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import java.util.EnumSet;
 import java.util.Set;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +22,7 @@ class ConduitDataTest {
     }
 
     private static ConduitType type(Set<ConduitFaceMode> supported, ConduitFaceMode defaultMode) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", "modes"), "basic", 0x808080,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "modes"), "basic", 0x808080,
                 ConduitDataTest::noItem) {
             @Override
             public Set<ConduitFaceMode> supportedFaceModes() {

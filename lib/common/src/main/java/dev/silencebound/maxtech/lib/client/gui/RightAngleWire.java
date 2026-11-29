@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.client.gui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 
 /**
  * Right-angled wires between two points, drawn with plain fills (the GUI has no line primitive). A wire leaves its

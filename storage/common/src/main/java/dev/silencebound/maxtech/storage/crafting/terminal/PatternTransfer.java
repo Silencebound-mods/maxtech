@@ -9,7 +9,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Client to server: a recipe viewer's recipe of any type for the open pattern terminal {@code containerId}, as a
@@ -20,16 +20,16 @@ import net.minecraft.resources.Identifier;
  * @param outputs
  *            its outputs, the main one first, at most {@link #MAX_ENTRIES}
  */
-public record PatternTransfer(int containerId, Optional<Identifier> recipeType, Optional<Identifier> recipe,
+public record PatternTransfer(int containerId, Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe,
         List<Entry> inputs, List<Entry> outputs) implements CustomPacketPayload {
     public static final int MAX_ENTRIES = 16;
     public static final Type<PatternTransfer> TYPE = new Type<>(MaxtechStorage.id("pattern_transfer"));
 
     /** One input or output: its key, amount (mB for fluids), the tag it came from if any, and its chance. */
-    public record Entry(StackKey key, long amount, Optional<Identifier> tag, float chance) {
+    public record Entry(StackKey key, long amount, Optional<ResourceLocation> tag, float chance) {
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
                 StackKey.STREAM_CODEC, Entry::key, ByteBufCodecs.VAR_LONG, Entry::amount,
-                ByteBufCodecs.optional(Identifier.STREAM_CODEC), Entry::tag, ByteBufCodecs.FLOAT, Entry::chance,
+                ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), Entry::tag, ByteBufCodecs.FLOAT, Entry::chance,
                 Entry::new);
 
         public Entry {
@@ -39,8 +39,8 @@ public record PatternTransfer(int containerId, Optional<Identifier> recipeType, 
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, PatternTransfer> CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, PatternTransfer::containerId, ByteBufCodecs.optional(Identifier.STREAM_CODEC),
-            PatternTransfer::recipeType, ByteBufCodecs.optional(Identifier.STREAM_CODEC), PatternTransfer::recipe,
+            ByteBufCodecs.VAR_INT, PatternTransfer::containerId, ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC),
+            PatternTransfer::recipeType, ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), PatternTransfer::recipe,
             Entry.CODEC.apply(ByteBufCodecs.list(MAX_ENTRIES)), PatternTransfer::inputs,
             Entry.CODEC.apply(ByteBufCodecs.list(MAX_ENTRIES)), PatternTransfer::outputs, PatternTransfer::new);
 

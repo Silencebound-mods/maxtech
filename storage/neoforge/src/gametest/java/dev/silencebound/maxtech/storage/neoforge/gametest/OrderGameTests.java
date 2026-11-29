@@ -42,19 +42,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The order list (M7C item 6): several items planned as one tree against one stock, the whole list run as one job
@@ -106,8 +106,8 @@ public final class OrderGameTests {
     private static CraftingPattern crafting(List<PatternInput> inputs, StackKey output, long amount, String recipe) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING, inputs,
                 List.of(new PatternOutput(output, amount, 1f)),
-                Optional.of(Identifier.withDefaultNamespace("crafting")),
-                Optional.of(Identifier.withDefaultNamespace(recipe)));
+                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
+                Optional.of(ResourceLocation.withDefaultNamespace(recipe)));
     }
 
     /** Terminal, controller, storage, CPU, the provider with planks and stick patterns and its assembler. */
@@ -119,8 +119,8 @@ public final class OrderGameTests {
         helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(crafting(List.of(in(LOG)), PLANKS, 4, "oak_planks")));
         provider.logic().slots().setItem(1,
                 PatternItem.encode(crafting(List.of(in(PLANKS), in(PLANKS)), STICK, 4, "stick")));
@@ -130,9 +130,11 @@ public final class OrderGameTests {
     }
 
     private static NetworkState network(GameTestHelper helper, BlockPos terminal) {
-        NetworkState network = helper.getBlockEntity(terminal, TerminalBlockEntity.class).network();
+        NetworkState network = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, terminal, TerminalBlockEntity.class).network();
         if (network == null || !network.patterns().isCraftable(STICK)) {
-            throw helper.assertionException(Component.literal("the patterns are not on the terminal's network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "the patterns are not on the terminal's network");
         }
         return network;
     }
@@ -140,7 +142,9 @@ public final class OrderGameTests {
     private static TerminalMenu open(GameTestHelper helper, BlockPos terminal, ServerPlayer player,
             List<CustomPacketPayload> sent, int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                helper.getBlockEntity(terminal, TerminalBlockEntity.class), update -> {
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, terminal,
+                        TerminalBlockEntity.class),
+                update -> {
                 }, sent::add);
         player.containerMenu = menu;
         return menu;

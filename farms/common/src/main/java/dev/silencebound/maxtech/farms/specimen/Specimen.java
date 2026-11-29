@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The data of a specimen item ({@code maxtech_farms:specimen} component): what it was sampled from, its generation, its
@@ -32,7 +32,7 @@ import net.minecraft.resources.Identifier;
  * @param traits
  *            at most {@link #MAX_TRAITS} traits; kept as an unmodifiable copy
  */
-public record Specimen(SpecimenKind kind, Identifier target, int generation, int growth, int gain, int strength,
+public record Specimen(SpecimenKind kind, ResourceLocation target, int generation, int growth, int gain, int strength,
         Set<SpecimenTrait> traits) {
     public static final int MIN_VALUE = 1;
     public static final int MAX_VALUE = 10;
@@ -46,7 +46,7 @@ public record Specimen(SpecimenKind kind, Identifier target, int generation, int
     /** Saved form; generation, values and traits may be left out for a fresh sample's 1, 1, 1, 1 and none. */
     public static final Codec<Specimen> CODEC = RecordCodecBuilder.create(instance -> instance
             .group(SpecimenKind.CODEC.fieldOf("kind").forGetter(Specimen::kind),
-                    Identifier.CODEC.fieldOf("target").forGetter(Specimen::target),
+                    ResourceLocation.CODEC.fieldOf("target").forGetter(Specimen::target),
                     Codec.intRange(MIN_VALUE, MAX_GENERATION).optionalFieldOf("generation", MIN_VALUE)
                             .forGetter(Specimen::generation),
                     VALUE.optionalFieldOf("growth", MIN_VALUE).forGetter(Specimen::growth),
@@ -56,11 +56,11 @@ public record Specimen(SpecimenKind kind, Identifier target, int generation, int
             .apply(instance, Specimen::new));
 
     /** Network form; traits travel as a mask of their bits. */
-    public static final StreamCodec<ByteBuf, Specimen> STREAM_CODEC = StreamCodec.composite(SpecimenKind.STREAM_CODEC,
-            Specimen::kind, Identifier.STREAM_CODEC, Specimen::target, ByteBufCodecs.VAR_INT, Specimen::generation,
-            ByteBufCodecs.VAR_INT, Specimen::growth, ByteBufCodecs.VAR_INT, Specimen::gain, ByteBufCodecs.VAR_INT,
-            Specimen::strength, ByteBufCodecs.VAR_INT.map(Specimen::fromMask, Specimen::toMask), Specimen::traits,
-            Specimen::new);
+    public static final StreamCodec<ByteBuf, Specimen> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
+            .composite(SpecimenKind.STREAM_CODEC, Specimen::kind, ResourceLocation.STREAM_CODEC, Specimen::target,
+                    ByteBufCodecs.VAR_INT, Specimen::generation, ByteBufCodecs.VAR_INT, Specimen::growth,
+                    ByteBufCodecs.VAR_INT, Specimen::gain, ByteBufCodecs.VAR_INT, Specimen::strength,
+                    ByteBufCodecs.VAR_INT.map(Specimen::fromMask, Specimen::toMask), Specimen::traits, Specimen::new);
 
     /** Checks the bounds; throws {@link IllegalArgumentException} for a value out of range or too many traits. */
     public Specimen {
@@ -75,7 +75,7 @@ public record Specimen(SpecimenKind kind, Identifier target, int generation, int
     }
 
     /** A fresh sample of {@code target}: generation 1, every value 1, no traits. */
-    public static Specimen fresh(SpecimenKind kind, Identifier target) {
+    public static Specimen fresh(SpecimenKind kind, ResourceLocation target) {
         return new Specimen(kind, target, MIN_VALUE, MIN_VALUE, MIN_VALUE, MIN_VALUE, Set.of());
     }
 

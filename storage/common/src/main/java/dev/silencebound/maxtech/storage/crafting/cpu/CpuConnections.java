@@ -34,7 +34,7 @@ public final class CpuConnections {
      * Flags for a state change: tell clients only; no neighbour or shape updates, no {@code onPlace}, no block entity
      * side effects (the block's shape and the core's block entity stay as they are).
      */
-    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+    private static final int FLAGS = Block.UPDATE_CLIENTS | (Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
 
     private CpuConnections() {
     }

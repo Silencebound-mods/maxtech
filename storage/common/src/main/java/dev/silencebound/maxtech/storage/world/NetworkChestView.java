@@ -25,16 +25,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the chest is an item handler for hoppers and pipes; every call is a network transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -153,7 +153,7 @@ public final class NetworkChestView implements WorldDevice {
     /** The device is there and {@code player} within reach of it, as for vanilla containers. */
     @Override
     public boolean stillValid(Player player) {
-        return !removed.getAsBoolean() && player.isWithinBlockInteractionRange(pos.get(), RANGE_BUFFER);
+        return !removed.getAsBoolean() && player.canInteractWithBlock(pos.get(), RANGE_BUFFER);
     }
 
     /** Opens the chest view; see {@link NetworkChestMenu#open}. */

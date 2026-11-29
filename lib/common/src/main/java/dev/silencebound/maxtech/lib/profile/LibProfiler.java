@@ -272,7 +272,7 @@ public final class LibProfiler implements TaskScheduler.RunListener {
         int count = 0;
         for (ServerLevel level : server.getAllLevels()) {
             NetworkManager manager = NetworkManager.get(level);
-            String dimension = level.dimension().identifier().toString();
+            String dimension = level.dimension().location().toString();
             for (NetworkType type : types) {
                 NetworkGraph graph = manager.existingGraph(type);
                 if (graph == null) {

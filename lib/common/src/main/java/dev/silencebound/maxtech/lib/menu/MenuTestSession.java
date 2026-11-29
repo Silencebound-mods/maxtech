@@ -20,7 +20,7 @@ import java.util.Objects;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -180,7 +180,7 @@ final class MenuTestSession<H> implements MenuTesting.Session<H> {
         int first = 0;
         for (MenuSlots other : definition.slots()) {
             if (other.index() == group.index()) {
-                server.clicked(first + index, 0, ContainerInput.QUICK_MOVE, player);
+                server.clicked(first + index, 0, ClickType.QUICK_MOVE, player);
                 return;
             }
             first += other.size();
@@ -197,7 +197,7 @@ final class MenuTestSession<H> implements MenuTesting.Session<H> {
         if (index < 0 || index >= PLAYER_SLOTS) {
             throw new IndexOutOfBoundsException("Player slot " + index + " of " + PLAYER_SLOTS);
         }
-        server.clicked(first + index, 0, ContainerInput.QUICK_MOVE, player);
+        server.clicked(first + index, 0, ClickType.QUICK_MOVE, player);
     }
 
     @Override

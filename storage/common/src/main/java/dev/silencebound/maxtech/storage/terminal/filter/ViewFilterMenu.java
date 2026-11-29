@@ -19,7 +19,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -58,7 +58,21 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
         for (int i = 0; i < CellFilter.SIZE; i++) {
             addSlot(new EntrySlot(i, ENTRY_X + (i % 3) * 18, ENTRY_Y + (i / 3) * 18));
         }
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
     }
 
     /** The client's menu. */
@@ -127,9 +141,9 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
      * keys that would swap it away), so it stays in the hand while the GUI is open.
      */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput input, Player clicker) {
-        int selected = inventory.getSelectedSlot();
-        if (input == ContainerInput.SWAP && buttonNum == selected) {
+    public void clicked(int slotIndex, int buttonNum, ClickType input, Player clicker) {
+        int selected = inventory.selected;
+        if (input == ClickType.SWAP && buttonNum == selected) {
             return;
         }
         if (slotIndex >= FIRST_INVENTORY && slotIndex < slots.size()
@@ -140,12 +154,12 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
             super.clicked(slotIndex, buttonNum, input, clicker);
             return;
         }
-        if (clicker.level().isClientSide() || (input != ContainerInput.PICKUP && input != ContainerInput.QUICK_MOVE)) {
+        if (clicker.level().isClientSide() || (input != ClickType.PICKUP && input != ClickType.QUICK_MOVE)) {
             return;
         }
         CellFilter filter = filter();
         ItemStack carried = getCarried();
-        if (input == ContainerInput.QUICK_MOVE || (carried.isEmpty() && buttonNum == 0)) {
+        if (input == ClickType.QUICK_MOVE || (carried.isEmpty() && buttonNum == 0)) {
             set(filter.with(slotIndex, null));
         } else if (carried.isEmpty()) {
             if (slotIndex < filter.entries().size()) {

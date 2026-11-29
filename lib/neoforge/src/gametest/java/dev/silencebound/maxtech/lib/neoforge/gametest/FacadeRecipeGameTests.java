@@ -11,11 +11,11 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
@@ -29,7 +29,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Lib's facade recipes: exactly one of the plate recipe and the ingot fallback loads, chosen by whether any mod tags an
@@ -40,9 +40,9 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 public final class FacadeRecipeGameTests {
     private static final String NAME = "facade_recipe_binder";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final TagKey<Item> IRON_PLATES = ItemTags
-            .create(Identifier.fromNamespaceAndPath("c", "plates/iron"));
+            .create(ResourceLocation.fromNamespaceAndPath("c", "plates/iron"));
 
     static {
         FUNCTIONS.register(NAME, () -> FacadeRecipeGameTests::binder);
@@ -54,9 +54,11 @@ public final class FacadeRecipeGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("facade_recipes"));
-        Identifier id = MaxtechLib.id(NAME);
-        event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+        ResourceLocation id = MaxtechLib.id(NAME);
+        event.registerTest(id,
+                new FunctionGameTestInstance(ResourceKey
+                        .create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                        new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
     }
 
     private static void binder(GameTestHelper helper) {
@@ -78,13 +80,12 @@ public final class FacadeRecipeGameTests {
     }
 
     private static boolean loaded(ServerLevel level, String path) {
-        return level.getServer().getRecipeManager()
-                .byKey(ResourceKey.<Recipe<?>>create(Registries.RECIPE, MaxtechLib.id(path))).isPresent();
+        return level.getServer().getRecipeManager().byKey(MaxtechLib.id(path)).isPresent();
     }
 
     private static ItemStack craft(ServerLevel level, List<ItemStack> items) {
         CraftingInput input = CraftingInput.of(items.size(), 1, items);
-        return level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level)
-                .map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+        return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
+                .map(recipe -> recipe.value().assemble(input, level.registryAccess())).orElse(ItemStack.EMPTY);
     }
 }

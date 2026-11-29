@@ -13,7 +13,7 @@ import dev.silencebound.maxtech.storage.display.StyleTexts;
 import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;

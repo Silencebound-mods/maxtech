@@ -20,7 +20,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -372,12 +372,12 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
      * item also picks its first tag, so a tag count works at once.
      */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
         if (slotIndex == 0) {
             DisplayDevice current = device;
             if (current != null && NetworkAccess.canConfigure(player, current)
-                    && (containerInput == ContainerInput.PICKUP || containerInput == ContainerInput.QUICK_MOVE)) {
-                setItem(current, containerInput == ContainerInput.PICKUP ? getCarried() : ItemStack.EMPTY);
+                    && (containerInput == ClickType.PICKUP || containerInput == ClickType.QUICK_MOVE)) {
+                setItem(current, containerInput == ClickType.PICKUP ? getCarried() : ItemStack.EMPTY);
             }
             return;
         }

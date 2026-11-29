@@ -21,18 +21,18 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.slf4j.Logger;
 
 /**
@@ -45,7 +45,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class InterfacePerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String IDLE = "perf_storage_idle_interfaces";
     private static final int COLUMNS = 20;
     private static final int ROWS = 10;
@@ -57,7 +57,8 @@ public final class InterfacePerfGameTests {
     private static final long INSERT_BUDGET_NANOS = 100_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -70,12 +71,12 @@ public final class InterfacePerfGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        Identifier id = MaxtechStorage.id(IDLE);
-        event.registerTest(id,
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                        new TestData<>(event.registerEnvironment(id, StorageTestEnvironment.roomy("", "", true)),
-                                // Two measurements (idle tick, insert), each possibly retried.
-                                STRUCTURE, WARMUP_TICKS + 4 * (MEASURED_TICKS + 1) + 300, 0, true)));
+        ResourceLocation id = MaxtechStorage.id(IDLE);
+        event.registerTest(id, new FunctionGameTestInstance(
+                ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                new TestData<>(event.registerEnvironment(id, StorageTestEnvironment.roomy("", "", true)),
+                        // Two measurements (idle tick, insert), each possibly retried.
+                        STRUCTURE, WARMUP_TICKS + 4 * (MEASURED_TICKS + 1) + 300, 0, true)));
     }
 
     private static void idleInterfaces(GameTestHelper helper) {
@@ -89,7 +90,8 @@ public final class InterfacePerfGameTests {
                 ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(floor),
                         CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
                 helper.setBlock(floor.above(), InterfaceContent.INTERFACE.get());
-                InterfaceBlockEntity iface = helper.getBlockEntity(floor.above(), InterfaceBlockEntity.class);
+                InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                        .getBlockEntity(helper, floor.above(), InterfaceBlockEntity.class);
                 iface.worker().config().setItem(0, new ItemStack(Items.COBBLESTONE, 4));
                 iface.worker().config().setItem(1, new ItemStack(Items.DIRT, 4));
                 // Stocked up front: 800 refill operations would queue on the tier-1 floor for half a minute.

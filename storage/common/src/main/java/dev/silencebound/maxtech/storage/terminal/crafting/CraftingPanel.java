@@ -36,7 +36,7 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 // PLATFORM-LEAK: every move between the grid and the network runs in a NeoForge transaction (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -144,7 +144,7 @@ public final class CraftingPanel {
 
     private void updateResult(ServerPlayer player) {
         seenVersion = grid.version();
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         CraftingInput input = grid.asCraftInput();
         ItemStack result = ItemStack.EMPTY;
         RecipeHolder<CraftingRecipe> hint = lastRecipe;
@@ -153,8 +153,8 @@ public final class CraftingPanel {
         if (found.isPresent()) {
             RecipeHolder<CraftingRecipe> holder = found.get();
             lastRecipe = holder;
-            if (results.setRecipeUsed(player, holder)) {
-                ItemStack assembled = holder.value().assemble(input);
+            if (results.setRecipeUsed(level, player, holder)) {
+                ItemStack assembled = holder.value().assemble(input, level.registryAccess());
                 if (assembled.isItemEnabled(level.enabledFeatures())) {
                     result = assembled;
                 }
@@ -279,7 +279,7 @@ public final class CraftingPanel {
      * access level; at most once every {@link #REQUEST_COOLDOWN} ticks.
      */
     public boolean requestMissing(ServerPlayer player) {
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         long now = level.getGameTime();
         TerminalSource from = source;
         if (now - lastRequest < REQUEST_COOLDOWN || from == null) {
@@ -338,7 +338,7 @@ public final class CraftingPanel {
     private static void tell(ServerPlayer player, Component message) {
         // A GameTest player has no connection to send the message to.
         if (player.connection != null) {
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 
@@ -377,7 +377,7 @@ public final class CraftingPanel {
     }
 
     private NonNullList<ItemStack> remainders(ServerPlayer player, CraftingInput input) {
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         RecipeHolder<CraftingRecipe> hint = lastRecipe;
         Optional<RecipeHolder<CraftingRecipe>> found = level.getServer().getRecipeManager()
                 .getRecipeFor(RecipeType.CRAFTING, input, level, hint);

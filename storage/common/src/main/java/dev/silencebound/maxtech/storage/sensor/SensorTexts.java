@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -193,7 +193,7 @@ public final class SensorTexts {
         }
     }
 
-    static SensorSettings read(DataComponentGetter components) {
+    static SensorSettings read(DataComponentHolder components) {
         return components.getOrDefault(SensorContent.SETTINGS.get(), SensorSettings.DEFAULT);
     }
 }

@@ -10,12 +10,12 @@ import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.DyeColor;
@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  * ({@link LabelPayloads.Change}); the server trims the text and treats an empty one as no label. Escape, Enter and Back
  * return to the device's screen. Client only.
  */
-public final class LabelScreen extends Screen {
+public final class LabelScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     public static final int WIDTH = 176;
     /** Tall enough for three lines of help above the Back button. */
     public static final int HEIGHT = 142;

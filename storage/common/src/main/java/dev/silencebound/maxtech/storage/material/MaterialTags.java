@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.material;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -70,11 +70,11 @@ public final class MaterialTags {
     }
 
     private static TagKey<Item> c(String path) {
-        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", path));
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", path));
     }
 
     private static TagKey<Block> cBlock(String path) {
-        return TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", path));
+        return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("c", path));
     }
 
     private static TagKey<Item> storage(String path) {

@@ -18,15 +18,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -37,7 +37,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class KeyRoutePerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_1x1x1");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_1x1x1");
     private static final String KEYS = "perf_resource_keys_intern";
     private static final String ROUTES = "perf_route_tree_10k";
 
@@ -58,7 +58,7 @@ public final class KeyRoutePerfGameTests {
     private static final long ATTACH_BUDGET_NANOS = 20_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         PerfEnvironment.init();
@@ -72,8 +72,9 @@ public final class KeyRoutePerfGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         for (String name : new String[]{KEYS, ROUTES}) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id, new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
                     new TestData<>(event.registerEnvironment(id, new PerfEnvironment()), STRUCTURE, 200, 0, true)));
         }
     }

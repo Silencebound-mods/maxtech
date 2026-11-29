@@ -7,8 +7,8 @@ import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * The upgrade card slots of a controller's primary block (M7R item 2): {@link ClusterStats.Cards#MOST} slots of one
@@ -163,13 +163,14 @@ public final class ControllerCards extends SimpleContainer {
     /** Saves the cards with their slots as a child of {@code output}; nothing when there are none. */
     public void save(ValueOutput output) {
         if (!isEmpty()) {
-            ContainerHelper.saveAllItems(output.child(CARDS), getItems(), false);
+            dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(CARDS), getItems(), false);
         }
     }
 
     /** Loads the cards saved by {@link #save}; no {@link #setChanged}. */
     public void load(ValueInput input) {
         getItems().clear();
-        input.child(CARDS).ifPresent(cards -> ContainerHelper.loadAllItems(cards, getItems()));
+        input.child(CARDS).ifPresent(
+                cards -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(cards, getItems()));
     }
 }

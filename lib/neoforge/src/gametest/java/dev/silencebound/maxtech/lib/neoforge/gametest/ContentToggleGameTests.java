@@ -14,11 +14,11 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.CreativeModeTab;
@@ -30,7 +30,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.conditions.ICondition;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * {@link ContentToggle}: hiding items from creative tabs and the {@code maxtech_lib:content_enabled} recipe condition.
@@ -38,17 +38,17 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class ContentToggleGameTests {
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_1x1x1");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_1x1x1");
 
     private static final AtomicBoolean TOGGLE = new AtomicBoolean(true);
-    private static final Identifier TOGGLE_ID = MaxtechLib.id("gametest_toggle_on");
+    private static final ResourceLocation TOGGLE_ID = MaxtechLib.id("gametest_toggle_on");
     private static final ContentToggle TEST_TOGGLE = ContentToggle.register(TOGGLE_ID, TOGGLE::get)
             .hides(() -> Items.DEAD_BUSH);
     private static final ContentToggle OFF_TOGGLE = ContentToggle.register(MaxtechLib.id("gametest_toggle_off"),
             () -> false);
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -69,14 +69,15 @@ public final class ContentToggleGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("content_toggle"));
         for (String name : TESTS) {
             event.registerTest(MaxtechLib.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechLib.id(name)),
-                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechLib.id(name)), new TestData<>(environment, STRUCTURE, 100, 0, true)));
         }
     }
 
     /** A disabled toggle takes its items out of every creative tab, search included, until it is on again. */
     private static void toggleHidesItems(GameTestHelper helper) {
-        CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValueOrThrow(CreativeModeTabs.NATURAL_BLOCKS);
+        CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(CreativeModeTabs.NATURAL_BLOCKS);
         CreativeModeTab.ItemDisplayParameters parameters = new CreativeModeTab.ItemDisplayParameters(
                 helper.getLevel().enabledFeatures(), false, helper.getLevel().registryAccess());
         try {
@@ -103,9 +104,9 @@ public final class ContentToggleGameTests {
      */
     private static void toggleRecipeCondition(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        helper.assertTrue(level.recipeAccess().byKey(recipe("test_toggle/disabled")).isEmpty(),
+        helper.assertTrue(level.getRecipeManager().byKey(recipe("test_toggle/disabled")).isEmpty(),
                 "recipe of a disabled toggle loaded");
-        helper.assertTrue(level.recipeAccess().byKey(recipe("test_toggle/enabled")).isPresent(),
+        helper.assertTrue(level.getRecipeManager().byKey(recipe("test_toggle/enabled")).isPresent(),
                 "recipe of an enabled toggle did not load");
         helper.assertFalse(OFF_TOGGLE.isEnabled(), "the off toggle is on");
         JsonObject json = new JsonObject();
@@ -127,8 +128,8 @@ public final class ContentToggleGameTests {
         helper.succeed();
     }
 
-    private static ResourceKey<Recipe<?>> recipe(String path) {
-        return ResourceKey.create(Registries.RECIPE, MaxtechLib.id(path));
+    private static net.minecraft.resources.ResourceLocation recipe(String path) {
+        return MaxtechLib.id(path);
     }
 
     private static boolean contains(Iterable<ItemStack> stacks, Item item) {

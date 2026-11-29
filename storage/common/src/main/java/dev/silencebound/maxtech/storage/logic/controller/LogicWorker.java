@@ -3401,7 +3401,7 @@ public final class LogicWorker
                 key instanceof ItemKey item && item.item().builtInRegistryHolder().is(items.tag());
             case LogicKey.FluidTag fluids ->
                 key instanceof FluidKey fluid && fluid.fluid().builtInRegistryHolder().is(fluids.tag());
-            case LogicKey.Stack _ -> false;
+            case LogicKey.Stack unused0 -> false;
         };
     }
 
@@ -3494,7 +3494,7 @@ public final class LogicWorker
                 }
             }
             // A fluid tag names no items to go through.
-            case LogicKey.FluidTag _ -> {
+            case LogicKey.FluidTag unused1 -> {
             }
         }
     }

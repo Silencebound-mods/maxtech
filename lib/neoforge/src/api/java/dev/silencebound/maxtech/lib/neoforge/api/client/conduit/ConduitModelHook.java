@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.api.conduit.model.ConduitParts;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitQuad;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -36,7 +36,7 @@ public interface ConduitModelHook {
      * naming any other sprite fails when its part bakes. Empty if the hook only uses Lib's
      * {@link dev.silencebound.maxtech.lib.api.conduit.model.ConduitTexture}s.
      */
-    Set<Identifier> sprites();
+    Set<ResourceLocation> sprites();
 
     /**
      * The quads of the conduit body for {@code key}: core and arms. {@code look} is the block's look from its block

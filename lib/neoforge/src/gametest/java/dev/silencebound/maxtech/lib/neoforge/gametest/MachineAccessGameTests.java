@@ -13,29 +13,29 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * A machine's own transactional access ({@link Handlers#machineItems}, {@link Handlers#machineTank}): one step drains
@@ -45,7 +45,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class MachineAccessGameTests {
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
     private static final String[] NAMES = {"machine_access_step_rolls_back", "machine_access_partial_fit_refused",
             "machine_access_filters_and_limits", "machine_access_unknown_untouched",
             "machine_access_listeners_on_commit", "machine_access_no_dupe_across_save"};
@@ -58,7 +58,7 @@ public final class MachineAccessGameTests {
             .limit(0, 1, 16).output(2, 5).limit(4, 5, 8).display(5, 6);
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> MachineAccessGameTests::stepRollsBack);
@@ -77,8 +77,9 @@ public final class MachineAccessGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("machine_access"));
         for (String name : NAMES) {
             event.registerTest(MaxtechLib.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechLib.id(name)),
-                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechLib.id(name)), new TestData<>(environment, STRUCTURE, 100, 0, true)));
         }
     }
 
@@ -240,10 +241,12 @@ public final class MachineAccessGameTests {
         original.set(2, new ItemStack(Items.IRON_INGOT, 10));
         original.set(3, new ItemStack(Items.DIAMOND));
         CompoundTag saved = save(helper, original::save);
-        ListTag entries = saved.getListOrEmpty("items");
-        CompoundTag gone = entries.getCompoundOrEmpty(0);
-        helper.assertValueEqual(gone.getIntOr("slot", -1), 2, "first entry slot");
-        gone.getCompoundOrEmpty("item").putString("id", "gone_mod:widget");
+        ListTag entries = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "items");
+        CompoundTag gone = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(entries, 0);
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(gone, "slot", -1), 2,
+                "first entry slot");
+        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(gone, "item").putString("id",
+                "gone_mod:widget");
         CompoundTag goneEntry = gone.copy();
 
         ItemSlots slots = MACHINE.build(slot -> {
@@ -264,8 +267,10 @@ public final class MachineAccessGameTests {
         }
         assertStack(helper, slots, 4, new ItemStack(Items.IRON_INGOT, 8), "iron went elsewhere");
         CompoundTag again = save(helper, slots::save);
-        helper.assertValueEqual(again.getListOrEmpty("items").getCompoundOrEmpty(0), goneEntry,
-                "unknown item not saved back unchanged");
+        helper.assertValueEqual(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
+                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(again, "items"), 0),
+                goneEntry, "unknown item not saved back unchanged");
 
         ItemSlots small = ItemSlots.builder(2).build(slot -> {
         });
@@ -289,7 +294,7 @@ public final class MachineAccessGameTests {
         });
         tank.set(FluidKey.of(Fluids.WATER), 2000);
         CompoundTag tankSave = save(helper, tank::save);
-        CompoundTag resource = tankSave.getCompoundOrEmpty("resource");
+        CompoundTag resource = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(tankSave, "resource");
         resource.putString("id", "gone_mod:goo");
         tankSave.put("resource", resource);
         FluidTank unknown = FluidTank.create(4000, () -> {

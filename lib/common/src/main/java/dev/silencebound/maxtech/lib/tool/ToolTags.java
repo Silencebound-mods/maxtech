@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.tool;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
@@ -15,11 +15,11 @@ import net.minecraft.world.item.Item;
  */
 public final class ToolTags {
     public static final TagKey<Item> WRENCH = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "tools/wrench"));
+            ResourceLocation.fromNamespaceAndPath("c", "tools/wrench"));
 
     /** Items that do a wrench's in-world actions; includes {@link #WRENCH}. */
     public static final TagKey<Item> ACTS_AS_WRENCH = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("maxtech_lib", "acts_as/wrench"));
+            ResourceLocation.fromNamespaceAndPath("maxtech_lib", "acts_as/wrench"));
 
     private ToolTags() {
     }

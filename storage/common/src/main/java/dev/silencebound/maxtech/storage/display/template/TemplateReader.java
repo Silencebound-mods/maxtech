@@ -13,7 +13,7 @@ import dev.silencebound.maxtech.storage.display.top.TopStored;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
@@ -89,7 +89,7 @@ public final class TemplateReader {
                 continue;
             }
             if (slot.isTag()) {
-                Identifier id = Identifier.tryParse(slot.target().substring(1));
+                ResourceLocation id = ResourceLocation.tryParse(slot.target().substring(1));
                 if (id != null) {
                     tags[i] = wiring.tag(TagKey.create(Registries.ITEM, id));
                 }

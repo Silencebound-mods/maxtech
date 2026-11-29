@@ -16,16 +16,16 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.FuelValues;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.farms.shim.FuelValues;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: NeoForge's transfer types; Lib's handlers of the tank and slots are NeoForge handlers.
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
@@ -104,7 +104,7 @@ public final class HubStorage {
         this.listener = listener;
         slots = shape(stack -> {
             Level current = level.get();
-            return current != null && burnTime(current.fuelValues(), stack) > 0;
+            return current != null && burnTime(FuelValues.of(current), stack) > 0;
         }).build(slot -> slotChanged(listener, slot));
         tank = FluidTank.create(FarmsServerConfig.hubTankCapacity(), key -> key.fluid().is(NutrientTags.MEDIA), () -> {
             listener.changed();
@@ -201,13 +201,13 @@ public final class HubStorage {
     /** Whether the fuel slot holds something that burns. */
     boolean hasFuel(Level current) {
         ItemStack stack = slots.stack(FUEL);
-        return !stack.isEmpty() && burnTime(current.fuelValues(), stack) > 0;
+        return !stack.isEmpty() && burnTime(FuelValues.of(current), stack) > 0;
     }
 
     /** Ticks {@code stack} burns in a furnace, from NeoForge's burn time hook (data map and item overrides). */
     static int burnTime(FuelValues fuels, ItemStack stack) {
         // PLATFORM-LEAK: NeoForge's patched ItemStack#getBurnTime, which vanilla's deprecated FuelValues lookup skips.
-        return stack.getBurnTime(RecipeType.SMELTING, fuels);
+        return fuels.burnTime(stack);
     }
 
     /**
@@ -232,11 +232,11 @@ public final class HubStorage {
             return 0;
         }
         ItemStack stack = slots.stack(FUEL);
-        int time = stack.isEmpty() ? 0 : burnTime(current.fuelValues(), stack);
+        int time = stack.isEmpty() ? 0 : burnTime(FuelValues.of(current), stack);
         if (time <= 0) {
             return 0;
         }
-        ItemStackTemplate remainder = stack.getCraftingRemainder();
+        ItemStackTemplate remainder = dev.silencebound.maxtech.farms.shim.Remainders.of(stack);
         ItemStack left = remainder == null ? ItemStack.EMPTY : remainder.create();
         if (!left.isEmpty() && insertOutput(left, true) < left.getCount()) {
             return 0;

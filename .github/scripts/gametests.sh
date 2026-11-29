@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs one mod's GameTests in CI: .github/scripts/gametests.sh <mod> [gradle args...]
 # The log goes to the step and to $RUNNER_TEMP/gametests.log (perf trends). When the run fails and every failed test is
-# on .github/flaky-tests.txt, each is run once more on its own (-Pgametest takes one pattern); green on all retries
+# on .github/flaky-tests.txt, each is run once more on its own; green on all retries
 # passes with a "Flaky test retried" warning. Anything else exits with the run's status. The listed tests' outcomes go
 # to $RUNNER_TEMP/flaky-results.json (flaky-tests.py). More than FLAKY_MAX_RETRIES (default 3) listed failures in one
 # step is no flake but a broken run: no retries. GRADLEW and FLAKY_LIST override the defaults for the tests.
@@ -51,7 +51,8 @@ if [ "$count" -gt "$max" ]; then
     exit "$status"
 fi
 
-# The retry keeps every argument but the test pattern, such as -PwithAe2=true.
+# The retry keeps every argument but the test pattern. On 1.21.1 -Pgametest selects a namespace only, so a retry runs
+# the mod's whole suite again and reads the retried test's result from it.
 others=()
 for arg in ${args[@]+"${args[@]}"}; do
     case "$arg" in

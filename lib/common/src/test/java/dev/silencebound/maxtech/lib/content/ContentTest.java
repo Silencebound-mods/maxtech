@@ -20,7 +20,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 
 /** Declarations the builder records; nothing is constructed, the registrars only note names. */
 class ContentTest {
-    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("block/stone");
+    private static final ResourceLocation TEXTURE = ResourceLocation.withDefaultNamespace("block/stone");
 
     private final FakeRegistrar<Block> blocks = new FakeRegistrar<>(Registries.BLOCK);
     private final FakeRegistrar<Item> items = new FakeRegistrar<>(Registries.ITEM);
@@ -77,7 +77,7 @@ class ContentTest {
         ItemModel model = ItemModel.tintedFlat(TEXTURE, 0x336699);
         ConduitEntry<ConduitType> entry = withConduits
                 .conduit("tin_single_cable",
-                        item -> new ConduitType(Identifier.fromNamespaceAndPath("test", "energy"), "lv", 0, item))
+                        item -> new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "energy"), "lv", 0, item))
                 .model(model).look(ConduitLook.wire()).lang("Tin Cable").tag(ItemTags.PLANKS).recipe(recipe)
                 .creativeTab().register();
 
@@ -104,12 +104,11 @@ class ContentTest {
         Content withConduits = new Content("test", blocks, items, blockEntityTypes,
                 new FakeRegistrar<>(ConduitTypes.REGISTRY_KEY));
         assertThrows(IllegalStateException.class,
-                () -> withConduits
-                        .conduit("bare",
-                                item -> new ConduitType(Identifier.fromNamespaceAndPath("test", "x"), "x", 0, item))
+                () -> withConduits.conduit("bare",
+                        item -> new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "x"), "x", 0, item))
                         .register());
         assertThrows(IllegalStateException.class, () -> content.conduitWithoutItem("no_registrar",
-                () -> new ConduitType(Identifier.fromNamespaceAndPath("test", "x"), "x", 0, () -> {
+                () -> new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "x"), "x", 0, () -> {
                     throw new UnsupportedOperationException();
                 })));
     }
@@ -164,8 +163,8 @@ class ContentTest {
     @Test
     void facesStartFromOneLookAndLayerOverlaysOnTop() {
         ModelLayer casing = ModelLayer.tinted(TEXTURE, 0x808080);
-        ModelLayer front = ModelLayer.plain(Identifier.withDefaultNamespace("block/furnace_front"));
-        ModelLayer top = ModelLayer.plain(Identifier.withDefaultNamespace("block/furnace_top"));
+        ModelLayer front = ModelLayer.plain(ResourceLocation.withDefaultNamespace("block/furnace_front"));
+        ModelLayer top = ModelLayer.plain(ResourceLocation.withDefaultNamespace("block/furnace_top"));
         BlockModel.Faces faces = (BlockModel.Faces) BlockModel.faces(List.of(casing))
                 .over(Direction.NORTH, List.of(front)).face(Direction.UP, List.of(top)).horizontalFacing().build();
 
@@ -195,7 +194,7 @@ class ContentTest {
 
     @Test
     void tintedColumnTakesItsParticleFromTheEndUnlessGiven() {
-        Identifier side = Identifier.withDefaultNamespace("block/quartz_pillar");
+        ResourceLocation side = ResourceLocation.withDefaultNamespace("block/quartz_pillar");
         assertEquals(new BlockModel.TintedColumn(side, TEXTURE, TEXTURE, 0x123456),
                 BlockModel.tintedColumn(side, TEXTURE, 0x123456));
         assertEquals(new BlockModel.TintedColumn(side, TEXTURE, side, 0x123456),
@@ -203,7 +202,7 @@ class ContentTest {
     }
 
     private static TagKey<Item> itemTag(String path) {
-        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", path));
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", path));
     }
 
     private static final class FakeRegistrar<R> implements RegistryHelper.Registrar<R> {
@@ -220,17 +219,18 @@ class ContentTest {
         }
 
         @Override
-        public <T extends R> RegistryEntry<R, T> register(String name, Function<Identifier, ? extends T> factory) {
+        public <T extends R> RegistryEntry<R, T> register(String name,
+                Function<ResourceLocation, ? extends T> factory) {
             return entry(name);
         }
 
         private <T extends R> RegistryEntry<R, T> entry(String name) {
             names.add(name);
-            Identifier id = Identifier.fromNamespaceAndPath("test", name);
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("test", name);
             ResourceKey<R> key = ResourceKey.create(registry, id);
             return new RegistryEntry<>() {
                 @Override
-                public Identifier id() {
+                public ResourceLocation id() {
                     return id;
                 }
 

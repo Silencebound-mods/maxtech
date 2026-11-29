@@ -8,7 +8,7 @@ import java.util.Optional;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -66,7 +66,7 @@ public record TaskGoal(Kind kind, String target, long amount) {
         if (kind != Kind.ITEM_COUNT && kind != Kind.CRAFTED) {
             return Optional.empty();
         }
-        Identifier id = Identifier.tryParse(target.indexOf(':') < 0 ? "minecraft:" + target : target);
+        ResourceLocation id = ResourceLocation.tryParse(target.indexOf(':') < 0 ? "minecraft:" + target : target);
         if (id == null) {
             return Optional.empty();
         }
@@ -74,8 +74,8 @@ public record TaskGoal(Kind kind, String target, long amount) {
     }
 
     /** The research node a research goal names; empty for other kinds and for text that is no id. */
-    public Optional<Identifier> research() {
-        return kind == Kind.RESEARCH ? Optional.ofNullable(Identifier.tryParse(target)) : Optional.empty();
+    public Optional<ResourceLocation> research() {
+        return kind == Kind.RESEARCH ? Optional.ofNullable(ResourceLocation.tryParse(target)) : Optional.empty();
     }
 
     /**

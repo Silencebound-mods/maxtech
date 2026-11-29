@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.info;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Describes a block for players: its own stats and, where it belongs to one, its network. Exposed as a sided block
@@ -16,7 +16,7 @@ import net.minecraft.resources.Identifier;
  */
 public interface BlockInfoProvider {
     /** Id of the sided block capability ({@code Direction} context, nullable). */
-    Identifier BLOCK_CAPABILITY = Identifier.fromNamespaceAndPath("maxtech_lib", "block_info");
+    ResourceLocation BLOCK_CAPABILITY = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "block_info");
 
     /**
      * Describes the block at {@code request.pos()} to {@code sink}, most important first. Adds nothing if there is

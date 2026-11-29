@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.lib.energy;
 
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type (PRD 7.2).
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * An energy store for a MaxTech block (Storage's controller, devices and machines): a {@code long} amount in the

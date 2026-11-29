@@ -4,7 +4,9 @@
   "energy_per_tick": 40,
   "inputs": [
     {
-      "ingredient": "minecraft:chorus_fruit"
+      "ingredient": {
+        "item": "minecraft:chorus_fruit"
+      }
     }
   ],
   "tank_inputs": [

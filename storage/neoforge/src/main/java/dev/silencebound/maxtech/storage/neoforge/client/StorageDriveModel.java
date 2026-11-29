@@ -1,26 +1,26 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import com.mojang.blaze3d.platform.Transparency;
+import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.drive.DriveBays;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import dev.silencebound.maxtech.storage.shim.model.QuadCopies;
+import net.minecraft.world.level.BlockAndTintGetter;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.SimpleModelWrapper;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.geometry.QuadCollection;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.model.SimpleModelWrapper;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import dev.silencebound.maxtech.storage.shim.model.QuadCollection;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class StorageDriveModel implements DynamicBlockStateModel {
     /** The front texture whose quads the cells are copied from. */
-    static final Identifier FRONT = MaxtechStorage.id("block/drive/front");
+    static final ResourceLocation FRONT = MaxtechStorage.id("block/drive/front");
     private static final Direction[] SIDES = Direction.values();
     private static final int BANDS = 5;
 
@@ -56,7 +56,8 @@ final class StorageDriveModel implements DynamicBlockStateModel {
         }
         this.base = base;
         List<BlockStateModelPart> parts = new ArrayList<>();
-        base.collectParts(BlockAndTintGetter.EMPTY, BlockPos.ZERO, state, RandomSource.create(42L), parts);
+        base.collectParts(dev.silencebound.maxtech.storage.shim.model.PortLevels.EMPTY, BlockPos.ZERO, state,
+                RandomSource.create(42L), parts);
         this.cells = new BlockStateModelPart[DriveBlockEntity.SLOTS][BANDS];
         for (int slot = 0; slot < DriveBlockEntity.SLOTS; slot++) {
             for (int band = 0; band < BANDS; band++) {
@@ -127,7 +128,7 @@ final class StorageDriveModel implements DynamicBlockStateModel {
     }
 
     private static boolean front(BakedQuad quad) {
-        return quad.materialInfo().sprite().contents().name().equals(FRONT);
+        return quad.getSprite().contents().name().equals(FRONT);
     }
 
     /**
@@ -135,23 +136,7 @@ final class StorageDriveModel implements DynamicBlockStateModel {
      * moved from the front texture to the slot's window of the cell sprite, in the layer the sprite's pixels ask for.
      */
     static BakedQuad copy(BakedQuad quad, int slot, Material.Baked cell) {
-        BakedQuad.MaterialInfo from = quad.materialInfo();
-        TextureAtlasSprite source = from.sprite();
-        TextureAtlasSprite target = cell.sprite();
-        Transparency transparency = target.contents().transparency();
-        BakedQuad.MaterialInfo info = BakedQuad.MaterialInfo.of(cell, transparency, from.tintIndex(), from.shade(),
-                from.lightEmission(), from.ambientOcclusion());
-        return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
-                move(quad.packedUV0(), slot, source, target), move(quad.packedUV1(), slot, source, target),
-                move(quad.packedUV2(), slot, source, target), move(quad.packedUV3(), slot, source, target),
-                quad.direction(), info, quad.bakedNormals(), quad.bakedColors());
-    }
-
-    /** {@code packed}, a UV on the front sprite in the atlas, moved to slot {@code slot}'s spot of the cell sprite. */
-    private static long move(long packed, int slot, TextureAtlasSprite source, TextureAtlasSprite target) {
-        float u = (UVPair.unpackU(packed) - source.getU0()) / (source.getU1() - source.getU0());
-        float v = (UVPair.unpackV(packed) - source.getV0()) / (source.getV1() - source.getV0());
-        return UVPair.pack(target.getU0() + DriveBays.cellU(slot, u) * (target.getU1() - target.getU0()),
-                target.getV0() + DriveBays.cellV(slot, v) * (target.getV1() - target.getV0()));
+        return QuadCopies.copy(quad, cell.sprite(),
+                (u, v) -> new float[]{DriveBays.cellU(slot, u), DriveBays.cellV(slot, v)});
     }
 }

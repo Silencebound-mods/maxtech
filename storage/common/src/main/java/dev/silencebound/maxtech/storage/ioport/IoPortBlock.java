@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.ioport;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.network.LinkLook;
@@ -74,19 +75,21 @@ public final class IoPortBlock extends StorageDeviceBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(stack.getItem() instanceof StorageCellItem)
                 || !(level.getBlockEntity(pos) instanceof IoPortBlockEntity port)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
         if (!NetworkAccess.canConfigure(player, port)) {
-            return InteractionResult.FAIL;
+            return ItemInteractionResult.FAIL;
         }
-        return port.insertCell(stack) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        return port.insertCell(stack)
+                ? ItemInteractionResult.SUCCESS
+                : ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
@@ -119,7 +122,7 @@ public final class IoPortBlock extends StorageDeviceBlock {
     /** A creative player gets no drops, so a port holding anything drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.preventsBlockDrops()
+        if (!level.isClientSide() && player.getAbilities().instabuild
                 && level.getBlockEntity(pos) instanceof IoPortBlockEntity port && port.hasContents()) {
             ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     port.toItemStack(level.registryAccess()));

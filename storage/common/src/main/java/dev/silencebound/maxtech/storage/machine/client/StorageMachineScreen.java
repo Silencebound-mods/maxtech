@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.machine.MachineTexts;
 import dev.silencebound.maxtech.storage.machine.ModuleContent;
 import dev.silencebound.maxtech.storage.machine.StorageMachineMenu;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -94,8 +94,10 @@ public final class StorageMachineScreen extends DeviceScreen<StorageMachineMenu>
     }
 
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        super.extractTooltip(graphics, mouseX, mouseY);
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         Slot hovered = hoveredSlot;
         if (hovered != null && !hovered.hasItem() && menu.getCarried().isEmpty() && menu.isModuleSlot(hovered)) {
             ScreenComponents.tooltip(graphics, font, List.of(Component.translatable(ModuleContent.SLOT_KEY)), mouseX,

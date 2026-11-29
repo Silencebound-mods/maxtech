@@ -173,7 +173,7 @@ final class MachinePools {
             reader = new MachineReader(changed);
             readers.put(member, reader);
         }
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         if (!reader.refresh(level, member.blockPos(), towards, member.ownerRecord(), TeamBudget.team(level, member),
                 gameTime, maxAge)) {
             return false;

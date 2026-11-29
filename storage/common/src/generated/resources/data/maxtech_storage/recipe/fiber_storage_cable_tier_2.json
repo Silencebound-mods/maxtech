@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": "#maxtech_storage:storage_cable_tier_2",
-    "X": "#maxtech_storage:glass_fibre"
+    "C": {
+      "tag": "maxtech_storage:storage_cable_tier_2"
+    },
+    "X": {
+      "tag": "maxtech_storage:glass_fibre"
+    }
   },
   "pattern": [
     "CCC",

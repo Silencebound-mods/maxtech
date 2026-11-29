@@ -87,7 +87,7 @@ public final class InterfaceCardCrafting implements InterfaceCrafting.Handler {
             if (out) {
                 return;
             }
-            ServerLevel level = network.level();
+            ServerLevel level = (ServerLevel) network.level();
             long now = level.getGameTime();
             if (now < nextRequest) {
                 retryAt(nextRequest);

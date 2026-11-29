@@ -2,13 +2,13 @@ package dev.silencebound.maxtech.lib.energy;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; Storage runs on it natively (PRD 7.2), the converters bridge it.
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * The transaction plumbing of an FE handler over one {@code long} amount: preconditions, snapshots before a change,

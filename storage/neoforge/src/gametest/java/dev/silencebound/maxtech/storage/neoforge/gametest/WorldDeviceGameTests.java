@@ -35,13 +35,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -67,10 +67,10 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import org.slf4j.Logger;
 
 /**
@@ -83,8 +83,8 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class WorldDeviceGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
-    private static final Identifier PERF_STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation PERF_STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String[] NAMES = {"world_collector_radius_and_sleep", "world_placer_modes",
             "world_breaker_modes", "world_devices_part_round_trip", "world_placer_drop", "world_placer_drop_cap"};
     private static final String PERF = "perf_storage_idle_world_devices";
@@ -111,8 +111,7 @@ public final class WorldDeviceGameTests {
             .registrar(MaxtechStorage.MOD_ID, Registries.ITEM);
     /** Places cobblestone without being used up, as some modded block items and creative-like actors do. */
     private static final RegistryEntry<Item, Item> UNCONSUMED = ITEMS.register("test_unconsumed_cobblestone",
-            id -> new BlockItem(Blocks.COBBLESTONE,
-                    new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id))) {
+            id -> new BlockItem(Blocks.COBBLESTONE, new Item.Properties()) {
                 @Override
                 public InteractionResult place(BlockPlaceContext context) {
                     InteractionResult result = super.place(context);
@@ -123,7 +122,8 @@ public final class WorldDeviceGameTests {
                 }
             });
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     /** Absolute positions where protection refuses fake players, as a claim mod would. */
     private static final Set<BlockPos> DENIED = new HashSet<>();
     /** Absolute positions where item entities may not join the level, as an entity-limiting mod would. */
@@ -154,15 +154,15 @@ public final class WorldDeviceGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
-        Identifier perf = MaxtechStorage.id(PERF);
-        event.registerTest(perf,
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, perf),
-                        new TestData<>(event.registerEnvironment(perf, StorageTestEnvironment.roomy("", "", true)),
-                                PERF_STRUCTURE, WARMUP_TICKS + SETTLE_TICKS + 2 * (MEASURED_TICKS + 1) + 200, 0,
-                                true)));
+        ResourceLocation perf = MaxtechStorage.id(PERF);
+        event.registerTest(perf, new FunctionGameTestInstance(
+                ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, perf),
+                new TestData<>(event.registerEnvironment(perf, StorageTestEnvironment.roomy("", "", true)),
+                        PERF_STRUCTURE, WARMUP_TICKS + SETTLE_TICKS + 2 * (MEASURED_TICKS + 1) + 200, 0, true)));
     }
 
     @SubscribeEvent
@@ -173,7 +173,7 @@ public final class WorldDeviceGameTests {
     }
 
     @SubscribeEvent
-    static void breakBlock(BreakBlockEvent event) {
+    static void breakBlock(BlockEvent.BreakEvent event) {
         if (event.getPlayer() instanceof FakePlayer && DENIED.contains(event.getPos())) {
             event.setCanceled(true);
         }
@@ -198,7 +198,8 @@ public final class WorldDeviceGameTests {
     private static WorldWorker device(GameTestHelper helper, WorldDeviceBlock block) {
         BlockPos pos = NetworkGameTests.at(4);
         helper.setBlock(pos, block.defaultBlockState().setValue(WorldDeviceBlock.FACING, Direction.EAST));
-        return helper.getBlockEntity(pos, WorldDeviceBlockEntity.class).worker();
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, WorldDeviceBlockEntity.class).worker();
     }
 
     private static long amount(GameTestHelper helper, StackKey key) {
@@ -345,7 +346,7 @@ public final class WorldDeviceGameTests {
                     ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
                     book.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
                             .getOrThrow(Enchantments.SILK_TOUCH), 1);
-                    tool(helper, breaker).setItem(0, book);
+                    tool(breaker).setItem(0, book);
                     helper.setBlock(target, Blocks.GRASS_BLOCK);
                 }).thenWaitUntil(() -> helper.assertValueEqual(amount(helper, GRASS), 1L, "grass with silk touch"))
                 .thenExecute(() -> {
@@ -362,18 +363,21 @@ public final class WorldDeviceGameTests {
                 .thenSucceed();
     }
 
-    private static Container tool(GameTestHelper helper, WorldWorker worker) {
+    private static Container tool(WorldWorker worker) {
         Container tool = worker.tool();
         if (tool == null) {
-            throw helper.assertionException(Component.literal(worker.kind() + " keeps no tool"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException((worker.kind() + " keeps no tool"));
         }
         return tool;
     }
 
     private static ItemStack craft(GameTestHelper helper, ItemStack input) {
         CraftingInput grid = CraftingInput.of(3, 3, PartGameTests.grid(input.copy()));
-        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid))
-                .orElseThrow(() -> helper.assertionException(Component.literal("No recipe for " + input)));
+        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid,
+                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
+                        .registryAccess()))
+                .orElseThrow(
+                        () -> new net.minecraft.gametest.framework.GameTestAssertException(("No recipe for " + input)));
     }
 
     /**
@@ -410,7 +414,7 @@ public final class WorldDeviceGameTests {
                     ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
                     book.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
                             .getOrThrow(Enchantments.SILK_TOUCH), 1);
-                    tool(helper, breaker[0]).setItem(0, book);
+                    tool(breaker[0]).setItem(0, book);
                     breaker[0].filter().setItem(0, new ItemStack(Items.STONE));
                     breaker[0].setMode(1);
                     helper.setBlock(target, Blocks.STONE);
@@ -431,9 +435,9 @@ public final class WorldDeviceGameTests {
                             .useOn(new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, block,
                                     new BlockHitResult(placeAt.getCenter(), Direction.UP, placeAt, false)))
                             .consumesAction(), "placing the block");
-                    WorldDeviceBlockEntity placed = helper.getBlockEntity(NetworkGameTests.at(7),
-                            WorldDeviceBlockEntity.class);
-                    helper.assertTrue(tool(helper, placed.worker()).getItem(0).is(Items.ENCHANTED_BOOK), "placed tool");
+                    WorldDeviceBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, NetworkGameTests.at(7), WorldDeviceBlockEntity.class);
+                    helper.assertTrue(tool(placed.worker()).getItem(0).is(Items.ENCHANTED_BOOK), "placed tool");
                     helper.assertValueEqual(placed.worker().mode(), 1, "placed mode");
                     Player creative = helper.makeMockPlayer(GameType.CREATIVE);
                     creative.getAbilities().instabuild = true;
@@ -495,7 +499,10 @@ public final class WorldDeviceGameTests {
                 .thenExecute(() -> {
                     NO_ITEMS.remove(helper.absolutePos(target));
                     helper.assertValueEqual(amount(helper, COBBLE), 35L, "a refused entity extracted nothing");
-                    helper.despawnItem(target, 1.0);
+                    helper.getLevel()
+                            .getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                                    new net.minecraft.world.phys.AABB(helper.absolutePos(target)).inflate(1.0))
+                            .forEach(net.minecraft.world.entity.Entity::discard);
                     helper.setBlock(target, Blocks.STONE);
                     placer.setMode(1);
                 }).thenIdle(30).thenExecute(() -> {
@@ -509,7 +516,7 @@ public final class WorldDeviceGameTests {
                     helper.assertValueEqual(amount(helper, COBBLE), before[0], "pulse mode without a new pulse");
                     WorldSettings settings = WorldSettings.of(placer);
                     if (settings == null) {
-                        throw helper.assertionException(Component.literal("no settings"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("no settings");
                     }
                     var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
                     WorldSettings decoded = WorldSettings.CODEC
@@ -556,7 +563,7 @@ public final class WorldDeviceGameTests {
     private static void assertSettings(GameTestHelper helper, ItemStack stack, String step) {
         WorldSettings settings = stack.get(ModDataComponents.WORLD_SETTINGS.get());
         if (settings == null) {
-            throw helper.assertionException(Component.literal("no settings in the item " + step));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no settings in the item " + step));
         }
         helper.assertTrue(settings.filter().getFirst().is(Items.STONE), "the filter " + step);
         helper.assertTrue(settings.tool().is(Items.ENCHANTED_BOOK), "the tool " + step);
@@ -581,7 +588,8 @@ public final class WorldDeviceGameTests {
                         block.defaultBlockState().setValue(WorldDeviceBlock.FACING, Direction.UP));
                 if (!collector) {
                     // Continuous, facing the air above: nothing to break, so it sleeps.
-                    helper.getBlockEntity(floor.above(), WorldDeviceBlockEntity.class).worker().setMode(1);
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, floor.above(), WorldDeviceBlockEntity.class).worker().setMode(1);
                 }
             }
         }

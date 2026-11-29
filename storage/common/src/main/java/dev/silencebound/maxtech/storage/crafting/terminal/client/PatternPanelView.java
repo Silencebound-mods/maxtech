@@ -32,9 +32,9 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -196,7 +196,7 @@ public final class PatternPanelView {
 
     /** 8 while shift is held, else 2 ({@link PatternPanel#scaleFactor}). */
     private static int scaleFactor() {
-        return PatternPanel.scaleFactor(Minecraft.getInstance().hasShiftDown() ? 1 : 0);
+        return PatternPanel.scaleFactor(net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 1 : 0);
     }
 
     /** The scale tooltip's state: why it is refused (0 for not) and whether shift is held. */

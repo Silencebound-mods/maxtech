@@ -20,10 +20,15 @@ public final class SkipTokenItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             ResearchTeam team = Research.team(serverPlayer, true);
-            Research.addToken(serverPlayer.level().getServer(), team);
+            Research.addToken(serverPlayer.serverLevel().getServer(), team);
             player.getItemInHand(hand).consume(1, player);
             // A player built by a GameTest has no connection to send to.
             if (serverPlayer.connection != null) {

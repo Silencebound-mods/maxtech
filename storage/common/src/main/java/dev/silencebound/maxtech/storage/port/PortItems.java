@@ -9,16 +9,15 @@ import dev.silencebound.maxtech.storage.research.ResearchNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 
 /**
@@ -55,7 +54,7 @@ public final class PortItems {
      * Sets the worker's storage access and priority from the item's components; defaults when it names none. Through
      * the worker's setters, so a live port saves and looks again.
      */
-    static void readBus(DataComponentGetter components, PortWorker worker) {
+    static void readBus(DataComponentHolder components, PortWorker worker) {
         worker.setBusAccess(components.getOrDefault(ModDataComponents.PORT_ACCESS.get(), BusAccess.BOTH));
         worker.setPriority(components.getOrDefault(ModDataComponents.PORT_PRIORITY.get(), 0));
         worker.setOrder(components.getOrDefault(ModDataComponents.PORT_ORDER.get(), PortOrder.FILTER));
@@ -63,7 +62,7 @@ public final class PortItems {
     }
 
     /** {@link #readBus} for a port being placed or loaded from its item: sets the values without saving or waking. */
-    static void restoreBus(DataComponentGetter components, PortWorker worker) {
+    static void restoreBus(DataComponentHolder components, PortWorker worker) {
         worker.restoreBus(components.getOrDefault(ModDataComponents.PORT_ACCESS.get(), BusAccess.BOTH),
                 components.getOrDefault(ModDataComponents.PORT_PRIORITY.get(), 0));
         worker.restoreOrder(components.getOrDefault(ModDataComponents.PORT_ORDER.get(), PortOrder.FILTER));
@@ -105,7 +104,7 @@ public final class PortItems {
      * Fills {@code filter} and its entries' settings from the item's components without saving or waking; a filter-less
      * item empties it, and an item without settings (made before they existed) leaves every slot exact.
      */
-    static void readFilter(DataComponentGetter components, PortFilter filter) {
+    static void readFilter(DataComponentHolder components, PortFilter filter) {
         filter.getItems().clear();
         ItemContainerContents contents = components.get(DataComponents.CONTAINER);
         if (contents != null) {
@@ -116,17 +115,17 @@ public final class PortItems {
     }
 
     /** Fills {@code cards} with the item's speed cards without saving or waking; none when it names none. */
-    static void readCards(DataComponentGetter components, PortCards cards) {
+    static void readCards(DataComponentHolder components, PortCards cards) {
         cards.fill(cards(components), components.getOrDefault(ModDataComponents.PORT_CRAFTING_CARD.get(), false));
     }
 
     /** The mode the item names; import when it names none. */
-    static PortMode mode(DataComponentGetter components) {
+    static PortMode mode(DataComponentHolder components) {
         return components.getOrDefault(ModDataComponents.PORT_MODE.get(), PortMode.IMPORT);
     }
 
     /** The speed cards the item holds. */
-    public static int cards(DataComponentGetter components) {
+    public static int cards(DataComponentHolder components) {
         return components.getOrDefault(ModDataComponents.PORT_SPEED_CARDS.get(), 0);
     }
 
@@ -164,14 +163,14 @@ public final class PortItems {
         if (stack.getOrDefault(ModDataComponents.PORT_CRAFTING_CARD.get(), false)) {
             lines.accept(Component.translatable(PortContent.CRAFTING_CARD_KEY));
         }
-        Identifier research = tier.research();
+        ResourceLocation research = tier.research();
         if (research != null) {
             lines.accept(researchLine(research));
         }
     }
 
     /** "Needs research: ..." with the unlock's name from the research lang keys. */
-    public static Component researchLine(Identifier unlock) {
+    public static Component researchLine(ResourceLocation unlock) {
         return Component.translatable(PortContent.RESEARCH_KEY, Component.translatable(ResearchNode.unlockKey(unlock)));
     }
 
@@ -185,9 +184,10 @@ public final class PortItems {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                Consumer<Component> lines, TooltipFlag flag) {
-            super.appendHoverText(stack, context, display, lines, flag);
+        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+                TooltipFlag flag) {
+            Consumer<Component> lines = portLines::add;
+            super.appendHoverText(stack, context, portLines, flag);
             appendTooltip(tier, stack, lines);
         }
     }

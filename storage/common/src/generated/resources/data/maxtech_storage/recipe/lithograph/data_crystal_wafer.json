@@ -4,7 +4,9 @@
   "energy_per_tick": 16,
   "inputs": [
     {
-      "ingredient": "#c:gems/data_crystal"
+      "ingredient": {
+        "tag": "c:gems/data_crystal"
+      }
     }
   ],
   "mode": "slice",

@@ -33,19 +33,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Emit to craft (B09 item 14): the condition switch's crafting modes. A controller at x = 1, a test storage device at x
@@ -111,15 +111,16 @@ public final class ConditionCraftingGameTests {
             ItemKey item) {
         helper.setBlock(pos, ConditionContent.SWITCH.get());
         helper.setBlock(pos.above(), Blocks.REDSTONE_LAMP);
-        ConditionSwitchBlockEntity entity = helper.getBlockEntity(pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(type).withItem(Optional.of(item)));
         return entity;
     }
 
-    private static NetworkState network(GameTestHelper helper, ConditionSwitchBlockEntity entity) {
+    private static NetworkState network(ConditionSwitchBlockEntity entity) {
         NetworkState network = entity.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the switch is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the switch is in no network");
         }
         return network;
     }
@@ -166,20 +167,22 @@ public final class ConditionCraftingGameTests {
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
         helper.setBlock(FIRST, GeneratorContent.GENERATOR.get().defaultBlockState()
                 .setValue(GeneratorProviderBlock.FACING, Direction.EAST));
-        GeneratorProviderBlockEntity generator = helper.getBlockEntity(FIRST, GeneratorProviderBlockEntity.class);
+        GeneratorProviderBlockEntity generator = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, FIRST, GeneratorProviderBlockEntity.class);
         generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(ANDESITE)));
         ConditionSwitchBlockEntity entity = placeSwitch(helper, SECOND, ConditionType.WHILE_CRAFTING, ANDESITE);
         UUID[] id = new UUID[1];
         int[] evaluations = new int[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenIdle(10).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(entity)).thenIdle(10).thenExecute(() -> {
             helper.assertFalse(powered(helper, SECOND), "on before any job");
-            id[0] = submit(network(helper, entity), ANDESITE, 10);
+            id[0] = submit(network(entity), ANDESITE, 10);
         }).thenWaitUntil(() -> helper.assertTrue(powered(helper, SECOND), "on while the job makes andesite"))
                 .thenIdle(20).thenExecute(() -> evaluations[0] = entity.worker().evaluations()).thenIdle(60)
                 .thenExecute(() -> {
                     helper.assertValueEqual(entity.worker().evaluations(), evaluations[0], "no polling while waiting");
                     helper.assertTrue(powered(helper, SECOND), "still on");
-                    ChestBlockEntity chest = helper.getBlockEntity(NetworkGameTests.at(4), ChestBlockEntity.class);
+                    ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, NetworkGameTests.at(4), ChestBlockEntity.class);
                     chest.setItem(0, new ItemStack(Items.ANDESITE, 64));
                     generator.logic().targetChanged();
                 }).thenWaitUntil(() -> helper.assertTrue(ended(helper, id[0]), "the job finished"))
@@ -197,8 +200,8 @@ public final class ConditionCraftingGameTests {
         ConditionSwitchBlockEntity entity = placeSwitch(helper, FIRST, ConditionType.CRAFT_REQUEST);
         long[] made = machine(helper, entity, List.of(FIRST));
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
-            NetworkState network = network(helper, entity);
+        helper.startSequence().thenWaitUntil(() -> network(entity)).thenExecute(() -> {
+            NetworkState network = network(entity);
             helper.assertTrue(network.patterns().isCraftable(COBBLE), "cobblestone shows as craftable");
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 10);
             helper.assertTrue(plan.tree().complete(), "nothing missing: " + plan.tree().missing());
@@ -210,7 +213,7 @@ public final class ConditionCraftingGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(made[0] >= 10, "the machine made what the job needed: " + made[0]);
                     helper.assertValueEqual(entity.worker().requested(), 0L, "nothing owed");
-                    helper.assertValueEqual(network(helper, entity).contents().amount(COBBLE), made[0],
+                    helper.assertValueEqual(network(entity).contents().amount(COBBLE), made[0],
                             "every unit made is in storage once");
                 }).thenSucceed();
     }
@@ -220,17 +223,16 @@ public final class ConditionCraftingGameTests {
         network(helper);
         ConditionSwitchBlockEntity entity = placeSwitch(helper, FIRST, ConditionType.CRAFT_REQUEST);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
-                .thenExecute(() -> id[0] = submit(network(helper, entity), COBBLE, 10))
+        helper.startSequence().thenWaitUntil(() -> network(entity))
+                .thenExecute(() -> id[0] = submit(network(entity), COBBLE, 10))
                 .thenWaitUntil(() -> helper.assertTrue(powered(helper, FIRST), "on for the job")).thenExecute(() -> {
                     helper.assertValueEqual(entity.worker().requested(), 10L, "ten requested");
                     helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancelled");
                     helper.assertValueEqual(entity.worker().requested(), 0L, "the order is withdrawn at once");
                 }).thenWaitUntil(() -> helper.assertFalse(powered(helper, FIRST), "off after the cancel"))
-                .thenExecute(() -> NetworkGameTests.insert(network(helper, entity), COBBLE, 5)).thenIdle(20)
-                .thenExecute(() -> {
+                .thenExecute(() -> NetworkGameTests.insert(network(entity), COBBLE, 5)).thenIdle(20).thenExecute(() -> {
                     helper.assertFalse(powered(helper, FIRST), "on again after the cancel");
-                    helper.assertValueEqual(network(helper, entity).contents().amount(COBBLE), 5L,
+                    helper.assertValueEqual(network(entity).contents().amount(COBBLE), 5L,
                             "what arrives later stays in storage");
                 }).thenSucceed();
     }
@@ -248,10 +250,10 @@ public final class ConditionCraftingGameTests {
         UUID[] ids = new UUID[2];
         long[][] made = new long[1][];
         helper.startSequence().thenWaitUntil(() -> {
-            network(helper, first);
-            network(helper, second);
+            network(first);
+            network(second);
         }).thenExecute(() -> {
-            NetworkState network = network(helper, first);
+            NetworkState network = network(first);
             ids[0] = submit(network, COBBLE, 6);
             ids[1] = submit(network, COBBLE, 6);
         }).thenWaitUntil(() -> {
@@ -268,7 +270,7 @@ public final class ConditionCraftingGameTests {
             helper.assertFalse(powered(helper, SECOND), "second switch off");
         }).thenExecute(() -> {
             helper.assertTrue(made[0][0] >= 12, "the machines made what the jobs needed: " + made[0][0]);
-            helper.assertValueEqual(network(helper, first).contents().amount(COBBLE), made[0][0],
+            helper.assertValueEqual(network(first).contents().amount(COBBLE), made[0][0],
                     "every unit made is in storage once");
         }).thenSucceed();
     }
@@ -282,33 +284,32 @@ public final class ConditionCraftingGameTests {
         ConditionSwitchBlockEntity entity = placeSwitch(helper, FIRST, ConditionType.CRAFT_REQUEST);
         ConditionSwitchBlockEntity other = placeSwitch(helper, SECOND, ConditionType.ITEM_COUNT);
         UUID job = UUID.randomUUID();
-        helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(entity)).thenExecute(() -> {
             List<ItemStack> drops = Block.getDrops(helper.getBlockState(FIRST), helper.getLevel(),
                     helper.absolutePos(FIRST), entity);
             ConditionSettings carried = drops.getFirst().get(ModDataComponents.CONDITION.get());
             helper.assertTrue(entity.worker().settings().equals(carried), "the drop keeps the mode: " + carried);
 
             DeviceSettings copy = entity.copyableSettings();
-            other.copyableSettings().paste().accept(copy.copy().get());
+            other.copyableSettings().paste().accept(() -> copy.copy().get());
             helper.assertValueEqual(other.worker().settings().type(), ConditionType.CRAFT_REQUEST, "copied mode");
             helper.assertTrue(other.worker().settings().item().equals(Optional.of(COBBLE)), "copied item");
 
-            helper.assertValueEqual(source(helper, entity).order(job, 7), 7L, "order taken");
+            helper.assertValueEqual(source(entity).order(job, 7), 7L, "order taken");
             CompoundTag saved = entity.saveWithoutMetadata(helper.getLevel().registryAccess());
             ConditionSwitchBlockEntity loaded = new ConditionSwitchBlockEntity(entity.getBlockPos(),
                     entity.getBlockState());
-            loaded.loadWithComponents(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+            loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
             helper.assertValueEqual(loaded.worker().settings().type(), ConditionType.CRAFT_REQUEST, "loaded mode");
             helper.assertValueEqual(loaded.worker().requested(), 7L, "the order after a reload");
-            source(helper, loaded).cancel(job);
-            source(helper, entity).cancel(job);
+            source(loaded).cancel(job);
+            source(entity).cancel(job);
             helper.assertValueEqual(loaded.worker().requested(), 0L, "the cancel withdraws the loaded order");
         }).thenSucceed();
     }
 
     private static boolean registered(GameTestHelper helper, ConditionSwitchBlockEntity entity) {
-        return GeneratorDispatch.registered(helper.getLevel(), source(helper, entity));
+        return GeneratorDispatch.registered(helper.getLevel(), source(entity));
     }
 
     /**
@@ -319,20 +320,19 @@ public final class ConditionCraftingGameTests {
         network(helper);
         ConditionSwitchBlockEntity entity = placeSwitch(helper, FIRST, ConditionType.CRAFT_REQUEST);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, entity))
-                .thenExecute(() -> id[0] = submit(network(helper, entity), COBBLE, 10))
+        helper.startSequence().thenWaitUntil(() -> network(entity))
+                .thenExecute(() -> id[0] = submit(network(entity), COBBLE, 10))
                 .thenWaitUntil(() -> helper.assertTrue(powered(helper, FIRST), "on for the job")).thenExecute(() -> {
-                    NetworkState network = network(helper, entity);
+                    NetworkState network = network(entity);
                     // Arrived in this tick: the switch settles them on its next run, after the save.
                     NetworkGameTests.insert(network, COBBLE, 4);
                     CompoundTag saved = entity.saveWithoutMetadata(helper.getLevel().registryAccess());
                     ConditionSwitchBlockEntity copy = new ConditionSwitchBlockEntity(entity.getBlockPos(),
                             entity.getBlockState());
-                    copy.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved));
+                    copy.loadWithComponents(saved, helper.getLevel().registryAccess());
                     helper.assertValueEqual(copy.worker().carried(), 4L, "unsettled arrivals in the save");
                     entity.networkChanged(network);
-                }).thenIdle(10).thenExecute(() -> NetworkGameTests.insert(network(helper, entity), COBBLE, 6))
+                }).thenIdle(10).thenExecute(() -> NetworkGameTests.insert(network(entity), COBBLE, 6))
                 .thenWaitUntil(() -> helper.assertTrue(ended(helper, id[0]), "the job finished with ten"))
                 .thenWaitUntil(() -> helper.assertFalse(powered(helper, FIRST), "off once enough arrived"))
                 .thenSucceed();
@@ -349,8 +349,8 @@ public final class ConditionCraftingGameTests {
         ConditionSwitchBlockEntity entity = placeSwitch(helper, at, ConditionType.CRAFT_REQUEST);
         UUID[] id = new UUID[1];
         NetworkState[] before = new NetworkState[1];
-        helper.startSequence().thenWaitUntil(() -> before[0] = network(helper, entity))
-                .thenExecute(() -> id[0] = submit(network(helper, entity), COBBLE, 10))
+        helper.startSequence().thenWaitUntil(() -> before[0] = network(entity))
+                .thenExecute(() -> id[0] = submit(network(entity), COBBLE, 10))
                 .thenWaitUntil(() -> helper.assertTrue(powered(helper, at), "on for the job")).thenExecute(() -> {
                     helper.assertTrue(registered(helper, entity), "job ends reach the switch");
                     helper.setBlock(NetworkGameTests.at(3), Blocks.AIR);
@@ -376,15 +376,15 @@ public final class ConditionCraftingGameTests {
         UUID[] id = new UUID[1];
         long[][] made = new long[1][];
         helper.startSequence().thenWaitUntil(() -> {
-            network(helper, first);
-            network(helper, second);
-        }).thenExecute(() -> id[0] = submit(network(helper, first), COBBLE, 10)).thenWaitUntil(() -> helper
+            network(first);
+            network(second);
+        }).thenExecute(() -> id[0] = submit(network(first), COBBLE, 10)).thenWaitUntil(() -> helper
                 .assertTrue(powered(helper, FIRST) || powered(helper, SECOND), "a switch is on for the job"))
                 .thenExecute(() -> {
                     boolean firstHolds = first.worker().requested() > 0;
                     ConditionSwitchBlockEntity holder = firstHolds ? first : second;
                     ConditionSwitchBlockEntity other = firstHolds ? second : first;
-                    GeneratorSource gone = source(helper, holder);
+                    GeneratorSource gone = source(holder);
                     helper.setBlock(firstHolds ? FIRST : SECOND, Blocks.AIR);
                     helper.assertFalse(GeneratorDispatch.registered(helper.getLevel(), gone),
                             "a broken switch stays in the dispatch");
@@ -410,28 +410,28 @@ public final class ConditionCraftingGameTests {
         ConditionSwitchBlockEntity theirs = placeSwitch(helper, otherAt, ConditionType.CRAFT_REQUEST);
         UUID[] ids = new UUID[2];
         helper.startSequence().thenWaitUntil(() -> {
-            network(helper, mine);
-            network(helper, theirs);
-            helper.assertFalse(network(helper, mine) == network(helper, theirs), "two networks");
-        }).thenExecute(() -> ids[0] = submit(network(helper, mine), COBBLE, 10))
+            network(mine);
+            network(theirs);
+            helper.assertFalse(network(mine) == network(theirs), "two networks");
+        }).thenExecute(() -> ids[0] = submit(network(mine), COBBLE, 10))
                 .thenWaitUntil(() -> helper.assertTrue(powered(helper, FIRST), "first switch on"))
-                .thenExecute(() -> ids[1] = submit(network(helper, theirs), COBBLE, 10))
+                .thenExecute(() -> ids[1] = submit(network(theirs), COBBLE, 10))
                 .thenWaitUntil(() -> helper.assertTrue(powered(helper, otherAt), "second switch on"))
                 .thenExecute(() -> {
-                    NetworkState other = network(helper, theirs);
+                    NetworkState other = network(theirs);
                     CraftingDeliveries.delivered(other, COBBLE, 5);
                     helper.assertValueEqual(CraftingDemand.counted(other, COBBLE), 5L, "five counted, not taken");
-                    helper.assertValueEqual(CraftingDemand.counted(network(helper, mine), COBBLE), 0L,
+                    helper.assertValueEqual(CraftingDemand.counted(network(mine), COBBLE), 0L,
                             "none counted on the first network");
-                    NetworkGameTests.insert(network(helper, mine), COBBLE, 10);
+                    NetworkGameTests.insert(network(mine), COBBLE, 10);
                 }).thenWaitUntil(() -> helper.assertTrue(ended(helper, ids[0]), "the first job finished"))
                 .thenExecute(() -> JobQueue.cancel(helper.getLevel(), ids[1])).thenSucceed();
     }
 
-    private static GeneratorSource source(GameTestHelper helper, ConditionSwitchBlockEntity entity) {
+    private static GeneratorSource source(ConditionSwitchBlockEntity entity) {
         if (entity.patternProvider() instanceof GeneratorSource source) {
             return source;
         }
-        throw helper.assertionException(Component.literal("the switch is no generator source"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("the switch is no generator source");
     }
 }

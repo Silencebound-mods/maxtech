@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class BlockInfoLinesTest {
@@ -56,10 +56,11 @@ class BlockInfoLinesTest {
 
     @Test
     void hidesJadesEnergyBarOnlyOnMaxtechBlocks() {
-        assertTrue(BlockInfoLines.hidesJadeEnergy(Identifier.fromNamespaceAndPath("maxtech_storage", "display_panel")));
-        assertTrue(BlockInfoLines.hidesJadeEnergy(Identifier.fromNamespaceAndPath("maxtech_lib", "x")));
-        assertFalse(BlockInfoLines.hidesJadeEnergy(Identifier.fromNamespaceAndPath("minecraft", "furnace")));
-        assertFalse(BlockInfoLines.hidesJadeEnergy(Identifier.fromNamespaceAndPath("maxtechnology", "x")));
+        assertTrue(BlockInfoLines
+                .hidesJadeEnergy(ResourceLocation.fromNamespaceAndPath("maxtech_storage", "display_panel")));
+        assertTrue(BlockInfoLines.hidesJadeEnergy(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "x")));
+        assertFalse(BlockInfoLines.hidesJadeEnergy(ResourceLocation.fromNamespaceAndPath("minecraft", "furnace")));
+        assertFalse(BlockInfoLines.hidesJadeEnergy(ResourceLocation.fromNamespaceAndPath("maxtechnology", "x")));
     }
 
     @Test

@@ -30,7 +30,6 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,7 +37,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 // PLATFORM-LEAK: the cables leave the network in one NeoForge transaction, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -114,7 +113,12 @@ public final class CableLayerItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (player.isSecondaryUseActive()) {
             ItemStack layer = player.getItemInHand(hand);
             if (layer.has(LayerContent.START.get()) && player instanceof ServerPlayer serverPlayer) {
@@ -201,10 +205,10 @@ public final class CableLayerItem extends Item {
         if (network == null) {
             return new Result(Outcome.NO_NETWORK, 0, null);
         }
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         ConduitItem cable = cable(layer);
         BlockState placed = cable.getBlock().defaultBlockState();
-        CollisionContext collision = CollisionContext.placementContext(player);
+        CollisionContext collision = CollisionContext.of(player);
         List<BlockPos> free = new ArrayList<>();
         BlockPos blocked = null;
         for (BlockPos pos : LayerPath.between(from, to)) {
@@ -267,7 +271,7 @@ public final class CableLayerItem extends Item {
     /** Places one cable at {@code pos} as {@code player} would; true when the cable is there afterwards. */
     private static boolean place(ServerPlayer player, InteractionHand hand, ConduitItem cable, BlockPos pos,
             @Nullable DyeColor colour) {
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         ItemStack one = new ItemStack(cable);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
         one.useOn(new UseOnContext(level, player, hand, one, hit));
@@ -332,9 +336,10 @@ public final class CableLayerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(LayerContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
         PocketUplinkItem.appendLink(stack, lines);
         Component cableName = name(cable(stack));

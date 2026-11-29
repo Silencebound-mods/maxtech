@@ -37,6 +37,6 @@ public final class ResearchTerminalBlockEntity extends StorageDeviceBlockEntity 
 
     @Override
     public boolean inReach(Player player) {
-        return !isRemoved() && player.isWithinBlockInteractionRange(getBlockPos(), RANGE_BUFFER);
+        return !isRemoved() && player.canInteractWithBlock(getBlockPos(), RANGE_BUFFER);
     }
 }

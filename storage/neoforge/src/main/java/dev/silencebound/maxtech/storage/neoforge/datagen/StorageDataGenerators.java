@@ -23,25 +23,22 @@ final class StorageDataGenerators {
     }
 
     @SubscribeEvent
-    static void gatherData(GatherDataEvent.Client event) {
+    static void gatherData(GatherDataEvent event) {
         // Module recipes carry the content toggle's condition, a NeoForge type the common declarations cannot name.
         StorageModules.installGate((output, toggle) -> output.withConditions(new ContentEnabledCondition(toggle)));
         ContentDatagen.providers(ModContent.CONTENT).language(StorageLanguageProvider::new)
                 .models(StorageModelProvider::new).blockTags(StorageBlockTagsProvider::new)
                 .loot(new LootTableProvider.SubProviderEntry(StorageOreLoot::new, LootContextParamSets.BLOCK))
                 .register(event);
-        event.createProvider(StorageMachineRecipeProvider.Runner::new);
+        event.createProvider((output, registries) -> new dev.silencebound.maxtech.storage.shim.data.NamedProvider(
+                "Storage machine recipes", new StorageMachineRecipeProvider(output, registries)));
         event.createDatapackRegistryObjects(
                 ResearchSourceDatagen.add(ResearchDatagen.add(StorageWorldgenData.registries())));
         event.createProvider(ResearchDatagen.LootModifiers::new);
-        event.createProvider(ResearchSourceDatagen.TradeTags::new);
-        event.createProvider(ResearchSourceDatagen.LootModifiers::new);
         event.createProvider(StorageWorldgenTags.Biomes::new);
         event.createProvider(StorageWorldgenTags.DimensionTypes::new);
         event.createProvider(StorageAdvancements::provider);
         event.createProvider(SensorReaderDatagen::new);
         event.createProvider(LogicTemplateDatagen::new);
-        event.createProvider(CuriosSlotDatagen.Entities::new);
-        event.createProvider(CuriosSlotDatagen.Tags::new);
     }
 }

@@ -41,7 +41,8 @@ public final class SubnetContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SubnetBlockEntity>> SUBNET_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("subnet_controller", () -> new BlockEntityType<>(SubnetBlockEntity::new, Set.of(SUBNET.get())));
+            .register("subnet_controller",
+                    () -> new BlockEntityType<>(SubnetBlockEntity::new, Set.of(SUBNET.get()), null));
 
     static {
         ModContent.CONTENT.translation(SubnetTexts.INFO_MODE, "Subnet: %s, priority %s, filter %s");

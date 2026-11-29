@@ -88,7 +88,7 @@ public final class LogicAdmin {
             if (logic == null) {
                 continue;
             }
-            String dimension = level.dimension().identifier().toString();
+            String dimension = level.dimension().location().toString();
             long now = level.getGameTime();
             for (NetworkState network : logic.networks()) {
                 for (NetworkDevice device : network.devices()) {
@@ -152,7 +152,7 @@ public final class LogicAdmin {
         worker.setEnabled(index, enabled);
         ServerPlayer player = source.getPlayer();
         Optional<UUID> actor = player == null ? Optional.empty() : Optional.of(player.getUUID());
-        String name = player == null ? source.getTextName() : player.getGameProfile().name();
+        String name = player == null ? source.getTextName() : player.getGameProfile().getName();
         worker.record(index, new HistoryEntry(source.getLevel().getGameTime(), System.currentTimeMillis(), actor, name,
                 List.of(GraphChange.of(enabled ? LogicLang.HISTORY_ADMIN_ON : LogicLang.HISTORY_ADMIN_OFF))));
         return Result.DONE;

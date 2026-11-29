@@ -15,8 +15,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * An antenna mount (M6d; a standalone network device since M7R item 4): a device on its network like any other that,
@@ -111,9 +111,25 @@ public final class AntennaMountBlockEntity extends ServiceDeviceBlockEntity impl
     }
 
     /** Broken (not unloaded): the antenna lets go of this mount. */
+    private boolean portUnloading;
+
     @Override
+    public void onChunkUnloaded() {
+        portUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (!portUnloading && !isRemoved()
+                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            preRemoveSideEffects(worldPosition, getBlockState());
+        }
+        super.setRemoved();
+    }
+
+    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
         if (level instanceof ServerLevel server && antenna != Antennas.NONE) {
             BlockPos far = BlockPos.of(antenna);
             if (server.isLoaded(far) && server.getBlockEntity(far) instanceof AntennaBlockEntity other
@@ -136,8 +152,11 @@ public final class AntennaMountBlockEntity extends ServiceDeviceBlockEntity impl
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         if (antenna != Antennas.NONE) {
             output.putLong(ANTENNA, antenna);
             output.putInt(ANTENNA_TIER, antennaTier);
@@ -147,7 +166,7 @@ public final class AntennaMountBlockEntity extends ServiceDeviceBlockEntity impl
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        antenna = input.getLongOr(ANTENNA, Antennas.NONE);
-        antennaTier = input.getIntOr(ANTENNA_TIER, 1);
+        antenna = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, ANTENNA, Antennas.NONE);
+        antennaTier = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, ANTENNA_TIER, 1);
     }
 }

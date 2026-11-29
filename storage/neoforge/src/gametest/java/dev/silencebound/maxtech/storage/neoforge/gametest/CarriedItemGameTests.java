@@ -54,8 +54,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -68,7 +68,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Lib's carried-item finder ({@link CarriedItems}) and Storage's gadgets on it: with a fake extra slot standing in for
@@ -79,7 +79,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CarriedItemGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
@@ -157,7 +157,7 @@ public final class CarriedItemGameTests {
         helper.assertTrue(BeltRestock.beltOf(player) == belt, "belt in slot 8");
 
         ItemStack terminal = new ItemStack(SignalContent.WIRELESS_TERMINAL.get());
-        inventory.setSelectedSlot(3);
+        inventory.selected = 3;
         inventory.setItem(3, terminal);
         helper.assertValueEqual(CarriedItems.locate(player, WirelessTerminalItem.class),
                 Optional.of(CarriedSlot.hand(player, InteractionHand.MAIN_HAND)), "selected slot");
@@ -283,7 +283,8 @@ public final class CarriedItemGameTests {
         TestStorage.TestDevice drive = network(helper);
         // Powered, so no low power alarm (M7C item 16) pings the holder first.
         NetworkGameTests.power(helper, CORE, 1_000_000);
-        ServerPlayer holder = researched(helper, helper.makeMockServerPlayerInLevel());
+        ServerPlayer holder = researched(helper,
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper));
         UUID id = holder.getUUID();
         PINGS.remove(id);
         ItemStack remote = charged(bound(helper, new ItemStack(RemoteContent.REMOTE.get())));

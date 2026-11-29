@@ -3,11 +3,11 @@ package dev.silencebound.maxtech.storage.devicetab.client;
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -22,7 +22,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
  * {@link #extractPanel} and call {@code super} in {@code init}, {@code keyPressed} and {@code mouseClicked}. Client
  * only.
  */
-public abstract class DeviceScreen<M extends AbstractContainerMenu> extends AbstractContainerScreen<M> {
+public abstract class DeviceScreen<M extends AbstractContainerMenu>
+        extends
+            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<M> {
     protected final DeviceTabs tabs;
 
     protected DeviceScreen(M menu, Inventory inventory, Component title, int width, int height) {
@@ -93,7 +95,7 @@ public abstract class DeviceScreen<M extends AbstractContainerMenu> extends Abst
             hoveredSlot = null;
         }
         if (tabs.coversPanel()) {
-            graphics.nextStratum();
+            graphics.graphics().pose().translate(0.0F, 0.0F, 200.0F);
             tabs.extract(graphics, font, mouseX, mouseY);
             tabs.extractFlyoutWidgets(graphics, mouseX, mouseY, a);
         }
@@ -123,8 +125,8 @@ public abstract class DeviceScreen<M extends AbstractContainerMenu> extends Abst
 
     /** The tabs and the open flyout count as inside, so a click there never throws the carried stack. */
     @Override
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
-        return super.hasClickedOutside(mouseX, mouseY, left, top) && !tabs.contains(mouseX, mouseY);
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int portButton) {
+        return super.hasClickedOutside(mouseX, mouseY, left, top, portButton) && !tabs.contains(mouseX, mouseY);
     }
 
     /** The tab column and the open flyout, for recipe viewers to keep clear of. */

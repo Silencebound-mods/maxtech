@@ -16,9 +16,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: the tablet moves items in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -166,7 +166,7 @@ public final class TabletAccess {
 
     @SuppressWarnings("ReferenceEquality") // levels are compared by identity
     boolean bridgePaid(NetworkState network, TransactionContext transaction) {
-        return core.getLevel() == player.level() || DimensionBridge.pay(network, transaction);
+        return core.getLevel() == player.serverLevel() || DimensionBridge.pay(network, transaction);
     }
 
     /** The network as a recipe transfer's ingredient source: items come out of it and cleared grid items go into it. */

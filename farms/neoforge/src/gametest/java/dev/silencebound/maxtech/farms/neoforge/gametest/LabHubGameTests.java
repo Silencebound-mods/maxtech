@@ -29,16 +29,16 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -49,22 +49,22 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -76,7 +76,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class LabHubGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final BlockPos HUB = new BlockPos(1, 1, 1);
     private static final int COAL_TICKS = 1600;
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
@@ -115,7 +115,8 @@ public final class LabHubGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
     }
 
@@ -124,8 +125,9 @@ public final class LabHubGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("lab_hub"));
         for (String name : TESTS.keySet()) {
             event.registerTest(MaxtechFarms.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
-                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -537,7 +539,7 @@ public final class LabHubGameTests {
         larger.set(HubStorage.SIZE, new ItemStack(Items.BONE, 9));
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
         larger.save(out.child("items"));
-        hub.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, out.buildResult()));
+        hub.loadWithComponents(out.buildResult(), registries);
         helper.assertValueEqual(hub.storage().slots().overflow().size(), 1, "overflow after loading");
         helper.assertTrue(!hub.isPristine(), "a hub with overflow counts as pristine");
         helper.getLevel().destroyBlock(helper.absolutePos(HUB), true);
@@ -619,8 +621,9 @@ public final class LabHubGameTests {
         CompoundTag saved = hub.saveCustomOnly(registries);
         BlockPos other = new BlockPos(2, 1, 1);
         helper.setBlock(other, FarmsContent.LAB_HUB.get());
-        LabHubBlockEntity loaded = helper.getBlockEntity(other, LabHubBlockEntity.class);
-        loaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+        LabHubBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                other, LabHubBlockEntity.class);
+        loaded.loadWithComponents(saved, registries);
         helper.assertTrue(ItemStack.matches(loaded.storage().pendingRemainder(), new ItemStack(Items.BUCKET)),
                 "pending remainder after loading " + loaded.storage().pendingRemainder());
         helper.setBlock(other, Blocks.AIR);
@@ -665,25 +668,32 @@ public final class LabHubGameTests {
         helper.assertTrue(storage.pendingRemainder().is(Items.BUCKET), "no pending bucket");
         CompoundTag saved = hub.saveCustomOnly(registries);
         rename(saved, Map.of("minecraft:bucket", "gone_mod:bucket"));
-        helper.assertTrue(!saved.getCompoundOrEmpty("pending_remainder").isEmpty(), "no pending remainder saved");
-        hub.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+        helper.assertTrue(
+                !dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, "pending_remainder").isEmpty(),
+                "no pending remainder saved");
+        hub.loadWithComponents(saved, registries);
         helper.assertTrue(storage.pendingRemainderUnknown(), "the unknown remainder was not kept");
         helper.assertTrue(storage.pendingRemainder().isEmpty(), "an unknown remainder loaded as an item");
         helper.assertTrue(!hub.isPristine(), "a hub with an unknown remainder counts as pristine");
         storage.slots().set(HubStorage.OUTPUT_FIRST, ItemStack.EMPTY);
         helper.assertValueEqual(storage.takeFuel(helper.getLevel(), () -> {
         }), 0, "fuel taken past an unknown remainder");
-        helper.assertValueEqual(hub.saveCustomOnly(registries).getCompoundOrEmpty("pending_remainder"),
-                saved.getCompoundOrEmpty("pending_remainder"), "unknown remainder saved back");
+        helper.assertValueEqual(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(hub.saveCustomOnly(registries),
+                        "pending_remainder"),
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, "pending_remainder"),
+                "unknown remainder saved back");
 
         helper.getLevel().destroyBlock(helper.absolutePos(HUB), true);
         LabHubBlockEntity placed = placeDrop(helper);
         helper.assertTrue(placed.storage().pendingRemainderUnknown(), "the dropped hub lost the unknown remainder");
         CompoundTag back = placed.saveCustomOnly(registries);
-        helper.assertValueEqual(back.getCompoundOrEmpty("pending_remainder"),
-                saved.getCompoundOrEmpty("pending_remainder"), "dropped hub's save");
+        helper.assertValueEqual(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(back, "pending_remainder"),
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, "pending_remainder"),
+                "dropped hub's save");
         rename(back, Map.of("gone_mod:bucket", "minecraft:bucket"));
-        placed.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, back));
+        placed.loadWithComponents(back, registries);
         helper.assertTrue(!placed.storage().pendingRemainderUnknown(), "still unknown with the mod back");
         helper.assertTrue(ItemStack.matches(placed.storage().pendingRemainder(), new ItemStack(Items.BUCKET)),
                 "remainder with the mod back " + placed.storage().pendingRemainder());
@@ -723,8 +733,10 @@ public final class LabHubGameTests {
         helper.assertTrue(placed.storage().slots().unknown(HubStorage.SAMPLER), "sampler slot lost its unknown item");
         helper.assertTrue(placed.storage().slots().unknown(HubStorage.OUTPUT_FIRST), "output lost its unknown item");
         CompoundTag after = placed.saveCustomOnly(registries);
-        helper.assertValueEqual(after.getCompoundOrEmpty("items"), before.getCompoundOrEmpty("items"), "items saved");
-        helper.assertValueEqual(after.getCompoundOrEmpty("nutrient"), before.getCompoundOrEmpty("nutrient"), "tank");
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(after, "items"),
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(before, "items"), "items saved");
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(after, "nutrient"),
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(before, "nutrient"), "tank");
         helper.succeed();
     }
 
@@ -741,12 +753,12 @@ public final class LabHubGameTests {
         hub.storage().slots().set(HubStorage.SAMPLER, ItemStack.EMPTY);
         hub.storage().slots().set(HubStorage.OUTPUT_FIRST, ItemStack.EMPTY);
         hub.storage().tank().clear();
-        hub.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, saved));
+        hub.loadWithComponents(saved, registries);
         return hub;
     }
 
     private static void rename(CompoundTag tag, Map<String, String> ids) {
-        for (String key : List.copyOf(tag.keySet())) {
+        for (String key : List.copyOf(tag.getAllKeys())) {
             Tag value = tag.get(key);
             if (value instanceof CompoundTag child) {
                 rename(child, ids);
@@ -756,8 +768,8 @@ public final class LabHubGameTests {
                         rename(child, ids);
                     }
                 }
-            } else if (value instanceof StringTag string && ids.containsKey(string.value())) {
-                tag.putString(key, ids.get(string.value()));
+            } else if (value instanceof StringTag string && ids.containsKey(string.getAsString())) {
+                tag.putString(key, ids.get(string.getAsString()));
             }
         }
     }
@@ -798,7 +810,8 @@ public final class LabHubGameTests {
         BlockPos below = helper.absolutePos(place.below());
         item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(below), Direction.UP, below, false)));
-        return helper.getBlockEntity(place, LabHubBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, place,
+                LabHubBlockEntity.class);
     }
 
     /** The dropped hubs near {@link #HUB}. */
@@ -810,7 +823,8 @@ public final class LabHubGameTests {
     /** A player with a connection, so the game mode's use and break paths run as for a real client. */
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static ServerPlayer player(GameTestHelper helper, GameType mode) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         player.setGameMode(mode);
         return player;
     }
@@ -825,13 +839,14 @@ public final class LabHubGameTests {
 
     private static LabHubBlockEntity hub(GameTestHelper helper) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
-        return helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, HUB,
+                LabHubBlockEntity.class);
     }
 
     private static <T> T capability(GameTestHelper helper, BlockCapability<T, @Nullable Direction> capability) {
         T handler = helper.getLevel().getCapability(capability, helper.absolutePos(HUB), Direction.UP);
         if (handler == null) {
-            throw helper.assertionException(Component.literal("no " + capability.name()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no " + capability.name()));
         }
         return handler;
     }

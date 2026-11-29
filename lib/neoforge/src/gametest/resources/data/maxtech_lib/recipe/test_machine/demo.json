@@ -3,11 +3,15 @@
   "mode": "fine",
   "inputs": [
     {
-      "ingredient": "#c:ingots/iron",
+      "ingredient": {
+        "tag": "c:ingots/iron"
+      },
       "count": 2
     },
     {
-      "ingredient": "#c:gems/diamond",
+      "ingredient": {
+        "tag": "c:gems/diamond"
+      },
       "consumed": false
     }
   ],
@@ -22,7 +26,7 @@
         "kind": "maxtech_lib:fluid",
         "id": "minecraft:water",
         "components": {
-          "minecraft:custom_name": "Holy"
+          "minecraft:custom_name": "\"Holy\""
         }
       },
       "amount": 100

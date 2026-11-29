@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.terminal;
 
 import java.util.function.BooleanSupplier;
 // PLATFORM-LEAK: a source's action cost is journaled in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**

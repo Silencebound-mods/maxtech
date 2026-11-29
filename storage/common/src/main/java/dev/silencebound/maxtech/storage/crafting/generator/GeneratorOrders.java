@@ -14,8 +14,8 @@ import java.util.UUID;
 import java.util.function.ToLongFunction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * The open orders of one {@link dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource}: units still owed

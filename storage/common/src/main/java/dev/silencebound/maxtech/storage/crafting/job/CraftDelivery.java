@@ -19,9 +19,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 // PLATFORM-LEAK: the delivery moves items into the player's inventory in NeoForge's transfer transaction (PRD 7.2).
-import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
+import dev.silencebound.maxtech.lib.shim.transfer.item.PlayerInventoryWrapper;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -166,7 +166,9 @@ public record CraftDelivery(Kind kind, String label) {
         ServerPlayer player = id == null
                 ? null
                 : installed != null ? installed.apply(id) : level.getServer().getPlayerList().getPlayer(id);
-        return player != null && player.level() == level && player.isAlive() && !player.isSpectator() ? player : null;
+        return player != null && player.serverLevel() == level && player.isAlive() && !player.isSpectator()
+                ? player
+                : null;
     }
 
     /**

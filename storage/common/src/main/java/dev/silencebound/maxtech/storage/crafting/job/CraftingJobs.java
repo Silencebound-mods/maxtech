@@ -14,7 +14,7 @@ import java.util.UUID;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * ones are dropped by {@link #remove}. Keyed by job id in submission order, which is the order CPUs take them in (area
  * A adds player-first ordering on top). Server thread only.
  */
-public final class CraftingJobs extends SavedData {
+public final class CraftingJobs extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
     /** A job naming an item of a removed mod is kept as saved ({@link KeptList}) instead of losing every job. */
     public static final Codec<CraftingJobs> CODEC = KeptList.codec(CraftingJob.CODEC).xmap(CraftingJobs::new,
             jobs -> KeptList.of(new ArrayList<>(jobs.jobs.values()), jobs.kept));

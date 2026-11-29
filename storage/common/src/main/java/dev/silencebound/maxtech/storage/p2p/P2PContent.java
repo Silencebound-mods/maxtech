@@ -25,7 +25,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
@@ -67,7 +67,7 @@ public final class P2PContent {
                 for (P2PKind kind : P2PKind.values()) {
                     blocks.add(block(kind).get());
                 }
-                return new BlockEntityType<>(P2PBlockEntity::new, Set.copyOf(blocks));
+                return new BlockEntityType<>(P2PBlockEntity::new, Set.copyOf(blocks), null);
             });
 
     private static final String PREFIX = MaxtechStorage.MOD_ID + ".p2p.";

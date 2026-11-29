@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterMenu;
 import dev.silencebound.maxtech.storage.workbench.WorkbenchContent;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -25,7 +25,9 @@ import org.jspecify.annotations.Nullable;
  * beside them, a clear-unknown button only while the list keeps entries of a removed mod, and the player's inventory.
  * Everything it shows comes from the held filter as the slot sync brought it. Client only.
  */
-public final class ViewFilterScreen extends AbstractContainerScreen<ViewFilterMenu> {
+public final class ViewFilterScreen
+        extends
+            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<ViewFilterMenu> {
     private static final int BUTTON_X = ViewFilterMenu.ENTRY_X + 3 * 18 + 8;
     private static final int BUTTON_WIDTH = ViewFilterMenu.WIDTH - 8 - BUTTON_X;
 
@@ -99,8 +101,10 @@ public final class ViewFilterScreen extends AbstractContainerScreen<ViewFilterMe
 
     /** Over a tag entry, names its tag; over an empty entry with an empty cursor, says how entries work. */
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        super.extractTooltip(graphics, mouseX, mouseY);
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         int index = entryAt(mouseX, mouseY);
         if (index < 0 || !menu.getCarried().isEmpty()) {
             return;

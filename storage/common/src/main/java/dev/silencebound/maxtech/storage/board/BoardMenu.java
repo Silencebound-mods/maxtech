@@ -176,7 +176,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
             message = moved > 0
                     ? BoardService.FULFILLED_KEY
                     : NetworkAccess.canConfigure(serverPlayer, current)
-                            ? BoardService.nothingMoved(serverPlayer.level().getServer(), current, id - FULFIL)
+                            ? BoardService.nothingMoved(serverPlayer.serverLevel().getServer(), current, id - FULFIL)
                             : BoardService.DENIED_KEY;
         } else if (id >= CANCEL && id < CANCEL + BoardData.MAX_ID) {
             if (!BoardService.cancel(serverPlayer, current, id - CANCEL)) {
@@ -202,7 +202,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
 
     private static void tell(ServerPlayer player, @Nullable String message) {
         if (message != null && player.connection != null) {
-            player.sendOverlayMessage(Component.translatable(message));
+            player.displayClientMessage(Component.translatable(message), true);
         }
     }
 
@@ -231,7 +231,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
             return;
         }
         syncGrid(current, player);
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
         BoardData data = BoardData.get(server);
         if (data.version() == sentVersion) {
             return;

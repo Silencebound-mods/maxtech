@@ -18,11 +18,11 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: the battery is journaled in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -74,7 +74,7 @@ public final class PortableCellSource implements TerminalSource {
         if (!(stack.getItem() instanceof PortableCellItem item) || data == null || type == null) {
             return null;
         }
-        CellStorage storage = CellStorage.get(player.level().getServer());
+        CellStorage storage = CellStorage.get(player.serverLevel().getServer());
         if (!data.hasId()) {
             data = data.withId(storage.newId());
             stack.set(ModDataComponents.CELL.get(), data);

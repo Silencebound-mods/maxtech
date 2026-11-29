@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.sensor;
 
 import java.util.Optional;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluid;
@@ -230,15 +230,15 @@ public record SensorRef(Kind kind, String name, @Nullable Item item, @Nullable F
                 default -> {
                 }
             }
-            Identifier key = Identifier.tryParse(rest);
+            ResourceLocation key = ResourceLocation.tryParse(rest);
             if (key == null) {
                 return Optional.empty();
             }
             if (kind == Kind.ITEM) {
-                Item found = BuiltInRegistries.ITEM.getValue(key);
+                Item found = BuiltInRegistries.ITEM.get(key);
                 return found == Items.AIR ? Optional.empty() : Optional.of(item(found));
             }
-            Fluid found = BuiltInRegistries.FLUID.getValue(key);
+            Fluid found = BuiltInRegistries.FLUID.get(key);
             return found == Fluids.EMPTY ? Optional.empty() : Optional.of(fluid(found));
         }
         return Optional.empty();

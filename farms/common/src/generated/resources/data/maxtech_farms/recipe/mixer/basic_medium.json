@@ -4,7 +4,9 @@
   "energy_per_tick": 10,
   "inputs": [
     {
-      "ingredient": "minecraft:bone_meal"
+      "ingredient": {
+        "item": "minecraft:bone_meal"
+      }
     }
   ],
   "tank_inputs": [

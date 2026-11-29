@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -16,7 +16,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 
@@ -53,12 +52,12 @@ public final class ResearchScannerItem extends Item {
         if (player == null) {
             return InteractionResult.PASS;
         }
-        if (player.getCooldowns().isOnCooldown(stack)) {
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) {
             // Not PASS: the block's own use would run instead.
             return InteractionResult.FAIL;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            player.getCooldowns().addCooldown(stack, StorageServerConfig.SCANNER_COOLDOWN.getAsInt());
+            player.getCooldowns().addCooldown(stack.getItem(), StorageServerConfig.SCANNER_COOLDOWN.getAsInt());
             Block block = context.getLevel().getBlockState(context.getClickedPos()).getBlock();
             Result result = scan(serverPlayer, block);
             SourcePoints.tell(serverPlayer, switch (result) {
@@ -76,9 +75,9 @@ public final class ResearchScannerItem extends Item {
         if (!Research.active()) {
             return Result.OFF;
         }
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
         ResearchTeam team = Research.team(player, false);
-        Identifier id = BuiltInRegistries.BLOCK.getKey(block);
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
         if (!SourceData.get(server).scan(team, id)) {
             return Result.KNOWN;
         }
@@ -87,8 +86,9 @@ public final class ResearchScannerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         builder.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

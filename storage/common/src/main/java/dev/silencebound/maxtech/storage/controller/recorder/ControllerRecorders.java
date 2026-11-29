@@ -15,8 +15,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -441,7 +441,7 @@ public final class ControllerRecorders {
         ledger.load(input.read(LEDGER, LEDGER_CODEC).orElseGet(LedgerBook::new));
         rules.clear();
         List<AlarmSettings> saved = input.read(RULES, AlarmSettings.CODEC.listOf()).orElse(List.of());
-        int on = input.getIntOr(RULES_ON, 0);
+        int on = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, RULES_ON, 0);
         for (int i = 0; i < saved.size() && i < MOST_RULES; i++) {
             AlarmWorker worker = new AlarmWorker(ruleHost);
             worker.load(saved.get(i), (on & (1 << i)) != 0);

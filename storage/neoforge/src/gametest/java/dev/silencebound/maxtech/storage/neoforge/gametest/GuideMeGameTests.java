@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.neoforge.guide.GuideConfigText;
-import dev.silencebound.maxtech.lib.neoforge.guide.GuideWebExport;
 import dev.silencebound.maxtech.lib.neoforge.guide.LibGuides;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
@@ -41,15 +40,15 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
@@ -60,7 +59,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.resource.ResourcePackLoader;
 import net.neoforged.neoforgespi.language.IModFileInfo;
 
@@ -74,30 +73,18 @@ import net.neoforged.neoforgespi.language.IModFileInfo;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class GuideMeGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_7x2x3");
-    private static final String[] NAMES = {"guide_guideme_tags", "guide_guideme_web"};
-    /**
-     * The tags GuideME 26.1.15-beta's website generator draws ({@code WebPageCompiler.compileCustomElement}); any other
-     * tag is drawn as an error on the website unless {@link GuideWebExport} rewrites it at export. Not
-     * {@code SubPages}: its attribute record has no constructor in the published jar, so the generator fails on it.
-     */
-    private static final Set<String> WEB_TAGS = Set.of("BlockImage", "CategoryIndex", "Column", "ItemLink", "ItemImage",
-            "ItemIcon", "ItemGrid", "Recipe", "RecipeFor", "RecipesFor", "Row", "GameScene");
-    /**
-     * The scene children the website generator accepts ({@code WebPageCompiler.compileGameScene}), without the
-     * annotations, which {@link GuideWebExport#DROPPED} leaves out.
-     */
-    private static final Set<String> WEB_SCENE_ELEMENTS = Set.of("ImportStructure", "Block", "IsometricCamera");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_7x2x3");
+    private static final String[] NAMES = {"guide_guideme_tags"};
     /** The structure files a page may import: the scenes {@link GuideScenes} builds ({@code guide_scene_*}). */
     private static final Set<String> SCENE_FILES = sceneFiles();
     /** The facings whose front the default scene camera sees ({@code Page#facing}). */
     private static final Set<String> SCENE_FACINGS = Set.of("north", "east", "up");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> GuideMeGameTests::tags);
-        FUNCTIONS.register(NAMES[1], () -> GuideMeGameTests::web);
     }
 
     private GuideMeGameTests() {
@@ -116,8 +103,9 @@ public final class GuideMeGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("guideme"));
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 20, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -139,11 +127,11 @@ public final class GuideMeGameTests {
         helper.assertTrue(tags.contains("Config") && tags.contains("ItemLink"), "tag names found: " + tags);
 
         List<String> problems = new ArrayList<>();
-        Map<Identifier, byte[]> assets = new TreeMap<>();
-        Map<Identifier, String> pages = readGuideFolder(assets, problems);
+        Map<ResourceLocation, byte[]> assets = new TreeMap<>();
+        Map<ResourceLocation, String> pages = readGuideFolder(assets, problems);
         helper.assertTrue(pages.size() >= 40, "found " + pages.size() + " pages");
         Set<String> used = new HashSet<>();
-        for (Map.Entry<Identifier, String> page : pages.entrySet()) {
+        for (Map.Entry<ResourceLocation, String> page : pages.entrySet()) {
             ParsedGuidePage parsed;
             try {
                 parsed = PageCompiler.parse(MaxtechStorage.MOD_ID, "en_us", page.getKey(), page.getValue());
@@ -159,70 +147,9 @@ public final class GuideMeGameTests {
         helper.succeed();
     }
 
-    /**
-     * The guide website: every tag on a page is one GuideME's website draws or one {@link GuideWebExport} rewrites, and
-     * the rewrite turns {@code <Config>} (inline and on its own line) and {@code <KeyBind>} into bold text that
-     * GuideME's own JSON reader still reads.
-     */
-    private static void web(GameTestHelper helper) {
-        List<String> problems = new ArrayList<>();
-        Map<Identifier, String> pages = readGuideFolder(new TreeMap<>(), problems);
-        for (Map.Entry<Identifier, String> page : pages.entrySet()) {
-            webTags(page.getKey(),
-                    PageCompiler.parse(MaxtechStorage.MOD_ID, "en_us", page.getKey(), page.getValue()).getAstRoot(),
-                    false, problems);
-        }
-        helper.assertValueEqual(List.of(), problems, "tags the guide website cannot draw");
-
-        String key = "network.channels.tier1";
-        String expected = GuideWebExport.configText(key, MaxtechStorage.MOD_ID, "channels").orElseThrow();
-        String config = "<Config key=\"" + key + "\" unit=\"channels\" />";
-        // The bare "interactive" attribute: GuideME's export writes it without a value, which its reader rejects;
-        // the annotation is dropped.
-        String text = "Up to " + config + ", key <KeyBind id=\"key.guideme.guide\" />.\n\n" + config + "\n\n"
-                + "<GameScene zoom=\"2\" interactive>\n<DiamondAnnotation pos=\"0 0 0\">\nmarker\n"
-                + "</DiamondAnnotation>\n</GameScene>\n";
-        ParsedGuidePage parsed = PageCompiler.parse(MaxtechStorage.MOD_ID, "en_us", MaxtechStorage.id("web.md"), text);
-        Gson gson = new GsonBuilder().registerTypeHierarchyAdapter(MdAstNode.class, new MdAstNodeAdapter()).create();
-        JsonObject root = new JsonObject();
-        root.add("astRoot", gson.toJsonTree(parsed.getAstRoot(), MdAstNode.class));
-        new GuideWebExport(MaxtechStorage.MOD_ID,
-                id -> id.equals("key.guideme.guide") ? Optional.of("G") : Optional.empty()).postProcess(root);
-        String json = root.toString();
-        helper.assertFalse(
-                json.contains("\"Config\"") || json.contains("\"KeyBind\"") || json.contains("\"DiamondAnnotation\""),
-                "tags left: " + json);
-        helper.assertTrue(json.indexOf(expected) != json.lastIndexOf(expected), expected + " twice in " + json);
-        MdAstNode back = gson.fromJson(root.get("astRoot"), MdAstNode.class);
-        helper.assertTrue(back.toText().contains("Up to " + expected + ", key G."), "read back: " + back.toText());
-        helper.succeed();
-    }
-
-    private static void webTags(Identifier page, Object node, boolean inScene, List<String> problems) {
-        boolean scene = false;
-        if (node instanceof MdxJsxElementFields el) {
-            String name = Objects.requireNonNullElse(el.name(), "");
-            boolean drawn = inScene
-                    ? WEB_SCENE_ELEMENTS.contains(name) || GuideWebExport.DROPPED.contains(name)
-                    : WEB_TAGS.contains(name) || GuideWebExport.TAGS.contains(name)
-                            || name.toLowerCase(Locale.ROOT).equals(name); // lower case: written out as HTML
-            if (!drawn) {
-                problems.add(page + ": <" + name + "> is not drawn on the guide website");
-            }
-            scene = name.equals(SceneTagCompiler.TAG_NAME);
-            for (Object child : el.children()) {
-                webTags(page, child, scene, problems);
-            }
-        } else if (node instanceof MdAstParent<?> parent) {
-            for (Object child : parent.children()) {
-                webTags(page, child, false, problems);
-            }
-        }
-    }
-
     /** One page's walk: which tags it may use, the structure files beside the pages, and where problems go. */
-    private record Page(Identifier id, Set<String> tags, Set<String> sceneElements, Map<Identifier, byte[]> assets,
-            Set<String> used, List<String> problems) {
+    private record Page(ResourceLocation id, Set<String> tags, Set<String> sceneElements,
+            Map<ResourceLocation, byte[]> assets, Set<String> used, List<String> problems) {
         void walk(Object node, boolean inScene) {
             if (node instanceof MdxJsxElementFields el) {
                 String name = Objects.requireNonNullElse(el.name(), "");
@@ -273,9 +200,9 @@ public final class GuideMeGameTests {
 
         private void block(MdxJsxElementFields el) {
             String idText = el.getAttributeString("id", "");
-            Identifier blockId = idText.contains(":")
-                    ? Identifier.tryParse(idText)
-                    : Identifier.tryBuild(id.getNamespace(), idText);
+            ResourceLocation blockId = idText.contains(":")
+                    ? ResourceLocation.tryParse(idText)
+                    : ResourceLocation.tryBuild(id.getNamespace(), idText);
             Optional<Block> block = blockId == null ? Optional.empty() : BuiltInRegistries.BLOCK.getOptional(blockId);
             if (block.isEmpty()) {
                 problems.add(id + ": <Block> " + idText + " is no block");
@@ -302,18 +229,25 @@ public final class GuideMeGameTests {
             }
             try {
                 CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(bytes), NbtAccounter.unlimitedHeap());
-                if (root.getListOrEmpty("blocks").isEmpty()) {
+                if (dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "blocks").isEmpty()) {
                     problems.add(id + ": " + src + " holds no blocks");
                 }
-                for (int i = 0; i < root.getListOrEmpty("palette").size(); i++) {
-                    String name = root.getListOrEmpty("palette").getCompoundOrEmpty(i).getStringOr("Name", "");
-                    Identifier blockId = Identifier.tryParse(name);
+                for (int i = 0; i < dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "palette")
+                        .size(); i++) {
+                    String name = dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
+                                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "palette"), i),
+                            "Name", "");
+                    ResourceLocation blockId = ResourceLocation.tryParse(name);
                     if (blockId == null || BuiltInRegistries.BLOCK.getOptional(blockId).isEmpty()) {
                         problems.add(id + ": " + src + " names the unknown block " + name);
                     }
-                    CompoundTag properties = root.getListOrEmpty("palette").getCompoundOrEmpty(i)
-                            .getCompoundOrEmpty("Properties");
-                    facing(src + " " + name, "facing", properties.getStringOr("facing", "north"));
+                    CompoundTag properties = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
+                                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "palette"), i),
+                            "Properties");
+                    facing(src + " " + name, "facing",
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(properties, "facing", "north"));
                 }
             } catch (IOException e) {
                 problems.add(id + ": " + src + " cannot be read (" + e.getMessage() + ")");
@@ -346,16 +280,16 @@ public final class GuideMeGameTests {
      * language folders) returned, other files into {@code assets}. Client assets read through each mod file's pack,
      * since a server has no client resources.
      */
-    static Map<Identifier, String> readGuideFolder(Map<Identifier, byte[]> assets, List<String> problems) {
+    static Map<ResourceLocation, String> readGuideFolder(Map<ResourceLocation, byte[]> assets, List<String> problems) {
         String folder = "guides/" + GuideContent.GUIDE.getNamespace() + "/" + GuideContent.GUIDE.getPath();
-        Map<Identifier, String> pages = new TreeMap<>();
+        Map<ResourceLocation, String> pages = new TreeMap<>();
         PackLocationInfo location = new PackLocationInfo("maxtech_guideme_check", Component.empty(), PackSource.DEFAULT,
                 Optional.empty());
         for (IModFileInfo file : ModList.get().getModFiles()) {
             try (PackResources pack = ResourcePackLoader.createPackForMod(file).openPrimary(location)) {
                 for (String namespace : pack.getNamespaces(PackType.CLIENT_RESOURCES)) {
                     pack.listResources(PackType.CLIENT_RESOURCES, namespace, folder, (resourceId, resource) -> {
-                        Identifier id = resourceId.withPath(resourceId.getPath().substring(folder.length() + 1));
+                        ResourceLocation id = resourceId.withPath(resourceId.getPath().substring(folder.length() + 1));
                         try (InputStream in = resource.get()) {
                             byte[] bytes = in.readAllBytes();
                             if (!id.getPath().endsWith(".md")) {

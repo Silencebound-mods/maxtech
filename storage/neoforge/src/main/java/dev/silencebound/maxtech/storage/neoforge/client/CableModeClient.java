@@ -21,8 +21,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -34,8 +33,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
-import net.neoforged.neoforge.model.data.ModelData;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
  * Shows storage cables' connection modes while the player holds a wrench (anything in
@@ -98,14 +97,20 @@ final class CableModeClient {
     }
 
     @SubscribeEvent
-    static void submit(SubmitCustomGeometryEvent event) {
+    static void submit(RenderLevelStageEvent event) {
+        if (!event.getStage().equals(RenderLevelStageEvent.Stage.AFTER_PARTICLES)) {
+            return;
+        }
         if (COLOURS.isEmpty()) {
             return;
         }
-        Vec3 camera = event.getLevelRenderState().cameraRenderState.pos;
+        Vec3 camera = event.getCamera().getPosition();
         RENDERER.camera(camera.x, camera.y, camera.z);
-        SubmitNodeCollector collector = event.getSubmitNodeCollector();
-        collector.submitCustomGeometry(event.getPoseStack(), RenderTypes.debugQuads(), RENDERER);
+        SubmitNodeCollector collector = dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector.of(
+                net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource(),
+                net.minecraft.client.Minecraft.getInstance().font, true);
+        collector.submitCustomGeometry(event.getPoseStack(), net.minecraft.client.renderer.RenderType.debugQuads(),
+                RENDERER);
     }
 
     private static boolean holdsWrench(LocalPlayer player) {

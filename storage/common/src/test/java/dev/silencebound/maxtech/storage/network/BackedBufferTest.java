@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.junit.jupiter.api.Test;
 
 /** A subnet's store backed by its parent ({@link BackedBuffer}): all-or-nothing payments, loops and outputs. */

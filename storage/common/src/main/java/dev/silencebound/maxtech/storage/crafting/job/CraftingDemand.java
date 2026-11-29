@@ -22,7 +22,7 @@ public final class CraftingDemand {
      * its CPU last saw, as for counting outputs.
      */
     public static boolean making(NetworkState network, StackKey key) {
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
         if (runs.all().isEmpty()) {
             return false;
@@ -71,7 +71,7 @@ public final class CraftingDemand {
      * networks pull from their own storage and are left out.
      */
     public static long counted(NetworkState network, StackKey key) {
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         long total = 0;
         for (JobRun run : CraftingRuns.get(level).all()) {
             long pending = run.pull.getLong(key);

@@ -23,23 +23,23 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: tests move items in NeoForge transactions like the network does.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The subnet controller (M6d): for each mode, what the parent and the subnet see of each other, take from each other
@@ -54,7 +54,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 @SuppressWarnings("ReferenceEquality")
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class SubnetGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
     private static final String SETTINGS = "subnet_settings_saved";
@@ -64,7 +64,8 @@ public final class SubnetGameTests {
     private static final String ANTENNA = "subnet_antenna_link_stays_inside";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -102,14 +103,17 @@ public final class SubnetGameTests {
 
     private static void test(RegisterGameTestsEvent event, String name, Holder<TestEnvironmentDefinition<?>> env) {
         event.registerTest(MaxtechStorage.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(name)),
                         new TestData<>(env, STRUCTURE, 200, 0, true)));
     }
 
     /** Places the subnet controller at {@code pos} facing {@code front}. */
     static SubnetBlockEntity subnet(GameTestHelper helper, BlockPos pos, Direction front) {
         helper.setBlock(pos, SubnetContent.SUBNET.get().defaultBlockState().setValue(SubnetBlock.FACING, front));
-        return helper.getBlockEntity(pos, SubnetBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                SubnetBlockEntity.class);
     }
 
     /**
@@ -193,8 +197,7 @@ public final class SubnetGameTests {
         ItemStack item = subnet.toItemStack(helper.getLevel().registryAccess());
         CompoundTag tag = subnet.saveWithoutMetadata(helper.getLevel().registryAccess());
         SubnetBlockEntity loaded = new SubnetBlockEntity(helper.absolutePos(pos), helper.getBlockState(pos));
-        loaded.loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
+        loaded.loadCustomOnly(tag, helper.getLevel().registryAccess());
         helper.assertValueEqual(loaded.mode(), SubnetMode.SHARES_UP, "mode after loading");
         helper.assertValueEqual(loaded.priority(), Integer.MAX_VALUE, "priority after loading");
         helper.assertTrue(loaded.filter().allows(IRON) && !loaded.filter().allows(COBBLE), "filter after loading");

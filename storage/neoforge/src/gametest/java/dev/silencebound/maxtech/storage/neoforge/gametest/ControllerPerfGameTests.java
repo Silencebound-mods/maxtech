@@ -28,14 +28,14 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -73,7 +73,8 @@ public final class ControllerPerfGameTests {
     private static final int SIDE = 100;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -94,10 +95,12 @@ public final class ControllerPerfGameTests {
         register(event, MODULES, MaxtechStorage.id("empty_100x2x101"), 800);
     }
 
-    private static void register(RegisterGameTestsEvent event, String name, Identifier structure, int maxTicks) {
-        Identifier id = MaxtechStorage.id(name);
+    private static void register(RegisterGameTestsEvent event, String name, ResourceLocation structure, int maxTicks) {
+        ResourceLocation id = MaxtechStorage.id(name);
         event.registerTest(id,
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                id),
                         new TestData<>(event.registerEnvironment(id, new StorageTestEnvironment("", "", true)),
                                 structure, maxTicks, 0, true)));
     }
@@ -236,8 +239,8 @@ public final class ControllerPerfGameTests {
             helper.assertValueEqual(controller.blockCount(), 9, "blocks");
             helper.assertValueEqual(controller.members().size(), 0, "nothing attaches (M7R item 6)");
             for (int i = 9; i <= 10; i++) {
-                helper.assertTrue(
-                        helper.getBlockEntity(core.east(i), ResearchTerminalBlockEntity.class).network() == network,
+                helper.assertTrue(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                        .getBlockEntity(helper, core.east(i), ResearchTerminalBlockEntity.class).network() == network,
                         "the terminal at east " + i + " on the network");
             }
             int serving = 0;

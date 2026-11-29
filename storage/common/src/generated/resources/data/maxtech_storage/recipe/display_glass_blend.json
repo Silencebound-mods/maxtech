@@ -2,10 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#c:dusts/lumen_quartz",
-    "#c:glass_blocks"
+    {
+      "tag": "c:dusts/lumen_quartz"
+    },
+    {
+      "tag": "c:glass_blocks"
+    }
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:display_glass_blend"
   }
 }

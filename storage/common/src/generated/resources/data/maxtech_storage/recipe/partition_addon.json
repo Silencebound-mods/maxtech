@@ -2,12 +2,21 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#maxtech_storage:basic_logic_processor",
-    "#maxtech_storage:circuit_board",
-    "#c:gems/lumen_quartz",
-    "#c:dusts/redstone"
+    {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    {
+      "tag": "maxtech_storage:circuit_board"
+    },
+    {
+      "tag": "c:gems/lumen_quartz"
+    },
+    {
+      "tag": "c:dusts/redstone"
+    }
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:partition_addon"
   }
 }

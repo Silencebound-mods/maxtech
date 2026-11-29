@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
@@ -28,7 +28,7 @@ final class SamplerProgressLayer {
     @SubscribeEvent
     static void registerLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, MaxtechFarms.id("sampler_progress"),
-                SamplerProgressLayer::render);
+                (graphics, delta) -> render(GuiGraphicsExtractor.of(graphics), delta));
     }
 
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
@@ -38,8 +38,10 @@ final class SamplerProgressLayer {
                 || !(player.getUseItem().getItem() instanceof SamplerItem)) {
             return;
         }
-        float progress = Mth.clamp(player.getTicksUsingItem(delta.getGameTimeDeltaPartialTick(false))
-                / Math.max(1, player.getUseItem().getUseDuration(player)), 0, 1);
+        float progress = Mth.clamp(
+                (player.isUsingItem() ? player.getTicksUsingItem() + delta.getGameTimeDeltaPartialTick(false) : 0.0F)
+                        / Math.max(1, player.getUseItem().getUseDuration(player)),
+                0, 1);
         int left = (graphics.guiWidth() - WIDTH) / 2;
         int top = graphics.guiHeight() / 2 + OFFSET_Y;
         graphics.fill(left, top, left + WIDTH, top + HEIGHT, BACKGROUND);

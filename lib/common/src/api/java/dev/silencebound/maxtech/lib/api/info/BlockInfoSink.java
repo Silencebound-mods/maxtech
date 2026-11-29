@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.api.info;
 
 import java.util.List;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Receives what a {@link BlockInfoProvider} says about a block. Consumers (the scanner, overlay plugins) implement it.
@@ -59,7 +59,7 @@ public interface BlockInfoSink {
      * Like {@link #status(Tone, Component)}, with the overlay's mark drawn as {@code sprite} instead of a plain dot in
      * the tone's colour. The default ignores the sprite.
      */
-    default void status(Tone tone, Component text, Identifier sprite) {
+    default void status(Tone tone, Component text, ResourceLocation sprite) {
         status(tone, text);
     }
 
@@ -77,7 +77,7 @@ public interface BlockInfoSink {
      * Like {@link #progress(Component, long, long, int)}, with {@code sprite} drawn before the bar to say what it
      * measures (energy, channels). The default ignores the sprite.
      */
-    default void progress(Identifier sprite, Component text, long value, long max, int rgb) {
+    default void progress(ResourceLocation sprite, Component text, long value, long max, int rgb) {
         progress(text, value, max, rgb);
     }
 
@@ -103,7 +103,7 @@ public interface BlockInfoSink {
      * Adds a small icon ({@code sprite}) followed by {@code text}, such as a port's mode arrow and its rate. The
      * default adds {@code text} as a line.
      */
-    default void icon(Identifier sprite, Component text) {
+    default void icon(ResourceLocation sprite, Component text) {
         line(text);
     }
 }

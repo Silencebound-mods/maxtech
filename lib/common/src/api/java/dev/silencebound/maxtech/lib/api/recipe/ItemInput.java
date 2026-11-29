@@ -33,8 +33,8 @@ public record ItemInput(Ingredient ingredient, int count, boolean consumed) {
             .apply(i, ItemInput::new));
     /** Network form, for syncing recipes to clients. */
     public static final StreamCodec<RegistryFriendlyByteBuf, ItemInput> STREAM_CODEC = StreamCodec.composite(
-            Ingredient.CONTENTS_STREAM_CODEC, ItemInput::ingredient, ByteBufCodecs.VAR_INT, ItemInput::count,
-            ByteBufCodecs.BOOL, ItemInput::consumed, ItemInput::new);
+            dev.silencebound.maxtech.lib.shim.misc.IngredientStreamCodec.INSTANCE, ItemInput::ingredient,
+            ByteBufCodecs.VAR_INT, ItemInput::count, ByteBufCodecs.BOOL, ItemInput::consumed, ItemInput::new);
 
     /** Throws {@link IllegalArgumentException} if {@code count} is below 1. */
     public ItemInput {

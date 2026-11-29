@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitLook;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class ConduitAssetsTest {
@@ -16,7 +16,7 @@ class ConduitAssetsTest {
      */
     @Test
     void blockStateNamesTheConduitModelWithTheLook() {
-        ConduitLook look = ConduitLook.solid(Identifier.fromNamespaceAndPath("test", "end"), null, 0x353529,
+        ConduitLook look = ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("test", "end"), null, 0x353529,
                 ConduitLook.TYPE_COLOUR);
         JsonObject model = ConduitAssets.blockState(look).getAsJsonObject("variants").getAsJsonObject("");
         assertEquals(ConduitAssets.MODEL_TYPE, model.get("type").getAsString());
@@ -27,8 +27,8 @@ class ConduitAssetsTest {
     /** Pins the whole block state file as {@code docs/api/conduit-addon.md} shows it. */
     @Test
     void blockStateMatchesTheDocumentedFile() {
-        ConduitLook look = ConduitLook.solid(Identifier.fromNamespaceAndPath("farms", "block/lab_tube_end"),
-                Identifier.fromNamespaceAndPath("farms", "block/lab_tube_core"), 0xD0D8DC, 0xFF6400);
+        ConduitLook look = ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_end"),
+                ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_core"), 0xD0D8DC, 0xFF6400);
         assertEquals(JsonParser.parseString("""
                 {"variants": {"": {"type": "maxtech_lib:conduit", "look": "solid", "end": "farms:block/lab_tube_end",
                  "overlay": "farms:block/lab_tube_core", "colour": "#d0d8dc", "overlay_colour": "#ff6400"}}}
@@ -38,7 +38,7 @@ class ConduitAssetsTest {
     /** Pins a shell conduit's block state file as {@code docs/api/conduit-addon.md} shows it. */
     @Test
     void shellBlockStateMatchesTheDocumentedFile() {
-        ConduitLook look = ConduitLook.shell(Identifier.fromNamespaceAndPath("farms", "block/lab_tube_glass"))
+        ConduitLook look = ConduitLook.shell(ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_glass"))
                 .withBorderColour(0x2E4A52);
         assertEquals(JsonParser.parseString("""
                 {"variants": {"": {"type": "maxtech_lib:conduit", "look": "shell",
@@ -51,7 +51,7 @@ class ConduitAssetsTest {
 
     @Test
     void itemDefinitionNamesTheItemModel() {
-        JsonObject model = ConduitAssets.itemDefinition(Identifier.fromNamespaceAndPath("test", "tube"))
+        JsonObject model = ConduitAssets.itemDefinition(ResourceLocation.fromNamespaceAndPath("test", "tube"))
                 .getAsJsonObject("model");
         assertEquals("minecraft:model", model.get("type").getAsString());
         assertEquals("test:item/tube", model.get("model").getAsString());

@@ -6,7 +6,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The highlights a client shows: one {@link HighlightRequest} per channel with the tick it ends at. Requests arrive
@@ -19,7 +19,7 @@ public final class HighlightStore {
     public static final int MAX_CHANNELS = 64;
     private static final HighlightStore CLIENT = new HighlightStore();
 
-    private final Map<Identifier, Active> channels = new LinkedHashMap<>();
+    private final Map<ResourceLocation, Active> channels = new LinkedHashMap<>();
     private final List<Active> active = new ArrayList<>();
     private long now;
 
@@ -37,7 +37,7 @@ public final class HighlightStore {
         channels.remove(request.channel());
         if (!request.clears()) {
             if (channels.size() >= MAX_CHANNELS) {
-                Iterator<Identifier> oldest = channels.keySet().iterator();
+                Iterator<ResourceLocation> oldest = channels.keySet().iterator();
                 oldest.next();
                 oldest.remove();
             }
@@ -47,7 +47,7 @@ public final class HighlightStore {
     }
 
     /** Removes what {@code channel} shows. */
-    public void clear(Identifier channel) {
+    public void clear(ResourceLocation channel) {
         if (channels.remove(channel) != null) {
             refresh();
         }

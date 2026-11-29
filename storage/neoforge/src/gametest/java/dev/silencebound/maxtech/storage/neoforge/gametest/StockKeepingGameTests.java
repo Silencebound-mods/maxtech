@@ -34,9 +34,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -44,8 +44,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Stock keeping and the crafting card (M7c area D) against a stand-in job queue: the keeper's restart threshold,
@@ -54,7 +54,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class StockKeepingGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey DIRT = ItemKey.of(Items.DIRT);
@@ -182,13 +182,14 @@ public final class StockKeepingGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), StockKeeperContent.KEEPER.get());
         NetworkGameTests.power(helper, controller, 1_000_000);
-        return helper.getBlockEntity(NetworkGameTests.at(3), StockKeeperBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                StockKeeperBlockEntity.class);
     }
 
-    private static NetworkState network(GameTestHelper helper, StockKeeperBlockEntity keeper) {
+    private static NetworkState network(StockKeeperBlockEntity keeper) {
         NetworkState network = keeper.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the keeper is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the keeper is in no network");
         }
         return network;
     }
@@ -228,32 +229,32 @@ public final class StockKeepingGameTests {
     private static void thresholdAndBatches(GameTestHelper helper) {
         StockKeeperBlockEntity keeper = keeper(helper);
         int[] evaluations = new int[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, keeper)).thenExecute(() -> {
-            NetworkGameTests.insert(network(helper, keeper), COBBLE, 50);
+        helper.startSequence().thenWaitUntil(() -> network(keeper)).thenExecute(() -> {
+            NetworkGameTests.insert(network(keeper), COBBLE, 50);
             keeper.worker().setRule(0, rule(COBBLE, 100, 40, 32));
         }).thenIdle(10).thenExecute(() -> {
-            helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 0, "requests at 50");
-            extract(network(helper, keeper), COBBLE, 20);
-        }).thenWaitUntil(() -> helper.assertValueEqual(amounts(QUEUE.calls(network(helper, keeper))), List.of(32L),
-                "first batch")).thenIdle(10).thenExecute(() -> {
-                    helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 1, "one job out at a time");
-                    finishLast(network(helper, keeper));
+            helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 0, "requests at 50");
+            extract(network(keeper), COBBLE, 20);
+        }).thenWaitUntil(
+                () -> helper.assertValueEqual(amounts(QUEUE.calls(network(keeper))), List.of(32L), "first batch"))
+                .thenIdle(10).thenExecute(() -> {
+                    helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 1, "one job out at a time");
+                    finishLast(network(keeper));
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(amounts(QUEUE.calls(network(helper, keeper))),
-                        List.of(32L, 32L), "second batch"))
-                .thenExecute(() -> finishLast(network(helper, keeper)))
-                .thenWaitUntil(() -> helper.assertValueEqual(amounts(QUEUE.calls(network(helper, keeper))),
+                .thenWaitUntil(() -> helper
+                        .assertValueEqual(amounts(QUEUE.calls(network(keeper))), List.of(32L, 32L), "second batch"))
+                .thenExecute(() -> finishLast(network(keeper)))
+                .thenWaitUntil(() -> helper.assertValueEqual(amounts(QUEUE.calls(network(keeper))),
                         List.of(32L, 32L, 6L), "last batch"))
-                .thenExecute(() -> finishLast(network(helper, keeper))).thenIdle(10).thenExecute(() -> {
-                    helper.assertValueEqual(network(helper, keeper).contents().amount(COBBLE), 100L, "stocked");
-                    helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 3, "requests when full");
+                .thenExecute(() -> finishLast(network(keeper))).thenIdle(10).thenExecute(() -> {
+                    helper.assertValueEqual(network(keeper).contents().amount(COBBLE), 100L, "stocked");
+                    helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 3, "requests when full");
                     helper.assertFalse(keeper.worker().filling(0), "still filling at keep");
                     evaluations[0] = keeper.worker().evaluations();
-                    NetworkGameTests.insert(network(helper, keeper), DIRT, 10);
-                    extract(network(helper, keeper), COBBLE, 30);
+                    NetworkGameTests.insert(network(keeper), DIRT, 10);
+                    extract(network(keeper), COBBLE, 30);
                 }).thenIdle(60).thenExecute(() -> {
-                    helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 3,
-                            "requests above the threshold");
+                    helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 3, "requests above the threshold");
                     helper.assertTrue(keeper.worker().evaluations() - evaluations[0] <= 1,
                             "evaluations while idle: " + (keeper.worker().evaluations() - evaluations[0]));
                 }).thenSucceed();
@@ -265,20 +266,20 @@ public final class StockKeepingGameTests {
      */
     private static void priorityAndRedstone(GameTestHelper helper) {
         StockKeeperBlockEntity keeper = keeper(helper);
-        helper.startSequence().thenWaitUntil(() -> network(helper, keeper)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(keeper)).thenExecute(() -> {
             keeper.worker().setRule(2, rule(DIRT, 10, 0, 0).withRedstone(StockRule.Redstone.HIGH));
             keeper.worker().setRule(0, rule(COBBLE, 10, 0, 0).withPriority(1));
             keeper.worker().setRule(1, rule(ItemKey.of(Items.STONE), 10, 0, 0).withPriority(5).withCpuTier(2));
-        }).thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 2, "requests"))
-                .thenIdle(10).thenExecute(() -> {
-                    List<Call> calls = QUEUE.calls(network(helper, keeper));
+        }).thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 2, "requests")).thenIdle(10)
+                .thenExecute(() -> {
+                    List<Call> calls = QUEUE.calls(network(keeper));
                     helper.assertValueEqual(calls.size(), 2, "requests without a signal");
                     helper.assertValueEqual(calls.get(0).request().key(), ItemKey.of(Items.STONE), "first request");
                     helper.assertValueEqual(calls.get(0).request().priority(), 5, "priority sent");
                     helper.assertValueEqual(calls.get(0).request().cpuTier(), 2, "CPU tier sent");
                     helper.setBlock(NetworkGameTests.at(3).above(), Blocks.REDSTONE_BLOCK);
                 }).thenWaitUntil(() -> {
-                    List<Call> calls = QUEUE.calls(network(helper, keeper));
+                    List<Call> calls = QUEUE.calls(network(keeper));
                     helper.assertValueEqual(calls.size(), 3, "requests with a signal");
                     helper.assertValueEqual(calls.get(2).request().key(), DIRT, "redstone rule");
                 }).thenSucceed();
@@ -287,15 +288,15 @@ public final class StockKeepingGameTests {
     /** A refused request waits {@code crafting.stockRetryTicks} (200) before the rule asks again. */
     private static void retryAfterRefusal(GameTestHelper helper) {
         StockKeeperBlockEntity keeper = keeper(helper);
-        helper.startSequence().thenWaitUntil(() -> network(helper, keeper)).thenExecute(() -> {
-            QUEUE.refuse(network(helper, keeper), true);
+        helper.startSequence().thenWaitUntil(() -> network(keeper)).thenExecute(() -> {
+            QUEUE.refuse(network(keeper), true);
             keeper.worker().setRule(0, rule(COBBLE, 10, 0, 0));
-        }).thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 1, "first try"))
+        }).thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 1, "first try"))
                 .thenIdle(150).thenExecute(() -> {
-                    helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 1, "tries within the wait");
-                    QUEUE.refuse(network(helper, keeper), false);
+                    helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 1, "tries within the wait");
+                    QUEUE.refuse(network(keeper), false);
                 }).thenWaitUntil(() -> {
-                    List<Call> calls = QUEUE.calls(network(helper, keeper));
+                    List<Call> calls = QUEUE.calls(network(keeper));
                     helper.assertValueEqual(calls.size(), 2, "tries after the wait");
                     helper.assertTrue(calls.get(1).taken(), "second try taken");
                 }).thenSucceed();
@@ -308,16 +309,15 @@ public final class StockKeepingGameTests {
         StockKeeperBlockEntity keeper = keeper(helper);
         keeper.setOwner(OwnerRecord.of(player));
         MinecraftServer server = helper.getLevel().getServer();
-        helper.startSequence().thenWaitUntil(() -> network(helper, keeper))
+        helper.startSequence().thenWaitUntil(() -> network(keeper))
                 .thenExecute(() -> keeper.worker().setRule(0, rule(COBBLE, 10, 0, 0))).thenIdle(20).thenExecute(() -> {
-                    helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 0,
-                            "requests without research");
+                    helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 0, "requests without research");
                     Research.addPoints(server, team, 1_000_000);
                     for (String node : List.of("port_tier_2", "interface", "stock_keeping")) {
                         helper.assertValueEqual(Research.spendPoints(server, team, MaxtechStorage.id(node)),
                                 Research.Result.DONE, "researching " + node);
                     }
-                }).thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 1,
+                }).thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 1,
                         "requests after research"))
                 .thenSucceed();
     }
@@ -341,8 +341,8 @@ public final class StockKeepingGameTests {
         StockKeeperBlockEntity keeper = keeper(helper);
         keeper.setOwner(OwnerRecord.of(player));
         int[] evaluations = new int[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, keeper)).thenExecute(() -> {
-            NetworkGameTests.insert(network(helper, keeper), COBBLE, 50);
+        helper.startSequence().thenWaitUntil(() -> network(keeper)).thenExecute(() -> {
+            NetworkGameTests.insert(network(keeper), COBBLE, 50);
             keeper.worker().setRule(0, rule(COBBLE, 10, 0, 0));
         }).thenIdle(20).thenExecute(() -> {
             evaluations[0] = keeper.worker().evaluations();
@@ -354,7 +354,7 @@ public final class StockKeepingGameTests {
                     Research.Result.DONE, "own team's unrelated node");
         }).thenIdle(20).thenExecute(() -> {
             helper.assertValueEqual(keeper.worker().evaluations(), evaluations[0], "evaluations after the research");
-            helper.assertValueEqual(QUEUE.calls(network(helper, keeper)).size(), 0, "requests while stocked");
+            helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 0, "requests while stocked");
         }).thenSucceed();
     }
 
@@ -369,7 +369,8 @@ public final class StockKeepingGameTests {
                 List.of(StockRule.EMPTY, kept), "rules in the item");
         BlockPos other = NetworkGameTests.at(6);
         helper.setBlock(other, StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity placed = helper.getBlockEntity(other, StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, other, StockKeeperBlockEntity.class);
         placed.applyComponentsFromItemStack(item);
         helper.assertValueEqual(placed.worker().rule(1), kept, "rule after placing");
         helper.succeed();
@@ -385,8 +386,8 @@ public final class StockKeepingGameTests {
         ResearchTeam team = Research.team(player, true);
         ResearchTree tree = Research.tree(server);
         helper.assertTrue(ResearchUnlocks.isUnlocked(server, team, ResearchGates.CPU_TIER_1), "CPU tier 1 open");
-        for (Identifier gate : List.of(ResearchGates.CPU_TIER_2, ResearchGates.CPU_TIER_3, ResearchGates.STOCK_KEEPER,
-                ResearchGates.CRAFTING_CARD, ResearchGates.PROVIDER_SLOTS)) {
+        for (ResourceLocation gate : List.of(ResearchGates.CPU_TIER_2, ResearchGates.CPU_TIER_3,
+                ResearchGates.STOCK_KEEPER, ResearchGates.CRAFTING_CARD, ResearchGates.PROVIDER_SLOTS)) {
             helper.assertFalse(ResearchUnlocks.isUnlocked(server, team, gate), gate + " open without research");
             List<ResearchTree.Entry> granting = tree.granting(gate);
             helper.assertValueEqual(granting.size(), 1, "nodes granting " + gate);
@@ -409,7 +410,8 @@ public final class StockKeepingGameTests {
         helper.setBlock(NetworkGameTests.at(3), PortContent.PORT.get().defaultBlockState()
                 .setValue(PortBlock.FACING, Direction.EAST).setValue(PortBlock.MODE, PortMode.EXPORT));
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
-        PortBlockEntity port = helper.getBlockEntity(NetworkGameTests.at(3), PortBlockEntity.class);
+        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(3), PortBlockEntity.class);
         port.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         if (card) {
             port.worker().cards().setItem(0, new ItemStack(PortContent.CRAFTING_CARD.get()));
@@ -417,10 +419,10 @@ public final class StockKeepingGameTests {
         return port;
     }
 
-    private static NetworkState network(GameTestHelper helper, PortBlockEntity port) {
+    private static NetworkState network(PortBlockEntity port) {
         NetworkState network = port.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the port is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the port is in no network");
         }
         return network;
     }
@@ -433,18 +435,17 @@ public final class StockKeepingGameTests {
         PortBlockEntity port = exportPort(helper, true);
         int[] mark = new int[1];
         helper.startSequence()
-                .thenWaitUntil(
-                        () -> helper.assertValueEqual(QUEUE.calls(network(helper, port)).size(), 1, "first request"))
+                .thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(port)).size(), 1, "first request"))
                 .thenIdle(150).thenExecute(() -> {
-                    List<Call> calls = QUEUE.calls(network(helper, port));
+                    List<Call> calls = QUEUE.calls(network(port));
                     helper.assertValueEqual(calls.size(), 1, "requests while one is out");
                     helper.assertValueEqual(calls.get(0).request().key(), COBBLE, "requested key");
                     helper.assertValueEqual(calls.get(0).request().amount(), 64L, "requested amount");
-                    QUEUE.refuse(network(helper, port), true);
+                    QUEUE.refuse(network(port), true);
                     calls.get(0).done().accept(BackgroundCrafting.Outcome.FAILED);
                     mark[0] = calls.size();
                 }).thenIdle(300).thenExecute(() -> {
-                    int refused = QUEUE.calls(network(helper, port)).size() - mark[0];
+                    int refused = QUEUE.calls(network(port)).size() - mark[0];
                     helper.assertTrue(refused >= 1 && refused <= 4, "refused requests in 300 ticks: " + refused);
                     helper.assertValueEqual(port.worker().cardRequests(), 1, "requests taken");
                 }).thenSucceed();
@@ -454,12 +455,13 @@ public final class StockKeepingGameTests {
     private static void cardNeedsCardAndResearch(GameTestHelper helper) {
         PortBlockEntity port = exportPort(helper, false);
         helper.startSequence().thenIdle(60).thenExecute(() -> {
-            helper.assertValueEqual(QUEUE.calls(network(helper, port)).size(), 0, "requests without a card");
+            helper.assertValueEqual(QUEUE.calls(network(port)).size(), 0, "requests without a card");
             ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "card_locked");
             Research.team(player, true);
             port.setOwner(OwnerRecord.of(player));
             port.worker().cards().setItem(0, new ItemStack(PortContent.CRAFTING_CARD.get()));
-        }).thenIdle(150).thenExecute(() -> helper.assertValueEqual(QUEUE.calls(network(helper, port)).size(), 0,
-                "requests without research")).thenSucceed();
+        }).thenIdle(150).thenExecute(
+                () -> helper.assertValueEqual(QUEUE.calls(network(port)).size(), 0, "requests without research"))
+                .thenSucceed();
     }
 }

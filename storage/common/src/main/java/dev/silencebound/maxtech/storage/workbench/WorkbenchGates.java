@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -24,12 +24,12 @@ public final class WorkbenchGates {
 
     /** Whether {@code player} may put {@code stack} into a workbench. */
     public static boolean allowed(Player player, ItemStack stack) {
-        Identifier unlock = unlock(stack);
+        ResourceLocation unlock = unlock(stack);
         return unlock == null || ResearchUnlocks.isUnlocked(player, unlock);
     }
 
     /** The unlock {@code stack}'s item needs; {@code null} for none. */
-    public static @Nullable Identifier unlock(ItemStack stack) {
+    public static @Nullable ResourceLocation unlock(ItemStack stack) {
         Item item = stack.getItem();
         if (item instanceof CellCasingItem casing) {
             return unlock(casing.casing());
@@ -59,7 +59,7 @@ public final class WorkbenchGates {
         return stack.is(CellContent.MEMORY_MODULE_6.get()) ? ResearchGates.MEMORY_MODULE_6 : null;
     }
 
-    private static @Nullable Identifier unlock(CellCasing casing) {
+    private static @Nullable ResourceLocation unlock(CellCasing casing) {
         return switch (casing) {
             case SMALL -> null;
             case MEDIUM -> ResearchGates.MEDIUM_CASING;

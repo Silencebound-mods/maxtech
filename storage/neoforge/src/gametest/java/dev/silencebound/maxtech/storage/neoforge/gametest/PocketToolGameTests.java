@@ -32,17 +32,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.TriState;
+import net.neoforged.neoforge.common.util.TriState;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,7 +50,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 
 /**
@@ -63,7 +63,7 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class PocketToolGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
@@ -214,11 +214,11 @@ public final class PocketToolGameTests {
         ServerPlayer player = NetworkGameTests.player(level, "belt_menu");
         Inventory inventory = player.getInventory();
         inventory.setItem(0, new ItemStack(BeltContent.RESTOCK_BELT.get()));
-        inventory.setSelectedSlot(0);
+        inventory.selected = 0;
         inventory.setItem(9, new ItemStack(Items.COBBLESTONE, 20));
         BeltMenu menu = BeltMenu.server(1, inventory);
         int slot = menuSlot(menu, 9);
-        menu.clicked(slot, 0, ContainerInput.PICKUP, player);
+        menu.clicked(slot, 0, ClickType.PICKUP, player);
         helper.assertTrue(menu.getCarried().isEmpty() && inventory.getItem(9).getCount() == 20, "an item moved");
         BeltMarks.Mark mark = menu.marks().at(9);
         helper.assertTrue(mark != null && mark.count() == 20 && mark.key().equals(COBBLE), "marked at the count");
@@ -233,21 +233,21 @@ public final class PocketToolGameTests {
         helper.assertValueEqual(count(menu, 9), 1, "at least one");
         helper.assertFalse(menu.clickMenuButton(player, BeltMenu.button(10, 1)), "count on an unmarked slot");
         helper.assertFalse(menu.clickMenuButton(player, 36 * BeltMenu.OPS), "button past the slots");
-        menu.clicked(menuSlot(menu, 0), 0, ContainerInput.PICKUP, player);
+        menu.clicked(menuSlot(menu, 0), 0, ClickType.PICKUP, player);
         helper.assertTrue(menu.marks().at(0) == null, "the belt marked itself");
-        menu.clicked(slot, 1, ContainerInput.PICKUP, player);
+        menu.clicked(slot, 1, ClickType.PICKUP, player);
         helper.assertTrue(menu.marks().at(9) == null, "right-click kept the mark");
 
         int max = RestockBeltItem.maxMarks();
         for (int i = 0; i < max; i++) {
             inventory.setItem(9 + i, new ItemStack(Items.STONE, 1 + i));
-            menu.clicked(menuSlot(menu, 9 + i), 0, ContainerInput.PICKUP, player);
+            menu.clicked(menuSlot(menu, 9 + i), 0, ClickType.PICKUP, player);
         }
         inventory.setItem(9 + max, new ItemStack(Items.STONE, 1));
-        menu.clicked(menuSlot(menu, 9 + max), 0, ContainerInput.PICKUP, player);
+        menu.clicked(menuSlot(menu, 9 + max), 0, ClickType.PICKUP, player);
         helper.assertValueEqual(menu.marks().marks().size(), max, "marks past the cap");
         helper.assertTrue(menu.stillValid(player), "valid with the belt in hand");
-        inventory.setSelectedSlot(1);
+        inventory.selected = 1;
         helper.assertFalse(menu.stillValid(player), "valid without the belt in hand");
 
         DynamicOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, level.registryAccess());

@@ -18,11 +18,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: the terminal's charge is journaled in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -147,7 +147,7 @@ public final class WirelessTerminalSource implements TerminalSource {
                 return 0;
             }
             NetworkState bridged = core.network();
-            if (core.getLevel() != player.level() && (bridged == null || !DimensionBridge.pay(bridged, nested))) {
+            if (core.getLevel() != player.serverLevel() && (bridged == null || !DimensionBridge.pay(bridged, nested))) {
                 return 0;
             }
             nested.commit();
@@ -167,7 +167,8 @@ public final class WirelessTerminalSource implements TerminalSource {
             return false;
         }
         NetworkState bridged = core.network();
-        return core.getLevel() == player.level() || (bridged != null && DimensionBridge.pay(bridged, transaction));
+        return core.getLevel() == player.serverLevel()
+                || (bridged != null && DimensionBridge.pay(bridged, transaction));
     }
 
     @Override

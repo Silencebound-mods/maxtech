@@ -25,21 +25,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the generator's MU buffer is a NeoForge transfer handler; other mods get FE through its view (MLE).
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -88,7 +88,7 @@ public final class FuelGeneratorBlockEntity extends StorageMachineBlockEntity {
     /** Ticks {@code stack} burns, from NeoForge's burn time hook (the furnace fuel data map and item overrides). */
     static int burnTime(Level level, ItemStack stack) {
         // PLATFORM-LEAK: NeoForge's patched ItemStack#getBurnTime, which vanilla's deprecated FuelValues lookup skips.
-        return stack.getBurnTime(RecipeType.SMELTING, level.fuelValues());
+        return stack.getBurnTime(RecipeType.SMELTING);
     }
 
     @Override
@@ -186,7 +186,7 @@ public final class FuelGeneratorBlockEntity extends StorageMachineBlockEntity {
         if (time <= 0) {
             return;
         }
-        ItemStackTemplate remainder = fuel.getCraftingRemainder();
+        ItemStackTemplate remainder = dev.silencebound.maxtech.storage.shim.Remainders.of(fuel);
         if (remainder != null && !fits(remainder.create())) {
             return;
         }
@@ -377,8 +377,11 @@ public final class FuelGeneratorBlockEntity extends StorageMachineBlockEntity {
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         output.putInt("burn_left", burnLeft);
         output.putInt("burn_total", burnTotal);
         if (device.link.joinSeq() > 0) {
@@ -389,11 +392,11 @@ public final class FuelGeneratorBlockEntity extends StorageMachineBlockEntity {
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        burnLeft = input.getIntOr("burn_left", 0);
-        burnTotal = input.getIntOr("burn_total", 0);
+        burnLeft = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "burn_left", 0);
+        burnTotal = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "burn_total", 0);
         if (level == null) {
             // Kept from when generators held a channel (MLE item 4 to 2026-10-17), so a save keeps its number.
-            device.link.loadJoinSeq(input.getLongOr(JOIN_SEQ, 0L));
+            device.link.loadJoinSeq(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, JOIN_SEQ, 0L));
         }
     }
 

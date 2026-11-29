@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.client;
 
-import com.mojang.blaze3d.platform.Transparency;
+import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitLayer;
 
 /** Maps a {@link ConduitLayer} to the {@link Transparency} that picks a baked quad's chunk layer. */

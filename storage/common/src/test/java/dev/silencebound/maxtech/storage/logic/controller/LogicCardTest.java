@@ -72,7 +72,8 @@ class LogicCardTest {
         assertEquals(GraphText.TOO_MANY_NODES, tooMany.error());
 
         CompoundTag data = card("odd", graph()).graph();
-        ((CompoundTag) data.getListOrEmpty("nodes").get(0)).put("type", StringTag.valueOf("no_such_node"));
+        ((CompoundTag) dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(data, "nodes").get(0)).put("type",
+                StringTag.valueOf("no_such_node"));
         GraphText.Read<String> unknown = read(new LogicCard("odd", data), 64);
         assertEquals(GraphText.UNKNOWN_NODE, unknown.error());
 

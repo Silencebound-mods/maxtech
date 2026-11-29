@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.TestKindTable;
 import java.util.Optional;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -24,12 +24,12 @@ import org.junit.jupiter.api.Test;
  */
 class KindInputTest {
     private static final TestKindTable TABLE = new TestKindTable();
-    private static final ResourceKind<String> GAS = TABLE.register(Identifier.fromNamespaceAndPath("test", "gas"),
+    private static final ResourceKind<String> GAS = TABLE.register(ResourceLocation.fromNamespaceAndPath("test", "gas"),
             Codec.STRING, ByteBufCodecs.STRING_UTF8.cast(), AmountUnit.MILLIBUCKETS);
     private static final ResourceKind<String> UNTAGGED = TABLE.register(
-            Identifier.fromNamespaceAndPath("test", "untagged"), Codec.STRING, ByteBufCodecs.STRING_UTF8.cast(),
+            ResourceLocation.fromNamespaceAndPath("test", "untagged"), Codec.STRING, ByteBufCodecs.STRING_UTF8.cast(),
             AmountUnit.ITEMS);
-    private static final Identifier NOBLE = Identifier.fromNamespaceAndPath("test", "noble");
+    private static final ResourceLocation NOBLE = ResourceLocation.fromNamespaceAndPath("test", "noble");
 
     static {
         KindTags.register(GAS,
@@ -53,7 +53,7 @@ class KindInputTest {
         assertTrue(noble.test(new KindKey<>(GAS, "noble_argon")));
         assertFalse(noble.test(new KindKey<>(GAS, "chlorine")), "outside the tag");
         assertFalse(noble.test(new KindKey<>(UNTAGGED, "noble_neon")), "a key of another kind");
-        KindInput other = KindInput.tag(GAS, Identifier.fromNamespaceAndPath("test", "other"), 1000);
+        KindInput other = KindInput.tag(GAS, ResourceLocation.fromNamespaceAndPath("test", "other"), 1000);
         assertFalse(other.test(new KindKey<>(GAS, "noble_neon")), "another tag");
     }
 

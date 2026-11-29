@@ -68,10 +68,11 @@ public final class NetworkCommand {
 
     /** The {@code network} literal with its subcommands; game masters only. */
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
-        return Commands.literal("network").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).then(Commands
-                .literal("list").executes(context -> list(context.getSource(), DEFAULT_COUNT))
-                .then(Commands.argument("count", IntegerArgumentType.integer(1, 100)).executes(
-                        context -> list(context.getSource(), IntegerArgumentType.getInteger(context, "count")))))
+        return Commands.literal("network").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("list").executes(context -> list(context.getSource(), DEFAULT_COUNT))
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 100))
+                                .executes(context -> list(context.getSource(),
+                                        IntegerArgumentType.getInteger(context, "count")))))
                 .then(Commands.literal("inspect").then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(
                         context -> inspect(context.getSource(), BlockPosArgument.getLoadedBlockPos(context, "pos")))))
                 .then(Commands.literal("team")
@@ -137,7 +138,7 @@ public final class NetworkCommand {
                 }
             }
         }
-        Component caps = caps(player.getGameProfile().name(), devices, zones, bytes);
+        Component caps = caps(player.getGameProfile().getName(), devices, zones, bytes);
         source.sendSuccess(() -> caps, false);
         return devices;
     }

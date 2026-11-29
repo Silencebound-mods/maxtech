@@ -14,7 +14,7 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
@@ -58,15 +58,15 @@ public record SetupBlueprint(Vec3i size, List<Entry> entries) {
      * @param settings
      *            the part's settings; empty when it has none or the copier could not configure it
      */
-    public record Part(Direction face, Identifier type, Optional<Blueprint> settings) {
+    public record Part(Direction face, ResourceLocation type, Optional<Blueprint> settings) {
         public static final Codec<Part> CODEC = RecordCodecBuilder
                 .create(i -> i
                         .group(Direction.CODEC.fieldOf("face").forGetter(Part::face),
-                                Identifier.CODEC.fieldOf("type").forGetter(Part::type),
+                                ResourceLocation.CODEC.fieldOf("type").forGetter(Part::type),
                                 Blueprint.CODEC.optionalFieldOf("settings").forGetter(Part::settings))
                         .apply(i, Part::new));
         public static final StreamCodec<RegistryFriendlyByteBuf, Part> STREAM_CODEC = StreamCodec.composite(
-                Direction.STREAM_CODEC, Part::face, Identifier.STREAM_CODEC, Part::type,
+                Direction.STREAM_CODEC, Part::face, ResourceLocation.STREAM_CODEC, Part::type,
                 ByteBufCodecs.optional(Blueprint.STREAM_CODEC), Part::settings, Part::new);
     }
 
@@ -129,8 +129,10 @@ public record SetupBlueprint(Vec3i size, List<Entry> entries) {
                     .apply(i, (version, size, entries) -> new SetupBlueprint(size, entries)))
             .validate(SetupBlueprint::check);
     private static final StreamCodec<RegistryFriendlyByteBuf, SetupBlueprint> INNER = StreamCodec.composite(
-            Vec3i.STREAM_CODEC, SetupBlueprint::size, Entry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_ENTRIES)),
-            SetupBlueprint::entries, SetupBlueprint::new);
+            net.minecraft.network.codec.StreamCodec.composite(ByteBufCodecs.VAR_INT, Vec3i::getX, ByteBufCodecs.VAR_INT,
+                    Vec3i::getY, ByteBufCodecs.VAR_INT, Vec3i::getZ, Vec3i::new),
+            SetupBlueprint::size, Entry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_ENTRIES)), SetupBlueprint::entries,
+            SetupBlueprint::new);
     public static final StreamCodec<RegistryFriendlyByteBuf, SetupBlueprint> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public SetupBlueprint decode(RegistryFriendlyByteBuf buf) {

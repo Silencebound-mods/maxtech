@@ -13,12 +13,12 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: player clicks are network operations in NeoForge transactions, as in the terminal (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -70,7 +70,7 @@ public final class NetworkChestMenu extends ChestMenu {
     private static void message(ServerPlayer player, Component message) {
         // A GameTest player has no connection to send the message to.
         if (player.connection != null) {
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 
@@ -86,7 +86,7 @@ public final class NetworkChestMenu extends ChestMenu {
     }
 
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
         if (slotIndex < 0 || slotIndex >= chestSlots) {
             super.clicked(slotIndex, buttonNum, containerInput, player);
             return;
@@ -97,7 +97,7 @@ public final class NetworkChestMenu extends ChestMenu {
         }
         // A security module may let a player see and deposit without taking, as at a terminal.
         AccessLevel level = network.accessLevel(player);
-        if (containerInput == ContainerInput.PICKUP) {
+        if (containerInput == ClickType.PICKUP) {
             if (getCarried().isEmpty()) {
                 if (level == AccessLevel.FULL) {
                     take(network, player, slotIndex, buttonNum == 1, false);
@@ -105,7 +105,7 @@ public final class NetworkChestMenu extends ChestMenu {
             } else if (level.atLeast(AccessLevel.DEPOSIT)) {
                 store(network, player, getCarried(), buttonNum == 1 ? 1 : getCarried().getCount());
             }
-        } else if (containerInput == ContainerInput.QUICK_MOVE && level == AccessLevel.FULL) {
+        } else if (containerInput == ClickType.QUICK_MOVE && level == AccessLevel.FULL) {
             take(network, player, slotIndex, false, true);
         }
     }

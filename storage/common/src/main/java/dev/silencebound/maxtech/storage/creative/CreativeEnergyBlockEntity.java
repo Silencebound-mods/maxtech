@@ -18,16 +18,15 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; Storage runs on it (PRD 7.2).
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -123,8 +122,11 @@ public final class CreativeEnergyBlockEntity extends StorageDeviceBlockEntity im
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         if (push) {
             output.putBoolean(PUSH, true);
         }
@@ -133,7 +135,7 @@ public final class CreativeEnergyBlockEntity extends StorageDeviceBlockEntity im
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        push = input.getBooleanOr(PUSH, false);
+        push = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, PUSH, false);
     }
 
     /** Push mode travels in the dropped item as block entity data, like other settings. */
@@ -143,7 +145,8 @@ public final class CreativeEnergyBlockEntity extends StorageDeviceBlockEntity im
         if (push) {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean(PUSH, true);
-            components.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.<BlockEntityType<?>>of(getType(), tag));
+            components.set(DataComponents.BLOCK_ENTITY_DATA,
+                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), tag));
         }
     }
 

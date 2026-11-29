@@ -90,7 +90,7 @@ public final class ServiceBlock extends StorageDeviceBlock {
                 && level.getBlockEntity(pos) instanceof ServiceBlockEntity entity) {
             if (!NetworkAccess.level(serverPlayer, entity).atLeast(AccessLevel.VIEW)) {
                 if (serverPlayer.connection != null) {
-                    serverPlayer.sendOverlayMessage(Component.translatable(DENIED_KEY));
+                    serverPlayer.displayClientMessage(Component.translatable(DENIED_KEY), true);
                 }
                 return InteractionResult.SUCCESS;
             }

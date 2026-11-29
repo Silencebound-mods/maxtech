@@ -28,15 +28,15 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Channels (M7N, PRD 7.2 Channels with hubs): each cable tier carries its channels and a root link 64; over a limit the
@@ -51,7 +51,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 @SuppressWarnings("ReferenceEquality")
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ChannelGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String CAPACITY = "channels_capacity_per_tier";
     private static final String RELOAD = "channels_newest_offline_after_reload";
     private static final String UPGRADE = "channels_cable_upgrade";
@@ -178,7 +178,8 @@ public final class ChannelGameTests {
                         7, "seven after the unload"))
                 .thenExecute(() -> {
                     helper.setBlock(chestPos, Blocks.CHEST);
-                    ChestBlockEntity chest = helper.getBlockEntity(chestPos, ChestBlockEntity.class);
+                    ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, chestPos, ChestBlockEntity.class);
                     for (int i = 0; i < chest.getContainerSize(); i++) {
                         chest.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
                     }
@@ -189,7 +190,8 @@ public final class ChannelGameTests {
                     assertTotal(helper, controller, chestPos, total);
                 }).thenExecute(() -> load(helper, old.get(0), saved[0])).thenWaitUntil(() -> {
                     NetworkState network = NetworkGameTests.state(helper, controller);
-                    PortBlockEntity port = helper.getBlockEntity(portPos, PortBlockEntity.class);
+                    PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, portPos, PortBlockEntity.class);
                     helper.assertTrue(port.deviceLink().offlineBy() == network, "the port is not offline");
                     helper.assertTrue(device(helper, old.get(0)).network() == network, "the old device is offline");
                 }).thenExecute(() -> {
@@ -203,7 +205,8 @@ public final class ChannelGameTests {
                     helper.destroyBlock(old.get(1));
                     // The broken device's contents leave with it: count the rest from here on.
                 }).thenWaitUntil(() -> {
-                    PortBlockEntity port = helper.getBlockEntity(portPos, PortBlockEntity.class);
+                    PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, portPos, PortBlockEntity.class);
                     helper.assertTrue(port.network() != null, "the port is not back online");
                     helper.assertTrue(chestCount(helper, chestPos) < chestWhenOffline[0],
                             "the port moved nothing more");
@@ -211,7 +214,8 @@ public final class ChannelGameTests {
     }
 
     private static int chestCount(GameTestHelper helper, BlockPos pos) {
-        ChestBlockEntity chest = helper.getBlockEntity(pos, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ChestBlockEntity.class);
         int count = 0;
         for (int i = 0; i < chest.getContainerSize(); i++) {
             count += chest.getItem(i).getCount();
@@ -404,7 +408,8 @@ public final class ChannelGameTests {
                         }
                     }
                     if (offline == null) {
-                        throw helper.assertionException(Component.literal("no offline line: " + keys));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                ("no offline line: " + keys));
                     }
                     helper.assertTrue(keys.contains(NetworkInfo.NO_NETWORK_KEY), "no-network line: " + keys);
                     BlockPos full = helper.absolutePos(new BlockPos(2, 1, 1));
@@ -456,7 +461,8 @@ public final class ChannelGameTests {
     }
 
     private static TestStorage.TestDevice device(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, TestStorage.TestDevice.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                TestStorage.TestDevice.class);
     }
 
     /** Saves the device at {@code pos} and takes it out of its chunk, as an unload does. */
@@ -475,7 +481,7 @@ public final class ChannelGameTests {
         BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
                 helper.getLevel().registryAccess());
         if (loaded == null) {
-            throw helper.assertionException(Component.literal("the device did not load"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the device did not load");
         }
         helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(loaded);
     }
@@ -484,7 +490,8 @@ public final class ChannelGameTests {
         BlockPos absolute = helper.absolutePos(pos);
         BlockInfoProvider provider = InfoLookups.BLOCK.find(helper.getLevel(), absolute, null);
         if (provider == null) {
-            throw helper.assertionException(Component.literal("No block info at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("No block info at " + pos.toShortString()));
         }
         List<Component> lines = new ArrayList<>();
         provider.addInfo(new BlockInfoRequest(helper.getLevel(), absolute, null, null, BlockInfoRequest.Detail.FULL),

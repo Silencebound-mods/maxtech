@@ -32,14 +32,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
@@ -54,9 +54,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: the load comes from device operations in NeoForge transactions, as in the network.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The full analyzer and the controller's Network tab (M6d): the route report with each segment's kind, rate and load,
@@ -71,7 +71,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 @SuppressWarnings("ReferenceEquality")
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class AnalyzerGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     /** The devices around cable 3. */
     private static final List<BlockPos> MORE = List.of(new BlockPos(3, 1, 0), new BlockPos(3, 1, 2),
             new BlockPos(3, 2, 1));
@@ -80,7 +80,8 @@ public final class AnalyzerGameTests {
     private static final String SUBNET = "analyzer_subnet_both_sides";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -104,7 +105,9 @@ public final class AnalyzerGameTests {
 
     private static void test(RegisterGameTestsEvent event, String name, Holder<TestEnvironmentDefinition<?>> env) {
         event.registerTest(MaxtechStorage.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(name)),
                         new TestData<>(env, STRUCTURE, 300, 0, true)));
     }
 
@@ -185,7 +188,7 @@ public final class AnalyzerGameTests {
                         helper.assertValueEqual(highlights.size(), 1, "one route highlight");
                         helper.assertValueEqual(highlights.get(0).channel(), AnalyzerReport.ROUTE_CHANNEL,
                                 "route channel");
-                        player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(analyzer));
+                        player.getCooldowns().removeCooldown(analyzer.getItem());
                         player.setShiftKeyDown(true);
                         helper.assertValueEqual(use(analyzer, player, at), InteractionResult.SUCCESS, "sneak-used");
                         helper.assertValueEqual(highlights.size(), 2, "the overlay");

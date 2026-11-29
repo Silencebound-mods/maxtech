@@ -23,7 +23,7 @@ public final class ModBlockEntities {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ConduitBlockEntity>> CONDUIT = BLOCK_ENTITIES
             .register("conduit", () -> {
                 Set<Block> conduits = new HashSet<>(ConduitBlock.all());
-                return new BlockEntityType<>(ConduitBlockEntity::new, conduits);
+                return new BlockEntityType<>(ConduitBlockEntity::new, conduits, null);
             });
 
     private ModBlockEntities() {

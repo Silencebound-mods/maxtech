@@ -17,21 +17,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;
 
 class ConduitModelHooksTest {
-    private static final Identifier TUBE = Identifier.fromNamespaceAndPath("test", "tube");
-    private static final Identifier PIPE = Identifier.fromNamespaceAndPath("test", "pipe");
-    private static final Identifier GLASS = Identifier.fromNamespaceAndPath("test", "block/glass");
-    private static final Identifier FLUID = Identifier.fromNamespaceAndPath("test", "block/fluid");
+    private static final ResourceLocation TUBE = ResourceLocation.fromNamespaceAndPath("test", "tube");
+    private static final ResourceLocation PIPE = ResourceLocation.fromNamespaceAndPath("test", "pipe");
+    private static final ResourceLocation GLASS = ResourceLocation.fromNamespaceAndPath("test", "block/glass");
+    private static final ResourceLocation FLUID = ResourceLocation.fromNamespaceAndPath("test", "block/fluid");
     private static final ConduitModelHook HOOK = () -> Set.of(GLASS, FLUID);
-    private static final ConduitType TYPE = new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test",
-            0x4078D8, 0.5F, () -> (ItemLike) () -> {
+    private static final ConduitType TYPE = new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"),
+            "test", 0x4078D8, 0.5F, () -> (ItemLike) () -> {
                 throw new UnsupportedOperationException();
             });
 
@@ -41,7 +40,7 @@ class ConduitModelHooksTest {
         ConduitModelHooks hooks = new ConduitModelHooks(Map.of(TUBE, true, PIPE, false));
         hooks.add(TUBE, HOOK);
         hooks.add(PIPE, HOOK);
-        Map<Identifier, ConduitModelHooks.Hooked> result = hooks.finish();
+        Map<ResourceLocation, ConduitModelHooks.Hooked> result = hooks.finish();
         assertEquals(new ConduitModelHooks.Hooked(TUBE, HOOK, true), result.get(TUBE));
         assertEquals(new ConduitModelHooks.Hooked(PIPE, HOOK, false), result.get(PIPE));
     }
@@ -71,8 +70,8 @@ class ConduitModelHooksTest {
     /** Every sprite the hook lists is resolved, each once, and nothing else. */
     @Test
     void spritesResolveTheHooksSet() {
-        List<Identifier> asked = new ArrayList<>();
-        Map<Identifier, String> sprites = ConduitModelHooks.sprites(HOOK, id -> {
+        List<ResourceLocation> asked = new ArrayList<>();
+        Map<ResourceLocation, String> sprites = ConduitModelHooks.sprites(HOOK, id -> {
             asked.add(id);
             return "sprite " + id;
         });
@@ -83,7 +82,7 @@ class ConduitModelHooksTest {
     /** Only a translucent custom model reports translucent quads; Lib's solid look never does. */
     @Test
     void materialFlagsFollowTheDeclaredTranslucency() {
-        assertEquals(BakedQuad.FLAG_TRANSLUCENT, ConduitModel.materialFlags(true));
+        assertEquals(ConduitModel.FLAG_TRANSLUCENT, ConduitModel.materialFlags(true));
         assertEquals(0, ConduitModel.materialFlags(false));
     }
 
@@ -91,7 +90,7 @@ class ConduitModelHooksTest {
     @Test
     void shellModelsAreTranslucent() {
         assertTrue(ConduitModel.translucent(ConduitLook.shell(GLASS)));
-        assertEquals(BakedQuad.FLAG_TRANSLUCENT,
+        assertEquals(ConduitModel.FLAG_TRANSLUCENT,
                 ConduitModel.materialFlags(ConduitModel.translucent(ConduitLook.shell(GLASS).withBorder(0))));
         assertEquals(0, ConduitModel.materialFlags(ConduitModel.translucent(ConduitLook.wire())));
     }

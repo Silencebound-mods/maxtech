@@ -42,19 +42,19 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeOutput;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
@@ -66,7 +66,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.conditions.ICondition;
 import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -80,7 +80,7 @@ public final class MachineRecipeGameTests {
     static final MachineRecipeType TEST_MACHINE = MachineRecipeType.define(MaxtechLib.MOD_ID, "test_machine",
             MachineRecipeShape.items(2, 2).withCatalysts(1).withTanks(2, 1).withModes("fine", "coarse"));
     /** The demo recipe in {@code src/gametest/resources}, which {@link #demo} must equal. */
-    private static final Identifier DEMO = MaxtechLib.id("test_machine/demo");
+    private static final ResourceLocation DEMO = MaxtechLib.id("test_machine/demo");
 
     private static final String ROUND_TRIP = "machine_recipes_round_trip";
     private static final String REFUSED = "machine_recipes_refused";
@@ -89,9 +89,9 @@ public final class MachineRecipeGameTests {
     private static final String TANK_ONLY = "machine_recipes_tank_only";
     private static final String ADJUSTER = "machine_recipes_adjuster";
     /** A recipe in {@code src/gametest/resources} that takes only water and makes only lava. */
-    static final Identifier TANK_ONLY_RECIPE = MaxtechLib.id("test_machine/tank_only");
+    static final ResourceLocation TANK_ONLY_RECIPE = MaxtechLib.id("test_machine/tank_only");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(ROUND_TRIP, () -> MachineRecipeGameTests::roundTrip);
@@ -109,9 +109,12 @@ public final class MachineRecipeGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("machine_recipes"));
         for (String name : List.of(ROUND_TRIP, REFUSED, MATCHING, TANK_ONLY, DEMO_LOADS, ADJUSTER)) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -125,10 +128,10 @@ public final class MachineRecipeGameTests {
      * Two iron ingots and a diamond catalyst, 1000 mB of any water and 100 mB of holy water, in fine mode, make a gold
      * ingot (half the time) and 250 mB of lava. The demo recipe file holds the same.
      */
-    private static MachineRecipe demo(HolderGetter<Item> items) {
+    private static MachineRecipe demo() {
         return new MachineRecipe(TEST_MACHINE, Optional.of("fine"),
-                List.of(new ItemInput(Ingredient.of(items.getOrThrow(Tags.Items.INGOTS_IRON)), 2),
-                        new ItemInput(Ingredient.of(items.getOrThrow(Tags.Items.GEMS_DIAMOND)), 1, false)),
+                List.of(new ItemInput(Ingredient.of(Tags.Items.INGOTS_IRON), 2),
+                        new ItemInput(Ingredient.of(Tags.Items.GEMS_DIAMOND), 1, false)),
                 List.of(KindInput.tag(ResourceKinds.FLUID, Tags.Fluids.WATER.location(), 1000),
                         KindInput.of(holyWater(), 100)),
                 List.of(new ItemOutput(new ItemStackTemplate(Items.GOLD_INGOT), 5000)),
@@ -149,7 +152,7 @@ public final class MachineRecipeGameTests {
      */
     private static void roundTrip(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        MachineRecipe recipe = demo(level.registryAccess().lookupOrThrow(Registries.ITEM));
+        MachineRecipe recipe = demo();
         JsonElement saved = encode(level, recipe);
         helper.assertValueEqual(saved.getAsJsonObject().get("type").getAsString(), "maxtech_lib:test_machine", "type");
         Recipe<?> loaded = Recipe.CODEC.parse(json(level), saved).getOrThrow();
@@ -182,9 +185,9 @@ public final class MachineRecipeGameTests {
 
         // A tag input of a kind the client lacks arrives as one that matches nothing.
         RegistryFriendlyByteBuf gas = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
-        Identifier.STREAM_CODEC.encode(gas, Identifier.fromNamespaceAndPath("nomod", "gas"));
+        ResourceLocation.STREAM_CODEC.encode(gas, ResourceLocation.fromNamespaceAndPath("nomod", "gas"));
         gas.writeBoolean(true);
-        Identifier.STREAM_CODEC.encode(gas, Identifier.fromNamespaceAndPath("c", "water"));
+        ResourceLocation.STREAM_CODEC.encode(gas, ResourceLocation.fromNamespaceAndPath("c", "water"));
         gas.writeVarLong(500);
         KindInput unknown = KindInput.STREAM_CODEC.decode(gas);
         helper.assertTrue(unknown.kind() == UnknownResource.KIND, "unknown kind on the client");
@@ -197,7 +200,7 @@ public final class MachineRecipeGameTests {
     /** A valid recipe of the test machine, which {@link #refused} breaks one field at a time. */
     private static final String VALID = """
             {"type": "maxtech_lib:test_machine", "mode": "fine",
-             "inputs": [{"ingredient": "#c:ingots/iron", "count": 2}],
+             "inputs": [{"ingredient": {"tag": "c:ingots/iron"}, "count": 2}],
              "tank_inputs": [{"kind": "maxtech_lib:fluid", "tag": "c:water", "amount": 1000}],
              "outputs": [{"item": {"id": "minecraft:gold_ingot"}, "chance": 5000}],
              "tank_outputs": [{"resource": {"kind": "maxtech_lib:fluid", "id": "minecraft:lava"}, "amount": 250}],
@@ -212,9 +215,8 @@ public final class MachineRecipeGameTests {
         helper.assertTrue(parse(level, VALID).isSuccess(), "valid recipe: " + parse(level, VALID));
         helper.assertValueEqual(((MachineRecipe) parse(level, VALID).getOrThrow()).energyPerTick(), 0,
                 "energy_per_tick defaults to 0");
-        Map<String, String[]> broken = Map.ofEntries(
-                Map.entry("three inputs", new String[]{"\"count\": 2}]",
-                        "\"count\": 2}, {\"ingredient\": \"minecraft:stone\"}, {\"ingredient\": \"minecraft:dirt\"}]"}),
+        Map<String, String[]> broken = Map.ofEntries(Map.entry("three inputs", new String[]{"\"count\": 2}]",
+                "\"count\": 2}, {\"ingredient\": {\"item\": \"minecraft:stone\"}}, {\"ingredient\": {\"item\": \"minecraft:dirt\"}}]"}),
                 Map.entry("no mode", new String[]{"\"mode\": \"fine\",", ""}),
                 Map.entry("unknown mode", new String[]{"\"fine\"", "\"rough\""}),
                 Map.entry("no duration", new String[]{"\"duration\": 100", "\"energy_per_tick\": 1"}),
@@ -222,7 +224,8 @@ public final class MachineRecipeGameTests {
                 Map.entry("chance above always", new String[]{"\"chance\": 5000", "\"chance\": 10001"}),
                 Map.entry("tank amount 0", new String[]{"\"amount\": 1000", "\"amount\": 0"}),
                 Map.entry("unknown output item", new String[]{"minecraft:gold_ingot", "nomod:nothing"}),
-                Map.entry("unknown input item", new String[]{"#c:ingots/iron", "nomod:nothing"}),
+                Map.entry("unknown input item",
+                        new String[]{"{\"tag\": \"c:ingots/iron\"}", "{\"item\": \"nomod:nothing\"}"}),
                 Map.entry("unknown tag kind",
                         new String[]{"\"kind\": \"maxtech_lib:fluid\", \"tag\"", "\"kind\": \"nomod:gas\", \"tag\""}),
                 Map.entry("kind without tags",
@@ -252,7 +255,7 @@ public final class MachineRecipeGameTests {
      */
     private static void matching(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        MachineRecipe recipe = demo(level.registryAccess().lookupOrThrow(Registries.ITEM));
+        MachineRecipe recipe = demo();
         KindKey<FluidKey> water = new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER));
         KindKey<FluidKey> lava = new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.LAVA));
 
@@ -295,10 +298,8 @@ public final class MachineRecipeGameTests {
         ItemStack keystone = new ItemStack(Items.STONE);
         keystone.set(DataComponents.CUSTOM_NAME, Component.literal("Keystone"));
         MachineRecipe named = new MachineRecipe(TEST_MACHINE, Optional.of("coarse"),
-                List.of(new ItemInput(DataComponentIngredient.of(false,
-                        DataComponentPatch.builder().set(DataComponents.CUSTOM_NAME, Component.literal("Keystone"))
-                                .build(),
-                        Items.STONE), 1)),
+                List.of(new ItemInput(DataComponentIngredient.of(false, DataComponents.CUSTOM_NAME,
+                        Component.literal("Keystone"), Items.STONE), 1)),
                 List.of(), List.of(new ItemOutput(new ItemStackTemplate(Items.DIAMOND), ItemOutput.ALWAYS)), List.of(),
                 0, 1);
         TestInput withKeystone = new TestInput("coarse", keystone, ItemStack.EMPTY, ItemStack.EMPTY);
@@ -317,9 +318,9 @@ public final class MachineRecipeGameTests {
         ServerLevel level = helper.getLevel();
         TestInput input = tankOnlyInput();
         helper.assertFalse(input.isEmpty(), "tanks count");
-        Optional<RecipeHolder<MachineRecipe>> found = level.recipeAccess().getRecipeFor(TEST_MACHINE.recipeType(),
+        Optional<RecipeHolder<MachineRecipe>> found = level.getRecipeManager().getRecipeFor(TEST_MACHINE.recipeType(),
                 input, level);
-        helper.assertTrue(found.isPresent() && found.get().id().identifier().equals(TANK_ONLY_RECIPE),
+        helper.assertTrue(found.isPresent() && found.get().id().equals(TANK_ONLY_RECIPE),
                 "tank-only recipe found: " + found);
         helper.assertValueEqual(input.plan().drained(0), 500L, "water drained");
         input.amounts[0] = 0;
@@ -352,9 +353,9 @@ public final class MachineRecipeGameTests {
      */
     private static void demoLoads(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Optional<RecipeHolder<?>> holder = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, DEMO));
+        Optional<RecipeHolder<?>> holder = level.getRecipeManager().byKey(DEMO);
         helper.assertTrue(holder.isPresent(), "demo recipe loaded");
-        JsonElement file = readDemo(helper);
+        JsonElement file = readDemo();
         helper.assertValueEqual(encode(level, holder.get().value()), file, "loaded as the file says");
         List<Recipe<?>> written = new ArrayList<>();
         MachineRecipeBuilder.of(TEST_MACHINE, level.registryAccess().lookupOrThrow(Registries.ITEM)).mode("fine")
@@ -367,7 +368,7 @@ public final class MachineRecipeGameTests {
         MachineRecipeLookup lookup = new MachineRecipeLookup(TEST_MACHINE);
         TestInput input = full(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER)));
         Optional<RecipeHolder<MachineRecipe>> found = lookup.find(level, input);
-        helper.assertTrue(found.isPresent() && found.get().id().identifier().equals(DEMO), "found the demo");
+        helper.assertTrue(found.isPresent() && found.get().id().equals(DEMO), "found the demo");
         helper.assertTrue(same(lookup.find(level, input), found), "remembered recipe returns the same Optional");
         input.amounts[0] = 10;
         helper.assertTrue(lookup.find(level, input).isEmpty(), "nothing matches 10 mB of water");
@@ -388,7 +389,7 @@ public final class MachineRecipeGameTests {
 
         // A tank-only recipe is found with every item slot empty.
         Optional<RecipeHolder<MachineRecipe>> tanks = lookup.find(level, tankOnlyInput());
-        helper.assertTrue(tanks.isPresent() && tanks.get().id().identifier().equals(TANK_ONLY_RECIPE),
+        helper.assertTrue(tanks.isPresent() && tanks.get().id().equals(TANK_ONLY_RECIPE),
                 "tank-only recipe found by the lookup: " + tanks);
 
         // Datagen refuses a recipe without a duration rather than writing a default.
@@ -419,7 +420,7 @@ public final class MachineRecipeGameTests {
                         recipe.outputs(), recipe.tankOutputs(), 7, duration[0]));
         TestInput input = full(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER)));
         Optional<RecipeHolder<MachineRecipe>> first = lookup.find(level, input);
-        helper.assertTrue(first.isPresent() && first.get().id().identifier().equals(DEMO), "found the demo");
+        helper.assertTrue(first.isPresent() && first.get().id().equals(DEMO), "found the demo");
         helper.assertValueEqual(first.get().value().duration(), 40, "adjusted duration");
         helper.assertValueEqual(first.get().value().energyPerTick(), 7, "adjusted energy");
         duration[0] = 55;
@@ -441,24 +442,25 @@ public final class MachineRecipeGameTests {
         return first == second;
     }
 
-    private static JsonElement readDemo(GameTestHelper helper) {
+    private static JsonElement readDemo() {
         String path = "/data/maxtech_lib/recipe/test_machine/demo.json";
         try (InputStream stream = MachineRecipeGameTests.class.getResourceAsStream(path)) {
             if (stream == null) {
-                throw helper.assertionException("No " + path + " on the GameTest classpath");
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "No " + path + " on the GameTest classpath");
             }
             try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 return JsonParser.parseReader(reader);
             }
         } catch (IOException e) {
-            throw helper.assertionException("Cannot read " + path + ": " + e);
+            throw new net.minecraft.gametest.framework.GameTestAssertException("Cannot read " + path + ": " + e);
         }
     }
 
     /** A datagen output that keeps the recipes it gets. */
     private record Capture(List<Recipe<?>> recipes) implements RecipeOutput {
         @Override
-        public void accept(ResourceKey<Recipe<?>> key, Recipe<?> recipe, @Nullable AdvancementHolder advancement,
+        public void accept(ResourceLocation key, Recipe<?> recipe, @Nullable AdvancementHolder advancement,
                 ICondition... conditions) {
             recipes.add(recipe);
         }
@@ -468,9 +470,6 @@ public final class MachineRecipeGameTests {
             return Advancement.Builder.recipeAdvancement();
         }
 
-        @Override
-        public void includeRootAdvancement() {
-        }
     }
 
     /** Two input slots, one catalyst slot and two input tanks, set directly by the tests. */

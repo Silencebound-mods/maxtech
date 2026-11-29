@@ -25,8 +25,8 @@ public final class AntennaItem extends BlockItem {
         if (player != null && !ResearchUnlocks.isUnlocked(player, ResearchGates.ANTENNA)) {
             // A GameTest player has no connection to send the message to.
             if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
-                serverPlayer.sendOverlayMessage(Component.translatable(SignalContent.NEEDS_RESEARCH_KEY,
-                        Component.translatable(ResearchNode.unlockKey(ResearchGates.ANTENNA))));
+                serverPlayer.displayClientMessage(Component.translatable(SignalContent.NEEDS_RESEARCH_KEY,
+                        Component.translatable(ResearchNode.unlockKey(ResearchGates.ANTENNA))), true);
             }
             return InteractionResult.FAIL;
         }

@@ -16,14 +16,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Parts under a facade (B09 item 19): a facade hides a cable's parts from clicks and info, but they still hear their
@@ -33,7 +33,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class FacadePartGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String PORT = "part_facade_port_wakes";
     private static final String SENSOR = "part_facade_sensor_reads";
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
@@ -57,7 +57,8 @@ public final class FacadePartGameTests {
 
     /** Puts a stone facade over the cable at {@code x}. */
     private static void facade(GameTestHelper helper, int x) {
-        helper.assertTrue(helper.getBlockEntity(NetworkGameTests.at(x), ConduitBlockEntity.class)
+        helper.assertTrue(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(x), ConduitBlockEntity.class)
                 .setFacade(Blocks.STONE.defaultBlockState()), "no facade set");
     }
 
@@ -69,7 +70,7 @@ public final class FacadePartGameTests {
         if (kind.isInstance(part)) {
             return kind.cast(part);
         }
-        throw helper.assertionException(Component.literal("Wrong part: " + part));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("Wrong part: " + part));
     }
 
     /**
@@ -83,7 +84,8 @@ public final class FacadePartGameTests {
         TestStorage.TestDevice drive = NetworkGameTests.device(helper, NetworkGameTests.at(3));
         BlockPos chestPos = NetworkGameTests.at(2).north();
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                chestPos, ChestBlockEntity.class);
         place(helper, 2, Direction.NORTH, PortContent.PORT_PART, PortPart.class);
         facade(helper, 2);
         helper.startSequence().thenIdle(250).thenExecute(() -> {
@@ -106,7 +108,8 @@ public final class FacadePartGameTests {
         NetworkGameTests.cables(helper, 2, 3, CableContent.STORAGE_CABLE_TIER_1.type().get());
         BlockPos chestPos = NetworkGameTests.at(4);
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                chestPos, ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 1));
         chest.setChanged();
         SensorWorker sensor = place(helper, 3, Direction.EAST, SensorContent.SENSOR_PART, SensorPart.class).sensor();

@@ -8,10 +8,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "L": "#maxtech_storage:void_lattice",
-    "P": "#maxtech_storage:elite_logic_processor",
-    "S": "#maxtech_storage:superconductor_wire",
-    "V": "#c:gems/void_crystal"
+    "L": {
+      "tag": "maxtech_storage:void_lattice"
+    },
+    "P": {
+      "tag": "maxtech_storage:elite_logic_processor"
+    },
+    "S": {
+      "tag": "maxtech_storage:superconductor_wire"
+    },
+    "V": {
+      "tag": "c:gems/void_crystal"
+    }
   },
   "pattern": [
     "VLV",
@@ -19,6 +27,7 @@
     "VLV"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:void_module"
   }
 }

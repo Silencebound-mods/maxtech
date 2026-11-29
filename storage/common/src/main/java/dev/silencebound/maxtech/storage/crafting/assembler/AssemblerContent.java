@@ -43,7 +43,7 @@ public final class AssemblerContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CraftingAssemblerBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("crafting_assembler",
-                    () -> new BlockEntityType<>(CraftingAssemblerBlockEntity::new, Set.of(ASSEMBLER.get())));
+                    () -> new BlockEntityType<>(CraftingAssemblerBlockEntity::new, Set.of(ASSEMBLER.get()), null));
 
     private AssemblerContent() {
     }

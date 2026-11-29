@@ -28,6 +28,7 @@ neoForge {
 
 dependencies {
     api(apiSourceSet.output)
+    "apiCompileOnly"(libs.findLibrary("jspecify").get())
     // A mod on Lib's api only (usesLibApiOnly) sees Lib through the api jar alone, in main, api and unit tests. At dev
     // runtime Lib is loaded as its own mod; in a pack it is Lib's jar.
     if (usesLibApiOnly) {
@@ -43,12 +44,14 @@ dependencies {
 // "missing" group is off because it demands @param and @return on every method; checkApiJavadoc checks instead that
 // every public type and member has a comment at all.
 tasks.named<JavaCompile>(apiSourceSet.compileJavaTaskName) {
-    options.compilerArgs.addAll(listOf("-Xdoclint:all/protected", "-Xdoclint:-missing"))
+    // The compatibility layer (lib.shim, see maxtech.java) keeps upstream's Javadoc as it is.
+    options.compilerArgs.addAll(listOf("-Xdoclint:all/protected", "-Xdoclint:-missing",
+        "-Xdoclint/package:-dev.silencebound.maxtech.lib.shim.*,-dev.silencebound.maxtech.lib.neoforge.shim.*"))
 }
 
 val checkApiJavadoc = tasks.register<CheckApiJavadoc>("checkApiJavadoc") {
     projectDir = layout.projectDirectory
-    sources.from(apiSourceSet.java)
+    sources.from(apiSourceSet.java.matching { exclude("**/shim/**") })
     marker = layout.buildDirectory.file("checkApiJavadoc/ok")
 }
 
@@ -92,8 +95,9 @@ publishing {
 
 val checkCommonImports = tasks.register<CheckCommonImports>("checkCommonImports") {
     projectDir = layout.projectDirectory
-    sources.from(sourceSets.matching { it.name != apiSourceSet.name }.map { it.java })
-    apiSources.from(apiSourceSet.java)
+    // The compatibility layer (<mod>.shim) stands in for NeoForge and Minecraft 26.1 types, so it names NeoForge.
+    sources.from(sourceSets.matching { it.name != apiSourceSet.name }.map { it.java.matching { exclude("**/shim/**") } })
+    apiSources.from(apiSourceSet.java.matching { exclude("**/shim/**") })
 }
 
 tasks.check {

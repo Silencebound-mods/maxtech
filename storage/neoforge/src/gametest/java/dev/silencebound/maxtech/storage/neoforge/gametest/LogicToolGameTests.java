@@ -37,14 +37,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
@@ -59,7 +59,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: the load comes from device operations in NeoForge transactions, as in the network.
 
 /**
@@ -73,7 +73,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicToolGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final int SAMPLE_TICKS = 20;
     private static final String PROBE = "logic_probe_samples";
     private static final String PROBE_BINDING = "logic_probe_binding";
@@ -81,7 +81,8 @@ public final class LogicToolGameTests {
     private static final String CARTRIDGE = "logic_cartridge_credit";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -101,8 +102,9 @@ public final class LogicToolGameTests {
                 StorageTestEnvironment.plain());
         for (String name : List.of(PROBE, PROBE_BINDING, PROBE_ACCESS, CARTRIDGE)) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(plain, STRUCTURE, 300, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(plain, STRUCTURE, 300, 0, true)));
         }
     }
 
@@ -189,13 +191,14 @@ public final class LogicToolGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(ProbeSampler.probeable(helper.getLevel(), cable), "the cable is in a network");
         }).thenExecute(() -> {
-            helper.assertValueEqual(probe.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND),
+            helper.assertValueEqual(
+                    probe.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND).getResult(),
                     InteractionResult.SUCCESS, "air use");
             helper.assertTrue(keys(chat).contains(SignalProbeItem.UNBOUND_KEY), "unbound says so: " + keys(chat));
             helper.assertValueEqual(use(probe, player, cable), InteractionResult.SUCCESS, "bound to the cable");
             helper.assertTrue(GlobalPos.of(helper.getLevel().dimension(), cable)
                     .equals(probe.get(ModDataComponents.PROBE_TARGET.get())), "the cable is the target");
-            player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(probe));
+            player.getCooldowns().removeCooldown(probe.getItem());
             helper.assertValueEqual(use(probe, player, stone), InteractionResult.SUCCESS, "stone refused");
             helper.assertTrue(keys(chat).contains(SignalProbeItem.NOT_STORAGE_KEY), "refusal said: " + keys(chat));
             helper.assertTrue(GlobalPos.of(helper.getLevel().dimension(), cable)
@@ -253,7 +256,7 @@ public final class LogicToolGameTests {
         helper.assertTrue(expected > 0, "a share of a token is more than nothing");
         helper.assertValueEqual(team.points(), 0L, "a fresh team");
 
-        helper.assertValueEqual(blanks.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND),
+        helper.assertValueEqual(blanks.getItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND).getResult(),
                 InteractionResult.SUCCESS, "used");
         ItemStack written = null;
         int blank = 0;

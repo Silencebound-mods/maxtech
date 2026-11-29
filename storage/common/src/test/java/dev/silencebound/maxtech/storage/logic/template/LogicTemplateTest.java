@@ -14,7 +14,7 @@ import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class LogicTemplateTest {
@@ -38,7 +38,7 @@ class LogicTemplateTest {
         assertEquals("Lamp", template.name());
         assertEquals("Lights a lamp", template.description());
         assertEquals("redstone", template.category());
-        assertEquals(Optional.of(Identifier.parse("minecraft:redstone_lamp")), template.icon());
+        assertEquals(Optional.of(ResourceLocation.parse("minecraft:redstone_lamp")), template.icon());
         assertEquals(2, template.graph().nodes().size());
         assertEquals(1, template.graph().wires().size());
     }
@@ -70,7 +70,7 @@ class LogicTemplateTest {
 
     @Test
     void langKeysComeFromTheFileId() {
-        Identifier id = Identifier.parse("mypack:power/low_alert");
+        ResourceLocation id = ResourceLocation.parse("mypack:power/low_alert");
         assertEquals("logic_template.mypack.power.low_alert.name", LogicTemplate.nameKey(id));
         assertEquals("logic_template.mypack.power.low_alert.description", LogicTemplate.descriptionKey(id));
         assertEquals("gui.maxtech_storage.logic.template.category.alerts", LogicTemplate.categoryKey("alerts"));

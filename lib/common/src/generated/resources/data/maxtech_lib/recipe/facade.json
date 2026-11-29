@@ -9,7 +9,9 @@
     }
   ],
   "type": "maxtech_lib:facade",
-  "binder": "#c:plates/iron",
+  "binder": {
+    "tag": "c:plates/iron"
+  },
   "result": {
     "count": 4,
     "id": "maxtech_lib:facade"

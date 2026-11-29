@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.platform;
 
 // PLATFORM-LEAK: port moves are NeoForge transfer transactions (ADR-0002, ADR-0018).
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**

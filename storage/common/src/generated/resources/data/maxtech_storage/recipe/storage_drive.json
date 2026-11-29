@@ -2,11 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#c:chests",
-    "I": "#maxtech_storage:basic_io_processor",
-    "L": "#maxtech_storage:basic_logic_processor",
-    "P": "#c:plates/signal_alloy",
-    "W": "#maxtech_storage:insulated_copper_wire"
+    "C": {
+      "tag": "c:chests"
+    },
+    "I": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
   },
   "pattern": [
     "PIP",
@@ -14,6 +24,7 @@
     "PLP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:storage_drive"
   }
 }

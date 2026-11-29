@@ -52,7 +52,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,7 +64,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Task boards (M7C item 15): a right-click on a row ticks a hand task (deposit access, the row under the crosshair),
@@ -129,34 +129,34 @@ public final class TaskBoardGameTests {
         return panel;
     }
 
-    private static NetworkState network(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static NetworkState network(DisplayPanelBlockEntity panel) {
         NetworkState network = panel.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the panel is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the panel is in no network");
         }
         return network;
     }
 
     /** Waits for the panel's network to belong to {@code owner}: the controller's owner reaches it on a rebuild. */
     private static void owned(GameTestHelper helper, DisplayPanelBlockEntity panel, ServerPlayer owner) {
-        helper.assertTrue(network(helper, panel).owner().isOwner(owner.getUUID()), "the network is not owned yet");
+        helper.assertTrue(network(panel).owner().isOwner(owner.getUUID()), "the network is not owned yet");
     }
 
     private static TaskBoardData data(GameTestHelper helper) {
         return TaskBoardData.get(helper.getLevel().getServer());
     }
 
-    private static String key(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static String key(DisplayPanelBlockEntity panel) {
         TaskBoardRef ref = panel.settings().board();
-        return TaskBoards.key(network(helper, panel), ref.name(), ref.network())
-                .orElseThrow(() -> helper.assertionException(Component.literal("no board key")));
+        return TaskBoards.key(network(panel), ref.name(), ref.network())
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("no board key"));
     }
 
     /** The panel's board key, with the board emptied: boards are server-wide and may hold an earlier run's tasks. */
     private static String freshKey(GameTestHelper helper, DisplayPanelBlockEntity panel) {
         TaskBoardRef ref = panel.settings().board();
-        String key = TaskBoards.key(network(helper, panel), ref.name(), ref.network())
-                .orElseThrow(() -> helper.assertionException(Component.literal("no board key")));
+        String key = TaskBoards.key(network(panel), ref.name(), ref.network())
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("no board key"));
         for (Task task : List.copyOf(data(helper).tasks(key))) {
             data(helper).remove(key, task.id());
         }
@@ -221,7 +221,7 @@ public final class TaskBoardGameTests {
             helper.assertTrue(!panel.clickRow(stranger), "the stranger's click is refused");
             helper.assertTrue(task(helper, key[0], 0).done(), "still ticked after the stranger");
             ScreenRows rows = panel.worker().feed() instanceof TaskFeed feed
-                    ? feed.rows(network(helper, panel), 0)
+                    ? feed.rows(network(panel), 0)
                     : ScreenRows.EMPTY;
             helper.assertValueEqual(rows.rows().size(), 2, "two rows");
             helper.assertValueEqual(rows.fill(), 500, "half done");
@@ -261,7 +261,7 @@ public final class TaskBoardGameTests {
                     TaskTexts.SAVED, "added");
             TaskBoardSync answer = TaskBoardSync.last();
             helper.assertTrue(answer != null && answer.tasks().size() == 1, "the answer lists the task");
-            helper.assertValueEqual(key(helper, panel), key[0], "the key after the add");
+            helper.assertValueEqual(key(panel), key[0], "the key after the add");
             task(helper, key[0], 0);
         }).thenIdle(1).thenExecute(() -> {
             int id = task(helper, key[0], 0).id();
@@ -285,7 +285,7 @@ public final class TaskBoardGameTests {
         }).thenIdle(1).thenExecute(() -> {
             edit(owner, TaskEdit.BOARD, 0, "Editor board", TaskGoal.HAND, true);
             helper.assertTrue(panel.settings().board().network(), "the network's board");
-            helper.assertTrue(!key(helper, panel).equals(key[0]), "another key");
+            helper.assertTrue(!key(panel).equals(key[0]), "another key");
         }).thenSucceed();
     }
 
@@ -313,26 +313,27 @@ public final class TaskBoardGameTests {
             key[0] = freshKey(helper, panel);
             data(helper).add(key[0], "Base goals", "Cobble",
                     new TaskGoal(TaskGoal.Kind.ITEM_COUNT, "minecraft:cobblestone", 10));
-            NetworkGameTests.insert(network(helper, panel), COBBLE, 6);
+            NetworkGameTests.insert(network(panel), COBBLE, 6);
         }).thenIdle(5).thenExecute(() -> {
             helper.assertTrue(!task(helper, key[0], 0).done(), "6 of 10 is not done");
-            NetworkGameTests.insert(network(helper, panel), COBBLE, 4);
+            NetworkGameTests.insert(network(panel), COBBLE, 4);
         }).thenWaitUntil(() -> helper.assertTrue(task(helper, key[0], 0).done(), "10 of 10 is done"))
                 .thenExecute(() -> helper.assertValueEqual(task(helper, key[0], 0).how(), Task.BY_GOAL, "by the goal"))
                 // The tick's own change of the board is looked at once more; then all is quiet.
-                .thenIdle(5).thenExecute(() -> looks[0] = feed(helper, panel).looks()).thenIdle(40).thenExecute(() -> {
-                    helper.assertValueEqual(feed(helper, panel).looks(), looks[0], "no look while nothing changed");
-                    NetworkGameTests.insert(network(helper, panel), COBBLE, 1);
-                }).thenIdle(5).thenExecute(() -> helper.assertValueEqual(feed(helper, panel).looks(), looks[0],
-                        "a done goal listens no more"))
+                .thenIdle(5).thenExecute(() -> looks[0] = feed(panel).looks()).thenIdle(40).thenExecute(() -> {
+                    helper.assertValueEqual(feed(panel).looks(), looks[0], "no look while nothing changed");
+                    NetworkGameTests.insert(network(panel), COBBLE, 1);
+                }).thenIdle(5)
+                .thenExecute(
+                        () -> helper.assertValueEqual(feed(panel).looks(), looks[0], "a done goal listens no more"))
                 .thenSucceed();
     }
 
-    private static TaskFeed feed(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static TaskFeed feed(DisplayPanelBlockEntity panel) {
         if (panel.worker().feed() instanceof TaskFeed feed) {
             return feed;
         }
-        throw helper.assertionException(Component.literal("the panel has no task feed"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("the panel has no task feed");
     }
 
     /**
@@ -349,7 +350,8 @@ public final class TaskBoardGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2).south(dz));
         BlockPos hostPos = NetworkGameTests.at(3).south(dz);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(STICKS));
         BlockPos terminal = NetworkGameTests.at(4).south(dz);
         helper.setBlock(terminal, TerminalContent.TERMINAL.get());
@@ -365,22 +367,24 @@ public final class TaskBoardGameTests {
     /** Plans and starts 8 sticks at {@code crafter}'s terminal through {@code player}'s menu {@code containerId}. */
     private static void plan(GameTestHelper helper, ServerPlayer player, Crafter crafter, int containerId,
             List<CustomPacketPayload> sent) {
-        NetworkGameTests.insert(network(helper, crafter.panel()), PLANKS, 4);
+        NetworkGameTests.insert(network(crafter.panel()), PLANKS, 4);
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                helper.getBlockEntity(crafter.terminal(), TerminalBlockEntity.class), update -> {
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, crafter.terminal(),
+                        TerminalBlockEntity.class),
+                update -> {
                 }, sent::add);
         player.containerMenu = menu;
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
         menu.broadcastChanges();
-        helper.assertTrue(session(helper, menu).handle(new RequestPayloads.Request(containerId,
-                RequestPayloads.Action.PLAN, 1, Optional.of(STICK), 8, Optional.empty())), "planned");
+        helper.assertTrue(session(menu).handle(new RequestPayloads.Request(containerId, RequestPayloads.Action.PLAN, 1,
+                Optional.of(STICK), 8, Optional.empty())), "planned");
     }
 
     private static void start(GameTestHelper helper, ServerPlayer player) {
         if (!(player.containerMenu instanceof TerminalMenu menu)) {
-            throw helper.assertionException(Component.literal("no terminal menu"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no terminal menu");
         }
-        helper.assertTrue(session(helper, menu).handle(new RequestPayloads.Request(menu.containerId,
+        helper.assertTrue(session(menu).handle(new RequestPayloads.Request(menu.containerId,
                 RequestPayloads.Action.START, 0, Optional.empty(), 0, Optional.empty())), "started");
     }
 
@@ -403,18 +407,18 @@ public final class TaskBoardGameTests {
         List<CustomPacketPayload> sent = new ArrayList<>();
         String[] key = new String[1];
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, crafter.panel())).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(crafter.panel())).thenExecute(() -> {
             key[0] = freshKey(helper, crafter.panel());
             data(helper).add(key[0], "Crafting", "Sticks", new TaskGoal(TaskGoal.Kind.CRAFTED, "stick", 8));
             plan(helper, owner, crafter, 1, sent);
         }).thenWaitUntil(() -> helper.assertTrue(planned(sent), "the plan")).thenIdle(1).thenExecute(() -> {
             start(helper, owner);
-            id[0] = JobQueue.jobsOn(network(helper, crafter.panel())).getFirst().id();
+            id[0] = JobQueue.jobsOn(network(crafter.panel())).getFirst().id();
         }).thenWaitUntil(() -> helper.assertValueEqual(crafter.host().pushed, 2, "both crafts sent"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(task(helper, key[0], 0).progress(), 0L, "nothing crafted yet");
-                    NetworkGameTests.insert(network(helper, crafter.panel()), STICK, 8);
-                    CraftingDeliveries.delivered(network(helper, crafter.panel()), STICK, 8);
+                    NetworkGameTests.insert(network(crafter.panel()), STICK, 8);
+                    CraftingDeliveries.delivered(network(crafter.panel()), STICK, 8);
                 }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "ended"))
                 .thenWaitUntil(() -> helper.assertTrue(task(helper, key[0], 0).done(), "8 crafted ticks the goal"))
                 .thenExecute(() -> {
@@ -439,10 +443,10 @@ public final class TaskBoardGameTests {
         String[] keys = new String[2];
         UUID[] id = new UUID[2];
         helper.startSequence().thenWaitUntil(() -> {
-            network(helper, first.panel());
-            network(helper, second.panel());
+            network(first.panel());
+            network(second.panel());
         }).thenExecute(() -> {
-            helper.assertTrue(network(helper, first.panel()) != network(helper, second.panel()), "two networks");
+            helper.assertTrue(network(first.panel()) != network(second.panel()), "two networks");
             keys[0] = freshKey(helper, first.panel());
             keys[1] = freshKey(helper, second.panel());
             helper.assertTrue(!keys[0].equals(keys[1]), "two boards");
@@ -451,10 +455,10 @@ public final class TaskBoardGameTests {
             plan(helper, player, first, 1, sent);
         }).thenWaitUntil(() -> helper.assertTrue(planned(sent), "the first plan")).thenIdle(1).thenExecute(() -> {
             start(helper, player);
-            id[0] = JobQueue.jobsOn(network(helper, first.panel())).getFirst().id();
+            id[0] = JobQueue.jobsOn(network(first.panel())).getFirst().id();
         }).thenWaitUntil(() -> helper.assertValueEqual(first.host().pushed, 2, "both crafts sent")).thenExecute(() -> {
-            NetworkGameTests.insert(network(helper, first.panel()), STICK, 8);
-            CraftingDeliveries.delivered(network(helper, first.panel()), STICK, 8);
+            NetworkGameTests.insert(network(first.panel()), STICK, 8);
+            CraftingDeliveries.delivered(network(first.panel()), STICK, 8);
         }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "the first ended"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(task(helper, keys[0], 0).progress(), 8L, "the first counted");
@@ -463,13 +467,14 @@ public final class TaskBoardGameTests {
                 }).thenWaitUntil(() -> helper.assertTrue(planned(sent), "the second plan")).thenIdle(1)
                 .thenExecute(() -> {
                     start(helper, player);
-                    id[1] = JobQueue.jobsOn(network(helper, second.panel())).getFirst().id();
+                    id[1] = JobQueue.jobsOn(network(second.panel())).getFirst().id();
                 }).thenWaitUntil(() -> helper.assertValueEqual(second.host().pushed, 2, "the second's crafts sent"))
                 .thenExecute(() -> {
                     CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[1]);
                     JobRun run = JobQueue.progress(helper.getLevel(), id[1]);
                     if (job == null || run == null) {
-                        throw helper.assertionException(Component.literal("the second job does not run"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                "the second job does not run");
                     }
                     JobQueue.ended(helper.getLevel(), job, run, JobState.PARTIAL, null);
                 }).thenIdle(2).thenExecute(() -> {
@@ -478,10 +483,10 @@ public final class TaskBoardGameTests {
                 }).thenSucceed();
     }
 
-    private static CraftingSession session(GameTestHelper helper, TerminalMenu menu) {
+    private static CraftingSession session(TerminalMenu menu) {
         CraftingSession session = menu.crafting();
         if (session == null) {
-            throw helper.assertionException(Component.literal("no crafting session"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no crafting session");
         }
         return session;
     }
@@ -514,13 +519,13 @@ public final class TaskBoardGameTests {
             owned(helper, first, owner);
             owned(helper, second, owner);
         }).thenExecute(() -> {
-            helper.assertTrue(network(helper, first) != network(helper, second), "two networks");
+            helper.assertTrue(network(first) != network(second), "two networks");
             String team = freshKey(helper, first);
-            helper.assertValueEqual(key(helper, second), team, "one team board");
+            helper.assertValueEqual(key(second), team, "one team board");
             data(helper).add(team, "Base goals", "Shared", TaskGoal.HAND);
             data(helper).setDone(team, task(helper, team, 0).id(), true, Task.BY_HAND, "shared_owner", 1);
-            helper.assertTrue(task(helper, key(helper, second), 0).done(), "the tick shows on the other network");
-            String own = TaskBoards.key(network(helper, first), "Base goals", true).orElseThrow();
+            helper.assertTrue(task(helper, key(second), 0).done(), "the tick shows on the other network");
+            String own = TaskBoards.key(network(first), "Base goals", true).orElseThrow();
             helper.assertTrue(!own.equals(team), "the network's board is another");
             helper.assertTrue(data(helper).tasks(own).isEmpty(), "and has no tasks");
             var saved = TaskBoardData.CODEC.encodeStart(JsonOps.INSTANCE, data(helper)).getOrThrow();
@@ -539,13 +544,13 @@ public final class TaskBoardGameTests {
                 }
             }
             // The second network's own board goes when its controller is broken.
-            ownKey[0] = TaskBoards.key(network(helper, second), "Base goals", true).orElseThrow();
+            ownKey[0] = TaskBoards.key(network(second), "Base goals", true).orElseThrow();
             data(helper).add(ownKey[0], "Base goals", "Own", TaskGoal.HAND);
             helper.destroyBlock(otherCore);
-        }).thenWaitUntil(() -> helper.assertTrue(TaskBoards.key(network(helper, second), "Base goals", true).isEmpty(),
+        }).thenWaitUntil(() -> helper.assertTrue(TaskBoards.key(network(second), "Base goals", true).isEmpty(),
                 "no network board without a controller")).thenExecute(() -> {
                     helper.assertTrue(data(helper).tasks(ownKey[0]).isEmpty(), "the broken core's board is gone");
-                    helper.assertTrue(TaskBoards.key(network(helper, second), "Base goals", false).isPresent(),
+                    helper.assertTrue(TaskBoards.key(network(second), "Base goals", false).isPresent(),
                             "the owned panel network still has team boards");
                 }).thenSucceed();
     }
@@ -571,22 +576,22 @@ public final class TaskBoardGameTests {
         String[] key = new String[1];
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
-            network(helper, panel);
+            network(panel);
         }).thenExecute(() -> {
             key[0] = freshKey(helper, panel);
             data(helper).add(key[0], "Base goals", "Furnaces", TaskGoal.HAND);
             entity.worker().setGraph(0, "Setter", setter);
             entity.worker().setGraph(1, "Reader", reader);
         }).thenWaitUntil(() -> helper.assertTrue(evaluatorRuns(entity, 1) > 0, "the reader ran")).thenExecute(() -> {
-            helper.assertValueEqual(value(helper, entity, 1, 1, "done"), 0L, "open at first");
+            helper.assertValueEqual(value(entity, 1, 1, "done"), 0L, "open at first");
             BlockPos top = controller.above();
             helper.setBlock(top, Blocks.REDSTONE_BLOCK);
         }).thenWaitUntil(() -> helper.assertTrue(task(helper, key[0], 0).done(), "ticked by logic")).thenExecute(() -> {
             helper.assertValueEqual(task(helper, key[0], 0).how(), Task.BY_LOGIC, "by logic");
-        }).thenWaitUntil(() -> helper.assertValueEqual(value(helper, entity, 1, 1, "done"), 1L, "the reader sees it"))
+        }).thenWaitUntil(() -> helper.assertValueEqual(value(entity, 1, 1, "done"), 1L, "the reader sees it"))
                 .thenExecute(() -> data(helper).setDone(key[0], task(helper, key[0], 0).id(), false, Task.BY_HAND,
                         "tb_logic", 2))
-                .thenWaitUntil(() -> helper.assertValueEqual(value(helper, entity, 1, 1, "done"), 0L,
+                .thenWaitUntil(() -> helper.assertValueEqual(value(entity, 1, 1, "done"), 0L,
                         "the reader sees it opened again"))
                 .thenSucceed();
     }
@@ -595,10 +600,9 @@ public final class TaskBoardGameTests {
         return entity.worker().evaluator(graph).map(evaluator -> (int) evaluator.runs()).orElse(0);
     }
 
-    private static long value(GameTestHelper helper, LogicControllerBlockEntity entity, int graph, int node,
-            String output) {
-        var evaluator = entity.worker().evaluator(graph)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph " + graph + " is paused")));
+    private static long value(LogicControllerBlockEntity entity, int graph, int node, String output) {
+        var evaluator = entity.worker().evaluator(graph).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
         return evaluator.value(evaluator.graph().slot(node, output));
     }
 }

@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "L": "#maxtech_storage:basic_logic_processor",
-    "O": "minecraft:observer",
-    "P": "#c:plates/signal_alloy",
-    "W": "#maxtech_storage:insulated_copper_wire"
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "O": {
+      "item": "minecraft:observer"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
   },
   "pattern": [
     "POP",
@@ -13,6 +21,7 @@
     "PPP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:sensor"
   }
 }

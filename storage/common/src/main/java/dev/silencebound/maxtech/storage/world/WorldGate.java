@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 
@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 public final class WorldGate {
     private static final ReferenceOpenHashSet<WorldGate> WAITING = new ReferenceOpenHashSet<>();
 
-    private final Identifier unlock;
+    private final ResourceLocation unlock;
     private final Owned device;
     private final Runnable wake;
     private @Nullable OwnerRecord checkedFor;
@@ -30,7 +30,7 @@ public final class WorldGate {
      * @param wake
      *            runs when research may have completed for the device's owner (its task should run again)
      */
-    public WorldGate(Identifier unlock, Owned device, Runnable wake) {
+    public WorldGate(ResourceLocation unlock, Owned device, Runnable wake) {
         this.unlock = unlock;
         this.device = device;
         this.wake = wake;
@@ -55,7 +55,7 @@ public final class WorldGate {
     }
 
     /** The unlock id this gate checks. */
-    public Identifier unlock() {
+    public ResourceLocation unlock() {
         return unlock;
     }
 

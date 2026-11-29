@@ -23,14 +23,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -41,13 +41,13 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Lab tubes, the lab network and the fluid port: tubes beside a hub form one lab that the hub runs; a hub placed later
@@ -57,7 +57,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class LabNetworkGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final BlockPos HUB = new BlockPos(1, 1, 1);
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("lab_network_forms", LabNetworkGameTests::forms),
@@ -88,7 +88,8 @@ public final class LabNetworkGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
     }
 
@@ -96,9 +97,10 @@ public final class LabNetworkGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("lab_network"));
         for (String name : TESTS.keySet()) {
-            event.registerTest(MaxtechFarms.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
-                            new TestData<>(environment, STRUCTURE, SLOW.contains(name) ? 600 : 200, 0, true)));
+            event.registerTest(MaxtechFarms.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)),
+                    new TestData<>(environment, STRUCTURE, SLOW.contains(name) ? 600 : 200, 0, true)));
         }
     }
 
@@ -133,14 +135,16 @@ public final class LabNetworkGameTests {
         BlockPos secondPos = new BlockPos(5, 1, 1);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(first.labLink() == LabLink.ACTIVE, "first runs"))
                 .thenExecute(() -> hub(helper, secondPos)).thenWaitUntil(() -> {
-                    LabHubBlockEntity second = helper.getBlockEntity(secondPos, LabHubBlockEntity.class);
+                    LabHubBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, secondPos, LabHubBlockEntity.class);
                     LabNetwork lab = lab(helper, new BlockPos(3, 1, 1));
                     helper.assertTrue(second.labLink() == LabLink.REFUSED, "the second hub is refused");
                     helper.assertTrue(lab.hub().orElse(null) == first, "the lab keeps its first hub");
                     helper.assertTrue(second.energy().network().isEmpty(), "the second hub's MU stays out");
                     helper.assertTrue(first.energy().network().orElse(null) == lab.energy(), "first's MU is in");
                 }).thenExecute(() -> helper.setBlock(HUB, Blocks.AIR)).thenWaitUntil(() -> {
-                    LabHubBlockEntity second = helper.getBlockEntity(secondPos, LabHubBlockEntity.class);
+                    LabHubBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, secondPos, LabHubBlockEntity.class);
                     LabNetwork lab = lab(helper, new BlockPos(3, 1, 1));
                     helper.assertTrue(second.labLink() == LabLink.ACTIVE, "the second hub took over");
                     helper.assertTrue(lab.hub().orElse(null) == second, "the lab's hub is the second");
@@ -275,10 +279,12 @@ public final class LabNetworkGameTests {
         BlockPos lowerPos = new BlockPos(4, 0, 1);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(first.labLink() == LabLink.ACTIVE, "first runs"))
                 .thenExecute(() -> hub(helper, lowerPos).energy().setStored(5000)).thenWaitUntil(() -> {
-                    LabHubBlockEntity lower = helper.getBlockEntity(lowerPos, LabHubBlockEntity.class);
+                    LabHubBlockEntity lower = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, lowerPos, LabHubBlockEntity.class);
                     helper.assertTrue(lower.labLink() == LabLink.REFUSED, "the placed hub is refused");
                 }).thenIdle(3).thenExecute(() -> {
-                    LabHubBlockEntity lower = helper.getBlockEntity(lowerPos, LabHubBlockEntity.class);
+                    LabHubBlockEntity lower = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, lowerPos, LabHubBlockEntity.class);
                     LabNetwork lab = lab(helper, new BlockPos(3, 1, 1));
                     helper.assertTrue(lab.hub().orElse(null) == first, "the running hub keeps the lab");
                     helper.assertTrue(lower.labLink() == LabLink.REFUSED, "the placed hub stays refused");
@@ -314,7 +320,8 @@ public final class LabNetworkGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(running.labLink() == LabLink.ACTIVE, "the first hub runs"))
                 .thenExecute(() -> hub(helper, lowerPos))
                 .thenWaitUntil(() -> helper.assertTrue(
-                        helper.getBlockEntity(lowerPos, LabHubBlockEntity.class).labLink() == LabLink.REFUSED,
+                        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                                .getBlockEntity(helper, lowerPos, LabHubBlockEntity.class).labLink() == LabLink.REFUSED,
                         "the placed hub is refused"))
                 .thenExecute(() -> helper.setBlock(new BlockPos(3, 1, 1), Blocks.AIR)).thenWaitUntil(() -> {
                     helper.assertTrue(lab(helper, new BlockPos(2, 1, 1)).hub().isEmpty(),
@@ -323,10 +330,11 @@ public final class LabNetworkGameTests {
                 }).thenIdle(3).thenExecute(() -> {
                     LabNetwork lab = lab(helper, new BlockPos(4, 1, 1));
                     helper.assertTrue(lab.hub().orElse(null) == running, "the running hub keeps its side");
-                    helper.assertTrue(
-                            helper.getBlockEntity(lowerPos, LabHubBlockEntity.class).labLink() == LabLink.REFUSED,
+                    helper.assertTrue(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, lowerPos, LabHubBlockEntity.class).labLink() == LabLink.REFUSED,
                             "the placed hub stays refused");
-                    assertOnlyStore(helper, lab, running, helper.getBlockEntity(lowerPos, LabHubBlockEntity.class));
+                    assertOnlyStore(helper, lab, running, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, lowerPos, LabHubBlockEntity.class));
                 }).thenSucceed();
     }
 
@@ -472,14 +480,16 @@ public final class LabNetworkGameTests {
                     hub(helper, new BlockPos(6, 1, 1));
                     tubes(helper, 4, 5);
                 }).thenWaitUntil(() -> {
-                    LabHubBlockEntity east = helper.getBlockEntity(new BlockPos(6, 1, 1), LabHubBlockEntity.class);
+                    LabHubBlockEntity east = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, new BlockPos(6, 1, 1), LabHubBlockEntity.class);
                     helper.assertTrue(east.labLink() == LabLink.ACTIVE, "the east lab runs its own hub");
                     helper.assertTrue(between.lab() == lab(helper, new BlockPos(2, 1, 1)), "the west lab keeps its");
                 });
     }
 
     private static void assertEastKeepsItsHub(GameTestHelper helper, LabHubBlockEntity between) {
-        LabHubBlockEntity east = helper.getBlockEntity(new BlockPos(6, 1, 1), LabHubBlockEntity.class);
+        LabHubBlockEntity east = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                new BlockPos(6, 1, 1), LabHubBlockEntity.class);
         LabNetwork lab = lab(helper, new BlockPos(4, 1, 1));
         helper.assertTrue(lab.hub().orElse(null) == east, "the east lab keeps its running hub");
         helper.assertTrue(!between.isRunning(), "the hub in between stopped running");
@@ -505,7 +515,8 @@ public final class LabNetworkGameTests {
     }
 
     private static void assertNoTicker(GameTestHelper helper, BlockPos pos) {
-        BlockEntity entity = helper.getBlockEntity(pos, BlockEntity.class);
+        BlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                BlockEntity.class);
         helper.assertTrue(ticker(helper, pos, entity.getType()), "a ticker at " + pos);
     }
 
@@ -519,7 +530,8 @@ public final class LabNetworkGameTests {
         tubes(helper, 2, 3);
         helper.startSequence().thenWaitUntil(() -> lab(helper, new BlockPos(2, 1, 1))).thenIdle(2)
                 .thenExecute(() -> hub(helper, HUB)).thenWaitUntil(() -> {
-                    LabHubBlockEntity hub = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+                    LabHubBlockEntity hub = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, HUB, LabHubBlockEntity.class);
                     LabNetwork lab = lab(helper, new BlockPos(2, 1, 1));
                     helper.assertTrue(lab.hub().orElse(null) == hub, "the lab found the hub");
                     helper.assertTrue(hub.labLink() == LabLink.ACTIVE && hub.lab() == lab, "the hub runs the lab");
@@ -578,12 +590,14 @@ public final class LabNetworkGameTests {
 
     private static LabHubBlockEntity hub(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, FarmsContent.LAB_HUB.get());
-        return helper.getBlockEntity(pos, LabHubBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                LabHubBlockEntity.class);
     }
 
     private static FluidPortBlockEntity port(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, FarmsContent.FLUID_PORT.get());
-        return helper.getBlockEntity(pos, FluidPortBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                FluidPortBlockEntity.class);
     }
 
     /** Lab tubes along x from {@code fromX} to {@code toX} at y 1, z 1. */
@@ -595,15 +609,15 @@ public final class LabNetworkGameTests {
     }
 
     private static LabNetwork lab(GameTestHelper helper, BlockPos tube) {
-        return LabNetwork.at(helper.getLevel(), helper.absolutePos(tube))
-                .orElseThrow(() -> helper.assertionException(Component.literal("no lab network at " + tube)));
+        return LabNetwork.at(helper.getLevel(), helper.absolutePos(tube)).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("no lab network at " + tube)));
     }
 
     private static ResourceHandler<FluidResource> fluid(GameTestHelper helper, BlockPos pos) {
         ResourceHandler<FluidResource> handler = helper.getLevel().getCapability(Capabilities.Fluid.BLOCK,
                 helper.absolutePos(pos), Direction.UP);
         if (handler == null) {
-            throw helper.assertionException(Component.literal("no fluid capability at " + pos));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no fluid capability at " + pos));
         }
         return handler;
     }

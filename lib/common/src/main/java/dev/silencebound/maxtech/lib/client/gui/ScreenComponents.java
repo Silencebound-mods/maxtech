@@ -4,15 +4,15 @@ import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2f;
 
@@ -27,10 +27,11 @@ public final class ScreenComponents {
     public static final String OFF_KEY = "gui.maxtech.off";
 
     /** Vanilla's light grey panel with a rounded black outline, nine-sliced to any size. */
-    public static final Identifier PANEL = Identifier.withDefaultNamespace("recipe_book/overlay_recipe");
-    public static final Identifier SLOT = Identifier.withDefaultNamespace("container/slot");
-    public static final Identifier TAB = Identifier.withDefaultNamespace("recipe_book/tab");
-    public static final Identifier TAB_SELECTED = Identifier.withDefaultNamespace("recipe_book/tab_selected");
+    public static final ResourceLocation PANEL = ResourceLocation.withDefaultNamespace("recipe_book/overlay_recipe");
+    public static final ResourceLocation SLOT = ResourceLocation.withDefaultNamespace("container/slot");
+    public static final ResourceLocation TAB = ResourceLocation.withDefaultNamespace("recipe_book/tab");
+    public static final ResourceLocation TAB_SELECTED = ResourceLocation
+            .withDefaultNamespace("recipe_book/tab_selected");
 
     /** Vanilla's label grey, as container screens use for their titles. */
     public static final int LABEL_COLOUR = 0xFF404040;
@@ -138,7 +139,7 @@ public final class ScreenComponents {
      * A side tab in vanilla's recipe book style with an item icon, sticking out of a panel's left edge; the selected
      * tab covers the panel border so it reads as part of the panel. Its tooltip is the tab's title.
      */
-    public static final class TabButton extends AbstractButton {
+    public static final class TabButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
         private final ItemStack icon;
         private final boolean selected;
         private final Runnable onPress;
@@ -190,10 +191,13 @@ public final class ScreenComponents {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        protected void renderWidget(net.minecraft.client.gui.GuiGraphics vanillaGraphics, int mouseX, int mouseY,
+                float a) {
+            GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(vanillaGraphics);
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SPRITES.get(active, isHoveredOrFocused()), getX(), getY(),
                     width, height, tint);
-            extractDefaultLabel(graphics.textRendererForWidget(this, GuiGraphicsExtractor.HoveredTextEffects.NONE));
+            renderString(vanillaGraphics, net.minecraft.client.Minecraft.getInstance().font,
+                    getFGColor() | net.minecraft.util.Mth.ceil(alpha * 255.0F) << 24);
         }
     }
 }

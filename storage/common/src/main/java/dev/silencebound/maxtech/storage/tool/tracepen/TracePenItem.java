@@ -16,7 +16,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -25,7 +25,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -39,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class TracePenItem extends Item {
     /** The trace highlight's channel; a new trace replaces the last. */
-    public static final Identifier CHANNEL = MaxtechStorage.id("trace_pen");
+    public static final ResourceLocation CHANNEL = MaxtechStorage.id("trace_pen");
     /** Ticks a trace stays lit: 15 seconds, as the analyzer's route. */
     public static final int HIGHLIGHT_TICKS = AnalyzerReport.HIGHLIGHT_TICKS;
     static final int END_COLOUR = 0xFF46B2BD;
@@ -76,11 +75,11 @@ public final class TracePenItem extends Item {
         if (player == null) {
             return InteractionResult.PASS;
         }
-        if (player.getCooldowns().isOnCooldown(stack)) {
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) {
             return InteractionResult.FAIL;
         }
         if (context.getLevel() instanceof ServerLevel level && player instanceof ServerPlayer serverPlayer) {
-            player.getCooldowns().addCooldown(stack, COOLDOWN);
+            player.getCooldowns().addCooldown(stack.getItem(), COOLDOWN);
             List<Component> lines = new ArrayList<>();
             Outcome outcome = use(stack, level, serverPlayer, context.getClickedPos(), player.isSecondaryUseActive(),
                     lines);
@@ -96,7 +95,12 @@ public final class TracePenItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!player.isSecondaryUseActive() || !stack.has(ModDataComponents.TRACE_START.get())) {
             return InteractionResult.PASS;
@@ -234,9 +238,10 @@ public final class TracePenItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(TracePenContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
         GlobalPos start = stack.get(ModDataComponents.TRACE_START.get());
         if (start != null) {

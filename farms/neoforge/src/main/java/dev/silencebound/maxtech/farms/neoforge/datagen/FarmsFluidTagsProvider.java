@@ -11,7 +11,7 @@ import net.minecraft.data.tags.FluidTagsProvider;
 /** The nutrient media tag: the still fluid of every medium tier. */
 final class FarmsFluidTagsProvider extends FluidTagsProvider {
     FarmsFluidTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-        super(output, registries, MaxtechFarms.MOD_ID);
+        super(output, registries, MaxtechFarms.MOD_ID, null);
     }
 
     @Override

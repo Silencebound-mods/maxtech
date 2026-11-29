@@ -30,11 +30,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -43,16 +43,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -72,7 +71,8 @@ public final class IoPortGameTests {
     private static final BlockPos PORT = NetworkGameTests.at(3);
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -114,9 +114,10 @@ public final class IoPortGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("io_ports"),
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
-            event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, StorageTests.SMALL, 400, 0, true)));
+            event.registerTest(MaxtechStorage.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)),
+                    new TestData<>(environment, StorageTests.SMALL, 400, 0, true)));
         }
     }
 
@@ -362,7 +363,7 @@ public final class IoPortGameTests {
                     BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), saved[0],
                             helper.getLevel().registryAccess());
                     if (!(loaded instanceof IoPortBlockEntity port)) {
-                        throw helper.assertionException(Component.literal("the port did not load"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("the port did not load");
                     }
                     again[0] = port;
                     helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(port);
@@ -465,12 +466,14 @@ public final class IoPortGameTests {
                     "operations with two cards");
             helper.getLevel().destroyBlock(helper.absolutePos(PORT), true);
             ItemStack item = dropped(helper);
-            TypedEntityData<BlockEntityType<?>> data = item.get(DataComponents.BLOCK_ENTITY_DATA);
+            net.minecraft.world.item.component.CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
             if (data == null) {
-                throw helper.assertionException(Component.literal("no block entity data on the port item"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "no block entity data on the port item");
             }
             helper.setBlock(PORT, IoPortContent.IO_PORT.get());
-            IoPortBlockEntity placed = helper.getBlockEntity(PORT, IoPortBlockEntity.class);
+            IoPortBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    PORT, IoPortBlockEntity.class);
             again[0] = placed;
             data.loadInto(placed, helper.getLevel().registryAccess());
         }).thenWaitUntil(() -> {
@@ -480,7 +483,7 @@ public final class IoPortGameTests {
         }).thenExecute(() -> {
             IoPortBlockEntity placed = again[0];
             if (placed == null) {
-                throw helper.assertionException(Component.literal("the port was not placed"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("the port was not placed");
             }
             helper.assertValueEqual(placed.mode(), IoPortMode.LOAD, "mode after placing");
             helper.assertValueEqual(placed.output(), IoPortOutput.FULL, "output setting after placing");
@@ -630,7 +633,7 @@ public final class IoPortGameTests {
             CellInventory filling = storage.mount(id, CellContent.ITEM_TYPE.get(), CellCasing.SMALL, plain,
                     IoPortGameTests::nothing);
             if (filling == null) {
-                throw helper.assertionException(Component.literal("could not fill the read-only cell"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("could not fill the read-only cell");
             }
             CellGameTests.insert(filling, COBBLE, cobble);
             storage.unmount(filling);
@@ -765,7 +768,7 @@ public final class IoPortGameTests {
             drop.discard();
         }
         if (item.isEmpty()) {
-            throw helper.assertionException(Component.literal("the port dropped no item"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the port dropped no item");
         }
         return item;
     }
@@ -778,7 +781,8 @@ public final class IoPortGameTests {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         DriveBlockEntity drive = CellGameTests.drive(helper, DRIVE);
         helper.setBlock(PORT, IoPortContent.IO_PORT.get());
-        IoPortBlockEntity port = helper.getBlockEntity(PORT, IoPortBlockEntity.class);
+        IoPortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
+                IoPortBlockEntity.class);
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "io_port_owner");
         drive.setOwner(OwnerRecord.of(owner));
         port.setOwner(OwnerRecord.of(owner));
@@ -802,7 +806,8 @@ public final class IoPortGameTests {
             helper.assertTrue(slot >= 0 && port.insertCell(stack), "the cell did not go in");
             CellInventory cell = port.cell(slot);
             if (cell == null) {
-                throw helper.assertionException(Component.literal("no cell mounted in input slot " + slot));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        ("no cell mounted in input slot " + slot));
             }
             return cell;
         }

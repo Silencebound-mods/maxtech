@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.storage.machine.MachineKind;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.Item;
@@ -50,7 +50,7 @@ public sealed interface ResearchOption {
      * {@code max}. {@link TaskType#STORE_ITEMS} may count only one {@code item} or {@code tag}; such a task is skipped
      * where the item or the tag's items do not exist. {@link TaskType#MACHINE_RUNS} may count one {@code machine}.
      */
-    record Task(TaskType task, long count, double fraction, long max, Optional<Identifier> item,
+    record Task(TaskType task, long count, double fraction, long max, Optional<ResourceLocation> item,
             Optional<TagKey<Item>> tag, Optional<String> machine) implements ResearchOption {
         static final MapCodec<Task> CODEC = RecordCodecBuilder
                 .<Task>mapCodec(instance -> instance
@@ -58,7 +58,7 @@ public sealed interface ResearchOption {
                                 Codec.LONG.optionalFieldOf("count", 0L).forGetter(Task::count),
                                 Codec.DOUBLE.optionalFieldOf("fraction", 0.0).forGetter(Task::fraction),
                                 Codec.LONG.optionalFieldOf("max", 0L).forGetter(Task::max),
-                                Identifier.CODEC.optionalFieldOf("item").forGetter(Task::item),
+                                ResourceLocation.CODEC.optionalFieldOf("item").forGetter(Task::item),
                                 TagKey.codec(Registries.ITEM).optionalFieldOf("tag").forGetter(Task::tag),
                                 Codec.STRING.optionalFieldOf("machine").forGetter(Task::machine))
                         .apply(instance, Task::new))
@@ -134,9 +134,9 @@ public sealed interface ResearchOption {
     }
 
     /** Solve one of area D's puzzles at {@code difficulty} (0 to 2). */
-    record Puzzle(Identifier puzzle, int difficulty) implements ResearchOption {
+    record Puzzle(ResourceLocation puzzle, int difficulty) implements ResearchOption {
         static final MapCodec<Puzzle> CODEC = RecordCodecBuilder.mapCodec(instance -> instance
-                .group(Identifier.CODEC.fieldOf("puzzle").forGetter(Puzzle::puzzle),
+                .group(ResourceLocation.CODEC.fieldOf("puzzle").forGetter(Puzzle::puzzle),
                         Codec.intRange(0, 2).optionalFieldOf("difficulty", 0).forGetter(Puzzle::difficulty))
                 .apply(instance, Puzzle::new));
 

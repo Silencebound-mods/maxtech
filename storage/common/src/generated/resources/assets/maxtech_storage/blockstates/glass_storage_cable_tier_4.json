@@ -1,9 +1,7 @@
 {
   "variants": {
     "": {
-      "type": "maxtech_lib:conduit",
-      "end": "maxtech_lib:block/conduit/flat",
-      "look": "solid"
+      "model": "maxtech_storage:block/glass_storage_cable_tier_4"
     }
   }
 }

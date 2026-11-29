@@ -39,7 +39,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -49,7 +49,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Why a craft is stuck (M7C item 9): a provider names a full machine, an output storage will not take, a machine
@@ -113,16 +113,16 @@ public final class StuckCraftGameTests {
         }
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(pattern));
         return provider;
     }
 
-    private static NetworkState network(GameTestHelper helper, PatternProviderBlockEntity provider) {
+    private static NetworkState network(PatternProviderBlockEntity provider) {
         NetworkState network = provider.network();
         if (network == null || network.patterns().providerCount() == 0) {
-            throw helper.assertionException(Component.literal("the provider is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the provider is in no network");
         }
         return network;
     }
@@ -140,21 +140,22 @@ public final class StuckCraftGameTests {
      */
     private static void machineFullInJobView(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(NetworkGameTests.at(4), ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(4), ChestBlockEntity.class);
         for (int i = 0; i < chest.getContainerSize(); i++) {
             chest.setItem(i, new ItemStack(Items.STONE, 64));
         }
         PatternProviderBlockEntity provider = setUp(helper, 1_000_000, true, processing(List.of(in(RAW_IRON)), IRON));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
-            NetworkState network = network(helper, provider);
+        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
+            NetworkState network = network(provider);
             NetworkGameTests.insert(network, RAW_IRON, 1);
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, IRON, 1);
             id[0] = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
         }).thenWaitUntil(() -> {
-            NetworkState network = network(helper, provider);
+            NetworkState network = network(provider);
             CraftingJob job = Objects.requireNonNull(CraftingJobs.get(helper.getLevel()).get(id[0]));
             JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
             List<RequestPayloads.Stuck> stuck = CraftingSession.stuck(network, job, run);
@@ -174,7 +175,7 @@ public final class StuckCraftGameTests {
             chest.setItem(0, ItemStack.EMPTY);
             helper.assertTrue(JobQueue.resume(helper.getLevel(), id[0]), "resumed");
         }).thenWaitUntil(() -> {
-            NetworkState network = network(helper, provider);
+            NetworkState network = network(provider);
             helper.assertTrue(chest.getItem(0).is(Items.RAW_IRON), "the batch went in");
             CraftingJob job = Objects.requireNonNull(CraftingJobs.get(helper.getLevel()).get(id[0]));
             helper.assertTrue(
@@ -188,12 +189,13 @@ public final class StuckCraftGameTests {
         helper.setBlock(NetworkGameTests.at(4), Blocks.FURNACE);
         PatternProviderBlockEntity provider = setUp(helper, 1_000_000, false,
                 processing(List.of(in(RAW_IRON), in(COAL)), IRON));
-        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
             Object2LongOpenHashMap<StackKey> given = inputs(RAW_IRON, 1);
             given.put(COAL, 1);
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(helper, provider),
+            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 1, given, DispatchStrategy.FASTEST), 1, "one craft in");
-            FurnaceBlockEntity furnace = helper.getBlockEntity(NetworkGameTests.at(4), FurnaceBlockEntity.class);
+            FurnaceBlockEntity furnace = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, NetworkGameTests.at(4), FurnaceBlockEntity.class);
             furnace.setItem(2, new ItemStack(Items.IRON_INGOT));
         }).thenWaitUntil(() -> helper.assertTrue(provider.logic().stuck() == StuckReason.OUTPUT_BLOCKED,
                 "the output is blocked" + ": " + provider.logic().stuck())).thenSucceed();
@@ -205,10 +207,10 @@ public final class StuckCraftGameTests {
         StackKey silicon = ItemKey.of(MaterialContent.SILICON.get());
         PatternProviderBlockEntity provider = setUp(helper, 1_000_000, true,
                 processing(List.of(in(silicon)), ItemKey.of(Items.STONE)));
-        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
             helper.assertTrue(provider.logic().stuck() == null,
                     "nothing stuck before" + ": " + provider.logic().stuck());
-            helper.assertValueEqual(CraftingDispatcher.dispatch(network(helper, provider),
+            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 1, inputs(silicon, 1), DispatchStrategy.FASTEST), 1,
                     "one craft in");
         }).thenWaitUntil(() -> helper.assertTrue(provider.logic().stuck() == StuckReason.NO_POWER,
@@ -218,7 +220,7 @@ public final class StuckCraftGameTests {
     /** A network whose controller has no FE: its providers say there is no power. */
     private static void networkWithoutPower(GameTestHelper helper) {
         PatternProviderBlockEntity provider = setUp(helper, 0, true, processing(List.of(in(RAW_IRON)), IRON));
-        helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(
+        helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(
                 () -> helper.assertTrue(provider.logic().stuck() == StuckReason.NO_POWER, "no power on the network"))
                 .thenSucceed();
     }

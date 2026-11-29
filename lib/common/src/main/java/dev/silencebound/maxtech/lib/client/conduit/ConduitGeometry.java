@@ -13,8 +13,8 @@ import dev.silencebound.maxtech.lib.api.conduit.model.ConduitTexture;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import net.minecraft.resources.ResourceLocation;
+import dev.silencebound.maxtech.lib.shim.misc.ARGB;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
@@ -330,7 +330,7 @@ public final class ConduitGeometry {
      * sprite's rows (its u axis) run along the longer side of the face. A square face (within {@link #EPSILON}) has no
      * longer side: its rows run along the first of X, Y, Z that is not the face's own axis.
      */
-    static ConduitQuad textured(ConduitQuad flat, Identifier texture) {
+    static ConduitQuad textured(ConduitQuad flat, ResourceLocation texture) {
         AABB box = flat.box();
         Direction face = flat.facing();
         Direction.Axis along = face.getAxis() == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;

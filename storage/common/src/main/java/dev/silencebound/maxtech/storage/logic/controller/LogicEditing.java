@@ -142,7 +142,7 @@ public final class LogicEditing {
         /** The name of the player editing graph {@code index}, if anyone does. */
         public Optional<String> editor(int index) {
             Session holder = holder(index);
-            return holder == null ? Optional.empty() : Optional.of(holder.player.getGameProfile().name());
+            return holder == null ? Optional.empty() : Optional.of(holder.player.getGameProfile().getName());
         }
     }
 
@@ -353,7 +353,7 @@ public final class LogicEditing {
         int index = payload.index();
         Session holder = controller.editors().holder(index);
         if (holder != null && !holder.player.getUUID().equals(player.getUUID())) {
-            return cardRefused(payload, EditorTexts.REFUSED_LOCKED, holder.player.getGameProfile().name());
+            return cardRefused(payload, EditorTexts.REFUSED_LOCKED, holder.player.getGameProfile().getName());
         }
         if (payload.op() == CardPayloads.OP_NEW) {
             if (index != worker.size() || index >= LogicControllerMenu.ROWS

@@ -17,9 +17,9 @@ import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 // PLATFORM-LEAK: every network move runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -468,7 +468,8 @@ public final class JobDriver {
             } else if (PatternTable.hasRemainders(pattern)) {
                 for (Object2LongMap.Entry<StackKey> entry : sent.object2LongEntrySet()) {
                     if (entry.getKey() instanceof ItemKey item && input.ingredient().matches(item)) {
-                        ItemStackTemplate remainder = item.item().getCraftingRemainder(item.toStack(1));
+                        ItemStackTemplate remainder = dev.silencebound.maxtech.storage.shim.Remainders
+                                .of(item.toStack(1));
                         if (remainder != null) {
                             run.extras.addTo(ItemKey.of(remainder.item().value(), remainder.components()),
                                     saturated(remainder.count(), saturated(input.amount(), crafts)));

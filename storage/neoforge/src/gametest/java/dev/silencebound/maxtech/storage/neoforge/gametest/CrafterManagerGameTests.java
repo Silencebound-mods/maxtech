@@ -54,7 +54,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -63,7 +63,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -72,7 +72,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The crafter manager and the crafting status from wireless devices (B09 item 23): a provider's patterns edited from
@@ -128,17 +128,18 @@ public final class CrafterManagerGameTests {
         helper.setBlock(pos.north(), Blocks.STONE);
         helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
                 Direction.NORTH));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(pos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, PatternProviderBlockEntity.class);
         if (withPattern) {
             provider.logic().slots().setItem(0, PatternItem.encode(sticks()));
         }
         return provider;
     }
 
-    private static NetworkState network(GameTestHelper helper, PatternProviderBlockEntity provider) {
+    private static NetworkState network(PatternProviderBlockEntity provider) {
         NetworkState network = provider.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the provider is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the provider is in no network");
         }
         return network;
     }
@@ -162,12 +163,13 @@ public final class CrafterManagerGameTests {
 
     private static void crafterLevel(GameTestHelper helper, ServerPlayer crafter, AccessLevel level) {
         NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1)).setSecurity(
-                SecuritySettings.DEFAULT.withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), level));
+                SecuritySettings.DEFAULT.withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), level));
     }
 
     /** The terminal at x = 4, which opens the manager in these tests. */
     private static TerminalBlockEntity terminal(GameTestHelper helper) {
-        return helper.getBlockEntity(NetworkGameTests.at(4), TerminalBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                TerminalBlockEntity.class);
     }
 
     private static CrafterManagerMenu menu(GameTestHelper helper, ServerPlayer player, NetworkState network,
@@ -183,13 +185,13 @@ public final class CrafterManagerGameTests {
         return menu;
     }
 
-    private static CrafterManager.Providers last(GameTestHelper helper, List<CustomPacketPayload> sent) {
+    private static CrafterManager.Providers last(List<CustomPacketPayload> sent) {
         for (int i = sent.size() - 1; i >= 0; i--) {
             if (sent.get(i) instanceof CrafterManager.Providers providers) {
                 return providers;
             }
         }
-        throw helper.assertionException(Component.literal("no provider list sent"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("no provider list sent");
     }
 
     private static BlockPos pos(GameTestHelper helper, int x) {
@@ -240,15 +242,15 @@ public final class CrafterManagerGameTests {
         PatternProviderBlockEntity second = provider(helper, 5, false);
         List<CustomPacketPayload> sent = new ArrayList<>();
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, first) == network(helper, second), "one network");
+            helper.assertTrue(network(first) == network(second), "one network");
         }).thenExecute(() -> {
             ServerPlayer owner = players[0];
-            NetworkState network = network(helper, first);
+            NetworkState network = network(first);
             helper.assertTrue(CrafterManager.mayOpen(owner, network), "owner may open");
             CrafterManagerMenu menu = menu(helper, owner, network, sent, 81);
             helper.assertTrue(menu.stillValid(owner), "valid at the terminal");
             menu.broadcastChanges();
-            CrafterManager.Providers list = last(helper, sent);
+            CrafterManager.Providers list = last(sent);
             helper.assertValueEqual(list.providers().size(), 2, "both providers, the empty one too");
             helper.assertValueEqual(list.selected(), -1, "none picked");
             helper.assertTrue(list.providers().get(0).is(pos(helper, 3), Direction.NORTH), "first by position");
@@ -256,22 +258,22 @@ public final class CrafterManagerGameTests {
             helper.assertTrue(list.providers().get(1).outputs().isEmpty(), "the empty one");
             helper.assertTrue(list.providers().get(0).editable(), "owner may edit");
             helper.assertTrue(menu.getSlot(0).getItem().isEmpty(), "no slots before a pick");
-            menu.clicked(0, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(0, 0, ClickType.PICKUP, owner);
             helper.assertTrue(menu.getCarried().isEmpty(), "nothing taken before a pick");
 
             helper.assertTrue(menu.select(owner, pos(helper, 3), Direction.NORTH), "pick the first");
-            helper.assertValueEqual(last(helper, sent).selected(), 0, "the pick is sent");
+            helper.assertValueEqual(last(sent).selected(), 0, "the pick is sent");
             int usable = first.logic().usableSlots();
             helper.assertValueEqual(menu.usableSlots(), usable, "its working slots");
             helper.assertTrue(isPattern(menu.getSlot(0).getItem()), "its pattern shows");
-            menu.clicked(0, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(0, 0, ClickType.PICKUP, owner);
             helper.assertTrue(isPattern(menu.getCarried()), "taken onto the cursor");
             helper.assertTrue(first.logic().patterns().isEmpty(), "removed from the provider");
             if (usable < ProviderLogic.MAX_SLOTS) {
-                menu.clicked(usable, 0, ContainerInput.PICKUP, owner);
+                menu.clicked(usable, 0, ClickType.PICKUP, owner);
                 helper.assertTrue(isPattern(menu.getCarried()), "a locked slot takes nothing");
             }
-            menu.clicked(4, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(4, 0, ClickType.PICKUP, owner);
             helper.assertTrue(menu.getCarried().isEmpty(), "put down");
             helper.assertValueEqual(first.logic().patterns().size(), 1, "inserted again");
             helper.assertValueEqual(first.logic().slotOf(0), 4, "in slot 4");
@@ -293,9 +295,8 @@ public final class CrafterManagerGameTests {
             menu.sendListNow();
             RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());
-            CrafterManager.Providers.CODEC.encode(buffer, last(helper, sent));
-            helper.assertValueEqual(CrafterManager.Providers.CODEC.decode(buffer), last(helper, sent),
-                    "list after the codec");
+            CrafterManager.Providers.CODEC.encode(buffer, last(sent));
+            helper.assertValueEqual(CrafterManager.Providers.CODEC.decode(buffer), last(sent), "list after the codec");
         }).thenSucceed();
     }
 
@@ -315,10 +316,10 @@ public final class CrafterManagerGameTests {
         List<CustomPacketPayload> toOwner = new ArrayList<>();
         CrafterManagerMenu[] menus = new CrafterManagerMenu[1];
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, first) != network(helper, foreign), "two networks");
+            helper.assertTrue(network(first) != network(foreign), "two networks");
         }).thenExecute(() -> {
             ServerPlayer crafter = players[1];
-            NetworkState network = network(helper, first);
+            NetworkState network = network(first);
             helper.assertFalse(CrafterManager.mayOpen(stranger, network), "a stranger may not open");
             CrafterManagerMenu strangers = menu(helper, stranger, network, new ArrayList<>(), 90);
             helper.assertFalse(strangers.stillValid(stranger), "a stranger's menu closes");
@@ -327,10 +328,10 @@ public final class CrafterManagerGameTests {
             CrafterManagerMenu menu = menu(helper, crafter, network, toCrafter, 91);
             menus[0] = menu;
             menu.broadcastChanges();
-            helper.assertFalse(last(helper, toCrafter).providers().get(0).editable(), "read-only for the crafter");
+            helper.assertFalse(last(toCrafter).providers().get(0).editable(), "read-only for the crafter");
             helper.assertFalse(menu.select(crafter, pos(helper, 3), Direction.NORTH), "the crafter's pick");
             helper.assertTrue(menu.selected() == null, "nothing picked");
-            menu.clicked(0, 0, ContainerInput.PICKUP, crafter);
+            menu.clicked(0, 0, ClickType.PICKUP, crafter);
             helper.assertTrue(menu.getCarried().isEmpty(), "nothing taken");
             crafter.getInventory().add(PatternItem.encode(sticks()));
             int index = inventoryPattern(menu);
@@ -342,16 +343,15 @@ public final class CrafterManagerGameTests {
         }).thenIdle(CrafterManagerMenu.LIST_INTERVAL).thenExecute(() -> {
             ServerPlayer owner = players[0];
             ServerPlayer crafter = players[1];
-            NetworkState network = network(helper, first);
+            NetworkState network = network(first);
             CrafterManagerMenu menu = menus[0];
             menu.broadcastChanges();
-            helper.assertTrue(last(helper, toCrafter).providers().get(0).editable(),
-                    "the list follows the access change");
+            helper.assertTrue(last(toCrafter).providers().get(0).editable(), "the list follows the access change");
             helper.assertTrue(menu.select(crafter, pos(helper, 3), Direction.NORTH), "picked with full access");
             crafterLevel(helper, crafter, AccessLevel.CRAFT);
             menu.broadcastChanges();
             helper.assertTrue(menu.selected() == null, "the pick goes with the access");
-            menu.clicked(0, 0, ContainerInput.PICKUP, crafter);
+            menu.clicked(0, 0, ClickType.PICKUP, crafter);
             helper.assertTrue(menu.getCarried().isEmpty(), "nothing taken after losing access");
             helper.assertValueEqual(patterns(first.logic()), 1, "the pattern stays");
 
@@ -359,7 +359,7 @@ public final class CrafterManagerGameTests {
             helper.assertFalse(mine.select(owner, pos(helper, 9), Direction.NORTH), "another network's provider");
             helper.assertFalse(mine.select(owner, pos(helper, 3), Direction.SOUTH), "wrong facing");
             mine.broadcastChanges();
-            helper.assertValueEqual(last(helper, toOwner).providers().size(), 2, "only this network's providers");
+            helper.assertValueEqual(last(toOwner).providers().size(), 2, "only this network's providers");
         }).thenSucceed();
     }
 
@@ -373,26 +373,25 @@ public final class CrafterManagerGameTests {
         PatternProviderBlockEntity second = provider(helper, 5, false);
         List<CustomPacketPayload> sent = new ArrayList<>();
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, first) == network(helper, second), "one network");
+            helper.assertTrue(network(first) == network(second), "one network");
         }).thenExecute(() -> {
             ServerPlayer owner = players[0];
-            CrafterManagerMenu menu = menu(helper, owner, network(helper, first), sent, 101);
+            CrafterManagerMenu menu = menu(helper, owner, network(first), sent, 101);
             helper.assertTrue(menu.select(owner, pos(helper, 3), Direction.NORTH), "pick the first");
-            menu.clicked(0, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(0, 0, ClickType.PICKUP, owner);
             helper.assertTrue(menu.select(owner, pos(helper, 5), Direction.NORTH), "pick the second");
             helper.assertTrue(isPattern(menu.getCarried()), "still on the cursor");
-            menu.clicked(2, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(2, 0, ClickType.PICKUP, owner);
             helper.assertValueEqual(patterns(first.logic()), 0, "none left in the first");
             helper.assertValueEqual(patterns(second.logic()), 1, "one in the second");
             helper.assertTrue(isPattern(second.logic().slots().getItem(2)), "in slot 2");
             helper.assertValueEqual(held(owner, menu), 0, "none held");
             menu.sendListNow();
-            CrafterManager.Providers list = last(helper, sent);
+            CrafterManager.Providers list = last(sent);
             helper.assertTrue(list.providers().get(0).outputs().isEmpty(), "the first lists none");
             helper.assertValueEqual(list.providers().get(1).outputs(), List.of(STICK), "the second lists it");
             helper.assertValueEqual(list.selected(), 1, "the second is picked");
-            helper.assertValueEqual(network(helper, first).patterns().patternsFor(STICK).size(), 1,
-                    "the network has it once");
+            helper.assertValueEqual(network(first).patterns().patternsFor(STICK).size(), 1, "the network has it once");
         }).thenSucceed();
     }
 
@@ -416,36 +415,36 @@ public final class CrafterManagerGameTests {
         List<CustomPacketPayload> sent = new ArrayList<>();
         CrafterManagerMenu[] menu = new CrafterManagerMenu[1];
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, first) == network(helper, second), "one network");
+            helper.assertTrue(network(first) == network(second), "one network");
         }).thenExecute(() -> {
             ServerPlayer owner = players[0];
-            menu[0] = menu(helper, owner, network(helper, first), sent, 111);
+            menu[0] = menu(helper, owner, network(first), sent, 111);
             helper.assertTrue(menu[0].select(owner, pos(helper, 3), Direction.NORTH), "pick the first");
             CompoundTag tag = unload(helper, first);
             menu[0].broadcastChanges();
             helper.assertTrue(menu[0].selected() == null, "the pick is dropped");
             helper.assertTrue(menu[0].getSlot(0).getItem().isEmpty(), "its slots show empty");
-            menu[0].clicked(0, 0, ContainerInput.PICKUP, owner);
+            menu[0].clicked(0, 0, ClickType.PICKUP, owner);
             helper.assertTrue(menu[0].getCarried().isEmpty(), "nothing taken");
             helper.assertValueEqual(patterns(first.logic()), 1, "the pattern stays in the provider");
             helper.assertFalse(menu[0].select(owner, pos(helper, 3), Direction.NORTH), "cannot be picked");
             menu[0].sendListNow();
-            helper.assertValueEqual(last(helper, sent).providers().size(), 1, "left out of the list");
+            helper.assertValueEqual(last(sent).providers().size(), 1, "left out of the list");
             BlockEntity loaded = BlockEntity.loadStatic(first.getBlockPos(), first.getBlockState(), tag,
                     helper.getLevel().registryAccess());
             if (loaded == null) {
-                throw helper.assertionException(Component.literal("the provider did not load"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("the provider did not load");
             }
             helper.getLevel().getChunkAt(first.getBlockPos()).addAndRegisterBlockEntity(loaded);
         }).thenWaitUntil(() -> {
-            PatternProviderBlockEntity again = helper.getBlockEntity(NetworkGameTests.at(3),
-                    PatternProviderBlockEntity.class);
+            PatternProviderBlockEntity again = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
             helper.assertTrue(again.network() != null, "back on the network");
         }).thenExecute(() -> {
             helper.assertTrue(menu[0].select(players[0], pos(helper, 3), Direction.NORTH), "picked again");
             helper.assertTrue(isPattern(menu[0].getSlot(0).getItem()), "with its pattern");
             menu[0].sendListNow();
-            helper.assertValueEqual(last(helper, sent).providers().size(), 2, "listed again");
+            helper.assertValueEqual(last(sent).providers().size(), 2, "listed again");
         }).thenSucceed();
     }
 
@@ -519,7 +518,8 @@ public final class CrafterManagerGameTests {
                 .thenExecute(() -> {
                     WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
                     if (source == null) {
-                        throw helper.assertionException(Component.literal("the terminal reaches no network"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                "the terminal reaches no network");
                     }
                     watchJobs(helper, player, source, new ArrayList<>(), 121, "wireless terminal");
                 }).thenSucceed();
@@ -545,7 +545,8 @@ public final class CrafterManagerGameTests {
                 .thenExecute(() -> {
                     TabletAccess access = CraftingTabletItem.access(player, InteractionHand.MAIN_HAND);
                     if (access == null) {
-                        throw helper.assertionException(Component.literal("the tablet reaches no network"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                "the tablet reaches no network");
                     }
                     NetworkState network = Objects.requireNonNull(access.network());
                     NetworkGameTests.insert(network, STICK, 5);
@@ -577,23 +578,23 @@ public final class CrafterManagerGameTests {
         PatternProviderBlockEntity second = provider(helper, 5, false);
         List<CustomPacketPayload> sent = new ArrayList<>();
         helper.startSequence().thenWaitUntil(() -> {
-            helper.assertTrue(network(helper, first) == network(helper, second), "one network");
+            helper.assertTrue(network(first) == network(second), "one network");
         }).thenExecute(() -> {
             ServerPlayer owner = players[0];
             Vec3 at = owner.position();
-            CrafterManagerMenu menu = menu(helper, owner, network(helper, first), sent, 141);
+            CrafterManagerMenu menu = menu(helper, owner, network(first), sent, 141);
             helper.assertTrue(menu.select(owner, pos(helper, 3), Direction.NORTH), "pick the first");
             helper.assertTrue(menu.stillValid(owner), "valid at the terminal");
             owner.setPos(at.add(500, 0, 0));
             helper.assertFalse(menu.stillValid(owner), "closes 500 blocks away");
-            menu.clicked(0, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(0, 0, ClickType.PICKUP, owner);
             helper.assertTrue(menu.getCarried().isEmpty(), "nothing taken from afar");
             helper.assertValueEqual(patterns(first.logic()), 1, "the pattern stays");
             owner.setPos(at);
             helper.assertTrue(menu.stillValid(owner), "valid again at the terminal");
             helper.setBlock(NetworkGameTests.at(4), Blocks.AIR);
             helper.assertFalse(menu.stillValid(owner), "closes with the terminal broken");
-            menu.clicked(0, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(0, 0, ClickType.PICKUP, owner);
             helper.assertTrue(menu.getCarried().isEmpty(), "nothing taken without the terminal");
         }).thenSucceed();
     }
@@ -615,16 +616,19 @@ public final class CrafterManagerGameTests {
             helper.assertValueEqual(
                     NetworkGameTests.controllerEntity(helper, CORE).services(NetworkService.WIRELESS_ACCESS), 1,
                     "mount active");
-            helper.assertTrue(helper.getBlockEntity(providerPos, PatternProviderBlockEntity.class).network() != null,
+            helper.assertTrue(
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class).network() != null,
                     "provider joined");
         }).thenExecute(() -> {
             WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
             if (source == null) {
-                throw helper.assertionException(Component.literal("the terminal reaches no network"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal reaches no network");
             }
             NetworkState network = Objects.requireNonNull(source.network());
             CrafterManagerMenu menu = menu(player, network, source, new ArrayList<>(), 151);
-            PatternProviderBlockEntity provider = helper.getBlockEntity(providerPos, PatternProviderBlockEntity.class);
+            PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
             Predicate<Player> screen = PatternOverview.remoteValid(provider.logic(), network, source);
             Vec3 in = player.position();
             helper.assertTrue(menu.stillValid(player) && screen.test(player), "valid in range");
@@ -660,7 +664,8 @@ public final class CrafterManagerGameTests {
                     helper.assertTrue(cost > 0, "the preset charges per operation");
                     WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
                     if (source == null) {
-                        throw helper.assertionException(Component.literal("the terminal reaches no network"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                "the terminal reaches no network");
                     }
                     start[0] = WirelessTerminalItem.energy(player.getMainHandItem());
                     menu[0] = watchJobs(helper, player, source, new ArrayList<>(), 161, "wireless terminal");

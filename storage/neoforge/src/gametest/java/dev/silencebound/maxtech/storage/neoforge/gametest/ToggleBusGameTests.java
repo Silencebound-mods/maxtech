@@ -16,14 +16,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The toggle bus (B09 item 19): on a cable linked west to a controller, a bus on the cable's east face links the far
@@ -37,7 +37,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class ToggleBusGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String SPLIT = "toggle_bus_splits_and_merges";
     private static final String INVERTED = "toggle_bus_inverted";
     private static final String CLOCK = "toggle_bus_clock_debounced";
@@ -79,7 +79,7 @@ public final class ToggleBusGameTests {
         if (part instanceof ToggleBusPart bus) {
             return bus;
         }
-        throw helper.assertionException(Component.literal("Not a toggle bus: " + part));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("Not a toggle bus: " + part));
     }
 
     /** Asserts the far drive is in the controller's network, online, and its 100 cobblestone counted once. */
@@ -252,7 +252,7 @@ public final class ToggleBusGameTests {
                             helper.getLevel().getBlockTicks().hasScheduledTick(cable,
                                     helper.getBlockState(NetworkGameTests.at(3)).getBlock()),
                             "the bus retries on a timer");
-                    ToggleBusWaits.loaded(helper.getLevel(), ChunkPos.pack(cable));
+                    ToggleBusWaits.loaded(helper.getLevel(), ChunkPos.asLong(cable));
                 }).thenWaitUntil(() -> assertLinked(helper, controller, far)).thenSucceed();
     }
 }

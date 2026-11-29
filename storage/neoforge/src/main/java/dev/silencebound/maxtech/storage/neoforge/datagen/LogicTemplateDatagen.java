@@ -12,7 +12,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.neoforged.neoforge.common.data.JsonCodecProvider;
 
@@ -22,16 +22,18 @@ import net.neoforged.neoforge.common.data.JsonCodecProvider;
  */
 final class LogicTemplateDatagen extends JsonCodecProvider<LogicTemplate<LogicKey>> {
     LogicTemplateDatagen(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-        super(output, PackOutput.Target.DATA_PACK, LogicTemplateListener.DIRECTORY, LogicTemplateListener.CODEC,
-                registries, MaxtechStorage.MOD_ID);
+        super(output, PackOutput.Target.DATA_PACK, LogicTemplateListener.DIRECTORY,
+                net.minecraft.server.packs.PackType.SERVER_DATA, LogicTemplateListener.CODEC, registries,
+                MaxtechStorage.MOD_ID, new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(),
+                        java.util.Set.of(), false, null, null));
     }
 
     @Override
     protected void gather() {
         // "#namespace:path" names an item tag (the For each template's ores), anything else an item.
         Map<String, LogicTemplate<LogicKey>> all = BuiltInTemplates.all(id -> id.startsWith("#")
-                ? LogicKey.tag(TagKey.create(Registries.ITEM, Identifier.parse(id.substring(1))))
-                : LogicKey.of(ItemKey.of(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)))));
+                ? LogicKey.tag(TagKey.create(Registries.ITEM, ResourceLocation.parse(id.substring(1))))
+                : LogicKey.of(ItemKey.of(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)))));
         all.forEach((path, template) -> unconditional(MaxtechStorage.id(path), template));
     }
 

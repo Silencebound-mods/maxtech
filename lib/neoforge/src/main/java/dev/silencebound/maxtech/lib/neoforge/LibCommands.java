@@ -16,6 +16,6 @@ public final class LibCommands {
     @SubscribeEvent
     static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal(MaxtechLib.MOD_ID)
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)).then(ProfileCommand.build()));
+                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS)).then(ProfileCommand.build()));
     }
 }

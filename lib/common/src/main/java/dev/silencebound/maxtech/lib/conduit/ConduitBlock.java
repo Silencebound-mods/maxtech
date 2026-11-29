@@ -20,6 +20,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +33,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -231,10 +231,10 @@ public class ConduitBlock extends Block implements EntityBlock {
         ConduitFaceMode mode = conduit.cycleFaceMode(side);
         Component sideName = Component.translatable(ConduitInfo.sideKey(side));
         if (mode == null) {
-            player.sendOverlayMessage(Component.translatable(FACE_FIXED_KEY, sideName));
+            player.displayClientMessage(Component.translatable(FACE_FIXED_KEY, sideName), true);
         } else {
-            player.sendOverlayMessage(Component.translatable(ConduitInfo.FACE_KEY, sideName,
-                    Component.translatable(ConduitInfo.faceModeKey(mode))));
+            player.displayClientMessage(Component.translatable(ConduitInfo.FACE_KEY, sideName,
+                    Component.translatable(ConduitInfo.faceModeKey(mode))), true);
             level.playSound(null, pos, SoundEvents.COMPARATOR_CLICK, SoundSource.BLOCKS, 0.5F, 1.0F);
         }
         return InteractionResult.SUCCESS;
@@ -274,8 +274,8 @@ public class ConduitBlock extends Block implements EntityBlock {
     /** Breaks the facade first, if there is one; then the conduit through the normal block removal and its loot. */
     // PLATFORM-LEAK: NeoForge's IBlockExtension hook; vanilla has no way to keep the block when breaking a part of it.
     @Override
-    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, ItemStack toolStack,
-            boolean willHarvest, FluidState fluid) {
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest,
+            FluidState fluid) {
         if (level.getBlockEntity(pos) instanceof ConduitBlockEntity covered && covered.facade() != null) {
             if (!level.isClientSide()) {
                 BlockState facade = Facades.remove(level, pos, covered);
@@ -285,23 +285,23 @@ public class ConduitBlock extends Block implements EntityBlock {
             }
             return false;
         }
-        return super.onDestroyedByPlayer(state, level, pos, player, toolStack, willHarvest, fluid);
+        return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
-        DyeColor dye = stack.get(DataComponents.DYE);
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
+        DyeColor dye = DyeColor.getColor(stack);
         if (dye == null || !(level.getBlockEntity(pos) instanceof ConduitBlockEntity conduit)
                 || conduit.conduit().colour() == dye) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (!level.isClientSide()) {
             conduit.setColour(dye);
             stack.consume(1, player);
             level.playSound(null, pos, SoundEvents.DYE_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
-        return InteractionResult.SUCCESS;
+        return ItemInteractionResult.SUCCESS;
     }
 
     /**
@@ -324,8 +324,8 @@ public class ConduitBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-            @Nullable Orientation orientation, boolean movedByPiston) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+            boolean movedByPiston) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ConduitBlockEntity conduit) {
             conduit.updateConnections();
         }
@@ -370,7 +370,7 @@ public class ConduitBlock extends Block implements EntityBlock {
     // getLootTable answers the EMPTY instance for a missing table; identity is what tells the two apart.
     @SuppressWarnings("ReferenceEquality")
     private boolean hasLootTable(ServerLevel level) {
-        ResourceKey<LootTable> key = getLootTable().orElse(null);
+        ResourceKey<LootTable> key = getLootTable();
         return key == null || level.getServer().reloadableRegistries().getLootTable(key) != LootTable.EMPTY;
     }
 
@@ -384,12 +384,12 @@ public class ConduitBlock extends Block implements EntityBlock {
 
     /** A facaded conduit blocks light like the full, solid block it shows ({@link Facades#canMimic} demands one). */
     @Override
-    protected int getLightDampening(BlockState state) {
-        return state.getValue(FACADE) ? 15 : super.getLightDampening(state);
+    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        return state.getValue(FACADE) ? 15 : super.getLightBlock(state, level, pos);
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state) {
-        return !state.getValue(FACADE) && super.propagatesSkylightDown(state);
+    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return !state.getValue(FACADE) && super.propagatesSkylightDown(state, level, pos);
     }
 }

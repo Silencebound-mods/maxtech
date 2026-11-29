@@ -25,19 +25,17 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The admin overview of logic rules (M7L2 chunk 23): the list puts the rule that paid the most checks recently first;
@@ -46,7 +44,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicAdminGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -88,8 +86,8 @@ public final class LogicAdminGameTests {
         return new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), name),
                 ClientInformation.createDefault()) {
             @Override
-            public PermissionSet permissions() {
-                return LevelBasedPermissionSet.GAMEMASTER;
+            public int getPermissionLevel() {
+                return 2;
             }
         };
     }
@@ -99,11 +97,11 @@ public final class LogicAdminGameTests {
         return player.createCommandSourceStack().withSuppressedOutput();
     }
 
-    private static int run(GameTestHelper helper, CommandSourceStack source, String command) {
+    private static int run(CommandSourceStack source, String command) {
         try {
             return dispatcher().execute(command, source);
         } catch (CommandSyntaxException e) {
-            throw helper.assertionException(Component.literal(command + ": " + e.getMessage()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException((command + ": " + e.getMessage()));
         }
     }
 
@@ -115,7 +113,7 @@ public final class LogicAdminGameTests {
     /** This test's rows, in the order the overview sorted the whole server's rules. */
     private static List<AdminRow> mine(GameTestHelper helper, List<AdminRow> rows) {
         BlockPos pos = helper.absolutePos(NetworkGameTests.at(3));
-        String dimension = helper.getLevel().dimension().identifier().toString();
+        String dimension = helper.getLevel().dimension().location().toString();
         List<AdminRow> out = new ArrayList<>();
         for (AdminRow row : rows) {
             if (row.pos().equals(pos) && row.dimension().equals(dimension)) {
@@ -161,7 +159,7 @@ public final class LogicAdminGameTests {
                     helper.assertTrue(rows.get(0).lastRunAgo() >= 0, "it ran: " + rows);
                     helper.assertValueEqual(rows.get(0).owner(), "la_cost", "the owner's name");
                     ServerPlayer admin = op(helper.getLevel(), "la_admin");
-                    helper.assertTrue(run(helper, source(helper, admin), "maxtech logic list cost 1") >= 2,
+                    helper.assertTrue(run(source(helper, admin), "maxtech logic list cost 1") >= 2,
                             "the list command counts the server's rules");
                 }).thenSucceed();
     }
@@ -177,7 +175,7 @@ public final class LogicAdminGameTests {
             LogicWorker worker = entity.worker();
             worker.setGraph(0, "Rule", LogicControllerGameTests.crossesNotify(COBBLE, 10, "x"));
             CommandSourceStack source = source(helper, admin);
-            helper.assertValueEqual(run(helper, source, "maxtech logic pause " + target(helper, 1)), 1, "paused");
+            helper.assertValueEqual(run(source, "maxtech logic pause " + target(helper, 1)), 1, "paused");
             helper.assertTrue(!worker.enabled(0), "the rule is off");
             helper.assertValueEqual(worker.status(0), LogicWorker.Status.DISABLED, "and shows as paused");
             HistoryEntry entry = worker.history(0).getLast();
@@ -185,14 +183,14 @@ public final class LogicAdminGameTests {
             helper.assertValueEqual(entry.name(), "la_op", "the operator's name");
             helper.assertValueEqual(entry.changes().getFirst().key(), LogicLang.HISTORY_ADMIN_OFF, "paused by an op");
             int entries = worker.history(0).size();
-            helper.assertValueEqual(run(helper, source, "maxtech logic pause " + target(helper, 1)), 0,
+            helper.assertValueEqual(run(source, "maxtech logic pause " + target(helper, 1)), 0,
                     "pausing again changes nothing");
             helper.assertValueEqual(worker.history(0).size(), entries, "and records nothing");
-            helper.assertValueEqual(run(helper, source, "maxtech logic resume " + target(helper, 1)), 1, "resumed");
+            helper.assertValueEqual(run(source, "maxtech logic resume " + target(helper, 1)), 1, "resumed");
             helper.assertTrue(worker.enabled(0), "the rule is on again");
             helper.assertValueEqual(worker.history(0).getLast().changes().getFirst().key(), LogicLang.HISTORY_ADMIN_ON,
                     "resumed by an op");
-            helper.assertValueEqual(run(helper, source, "maxtech logic pause " + target(helper, 2)), 0,
+            helper.assertValueEqual(run(source, "maxtech logic pause " + target(helper, 2)), 0,
                     "a rule that does not exist");
         }).thenSucceed();
     }
@@ -209,7 +207,7 @@ public final class LogicAdminGameTests {
                     "maxtech logic screen", "maxtech logic info " + target(helper, 1))) {
                 try {
                     dispatcher().execute(command, source);
-                    throw helper.assertionException(Component.literal("a player ran " + command));
+                    throw new net.minecraft.gametest.framework.GameTestAssertException(("a player ran " + command));
                 } catch (CommandSyntaxException expected) {
                     // Refused: the logic node is for game masters only.
                 }

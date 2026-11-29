@@ -16,10 +16,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -28,8 +28,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class PatternTerminalPart extends CablePart implements PatternTerminal {
     private final PatternEncoder encoder = new PatternEncoder(host()::changed);
-    private final NetworkTerminal terminal = new NetworkTerminal(this, player -> !isRemoved()
-            && player.isWithinBlockInteractionRange(pos(), PatternTerminalBlockEntity.RANGE_BUFFER));
+    private final NetworkTerminal terminal = new NetworkTerminal(this,
+            player -> !isRemoved() && player.canInteractWithBlock(pos(), PatternTerminalBlockEntity.RANGE_BUFFER));
     private final ViewFilterSlots viewFilters = new ViewFilterSlots(host()::changed);
 
     public PatternTerminalPart(PartType type, CableParts host, Direction face) {

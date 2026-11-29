@@ -3,11 +3,11 @@ package dev.silencebound.maxtech.farms.lab;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import java.util.Objects;
 // PLATFORM-LEAK: NeoForge's transfer api is the fluid capability other mods push into (root CLAUDE.md: transfers).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**

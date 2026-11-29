@@ -4,10 +4,14 @@
   "energy_per_tick": 14,
   "inputs": [
     {
-      "ingredient": "#maxtech_storage:silicon_wafer"
+      "ingredient": {
+        "tag": "maxtech_storage:silicon_wafer"
+      }
     },
     {
-      "ingredient": "#c:dusts/glowstone"
+      "ingredient": {
+        "tag": "c:dusts/glowstone"
+      }
     }
   ],
   "mode": "dope",

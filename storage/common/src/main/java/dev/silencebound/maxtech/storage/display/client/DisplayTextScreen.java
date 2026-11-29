@@ -22,12 +22,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.CharacterEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.CharacterEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
@@ -45,7 +45,7 @@ import org.jspecify.annotations.Nullable;
  * preview laid out exactly as the wall shows it, and the reason a save would be refused. Saving sends
  * {@link DisplayTextSave}; the server checks it again. Escape goes back to the settings. Client only.
  */
-public final class DisplayTextScreen extends Screen {
+public final class DisplayTextScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     public static final int WIDTH = 248;
     /** The panel and its title tab fit a 240 high window. */
     public static final int HEIGHT = 228;
@@ -168,12 +168,11 @@ public final class DisplayTextScreen extends Screen {
         add(PAD + 2 * (valueWidth + 2), ROW_VALUES, valueWidth, () -> Component.translatable(DisplayContent.SENSOR_KEY),
                 () -> insert("{sensor:label:redstone}"), DisplayContent.SENSOR_TIP_KEY);
         // The text itself.
-        MultiLineEditBox editor = MultiLineEditBox.builder().setX(left + PAD).setY(top + ROW_BOX)
-                .setTextColor(AccentFrame.TEXT).setCursorColor(AccentFrame.TEXT)
-                .build(font, INNER, BOX_HEIGHT, Component.translatable(DisplayContent.EDITOR_TITLE_KEY));
+        MultiLineEditBox editor = new MultiLineEditBox(font, left + PAD, top + ROW_BOX, INNER, BOX_HEIGHT,
+                Component.translatable(DisplayContent.EDITOR_TITLE_KEY),
+                Component.translatable(DisplayContent.EDITOR_TITLE_KEY));
         editor.setCharacterLimit(RichText.MAX_LENGTH);
-        editor.setLineLimit(RichText.MAX_LINES);
-        editor.setValue(text, true);
+        editor.setValue(text);
         editor.setValueListener(this::changed);
         editor.setTooltip(Tooltip.create(Component.translatable(DisplayContent.MARKUP_TIP_KEY)));
         box = addRenderableWidget(editor);
@@ -213,7 +212,7 @@ public final class DisplayTextScreen extends Screen {
         }
         setFocused(editor);
         editor.setFocused(true);
-        markup.codePoints().forEach(codepoint -> editor.charTyped(new CharacterEvent(codepoint)));
+        markup.codePoints().forEach(codepoint -> editor.charTyped((char) codepoint, 0));
     }
 
     private void insertResult(int index) {

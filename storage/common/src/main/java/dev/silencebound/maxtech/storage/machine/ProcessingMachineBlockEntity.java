@@ -8,23 +8,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: Storage machines run on FE and expose NeoForge transfer handlers (PRD 7.2).
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -49,7 +49,7 @@ public final class ProcessingMachineBlockEntity extends StorageMachineBlockEntit
      */
     private @Nullable RecipeHolder<StorageMachineRecipe> lastMatched;
     // The recipe a saved run belonged to; a reload keeps the progress only if the lookup finds the same one.
-    private @Nullable Identifier savedRecipe;
+    private @Nullable ResourceLocation savedRecipe;
 
     public ProcessingMachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, MachineKind kind) {
         // The fallback only matters outside a world, where no server config is loaded (guide export scenes).
@@ -121,8 +121,8 @@ public final class ProcessingMachineBlockEntity extends StorageMachineBlockEntit
             lookUp = false;
             RecipeHolder<StorageMachineRecipe> found = find(level);
             if (found == null || current == null || !found.id().equals(current.id())) {
-                Identifier saved = savedRecipe;
-                if (found == null || saved == null || !found.id().identifier().equals(saved)) {
+                ResourceLocation saved = savedRecipe;
+                if (found == null || saved == null || !found.id().equals(saved)) {
                     progress = 0;
                 }
                 current = found;
@@ -176,14 +176,14 @@ public final class ProcessingMachineBlockEntity extends StorageMachineBlockEntit
         if (ResourceHandlerUtil.isEmpty(inputs)) {
             return null;
         }
-        Optional<RecipeHolder<StorageMachineRecipe>> found = level.recipeAccess()
+        Optional<RecipeHolder<StorageMachineRecipe>> found = level.getRecipeManager()
                 .getRecipeFor(MachineContent.recipeType(kind), input, level);
         return found.orElse(null);
     }
 
     /** Whether the owner's team has the research the recipe names, if any. */
     private boolean researched(ServerLevel level, StorageMachineRecipe recipe) {
-        Optional<Identifier> unlock = recipe.research();
+        Optional<ResourceLocation> unlock = recipe.research();
         return unlock.isEmpty() || ResearchUnlocks.isUnlocked(level, ownerRecord(), unlock.get());
     }
 
@@ -360,22 +360,27 @@ public final class ProcessingMachineBlockEntity extends StorageMachineBlockEntit
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         output.putString("mode", mode());
         output.putInt("progress", progress);
         RecipeHolder<StorageMachineRecipe> recipe = current;
         if (recipe != null) {
-            output.putString("recipe", recipe.id().identifier().toString());
+            output.putString("recipe", recipe.id().toString());
         }
     }
 
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        modeIndex = Math.max(0, kind.modes().indexOf(input.getStringOr("mode", "")));
-        progress = input.getIntOr("progress", 0);
-        savedRecipe = Identifier.tryParse(input.getStringOr("recipe", ""));
+        modeIndex = Math.max(0,
+                kind.modes().indexOf(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, "mode", "")));
+        progress = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "progress", 0);
+        savedRecipe = ResourceLocation
+                .tryParse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, "recipe", ""));
         current = null;
         lookUp = true;
     }

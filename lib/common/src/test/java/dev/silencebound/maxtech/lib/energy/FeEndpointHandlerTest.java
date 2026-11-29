@@ -13,7 +13,7 @@ import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 // PLATFORM-LEAK: the handler is a NeoForge transfer handler; tests drive it through its transactions.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.junit.jupiter.api.Test;
 
 /** A MaxTech buffer as an FE handler: conversion never gains, rollbacks move nothing, export switch and limits. */

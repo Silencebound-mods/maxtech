@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal;
 
-import net.minecraft.world.level.storage.ValueOutput;
-import net.minecraft.world.level.storage.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import net.minecraft.world.item.ItemStack;
 import java.util.List;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
@@ -18,7 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class TerminalPart extends CablePart implements TerminalSource {
     private final NetworkTerminal terminal = new NetworkTerminal(this,
-            player -> !isRemoved() && player.isWithinBlockInteractionRange(pos(), TerminalBlockEntity.RANGE_BUFFER));
+            player -> !isRemoved() && player.canInteractWithBlock(pos(), TerminalBlockEntity.RANGE_BUFFER));
     private final ViewFilterSlots viewFilters = new ViewFilterSlots(host()::changed);
 
     public TerminalPart(PartType type, CableParts host, Direction face) {
@@ -51,7 +51,7 @@ public final class TerminalPart extends CablePart implements TerminalSource {
             if (canAccess(serverPlayer)) {
                 TerminalMenu.open(serverPlayer, this, pos(), type().item().getName(toItem()));
             } else {
-                serverPlayer.sendOverlayMessage(Component.translatable(TerminalContent.DENIED_KEY));
+                serverPlayer.displayClientMessage(Component.translatable(TerminalContent.DENIED_KEY), true);
             }
         }
         return InteractionResult.SUCCESS;

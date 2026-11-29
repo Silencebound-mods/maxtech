@@ -6,10 +6,10 @@ import dev.silencebound.maxtech.storage.controller.NetworkRenamePayload;
 import dev.silencebound.maxtech.storage.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 
@@ -18,7 +18,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
  * help, Save and Back. It sits over the controller's open menu like the label page; Save (or Enter) sends the name once
  * ({@link NetworkRenamePayload}) and goes back, and the server answers in chat. Client only.
  */
-public final class NetworkNameScreen extends Screen {
+public final class NetworkNameScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     private static final int WIDTH = 176;
     private static final int HEIGHT = 96;
     private static final int HELP_Y = 40;

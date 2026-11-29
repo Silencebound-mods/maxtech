@@ -39,7 +39,7 @@ public final class BridgeContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<BridgeBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("network_bridge", () -> new BlockEntityType<>(BridgeBlockEntity::new,
-                    Set.of(BRIDGE_TIER_1.get(), BRIDGE_TIER_2.get(), BRIDGE_TIER_3.get())));
+                    Set.of(BRIDGE_TIER_1.get(), BRIDGE_TIER_2.get(), BRIDGE_TIER_3.get()), null));
 
     public static final String INFO_NONE = "info." + MaxtechStorage.MOD_ID + ".bridge.none";
     public static final String INFO_MOUNTED = "info." + MaxtechStorage.MOD_ID + ".bridge.mounted";

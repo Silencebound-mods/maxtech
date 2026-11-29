@@ -7,7 +7,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
@@ -103,10 +103,10 @@ public record NetworkSnapshot(String name, ResourceKey<Level> dimension, BlockPo
      *            cannot be switched and for snapshots older than {@link NetworkSnapshot#FORMAT_SWITCHED}, where a
      *            restore leaves the state as it is
      */
-    public record Device(BlockPos pos, Optional<Direction> face, Identifier kind, DataComponentPatch settings,
+    public record Device(BlockPos pos, Optional<Direction> face, ResourceLocation kind, DataComponentPatch settings,
             Optional<Integer> priority, Optional<Integer> powerPriority, Optional<Boolean> switchedOff) {
         /** A device entry without a switched-off state, as snapshots before {@link NetworkSnapshot#FORMAT_SWITCHED}. */
-        public Device(BlockPos pos, Optional<Direction> face, Identifier kind, DataComponentPatch settings,
+        public Device(BlockPos pos, Optional<Direction> face, ResourceLocation kind, DataComponentPatch settings,
                 Optional<Integer> priority, Optional<Integer> powerPriority) {
             this(pos, face, kind, settings, priority, powerPriority, Optional.empty());
         }
@@ -114,7 +114,7 @@ public record NetworkSnapshot(String name, ResourceKey<Level> dimension, BlockPo
         public static final Codec<Device> CODEC = RecordCodecBuilder.create(i -> i
                 .group(BlockPos.CODEC.fieldOf("pos").forGetter(Device::pos),
                         Direction.CODEC.optionalFieldOf("face").forGetter(Device::face),
-                        Identifier.CODEC.fieldOf("kind").forGetter(Device::kind),
+                        ResourceLocation.CODEC.fieldOf("kind").forGetter(Device::kind),
                         DataComponentPatch.CODEC.optionalFieldOf("settings", DataComponentPatch.EMPTY).forGetter(
                                 Device::settings),
                         Codec.INT.optionalFieldOf("priority").forGetter(Device::priority),

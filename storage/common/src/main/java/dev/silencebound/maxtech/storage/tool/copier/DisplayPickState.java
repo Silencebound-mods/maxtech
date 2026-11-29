@@ -43,7 +43,7 @@ public final class DisplayPickState {
             PICKS.remove(player.getUUID());
             return false;
         }
-        PICKS.put(player.getUUID(), new Pick(player.getInventory().getSelectedSlot(), time + TIMEOUT_TICKS));
+        PICKS.put(player.getUUID(), new Pick(player.getInventory().selected, time + TIMEOUT_TICKS));
         return true;
     }
 
@@ -53,7 +53,7 @@ public final class DisplayPickState {
         if (pick == null) {
             return false;
         }
-        if (time > pick.expires || pick.slot != player.getInventory().getSelectedSlot()) {
+        if (time > pick.expires || pick.slot != player.getInventory().selected) {
             PICKS.remove(player.getUUID());
             return false;
         }

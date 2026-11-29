@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -64,7 +64,7 @@ public final class DangerClasses {
     }
 
     /** The class of the mob {@code id} names; empty for an unknown id or a boss. */
-    public static Optional<DangerClass> of(Identifier id) {
+    public static Optional<DangerClass> of(ResourceLocation id) {
         return BuiltInRegistries.ENTITY_TYPE.getOptional(id).flatMap(DangerClasses::of);
     }
 

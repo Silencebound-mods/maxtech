@@ -15,7 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +36,13 @@ public final class UsageReportItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player, hand),
+                player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Level level, Player player, InteractionHand hand) {
         report(level, player, player.getItemInHand(hand), null);
         return InteractionResult.SUCCESS;
     }
@@ -62,32 +67,33 @@ public final class UsageReportItem extends Item {
      */
     private static void report(Level level, Player player, ItemStack stack, @Nullable NetworkState network) {
         if (!(level instanceof ServerLevel server) || !(player instanceof ServerPlayer serverPlayer)
-                || player.getCooldowns().isOnCooldown(stack)) {
+                || player.getCooldowns().isOnCooldown(stack.getItem())) {
             return;
         }
-        player.getCooldowns().addCooldown(stack, COOLDOWN);
+        player.getCooldowns().addCooldown(stack.getItem(), COOLDOWN);
         if (network == null) {
             give(serverPlayer,
-                    UsageReport.forTeam(server, serverPlayer.getGameProfile().name(), OwnerRecord.of(serverPlayer)));
+                    UsageReport.forTeam(server, serverPlayer.getGameProfile().getName(), OwnerRecord.of(serverPlayer)));
         } else if (network.canAccess(player)) {
             give(serverPlayer, UsageReport.forNetwork(network));
         } else {
-            serverPlayer.sendOverlayMessage(Component.translatable(NO_ACCESS_KEY));
+            serverPlayer.displayClientMessage(Component.translatable(NO_ACCESS_KEY), true);
         }
     }
 
     /** Puts {@code report} as a written book into {@code player}'s inventory, or at their feet when it is full. */
     static void give(ServerPlayer player, UsageReport report) {
-        ItemStack book = UsageBook.write(report, player.getGameProfile().name());
+        ItemStack book = UsageBook.write(report, player.getGameProfile().getName());
         if (!player.getInventory().add(book)) {
             player.drop(book, false);
         }
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

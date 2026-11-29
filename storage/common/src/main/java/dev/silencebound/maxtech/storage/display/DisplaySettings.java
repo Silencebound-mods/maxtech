@@ -84,11 +84,12 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
                     BlockPos.CODEC.optionalFieldOf("target").forGetter(DisplaySettings::target))
             .apply(instance, DisplaySettings::new));
     /** Everything but the target (a codec has twelve fields at most); {@link #STREAM_CODEC} adds it. */
-    private static final StreamCodec<RegistryFriendlyByteBuf, DisplaySettings> BASE_STREAM_CODEC = StreamCodec
+    private static final StreamCodec<RegistryFriendlyByteBuf, DisplaySettings> BASE_STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
             .composite(DisplayMode.STREAM_CODEC, DisplaySettings::mode, DisplaySourceKind.STREAM_CODEC,
                     DisplaySettings::source, ByteBufCodecs.optional(StackKey.STREAM_CODEC), DisplaySettings::item,
-                    ByteBufCodecs.optional(TagKey.streamCodec(Registries.ITEM)), DisplaySettings::tag,
-                    ByteBufCodecs.VAR_INT, DisplaySettings::windowSeconds, ByteBufCodecs.VAR_INT,
+                    ByteBufCodecs.optional(net.minecraft.resources.ResourceLocation.STREAM_CODEC
+                            .map(portId -> TagKey.create(Registries.ITEM, portId), TagKey::location)),
+                    DisplaySettings::tag, ByteBufCodecs.VAR_INT, DisplaySettings::windowSeconds, ByteBufCodecs.VAR_INT,
                     DisplaySettings::accent, ByteBufCodecs.stringUtf8(RichText.MAX_LENGTH), DisplaySettings::text,
                     ChartSettings.STREAM_CODEC, DisplaySettings::chart, TaskBoardRef.STREAM_CODEC,
                     DisplaySettings::board, ByteBufCodecs.stringUtf8(LIST_MAX), DisplaySettings::list,

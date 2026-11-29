@@ -27,16 +27,16 @@ import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Datapack rule templates (M7L2 sharing): the built-ins and the GameTest resources' template load (a broken file is
@@ -46,11 +46,11 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicTemplateGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String LIST = "logic_template_list";
     private static final String RELOAD = "logic_template_reload";
-    private static final Identifier TEST = MaxtechStorage.id("test/gametest");
-    private static final Identifier EXTRA = MaxtechStorage.id("test/extra");
+    private static final ResourceLocation TEST = MaxtechStorage.id("test/gametest");
+    private static final ResourceLocation EXTRA = MaxtechStorage.id("test/extra");
     private static final String PACK = "maxtech_template_test";
 
     static {
@@ -74,9 +74,9 @@ public final class LogicTemplateGameTests {
         StorageTests.test(event, reload, RELOAD, STRUCTURE, 6000);
     }
 
-    private static LogicTemplate<LogicKey> loaded(GameTestHelper helper, Identifier id) {
-        return LogicTemplates.get(id)
-                .orElseThrow(() -> helper.assertionException(Component.literal("template " + id + " not loaded")));
+    private static LogicTemplate<LogicKey> loaded(ResourceLocation id) {
+        return LogicTemplates.get(id).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("template " + id + " not loaded")));
     }
 
     /**
@@ -89,12 +89,12 @@ public final class LogicTemplateGameTests {
         entity.setOwner(OwnerRecord.of(owner));
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             for (String path : BuiltInTemplates.all(item -> item).keySet()) {
-                LogicTemplate<LogicKey> template = loaded(helper, MaxtechStorage.id(path));
+                LogicTemplate<LogicKey> template = loaded(MaxtechStorage.id(path));
                 CompileResult<LogicKey> result = LogicCompiler.compile(template.graph(),
                         StorageServerConfig.LOGIC_MAX_NODES.getAsInt());
                 helper.assertTrue(result.errors().isEmpty(), path + " compiles: " + result.errors());
             }
-            helper.assertValueEqual(loaded(helper, TEST).name(), "Test lamp", "the test template");
+            helper.assertValueEqual(loaded(TEST).name(), "Test lamp", "the test template");
             helper.assertTrue(LogicTemplates.get(MaxtechStorage.id("test/broken")).isEmpty(), "broken file left out");
 
             LogicShareGameTests.menu(owner, 3, entity);
@@ -102,7 +102,8 @@ public final class LogicTemplateGameTests {
                     "a list");
             helper.assertValueEqual(listed.templates().size(), LogicTemplates.all().size(), "every template");
             SharePayloads.TemplateInfo info = listed.templates().stream().filter(t -> t.id().equals(TEST)).findFirst()
-                    .orElseThrow(() -> helper.assertionException(Component.literal("test template listed")));
+                    .orElseThrow(
+                            () -> new net.minecraft.gametest.framework.GameTestAssertException("test template listed"));
             helper.assertValueEqual(info.category(), "testing", "category");
             helper.assertValueEqual(info.nodes(), 2, "nodes");
             helper.assertTrue(GraphSharing.templates(owner, 3) == null, "a second list right away gets no answer");
@@ -111,7 +112,7 @@ public final class LogicTemplateGameTests {
                     "an answer");
             helper.assertTrue(added.added(), "added: " + added.message() + " " + added.args());
             helper.assertValueEqual(added.message(), ControllerTexts.SHARE_TEMPLATE_ADDED, "line");
-            helper.assertValueEqual(entity.worker().graph(0), loaded(helper, TEST).graph(), "the template's graph");
+            helper.assertValueEqual(entity.worker().graph(0), loaded(TEST).graph(), "the template's graph");
             helper.assertValueEqual(entity.worker().name(0), "Test lamp", "the template's name");
             helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.DISABLED, "switched off");
         }).thenIdle(GraphSharing.IMPORT_INTERVAL).thenExecute(() -> {
@@ -142,12 +143,11 @@ public final class LogicTemplateGameTests {
             }
         }).thenWaitUntil(() -> helper.assertTrue(reloads.get(0).isDone(), "clean-up reload running"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(loaded(helper, TEST).name(), "Test lamp", "the jar's test template");
+                    helper.assertValueEqual(loaded(TEST).name(), "Test lamp", "the jar's test template");
                     String graph = "{\"version\": 1, \"nodes\": [{\"id\": 1, \"type\": \"timer\"}]}";
                     write(pack.resolve("pack.mcmeta"),
-                            "{\"pack\": {\"description\": \"template test\", \"min_format\": "
-                                    + SharedConstants.DATA_PACK_FORMAT_MAJOR + ", \"max_format\": "
-                                    + SharedConstants.DATA_PACK_FORMAT_MAJOR + "}}");
+                            "{\"pack\": {\"description\": \"template test\", \"pack_format\": "
+                                    + SharedConstants.DATA_PACK_FORMAT + "}}");
                     write(pack.resolve("data/maxtech_storage/maxtech_storage/logic_templates/test/gametest.json"),
                             "{\"name\": \"Reloaded lamp\", \"graph\": " + graph + "}");
                     write(pack.resolve("data/maxtech_storage/maxtech_storage/logic_templates/test/extra.json"),
@@ -160,16 +160,16 @@ public final class LogicTemplateGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(reloads.size() > 1 && reloads.get(1).isDone(), "reload running"))
                 .thenExecute(() -> {
                     helper.assertTrue(packs.getSelectedIds().contains(id), "the test pack is not on");
-                    helper.assertValueEqual(loaded(helper, TEST).name(), "Reloaded lamp", "replaced by the pack");
-                    helper.assertValueEqual(loaded(helper, TEST).graph().nodes().size(), 1, "the pack's graph");
-                    helper.assertValueEqual(loaded(helper, EXTRA).category(), "alerts", "added by the pack");
+                    helper.assertValueEqual(loaded(TEST).name(), "Reloaded lamp", "replaced by the pack");
+                    helper.assertValueEqual(loaded(TEST).graph().nodes().size(), 1, "the pack's graph");
+                    helper.assertValueEqual(loaded(EXTRA).category(), "alerts", "added by the pack");
                     delete(pack);
                     packs.reload();
                     reloads.add(server.reloadResources(before));
                 })
                 .thenWaitUntil(() -> helper.assertTrue(reloads.size() > 2 && reloads.get(2).isDone(), "reload running"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(loaded(helper, TEST).name(), "Test lamp", "back to the jar's");
+                    helper.assertValueEqual(loaded(TEST).name(), "Test lamp", "back to the jar's");
                     helper.assertTrue(LogicTemplates.get(EXTRA).isEmpty(), "the pack's extra template is gone");
                 }).thenSucceed();
     }

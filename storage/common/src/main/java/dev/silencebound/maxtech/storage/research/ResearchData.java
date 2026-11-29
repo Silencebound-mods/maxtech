@@ -14,7 +14,7 @@ import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * offline machine owner) to one map read. A player who leaves a team returns to their own team's progress. Server
  * thread only.
  */
-public final class ResearchData extends SavedData {
+public final class ResearchData extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
     /** How the data is saved: the list of teams. */
     public static final Codec<ResearchData> CODEC = ResearchTeam.CODEC.listOf().xmap(ResearchData::new, d -> d.teams);
     public static final SavedDataType<ResearchData> TYPE = StorageSaveFormats.savedData(MaxtechStorage.id("research"),
@@ -96,7 +96,7 @@ public final class ResearchData extends SavedData {
             }
         }
         if (best == null) {
-            best = own(id, player.getGameProfile().name());
+            best = own(id, player.getGameProfile().getName());
         }
         // A player who anchors an older team keeps it rather than joining a newer one.
         ResearchTeam own = byAnchor.get(id);

@@ -21,11 +21,11 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,7 +47,7 @@ public final class CellContent {
     public static final TagKey<Item> FLUID_CONTROLLER_CHIP_TAG = tag("fluid_controller_chip");
     public static final TagKey<Item> MEMORY_MODULE_1_TAG = tag("memory_module_1");
     public static final TagKey<Item> EMPTY_BUCKETS = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "buckets/empty"));
+            ResourceLocation.fromNamespaceAndPath("c", "buckets/empty"));
 
     public static final RegistryEntry<Item, ControllerChipItem> ITEM_CONTROLLER_CHIP = chip("item_controller_chip",
             "Item Controller Chip", ITEM_TYPE.id(), ITEM_CONTROLLER_CHIP_TAG, ConventionTags.CHESTS);
@@ -163,7 +163,7 @@ public final class CellContent {
     }
 
     /** A new starter cell's data: {@code type} with one memory module I. */
-    public static CellData starter(Identifier type) {
+    public static CellData starter(ResourceLocation type) {
         return CellData.of(type, List.of(MEMORY_MODULE_1.get()));
     }
 
@@ -281,7 +281,7 @@ public final class CellContent {
                 .creativeTab().register();
     }
 
-    private static RegistryEntry<Item, ControllerChipItem> chip(String name, String english, Identifier type,
+    private static RegistryEntry<Item, ControllerChipItem> chip(String name, String english, ResourceLocation type,
             TagKey<Item> tag, TagKey<Item> container) {
         ContentRecipe<Item> recipe = (recipes, item) -> recipes.shapeless(RecipeCategory.MISC, item)
                 .requires(MaterialTags.component("basic_logic_processor"))
@@ -297,7 +297,7 @@ public final class CellContent {
      * A shaped starter cell recipe: casing plates, display glass and iron round a memory module I and the chip. The
      * result carries the cell's data, so one item serves every type; the item cell is the item's default.
      */
-    private static void starterRecipe(RecipeContext recipes, Item cell, Identifier type, TagKey<Item> chip,
+    private static void starterRecipe(RecipeContext recipes, Item cell, ResourceLocation type, TagKey<Item> chip,
             String name) {
         // The item cell is the item's default, so its recipe needs no component.
         ItemStackTemplate result = type.equals(ITEM_TYPE.id())
@@ -305,17 +305,17 @@ public final class CellContent {
                 : new ItemStackTemplate(cell,
                         DataComponentPatch.builder().set(ModDataComponents.CELL.get(), starter(type)).build());
         // The vanilla registry stands in for the recipe context's item lookup: every key below is an Ingredient.
-        ShapedRecipeBuilder.shaped(BuiltInRegistries.ITEM, RecipeCategory.MISC, result).pattern("PDP").pattern("IMI")
-                .pattern("PCP").define('P', recipes.ingredient(MaterialTags.SIGNAL_ALLOY_PLATE))
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, result.create()).pattern("PDP").pattern("IMI").pattern("PCP")
+                .define('P', recipes.ingredient(MaterialTags.SIGNAL_ALLOY_PLATE))
                 .define('D', recipes.ingredient(MaterialTags.component("display_glass")))
                 .define('I', recipes.ingredient(MaterialTags.IRON_INGOT))
                 .define('M', recipes.ingredient(MEMORY_MODULE_1_TAG)).define('C', recipes.ingredient(chip))
                 .unlockedBy("has_memory_module", recipes.has(MEMORY_MODULE_1_TAG))
-                .save(recipes.output(), ResourceKey.create(Registries.RECIPE, MaxtechStorage.id(name)));
+                .save(recipes.output(), MaxtechStorage.id(name));
     }
 
     private static TagKey<Item> c(String path) {
-        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", path));
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", path));
     }
 
     private static TagKey<Item> tag(String name) {

@@ -3,9 +3,9 @@ package dev.silencebound.maxtech.lib.transfer;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.platform.KindStorage;
 // PLATFORM-LEAK: port moves are NeoForge transfer transactions against the real handlers (ADR-0002, ADR-0018).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.slf4j.Logger;
 
 /**

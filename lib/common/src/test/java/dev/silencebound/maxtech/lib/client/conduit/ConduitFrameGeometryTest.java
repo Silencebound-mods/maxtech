@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.AABB;
@@ -33,10 +33,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 class ConduitFrameGeometryTest {
     private static final double EPS = 1.0E-6;
     private static final ConduitLook.Shell FRAMED = ConduitLook
-            .shell(Identifier.fromNamespaceAndPath("test", "block/glass")).withBorder(1).withFrameBars();
+            .shell(ResourceLocation.fromNamespaceAndPath("test", "block/glass")).withBorder(1).withFrameBars();
     // 6 px wide: the outer box is 5 to 11, the glass 6 to 10.
-    private static final ConduitType TYPE = new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test",
-            0x4078D8, 0.375F, () -> (ItemLike) () -> {
+    private static final ConduitType TYPE = new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"),
+            "test", 0x4078D8, 0.375F, () -> (ItemLike) () -> {
                 throw new UnsupportedOperationException();
             });
     private static final double LOW = 5;
@@ -268,8 +268,8 @@ class ConduitFrameGeometryTest {
     @Test
     void contentsFitInsideTheGlass() {
         ConduitContentsGeometry.Paint paint = new ConduitContentsGeometry.Paint(
-                Identifier.fromNamespaceAndPath("test", "block/still"),
-                Identifier.fromNamespaceAndPath("test", "block/flow"), 0xFF3F76E4, 0);
+                ResourceLocation.fromNamespaceAndPath("test", "block/still"),
+                ResourceLocation.fromNamespaceAndPath("test", "block/flow"), 0xFF3F76E4, 0);
         int packed = ConduitContents.pack(5, 4, Direction.WEST, true);
         for (int arms = 0; arms < 64; arms++) {
             List<ConduitQuad> contents = ConduitContentsGeometry.quads(FRAMED, TYPE.thickness(), arms, 0, packed,

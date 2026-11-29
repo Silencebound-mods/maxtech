@@ -16,7 +16,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: machine slots are NeoForge item handlers; NeoForge's handler-backed slot writes through to them.
-import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ResourceHandlerSlot;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -69,7 +69,21 @@ public final class StorageMachineMenu extends AbstractContainerMenu {
                     MachineLayout.moduleY(i)));
         }
         this.machineSlots = inputs.size() + catalysts.size() + outputs.size() + modules.size();
-        addStandardInventorySlots(inventory, MachineLayout.INVENTORY_X, MachineLayout.INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = MachineLayout.INVENTORY_X;
+            int portTop = MachineLayout.INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         addDataSlots(data);
     }
 
@@ -184,7 +198,7 @@ public final class StorageMachineMenu extends AbstractContainerMenu {
             MachineExport.Result result = MachineExport.export(serverPlayer, processing);
             // A GameTest player has no connection to send the message to.
             if (serverPlayer.connection != null) {
-                serverPlayer.sendOverlayMessage(Component.translatable(MachineTexts.exportKey(result)));
+                serverPlayer.displayClientMessage(Component.translatable(MachineTexts.exportKey(result)), true);
             }
             return result == MachineExport.Result.EXPORTED;
         }
@@ -229,7 +243,7 @@ public final class StorageMachineMenu extends AbstractContainerMenu {
     public boolean stillValid(Player player) {
         StorageMachineBlockEntity current = machine;
         return current == null
-                || (!current.isRemoved() && player.isWithinBlockInteractionRange(current.getBlockPos(), RANGE_BUFFER));
+                || (!current.isRemoved() && player.canInteractWithBlock(current.getBlockPos(), RANGE_BUFFER));
     }
 
     /** A slot the player can only take from. */

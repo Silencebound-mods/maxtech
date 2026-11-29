@@ -17,7 +17,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
@@ -78,13 +78,15 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
      * One entry: {@code key}, or with {@code tag} set, everything in that item tag (for an item key) or fluid tag (for
      * a fluid key); the key then only shows which tag it was picked from.
      */
-    public record Entry(StackKey key, Optional<Identifier> tag) {
+    public record Entry(StackKey key, Optional<ResourceLocation> tag) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder
-                .create(i -> i.group(StackKey.CODEC.fieldOf("key").forGetter(Entry::key),
-                        Identifier.CODEC.optionalFieldOf("tag").forGetter(Entry::tag)).apply(i, Entry::new));
+                .create(i -> i
+                        .group(StackKey.CODEC.fieldOf("key").forGetter(Entry::key),
+                                ResourceLocation.CODEC.optionalFieldOf("tag").forGetter(Entry::tag))
+                        .apply(i, Entry::new));
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
-                StackKey.STREAM_CODEC, Entry::key, Identifier.STREAM_CODEC.apply(ByteBufCodecs::optional), Entry::tag,
-                Entry::new);
+                StackKey.STREAM_CODEC, Entry::key, ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs::optional),
+                Entry::tag, Entry::new);
 
         /** An entry for {@code key} itself. */
         public static Entry of(StackKey key) {

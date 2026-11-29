@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackSource;
@@ -22,8 +22,9 @@ import net.minecraft.server.packs.resources.IoSupplier;
 import org.junit.jupiter.api.Test;
 
 class ConduitAssetsPackTest {
-    private static final Identifier STATE = Identifier.fromNamespaceAndPath("test", "blockstates/tube.json");
-    private static final Identifier ITEM = Identifier.fromNamespaceAndPath("test", "items/tube.json");
+    private static final ResourceLocation STATE = ResourceLocation.fromNamespaceAndPath("test",
+            "blockstates/tube.json");
+    private static final ResourceLocation ITEM = ResourceLocation.fromNamespaceAndPath("test", "items/tube.json");
     private static final byte[] JSON = "{}".getBytes(StandardCharsets.UTF_8);
 
     private static ConduitAssetsPack.Resources pack() {
@@ -44,7 +45,7 @@ class ConduitAssetsPackTest {
         assertNull(pack.getResource(PackType.SERVER_DATA, STATE));
         assertEquals(Set.of("test"), pack.getNamespaces(PackType.CLIENT_RESOURCES));
         assertEquals(Set.of(), pack.getNamespaces(PackType.SERVER_DATA));
-        List<Identifier> listed = new ArrayList<>();
+        List<ResourceLocation> listed = new ArrayList<>();
         pack.listResources(PackType.CLIENT_RESOURCES, "test", "blockstates", (id, supplier) -> listed.add(id));
         assertEquals(List.of(STATE), listed);
     }

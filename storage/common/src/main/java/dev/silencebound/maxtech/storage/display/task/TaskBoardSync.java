@@ -39,7 +39,7 @@ public record TaskBoardSync(int containerId, TaskBoardRef board, List<Task> task
     /** Sends {@code device}'s board to {@code player}, whose display menu {@code containerId} is open. */
     static void send(ServerPlayer player, int containerId, DisplayDevice device, String message) {
         TaskBoardSync sync = new TaskBoardSync(containerId, device.settings().board(),
-                TaskEdit.tasks(player.level().getServer(), device), message);
+                TaskEdit.tasks(java.util.Objects.requireNonNull(player.level().getServer()), device), message);
         last = sync;
         if (player.connection != null) {
             Platform.get().network().sendToPlayer(player, sync);

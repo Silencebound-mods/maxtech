@@ -30,12 +30,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,14 +52,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -72,12 +72,13 @@ import org.jspecify.annotations.Nullable;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class P2PGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);
     private static final long POWER = 10_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
     /** MLE item 4: P2P energy in MU at 3 FE = 2 MU, and with export off. */
     private static final String MU = "p2p_energy_in_mu";
@@ -115,8 +116,9 @@ public final class P2PGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
         test(event, MU, new StorageTestEnvironment("energy.feRateFe;energy.feRateMu", "3;2", false));
         test(event, EXPORT_OFF, new StorageTestEnvironment("energy.exportEnabled", "false", false));
@@ -126,7 +128,9 @@ public final class P2PGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id(name),
                 definition);
         event.registerTest(MaxtechStorage.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(name)),
                         new TestData<>(environment, STRUCTURE, 400, 0, true)));
     }
 
@@ -143,12 +147,14 @@ public final class P2PGameTests {
         P2PBlockEntity toSink = end(helper, P2PKind.ENERGY, 7, new P2PSettings(P2PRole.OUTPUT, 9));
         EnergyCellBlockEntity cell = EnergyCellGameTests.cell(helper, target(5), EnergyContent.TIER_1.get());
         helper.setBlock(target(7), P2PTestContent.SINK.get());
-        P2PTestContent.Sink sink = helper.getBlockEntity(target(7), P2PTestContent.Sink.class);
+        P2PTestContent.Sink sink = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                target(7), P2PTestContent.Sink.class);
         helper.startSequence().thenWaitUntil(() -> inNetwork(helper, input, toCell, toSink)).thenExecute(() -> {
             EnergyHandler energy = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(at(3)),
                     Direction.SOUTH);
             if (energy == null) {
-                throw helper.assertionException(Component.literal("No FE handler on the input's front"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "No FE handler on the input's front");
             }
             for (int i = 0; i < 2; i++) {
                 try (Transaction transaction = Transaction.openRoot()) {
@@ -237,14 +243,16 @@ public final class P2PGameTests {
         P2PBlockEntity input = end(helper, P2PKind.ENERGY, 3, new P2PSettings(P2PRole.INPUT, 9));
         P2PBlockEntity output = end(helper, P2PKind.ENERGY, 6, new P2PSettings(P2PRole.OUTPUT, 9));
         helper.setBlock(target(6), P2PTestContent.SINK.get());
-        P2PTestContent.Sink sink = helper.getBlockEntity(target(6), P2PTestContent.Sink.class);
+        P2PTestContent.Sink sink = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                target(6), P2PTestContent.Sink.class);
         helper.startSequence().thenWaitUntil(() -> inNetwork(helper, input, output)).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, CONTROLLER);
             long before = network.storedEnergy();
             EnergyHandler energy = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(at(3)),
                     Direction.SOUTH);
             if (energy == null) {
-                throw helper.assertionException(Component.literal("No FE handler on the input's front"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "No FE handler on the input's front");
             }
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(energy.insert(1000, transaction), 1000, "FE taken by the input");
@@ -313,11 +321,13 @@ public final class P2PGameTests {
                             new P2PSettings(P2PRole.OUTPUT, 11), "the link in the item");
                     helper.setBlock(at(6), P2PContent.block(P2PKind.REDSTONE).get().defaultBlockState()
                             .setValue(P2PBlock.FACING, Direction.SOUTH));
-                    helper.getBlockEntity(at(6), P2PBlockEntity.class).applyComponentsFromItemStack(item);
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, at(6), P2PBlockEntity.class).applyComponentsFromItemStack(item);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(
-                        helper.getBlockEntity(at(6), P2PBlockEntity.class).endpoint().outputSignal(), 15,
-                        "the placed output"))
+                        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                                .getBlockEntity(helper, at(6), P2PBlockEntity.class).endpoint().outputSignal(),
+                        15, "the placed output"))
                 .thenSucceed();
     }
 
@@ -336,7 +346,8 @@ public final class P2PGameTests {
         P2PPart in = (P2PPart) PartGameTests.part(helper, inParts, Direction.SOUTH);
         P2PPart out = (P2PPart) PartGameTests.part(helper, outParts, Direction.SOUTH);
         helper.setBlock(new BlockPos(6, 1, 2), Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(new BlockPos(6, 1, 2), ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                new BlockPos(6, 1, 2), ChestBlockEntity.class);
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, CONTROLLER);
             helper.assertTrue(in.deviceLink().network() == network && out.deviceLink().network() == network,
@@ -383,7 +394,8 @@ public final class P2PGameTests {
     private static void linkerSneakRealPath(GameTestHelper helper) {
         network(helper, POWER);
         P2PBlockEntity input = end(helper, P2PKind.ITEM, 3, P2PSettings.NONE);
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         ItemStack tool = new ItemStack(P2PContent.LINKER.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, tool);
         player.setShiftKeyDown(true);
@@ -407,7 +419,8 @@ public final class P2PGameTests {
         }
         helper.setBlock(target(3),
                 P2PContent.block(P2PKind.ITEM).get().defaultBlockState().setValue(P2PBlock.FACING, Direction.NORTH));
-        P2PBlockEntity output = helper.getBlockEntity(target(3), P2PBlockEntity.class);
+        P2PBlockEntity output = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                target(3), P2PBlockEntity.class);
         output.endpoint().link(new P2PSettings(P2PRole.OUTPUT, 13));
         helper.startSequence().thenWaitUntil(() -> inNetwork(helper, input, output)).thenExecute(() -> {
             long before = NetworkGameTests.state(helper, CONTROLLER).storedEnergy();
@@ -462,7 +475,8 @@ public final class P2PGameTests {
     private static P2PBlockEntity end(GameTestHelper helper, P2PKind kind, int x, P2PSettings settings) {
         helper.setBlock(at(x),
                 P2PContent.block(kind).get().defaultBlockState().setValue(P2PBlock.FACING, Direction.SOUTH));
-        P2PBlockEntity entity = helper.getBlockEntity(at(x), P2PBlockEntity.class);
+        P2PBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, at(x),
+                P2PBlockEntity.class);
         if (settings.isLinked()) {
             entity.endpoint().link(settings);
         }
@@ -477,7 +491,8 @@ public final class P2PGameTests {
 
     private static ChestBlockEntity chest(GameTestHelper helper, int x) {
         helper.setBlock(target(x), Blocks.CHEST);
-        return helper.getBlockEntity(target(x), ChestBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, target(x),
+                ChestBlockEntity.class);
     }
 
     private static void inNetwork(GameTestHelper helper, P2PBlockEntity... ends) {
@@ -497,7 +512,7 @@ public final class P2PGameTests {
     private static ResourceHandler<ItemResource> items(GameTestHelper helper, BlockPos pos) {
         ResourceHandler<ItemResource> handler = capability(helper, pos, Direction.SOUTH);
         if (handler == null) {
-            throw helper.assertionException(Component.literal("No item handler at " + pos));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("No item handler at " + pos));
         }
         return handler;
     }

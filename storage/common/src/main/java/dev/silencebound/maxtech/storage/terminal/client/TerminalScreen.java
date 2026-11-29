@@ -51,12 +51,12 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import dev.silencebound.maxtech.storage.crafting.client.CraftRequestScreen;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import net.minecraft.client.renderer.Rect2i;
-import net.minecraft.client.renderer.RenderPipelines;
+import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -65,12 +65,12 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonInfo;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -99,7 +99,11 @@ import org.jspecify.annotations.Nullable;
  * strip left of the panel, under the saved search tabs ({@link ViewFilters}): the grid lists only what their filters
  * show. Client only.
  */
-public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> implements JobToasts.Host {
+public final class TerminalScreen
+        extends
+            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<TerminalMenu>
+        implements
+            JobToasts.Host {
     public static final int WIDTH = 186;
     /** The hotbar ends 8 above the bottom edge, like vanilla's, so the base layout fits a 240 high window. */
     public static final int HEIGHT = 240;
@@ -126,10 +130,10 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
     /** Grid ids at or below this stand for craftable keys that are not stored: {@code CRAFT_ONLY - craftableId}. */
     private static final int CRAFT_ONLY = -2;
     private static final int SIDE_BUTTON = 18;
-    private static final Identifier GRID_ICON = TerminalTab.sprite("tab_grid");
-    private static final Identifier VIEW_ALL_ICON = TerminalTab.sprite("view_all");
-    private static final Identifier VIEW_ITEMS_ICON = TerminalTab.sprite("view_items");
-    private static final Identifier VIEW_FLUIDS_ICON = TerminalTab.sprite("view_fluids");
+    private static final ResourceLocation GRID_ICON = TerminalTab.sprite("tab_grid");
+    private static final ResourceLocation VIEW_ALL_ICON = TerminalTab.sprite("view_all");
+    private static final ResourceLocation VIEW_ITEMS_ICON = TerminalTab.sprite("view_items");
+    private static final ResourceLocation VIEW_FLUIDS_ICON = TerminalTab.sprite("view_fluids");
     /** The view button's icons are 10 x 10, centred in the 14 x 14 button. */
     private static final int VIEW_ICON = 10;
 
@@ -558,8 +562,8 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
 
     /** A click on the filter strip's frame is no click outside the screen, so it never throws the carried stack. */
     @Override
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
-        if (!super.hasClickedOutside(mouseX, mouseY, left, top)) {
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top, int portButton) {
+        if (!super.hasClickedOutside(mouseX, mouseY, left, top, portButton)) {
             return false;
         }
         if (!menu.hasViewFilters()) {
@@ -828,18 +832,18 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
         EditBox box = search;
         if (box != null && box.isFocused() && !event.isEscape()) {
             // Printable keys arrive through charTyped; this keeps "e" and the hotbar keys from acting on the screen.
-            box.keyPressed(event);
+            box.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
-        if (TerminalKeys.DEPOSIT.matches(event)) {
+        if (TerminalKeys.DEPOSIT.matches(event.key(), event.scancode())) {
             send(TerminalAction.Kind.DEPOSIT_STORED, -1);
             return true;
         }
-        if (TerminalKeys.RESTOCK.matches(event)) {
+        if (TerminalKeys.RESTOCK.matches(event.key(), event.scancode())) {
             send(TerminalAction.Kind.RESTOCK_HOTBAR, -1);
             return true;
         }
-        if (TerminalKeys.LOCATE.matches(event) && hoveredEntry >= 0 && menu.networked()) {
+        if (TerminalKeys.LOCATE.matches(event.key(), event.scancode()) && hoveredEntry >= 0 && menu.networked()) {
             send(TerminalAction.Kind.LOCATE, hoveredEntry);
             return true;
         }
@@ -898,9 +902,11 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
     }
 
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
         jobToast.draw(graphics, font, leftPos, topPos, imageWidth, imageHeight);
-        super.extractTooltip(graphics, mouseX, mouseY);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         PatternPanelView pattern = patternView;
         if (pressedEntry >= 0) {
             // The entry being dragged towards a draft slot follows the mouse.
@@ -997,7 +1003,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
     }
 
     /** Cycles the sort key: count, name, mod. */
-    private final class SortButton extends AbstractButton {
+    private final class SortButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
         SortButton(int x, int y, int width) {
             super(x, y, width, 14, Component.empty());
         }
@@ -1041,7 +1047,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
         };
     }
 
-    private static Identifier viewIcon(TerminalView view) {
+    private static ResourceLocation viewIcon(TerminalView view) {
         return switch (view) {
             case ALL -> VIEW_ALL_ICON;
             case ITEMS -> VIEW_ITEMS_ICON;
@@ -1050,7 +1056,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
     }
 
     /** Cycles which kinds the grid lists: all, items, fluids; saved in the terminal prefs. */
-    private final class ViewButton extends AbstractButton {
+    private final class ViewButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
         private @Nullable TerminalView shown;
 
         ViewButton(int x, int y) {
@@ -1086,7 +1092,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
     }
 
     /** Flips the sort direction; draws its arrow as pixels, so it needs no glyph or texture. */
-    private final class DirectionButton extends AbstractButton {
+    private final class DirectionButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
         DirectionButton(int x, int y) {
             super(x, y, SMALL_BUTTON, SMALL_BUTTON, Component.empty());
         }
@@ -1121,7 +1127,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
      * The saved searches as tabs down the left of the panel, with a "+" under them that saves the current search. A
      * click on a tab searches for it, a right-click removes it; the tab whose search is showing is lit.
      */
-    private final class TabStrip extends AbstractWidget {
+    private final class TabStrip extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
         TabStrip(int x, int y) {
             super(x, y, TAB_WIDTH, TAB_STEP * (TerminalPrefs.MAX_TABS + 1),
                     Component.translatable(TerminalContent.TAB_ADD_KEY));
@@ -1197,7 +1203,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
      * The buttons down the right of the panel: the craftable filter, then the registered {@link TerminalTab}s that show
      * for this menu. Only network terminals offer them.
      */
-    private final class SideStrip extends AbstractWidget {
+    private final class SideStrip extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
         SideStrip(int x, int y) {
             super(x, y, SIDE_BUTTON, SIDE_BUTTON * 8, Component.translatable(RequestContent.FILTER_CRAFTABLE_KEY));
         }
@@ -1236,7 +1242,7 @@ public final class TerminalScreen extends AbstractContainerScreen<TerminalMenu> 
                 boolean lit = slot == 0 && craftFilter;
                 AccentFrame.button(graphics, font, getX(), y, SIDE_BUTTON, SIDE_BUTTON, Component.empty(),
                         lit || slot == hovered);
-                Identifier icon = slot == 0 ? GRID_ICON : tabs.get(slot - 1).icon();
+                ResourceLocation icon = slot == 0 ? GRID_ICON : tabs.get(slot - 1).icon();
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, getX() + 1, y + 1, 16, 16);
                 SideTabs.Badge badge = slot == 0 ? null : tabs.get(slot - 1).badge().get();
                 if (badge != null) {

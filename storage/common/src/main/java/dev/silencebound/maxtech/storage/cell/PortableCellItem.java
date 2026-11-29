@@ -16,7 +16,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
@@ -47,7 +46,12 @@ public final class PortableCellItem extends StorageCellItem {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             open(serverPlayer, CarriedSlot.hand(player, hand));
         }
@@ -63,7 +67,7 @@ public final class PortableCellItem extends StorageCellItem {
         if (source == null) {
             // A GameTest player has no connection to send the message to.
             if (player.connection != null) {
-                player.sendOverlayMessage(Component.translatable(IN_USE_KEY));
+                player.displayClientMessage(Component.translatable(IN_USE_KEY), true);
             }
         } else {
             TerminalMenu.open(player, source, player.blockPosition(), slot.get().getHoverName());
@@ -118,9 +122,10 @@ public final class PortableCellItem extends StorageCellItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(ENERGY_KEY, energy(stack), capacity()).withStyle(ChatFormatting.GRAY));
     }
 }

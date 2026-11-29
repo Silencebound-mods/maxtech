@@ -54,7 +54,7 @@ public final class CellRecovery {
         }
         BlockPos pos = BlockPos.of(storage.homePos(id));
         for (ServerLevel candidate : level.getServer().getAllLevels()) {
-            if (candidate.dimension().identifier().toString().equals(dimension)) {
+            if (candidate.dimension().location().toString().equals(dimension)) {
                 return candidate.isLoaded(pos) && candidate.getBlockEntity(pos) instanceof ControllerBlockEntity core
                         ? core.primary()
                         : null;

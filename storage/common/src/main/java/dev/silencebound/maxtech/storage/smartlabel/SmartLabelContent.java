@@ -20,7 +20,6 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -43,7 +42,7 @@ public final class SmartLabelContent {
 
     public static final BlockEntry<SmartLabelBlock, LabelItem> LABEL = ModContent.CONTENT
             .block("smart_label", SmartLabelBlock::new)
-            .properties(p -> p.mapColor(MapColor.METAL).strength(0.5F).sound(SoundType.METAL).noCollision()
+            .properties(p -> p.mapColor(MapColor.METAL).strength(0.5F).sound(SoundType.METAL).noCollission()
                     .noOcclusion().pushReaction(PushReaction.DESTROY))
             .item(LabelItem::new).lang("Smart Label").loot(BlockLoot.SELF).tag(BlockTags.MINEABLE_WITH_PICKAXE)
             // A signal alloy plate as the plate, glowstone for the text, copper wire to read the block behind.
@@ -55,8 +54,8 @@ public final class SmartLabelContent {
             .creativeTab().register();
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SmartLabelBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("smart_label", () -> new BlockEntityType<>(SmartLabelBlockEntity::new, Set.of(LABEL.get())));
+            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("smart_label",
+                    () -> new BlockEntityType<>(SmartLabelBlockEntity::new, Set.of(LABEL.get()), null));
 
     /** Overlay after a click and tooltip line ({@code %s} the mode). */
     public static final String SHOWS_KEY = key("shows");
@@ -142,9 +141,10 @@ public final class SmartLabelContent {
 
         @Override
         @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                Consumer<Component> lines, TooltipFlag flag) {
-            super.appendHoverText(stack, context, display, lines, flag);
+        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+                TooltipFlag flag) {
+            Consumer<Component> lines = portLines::add;
+            super.appendHoverText(stack, context, portLines, flag);
             LabelSettings settings = stack.get(SETTINGS.get());
             if (settings == null) {
                 return;

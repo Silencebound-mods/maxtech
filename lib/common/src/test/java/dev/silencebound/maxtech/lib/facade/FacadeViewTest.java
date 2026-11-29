@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 
 import dev.silencebound.maxtech.lib.conduit.ConduitRenderData;
 import java.util.List;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;
@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  * presence is the {@code covered} flag and its geometry an opaque key, as the model passes them.
  */
 class FacadeViewTest {
-    private static final ConduitType CABLE = new ConduitType(Identifier.fromNamespaceAndPath("test", "cable"), "basic",
-            0x336699, FacadeViewTest::noItem);
+    private static final ConduitType CABLE = new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "cable"),
+            "basic", 0x336699, FacadeViewTest::noItem);
     private static final ConduitRenderData RED = data(DyeColor.RED);
     private static final ConduitRenderData BLUE = data(DyeColor.BLUE);
     private static final Object STONE = "stone geometry";

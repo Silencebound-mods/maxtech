@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -37,7 +37,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * cables of that type. Registered in the mod's namespace from the gametest source set, so it never ships.
  */
 final class TestStorage {
-    static final Identifier SIM_ID = MaxtechStorage.id("gametest_storage");
+    static final ResourceLocation SIM_ID = MaxtechStorage.id("gametest_storage");
     static final LongOpenHashSet UNLOADED = new LongOpenHashSet();
     static final NetworkType SIM = StorageNetworks.register(SIM_ID, Simulated::new);
     /** Units a test device's provider holds at most. */
@@ -50,14 +50,12 @@ final class TestStorage {
     private static final Content TYPES = Content.create(MaxtechStorage.MOD_ID);
 
     static final RegistryEntry<Block, TestDeviceBlock> DEVICE = BLOCKS.register("test_storage_device",
-            id -> new TestDeviceBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id)),
-                    StorageNetworks.ID));
+            id -> new TestDeviceBlock(BlockBehaviour.Properties.of(), StorageNetworks.ID));
     static final RegistryEntry<Block, TestDeviceBlock> SIM_DEVICE = BLOCKS.register("test_sim_storage_device",
-            id -> new TestDeviceBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id)),
-                    SIM_ID));
+            id -> new TestDeviceBlock(BlockBehaviour.Properties.of(), SIM_ID));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<TestDevice>> DEVICE_TYPE = BLOCK_ENTITIES.register(
             "test_storage_device",
-            () -> new BlockEntityType<>(TestDevice::new, Set.of(DEVICE.get(), SIM_DEVICE.get())));
+            () -> new BlockEntityType<>(TestDevice::new, Set.of(DEVICE.get(), SIM_DEVICE.get()), null));
     static final RegistryEntry<ConduitType, StorageCableConduitType> SIM_CABLE = TYPES
             .conduitWithoutItem("test_sim_storage_cable", () -> new StorageCableConduitType(SIM_ID, 1,
                     CableContent.TIER_1_COLOUR, CableContent.THICKNESS, () -> Items.STRING), StorageCableBlock::new);
@@ -71,10 +69,10 @@ final class TestStorage {
 
     /** A test device block on the storage network type {@code networkId}. */
     static final class TestDeviceBlock extends StorageDeviceBlock {
-        private final Identifier networkId;
+        private final ResourceLocation networkId;
         private final MapCodec<TestDeviceBlock> codec;
 
-        TestDeviceBlock(Properties properties, Identifier networkId) {
+        TestDeviceBlock(Properties properties, ResourceLocation networkId) {
             super(properties);
             this.networkId = networkId;
             this.codec = simpleCodec(p -> new TestDeviceBlock(p, networkId));
@@ -100,7 +98,7 @@ final class TestStorage {
         }
 
         @Override
-        public Identifier networkId() {
+        public ResourceLocation networkId() {
             return getBlockState().getBlock() instanceof TestDeviceBlock block ? block.networkId : StorageNetworks.ID;
         }
 

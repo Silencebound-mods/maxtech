@@ -9,10 +9,10 @@ import dev.silencebound.maxtech.storage.research.puzzle.PuzzlePayloads;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleTexts;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleType;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -24,7 +24,7 @@ import net.minecraft.network.chat.Component;
  * @param <S>
  *            the puzzle the type generates
  */
-public abstract class PuzzleScreen<S> extends Screen {
+public abstract class PuzzleScreen<S> extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     protected static final int MARGIN = 8;
     protected static final int LIT = 0xFF7FD6E4;
     protected static final int DIM = 0xFF5A6067;

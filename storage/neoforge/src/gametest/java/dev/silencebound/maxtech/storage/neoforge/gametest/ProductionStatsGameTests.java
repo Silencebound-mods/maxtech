@@ -34,13 +34,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Production stats (M7C item 18): the network's own move stream feeds the groups (a CPU, a stock keeper, a labelled
@@ -87,10 +87,10 @@ public final class ProductionStatsGameTests {
         return NetworkGameTests.controllerEntity(helper, core);
     }
 
-    private static NetworkState net(GameTestHelper helper, ControllerBlockEntity controller) {
+    private static NetworkState net(ControllerBlockEntity controller) {
         NetworkState network = controller.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the controller is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
         }
         return network;
     }
@@ -107,11 +107,11 @@ public final class ProductionStatsGameTests {
     private static final ProductionStats.Line MISSING = new ProductionStats.Line(ProductionStats.Kind.CPU, "", 0, -1,
             new LongArrayList());
 
-    private static ProductionFeed feed(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static ProductionFeed feed(DisplayPanelBlockEntity panel) {
         if (panel.worker().feed() instanceof ProductionFeed feed) {
             return feed;
         }
-        throw helper.assertionException(Component.literal("the panel has no production feed"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("the panel has no production feed");
     }
 
     /**
@@ -121,14 +121,15 @@ public final class ProductionStatsGameTests {
     private static void realCraft(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        helper.getBlockEntity(NetworkGameTests.at(3), CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
+                .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         ProductionStats[] made = new ProductionStats[1];
         helper.startSequence()
-                .thenWaitUntil(
-                        () -> helper.assertValueEqual(JobQueue.freeCpus(net(helper, controller)), 1, "free CPUs"))
+                .thenWaitUntil(() -> helper.assertValueEqual(JobQueue.freeCpus(net(controller)), 1, "free CPUs"))
                 .thenIdle(30).thenExecute(() -> {
-                    NetworkState network = net(helper, controller);
+                    NetworkState network = net(controller);
                     made[0] = ProductionStats.of(network);
                     helper.assertTrue(network.hearsItemMoves(), "the stats listen to the network's moves");
                     helper.assertTrue(ProductionStats.of(network) == made[0], "one stats object per network");
@@ -137,11 +138,12 @@ public final class ProductionStatsGameTests {
                     JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(),
                             plan, JobQueue.Request.player(UUID.randomUUID()));
                     helper.assertTrue(submission.job().isPresent(), "refused: " + submission.refusal());
-                }).thenWaitUntil(() -> helper.assertValueEqual(JobQueue.freeCpus(net(helper, controller)), 0,
-                        "the CPU runs the job"))
+                })
+                .thenWaitUntil(
+                        () -> helper.assertValueEqual(JobQueue.freeCpus(net(controller)), 0, "the CPU runs the job"))
                 .thenIdle(30).thenExecute(() -> {
                     // As a provider pulling the sticks out of a machine: stored, then reported.
-                    NetworkState network = net(helper, controller);
+                    NetworkState network = net(controller);
                     NetworkGameTests.insert(network, STICK, 4);
                     CraftingDeliveries.delivered(network, STICK, 4);
                 }).thenWaitUntil(() -> {
@@ -165,19 +167,24 @@ public final class ProductionStatsGameTests {
     private static void groups(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);
         helper.setBlock(NetworkGameTests.at(3), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = helper.getBlockEntity(NetworkGameTests.at(3), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), StockKeeperBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
-        CpuCoreBlockEntity cpu = helper.getBlockEntity(NetworkGameTests.at(4), CpuCoreBlockEntity.class);
+        CpuCoreBlockEntity cpu = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(4), CpuCoreBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(5), PortContent.PORT.get().defaultBlockState());
-        PortBlockEntity first = helper.getBlockEntity(NetworkGameTests.at(5), PortBlockEntity.class);
+        PortBlockEntity first = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(5), PortBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(6), PortContent.PORT.get().defaultBlockState());
-        PortBlockEntity second = helper.getBlockEntity(NetworkGameTests.at(6), PortBlockEntity.class);
+        PortBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(6), PortBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(7), PortContent.PORT.get().defaultBlockState());
-        PortBlockEntity plain = helper.getBlockEntity(NetworkGameTests.at(7), PortBlockEntity.class);
+        PortBlockEntity plain = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(7), PortBlockEntity.class);
         first.setLabel(DeviceLabel.of("Smelters", null));
         second.setLabel(DeviceLabel.of("smelters", null));
         helper.startSequence().thenIdle(2).thenExecute(() -> {
-            NetworkState network = net(helper, controller);
+            NetworkState network = net(controller);
             ProductionStats stats = ProductionStats.of(network);
             stats.crafted(cpu.nodePos(), 600);
             stats.stocked(keeper.nodePos(), 300);
@@ -208,22 +215,23 @@ public final class ProductionStatsGameTests {
     private static void displayRows(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
-        CpuCoreBlockEntity cpu = helper.getBlockEntity(NetworkGameTests.at(4), CpuCoreBlockEntity.class);
+        CpuCoreBlockEntity cpu = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(4), CpuCoreBlockEntity.class);
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
         panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.PRODUCTION));
         helper.startSequence().thenIdle(5).thenExecute(() -> {
             helper.assertTrue(panel.worker().feed() instanceof ProductionFeed, "the panel has a production feed");
-            NetworkState network = net(helper, controller);
+            NetworkState network = net(controller);
             ProductionStats.of(network).crafted(cpu.nodePos(), 240);
             ProductionStats.of(network).itemsMoved(COBBLE, -120, null);
-            ScreenRows rows = feed(helper, panel).rows(network, helper.getLevel().getGameTime());
+            ScreenRows rows = feed(panel).rows(network, helper.getLevel().getGameTime());
             helper.assertTrue(rows.rows().size() >= 3, "a CPU, a header and an item: " + rows.rows().size());
             helper.assertTrue(rows.rows().getFirst().tone() == ScreenRows.GOOD, "the CPU works");
             helper.assertTrue(rows.rows().getFirst().icon().isEmpty(), "a group has no icon");
             helper.assertTrue(rows.rows().stream().anyMatch(row -> row.icon().isPresent()), "an item row has an icon");
-            helper.assertTrue(rows.equals(feed(helper, panel).rows(network, helper.getLevel().getGameTime())),
+            helper.assertTrue(rows.equals(feed(panel).rows(network, helper.getLevel().getGameTime())),
                     "unchanged rows are equal");
-            helper.assertValueEqual(feed(helper, panel).refreshTicks(), ProductionFeed.REFRESH_TICKS,
+            helper.assertValueEqual(feed(panel).refreshTicks(), ProductionFeed.REFRESH_TICKS,
                     "re-read by time only while seen");
         }).thenSucceed();
     }

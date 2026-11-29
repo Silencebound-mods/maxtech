@@ -32,12 +32,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
@@ -377,7 +377,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             }
             if (!event.isEscape()) {
                 // Typing goes to the box, not to the inventory key binding.
-                box.keyPressed(event);
+                box.keyPressed(event.key(), event.scancode(), event.modifiers());
                 return true;
             }
         }

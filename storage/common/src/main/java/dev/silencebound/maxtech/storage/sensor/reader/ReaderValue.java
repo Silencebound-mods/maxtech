@@ -74,7 +74,7 @@ public record ReaderValue(ReaderPath path, String unit, ReaderType type, double 
         return switch (type) {
             case NUMBER -> {
                 if (tag instanceof NumericTag numeric) {
-                    yield scaled(numeric.doubleValue());
+                    yield scaled(numeric.getAsDouble());
                 }
                 if (tag instanceof CollectionTag list) {
                     yield scaled(list.size());
@@ -83,9 +83,10 @@ public record ReaderValue(ReaderPath path, String unit, ReaderType type, double 
             }
             case YES_NO -> {
                 if (tag instanceof NumericTag numeric) {
-                    yield numeric.doubleValue() != 0 ? 1 : 0;
+                    yield numeric.getAsDouble() != 0 ? 1 : 0;
                 }
-                if (tag instanceof StringTag(String text)) {
+                if (tag instanceof StringTag string) {
+                    String text = string.getAsString();
                     yield text.equals("true") ? 1 : text.equals("false") ? 0 : Long.MIN_VALUE;
                 }
                 yield Long.MIN_VALUE;
@@ -97,10 +98,10 @@ public record ReaderValue(ReaderPath path, String unit, ReaderType type, double 
     /** The value found at {@code tag} as text, for {@link ReaderType#TEXT}: a string or a number; empty otherwise. */
     public static String text(Tag tag) {
         String text;
-        if (tag instanceof StringTag(String value)) {
-            text = value;
+        if (tag instanceof StringTag string) {
+            text = string.getAsString();
         } else if (tag instanceof NumericTag numeric) {
-            text = numeric.box().toString();
+            text = numeric.getAsNumber().toString();
         } else {
             return "";
         }

@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -83,8 +83,8 @@ public final class MailService {
      * use calls this.
      */
     public static void remember(ServerPlayer player) {
-        MailData.get(player.level().getServer()).remember(player.getUUID(), player.getGameProfile().name(),
-                player.level().dimension());
+        MailData.get(player.serverLevel().getServer()).remember(player.getUUID(), player.getGameProfile().getName(),
+                player.serverLevel().dimension());
     }
 
     /**
@@ -94,7 +94,9 @@ public final class MailService {
      */
     public static boolean crosses(MinecraftServer server, UUID recipient, ResourceKey<Level> from) {
         ServerPlayer online = server.getPlayerList().getPlayer(recipient);
-        ResourceKey<Level> home = online != null ? online.level().dimension() : MailData.get(server).home(recipient);
+        ResourceKey<Level> home = online != null
+                ? online.serverLevel().dimension()
+                : MailData.get(server).home(recipient);
         return home != null && !home.equals(from);
     }
 
@@ -127,7 +129,7 @@ public final class MailService {
         if (!network.accessLevel(sender).atLeast(AccessLevel.DEPOSIT)) {
             return Result.DENIED;
         }
-        MinecraftServer server = sender.level().getServer();
+        MinecraftServer server = sender.serverLevel().getServer();
         UUID recipient = resolve(server, name);
         if (recipient == null || recipient.equals(sender.getUUID())) {
             return Result.UNKNOWN;
@@ -166,8 +168,8 @@ public final class MailService {
         if (sent > 0) {
             ServerPlayer online = server.getPlayerList().getPlayer(recipient);
             if (online != null && online.connection != null) {
-                online.sendSystemMessage(
-                        Component.translatable(RECEIVED_KEY, Integer.toString(sent), sender.getGameProfile().name()));
+                online.sendSystemMessage(Component.translatable(RECEIVED_KEY, Integer.toString(sent),
+                        sender.getGameProfile().getName()));
             }
         }
         if (stop == null) {
@@ -185,7 +187,7 @@ public final class MailService {
         boolean store = network != null && network.status() == StorageNetwork.Status.ONLINE
                 && network.accessLevel(player).atLeast(AccessLevel.DEPOSIT);
         NetworkState target = store ? network : null;
-        return MailData.get(player.level().getServer()).collect(player.getUUID(), stack -> {
+        return MailData.get(player.serverLevel().getServer()).collect(player.getUUID(), stack -> {
             if (target != null) {
                 try (Transaction transaction = Transaction.openRoot()) {
                     long stored = target.insert(ItemKey.of(stack), stack.getCount(), transaction, player);

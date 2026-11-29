@@ -8,12 +8,12 @@ import dev.silencebound.maxtech.storage.display.DisplayView;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
 import dev.silencebound.maxtech.storage.display.client.ScreenPainter;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ModelFeatureRenderer;
+import dev.silencebound.maxtech.storage.shim.render.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
@@ -40,7 +40,7 @@ final class DisplayPanelRenderer implements BlockEntityRenderer<DisplayPanelBloc
     private final Font font;
 
     DisplayPanelRenderer(BlockEntityRendererProvider.Context context) {
-        this.font = context.font();
+        this.font = context.getFont();
     }
 
     /** What one frame draws of one anchor. */

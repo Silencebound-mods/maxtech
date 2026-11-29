@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.material.MaterialTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * list, a paste button for the clipboard, and what it understood. Saving sends {@link DisplayListSave}; the server
  * reads the list again. Escape goes back to the settings. Client only.
  */
-public final class MaterialListScreen extends Screen {
+public final class MaterialListScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     private static final int WIDTH = 248;
     private static final int HEIGHT = 128;
     private static final int PAD = 8;
@@ -59,11 +59,10 @@ public final class MaterialListScreen extends Screen {
             DisplaySettings settings = menu.clientSettings(minecraft.level);
             text = settings.list();
         }
-        MultiLineEditBox editor = MultiLineEditBox.builder().setX(left + PAD).setY(top + ROW_BOX)
-                .setTextColor(AccentFrame.TEXT).setCursorColor(AccentFrame.TEXT)
-                .build(font, INNER, BOX_HEIGHT, Component.translatable(MaterialTexts.EDITOR_HINT));
+        MultiLineEditBox editor = new MultiLineEditBox(font, left + PAD, top + ROW_BOX, INNER, BOX_HEIGHT,
+                Component.translatable(MaterialTexts.EDITOR_HINT), Component.translatable(MaterialTexts.EDITOR_HINT));
         editor.setCharacterLimit(ListCode.MAX_LENGTH);
-        editor.setValue(text, true);
+        editor.setValue(text);
         editor.setValueListener(value -> text = value);
         box = addRenderableWidget(editor);
         setInitialFocus(editor);
@@ -79,7 +78,7 @@ public final class MaterialListScreen extends Screen {
     private void paste() {
         MultiLineEditBox editor = box;
         if (editor != null && minecraft != null) {
-            editor.setValue(minecraft.keyboardHandler.getClipboard(), true);
+            editor.setValue(minecraft.keyboardHandler.getClipboard());
         }
     }
 

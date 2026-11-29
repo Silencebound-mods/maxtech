@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 
 /**
@@ -22,12 +22,12 @@ import net.minecraft.util.StringRepresentable;
  * @param keep
  *            how many an export port keeps in the inventory; 0 for no limit
  */
-public record PortEntrySettings(int slot, MatchMode match, Optional<Identifier> tag, int keep) {
+public record PortEntrySettings(int slot, MatchMode match, Optional<ResourceLocation> tag, int keep) {
     public static final Codec<PortEntrySettings> CODEC = RecordCodecBuilder.create(i -> i
             .group(Codec.intRange(0, PortFilter.SIZE - 1).fieldOf("slot").forGetter(PortEntrySettings::slot),
                     StringRepresentable.fromEnum(MatchMode::values).optionalFieldOf("match", MatchMode.EXACT)
                             .forGetter(PortEntrySettings::match),
-                    Identifier.CODEC.optionalFieldOf("tag").forGetter(PortEntrySettings::tag),
+                    ResourceLocation.CODEC.optionalFieldOf("tag").forGetter(PortEntrySettings::tag),
                     Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("keep", 0).forGetter(PortEntrySettings::keep))
             .apply(i, PortEntrySettings::new));
     /** The settings of a whole filter, as saves and items hold them. */

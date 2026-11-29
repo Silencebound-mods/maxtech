@@ -12,17 +12,17 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -70,12 +70,12 @@ public final class MachineRunsGameTests {
         BlockPos absolute = helper.absolutePos(MACHINE);
         helper.getBlockState(MACHINE).getBlock().setPlacedBy(helper.getLevel(), absolute, helper.getBlockState(MACHINE),
                 player, ItemStack.EMPTY);
-        StorageMachineBlockEntity machine = helper.getBlockEntity(MACHINE, StorageMachineBlockEntity.class);
+        StorageMachineBlockEntity machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, MACHINE, StorageMachineBlockEntity.class);
         helper.assertTrue(machine.ownerRecord().isOwner(player.getUUID()), "the placer owns the machine");
         CompoundTag saved = machine.saveWithoutMetadata(helper.getLevel().registryAccess());
         machine.setOwner(OwnerRecord.UNOWNED);
-        machine.loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        machine.loadCustomOnly(saved, helper.getLevel().registryAccess());
         helper.assertTrue(machine.ownerRecord().isOwner(player.getUUID()), "the owner is saved");
         last = null;
         MachineGameTests.insert(machine, new ItemStack(MaterialContent.SILICON.get()));
@@ -83,7 +83,7 @@ public final class MachineRunsGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             Run run = last;
             if (run == null || !run.pos().equals(absolute)) {
-                throw helper.assertionException(Component.literal("no run reported yet"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("no run reported yet");
             }
             helper.assertTrue(run.owner().isOwner(player.getUUID()), "owner reported");
             helper.assertValueEqual(run.kind(), MachineKind.LITHOGRAPH, "kind reported");

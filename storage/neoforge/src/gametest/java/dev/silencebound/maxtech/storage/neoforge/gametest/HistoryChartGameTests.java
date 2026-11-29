@@ -36,24 +36,24 @@ import java.util.function.Consumer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * History charts (M7L2 row 24): a chart screen records its value on the network scheduler at its interval only, keeps
@@ -63,7 +63,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class HistoryChartGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final int FAST = 20;
     private static final String RECORDS = "history_chart_records_at_interval";
@@ -74,7 +74,8 @@ public final class HistoryChartGameTests {
     private static final String FORMER_ANCHOR = "history_chart_former_anchor_cleared";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -110,7 +111,9 @@ public final class HistoryChartGameTests {
 
     private static void test(RegisterGameTestsEvent event, String name, Holder<TestEnvironmentDefinition<?>> env) {
         event.registerTest(MaxtechStorage.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(name)),
                         new TestData<>(env, STRUCTURE, 400, 0, true)));
     }
 
@@ -134,10 +137,10 @@ public final class HistoryChartGameTests {
         return panel.worker().chart();
     }
 
-    private static ValueRing ring(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static ValueRing ring(DisplayPanelBlockEntity panel) {
         ValueRing ring = recorder(panel).ring();
         if (ring == null) {
-            throw helper.assertionException(Component.literal("nothing recorded"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("nothing recorded");
         }
         return ring;
     }
@@ -156,7 +159,7 @@ public final class HistoryChartGameTests {
                 }).thenIdle(100).thenExecute(() -> {
                     int taken = recorder(panel).samples() - start[0];
                     helper.assertTrue(taken >= 4 && taken <= 6, taken + " samples in 100 ticks at a 20-tick interval");
-                    ValueRing ring = ring(helper, panel);
+                    ValueRing ring = ring(panel);
                     helper.assertValueEqual(ring.interval(), FAST, "interval");
                     helper.assertValueEqual(ring.latest(), 7L, "newest sample");
                     for (int i = 1; i < ring.size(); i++) {
@@ -178,13 +181,12 @@ public final class HistoryChartGameTests {
         DisplayPanelBlockEntity panel = chartPanel(helper, "energy");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(recorder(panel).samples() >= 3, "three samples"))
                 .thenExecute(() -> {
-                    ValueRing before = ring(helper, panel);
+                    ValueRing before = ring(panel);
                     CompoundTag saved = panel.saveWithoutMetadata(helper.getLevel().registryAccess());
                     DisplayPanelBlockEntity copy = new DisplayPanelBlockEntity(panel.getBlockPos(),
                             panel.getBlockState());
-                    copy.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved));
-                    ValueRing after = ring(helper, copy);
+                    copy.loadWithComponents(saved, helper.getLevel().registryAccess());
+                    ValueRing after = ring(copy);
                     helper.assertValueEqual(after.size(), before.size(), "samples after a reload");
                     helper.assertValueEqual(after.lastTime(), before.lastTime(), "newest sample time");
                     helper.assertValueEqual(after.latest(), before.latest(), "newest sample");
@@ -216,7 +218,7 @@ public final class HistoryChartGameTests {
         typist[0].setPos(Vec3.atCenterOf(helper.absolutePos(NetworkGameTests.at(3))));
         typist[0].containerMenu = DisplayMenu.forDevice(5, typist[0].getInventory(), panel);
         List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
-        long chunk = ChunkPos.pack(helper.absolutePos(NetworkGameTests.at(3)));
+        long chunk = ChunkPos.asLong(helper.absolutePos(NetworkGameTests.at(3)));
         int[] before = new int[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.network() != null, "in a network"))
                 .thenExecute(() -> {
@@ -312,7 +314,7 @@ public final class HistoryChartGameTests {
                     helper.assertValueEqual(entity.pinHistory().seriesCount(), 1, "series");
                     PinSparks sparks = menu.sparkUpdate();
                     if (sparks == null || sparks.sparks().isEmpty()) {
-                        throw helper.assertionException(Component.literal("no sparkline"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("no sparkline");
                     }
                     PinSparks.Spark spark = sparks.sparks().getFirst();
                     helper.assertValueEqual(spark.graph(), 0, "spark rule");
@@ -327,8 +329,7 @@ public final class HistoryChartGameTests {
                     CompoundTag saved = entity.saveWithoutMetadata(helper.getLevel().registryAccess());
                     LogicControllerBlockEntity copy = new LogicControllerBlockEntity(entity.getBlockPos(),
                             entity.getBlockState());
-                    copy.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved));
+                    copy.loadWithComponents(saved, helper.getLevel().registryAccess());
                     helper.assertValueEqual(copy.pinHistory().seriesCount(), 1, "series after a reload");
                     long[] points = new long[PinHistory.SPARK_POINTS];
                     helper.assertTrue(copy.pinHistory().sparkline(0, 0, points) > 0, "sparkline after a reload");

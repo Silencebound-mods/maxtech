@@ -37,7 +37,7 @@ public final class StorageChestContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageChestBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("storage_chest",
-                    () -> new BlockEntityType<>(StorageChestBlockEntity::new, Set.of(STORAGE_CHEST.get())));
+                    () -> new BlockEntityType<>(StorageChestBlockEntity::new, Set.of(STORAGE_CHEST.get()), null));
 
     static {
         ModContent.CONTENT.translation(StorageChestItem.HOLDS_KEY, "Holds items in %s of %s slots");

@@ -19,14 +19,14 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -43,14 +43,14 @@ final class SensorTestContent {
             .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, TankBlock> TANK = BLOCKS.register("test_sensor_tank",
-            id -> new TankBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new TankBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<Tank>> TANK_TYPE = BLOCK_ENTITIES
-            .register("test_sensor_tank", () -> new BlockEntityType<>(Tank::new, Set.of(TANK.get())));
+            .register("test_sensor_tank", () -> new BlockEntityType<>(Tank::new, Set.of(TANK.get()), null));
 
     static final RegistryEntry<Block, MachineBlock> MU_MACHINE = BLOCKS.register("test_sensor_mu_machine",
-            id -> new MachineBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
-    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<Machine>> MU_MACHINE_TYPE = BLOCK_ENTITIES
-            .register("test_sensor_mu_machine", () -> new BlockEntityType<>(Machine::new, Set.of(MU_MACHINE.get())));
+            id -> new MachineBlock(BlockBehaviour.Properties.of()));
+    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<Machine>> MU_MACHINE_TYPE = BLOCK_ENTITIES.register(
+            "test_sensor_mu_machine", () -> new BlockEntityType<>(Machine::new, Set.of(MU_MACHINE.get()), null));
 
     private SensorTestContent() {
     }
@@ -122,8 +122,11 @@ final class SensorTestContent {
         }
 
         @Override
-        protected void saveAdditional(ValueOutput output) {
-            super.saveAdditional(output);
+        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.saveAdditional(portTag, portRegistries);
             saves++;
             output.putInt("Level", fill);
             output.child("Energy").putLong("stored", stored);
@@ -133,11 +136,14 @@ final class SensorTestContent {
         }
 
         @Override
-        protected void loadAdditional(ValueInput input) {
-            super.loadAdditional(input);
-            fill = input.getIntOr("Level", 0);
-            active = input.getBooleanOr("Active", false);
-            mode = input.getStringOr("Mode", "idle");
+        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.loadAdditional(portTag, portRegistries);
+            fill = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "Level", 0);
+            active = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, "Active", false);
+            mode = dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, "Mode", "idle");
         }
     }
 }
