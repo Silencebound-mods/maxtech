@@ -21,6 +21,7 @@ screens. Verified API facts: `.claude/skills/neoforge-26-1/storage-facts.md`.
 | `RowFeed`, `RowFeeds`, `ScreenRows` | List-screen framework (below). |
 | `client/DisplayScreen` | Settings GUI (menu buttons only); has a per-source hint `switch`. |
 | `client/ScreenPainter` | Hologram drawing with vanilla/Blaze3D quads; lays rows out with the same numbers as `ScreenRows.rowAt`. |
+| `client/ScreenIcon`, `client/IconLayout` | Item icon of an item_count screen (value, big, progress, light faces), drawn by `ScreenPainter.item`; layout math is pure. |
 | `client/TaskBoardScreen` | Task board editor opened over the display menu; the model for a source with its own editor. |
 | `smartlabel/` (`LabelWorker`, `SmartLabelBlockEntity`, `LabelMode`) | Small block on any face. `LabelWorker` mirrors `ScreenWorker`: counts pushed by a per-key listener, the block behind read through `MachineReader`, sleeps unwatched. `LabelMode` ids are saved. |
 
