@@ -9,6 +9,8 @@ import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.vat.RateLock;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntSupplier;
@@ -69,6 +71,11 @@ public final class FarmsServerConfig {
     private static final IntSupplier[] MEDIUM_MAX_CLASS = new IntSupplier[3];
     private static final Supplier<String> SUCCESS_CURVE;
     private static final IntSupplier SUCCESS_MAX_PERCENT;
+    private static final IntSupplier RATES_BOOST_SPEED;
+    private static final IntSupplier RATES_BOOST_NUTRIENT;
+    private static final IntSupplier RATES_AUTO_BOOST_ABOVE;
+    private static final IntSupplier RATES_AUTO_NORMAL_BELOW;
+    private static final Supplier<RateLock> RATES_LOCKED_MODE;
     /** The last parsed {@code success.curve}, with the text it came from. */
     private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
@@ -186,6 +193,24 @@ public final class FarmsServerConfig {
                         .defineInRange("start" + name, CONFIG.intDefault(START_PATHS[danger.level() - 1]), 0, 100);
             }
         }
+        BUILDER.pop();
+        BUILDER.push("rates");
+        RATES_BOOST_SPEED = BUILDER
+                .comment("How fast a boosted gel vat cycles, in percent of the normal rate; 200 halves the cycle time.")
+                .defineInRange("boostSpeedPercent", CONFIG.intDefault("rates.boostSpeedPercent"), 100, 10_000);
+        RATES_BOOST_NUTRIENT = BUILDER
+                .comment("Nutrient a boosted cycle takes, in percent of a normal cycle's; MU per cycle is unchanged.")
+                .defineInRange("boostNutrientPercent", CONFIG.intDefault("rates.boostNutrientPercent"), 0, 100_000);
+        RATES_AUTO_BOOST_ABOVE = BUILDER.comment("Hub tank fill in percent above which a gel vat on Auto boosts.")
+                .defineInRange("autoBoostAbovePercent", CONFIG.intDefault("rates.autoBoostAbovePercent"), 0, 100);
+        RATES_AUTO_NORMAL_BELOW = BUILDER
+                .comment("Hub tank fill in percent below which a gel vat on Auto runs at the normal rate; in between it"
+                        + " keeps its last rate.")
+                .defineInRange("autoNormalBelowPercent", CONFIG.intDefault("rates.autoNormalBelowPercent"), 0, 100);
+        RATES_LOCKED_MODE = BUILDER
+                .comment("Runs every gel vat at one rate and hides the rate switch: off (players choose), normal,"
+                        + " boost or auto.")
+                .defineEnum("lockedMode", CONFIG.enumDefault("rates.lockedMode", RateLock.class));
         BUILDER.pop();
     }
 
@@ -354,6 +379,43 @@ public final class FarmsServerConfig {
             return successCurve().basisPoints(1) / 100;
         }
         return loadedInt(SUCCESS_START[danger.level() - 1], START_PATHS[danger.level() - 1]);
+    }
+
+    /** A boosted cycle's speed in percent of the normal rate ({@code rates.boostSpeedPercent}). */
+    public static int ratesBoostSpeedPercent() {
+        return loadedInt(RATES_BOOST_SPEED, "rates.boostSpeedPercent");
+    }
+
+    /** A boosted cycle's nutrient in percent of a normal cycle's ({@code rates.boostNutrientPercent}). */
+    public static int ratesBoostNutrientPercent() {
+        return loadedInt(RATES_BOOST_NUTRIENT, "rates.boostNutrientPercent");
+    }
+
+    /** Tank fill in percent above which Auto boosts ({@code rates.autoBoostAbovePercent}). */
+    public static int ratesAutoBoostAbovePercent() {
+        return loadedInt(RATES_AUTO_BOOST_ABOVE, "rates.autoBoostAbovePercent");
+    }
+
+    /** Tank fill in percent below which Auto runs at the normal rate ({@code rates.autoNormalBelowPercent}). */
+    public static int ratesAutoNormalBelowPercent() {
+        return loadedInt(RATES_AUTO_NORMAL_BELOW, "rates.autoNormalBelowPercent");
+    }
+
+    /** The rate every vat runs at with the switch hidden ({@code rates.lockedMode}); {@link RateLock#OFF} for none. */
+    public static RateLock ratesLockedMode() {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty() && overrides.get("rates.lockedMode") instanceof String overridden) {
+            return RateLock.valueOf(overridden.toUpperCase(Locale.ROOT));
+        }
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return RATES_LOCKED_MODE.get();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.enumDefault("rates.lockedMode", RateLock.class);
     }
 
     /**

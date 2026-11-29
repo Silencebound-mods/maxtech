@@ -50,6 +50,10 @@ import org.jspecify.annotations.Nullable;
  * does not fit waits in the hub's roll overflow (saved with the hub), so no drop is lost. A lab short of nutrient or MU
  * rolls the due specimens it can pay, in order, and the others wait for their next cycle.
  * <p>
+ * Each cycle runs at the rate its vat's {@link dev.silencebound.maxtech.farms.vat.RateMode} gives when the cycle starts
+ * ({@link GelVatBlockEntity#updateBoost}, from the hub tank's fill at that pass, so a tank change never wakes the lab)
+ * and pays that rate at its end: a boosted cycle is shorter and takes more nutrient ({@link CycleNumbers}).
+ * <p>
  * Nothing runs between passes: the task sleeps on a timer until the next specimen is due. Without a hub or without
  * specimens it waits for an event (a vat or the hub joining, a specimen put in) with no timer. A full output, or drops
  * waiting in the roll overflow, pause the lab: it does not roll at all and waits for the output to change (an
@@ -72,6 +76,9 @@ public final class LabRolls extends ScheduledTask {
     private final Consumer<ItemStack> collect = loot::add;
     /** The pass's drops merged into full stacks, so the output is searched once per stack, not once per drop. */
     private final ObjectArrayList<ItemStack> merged = new ObjectArrayList<>();
+    /** Auto's thresholds, read once per pass. */
+    private int boostAbove;
+    private int normalBelow;
     private boolean paused;
     /** Set while the task runs, so its own output changes do not wake it. */
     private boolean working;
@@ -170,7 +177,9 @@ public final class LabRolls extends ScheduledTask {
                 return WAIT;
             }
             paused = false;
-            long earliest = collectDue(gameTime);
+            boostAbove = FarmsServerConfig.ratesAutoBoostAbovePercent();
+            normalBelow = FarmsServerConfig.ratesAutoNormalBelowPercent();
+            long earliest = collectDue(gameTime, fillPercent(hub));
             if (due.isEmpty()) {
                 hub.setNextRoll(earliest);
                 return sleep(earliest, gameTime);
@@ -180,8 +189,11 @@ public final class LabRolls extends ScheduledTask {
                 return WAIT;
             }
             rollBatch(hub, group, gameTime);
+            int fill = fillPercent(hub);
             for (int i = 0; i < due.size(); i++) {
                 GelVatBlockEntity vat = due.get(i);
+                // Each cycle runs and pays at the rate chosen when it starts, from the tank as this pass left it.
+                vat.updateBoost(fill, boostAbove, normalBelow);
                 int cycle = cycleOf(vat);
                 // The cadence follows the schedule, so a run the scheduler deferred a tick does not shift later
                 // cycles; after a pause the next cycle counts from now.
@@ -221,12 +233,15 @@ public final class LabRolls extends ScheduledTask {
      * specimen without one (or with one longer than its class's, after a config change); returns the earliest next roll
      * of the others, {@link Long#MAX_VALUE} for none.
      */
-    private long collectDue(long gameTime) {
+    private long collectDue(long gameTime, int fill) {
         long earliest = Long.MAX_VALUE;
         for (int i = 0; i < rolling.size(); i++) {
             GelVatBlockEntity vat = rolling.get(i);
-            int cycle = cycleOf(vat);
             long next = vat.nextRoll();
+            if (next < 0) {
+                vat.updateBoost(fill, boostAbove, normalBelow);
+            }
+            int cycle = cycleOf(vat);
             if (next < 0 || next > gameTime + cycle) {
                 next = gameTime + cycle;
                 vat.setNextRoll(next);
@@ -254,10 +269,18 @@ public final class LabRolls extends ScheduledTask {
         return mob == null ? null : DangerClasses.classOf(mob.getType());
     }
 
-    /** The cycle of {@code vat}'s specimen, in ticks; a specimen without a class gets class I's. */
+    /**
+     * The cycle of {@code vat}'s specimen at its current rate, in ticks; a specimen without a class gets class I's.
+     */
     private int cycleOf(GelVatBlockEntity vat) {
         DangerClass danger = dangerOf(vat);
-        return FarmsServerConfig.rollsCycleTicks(danger == null ? DangerClass.I : danger);
+        return CycleNumbers.cycleTicks(danger == null ? DangerClass.I : danger, vat.isBoosting());
+    }
+
+    /** The hub tank's fill in percent, which Auto reads; any fluid counts, as the tank holds only media. */
+    private static int fillPercent(LabHubBlockEntity hub) {
+        FluidTank tank = hub.storage().tank();
+        return CycleNumbers.fillPercent(tank.amount(), tank.capacity());
     }
 
     /** The seed of the success rolls of a pass at {@code gameTime} of the lab whose hub is at {@code hubPos}. */
@@ -289,6 +312,7 @@ public final class LabRolls extends ScheduledTask {
         long mu = hub.energy().stored();
         long nutrientPerKill = FarmsServerConfig.rollsNutrientPerRoll();
         long muPerKill = FarmsServerConfig.rollsMuPerRoll();
+        int boostNutrient = FarmsServerConfig.ratesBoostNutrientPercent();
         // Without a medium nothing runs; the tier sets the highest class that does.
         DangerClass allowed = ClassGate.maxClass(hub.storage().mediumTier().orElse(null));
         if (medium == null || allowed == null) {
@@ -304,6 +328,9 @@ public final class LabRolls extends ScheduledTask {
             }
             int percent = FarmsServerConfig.rollsCostPercent(danger);
             long nutrientEach = RollCost.forSpecimen(nutrientPerKill, KILLS_PER_SPECIMEN, percent);
+            if (vat.isBoosting()) {
+                nutrientEach = RollCost.forSpecimen(nutrientEach, 1, boostNutrient);
+            }
             long muEach = RollCost.forSpecimen(muPerKill, KILLS_PER_SPECIMEN, percent);
             if (RollCost.fits(nutrientCost, nutrientEach, nutrient) && RollCost.fits(muCost, muEach, mu)) {
                 paid.add(vat);

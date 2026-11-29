@@ -106,7 +106,8 @@ public final class VatMenuGameTests {
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static void withMenu(GameTestHelper helper, GelVatBlockEntity vat, Body body) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(VatMenu.MENU, player, vat)) {
+        try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(VatMenu.SWITCH.definition, player,
+                vat)) {
             body.run(player, session);
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
@@ -118,7 +119,7 @@ public final class VatMenuGameTests {
      * its slot; the upgrade slots take nothing yet.
      */
     private static void opens(GameTestHelper helper) {
-        helper.assertValueEqual(VatMenu.MENU.problems(), List.of(), "layout problems");
+        helper.assertValueEqual(VatMenu.SWITCH.definition.problems(), List.of(), "layout problems");
         GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, null);
         withMenu(helper, vat, (player, session) -> {
             AbstractContainerMenu menu = session.menu();
@@ -144,19 +145,21 @@ public final class VatMenuGameTests {
         GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, null);
         withMenu(helper, vat, (player, session) -> {
             session.tick();
-            helper.assertValueEqual(session.clientValues().get(VatMenu.CLASS), VatClassLine.NONE, "class, empty");
-            helper.assertValueEqual(session.clientValues().get(VatMenu.CULTURING), 0, "lines hidden");
+            helper.assertValueEqual(session.clientValues().get(VatMenu.SWITCH.dangerClass), VatClassLine.NONE,
+                    "class, empty");
+            helper.assertValueEqual(session.clientValues().get(VatMenu.SWITCH.culturing), 0, "lines hidden");
             vat.setSpecimen(RollGameTests.specimen("cow"));
             session.tick();
             MenuValueView view = session.clientValues();
-            helper.assertValueEqual(view.get(VatMenu.CLASS), VatClassLine.I, "class of a cow");
-            helper.assertValueEqual(view.get(VatMenu.CULTURING), 1, "lines shown");
-            helper.assertValueEqual(view.get(VatMenu.CHANCE_PERCENT), 100, "chance (every cycle succeeds here)");
-            helper.assertValueEqual(view.get(VatMenu.CYCLE_SECONDS),
+            helper.assertValueEqual(view.get(VatMenu.SWITCH.dangerClass), VatClassLine.I, "class of a cow");
+            helper.assertValueEqual(view.get(VatMenu.SWITCH.culturing), 1, "lines shown");
+            helper.assertValueEqual(view.get(VatMenu.SWITCH.chancePercent), 100, "chance (every cycle succeeds here)");
+            helper.assertValueEqual(view.get(VatMenu.SWITCH.cycleSeconds),
                     (FarmsServerConfig.rollsCycleTicks(DangerClass.I) + 10) / 20, "cycle");
-            helper.assertValueEqual((long) view.get(VatMenu.NUTRIENT), FarmsServerConfig.rollsNutrientPerRoll(),
+            helper.assertValueEqual((long) view.get(VatMenu.SWITCH.nutrient), FarmsServerConfig.rollsNutrientPerRoll(),
                     "nutrient per cycle");
-            helper.assertValueEqual((long) view.get(VatMenu.MU), FarmsServerConfig.rollsMuPerRoll(), "MU per cycle");
+            helper.assertValueEqual((long) view.get(VatMenu.SWITCH.mu), FarmsServerConfig.rollsMuPerRoll(),
+                    "MU per cycle");
         });
         helper.succeed();
     }
@@ -184,17 +187,18 @@ public final class VatMenuGameTests {
         GelVatBlockEntity vat = RollGameTests.vatAt(helper, VAT, null);
         withMenu(helper, vat, (player, session) -> {
             session.menu().setCarried(new ItemStack(Items.BEEF));
-            helper.assertTrue(session.clickFilterSlot(VatMenu.FILTER, 2, false), "ghost click taken");
+            helper.assertTrue(session.clickFilterSlot(VatMenu.SWITCH.filter, 2, false), "ghost click taken");
             helper.assertValueEqual(vat.filter().key(2), Optional.of(ItemKey.of(Items.BEEF)), "beef named");
             helper.assertValueEqual(session.menu().getCarried().getCount(), 1, "the carried beef stays");
-            helper.assertTrue(session.clickFilterTag(VatMenu.FILTER, 0, false), "tag click taken");
+            helper.assertTrue(session.clickFilterTag(VatMenu.SWITCH.filter, 0, false), "tag click taken");
             helper.assertTrue(vat.filter().tag(0).isPresent(), "a tag of beef named");
-            helper.assertTrue(session.pressFilterMode(VatMenu.FILTER, true), "mode click taken");
+            helper.assertTrue(session.pressFilterMode(VatMenu.SWITCH.filter, true), "mode click taken");
             helper.assertValueEqual(vat.filter().mode(), PortFilter.Mode.ALLOW, "allow list");
             session.tick();
-            helper.assertValueEqual(session.clientValues().filter(VatMenu.FILTER), vat.filter(), "client filter");
+            helper.assertValueEqual(session.clientValues().filter(VatMenu.SWITCH.filter), vat.filter(),
+                    "client filter");
             session.menu().setCarried(ItemStack.EMPTY);
-            helper.assertTrue(session.clickFilterSlot(VatMenu.FILTER, 2, true), "clear taken");
+            helper.assertTrue(session.clickFilterSlot(VatMenu.SWITCH.filter, 2, true), "clear taken");
             helper.assertTrue(vat.filter().key(2).isEmpty(), "cleared");
         });
         helper.succeed();
