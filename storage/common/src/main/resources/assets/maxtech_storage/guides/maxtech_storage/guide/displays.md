@@ -18,9 +18,11 @@ A <ItemLink id="maxtech_storage:display_panel" /> shows one value of its network
 <RecipeFor id="maxtech_storage:display_panel" />
 
 Touching panels merge into a wall, up to <Config key="display.maxWallSize" /> by
-<Config key="display.maxWallSize" />. Use a panel empty-handed to pick its source: counts, power, bytes, logic notices,
-your own text (colour and `{count:...}` markup), task board, build list, production stats or crafting status. Graphs need the
-Holographic Displays [research](research.md).
+<Config key="display.maxWallSize" />. Use a new panel empty-handed and it opens on ten presets: item counter, storage
+usage, power, text sign, task board, alarms, production, crafting status, top items and stock target. One click sets
+the source, style and window, and the settings follow with a preview of the face. The settings show only what the
+source uses; the source button opens the sources by group (counts, rates, power, storage, text and lists), and the
+presets button goes back to the grid. Graphs need the Holographic Displays [research](research.md).
 
 ## Styles
 

@@ -53,9 +53,9 @@ public final class StyleTexts {
         ModContent.CONTENT.translation(TARGET_HINT, "Target (blank: the source's maximum)");
         ModContent.CONTENT.translation(TARGET_TIP,
                 "The amount that counts as full, for progress, light, gauge and ring. Write 2000, 2,000 or 1.5k.");
-        ModContent.CONTENT.translation(LIGHT, "Amber at %s%%, red at %s%% (%s)");
-        ModContent.CONTENT.translation(LIGHT_FILLING, "filling up");
-        ModContent.CONTENT.translation(LIGHT_EMPTYING, "running low");
+        ModContent.CONTENT.translation(LIGHT, "Amber %s%%, red %s%%: %s");
+        ModContent.CONTENT.translation(LIGHT_FILLING, "filling");
+        ModContent.CONTENT.translation(LIGHT_EMPTYING, "emptying");
         ModContent.CONTENT.translation(PROGRESS, "%s / %s");
         ModContent.CONTENT.translation(PERCENT, "%s%%");
         ModContent.CONTENT.translation(TREND, "%s in %s s");

@@ -1908,6 +1908,8 @@ public final class StorageServerConfig {
     public static final IntSupplier CRAFTING_TABLET_ENERGY_PER_OPERATION;
     /** Planned jobs one player's tablet requests may have waiting ({@code crafting.tablet.maxPlannedJobs}). */
     public static final IntSupplier CRAFTING_TABLET_MAX_PLANNED_JOBS;
+    /** Whether controllers expose the CC: Tweaked peripheral ({@code computercraft.enabled}). */
+    public static final BooleanSupplier COMPUTERCRAFT_ENABLED;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -1947,6 +1949,12 @@ public final class StorageServerConfig {
                         "again for the same item replaces its job, and requests beyond this are refused.")
                 .defineInRange("maxPlannedJobs", CONFIG.intDefault("crafting.tablet.maxPlannedJobs"), 1, 1000);
         builder.pop();
+        builder.pop();
+        builder.push("computercraft");
+        COMPUTERCRAFT_ENABLED = builder
+                .comment("Whether controllers show up as a peripheral to CC: Tweaked computers (list, count and craft",
+                        "requests; nothing is moved). Has no effect without CC: Tweaked.")
+                .define("enabled", CONFIG.booleanDefault("computercraft.enabled"));
         builder.pop();
     }
 
