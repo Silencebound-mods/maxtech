@@ -83,6 +83,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     /** The task editor's board as the server last sent it; client side. */
     private @Nullable TaskBoardSync tasks;
     private int tasksVersion;
+    private @Nullable DisplayTemplateReply templateReply;
+    private int templateReplies;
     /** Whether the client's screen is in a view without the slots (presets, source picker); client side. */
     private boolean slotHidden;
 
@@ -149,6 +151,22 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     /** Counts the boards received; the editor rebuilds its list when it changed. */
     public int tasksVersion() {
         return tasksVersion;
+    }
+
+    /** Takes the server's answer to a template save; client side. */
+    public void acceptTemplateReply(DisplayTemplateReply reply) {
+        templateReply = reply;
+        templateReplies++;
+    }
+
+    /** The server's answer to the last template save, or null before the first; client side. */
+    public @Nullable DisplayTemplateReply templateReply() {
+        return templateReply;
+    }
+
+    /** Counts the template save answers received; the editor reacts when it changed. */
+    public int templateReplies() {
+        return templateReplies;
     }
 
     /** Whether this GUI configures a part rather than a panel wall. */

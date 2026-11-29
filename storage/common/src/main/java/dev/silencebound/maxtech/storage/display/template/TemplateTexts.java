@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.display.template;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import net.minecraft.network.chat.Component;
 
 /** The template editor's and custom displays' lang keys and their English. */
 public final class TemplateTexts {
@@ -29,6 +30,14 @@ public final class TemplateTexts {
     public static final String UNKNOWN_VALUE = KEY + "unknown_value";
     /** A top item: its name and count. */
     public static final String TOP = KEY + "top";
+    /** While the server has not answered a save. */
+    public static final String SAVING = KEY + "saving";
+    /** The server refused a save: the problem it found. */
+    public static final String REFUSED_PROBLEM = KEY + "refused.problem";
+    /** The server refused a save it parses fine (a stale editor). */
+    public static final String REFUSED = KEY + "refused.invalid";
+    public static final String REFUSED_ACCESS = KEY + "refused.access";
+    public static final String REFUSED_TOO_SOON = KEY + "refused.too_soon";
 
     /** Words of the generated templates. */
     public static final String STORED = KEY + "word.stored";
@@ -42,9 +51,17 @@ public final class TemplateTexts {
     private TemplateTexts() {
     }
 
-    /** The lang key of the usage line of placeholder {@code name} ({@link DisplayTemplate#NAMES}). */
+    /** The lang key of the usage line of placeholder or widget {@code name} ({@link DisplayTemplate#NAMES}). */
     public static String usage(String name) {
         return KEY + "usage." + name;
+    }
+
+    /** {@code problem} with its place, as the editor's error line shows it. */
+    public static Component problem(DisplayTemplate.Problem problem) {
+        Component what = problem.code().equals(DisplayTemplate.USAGE)
+                ? Component.translatable(usage(problem.detail()))
+                : Component.translatable(problem.translationKey(), problem.detail());
+        return Component.translatable(AT, problem.line(), problem.column(), what);
     }
 
     /** Queues the English texts; during mod construction. */
@@ -62,13 +79,19 @@ public final class TemplateTexts {
         add(CANCEL, "Cancel");
         add(PREVIEW, "Preview");
         add(HELP, "Placeholders: {count item}, {rate item 5m}, {top 1}, {bytes used}, {power stored}, {eta full}, "
-                + "{jobs running}, {job item progress}, {alarms count}. Tags: {cyan} {amber} {green} {red} {gold} "
-                + "{dim} {bright} {bold} ... {/}, {right}.");
+                + "{jobs running}, {job item progress}, {alarms count}. Widgets: {bar value max}, {icon item}, "
+                + "{light value warn bad}; a value can be a placeholder: {bar {count item} 10k}. Tags: {cyan} {amber} "
+                + "{green} {red} {gold} {dim} {bright} {bold} ... {/}, {right}. Typing in braces suggests; Tab takes one.");
         add(OK, "%s of %s lines, %s of %s placeholders");
         add(AT, "Line %s, column %s: %s");
         add(NONE, "-");
         add(UNKNOWN_VALUE, "?");
         add(TOP, "%s %s");
+        add(SAVING, "Saving...");
+        add(REFUSED_PROBLEM, "The server refused it: %s");
+        add(REFUSED, "The server refused it; check the template again");
+        add(REFUSED_ACCESS, "The server refused it: you may not change this display");
+        add(REFUSED_TOO_SOON, "The server refused it: saved too fast, save again");
         add(STORED, "Stored");
         add(IN, "In");
         add(OUT, "Out");
@@ -88,6 +111,13 @@ public final class TemplateTexts {
         add(DisplayTemplate.PROBLEM_KEY + DisplayTemplate.BAD_TAG, "\"%s\" is no tag id");
         add(DisplayTemplate.PROBLEM_KEY + DisplayTemplate.BAD_WINDOW, "window \"%s\": write 10s to 1h, such as 5m");
         add(DisplayTemplate.PROBLEM_KEY + DisplayTemplate.USAGE, "%s");
+        add(DisplayTemplate.PROBLEM_KEY + DisplayTemplate.BAD_NUMBER,
+                "\"%s\" is no amount or placeholder, such as 500, 1.5k or {count item}");
+        add(DisplayTemplate.PROBLEM_KEY + DisplayTemplate.NESTED,
+                "{%s} takes no braces inside; only {bar} and {light} take a placeholder");
+        add(usage("bar"), "write {bar value max}, such as {bar {count item} 10k}");
+        add(usage("icon"), "write {icon item}");
+        add(usage("light"), "write {light value warn bad}, such as {light {alarms count} 1 3}");
         add(usage("count"), "write {count item} or {count #tag}");
         add(usage("rate"), "write {rate item 5m} or {rate #tag 5m}");
         add(usage("top"), "write {top 1} to {top 16}");

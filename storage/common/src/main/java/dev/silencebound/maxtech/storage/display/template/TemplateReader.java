@@ -31,6 +31,9 @@ public final class TemplateReader {
     public static final long NONE = Long.MIN_VALUE;
     /** How far back the time-left values look at the cells' pace. */
     public static final long ETA_WINDOW = 2400;
+    private static final long NEVER = Long.MIN_VALUE;
+    /** Ticks a read may come late (a slow wake) before it counts as a gap. */
+    private static final long GAP_SLACK = 20;
 
     /** How the screen hooks the slots up. */
     public interface Wiring {
@@ -58,6 +61,7 @@ public final class TemplateReader {
     private long powerIn;
     private long powerOut;
     private int reads;
+    private long lastRead = NEVER;
 
     public TemplateReader(DisplayTemplate template, Wiring wiring) {
         List<DisplayTemplate.Slot> list = template.slots();
@@ -136,9 +140,22 @@ public final class TemplateReader {
         return items;
     }
 
-    /** Reads every slot from {@code network} at {@code now}; {@code tagTotals} are the screen's tag sums. */
-    public void read(NetworkState network, long[] tagTotals, long now) {
+    /**
+     * Reads every slot from {@code network} at {@code now}; {@code tagTotals} are the screen's tag sums and
+     * {@code interval} the screen's cadence. After a gap well over the cadence (nobody saw the screen) the rate and
+     * time-left windows start over, so they show nothing until there is a new span rather than a rate over the gap.
+     */
+    public void read(NetworkState network, long[] tagTotals, long now, int interval) {
         reads++;
+        if (lastRead != NEVER && (now < lastRead || now - lastRead > 2L * refreshTicks(interval) + GAP_SLACK)) {
+            for (RateWindow window : windows) {
+                if (window != null) {
+                    window.clear();
+                }
+            }
+            bytes.clear();
+        }
+        lastRead = now;
         if (powerNetwork != network) {
             powerNetwork = network;
             received = network.energyReceived();
@@ -176,7 +193,7 @@ public final class TemplateReader {
                         yield 0;
                     }
                     window.sample(amount, now);
-                    yield window.perMinute(amount, now);
+                    yield window.ready(now) ? window.perMinute(amount, now) : NONE;
                 }
                 case TOP -> {
                     int rank = slot.number() - 1;

@@ -4,7 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.silencebound.maxtech.storage.display.ScreenRows;
+import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Bar;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Colour;
+import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Icon;
+import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Light;
+import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Operand;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Kind;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Problem;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Slot;
@@ -193,6 +198,78 @@ class DisplayTemplateTest {
         DisplayTemplate template = parse("a\u0007b§cd\r\ne");
         assertEquals(List.of(new Text("abcd", Style.PLAIN)), template.lines().getFirst().left());
         assertEquals(2, template.lines().size());
+    }
+
+    @Test
+    void widgetsWithNumbersAndPlaceholders() {
+        DisplayTemplate template = parse(
+                "{amber}{bar {count iron_ingot} 10k}{/} {icon diamond}{right}{light {alarms count} 1 3}");
+        assertTrue(template.ok(), template.problems().toString());
+        DisplayTemplate.Line line = template.lines().getFirst();
+        assertEquals(List.of(new Bar(Operand.slot(0), Operand.of(10_000), new Style(Colour.AMBER, false)),
+                new Text(" ", Style.PLAIN), new Icon("minecraft:diamond", Style.PLAIN)), line.left());
+        assertEquals(List.of(new Light(Operand.slot(1), Operand.of(1), Operand.of(3), Style.PLAIN)), line.right());
+        assertEquals(List.of(new Slot(Kind.COUNT, "minecraft:iron_ingot", 0), new Slot(Kind.ALARMS, "", 0)),
+                template.slots());
+        // Two placeholders inside, three widgets.
+        assertEquals(5, template.used());
+        DisplayTemplate both = parse("{bar {bytes used} {count #c:ingots/iron}} {light 5 {count diamond} 1.5k}");
+        assertTrue(both.ok(), both.problems().toString());
+        assertEquals(List.of(Kind.BYTES_USED, Kind.COUNT, Kind.COUNT), both.slots().stream().map(Slot::kind).toList());
+        assertEquals(new Bar(Operand.slot(0), Operand.slot(1), Style.PLAIN), both.lines().getFirst().left().getFirst());
+    }
+
+    @Test
+    void widgetProblems() {
+        for (String bad : List.of("{bar}", "{bar 1}", "{bar 1 2 3}", "{light 1 2}", "{icon}", "{icon a b}",
+                "{icon #logs}")) {
+            Problem problem = only(bad);
+            assertEquals(DisplayTemplate.USAGE, problem.code(), bad);
+            assertTrue(DisplayTemplate.WIDGETS.contains(problem.detail()), bad);
+        }
+        assertEquals(new Problem(1, 3, DisplayTemplate.BAD_NUMBER, "lots"), only("a {bar lots 10}"));
+        assertEquals(new Problem(1, 1, DisplayTemplate.BAD_NUMBER, "{cyan}"), only("{bar {cyan} 10}"));
+        assertEquals(new Problem(1, 1, DisplayTemplate.BAD_NUMBER, "{bar 1 2}"), only("{bar {bar 1 2} 10}"));
+        assertEquals(DisplayTemplate.BAD_NUMBER, only("{bar {count {x}} 10}").code());
+        assertEquals(DisplayTemplate.BAD_NUMBER, only("{bar -5 10}").code());
+        assertEquals(new Problem(1, 1, DisplayTemplate.NO_SUCH_ITEM, "stone"), only("{icon stone}"));
+        assertEquals(new Problem(1, 1, DisplayTemplate.NO_SUCH_ITEM, "stone"), only("{bar {count stone} 9}"));
+        assertEquals(DisplayTemplate.USAGE, only("{bar {count} 9}").code());
+        assertEquals(new Problem(1, 1, DisplayTemplate.NESTED, "count"), only("{count {diamond}}"));
+        assertEquals(DisplayTemplate.UNCLOSED, only("{bar {count diamond} 9").code());
+    }
+
+    @Test
+    void widgetsCountTowardThePlaceholderLimit() {
+        assertTrue(parse("{icon diamond}".repeat(32)).ok());
+        assertEquals(DisplayTemplate.TOO_MANY_SLOTS, only("{icon diamond}".repeat(32) + "{bytes used}").code());
+        // The bar and its placeholder are two of the 32.
+        assertTrue(parse("{bytes used}".repeat(30) + "{bar {bytes free} 5}").ok());
+        assertEquals(DisplayTemplate.TOO_MANY_SLOTS, only("{bytes used}".repeat(31) + "{bar {bytes free} 5}").code());
+    }
+
+    @Test
+    void barFillAndLightTone() {
+        assertEquals(0.25F, DisplayTemplate.fill(25, 100));
+        assertEquals(1F, DisplayTemplate.fill(250, 100));
+        assertEquals(0F, DisplayTemplate.fill(-5, 100));
+        assertEquals(0F, DisplayTemplate.fill(5, 0));
+        assertEquals(ScreenRows.GOOD, DisplayTemplate.tone(0, 1, 3));
+        assertEquals(ScreenRows.WARN, DisplayTemplate.tone(1, 1, 3));
+        assertEquals(ScreenRows.BAD, DisplayTemplate.tone(3, 1, 3));
+        // Bad below warn: lower is worse, as for stock running out.
+        assertEquals(ScreenRows.GOOD, DisplayTemplate.tone(5000, 1000, 100));
+        assertEquals(ScreenRows.WARN, DisplayTemplate.tone(1000, 1000, 100));
+        assertEquals(ScreenRows.BAD, DisplayTemplate.tone(100, 1000, 100));
+    }
+
+    @Test
+    void wordsKeepBracesTogether() {
+        assertEquals(List.of("bar", "{count iron_ingot}", "10"),
+                List.of(DisplayTemplate.words("bar  {count iron_ingot} 10")));
+        assertEquals(List.of(""), List.of(DisplayTemplate.words("")));
+        assertEquals(8, DisplayTemplate.close("{a {b} c}x", 0));
+        assertEquals(-1, DisplayTemplate.close("{a {b}", 0));
     }
 
     @Test

@@ -52,7 +52,13 @@ listen per key and tag counts use the worker's tag sums (pushed); every other sl
 watched: rates from `RateWindow`s over those counts (no move listener), bytes and power from the network's stats, the
 top items from the shared `TopStored` pass, jobs from `JobQueue.jobsOn`, alarms from `AlarmCenter`. Only changed slots
 go out (`DisplayTemplateUpdate`; a full list after a resend). Saves come through `DisplayTemplateSave` and must parse
-under the server's limits. Tests: `DisplayTemplateTest`, `RateWindowTest`, `DisplayTemplateGameTests`,
+under the server's limits; every save gets a `DisplayTemplateReply` (saved, or the reason), which the menu keeps for the
+editor. After a gap without reads (nobody looked) `TemplateReader` clears its rate and time-left windows, so a rate is
+a dash until it has a new span. Widgets (`{bar}`, `{light}`, `{icon}`) are `DisplayTemplate.Widget` runs; their
+placeholders are ordinary slots, the server knows nothing else about them, and `TemplateLayout` places them as pieces
+`ScreenPainter.template` draws (quads and `ScreenPainter.item`). The editor's box is `TemplateEditBox` (vanilla's field
+with the cursor readable) and `TemplateCompletion` is its pure autocomplete. Tests: `DisplayTemplateTest`,
+`RateWindowTest`, `TemplateCompletionTest`, `TemplateLayoutTest`, `DisplayTemplateGameTests`,
 `perf_display_template_placeholders`, and custom panels in `perf_display_unseen_screens`.
 
 ## List screens
