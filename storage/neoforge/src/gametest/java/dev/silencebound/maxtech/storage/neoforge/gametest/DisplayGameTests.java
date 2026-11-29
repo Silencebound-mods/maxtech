@@ -139,6 +139,9 @@ public final class DisplayGameTests {
         register("display_template_reads_stats", DisplayTemplateGameTests::readsStats);
         register("display_template_settings_round_trip", DisplayTemplateGameTests::settingsRoundTrip);
         register("display_template_presets_parse", DisplayTemplateGameTests::presetsParse);
+        register("display_template_widgets", DisplayTemplateGameTests::widgets);
+        register("display_template_refusal_reason", DisplayTemplateGameTests::refusalReason);
+        register("display_template_rate_after_gap", DisplayTemplateGameTests::rateAfterGap);
     }
 
     private DisplayGameTests() {

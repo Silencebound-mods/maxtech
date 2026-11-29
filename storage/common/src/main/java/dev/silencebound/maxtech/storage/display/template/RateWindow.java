@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.display.template;
 /**
  * A few samples of an amount over a time window, for a template's rates and time-left values: at most one sample per
  * sixteenth of the window, older ones dropped, so a rate is the change from the oldest sample still inside the window
- * to now. Fixed size, no allocation after construction. Fed only while someone sees the display, so after a gap the
- * oldest kept sample may be older than the window; it is the best there is. Server thread.
+ * to now. Fixed size, no allocation after construction. Fed only while someone sees the display; its reader
+ * {@link #clear}s it after a gap without reads, so a rate never spans the time nobody looked. Server thread.
  */
 public final class RateWindow {
     private static final int SIZE = 17;
@@ -54,6 +54,11 @@ public final class RateWindow {
     /** Ticks from the oldest kept sample to {@code now}; 0 without samples. */
     public long span(long now) {
         return size == 0 ? 0 : Math.max(0, now - times[head]);
+    }
+
+    /** Whether there is a span to measure a rate over at {@code now}: a sample from before it. */
+    public boolean ready(long now) {
+        return span(now) > 0;
     }
 
     /** The change from the oldest kept sample to {@code amount} now, per minute; 0 before there is a span. */

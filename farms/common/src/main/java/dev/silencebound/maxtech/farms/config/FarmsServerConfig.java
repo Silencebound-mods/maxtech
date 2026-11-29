@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.Configs;
 import dev.silencebound.maxtech.lib.api.config.PresetConfig;
+import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -33,6 +34,11 @@ public final class FarmsServerConfig {
     private static final IntSupplier CANISTER_MEDIUM;
     private static final IntSupplier CANISTER_LARGE;
     private static final IntSupplier MIXER_TANK_CAPACITY;
+    private static final IntSupplier MIXER_BONE_MEAL;
+    private static final IntSupplier MIXER_WATER;
+    private static final IntSupplier MIXER_MEDIUM;
+    private static final IntSupplier MIXER_DURATION;
+    private static final IntSupplier MIXER_MU_PER_TICK;
     private static final IntSupplier ROLLS_CYCLE_TICKS;
     private static final LongSupplier ROLLS_NUTRIENT_PER_ROLL;
     private static final LongSupplier ROLLS_MU_PER_ROLL;
@@ -68,6 +74,18 @@ public final class FarmsServerConfig {
         BUILDER.push("mixer");
         MIXER_TANK_CAPACITY = BUILDER.comment("Water and medium each of the mixer's two tanks hold, in mB.")
                 .defineInRange("tankCapacity", CONFIG.intDefault("mixer.tankCapacity"), 1000, 1_000_000);
+        MIXER_BONE_MEAL = BUILDER.comment("Bone meal one mixer run uses.").defineInRange("boneMealPerRun",
+                CONFIG.intDefault("mixer.boneMealPerRun"), 1, 64);
+        MIXER_WATER = BUILDER
+                .comment("Water one mixer run uses, in mB; at most the tank capacity, or the mixer never runs.")
+                .defineInRange("waterPerRun", CONFIG.intDefault("mixer.waterPerRun"), 1, 1_000_000);
+        MIXER_MEDIUM = BUILDER
+                .comment("Medium one mixer run makes, in mB; at most the tank capacity, or the mixer never runs.")
+                .defineInRange("mediumPerRun", CONFIG.intDefault("mixer.mediumPerRun"), 1, 1_000_000);
+        MIXER_DURATION = BUILDER.comment("Ticks one mixer run takes.").defineInRange("durationTicks",
+                CONFIG.intDefault("mixer.durationTicks"), 1, 1_000_000);
+        MIXER_MU_PER_TICK = BUILDER.comment("MU the mixer draws each tick of a run.").defineInRange("muPerTick",
+                CONFIG.intDefault("mixer.muPerTick"), 0, 1_000_000);
         BUILDER.pop();
         BUILDER.push("rolls");
         ROLLS_CYCLE_TICKS = BUILDER.comment("Ticks between a lab's batched rolls of its specimens.")
@@ -135,6 +153,13 @@ public final class FarmsServerConfig {
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */
     public static int mixerTankCapacity() {
         return loadedInt(MIXER_TANK_CAPACITY, "mixer.tankCapacity");
+    }
+
+    /** The mixer's numbers (the {@code mixer.*PerRun}, {@code durationTicks} and {@code muPerTick} values). */
+    public static MixerNumbers mixerNumbers() {
+        return new MixerNumbers(loadedInt(MIXER_BONE_MEAL, "mixer.boneMealPerRun"),
+                loadedInt(MIXER_WATER, "mixer.waterPerRun"), loadedInt(MIXER_MEDIUM, "mixer.mediumPerRun"),
+                loadedInt(MIXER_DURATION, "mixer.durationTicks"), loadedInt(MIXER_MU_PER_TICK, "mixer.muPerTick"));
     }
 
     /** Ticks between a lab's rolls ({@code rolls.cycleTicks}); the preset default while none is loaded. */

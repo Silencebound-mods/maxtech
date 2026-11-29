@@ -7,12 +7,14 @@ import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplayPreset;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.display.DisplayTemplateReply;
 import dev.silencebound.maxtech.storage.display.DisplayTemplateSave;
 import dev.silencebound.maxtech.storage.display.DisplayTemplateUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayTextSave;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
 import dev.silencebound.maxtech.storage.display.template.TemplateReader;
+import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -26,6 +28,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
@@ -231,6 +234,148 @@ final class DisplayTemplateGameTests {
                 }).thenWaitUntil(() -> {
                     long[] values = panel.worker().sentTemplateValues();
                     helper.assertTrue(values != null && values[7] > 0, "the rate did not rise");
+                }).thenSucceed();
+    }
+
+    /**
+     * A template with a bar, a light and an icon saves and runs on a live network: the placeholders inside the widgets
+     * are slots the server reads and sends like any other, and the widgets count toward the limit.
+     */
+    static void widgets(GameTestHelper helper) {
+        String template = "{bar {count cobblestone} 1k} {light {count cobblestone} 50 200}{right}{icon diamond}";
+        DisplayPanelBlockEntity panel = DisplayGameTests.poweredPanel(helper, DisplaySettings.DEFAULT);
+        ServerPlayer editor = DisplayGameTests.editor(helper, "template_widgets", NetworkGameTests.at(3), panel);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(editor);
+        long chunk = DisplayGameTests.chunk(helper, NetworkGameTests.at(3));
+        helper.startSequence().thenWaitUntil(() -> helper
+                .assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running"))
+                .thenExecute(() -> {
+                    DisplayTemplate parsed = Templates.parse(template);
+                    helper.assertTrue(parsed.ok(), "the template: " + parsed.problems());
+                    helper.assertValueEqual(parsed.used(), 5, "placeholders and widgets used");
+                    helper.assertValueEqual(DisplayTemplateSave.save(editor, 7, template), DisplayTextSave.Result.SAVED,
+                            "the save");
+                    NetworkGameTests.insert(panel.network(), COBBLE, 100);
+                    DisplayViewers.watch(helper.getLevel(), editor, chunk);
+                }).thenWaitUntil(() -> helper.assertFalse(updates(sent, panel).isEmpty(), "no update"))
+                .thenExecute(() -> {
+                    TemplateReader reader = Objects.requireNonNull(panel.worker().template(), "no reader");
+                    helper.assertValueEqual(reader.size(), 2, "slots read");
+                    helper.assertValueEqual(values(updates(sent, panel).getLast()), List.of(100L, 100L),
+                            "the widgets' values");
+                    NetworkGameTests.insert(panel.network(), COBBLE, 150);
+                }).thenWaitUntil(() -> {
+                    long[] values = panel.worker().sentTemplateValues();
+                    helper.assertTrue(values != null && values[0] == 250 && values[1] == 250,
+                            "the widgets' values after more cobblestone");
+                }).thenExecute(() -> {
+                    DisplayTemplateUpdate last = updates(sent, panel).getLast();
+                    helper.assertFalse(last.full(), "the change sent everything");
+                    helper.assertValueEqual(last.entries().size(), 2, "the changed slots");
+                }).thenSucceed();
+    }
+
+    private static DisplayTemplateReply last(GameTestHelper helper, List<DisplayGameTests.Sent> sent) {
+        List<DisplayTemplateReply> replies = replies(sent);
+        helper.assertFalse(replies.isEmpty(), "no reply");
+        return replies.getLast();
+    }
+
+    private static List<DisplayTemplateReply> replies(List<DisplayGameTests.Sent> sent) {
+        List<DisplayTemplateReply> out = new ArrayList<>();
+        for (DisplayGameTests.Sent each : sent) {
+            if (each.payload() instanceof DisplayTemplateReply reply) {
+                out.add(reply);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Every save the server refuses tells the saving player why (the first problem, no access, too fast) and a saved
+     * one says so; the reply survives its codec and reaches the open menu it names. A save for another menu gets no
+     * answer.
+     */
+    static void refusalReason(GameTestHelper helper) {
+        DisplayPanelBlockEntity panel = DisplayGameTests.poweredPanel(helper, DisplaySettings.DEFAULT);
+        ServerPlayer owner = DisplayGameTests.editor(helper, "template_refused", NetworkGameTests.at(3), panel);
+        panel.setOwner(OwnerRecord.of(owner));
+        ServerPlayer stranger = DisplayGameTests.editor(helper, "template_refused_other", NetworkGameTests.at(3),
+                panel);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(owner);
+        List<DisplayGameTests.Sent> strangers = DisplayGameTests.collect(stranger);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.network() != null, "no network"))
+                .thenExecute(() -> {
+                    String bad = "ok\n{bar {count no_such_item} 10}";
+                    helper.assertValueEqual(DisplayTemplateSave.save(owner, 7, bad), DisplayTextSave.Result.INVALID,
+                            "the bad save");
+                    DisplayTemplateReply reply = last(helper, sent);
+                    helper.assertFalse(reply.saved(), "a refused save says saved");
+                    Component reason = Component.translatable(TemplateTexts.REFUSED_PROBLEM, TemplateTexts
+                            .problem(new DisplayTemplate.Problem(2, 1, DisplayTemplate.NO_SUCH_ITEM, "no_such_item")));
+                    helper.assertValueEqual(reply.reason(), reason, "the reason");
+                    RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                            helper.getLevel().registryAccess());
+                    DisplayTemplateReply.STREAM_CODEC.encode(buffer, reply);
+                    DisplayTemplateReply decoded = DisplayTemplateReply.STREAM_CODEC.decode(buffer);
+                    helper.assertValueEqual(decoded, reply, "the decoded reply");
+                    DisplayTemplateReply.handle(decoded, owner);
+                    helper.assertValueEqual(menu(owner).templateReplies(), 1, "replies the menu took");
+                    helper.assertTrue(decoded.equals(menu(owner).templateReply()), "the menu's reply");
+                    DisplayTemplateReply.handle(new DisplayTemplateReply(8, true, Component.empty()), owner);
+                    helper.assertValueEqual(menu(owner).templateReplies(), 1, "a reply for another menu was taken");
+                    helper.assertValueEqual(DisplayTemplateSave.save(owner, 7, "{bytes used}"),
+                            DisplayTextSave.Result.TOO_SOON, "a second save in the tick");
+                    helper.assertValueEqual(last(helper, sent).reason(),
+                            Component.translatable(TemplateTexts.REFUSED_TOO_SOON), "the too-soon reason");
+                    helper.assertValueEqual(DisplayTemplateSave.save(stranger, 7, "{bytes used}"),
+                            DisplayTextSave.Result.NO_ACCESS, "the stranger's save");
+                    helper.assertValueEqual(last(helper, strangers).reason(),
+                            Component.translatable(TemplateTexts.REFUSED_ACCESS), "the stranger's reason");
+                    int before = replies(sent).size();
+                    helper.assertValueEqual(DisplayTemplateSave.save(owner, 8, "{bytes used}"),
+                            DisplayTextSave.Result.NO_MENU, "a save for another menu");
+                    helper.assertValueEqual(replies(sent).size(), before, "replies after a save for another menu");
+                }).thenIdle(1).thenExecute(() -> {
+                    helper.assertValueEqual(DisplayTemplateSave.save(owner, 7, "{bytes used}"),
+                            DisplayTextSave.Result.SAVED, "the good save");
+                    DisplayTemplateReply reply = last(helper, sent);
+                    helper.assertTrue(reply.saved(), "a saved template says refused");
+                    helper.assertValueEqual(reply.reason(), Component.empty(), "a saved template's reason");
+                }).thenSucceed();
+    }
+
+    /**
+     * A rate read again after nobody saw the screen shows nothing until it has a new span, not the change over the gap
+     * as a rate; then it reads normally.
+     */
+    static void rateAfterGap(GameTestHelper helper) {
+        DisplayPanelBlockEntity panel = DisplayGameTests.poweredPanel(helper,
+                DisplaySettings.DEFAULT.withTemplate("{rate cobblestone 10s}"));
+        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "template_rate_gap");
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        long chunk = DisplayGameTests.chunk(helper, NetworkGameTests.at(3));
+        int[] before = new int[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted() && panel.network() != null,
+                        "the screen is not running"))
+                .thenExecute(() -> DisplayViewers.watch(helper.getLevel(), viewer, chunk)).thenWaitUntil(() -> {
+                    long[] values = panel.worker().sentTemplateValues();
+                    helper.assertTrue(values != null && values[0] != TemplateReader.NONE, "no rate while watched");
+                }).thenExecute(() -> {
+                    DisplayViewers.unwatch(helper.getLevel(), viewer, chunk);
+                    NetworkGameTests.insert(panel.network(), COBBLE, 5000);
+                }).thenIdle(80).thenExecute(() -> {
+                    before[0] = updates(sent, panel).size();
+                    DisplayViewers.watch(helper.getLevel(), viewer, chunk);
+                }).thenWaitUntil(() -> helper.assertTrue(updates(sent, panel).size() > before[0], "no update"))
+                .thenExecute(() -> {
+                    DisplayTemplateUpdate first = updates(sent, panel).get(before[0]);
+                    helper.assertValueEqual(values(first), List.of(TemplateReader.NONE),
+                            "the first rate after the gap");
+                }).thenWaitUntil(() -> {
+                    long[] values = panel.worker().sentTemplateValues();
+                    helper.assertTrue(values != null && values[0] == 0, "the rate did not settle at 0");
                 }).thenSucceed();
     }
 

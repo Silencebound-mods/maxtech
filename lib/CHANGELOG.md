@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- **Api** `MachineProcess.Builder.recipeAdjuster(UnaryOperator<MachineRecipe>)` and `MachineRecipeLookup(type, adjuster)` and `MachineRecipeViews.register(type, machine, adjuster)` (experimental, Lib 0.20.0): a machine changes each recipe of its type before it is matched, so a mod's config sets a recipe's amounts, duration or energy while the recipe data still says what is made. The adjuster runs on lookups only (input or mode changes), a changed config applies from the next one, and recipe viewers show the adjusted numbers.
 - **Api** `PerfBudget` moved from the internal `lib.neoforge.perf` to the NeoForge api, `lib.neoforge.api.perf` (experimental, Lib 0.19.0), so addons on the api jars write `perf_*` GameTests with the same budgets, retry and busy-machine rules. Code that imported the old package imports the new one; nothing else changed.
 - **Api** Tooltip previews and comparison (`lib.api.text`, experimental, Lib 0.18.0): `TooltipBuilder.preview(stacks, kinds)` draws up to 12 `TooltipStack`s (items or fluids) six to a row with short amounts and "+N more" (text views: a "name: amount" line each); `comparesAs(group)` with `compare(stat, value[, higherIsBetter])` on a row shows, while the player holds another item of the group on the cursor or in the main hand, the signed difference after that row in green or red and a dim "Compared with held" line. New section `TooltipSection.CONTENTS` between stats and state, so exhaustive switches over `TooltipSection` need a case for it; `TooltipLayout.Row` gained `Preview`.
 - **Api** Recipe viewers and scripts for machine recipes (`lib.api.recipe`, experimental, Lib 0.17.0): `MachineRecipeViews.register(type, machineItem)` gives a `MachineRecipeType` a JEI category (title `recipe_category.<mod>.<type>`, the machine as icon and catalyst, item and fluid slots, MU per tick, duration, total, mode, chance and catalyst tooltips) and syncs its recipes to clients, with no JEI code in the mod; `MachineRecipeType.all()` lists every defined type. Lib's KubeJS plugin registers a schema for every `MachineRecipeType` (`event.recipes.<mod>.<type>(duration)` plus `.energyPerTick`, `.inputs`, `.tankInputs`, `.outputs`, `.tankOutputs`, `.mode`). Storage's JEI pages now use the same category class; they look as before.
@@ -65,6 +66,7 @@ Api changes are marked **Api**.
   replaced by Lib's own packing and `packedLookIndex`.
 
 ### Fixed
+- A machine whose step the scheduler budget deferred lost the MU the network delivered on the skipped tick, so a busy server's machines used more energy per recipe; `MachineProcess` now counts the flow of every tick, and MU a run got beyond its need goes to the next run (saved as `paid`).
 - Saved data written by a 1.21.1 world loads after the upgrade to 26.1: `LegacySavedData.computeIfAbsent` (`lib.save`,
   internal) reads `<namespace>_<path>.dat` from 1.21.1's data folder when the 26.1 file is missing, writes the new file
   and renames the old one to `.dat.migrated`.

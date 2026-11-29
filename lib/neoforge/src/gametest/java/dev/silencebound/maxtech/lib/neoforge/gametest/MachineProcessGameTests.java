@@ -19,8 +19,11 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
+import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
 import dev.silencebound.maxtech.lib.api.schedule.TaskSchedulers;
+import dev.silencebound.maxtech.lib.schedule.LevelTasks;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -94,7 +97,8 @@ public final class MachineProcessGameTests {
             "machine_process_redstone", "machine_process_pulse", "machine_process_save", "machine_process_recipe_gone",
             "machine_process_tanks", "machine_process_high_pause", "machine_process_pulse_drop",
             "machine_process_catalyst", "machine_process_half_energy", "machine_process_output_tank_wakes",
-            "machine_process_input_taken"};
+            "machine_process_input_taken", "machine_process_deferred_energy", "machine_process_deferred_energy_saved",
+            "machine_process_deferred_energy_other_recipe"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
             Registries.TEST_FUNCTION);
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechLib.MOD_ID, Registries.BLOCK);
@@ -132,6 +136,9 @@ public final class MachineProcessGameTests {
         FUNCTIONS.register(NAMES[13], () -> MachineProcessGameTests::halfEnergy);
         FUNCTIONS.register(NAMES[14], () -> MachineProcessGameTests::outputTankWakes);
         FUNCTIONS.register(NAMES[15], () -> MachineProcessGameTests::inputTaken);
+        FUNCTIONS.register(NAMES[16], () -> MachineProcessGameTests::deferredEnergy);
+        FUNCTIONS.register(NAMES[17], () -> MachineProcessGameTests::deferredEnergySaved);
+        FUNCTIONS.register(NAMES[18], () -> MachineProcessGameTests::deferredEnergyOtherRecipe);
         FUNCTIONS.register(RELOAD, () -> MachineProcessGameTests::reload);
     }
 
@@ -521,6 +528,132 @@ public final class MachineProcessGameTests {
                 .thenExecute(network::dispose).thenSucceed();
     }
 
+    /**
+     * A run whose steps the scheduler budget defers still gets the MU the network delivered on the skipped ticks: with
+     * a busy task beside it in a one-operation group the machine steps every other tick, and three runs take exactly
+     * their recipes' energy from the buffer.
+     */
+    private static void deferredEnergy(GameTestHelper helper) {
+        MachineEntity machine = place(helper);
+        ScheduledTask busy = busyTask();
+        TaskGroup tight = stepEveryOtherTick(helper, machine, busy);
+        EnergyNetwork network = EnergyNetworks.of(helper.getLevel()).createNetwork();
+        EnergyEndpoint buffer = buffer(network, machine);
+        machine.slots.set(0, new ItemStack(Items.IRON_INGOT, 2));
+        helper.startSequence().thenWaitUntil(() -> assertSlot(helper, machine, 2, Items.IRON_NUGGET, 18))
+                .thenWaitUntil(() -> assertStatus(helper, machine, MachineStatus.IDLE)).thenExecute(() -> {
+                    helper.assertTrue(tight.overBudgetPasses() > 0, "the busy task never deferred the machine");
+                    // Alone in its group the last run steps every tick, so it takes no more than it needs.
+                    tight.remove(busy);
+                    machine.slots.set(0, new ItemStack(Items.IRON_INGOT));
+                }).thenWaitUntil(() -> assertSlot(helper, machine, 2, Items.IRON_NUGGET, 27))
+                .thenWaitUntil(() -> assertStatus(helper, machine, MachineStatus.IDLE)).thenIdle(2).thenExecute(() -> {
+                    helper.assertValueEqual(1000 - buffer.stored(), 150L, "MU drawn for three runs of 50");
+                    network.dispose();
+                    tight.close();
+                }).thenSucceed();
+    }
+
+    /**
+     * MU a deferred last step paid beyond the run's need is saved: a machine saved with it and loaded again takes it
+     * first in its next run, so two runs of 50 draw exactly 100.
+     */
+    private static void deferredEnergySaved(GameTestHelper helper) {
+        MachineEntity first = place(helper);
+        stepEveryOtherTick(helper, first, busyTask());
+        EnergyNetwork network = EnergyNetworks.of(helper.getLevel()).createNetwork();
+        EnergyEndpoint buffer = buffer(network, first);
+        first.slots.set(0, new ItemStack(Items.IRON_INGOT));
+        @Nullable
+        MachineEntity[] loaded = new MachineEntity[1];
+        helper.startSequence().thenWaitUntil(() -> assertSlot(helper, first, 2, Items.IRON_NUGGET, 9))
+                .thenWaitUntil(() -> assertStatus(helper, first, MachineStatus.IDLE)).thenIdle(2).thenExecute(() -> {
+                    HolderLookup.Provider registries = helper.getLevel().registryAccess();
+                    CompoundTag tag = first.saveWithoutMetadata(registries);
+                    helper.assertTrue(paid(tag) > 0, "the deferred last step paid nothing extra: " + tag);
+                    helper.assertValueEqual(1000 - buffer.stored(), 50L + paid(tag), "MU drawn for the first run");
+                    helper.setBlock(MACHINE, Blocks.AIR);
+                    MachineEntity again = place(helper);
+                    again.process.stop();
+                    again.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+                    again.process.start(helper.getLevel(), helper.absolutePos(MACHINE));
+                    network.add(again.energy);
+                    again.slots.set(0, new ItemStack(Items.IRON_INGOT));
+                    loaded[0] = again;
+                }).thenWaitUntil(() -> assertSlot(helper, loaded(helper, loaded), 2, Items.IRON_NUGGET, 18))
+                .thenWaitUntil(() -> assertStatus(helper, loaded(helper, loaded), MachineStatus.IDLE)).thenIdle(2)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(1000 - buffer.stored(), 100L, "MU drawn for two runs of 50");
+                    network.dispose();
+                }).thenSucceed();
+    }
+
+    /**
+     * MU a deferred last step paid beyond the run's need goes to the next run also when that is another recipe: a run
+     * of 50 and one of 42 (7 MU for 6 ticks) draw exactly 92.
+     */
+    private static void deferredEnergyOtherRecipe(GameTestHelper helper) {
+        MachineEntity machine = place(helper);
+        ScheduledTask busy = busyTask();
+        TaskGroup tight = stepEveryOtherTick(helper, machine, busy);
+        EnergyNetwork network = EnergyNetworks.of(helper.getLevel()).createNetwork();
+        EnergyEndpoint buffer = buffer(network, machine);
+        machine.slots.set(0, new ItemStack(Items.IRON_INGOT));
+        helper.startSequence().thenWaitUntil(() -> assertSlot(helper, machine, 2, Items.IRON_NUGGET, 9))
+                .thenWaitUntil(() -> assertStatus(helper, machine, MachineStatus.IDLE)).thenIdle(2).thenExecute(() -> {
+                    long extra = paid(machine.saveWithoutMetadata(helper.getLevel().registryAccess()));
+                    helper.assertTrue(extra > 0, "the deferred last step paid nothing extra");
+                    helper.assertValueEqual(1000 - buffer.stored(), 50L + extra, "MU drawn for the iron run");
+                    tight.remove(busy);
+                    machine.slots.set(0, new ItemStack(Items.GOLD_INGOT));
+                }).thenWaitUntil(() -> assertSlot(helper, machine, 3, Items.GOLD_NUGGET, 9))
+                .thenWaitUntil(() -> assertStatus(helper, machine, MachineStatus.IDLE)).thenIdle(2).thenExecute(() -> {
+                    helper.assertValueEqual(1000 - buffer.stored(), 92L, "MU drawn for runs of 50 and 42");
+                    helper.assertValueEqual(paid(machine.saveWithoutMetadata(helper.getLevel().registryAccess())), 0L,
+                            "MU left over");
+                    network.dispose();
+                    tight.close();
+                }).thenSucceed();
+    }
+
+    /** A task that runs every tick and does nothing, to take a one-operation group's pass from the machine. */
+    private static ScheduledTask busyTask() {
+        return new ScheduledTask(TaskPriority.BACKGROUND) {
+            @Override
+            protected int run(TaskGroup group, long gameTime) {
+                return NEXT_TICK;
+            }
+        };
+    }
+
+    /**
+     * Moves the machine into a one-operation group after {@code busy}, so the two take turns and the machine steps
+     * every other tick while both are queued.
+     */
+    private static TaskGroup stepEveryOtherTick(GameTestHelper helper, MachineEntity machine, ScheduledTask busy) {
+        ServerLevel level = helper.getLevel();
+        TaskGroup tight = LevelTasks.of(level).newGroup(() -> 0L, () -> 1);
+        tight.add(busy);
+        machine.process.stop();
+        machine.group = tight;
+        machine.process.start(level, helper.absolutePos(MACHINE));
+        return tight;
+    }
+
+    /** A buffer of 1000 MU in {@code network} with the machine. */
+    private static EnergyEndpoint buffer(EnergyNetwork network, MachineEntity machine) {
+        EnergyEndpoint buffer = EnergyEndpoint.buffer(10_000, 1000, 1000, EnergyPriority.DEFAULT);
+        buffer.setStored(1000);
+        network.add(buffer);
+        network.add(machine.energy);
+        return buffer;
+    }
+
+    /** The MU paid and not yet used in a machine's saved tag. */
+    private static long paid(CompoundTag machine) {
+        return machine.getCompoundOrEmpty("process").getLongOr("paid", 0);
+    }
+
     /** Draining the output tank wakes a machine that slept because its tank output did not fit. */
     private static void outputTankWakes(GameTestHelper helper) {
         MachineEntity machine = place(helper);
@@ -659,7 +792,8 @@ public final class MachineProcessGameTests {
         final FluidTank lava = FluidTank.create(1000, () -> tankChanged(this.lava));
         final RedstoneControl redstone = new RedstoneControl(this::setChanged, this::wake);
         final MachineProcess process;
-        private @Nullable TaskGroup group;
+        @Nullable
+        TaskGroup group;
 
         MachineEntity(BlockPos pos, BlockState state) {
             super(ENTITY.get(), pos, state);
