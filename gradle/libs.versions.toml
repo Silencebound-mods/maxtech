@@ -40,6 +40,9 @@ ftb-library = "26.1.2.9"
 # Curios API for 26.1.2 (optional accessory slots for carried gadgets, owner decision 2026-10-09). LGPL-3.0-or-later:
 # compileOnly from Modrinth's maven, never bundled; dev runtime only with -PwithCurios=true.
 curios = "15.0.0+26.1.2"
+# CC: Tweaked for 26.1.2 (optional computer peripheral, owner decision 2026-11-29). Its API is under CCPL/MPL-2.0: compiled
+# against only, never bundled; dev runtime (the mod itself) only with -PwithCc=true. From its own maven (squiddev.cc).
+cc-tweaked = "1.120.0"
 
 [libraries]
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
@@ -63,6 +66,8 @@ ftb-teams-neoforge = { module = "dev.ftb.mods:ftb-teams-neoforge", version.ref =
 ftb-chunks-neoforge = { module = "dev.ftb.mods:ftb-chunks-neoforge", version.ref = "ftb-chunks" }
 ftb-library-neoforge = { module = "dev.ftb.mods:ftb-library-neoforge", version.ref = "ftb-library" }
 curios = { module = "maven.modrinth:curios", version.ref = "curios" }
+cc-tweaked-api = { module = "cc.tweaked:cc-tweaked-26.1.2-forge-api", version.ref = "cc-tweaked" }
+cc-tweaked = { module = "cc.tweaked:cc-tweaked-26.1.2-forge", version.ref = "cc-tweaked" }
 
 # Plugin artifacts, consumed by build-logic.
 moddev-gradle = { module = "net.neoforged:moddev-gradle", version.ref = "moddev" }

@@ -7,6 +7,12 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Display panels: big number with a trend arrow, progress, status light, gauge, ring and sparkline faces, with a target
+  amount and light thresholds in the settings screen. Old saves load unchanged.
+- Display panels: item icon grid and table (new Top items source), stacked bar by kind (new Storage by kind source),
+  time left, hourly bars and a scrolling ticker. Old saves load unchanged.
+- Display panels: a new panel opens on ten presets, the source button opens a grouped picker, the settings show only the
+  controls the source uses and a live preview draws the face.
 - REI: entries can be dragged onto the pattern terminal's draft slots, the request board's request slot, port filter
   slots and the view filter, as with JEI.
 - Guide: 3D scenes on eleven pages (getting started, cables, drives, terminals, ports, pattern providers, crafting
@@ -88,6 +94,8 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- Cable part items (terminals, ports, display panel, interfaces, links and the rest) are centred in their icons, with
+  the front turned towards you.
 - Storage's saved data (cells, crafting jobs, networks, mail, research and the rest) from a world played on 1.21.1
   loads after the upgrade to 26.1 instead of starting empty.
 - Guide scenes no longer crash when no server config is loaded (the guide's web export, a client outside a world):

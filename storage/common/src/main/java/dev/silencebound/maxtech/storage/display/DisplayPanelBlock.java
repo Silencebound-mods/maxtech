@@ -85,10 +85,21 @@ public final class DisplayPanelBlock extends StorageDeviceBlock {
         builder.add(FACING, FRAME_LEFT, FRAME_RIGHT, FRAME_BOTTOM, FRAME_TOP);
     }
 
-    /** The screen faces away from the clicked block, the plate lies against it. */
+    /**
+     * The screen faces away from the clicked block, the plate lies against it. Clicking an edge of a panel (a face in
+     * its plane) takes that panel's facing instead, so the new panel joins its wall.
+     */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getClickedFace());
+        Direction clicked = context.getClickedFace();
+        if (!context.replacingClickedOnBlock()) {
+            BlockState against = context.getLevel()
+                    .getBlockState(context.getClickedPos().relative(clicked.getOpposite()));
+            if (against.is(this) && against.getValue(FACING).getAxis() != clicked.getAxis()) {
+                return defaultBlockState().setValue(FACING, against.getValue(FACING));
+            }
+        }
+        return defaultBlockState().setValue(FACING, clicked);
     }
 
     @Override

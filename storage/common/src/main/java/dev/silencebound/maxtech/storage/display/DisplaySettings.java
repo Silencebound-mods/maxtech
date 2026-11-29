@@ -38,10 +38,12 @@ import org.jspecify.annotations.Nullable;
  * @param list
  *            the list code ({@code mtlist1:}) a {@link DisplaySourceKind#MATERIAL_LIST} screen counts, cut to
  *            {@link #LIST_MAX} characters; kept whatever the source
+ * @param style
+ *            the target and light thresholds of the styled faces ({@link DisplayMode#styled()}); kept whatever the mode
  */
 public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
         Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart, TaskBoardRef board,
-        String list) {
+        String list, StyleSettings style) {
     /** Longest list code a screen keeps (about sixty entries); the screen shows {@link ScreenRows#MAX_ROWS} rows. */
     public static final int LIST_MAX = 2048;
     /** The graph windows the settings GUI offers, in seconds. */
@@ -50,7 +52,8 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     public static final IntList ACCENTS = IntLists
             .unmodifiable(IntArrayList.of(0x3CD6F0, 0x5CE08A, 0xF0B44C, 0xE06CD0, 0xE8F4F8));
     public static final DisplaySettings DEFAULT = new DisplaySettings(DisplayMode.VALUE, DisplaySourceKind.POWER_STORED,
-            Optional.empty(), Optional.empty(), 60, 0, "", ChartSettings.DEFAULT, TaskBoardRef.DEFAULT, "");
+            Optional.empty(), Optional.empty(), 60, 0, "", ChartSettings.DEFAULT, TaskBoardRef.DEFAULT, "",
+            StyleSettings.DEFAULT);
 
     public static final Codec<DisplaySettings> CODEC = RecordCodecBuilder.create(instance -> instance
             .group(DisplayMode.CODEC.optionalFieldOf("mode", DisplayMode.VALUE).forGetter(DisplaySettings::mode),
@@ -64,7 +67,8 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
                     ChartSettings.CODEC.optionalFieldOf("chart", ChartSettings.DEFAULT)
                             .forGetter(DisplaySettings::chart),
                     TaskBoardRef.CODEC.optionalFieldOf("board", TaskBoardRef.DEFAULT).forGetter(DisplaySettings::board),
-                    Codec.STRING.optionalFieldOf("list", "").forGetter(DisplaySettings::list))
+                    Codec.STRING.optionalFieldOf("list", "").forGetter(DisplaySettings::list), StyleSettings.CODEC
+                            .optionalFieldOf("style", StyleSettings.DEFAULT).forGetter(DisplaySettings::style))
             .apply(instance, DisplaySettings::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, DisplaySettings> STREAM_CODEC = StreamCodec.composite(
             DisplayMode.STREAM_CODEC, DisplaySettings::mode, DisplaySourceKind.STREAM_CODEC, DisplaySettings::source,
@@ -73,7 +77,8 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
             DisplaySettings::windowSeconds, ByteBufCodecs.VAR_INT, DisplaySettings::accent,
             ByteBufCodecs.stringUtf8(RichText.MAX_LENGTH), DisplaySettings::text, ChartSettings.STREAM_CODEC,
             DisplaySettings::chart, TaskBoardRef.STREAM_CODEC, DisplaySettings::board,
-            ByteBufCodecs.stringUtf8(LIST_MAX), DisplaySettings::list, DisplaySettings::new);
+            ByteBufCodecs.stringUtf8(LIST_MAX), DisplaySettings::list, StyleSettings.STREAM_CODEC,
+            DisplaySettings::style, DisplaySettings::new);
 
     public DisplaySettings {
         windowSeconds = Mth.clamp(windowSeconds, WINDOWS.getInt(0), WINDOWS.getInt(WINDOWS.size() - 1));
@@ -100,6 +105,13 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
         this(mode, source, item, tag, windowSeconds, accent, text, chart, TaskBoardRef.DEFAULT, "");
     }
 
+    /** Settings without a style. */
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+            Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart,
+            TaskBoardRef board, String list) {
+        this(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, StyleSettings.DEFAULT);
+    }
+
     /** Settings without a list. */
     public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart,
@@ -108,51 +120,56 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     }
 
     public DisplaySettings withMode(DisplayMode mode) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
     }
 
     public DisplaySettings withSource(DisplaySourceKind source) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
     }
 
     /** These settings counting {@code item}, or nothing with null. */
     public DisplaySettings withItem(@Nullable StackKey item) {
         return new DisplaySettings(mode, source, Optional.ofNullable(item), tag, windowSeconds, accent, text, chart,
-                board, list);
+                board, list, style);
     }
 
     /** These settings counting {@code tag}, or no tag with null. */
     public DisplaySettings withTag(@Nullable TagKey<Item> tag) {
         return new DisplaySettings(mode, source, item, Optional.ofNullable(tag), windowSeconds, accent, text, chart,
-                board, list);
+                board, list, style);
     }
 
     public DisplaySettings withWindow(int windowSeconds) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
     }
 
     public DisplaySettings withAccent(int accent) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
     }
 
     /** These settings with the markup {@code text} (cleaned, see {@link RichText#clean}). */
     public DisplaySettings withText(String text) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
     }
 
     /** These settings with the history chart {@code chart}. */
     public DisplaySettings withChart(ChartSettings chart) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
     }
 
     /** These settings showing task board {@code board}. */
     public DisplaySettings withBoard(TaskBoardRef board) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
     }
 
     /** These settings counting the list code {@code list} (cut to {@link #LIST_MAX} characters). */
     public DisplaySettings withList(String list) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+    }
+
+    /** These settings with the styled faces' target and thresholds {@code style}. */
+    public DisplaySettings withStyle(StyleSettings style) {
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
     }
 
     /** The accent as an opaque ARGB colour. */

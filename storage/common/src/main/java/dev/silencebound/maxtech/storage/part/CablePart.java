@@ -266,6 +266,7 @@ public abstract class CablePart implements NetworkDevice {
     /** The part's info lines for the scanner, the analyzer and Jade. */
     public void addInfo(BlockInfoRequest request, BlockInfoSink sink) {
         NetworkInfo.part(this, type.item().getName(toItem()), request, sink);
+        NetworkInfo.idleEnergy(request, sink);
     }
 
     /** Writes the part's own data for saving; subclasses call {@code super}. */

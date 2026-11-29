@@ -1620,6 +1620,25 @@ Parts, by topic. A new section goes at the end of the part it fits:
   "Duplicate provider: Recipes". Every `GlobalLootModifierProvider` writes
   `data/neoforge/loot_modifiers/global_loot_modifiers.json`, so a second provider overwrites the first's list.
 
+## Farms' 26.1 apis the 1.21.1 port maps (verified 2026-11-29 in neoforge-21.1.268-sources and minecraft-patched-26.1.2.109-sources)
+
+- Burn times: 26.1's `ItemStack.getBurnTime(RecipeType, FuelValues)` and `level.fuelValues()`; NeoForge 21.1 has
+  `IItemStackExtension.getBurnTime(@Nullable RecipeType)` (item hook, then the furnace fuel data map) and no fuel table.
+- 26.1's `ItemUseAnimation` is 1.21.1's `UseAnim`. 26.1's `Player.isWithinEntityInteractionRange(entity, buffer)` is
+  1.21.1's `canInteractWithEntity(entity, buffer)` (both: interaction range plus buffer, squared distance from the eyes
+  to the box). 26.1's `getTicksUsingItem(float partial)` is `isUsingItem() ? getTicksUsingItem() + partial : 0`;
+  1.21.1 has only the int one. 1.21.1's `Entity` has no `is(TagKey)`: `getType().is(tag)`.
+- 26.1's `DataComponentType.Builder.ignoreSwapAnimation()` has no 1.21.1 form; NeoForge 21.1's
+  `IItemExtension.shouldCauseReequipAnimation(old, new, slotChanged)` (default `!old.equals(new)`) decides, called from
+  `ClientHooks.shouldCauseReequipAnimation` when `ItemStack.matches` fails.
+- 1.21.1's GUI layers are `LayeredDraw.Layer.render(GuiGraphics, DeltaTracker)` (`RegisterGuiLayersEvent.registerAbove`).
+- 1.21.1's `RecipeProvider(PackOutput, CompletableFuture<Provider>)` is the provider itself, with
+  `buildRecipes(RecipeOutput)` and static `has(TagKey)`/`has(ItemLike)`; builders are `ShapedRecipeBuilder.shaped`.
+  `BlockTagsProvider(output, lookup, modId, @Nullable ExistingFileHelper)`. `GatherDataEvent.createProvider` takes a
+  `(PackOutput)` or a `(PackOutput, lookup)` factory; `getExistingFileHelper()` gives the run's helper.
+- 26.1's zombie is `monster.zombie.Zombie`, 1.21.1's `monster.Zombie`; 1.21.1's `EntityType.create(Level)` has no spawn
+  reason; 1.21.1's `InteractionResult` is an enum (26.1's `InteractionResult.Pass` is a record type).
+
 ## Showcase labels (2026-11-29; verified by `showcase_builds_every_station`, which checks every label is on a network)
 
 - A text display (`DisplayDevice.showText`) with no network shows "OFFLINE" under its text (`ScreenWorker.networkChanged` sends `DisplayUpdate.OFFLINE`), so a static label needs a network: the showcase puts its labels on top of the station's cable (a cable links to any device that links back on that side), or, for a chest or machine that touches no cable, gives the label a controller and a creative source on top (`Pad.labelOwn`).
@@ -1627,3 +1646,25 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - Adjacent panels in one plane merge into one wall (up to `display.maxWallSize`), so labels need a gap of one block; a label panel touching two networks (above a cable end and a subnet controller) joins them, so keep labels off the subnet controller.
 - A channel shortage names `LINK` rather than `CABLE` when a device also touches a second network block (a creative source beside a terminal); keep sources off the terminals' rows.
 - `GameTestHelper.assertValueEqual(actual, expected, name)` prints "Expected name to be <actual>: was <expected>".
+
+## Display styles (verified 2026-11-29 by reading NeoForge sources, compiling and the `display_menu_styles` GameTest; the faces are seen in a client only for progress, gauge and the big-number arrow)
+
+- A menu `DataSlot` is a short in vanilla's packet; NeoForge's `AdvancedContainerSetDataPayload` sends the full int for modded menus, but `DisplayMenu` still packs the light thresholds into 15 bits so it does not depend on that.
+- `debugQuads` takes quads counter-clockwise as the viewer sees them; `ScreenPainter.Quads.arc` draws ring segments (angle 0 at the top, growing clockwise) and `tri` a triangle (a quad with a repeated corner), both in that order.
+- A one-save-per-tick packet handler (`DisplayTargetSave.apply`) returns `TOO_SOON` for a second call in the same tick, so a GameTest of two saves idles a tick between them.
+
+## Display styles, second batch (verified 2026-11-29 by compiling, the `display_styles_*` GameTests and `perf_display_top_items`; the new faces are not yet seen in a running client)
+
+- `StorageIndex` totals are read for a pass with `CowSnapshot.read()` (the live map, main thread, no copy); `snapshot()` copies the whole map after a write. `TopKeys.select` walks it once with `Int2LongMaps.fastIterator` and a sorted buffer, so a top-N is O(keys) with one comparison per key, about 0.3 ms for 20,000 kinds.
+- `TestStorage.TestDevice` holds 100,000 items in total and a network without power refuses inserts, so a test with many kinds stores one item each behind a creative energy source.
+- `ProductionStats.lease`/`release` start and stop the any-key move listener for a screen that watches; `of` keeps it for good.
+
+## CC: Tweaked peripheral (2026-11-29; verified in the 1.120.0 sources jars, by compiling and the `cc_*` GameTests with `-PwithCc=true`)
+
+- CC: Tweaked for 26.1.2 is on its own maven, `https://maven.squiddev.cc` (group `cc.tweaked`, not on Modrinth's maven or Central): `cc-tweaked-26.1.2-forge-api:1.120.0` (the `forge` in the name is NeoForge; its Gradle metadata pulls `-core-api`) to compile against, `cc-tweaked-26.1.2-forge:1.120.0` (a self-contained mod jar) for dev runs. Mod id `computercraft`, needs NeoForge `[26.1.2.29-beta,26.2)`. Newer lines exist (`26.2`, `26.3`); Storage targets 26.1.2. Licence: the core API (`IPeripheral` and friends) is the ComputerCraft Public License ("may be redistributed unmodified and in full only"), the rest MPL-2.0; compiling against it and not bundling it is fine.
+- A block entity becomes a peripheral through the capability `PeripheralCapability.get()` (`BlockCapability<IPeripheral, Direction>`, `dan200.computercraft.api.peripheral`), registered like any block capability in `RegisterCapabilitiesEvent`. `IPeripheral` needs `getType()` and `equals(@Nullable IPeripheral)` (Error Prone flags the latter as `NonOverridingEquals`; suppress with the reason).
+- Lua methods are `public final` methods annotated `@LuaFunction(mainThread = true)` for anything touching the level. Arguments are parsed from the parameter types (`int`, `long`, `String`, `Map`, `Optional<T>` for optional trailing ones; `IComputerAccess` and `IArguments` are injected). Returns: a value, a `Map` (a table), a `Collection` (an array table) or `MethodResult`. `throw new LuaException(msg)` is the Lua error; `MethodResult.of(null, msg)` is the usual `nil, msg`.
+- A method that has to wait (a plan on the worker pool) returns `MethodResult.pullEvent(name, args -> ...)` and wakes through `IComputerAccess.queueEvent(name, args...)` from the server thread; the callback sees `args[0]` = event name and the rest. `queueEvent` throws `NotAttachedException` (a `RuntimeException`) when the computer detached meanwhile.
+- With CC loaded, mock players in GameTests are unaffected (unlike KubeJS and Curios), but the `cc_*` tests still run only with the flag, as the dependency is never in CI.
+- `StorageContents.snapshot()` copies the totals once after a change (see the display styles notes); a script polling `list` on a busy network pays that copy per call.
+- Cable part item icons (26.1.2, runData and a runScreenshots chest shot, seen in a client): a part's boxes sit at one block face, so an item model built from them is off-centre in every slot. `PartModels` shifts the elements by `centre(boxes)` (middle of the boxes to 8, 8, 8) and sets `ExtendedModelTemplateBuilder.transform(ItemDisplayContext, t -> t.rotation(..).scale(..).translation(..))` on `gui` (rotation 30, 45, 0, which shows the front face on the left; vanilla's 225 yaw would show the back), `fixed` and `ground`; a display block on a model replaces the parent's whole transform for that context, and a scale of 1 is left out of the JSON. `PartItemModelsTest` checks every part's committed item model for the centre and the display block. Placed parts are drawn by the cable model and are unaffected.

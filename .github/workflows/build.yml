@@ -88,7 +88,8 @@ jobs:
         # port/** is the 1.21.1 backport tree: no mod build or GameTest reads it. Skipped until the converter exists.
         if: steps.areas.outputs.port == 'true'
         run: |
-          if [ -f port/convert.py ]; then python3 -I port/convert.py --check; fi
+          # Lib alone, then Lib with Farms (seconds); Storage's --mod storage/all takes minutes and runs locally.
+          if [ -f port/convert.py ]; then python3 -I port/convert.py --check && python3 -I port/convert.py --mod farms --check; fi
 
       - name: Set up JDK 25
         if: steps.areas.outputs.docs_only != 'true'

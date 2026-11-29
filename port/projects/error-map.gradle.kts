@@ -5,6 +5,8 @@
 val sets = project.the<SourceSetContainer>()
 // This build's own jars (build/libs) are left out; its Minecraft artifacts (build/moddev) are needed.
 val portProjects = rootProject.file("projects")
+// Farms sees Lib's common side only as its api jar (usesLibApiOnly on main), so its map keeps that one jar.
+val keepLibApiJar = { f: File -> project.path.startsWith(":farms:") && f.name.startsWith("maxtech_lib-api") }
 
 tasks.register("errorMapInputs") {
     group = "port"
@@ -20,7 +22,7 @@ tasks.register("errorMapInputs") {
         // remain); this project's and the other Lib project's outputs are left out, since their sources are compiled.
         val jars = sets.flatMap { it.compileClasspath.files }
             .filter { it.isFile && it.name.endsWith(".jar") }
-            .filter { !(it.startsWith(portProjects) && it.parentFile.name == "libs") }
+            .filter { !(it.startsWith(portProjects) && it.parentFile.name == "libs") || keepLibApiJar(it) }
             .distinct()
         dir.resolve("classpath.txt").writeText(jars.joinToString("\n") + "\n")
         // Class directories of the other port projects (Storage's view of the generated Lib, built by its

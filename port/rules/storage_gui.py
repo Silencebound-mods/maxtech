@@ -20,7 +20,8 @@ _TOOLTIP_SCREENS = tuple(S + p for p in (
     "workbench/client/CellWorkbenchScreen.java", "machine/client/StorageMachineScreen.java",
     "sensor/client/SensorScreen.java", "port/client/PortScreen.java", "tool/tablet/client/CraftingTabletScreen.java"))
 _EDITORS = (S + "display/client/MaterialListScreen.java", S + "display/client/DisplayTextScreen.java")
-_PAINTER = (S + "display/client/ScreenPainter.java", S + "display/client/RichLayout.java")
+_PAINTER = tuple(S + "display/client/" + f for f in (
+    "ScreenPainter.java", "RichLayout.java", "DataFaces.java", "StyleFaces.java", "ScreenIcon.java"))
 
 RULES = [
     # Key categories are translation keys on 1.21.1 (26.1's Category label is key.category.<namespace>.<path>)

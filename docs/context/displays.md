@@ -19,13 +19,18 @@ screens. Verified API facts: `.claude/skills/neoforge-26-1/storage-facts.md`.
 | `ScreenWorker` | Server side of one screen, a task on the network scheduler. Reads its source, sends only on change and at most every `display.updateTicks`. Sleeps (`StorageTask.WAIT`) with no viewer. |
 | `DisplaySync` | Sender of the payloads; GameTests swap it to count sends. |
 | `RowFeed`, `RowFeeds`, `ScreenRows` | List-screen framework (below). |
-| `client/DisplayScreen` | Settings GUI (menu buttons only); has a per-source hint `switch`. |
+| `DisplayPreset`, `DisplayControls` | The ten presets of the grid (source, style, window) and which controls and styles apply to a source and style. Pure logic; the menu and the screen share it. |
+| `client/DisplayScreen` | Settings GUI in three views (preset grid, settings with preview, source picker); menu buttons only (`SOURCE_BASE + id`, `PRESET_BASE + index`); has a per-source hint `switch`. |
+| `client/DisplayPreviewState`, `DisplayPreviewRenderer` | The preview: `ScreenPainter.submit` into a picture-in-picture (registered in `DisplayClient`). |
 | `client/ScreenPainter` | Hologram drawing with vanilla/Blaze3D quads; lays rows out with the same numbers as `ScreenRows.rowAt`. |
+| `client/ScreenIcon`, `client/IconLayout` | Item icon of an item_count or tag_count screen: beside the value on value, big, progress and light, in the title row on the other modes (not the ticker); a tag count cycles through the held members `ScreenWorker` sends (`DisplayHeldUpdate`) unless `StyleSettings.pinIcon`. Drawn by `ScreenPainter.item`; layout math is pure. |
 | `client/TaskBoardScreen` | Task board editor opened over the display menu; the model for a source with its own editor. |
 | `smartlabel/` (`LabelWorker`, `SmartLabelBlockEntity`, `LabelMode`) | Small block on any face. `LabelWorker` mirrors `ScreenWorker`: counts pushed by a per-key listener, the block behind read through `MachineReader`, sleeps unwatched. `LabelMode` ids are saved. |
 
 Source ids in use: 0 item_count, 1 tag_count, 2 throughput, 3 power_stored, 4 power_in, 5 power_out, 6 bytes_used,
-7 bytes_free, 8 logic_notices, 9 text, 10 history, 11 task_board (rows), 12 alarms (rows), 14 production (rows).
+7 bytes_free, 8 logic_notices, 9 text, 10 history, 11 task_board (rows), 12 alarms (rows), 14 production (rows), 15 crafting_status (rows), 16 top_items, 17 storage_kinds. Mode ids:
+0 value, 1 line, 2 bar, 3 big, 4 progress, 5 light, 6 gauge, 7 ring, 8 spark, 9 grid, 10 table, 11 stack, 12 eta, 13 hist,
+14 ticker.
 **13 is reserved for the build material list.** Gaps are fine: `byId` reads an unknown id as `ITEM_COUNT`.
 
 ## Threading and refresh

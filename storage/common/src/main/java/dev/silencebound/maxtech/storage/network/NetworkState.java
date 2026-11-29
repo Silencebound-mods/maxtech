@@ -2533,6 +2533,11 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return own == null || parent == null || parent == this ? own : backed.bind(own, parent);
     }
 
+    /** Whether a {@link NetworkPowerSource} (the creative energy source) powers the network without limit. O(1). */
+    public boolean powerLimitless() {
+        return powerSources > 0;
+    }
+
     /** The controller's or the ad-hoc buffer, without the cells. */
     private @Nullable FeBuffer primaryBuffer() {
         if (active != null) {
@@ -2788,6 +2793,36 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             }
         }
         return total;
+    }
+
+    /**
+     * Splits {@link #usedBytes} by what the bytes hold into {@code out}: item keys, fluid keys, then entries of unknown
+     * kind (index 0, 1, 2). Walks the providers like {@link #usedBytes}, so a reader samples it on a cadence.
+     */
+    public void usedBytesByKind(long[] out) {
+        ObjectArrayList<StorageIndex.Entry> all = index.providers();
+        long used = 0;
+        long fluid = 0;
+        long kept = 0;
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).provider instanceof ByteCapacity bytes) {
+                used += bytes.usedBytes();
+                fluid += bytes.fluidBytes();
+                kept += bytes.keptBytes();
+            }
+        }
+        out[0] = Math.max(0, used - fluid - kept);
+        out[1] = fluid;
+        out[2] = kept;
+    }
+
+    /**
+     * Writes the item keys stored in the largest amounts, the largest first, into {@code ids} (key ids, see
+     * {@link StorageContents#key}) and {@code counts}, at most {@code ids.length} of them, and returns how many. One
+     * pass over the totals that never sorts them or allocates, but O(keys): a reader calls it on a cadence only.
+     */
+    public int topItems(int[] ids, long[] counts) {
+        return index.top(ids, counts);
     }
 
     @Override

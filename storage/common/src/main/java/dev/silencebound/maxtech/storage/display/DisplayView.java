@@ -1,10 +1,12 @@
 package dev.silencebound.maxtech.storage.display;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongLists;
 import java.util.List;
+import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -39,6 +41,8 @@ public final class DisplayView {
     private int textGeneration = -1;
     private List<NetworkNotices.Notice> notices = List.of();
     private @Nullable Object noticeText;
+    private @Nullable Object icon;
+    private List<Item> held = List.of();
     private int noticeKey;
     private LongList values = LongLists.EMPTY_LIST;
     private int valuesVersion;
@@ -48,6 +52,10 @@ public final class DisplayView {
     private @Nullable Object layout;
     private @Nullable String layoutText;
     private int layoutKey;
+    private TopItems top = TopItems.EMPTY;
+    private int topVersion;
+    private @Nullable Object topLayout;
+    private int topLayoutKey;
     private ScreenRows rows = ScreenRows.EMPTY;
     private int rowsVersion;
     private @Nullable Object rowsLayout;
@@ -86,10 +94,47 @@ public final class DisplayView {
         this.layoutKey = key;
     }
 
+    /** Takes the items a top-items screen lists, the server sent. */
+    public void top(TopItems top) {
+        this.top = top;
+        topVersion++;
+    }
+
+    /** The items a top-items screen lists; empty before the first. */
+    public TopItems top() {
+        return top;
+    }
+
+    /** Counts the top lists received; a changed count means the laid-out list is out of date. */
+    public int topVersion() {
+        return topVersion;
+    }
+
+    /** The renderer's laid-out top list for {@code key}, or null when it made it for another key. */
+    public @Nullable Object cachedTop(int key) {
+        return key == topLayoutKey ? topLayout : null;
+    }
+
+    /** Keeps the renderer's laid-out top list for {@link #cachedTop}. */
+    public void cacheTop(Object layout, int key) {
+        topLayout = layout;
+        topLayoutKey = key;
+    }
+
     /** Takes a list screen's rows the server sent. */
     public void rows(ScreenRows rows) {
         this.rows = rows;
         rowsVersion++;
+    }
+
+    /** Takes the tag members the network holds, the server sent (a tag count's icon cycles through them). */
+    public void held(List<Item> held) {
+        this.held = held;
+    }
+
+    /** The tag members the network holds, sorted as the server sent them; empty before the first. */
+    public List<Item> held() {
+        return held;
     }
 
     /** A list screen's rows; empty before the first. */
@@ -212,6 +257,19 @@ public final class DisplayView {
         this.textValue = value;
         this.textSource = source;
         this.textGeneration = generation;
+    }
+
+    /**
+     * The renderer's item icon for the screen, or null before the first; the renderer replaces it when the item
+     * changes.
+     */
+    public @Nullable Object cachedIcon() {
+        return icon;
+    }
+
+    /** Keeps the renderer's item icon for {@link #cachedIcon}. */
+    public void cacheIcon(@Nullable Object icon) {
+        this.icon = icon;
     }
 
     /** Counts the past samples received; a history chart's labels are out of date when it changed. */

@@ -77,6 +77,15 @@ dependencies {
     if (withAe2) {
         runtimeOnly(ae2)
     }
+    // CC: Tweaked is optional (compat.computercraft, the computer peripheral); its API is compiled against only, never
+    // bundled. The mod itself joins the dev client, server and GameTest runs only with withCc=true (-PwithCc=true
+    // -Pgametest='maxtech_storage:cc_*'); never the jar, datagen or CI.
+    compileOnly(libs.cc.tweaked.api)
+    val withCc = providers.gradleProperty("withCc").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withCc) {
+        runtimeOnly(libs.cc.tweaked)
+    }
     // Refined Storage joins the dev runs only with withRs=true (or withRS), for bridging by hand and for the rs_*
     // GameTests (-PwithRs=true -Pgametest='maxtech_storage:rs_*'); never the jar or datagen. CI runs the rs_* GameTests in
     // a step of their own (nightly, and on PRs touching the bridge); the plain suite tests the bridge through a fake.

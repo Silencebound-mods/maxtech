@@ -39,19 +39,26 @@ import org.jspecify.annotations.Nullable;
  */
 public final class DisplayMenu extends AbstractContainerMenu implements LabelMenu {
     public static final int WIDTH = 176;
-    public static final int HEIGHT = 194;
+    public static final int HEIGHT = 218;
     public static final int SLOT_X = 8;
-    public static final int SLOT_Y = 56;
+    public static final int SLOT_Y = 83;
     public static final int INVENTORY_X = 8;
-    public static final int INVENTORY_Y = 112;
+    public static final int INVENTORY_Y = 138;
 
     public static final int CYCLE_MODE = 0;
-    public static final int CYCLE_SOURCE = 1;
     public static final int NEXT_TAG = 2;
     public static final int CYCLE_WINDOW = 3;
     public static final int CYCLE_ACCENT = 4;
     /** A history chart's sample interval ({@link ChartSettings#INTERVALS}). */
     public static final int CYCLE_INTERVAL = 5;
+    /** The status light's thresholds ({@link StyleSettings#nextLight}). */
+    public static final int CYCLE_LIGHT = 6;
+    /** A tag count's icon: cycling through the tag's items, or the counted item only. */
+    public static final int TOGGLE_ICON_PIN = 7;
+    /** Button ids from here to {@link #SOURCE_BASE} + 31 pick the source with that network id (the source picker). */
+    public static final int SOURCE_BASE = 32;
+    /** Button ids from here on apply the {@link DisplayPreset} at that index. */
+    public static final int PRESET_BASE = 64;
 
     private static final int MODE = 0;
     private static final int SOURCE = 1;
@@ -61,7 +68,9 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     private static final int LOCKED = 5;
     private static final int INTERVAL = 6;
     private static final int CHART_HOURS = 7;
-    private static final int SLOTS = 8;
+    private static final int STYLE = 8;
+    private static final int ICON_PIN = 9;
+    private static final int SLOTS = 10;
 
     private final @Nullable DisplayDevice device;
     private final Container ghost;
@@ -72,6 +81,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     /** The task editor's board as the server last sent it; client side. */
     private @Nullable TaskBoardSync tasks;
     private int tasksVersion;
+    /** Whether the client's screen is in a view without the slots (presets, source picker); client side. */
+    private boolean slotHidden;
 
     private DisplayMenu(int containerId, Inventory inventory, @Nullable DisplayDevice device, Container ghost,
             BlockPos pos, int side) {
@@ -81,7 +92,15 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         this.pos = pos;
         this.side = side;
         addSlot(new GhostSlot(ghost, SLOT_X, SLOT_Y, this));
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        // As addStandardInventorySlots, but hidden behind the preset grid and the source picker.
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new ViewSlot(inventory, col + row * 9 + 9, INVENTORY_X + col * 18, INVENTORY_Y + row * 18));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            addSlot(new ViewSlot(inventory, col, INVENTORY_X + col * 18, INVENTORY_Y + 58));
+        }
         for (int i = 0; i < SLOTS; i++) {
             data[i] = device == null ? DataSlot.standalone() : new Live(device, inventory.player, i);
             addDataSlot(data[i]);
@@ -196,9 +215,34 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         return data[CHART_HOURS].get();
     }
 
+    /** The status light's warn percent (amber). */
+    public int lightWarn() {
+        return data[STYLE].get() & 0x7F;
+    }
+
+    /** The status light's bad percent (red). */
+    public int lightBad() {
+        return data[STYLE].get() >> 7 & 0x7F;
+    }
+
+    /** Whether a low value is the bad one for the status light. */
+    public boolean lightLowBad() {
+        return (data[STYLE].get() >> 14 & 1) != 0;
+    }
+
+    /** Whether a tag count's icon shows the counted item only instead of cycling. */
+    public boolean iconPinned() {
+        return data[ICON_PIN].get() != 0;
+    }
+
     /** Whether the graph modes wait for research. */
     public boolean graphsLocked() {
         return data[LOCKED].get() != 0;
+    }
+
+    /** Hides or shows the slots while the client's screen is in a view without them; client side. */
+    public void setSlotHidden(boolean hidden) {
+        slotHidden = hidden;
     }
 
     /** The ghost slot's item: the counted item, or the tag's source item. */
@@ -228,15 +272,16 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         }
         DisplaySettings settings = current.settings();
         DisplaySettings changed = switch (id) {
-            case CYCLE_MODE -> settings.withMode(nextMode(settings.mode(), player));
-            case CYCLE_SOURCE -> settings.withSource(nextSource(settings.source(), player));
+            case CYCLE_MODE -> settings.withMode(nextMode(settings.source(), settings.mode(), player));
             case NEXT_TAG -> settings.withTag(nextTag(settings).orElse(null));
             case CYCLE_WINDOW -> settings.source() == DisplaySourceKind.HISTORY
                     ? settings.withChart(settings.chart().nextWindow())
                     : settings.withWindow(nextWindow(settings.windowSeconds()));
             case CYCLE_INTERVAL -> settings.withChart(settings.chart().nextInterval());
+            case CYCLE_LIGHT -> settings.withStyle(settings.style().nextLight());
+            case TOGGLE_ICON_PIN -> settings.withStyle(settings.style().withPinIcon(!settings.style().pinIcon()));
             case CYCLE_ACCENT -> settings.withAccent((settings.accent() + 1) % DisplaySettings.ACCENTS.size());
-            default -> null;
+            default -> pick(settings, id, player);
         };
         if (changed == null) {
             return false;
@@ -245,20 +290,42 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         return true;
     }
 
-    /** The mode after {@code mode}, skipping the graphs while the player's team lacks their research. */
-    static DisplayMode nextMode(DisplayMode mode, Player player) {
-        DisplayMode next = mode.next();
-        return next.isGraph() && !ResearchUnlocks.isUnlocked(player, DisplayContent.HOLO_GRAPHS)
-                ? DisplayMode.VALUE
-                : next;
+    /** The settings after the source picker's or a preset's button {@code id}, or null for an id that is neither. */
+    private static @Nullable DisplaySettings pick(DisplaySettings settings, int id, Player player) {
+        if (id >= PRESET_BASE) {
+            DisplayPreset preset = DisplayPreset.byIndex(id - PRESET_BASE);
+            return preset == null ? null : preset.apply(settings);
+        }
+        if (id >= SOURCE_BASE && id < PRESET_BASE) {
+            DisplaySourceKind source = DisplaySourceKind.byId(id - SOURCE_BASE);
+            // An unknown id reads as the item count; only the id of a real source counts.
+            if (source.id() != id - SOURCE_BASE || (source == DisplaySourceKind.HISTORY && !graphsUnlocked(player))) {
+                return null;
+            }
+            return settings.withSource(source).withMode(DisplayControls.modeFor(source, settings.mode()));
+        }
+        return null;
     }
 
-    /** The source after {@code source}, skipping the history chart while the player's team lacks graph research. */
-    static DisplaySourceKind nextSource(DisplaySourceKind source, Player player) {
-        DisplaySourceKind next = source.next();
-        return next == DisplaySourceKind.HISTORY && !ResearchUnlocks.isUnlocked(player, DisplayContent.HOLO_GRAPHS)
-                ? next.next()
-                : next;
+    private static boolean graphsUnlocked(Player player) {
+        return ResearchUnlocks.isUnlocked(player, DisplayContent.HOLO_GRAPHS);
+    }
+
+    /**
+     * The mode after {@code mode} among the styles {@code source} can draw, skipping the graphs while the player's team
+     * lacks their research.
+     */
+    static DisplayMode nextMode(DisplaySourceKind source, DisplayMode mode, Player player) {
+        List<DisplayMode> modes = DisplayControls.modes(source);
+        int at = modes.indexOf(mode);
+        boolean graphs = graphsUnlocked(player);
+        for (int step = 1; step <= modes.size(); step++) {
+            DisplayMode next = modes.get(Math.floorMod(at + step, modes.size()));
+            if (graphs || !next.isGraph()) {
+                return next;
+            }
+        }
+        return mode;
     }
 
     static int nextWindow(int seconds) {
@@ -358,6 +425,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
                 }
                 case INTERVAL -> settings.chart().intervalTicks();
                 case CHART_HOURS -> settings.chart().windowHours();
+                case STYLE -> settings.style().packLight();
+                case ICON_PIN -> settings.style().pinIcon() ? 1 : 0;
                 default -> ResearchUnlocks.isUnlocked(player, DisplayContent.HOLO_GRAPHS) ? 0 : 1;
             };
         }
@@ -372,6 +441,18 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         }
     }
 
+    /** A player inventory slot of the settings view; the screen hides it in the other views. */
+    private final class ViewSlot extends Slot {
+        ViewSlot(Container container, int index, int x, int y) {
+            super(container, index, x, y);
+        }
+
+        @Override
+        public boolean isActive() {
+            return !slotHidden;
+        }
+    }
+
     /** A ghost slot: it shows the counted item and cannot be taken from or placed into the vanilla way. */
     private static final class GhostSlot extends Slot {
         private final DisplayMenu menu;
@@ -381,10 +462,10 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
             this.menu = menu;
         }
 
-        /** Hidden for a history chart, whose value is typed where the slot sits. */
+        /** Shown only for the sources that count an item, and not behind the presets or the source picker. */
         @Override
         public boolean isActive() {
-            return menu.source() != DisplaySourceKind.HISTORY;
+            return !menu.slotHidden && DisplayControls.usesItem(menu.source());
         }
 
         @Override

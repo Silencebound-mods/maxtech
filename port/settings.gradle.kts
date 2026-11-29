@@ -44,3 +44,12 @@ if (providers.gradleProperty("withStorage").map { it.trim().toBoolean() }.getOrE
     project(":storage:common").projectDir = file("projects/storage-common")
     project(":storage:neoforge").projectDir = file("projects/storage-neoforge")
 }
+
+// Farms (port/farms-errors.md) joins with -PwithFarms=true, after `convert.py --mod farms` (or `--mod all`). It builds
+// on the generated Lib's api only, as on main, and never on Storage.
+if (providers.gradleProperty("withFarms").map { it.trim().toBoolean() }.getOrElse(false)) {
+    include(":farms:common", ":farms:neoforge")
+    project(":farms").projectDir = file("projects/farms")
+    project(":farms:common").projectDir = file("projects/farms-common")
+    project(":farms:neoforge").projectDir = file("projects/farms-neoforge")
+}

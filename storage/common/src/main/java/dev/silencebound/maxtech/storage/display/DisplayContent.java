@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingTexts;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -90,6 +92,14 @@ public final class DisplayContent {
     public static final String GRAPHS_LOCKED_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.graphs_locked";
     public static final String OFFLINE_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.offline";
     public static final String STOPPED_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.stopped";
+    /** Settings GUI: the source button, the preset grid and the source picker. */
+    public static final String SOURCE_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.source";
+    public static final String PRESETS_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.presets";
+    public static final String PRESETS_TITLE_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.presets_title";
+    public static final String OTHER_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.other";
+    public static final String BACK_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.back";
+    public static final String PRESET_TIP_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.preset_tip";
+    public static final String NO_PREVIEW_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.setup.no_preview";
     /** Settings GUI: what a screen showing logic notices shows. */
     public static final String NOTICES_HINT_KEY = "gui." + MaxtechStorage.MOD_ID + ".display.notices_hint";
     /** On the screen: no notice from the last {@link DisplayView#NOTICE_TICKS} ticks. */
@@ -130,6 +140,9 @@ public final class DisplayContent {
     public static final String ITEM_COUNT_TIP_KEY = text("item_count_tip");
     public static final String TAG_COUNT_KEY = text("tag_count");
     public static final String TAG_COUNT_TIP_KEY = text("tag_count_tip");
+    public static final String ICON_CYCLE_KEY = text("icon_cycle");
+    public static final String ICON_PINNED_KEY = text("icon_pinned");
+    public static final String ICON_TIP_KEY = text("icon_tip");
     public static final String SENSOR_KEY = text("sensor");
     public static final String SENSOR_TIP_KEY = text("sensor_tip");
     public static final String MARKUP_TIP_KEY = text("markup_tip");
@@ -169,6 +182,18 @@ public final class DisplayContent {
                 case VALUE -> "Value";
                 case LINE -> "Line graph";
                 case BAR -> "Bar graph";
+                case BIG -> "Big number";
+                case PROGRESS -> "Progress";
+                case LIGHT -> "Status light";
+                case GAUGE -> "Gauge";
+                case RING -> "Ring";
+                case SPARK -> "Sparkline";
+                case GRID -> "Icon grid";
+                case TABLE -> "Table";
+                case STACK -> "Stacked bar";
+                case ETA -> "Time left";
+                case HIST -> "Hourly bars";
+                case TICKER -> "Ticker";
             });
         }
         for (DisplaySourceKind source : DisplaySourceKind.values()) {
@@ -188,12 +213,16 @@ public final class DisplayContent {
                 case ALARMS -> "Alarm panel";
                 case MATERIAL_LIST -> "Build material list";
                 case PRODUCTION -> "Production stats";
+                case CRAFTING_STATUS -> "Crafting status";
+                case TOP_ITEMS -> "Top items";
+                case STORAGE_KINDS -> "Storage by kind";
             });
         }
         ModContent.CONTENT.translation(DisplaySourceKind.HISTORY.unitKey(), "%s");
         ModContent.CONTENT.translation(DisplaySourceKind.TASK_BOARD.unitKey(), "%s");
         ModContent.CONTENT.translation(DisplaySourceKind.ALARMS.unitKey(), "%s");
         ModContent.CONTENT.translation(DisplaySourceKind.PRODUCTION.unitKey(), "%s");
+        ModContent.CONTENT.translation(DisplaySourceKind.CRAFTING_STATUS.unitKey(), "%s");
         ModContent.CONTENT.translation(CHART_VALUE_HINT_KEY, "energy, count:iron_ingot, sensor:label:value ...");
         ModContent.CONTENT.translation(CHART_VALUE_TIP_KEY,
                 "What to record: energy, bytes, items, fluid, count:<item>, fluid:<fluid>,"
@@ -230,6 +259,10 @@ public final class DisplayContent {
         ModContent.CONTENT.translation(ITEM_COUNT_TIP_KEY,
                 "Insert a live count of the item in the settings slot (or stone, to change)");
         ModContent.CONTENT.translation(TAG_COUNT_KEY, "Tag count");
+        ModContent.CONTENT.translation(ICON_CYCLE_KEY, "Icon: cycle");
+        ModContent.CONTENT.translation(ICON_PINNED_KEY, "Icon: this item");
+        ModContent.CONTENT.translation(ICON_TIP_KEY,
+                "Cycle the icon through the tag's items the network holds, or show the item in the slot only.");
         ModContent.CONTENT.translation(TAG_COUNT_TIP_KEY,
                 "Insert a live count of the tag picked in the settings (or a tag to change)");
         ModContent.CONTENT.translation(SENSOR_KEY, "Sensor value");
@@ -275,6 +308,36 @@ public final class DisplayContent {
         ModContent.CONTENT.translation(DisplaySourceKind.BYTES_USED.unitKey(), "%s B");
         ModContent.CONTENT.translation(SHOWS_KEY, "Shows: %s (%s)");
         ModContent.CONTENT.translation(WINDOW_KEY, "Window: %s s");
+        for (DisplayControls.Group group : DisplayControls.Group.values()) {
+            ModContent.CONTENT.translation(group.translationKey(), switch (group) {
+                case COUNTS -> "Counts";
+                case RATES -> "Rates";
+                case POWER -> "Power";
+                case STORAGE -> "Storage";
+                case LISTS -> "Text & lists";
+            });
+        }
+        for (DisplayPreset preset : DisplayPreset.values()) {
+            ModContent.CONTENT.translation(preset.translationKey(), switch (preset) {
+                case ITEM_COUNTER -> "Item counter";
+                case STORAGE_USAGE -> "Storage usage";
+                case POWER -> "Power";
+                case TEXT_SIGN -> "Text sign";
+                case TASK_BOARD -> "Task board";
+                case ALARMS -> "Alarms";
+                case PRODUCTION -> "Production";
+                case CRAFTING_STATUS -> "Crafting status";
+                case TOP_ITEMS -> "Top items";
+                case STOCK_TARGET -> "Stock target";
+            });
+        }
+        ModContent.CONTENT.translation(SOURCE_KEY, "Source: %s");
+        ModContent.CONTENT.translation(PRESETS_KEY, "Presets");
+        ModContent.CONTENT.translation(PRESETS_TITLE_KEY, "What should this display show?");
+        ModContent.CONTENT.translation(OTHER_KEY, "Other settings");
+        ModContent.CONTENT.translation(BACK_KEY, "Back");
+        ModContent.CONTENT.translation(PRESET_TIP_KEY, "Shows: %s, as %s");
+        ModContent.CONTENT.translation(NO_PREVIEW_KEY, "No data yet");
         ModContent.CONTENT.translation(ACCENT_KEY, "Colour");
         ModContent.CONTENT.translation(NOTHING_KEY, "Nothing set");
         ModContent.CONTENT.translation(GRAPHS_LOCKED_KEY, "Graphs need research");
@@ -288,6 +351,9 @@ public final class DisplayContent {
         DisplaySync.register();
         TaskTexts.init();
         ProductionTexts.init();
+        StyleTexts.init();
+        CraftingTexts.init();
+        CraftingFeed.init();
         MaterialTexts.init();
         TaskBoards.init();
         TaskBoardSync.register();
@@ -295,6 +361,7 @@ public final class DisplayContent {
             DisplayViewers.clear();
             DisplayTextSave.clear();
             DisplayChartSave.clear();
+            DisplayTargetSave.clear();
             DisplayListSave.clear();
         });
     }

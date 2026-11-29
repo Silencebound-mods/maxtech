@@ -188,6 +188,17 @@ public final class ScreenPainter {
         float label = Math.clamp(0.09F * small, 0.07F, 0.3F);
         float top = h - margin - label * 1.6F;
         refreshLanguage();
+        if (settings.mode() == DisplayMode.TICKER && settings.mode().drawnFor(settings.source())) {
+            DataFaces.ticker(pose, collector, font, view, settings, margin, w, h, label, accent, (long) time,
+                    generation);
+            if (view.status() == DisplayUpdate.OFFLINE) {
+                text(pose, collector, font, offline, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
+                        w);
+            }
+            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            pose.popPose();
+            return;
+        }
         if (settings.source() == DisplaySourceKind.TEXT) {
             richText(pose, collector, font, view, settings, frame.bezel(), w, h, accent);
             if (view.status() == DisplayUpdate.OFFLINE) {
@@ -209,14 +220,33 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
+        if (settings.source() == DisplaySourceKind.HISTORY && settings.mode() == DisplayMode.HIST) {
+            DataFaces.hourly(pose, collector, font, quads, view, settings, margin, inner, w, h, label, accent, small,
+                    generation);
+            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            pose.popPose();
+            return;
+        }
         if (settings.source() == DisplaySourceKind.HISTORY) {
             historyChart(pose, collector, font, quads, view, settings, margin, inner, w, h, label, accent, small);
             collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
             pose.popPose();
             return;
         }
-        text(pose, collector, font, sourceName(settings.source()), margin + label * 0.6F, top, label,
-                alpha(accent, 0xC0), false, w);
+        ScreenIcon icon = ScreenIcon.of(view, settings, time);
+        IconLayout.Place place = icon == null
+                ? IconLayout.Place.NONE
+                : IconLayout.place(settings.mode(), settings.source());
+        float nameX = margin + label * 0.6F;
+        if (icon != null && place == IconLayout.Place.LABEL) {
+            float size = IconLayout.labelSize(label, w - 2 * margin);
+            icon.draw(pose, collector, nameX, IconLayout.y(top, label, size), size);
+            nameX += IconLayout.reserve(size);
+        }
+        if (place != IconLayout.Place.VALUE) {
+            icon = null;
+        }
+        text(pose, collector, font, sourceName(settings.source()), nameX, top, label, alpha(accent, 0xC0), false, w);
         if (view.status() != DisplayUpdate.ONLINE) {
             FormattedCharSequence status = view.status() == DisplayUpdate.OFFLINE ? offline : stopped;
             text(pose, collector, font, status, w / 2, margin + label * 0.6F, label, OFFLINE_COLOUR, true, w);
@@ -229,10 +259,47 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
+        if (settings.source() == DisplaySourceKind.TOP_ITEMS
+                || (settings.mode() == DisplayMode.STACK && settings.mode().drawnFor(settings.source()))) {
+            // Above the OFFLINE or NO POWER line, while there is one.
+            float y0 = margin + label * (view.status() == DisplayUpdate.ONLINE ? 0.5F : 1.7F);
+            float y1 = top - label * 0.4F;
+            if (settings.source() == DisplaySourceKind.TOP_ITEMS) {
+                DataFaces.top(pose, collector, font, quads, view, settings.mode(), inner, y0, w - inner, y1, label, w,
+                        h, accent, generation);
+            } else {
+                DataFaces.stack(pose, collector, font, quads, view, inner, y0, w - inner, y1, label, accent,
+                        generation);
+            }
+            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            pose.popPose();
+            return;
+        }
+        if (settings.mode().styled()) {
+            StyleFaces.draw(pose, collector, font, quads, view, settings, margin, inner, w, label, top, accent, small,
+                    generation, icon);
+            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            pose.popPose();
+            return;
+        }
         FormattedCharSequence shown = valueText(view, settings.source());
-        if (settings.mode() == DisplayMode.VALUE) {
-            float big = Math.min(0.32F * h, (w - 2 * margin) * 0.8F / Math.max(1, font.width(shown)) * font.lineHeight);
-            text(pose, collector, font, shown, w / 2, (h - big) / 2 + big * 0.1F, big, accent, true, w);
+        if (!settings.mode().isGraph()) {
+            float areaW = w - 2 * margin;
+            float nominal = 0.32F * h;
+            float iconSize = icon == null ? 0 : IconLayout.size(nominal, areaW, h - 2 * margin);
+            float fitting = (areaW * 0.8F - IconLayout.reserve(iconSize)) / Math.max(1, font.width(shown))
+                    * font.lineHeight;
+            float big = Math.min(nominal, fitting);
+            float base = (h - big) / 2 + big * 0.1F;
+            if (icon == null) {
+                text(pose, collector, font, shown, w / 2, base, big, accent, true, w);
+            } else {
+                iconSize = IconLayout.size(big, areaW, h - 2 * margin);
+                float reserve = IconLayout.reserve(iconSize);
+                float left = w / 2 - (reserve + font.width(shown) * big / font.lineHeight) / 2;
+                icon.draw(pose, collector, left, IconLayout.y(base, big, iconSize), iconSize);
+                text(pose, collector, font, shown, left + reserve, base, big, accent, false, 0);
+            }
             if (view.max() > 0) {
                 float fraction = (float) Math.clamp((double) view.value() / view.max(), 0, 1);
                 float barTop = graphBottom;
@@ -315,7 +382,7 @@ public final class ScreenPainter {
     private static final int GAP_PIXELS = 4;
 
     /** Row colours by tone ({@link ScreenRows#NORMAL} takes the accent). */
-    private static int toneColour(int tone, int accent) {
+    static int toneColour(int tone, int accent) {
         return switch (tone) {
             case ScreenRows.DIM -> StatusPalette.dim();
             case ScreenRows.GOOD -> StatusPalette.good();
@@ -326,7 +393,7 @@ public final class ScreenPainter {
     }
 
     /** The glyph that backs a row's tone colour, so colour is never the only signal; none for plain and dim rows. */
-    private static String toneMark(int tone) {
+    static String toneMark(int tone) {
         return switch (tone) {
             case ScreenRows.GOOD -> StatusPalette.mark(StatusPalette.Tone.GOOD);
             case ScreenRows.WARN -> StatusPalette.mark(StatusPalette.Tone.WARN);
@@ -469,16 +536,7 @@ public final class ScreenPainter {
             }
             ItemStackRenderState model = row.model();
             if (model != null) {
-                Minecraft minecraft = Minecraft.getInstance();
-                // Resolved each frame, as the rich text's icons, so a resource reload never leaves a stale model.
-                minecraft.getItemModelResolver().updateForTopItem(model, row.icon(), ItemDisplayContext.GUI,
-                        minecraft.level, null, 0);
-                float size = RichLayout.ICON * pixel;
-                pose.pushPose();
-                pose.translate(x + size / 2, textBottom + size / 2, 0.01F);
-                pose.scale(size, size, size * 0.05F);
-                model.submit(pose, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-                pose.popPose();
+                item(pose, collector, row.icon(), model, x, textBottom, RichLayout.ICON * pixel);
                 x += (RichLayout.ICON + 2) * pixel;
             }
             text(pose, collector, font, row.text(), x, textBottom, label, colour, false, 0);
@@ -621,7 +679,7 @@ public final class ScreenPainter {
      * A history chart's texts, made once per chart, value, state and language: the value reference as the title, the
      * newest value, the window, the lowest and highest point, and the state line (empty while recording with points).
      */
-    private record ChartLabels(int version, int generation, long value, long state, String reference,
+    record ChartLabels(int version, int generation, long value, long state, String reference,
             FormattedCharSequence title, FormattedCharSequence current, FormattedCharSequence window,
             FormattedCharSequence min, FormattedCharSequence max, FormattedCharSequence status, boolean hasStatus,
             long low, long high) {
@@ -634,7 +692,7 @@ public final class ScreenPainter {
 
     // The reference is the settings' own string, replaced and never changed, so identity says whether it is the same.
     @SuppressWarnings("ReferenceEquality")
-    private static ChartLabels chartLabels(DisplayView view, DisplaySettings settings) {
+    static ChartLabels chartLabels(DisplayView view, DisplaySettings settings) {
         String reference = settings.chart().value();
         if (view.cachedChartLabels(0) instanceof ChartLabels labels && labels.version() == view.historyVersion()
                 && labels.generation() == generation && labels.value() == view.value() && labels.state() == view.max()
@@ -746,7 +804,7 @@ public final class ScreenPainter {
     }
 
     /** The window's points as a line with a faint fill under it, or as bars, scaled to the peak or the maximum. */
-    private static void graph(Quads quads, DisplayView view, DisplayMode mode, float x0, float y0, float x1, float y1,
+    static void graph(Quads quads, DisplayView view, DisplayMode mode, float x0, float y0, float x1, float y1,
             int accent, float small, long max) {
         int count = view.samples();
         if (count == 0 || y1 <= y0) {
@@ -781,8 +839,8 @@ public final class ScreenPainter {
      * {@code y}, shrunk to fit {@code maxWidth} blocks when that is positive; right-aligned at {@code x} with a
      * negative {@code maxWidth}.
      */
-    private static void text(PoseStack pose, SubmitNodeCollector collector, Font font, FormattedCharSequence sequence,
-            float x, float y, float height, int colour, boolean centred, float maxWidth) {
+    static void text(PoseStack pose, SubmitNodeCollector collector, Font font, FormattedCharSequence sequence, float x,
+            float y, float height, int colour, boolean centred, float maxWidth) {
         int pixels = Math.max(1, font.width(sequence));
         float scale = height / font.lineHeight;
         if (maxWidth > 0 && pixels * scale > maxWidth * 0.85F) {
@@ -797,12 +855,29 @@ public final class ScreenPainter {
         pose.popPose();
     }
 
-    private static int alpha(int argb, int alpha) {
+    /**
+     * Draws {@code icon}'s GUI model {@code size} blocks wide with its bottom-left corner at ({@code x}, {@code y});
+     * the one way the faces draw an item. The model is resolved each frame, so a resource reload never leaves a stale
+     * one.
+     */
+    static void item(PoseStack pose, SubmitNodeCollector collector, ItemStack icon, ItemStackRenderState model, float x,
+            float y, float size) {
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.getItemModelResolver().updateForTopItem(model, icon, ItemDisplayContext.GUI, minecraft.level, null,
+                0);
+        pose.pushPose();
+        pose.translate(x + size / 2, y + size / 2, 0.01F);
+        pose.scale(size, size, size * 0.05F);
+        model.submit(pose, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+        pose.popPose();
+    }
+
+    static int alpha(int argb, int alpha) {
         return (alpha << 24) | (argb & 0xFFFFFF);
     }
 
     /** The screen's quads, recorded on the render thread and written when the collector draws its batch. */
-    private static final class Quads implements SubmitNodeCollector.CustomGeometryRenderer {
+    static final class Quads implements SubmitNodeCollector.CustomGeometryRenderer {
         /** Four corners (x, y) per quad, counter-clockwise as the viewer sees them. */
         private final FloatArrayList corners = new FloatArrayList();
         private final IntArrayList colours = new IntArrayList();
@@ -814,6 +889,33 @@ public final class ScreenPainter {
 
         void rect(float x0, float y0, float x1, float y1, int colour) {
             quad(x0, y0, x1, y0, x1, y1, x0, y1, colour);
+        }
+
+        /** A triangle, its corners counter-clockwise as the viewer sees them. */
+        void tri(float ax, float ay, float bx, float by, float cx, float cy, int colour) {
+            quad(ax, ay, bx, by, cx, cy, cx, cy, colour);
+        }
+
+        /**
+         * A ring segment around (cx, cy) between radii {@code r0} and {@code r1}, from angle {@code from} to {@code to}
+         * in radians, 0 at the top and growing clockwise; a radius of 0 makes a pie slice.
+         */
+        void arc(float cx, float cy, float r0, float r1, float from, float to, int colour) {
+            if (to <= from) {
+                return;
+            }
+            int steps = Math.max(1, (int) Math.ceil((to - from) / (2 * Math.PI) * 64));
+            float step = (to - from) / steps;
+            for (int i = 0; i < steps; i++) {
+                float a = from + step * i;
+                float b = a + step;
+                float sa = (float) Math.sin(a);
+                float ca = (float) Math.cos(a);
+                float sb = (float) Math.sin(b);
+                float cb = (float) Math.cos(b);
+                quad(cx + r1 * sa, cy + r1 * ca, cx + r0 * sa, cy + r0 * ca, cx + r0 * sb, cy + r0 * cb, cx + r1 * sb,
+                        cy + r1 * cb, colour);
+            }
         }
 
         /** A line from (x0, y0) to (x1, y1) {@code thickness} wide. */

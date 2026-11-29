@@ -11,4 +11,14 @@ public interface ByteCapacity {
 
     /** The provider's capacity in bytes; 0 for none. */
     long totalBytes();
+
+    /** Of {@link #usedBytes()}: what fluids use. A provider that does not tell counts everything as items. */
+    default long fluidBytes() {
+        return 0;
+    }
+
+    /** Of {@link #usedBytes()}: what entries of unknown kind use (keys of a removed mod). */
+    default long keptBytes() {
+        return 0;
+    }
 }

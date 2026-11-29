@@ -4,6 +4,7 @@
     python3 -I port/tools/errormap.py --run [--single] [--symbols] [--write-ownership]   (what errormap.sh calls)
     python3 -I port/tools/errormap.py port/build/errormap.log [--symbols] [--write-ownership]  (an existing javac log)
     python3 -I port/tools/errormap.py --run --mod storage [--single] [--symbols]   (Storage: port/storage-errors.md)
+    python3 -I port/tools/errormap.py --run --mod farms [--single] [--symbols]     (Farms: port/farms-errors.md)
 
 --run compiles with the javac inputs that `gradlew errorMapInputs` wrote. The default is the per-package mode: one javac
 run per work package that names only that package's files (ownership.txt) and finds the rest through -sourcepath; only
@@ -237,34 +238,47 @@ STORAGE_AREAS = [
 ]
 
 
+# Farms (--mod farms, port/farms-errors.md): areas by path as Storage's; Lib comes in as its api only.
+FARMS_AREAS = [
+    ("gametest", r"/src/gametest/"),
+    ("datagen", r"/datagen/"),
+    ("unit tests", r"/src/test/"),
+    ("client", r"/client/"),
+    ("lab", r"/farms/(lab|hub|specimen|sampler)/"),
+    ("other", r""),
+]
+MOD_AREAS = {"storage": STORAGE_AREAS, "farms": FARMS_AREAS}
+MOD = "storage"
+
+
 def storage_area(rel: str) -> str:
-    return next(a for a, rx in STORAGE_AREAS if re.search(rx, rel))
+    return next(a for a, rx in MOD_AREAS[MOD] if re.search(rx, rel))
 
 
 def storage_short(rel: str) -> str:
-    return re.sub(r"^storage/(common|neoforge)/src/(\w+)/java/dev/silencebound/maxtech/storage/", r"\1/\2: ", rel)
+    return re.sub(rf"^{MOD}/(common|neoforge)/src/(\w+)/java/dev/silencebound/maxtech/{MOD}/", r"\1/\2: ", rel)
 
 
 def storage_run(single: bool) -> tuple[list[dict], list[str]]:
-    work = PORT / "build" / "errorMap-storage"
+    work = PORT / "build" / f"errorMap-{MOD}"
     work.mkdir(parents=True, exist_ok=True)
-    files = source_files("storage")
+    files = source_files(MOD)
     out = _ci(OUT.as_posix()) + "/"
     rels = {f: (f[len(out):] if _ci(f).startswith(out) else f) for f in files}
     if single:
         (work / "sources.txt").write_text("\n".join(files) + "\n", encoding="utf-8")
-        text = run_javac(javac_cmd(work, [f"@{work / 'sources.txt'}"], "storage"), work)
-        (PORT / "build" / "errormap-storage.log").write_text(text, encoding="utf-8")
+        text = run_javac(javac_cmd(work, [f"@{work / 'sources.txt'}"], MOD), work)
+        (PORT / "build" / f"errormap-{MOD}.log").write_text(text, encoding="utf-8")
         return parse(text), list(rels.values())
     dirs = sorted({f[:f.index("/java/") + 5] for f in files if "/java/" in f})
-    areas = [a for a, _ in STORAGE_AREAS]
+    areas = [a for a, _ in MOD_AREAS[MOD]]
     mine = {a: [f for f in files if storage_area(rels[f]) == a] for a in areas}
 
     def one(area: str) -> tuple[str, str]:
         w = work / area.replace(" ", "-")
         w.mkdir(exist_ok=True)
         (w / "sources.txt").write_text("\n".join(mine[area]) + "\n", encoding="utf-8")
-        cmd = javac_cmd(w, ["-sourcepath", os.pathsep.join(dirs), f"@{w / 'sources.txt'}"], "storage")
+        cmd = javac_cmd(w, ["-sourcepath", os.pathsep.join(dirs), f"@{w / 'sources.txt'}"], MOD)
         return area, run_javac(cmd, w)
 
     errs, logs = [], []
@@ -273,7 +287,7 @@ def storage_run(single: bool) -> tuple[list[dict], list[str]]:
         for area, text in pool.map(one, [a for a in areas if mine[a]]):
             logs.append(text)
             errs += parse(text, {rels[f] for f in mine[area]})
-    (PORT / "build" / "errormap-storage.log").write_text("\n".join(logs), encoding="utf-8")
+    (PORT / "build" / f"errormap-{MOD}.log").write_text("\n".join(logs), encoding="utf-8")
     return errs, list(rels.values())
 
 
@@ -295,7 +309,7 @@ def storage_main(single: bool) -> int:
              f" ({'one javac run over all files' if single else 'per area, own files only'})",
              f"clean files: {same} unchanged from main, {changed} changed by rules", "",
              "by area (path):   errors  files with errors / files  clean unchanged  clean changed"]
-    for a, _ in STORAGE_AREAS:
+    for a, _ in MOD_AREAS[MOD]:
         fs = [r for r in rels if storage_area(r) == a]
         bad = [r for r in fs if r in by_file]
         s, c = clean(fs)
@@ -307,7 +321,7 @@ def storage_main(single: bool) -> int:
     for k, es in sorted(kinds.items(), key=lambda kv: -len(kv[1])):
         lines.append(f"  {k:12s} {len(es):5d} errors {len({e['rel'] for e in es}):4d} files")
     lines.append("")
-    for a, _ in STORAGE_AREAS:
+    for a, _ in MOD_AREAS[MOD]:
         fs = sorted((r for r in by_file if storage_area(r) == a), key=lambda r: -len(by_file[r]))
         if fs:
             lines.append(f"[{a}]")
@@ -318,7 +332,7 @@ def storage_main(single: bool) -> int:
         lines.append("[symbols all areas]")
         for s, n in collections.Counter((e["sym"] or e["msg"])[:100] for e in errs).most_common(30):
             lines.append(f"  {n:4d} {s}")
-        for a, _ in STORAGE_AREAS:
+        for a, _ in MOD_AREAS[MOD]:
             es = [e for e in errs if storage_area(e["rel"]) == a]
             if es:
                 lines.append(f"[symbols {a}]")
@@ -332,7 +346,10 @@ def main() -> int:
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     single = "--single" in sys.argv or "--write-ownership" in sys.argv
-    if "--mod" in sys.argv and sys.argv[sys.argv.index("--mod") + 1:][:1] == ["storage"]:
+    mod = sys.argv[sys.argv.index("--mod") + 1:][:1] if "--mod" in sys.argv else []
+    if mod and mod[0] in MOD_AREAS:
+        global MOD
+        MOD = mod[0]
         return storage_main("--single" in sys.argv)
     if "--run" in sys.argv:
         errs = run_all(single)

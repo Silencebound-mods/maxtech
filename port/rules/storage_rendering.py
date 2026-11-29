@@ -179,4 +179,12 @@ RULES = [
     Regex(r"\bevent\.getLevel\(\)", "net.minecraft.client.Minecraft.getInstance().level",
           files=(_C + "DisplayClient.java",)),
     Regex(r"\bevent\.getDeltaTracker\(\)", "event.getPartialTick()", files=(_C + "DisplayClient.java",)),
+    # 1.21.1 has no picture-in-picture renderers: the settings preview registers with Lib's gui shim drawers
+    # (shim DisplayPreviewClient; DisplayPreviewRenderer and DisplayPreviewState are overrides)
+    Regex(r"\n    @SubscribeEvent\n    static void registerPictures\(RegisterPictureInPictureRenderersEvent event\) \{\n"
+          r"        event\.register\(DisplayPreviewState\.class, DisplayPreviewRenderer::new\);\n    \}\n", "",
+          scope="all", files=(_C + "DisplayClient.java",)),
+    Regex(r"^import (?:net\.neoforged\.neoforge\.client\.event\.RegisterPictureInPictureRenderersEvent|"
+          r"dev\.silencebound\.maxtech\.storage\.display\.client\.DisplayPreview(?:Renderer|State));\n", "",
+          scope="all", flags=re.MULTILINE, files=(_C + "DisplayClient.java",)),
 ]
