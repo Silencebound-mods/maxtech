@@ -39,7 +39,7 @@ import org.slf4j.Logger;
  * none, the CPU load sampled after the measurement (Windows). Budgets and window counts never change. With
  * {@link #WARN_ENV} set to {@code true} (every CI run), a failing budget only logs and annotates "Perf budget over" and
  * the test goes on; local runs still fail on it. Everything here runs on the server thread, from the test itself.
- * Experimental (NeoForge api since Lib 0.17.0).
+ * Experimental (NeoForge api since Lib 0.19.0).
  */
 @ApiStatus.Experimental
 public final class PerfBudget {
