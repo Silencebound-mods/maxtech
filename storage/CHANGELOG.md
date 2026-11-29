@@ -62,6 +62,9 @@ Api changes are marked **Api**.
   a controller that still lists one as a module drops it.
 
 ### Changed
+- Dev showcase: pads are 15 x 15 instead of 9 x 9, each station shows one idea (23 stations, up from 12: terminals,
+  chests, P2P, display, world devices, hubs, controllers, antennas, CPU clusters, stock keeper and crafting card are
+  new) and every part has a small display label naming what it does. `showcase` builds all stations in rows of five.
 - Needs MaxTech Lib 0.15 (the Accent widgets moved to Lib's api); screens look and work as before.
 - GuideME is no longer bundled in Storage's jar: Lib 0.15 bundles it and draws Storage's guide, with the same pages,
   tags, scenes and website. A `<Config>` key may now name another MaxTech mod's value (`maxtech_lib:energy.feRate`).
