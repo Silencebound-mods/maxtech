@@ -5,6 +5,11 @@ import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
+import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
+import dev.silencebound.maxtech.lib.api.recipe.KindInput;
+import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -12,8 +17,10 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
 
 /**
- * The mixer's recipe type: one item input and one water-type tank input make one tank output. Amounts, duration and
- * energy are recipe data (Lib's machine recipes), so a datapack or script changes them.
+ * The mixer's recipe type: one item input and one water-type tank input make one tank output. The recipe says what is
+ * mixed; how much, how long and at what MU cost come from Farms' server config ({@link MixerNumbers}), applied by
+ * {@link #adjust}. The recipe's own amounts, duration and energy are the defaults the generated recipe carries and what
+ * recipe viewers show.
  */
 public final class MixerRecipes {
     /** The type {@code maxtech_farms:mixer}. */
@@ -33,5 +40,32 @@ public final class MixerRecipes {
      */
     public static void init() {
         MachineRecipeViews.register(TYPE, FarmsContent.MIXER_ITEM);
+    }
+
+    /**
+     * {@code recipe} with {@code numbers} in place of its first item input's count, first tank input's amount, first
+     * tank output's amount, duration and energy per tick; everything else stays as the recipe says. The same recipe and
+     * numbers give an equal result.
+     */
+    public static MachineRecipe adjust(MachineRecipe recipe, MixerNumbers numbers) {
+        List<ItemInput> inputs = new ArrayList<>(recipe.inputs());
+        if (!inputs.isEmpty()) {
+            ItemInput first = inputs.getFirst();
+            inputs.set(0, new ItemInput(first.ingredient(), numbers.boneMeal(), first.consumed()));
+        }
+        List<KindInput> tankInputs = new ArrayList<>(recipe.tankInputs());
+        if (!tankInputs.isEmpty()) {
+            KindInput first = tankInputs.getFirst();
+            tankInputs.set(0,
+                    first.tag().isPresent()
+                            ? KindInput.tag(first.kind(), first.tag().get(), numbers.waterMb())
+                            : KindInput.of(first.resource().orElseThrow(), numbers.waterMb()));
+        }
+        List<KindOutput> tankOutputs = new ArrayList<>(recipe.tankOutputs());
+        if (!tankOutputs.isEmpty()) {
+            tankOutputs.set(0, new KindOutput(tankOutputs.getFirst().resource(), numbers.mediumMb()));
+        }
+        return new MachineRecipe(recipe.type(), recipe.mode(), inputs, tankInputs, recipe.outputs(), tankOutputs,
+                numbers.muPerTick(), numbers.durationTicks());
     }
 }

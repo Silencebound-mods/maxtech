@@ -133,7 +133,7 @@ public final class LibMachineProcess implements MachineProcess {
         this.onChange = spec.onChange();
         this.modes = shape.modes();
         this.mode = modes.isEmpty() ? "" : modes.get(0);
-        this.lookup = new MachineRecipeLookup(type);
+        this.lookup = new MachineRecipeLookup(type, spec.adjuster());
         this.plan = new MachineRecipePlan(inputSlots + catalystSlots, inputTanks.length);
         EnergyEndpoint endpoint = energy;
         if (endpoint != null) {

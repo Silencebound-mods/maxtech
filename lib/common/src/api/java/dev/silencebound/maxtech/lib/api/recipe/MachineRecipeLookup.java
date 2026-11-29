@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.api.recipe;
 
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -19,11 +20,24 @@ import org.jspecify.annotations.Nullable;
 public final class MachineRecipeLookup {
     private final MachineRecipeType type;
     private @Nullable RecipeManager manager;
+    private final @Nullable UnaryOperator<MachineRecipe> adjuster;
     private Optional<RecipeHolder<MachineRecipe>> last = Optional.empty();
 
     /** A lookup of {@code type}'s recipes. */
     public MachineRecipeLookup(MachineRecipeType type) {
         this.type = type;
+        this.adjuster = null;
+    }
+
+    /**
+     * A lookup that passes each recipe through {@code adjuster} (none for null) before matching it, and returns the
+     * adjusted recipe under the original's id. The adjuster must return a recipe of the same type and give the same
+     * result for the same recipe; {@link #clear} makes the next lookup apply a changed one. With one, a lookup that
+     * finds no remembered match allocates an adjusted recipe per candidate.
+     */
+    public MachineRecipeLookup(MachineRecipeType type, @Nullable UnaryOperator<MachineRecipe> adjuster) {
+        this.type = type;
+        this.adjuster = adjuster;
     }
 
     /**
@@ -48,11 +62,26 @@ public final class MachineRecipeLookup {
         if (last.isPresent() && last.get().value().matches(input, level)) {
             return last;
         }
-        Optional<RecipeHolder<MachineRecipe>> found = recipes.getRecipeFor(type.recipeType(), input, level);
+        Optional<RecipeHolder<MachineRecipe>> found = adjusted(recipes, input, level);
         if (found.isPresent()) {
             last = found;
         }
         return found;
+    }
+
+    private Optional<RecipeHolder<MachineRecipe>> adjusted(RecipeManager recipes, MachineRecipeInput input,
+            Level level) {
+        UnaryOperator<MachineRecipe> adjuster = this.adjuster;
+        if (adjuster == null) {
+            return recipes.getRecipeFor(type.recipeType(), input, level);
+        }
+        for (RecipeHolder<MachineRecipe> holder : recipes.recipeMap().byType(type.recipeType())) {
+            MachineRecipe changed = adjuster.apply(holder.value());
+            if (changed.matches(input, level)) {
+                return Optional.of(new RecipeHolder<>(holder.id(), changed));
+            }
+        }
+        return Optional.empty();
     }
 
     /** The recipe the last successful {@link #find} returned; empty before one, and after a reload until the next. */
