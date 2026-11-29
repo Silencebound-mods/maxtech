@@ -30,3 +30,7 @@ neoForge {
 }
 
 // Guide hot reload comes from maxtech.neoforge, since Storage has guide pages.
+
+// runSuiteClient: Storage and Farms in one dev client, to see them side by side on one Lib. Dev only; the other runs
+// keep loading Storage alone.
+maxtech.suiteClient(":farms")
