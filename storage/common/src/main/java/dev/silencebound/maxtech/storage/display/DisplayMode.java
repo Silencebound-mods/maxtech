@@ -88,14 +88,16 @@ public enum DisplayMode implements StringRepresentable {
      * for no source falls back to the plain value).
      */
     public boolean drawnFor(DisplaySourceKind source) {
+        if (source == DisplaySourceKind.ATTACHED_STATUS) {
+            return false;
+        }
         return switch (this) {
-            case GRID, TABLE -> source == DisplaySourceKind.TOP_ITEMS;
+            case GRID, TABLE -> source.listsTop();
             case STACK -> source == DisplaySourceKind.STORAGE_KINDS;
             case HIST -> source == DisplaySourceKind.HISTORY;
-            case TICKER ->
-                !source.rows() && source != DisplaySourceKind.HISTORY && source != DisplaySourceKind.TOP_ITEMS;
+            case TICKER -> !source.rows() && source != DisplaySourceKind.HISTORY && !source.listsTop();
             default -> !source.rows() && source != DisplaySourceKind.TEXT && source != DisplaySourceKind.HISTORY
-                    && source != DisplaySourceKind.LOGIC_NOTICES && source != DisplaySourceKind.TOP_ITEMS;
+                    && source != DisplaySourceKind.LOGIC_NOTICES && !source.listsTop();
         };
     }
 

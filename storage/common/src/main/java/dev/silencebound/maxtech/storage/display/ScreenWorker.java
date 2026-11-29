@@ -107,7 +107,8 @@ public final class ScreenWorker
 
     private final Host host;
     private @Nullable MachineReader attachedReader;
-    private long attachedPercent;
+    private long attachedValue;
+    private TopItems attachedTop = TopItems.EMPTY;
     private @Nullable ServerLevel level;
     private long chunk;
     /** The players who see the chunk, kept up to date by {@link DisplayViewers} while started; empty otherwise. */
@@ -612,8 +613,9 @@ public final class ScreenWorker
             // The first sample only sets the rate's baseline.
             return interval;
         }
-        if (source == DisplaySourceKind.ATTACHED) {
-            readAttached(level, gameTime, interval);
+        if (source == DisplaySourceKind.ATTACHED || source == DisplaySourceKind.ATTACHED_STATUS
+                || source == DisplaySourceKind.ATTACHED_ITEMS) {
+            readAttached(level, source, gameTime, interval);
         }
         long value = value(network, settings);
         long max = max(network, source, chart);
@@ -669,6 +671,14 @@ public final class ScreenWorker
                 nextSend = gameTime + interval;
             }
             return Math.max(interval, TopStored.REFRESH_TICKS);
+        }
+        if (source == DisplaySourceKind.ATTACHED_ITEMS) {
+            TopItems top = attachedTop;
+            if (!top.equals(sentTop)) {
+                sendTop(top);
+                nextSend = gameTime + interval;
+            }
+            return interval;
         }
         if (source == DisplaySourceKind.STORAGE_KINDS && settings.mode() == DisplayMode.STACK) {
             network.usedBytesByKind(kindBytes);
@@ -923,16 +933,21 @@ public final class ScreenWorker
                 var ring = chart.ring();
                 yield ring == null ? 0 : ring.latest();
             }
-            case ATTACHED -> attachedPercent;
+            case ATTACHED, ATTACHED_STATUS -> attachedValue;
+            case ATTACHED_ITEMS -> 0;
         };
     }
 
-    /** Reads the block behind the screen into {@link #attachedPercent}; at most one read per {@code interval}. */
-    private void readAttached(@Nullable ServerLevel current, long gameTime, int interval) {
+    /**
+     * Reads the block behind the screen for {@code source} into {@link #attachedValue} or {@link #attachedTop}; at most
+     * one read per {@code interval}.
+     */
+    private void readAttached(@Nullable ServerLevel current, DisplaySourceKind source, long gameTime, int interval) {
         BlockPos at = host.attachedPos();
         MachineReader reader = attachedReader;
+        attachedValue = 0;
+        attachedTop = TopItems.EMPTY;
         if (current == null || at == null) {
-            attachedPercent = 0;
             return;
         }
         if (reader == null) {
@@ -940,11 +955,14 @@ public final class ScreenWorker
             });
             attachedReader = reader;
         }
-        if (host.readAttached(reader, current, gameTime, interval)) {
-            BlockState state = current.getBlockState(at);
-            attachedPercent = AttachedBlock.percent(reader, state, AttachedBlock.kind(reader, state));
-        } else {
-            attachedPercent = 0;
+        if (!host.readAttached(reader, current, gameTime, interval)) {
+            return;
+        }
+        BlockState state = current.getBlockState(at);
+        switch (source) {
+            case ATTACHED_STATUS -> attachedValue = AttachedBlock.statusId(AttachedBlock.status(reader, state));
+            case ATTACHED_ITEMS -> attachedTop = AttachedBlock.topItems(reader);
+            default -> attachedValue = AttachedBlock.percent(reader, AttachedBlock.kind(reader, state));
         }
     }
 

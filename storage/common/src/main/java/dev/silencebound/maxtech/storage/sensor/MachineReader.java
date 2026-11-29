@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.FacingAccess;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import it.unimi.dsi.fastutil.objects.Reference2LongMap;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -19,6 +20,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
@@ -167,6 +169,11 @@ public final class MachineReader {
      */
     public long itemFill() {
         return reading.itemFill;
+    }
+
+    /** The amount of every item in the target's item handler at the last read; empty without one. Do not change it. */
+    public Reference2LongMap<Item> itemAmounts() {
+        return reading.items;
     }
 
     /** The value {@code ref} names at the last read; 0 for one the target does not have. Allocation-free. */
