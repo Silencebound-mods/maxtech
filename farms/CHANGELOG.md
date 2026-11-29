@@ -6,6 +6,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Mixer numbers in config (`mixer.boneMealPerRun`, `waterPerRun`, `mediumPerRun`, `durationTicks`, `muPerTick`, defaults in both presets): the recipe says what is mixed, the config how much, how long and at what MU cost. Recipe viewers show the configured numbers (the defaults until the server's config reaches the client).
 - Basic nutrient medium (`maxtech_farms:basic_medium`): a pale green fluid with source, flowing, liquid block and
   bucket, in the fluid tag `maxtech_farms:nutrient_media`. The lab hub's tank now takes only nutrient media (water and
   lava no longer go in; a lava bucket used on the hub goes to the fuel slot).

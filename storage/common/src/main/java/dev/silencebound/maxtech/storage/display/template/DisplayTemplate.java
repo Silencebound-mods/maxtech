@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.display.template;
 
+import dev.silencebound.maxtech.storage.display.DisplayStyles;
+import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.top.TopItems;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +23,11 @@ import org.jspecify.annotations.Nullable;
  * {@code {power stored|in|out}}, {@code {eta full|empty}} (time until the cells are full or empty at the recent pace),
  * {@code {jobs running}}, {@code {job <item> progress}} (percent done of the newest job for the item) and
  * {@code {alarms count}}. An item or tag id without a namespace means {@code minecraft}.</li>
+ * <li>Widgets drawn inside the line: {@code {bar <value> <max>}} (a bar filled to value over max),
+ * {@code {icon <item>}} (the item's icon) and {@code {light <value> <warn> <bad>}} (green, amber from warn, red from
+ * bad; with bad below warn, lower is worse). Values, maxima and thresholds are amounts ({@code 500}, {@code 1.5k}) or a
+ * placeholder in braces ({@code {bar {count iron_ingot} 10k}}). A widget counts toward the placeholder limit, and so
+ * does each placeholder inside it.</li>
  * <li>Formatting: the colours {@link Colour} ({@code {cyan}}, {@code {amber}}, ...) and {@code {bold}} open a tag,
  * {@code {/}} closes the newest open one; tags nest, and tags still open at the end of a line close there.
  * {@code {right}} right-aligns the rest of its line, once per line.</li>
@@ -93,8 +100,41 @@ public final class DisplayTemplate {
     }
 
     /** A piece of a line. */
-    public sealed interface Run permits Text, Value {
+    public sealed interface Run permits Text, Value, Widget {
         Style style();
+    }
+
+    /** A run drawn as a widget rather than text. */
+    public sealed interface Widget extends Run permits Bar, Light, Icon {
+    }
+
+    /** A widget's number: the value of slot {@code slot}, or {@code number} when {@code slot} is {@link #CONSTANT}. */
+    public record Operand(int slot, long number) {
+        public static final int CONSTANT = -1;
+
+        public static Operand of(long number) {
+            return new Operand(CONSTANT, number);
+        }
+
+        public static Operand slot(int slot) {
+            return new Operand(slot, 0);
+        }
+
+        public boolean constant() {
+            return slot == CONSTANT;
+        }
+    }
+
+    /** A bar filled to {@code value} over {@code max}, in the run's colour. */
+    public record Bar(Operand value, Operand max, Style style) implements Widget {
+    }
+
+    /** A status light: green below {@code warn}, amber from it, red from {@code bad}; reversed when bad is lower. */
+    public record Light(Operand value, Operand warn, Operand bad, Style style) implements Widget {
+    }
+
+    /** The icon of the item with id {@code item} ({@code namespace:path}). */
+    public record Icon(String item, Style style) implements Widget {
     }
 
     /** Text as typed; never empty. */
@@ -140,21 +180,31 @@ public final class DisplayTemplate {
     public static final String BAD_WINDOW = "bad_window";
     /** A placeholder with the wrong words; the detail is the placeholder's name, the lang entry shows its usage. */
     public static final String USAGE = "usage";
+    /** A widget's number that is neither an amount nor a placeholder; the detail is the word. */
+    public static final String BAD_NUMBER = "bad_number";
+    /** Braces inside a placeholder; only a widget takes one. The detail is the placeholder's name. */
+    public static final String NESTED = "nested";
     /** Every problem code, for the lang entries. */
     public static final List<String> PROBLEMS = List.of(EMPTY, TOO_LONG, TOO_MANY_LINES, TOO_MANY_SLOTS, UNCLOSED,
-            UNKNOWN, NOTHING_TO_CLOSE, RIGHT_TWICE, NO_SUCH_ITEM, BAD_TAG, BAD_WINDOW, USAGE);
+            UNKNOWN, NOTHING_TO_CLOSE, RIGHT_TWICE, NO_SUCH_ITEM, BAD_TAG, BAD_WINDOW, USAGE, BAD_NUMBER, NESTED);
     /** The placeholder names, for the usage lines and autocomplete. */
     public static final List<String> NAMES = List.of("count", "rate", "top", "bytes", "power", "eta", "jobs", "job",
             "alarms");
+    /** The widget names, for the usage lines and autocomplete. */
+    public static final List<String> WIDGETS = List.of("bar", "icon", "light");
+    /** The formatting tags besides the colours, for autocomplete. */
+    public static final List<String> TAGS = List.of("bold", "right", "/");
 
     private final List<Line> lines;
     private final List<Slot> slots;
     private final List<Problem> problems;
+    private final int widgets;
 
-    private DisplayTemplate(List<Line> lines, List<Slot> slots, List<Problem> problems) {
+    private DisplayTemplate(List<Line> lines, List<Slot> slots, List<Problem> problems, int widgets) {
         this.lines = List.copyOf(lines);
         this.slots = List.copyOf(slots);
         this.problems = List.copyOf(problems);
+        this.widgets = widgets;
     }
 
     /** The lines, at most the line limit. */
@@ -174,6 +224,11 @@ public final class DisplayTemplate {
 
     public boolean ok() {
         return problems.isEmpty();
+    }
+
+    /** How much of the placeholder limit the template uses: its placeholders and its widgets. */
+    public int used() {
+        return slots.size() + widgets;
     }
 
     /**
@@ -245,6 +300,68 @@ public final class DisplayTemplate {
         return per < 0 || ticks < MIN_WINDOW || ticks > MAX_WINDOW ? -1 : (int) ticks;
     }
 
+    /** How full a bar of {@code value} over {@code max} is, from 0 to 1; 0 for a maximum of 0 or less. */
+    public static float fill(long value, long max) {
+        return max <= 0 ? 0 : (float) Math.clamp((double) value / max, 0, 1);
+    }
+
+    /**
+     * The tone of a light ({@link ScreenRows#GOOD}, {@link ScreenRows#WARN} or {@link ScreenRows#BAD}): amber from
+     * {@code warn}, red from {@code bad}; when {@code bad} is below {@code warn}, lower is worse, so amber at or below
+     * warn and red at or below bad.
+     */
+    public static int tone(long value, long warn, long bad) {
+        if (bad < warn) {
+            return value <= bad ? ScreenRows.BAD : value <= warn ? ScreenRows.WARN : ScreenRows.GOOD;
+        }
+        return value >= bad ? ScreenRows.BAD : value >= warn ? ScreenRows.WARN : ScreenRows.GOOD;
+    }
+
+    /** The index of the brace that closes the one at {@code open}, braces inside counted; -1 without one. */
+    static int close(String source, int open) {
+        int depth = 0;
+        for (int i = open; i < source.length(); i++) {
+            char c = source.charAt(i);
+            if (c == '{') {
+                depth++;
+            } else if (c == '}' && --depth == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * A token's words, split at spaces outside braces, so a placeholder in braces is one word; one empty word for none.
+     */
+    static String[] words(String token) {
+        List<String> out = new ArrayList<>(4);
+        int depth = 0;
+        int start = -1;
+        for (int i = 0; i < token.length(); i++) {
+            char c = token.charAt(i);
+            if (depth == 0 && Character.isWhitespace(c)) {
+                if (start >= 0) {
+                    out.add(token.substring(start, i));
+                    start = -1;
+                }
+                continue;
+            }
+            if (start < 0) {
+                start = i;
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}' && depth > 0) {
+                depth--;
+            }
+        }
+        if (start >= 0) {
+            out.add(token.substring(start));
+        }
+        return out.isEmpty() ? new String[]{""} : out.toArray(new String[0]);
+    }
+
     /** An open formatting tag: a colour, or bold when null. */
     private record OpenTag(@Nullable Colour colour) {
     }
@@ -263,6 +380,7 @@ public final class DisplayTemplate {
         private boolean inRight;
         private final StringBuilder text = new StringBuilder();
         private int line;
+        private int widgets;
 
         Parser(int maxLines, int maxSlots, Ids ids) {
             this.maxLines = maxLines;
@@ -273,7 +391,7 @@ public final class DisplayTemplate {
         DisplayTemplate run(String source) {
             if (source.isBlank()) {
                 problems.add(new Problem(1, 1, EMPTY, ""));
-                return new DisplayTemplate(List.of(), List.of(), problems);
+                return new DisplayTemplate(List.of(), List.of(), problems, 0);
             }
             if (source.length() > MAX_LENGTH) {
                 problems.add(new Problem(1, 1, TOO_LONG, Integer.toString(MAX_LENGTH)));
@@ -288,7 +406,7 @@ public final class DisplayTemplate {
                 line = l + 1;
                 line(split[l]);
             }
-            return new DisplayTemplate(lines, slots, problems);
+            return new DisplayTemplate(lines, slots, problems, widgets);
         }
 
         private void line(String source) {
@@ -303,7 +421,7 @@ public final class DisplayTemplate {
                     text.append(source.charAt(i + 1));
                     i += 2;
                 } else if (c == '{') {
-                    int end = source.indexOf('}', i + 1);
+                    int end = close(source, i);
                     if (end < 0 || end - i - 1 > MAX_TOKEN) {
                         problems.add(new Problem(line, i + 1, UNCLOSED, ""));
                         text.append(source, i, source.length());
@@ -344,7 +462,7 @@ public final class DisplayTemplate {
         }
 
         private void token(String token, int column) {
-            String[] words = token.isEmpty() ? new String[]{""} : token.split("\\s+");
+            String[] words = words(token);
             String name = words[0].toLowerCase(Locale.ROOT);
             if (name.equals("/")) {
                 flush();
@@ -377,22 +495,115 @@ public final class DisplayTemplate {
                     }
                 }
             }
+            if (WIDGETS.contains(name)) {
+                widget(name, words, column);
+                return;
+            }
             if (!NAMES.contains(name)) {
                 problems.add(new Problem(line, column, UNKNOWN, words[0]));
                 return;
             }
-            @Nullable
-            Slot slot = slot(name, words, column);
-            if (slot == null) {
+            if (token.indexOf('{') >= 0) {
+                problems.add(new Problem(line, column, NESTED, name));
                 return;
             }
-            if (slots.size() >= maxSlots) {
-                problems.add(new Problem(line, column, TOO_MANY_SLOTS, Integer.toString(maxSlots)));
+            @Nullable
+            Slot slot = slot(name, words, column);
+            if (slot == null || !room(column)) {
                 return;
             }
             flush();
             (inRight ? right : left).add(new Value(slots.size(), style()));
             slots.add(slot);
+        }
+
+        /** Whether one more placeholder or widget fits the limit; adds the problem when not. */
+        private boolean room(int column) {
+            if (slots.size() + widgets < maxSlots) {
+                return true;
+            }
+            if (!lastProblemAt(column)) {
+                problems.add(new Problem(line, column, TOO_MANY_SLOTS, Integer.toString(maxSlots)));
+            }
+            return false;
+        }
+
+        /** Widget {@code name} with its words; only the problem when they are wrong. */
+        private void widget(String name, String[] words, int column) {
+            @Nullable
+            Widget widget = switch (name) {
+                case "bar" -> words.length == 3 ? bar(words, column) : null;
+                case "light" -> words.length == 4 ? light(words, column) : null;
+                default -> words.length == 2 ? icon(words[1], column) : null;
+            };
+            if (widget == null) {
+                if (!lastProblemAt(column)) {
+                    problems.add(new Problem(line, column, USAGE, name));
+                }
+                return;
+            }
+            if (!room(column)) {
+                return;
+            }
+            flush();
+            (inRight ? right : left).add(widget);
+            widgets++;
+        }
+
+        private @Nullable Widget bar(String[] words, int column) {
+            @Nullable
+            Operand value = operand(words[1], column);
+            @Nullable
+            Operand max = value == null ? null : operand(words[2], column);
+            return value == null || max == null ? null : new Bar(value, max, style());
+        }
+
+        private @Nullable Widget light(String[] words, int column) {
+            @Nullable
+            Operand value = operand(words[1], column);
+            @Nullable
+            Operand warn = value == null ? null : operand(words[2], column);
+            @Nullable
+            Operand bad = warn == null ? null : operand(words[3], column);
+            return value == null || warn == null || bad == null ? null : new Light(value, warn, bad, style());
+        }
+
+        private @Nullable Widget icon(String word, int column) {
+            if (word.startsWith("#") || word.indexOf('{') >= 0) {
+                return null;
+            }
+            String item = withNamespace(word);
+            if (!validId(item) || !ids.isItem(item)) {
+                problems.add(new Problem(line, column, NO_SUCH_ITEM, word));
+                return null;
+            }
+            return new Icon(item, style());
+        }
+
+        /** A widget's number: an amount, or a placeholder in braces (which takes a slot); null after the problem. */
+        private @Nullable Operand operand(String word, int column) {
+            if (word.length() >= 2 && word.startsWith("{") && word.endsWith("}")) {
+                String inner = word.substring(1, word.length() - 1).trim();
+                String[] words = inner.indexOf('{') >= 0 ? new String[]{""} : words(inner);
+                String name = words[0].toLowerCase(Locale.ROOT);
+                if (!NAMES.contains(name)) {
+                    problems.add(new Problem(line, column, BAD_NUMBER, word));
+                    return null;
+                }
+                @Nullable
+                Slot slot = slot(name, words, column);
+                if (slot == null || !room(column)) {
+                    return null;
+                }
+                slots.add(slot);
+                return Operand.slot(slots.size() - 1);
+            }
+            long amount = word.indexOf('{') >= 0 || word.indexOf('}') >= 0 ? -1 : DisplayStyles.parseAmount(word);
+            if (amount < 0) {
+                problems.add(new Problem(line, column, BAD_NUMBER, word));
+                return null;
+            }
+            return Operand.of(amount);
         }
 
         /** The slot of placeholder {@code name}; null after adding the problem when its words are wrong. */

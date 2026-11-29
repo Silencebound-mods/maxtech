@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
+import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayUpdate;
@@ -190,7 +191,7 @@ public final class ScreenPainter {
         float top = h - margin - label * 1.6F;
         refreshLanguage();
         if (settings.custom()) {
-            template(pose, collector, font, view, settings, frame.bezel(), w, h, accent);
+            template(pose, collector, font, quads, view, settings, frame.bezel(), w, h, accent);
             if (view.status() != DisplayUpdate.ONLINE) {
                 FormattedCharSequence status = view.status() == DisplayUpdate.OFFLINE ? offline : stopped;
                 text(pose, collector, font, status, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
@@ -629,8 +630,8 @@ public final class ScreenPainter {
      * the widest line or all lines would not fit, right parts against the right edge. The layout is kept in the view
      * until the template, the screen's size, the language or a value changes.
      */
-    private static void template(PoseStack pose, SubmitNodeCollector collector, Font font, DisplayView view,
-            DisplaySettings settings, float bezel, float w, float h, int accent) {
+    private static void template(PoseStack pose, SubmitNodeCollector collector, Font font, Quads quads,
+            DisplayView view, DisplaySettings settings, float bezel, float w, float h, int accent) {
         int key = ((generation * 31 + view.templateVersion()) * 31 + Float.floatToIntBits(w)) * 31
                 + Float.floatToIntBits(h);
         FittedTemplate fitted = view.cachedLayout(settings.template(), key) instanceof FittedTemplate cached
@@ -652,9 +653,51 @@ public final class ScreenPainter {
         for (int r = 0; r < rows.size(); r++) {
             TemplateLayout.Row row = rows.get(r);
             float top = h - inset - r * TemplateLayout.ROW * pixel;
-            templateText(pose, collector, row.left(), inset, top, pixel, accent);
+            templatePieces(pose, collector, quads, row.left(), inset, top, pixel, accent);
             if (row.rightWidth() > 0) {
-                templateText(pose, collector, row.right(), w - inset - row.rightWidth() * pixel, top, pixel, accent);
+                templatePieces(pose, collector, quads, row.right(), w - inset - row.rightWidth() * pixel, top, pixel,
+                        accent);
+            }
+        }
+    }
+
+    /** One part of a template row from {@code left}: its text, bars, lights and icons. */
+    private static void templatePieces(PoseStack pose, SubmitNodeCollector collector, Quads quads,
+            List<TemplateLayout.Piece> pieces, float left, float top, float pixel, int accent) {
+        for (int i = 0; i < pieces.size(); i++) {
+            TemplateLayout.Piece piece = pieces.get(i);
+            float x = left + piece.x * pixel;
+            FormattedCharSequence text = piece.text;
+            if (text != null) {
+                templateText(pose, collector, text, x, top, pixel, accent);
+                continue;
+            }
+            switch (piece.widget) {
+                case DisplayTemplate.Bar _ -> {
+                    int colour = piece.colour < 0 ? accent : 0xFF000000 | piece.colour;
+                    float x1 = x + TemplateLayout.BAR_WIDTH * pixel;
+                    float y1 = top - TemplateLayout.BAR_TOP * pixel;
+                    float y0 = y1 - TemplateLayout.BAR_HEIGHT * pixel;
+                    quads.rect(x, y0, x1, y1, alpha(colour, 0x30));
+                    if (piece.fill > 0) {
+                        quads.rect(x, y0, x + (x1 - x) * piece.fill, y1, alpha(colour, 0xB0));
+                    }
+                }
+                case DisplayTemplate.Light _ -> {
+                    int colour = toneColour(piece.colour, accent);
+                    float radius = TemplateLayout.LIGHT * pixel / 2;
+                    quads.arc(x + radius, top - TemplateLayout.MIDDLE * pixel, 0, radius, 0, 2 * (float) Math.PI,
+                            alpha(colour, 0xE0));
+                }
+                case DisplayTemplate.Icon _ -> {
+                    ItemStackRenderState model = piece.model;
+                    if (model != null) {
+                        item(pose, collector, piece.icon, model, x, top - TemplateLayout.ICON * pixel,
+                                TemplateLayout.ICON * pixel);
+                    }
+                }
+                case null -> {
+                }
             }
         }
     }

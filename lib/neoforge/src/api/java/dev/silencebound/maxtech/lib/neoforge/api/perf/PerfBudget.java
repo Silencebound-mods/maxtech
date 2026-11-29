@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.lib.neoforge.perf;
+package dev.silencebound.maxtech.lib.neoforge.api.perf;
 
 import com.mojang.logging.LogUtils;
 import java.io.BufferedReader;
@@ -16,6 +16,7 @@ import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -38,7 +39,9 @@ import org.slf4j.Logger;
  * none, the CPU load sampled after the measurement (Windows). Budgets and window counts never change. With
  * {@link #WARN_ENV} set to {@code true} (every CI run), a failing budget only logs and annotates "Perf budget over" and
  * the test goes on; local runs still fail on it. Everything here runs on the server thread, from the test itself.
+ * Experimental (NeoForge api since Lib 0.19.0).
  */
+@ApiStatus.Experimental
 public final class PerfBudget {
     /**
      * Fallback without {@code /proc}: load per CPU above which the machine counts as busy. Locally, three game-test

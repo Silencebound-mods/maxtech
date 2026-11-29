@@ -25,6 +25,9 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  * Every recipe type and recipe serializer Farms registers is a machine recipe type that Lib shows in JEI and gives a
  * KubeJS schema, read from the registries so a new type without a registration fails here. Lib's plugins cover each
  * type registered with {@link MachineRecipeViews} (viewer page, sync) and each {@link MachineRecipeType} (schema).
+ * Whether JEI really draws the category is not checked here: GameTests run on a server without JEI (JEI is client only
+ * and never in a GameTest run), so Lib's plugin builds a category for exactly the registered types, which this test
+ * pins, and the page itself is looked at with {@code -PwithJei=true}.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RecipeViewerGameTests {
