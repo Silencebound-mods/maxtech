@@ -43,9 +43,8 @@ same reviewer.
   Bash. A nightly run does everything and opens a "Nightly CI failed" issue on failure; check it at the start of a
   session.
 - The bridge GameTests against the real AE2 and Refined Storage (`ae2_*` with `-PwithAe2=true`, `rs_*` with
-  `-PwithRs=true`) run in steps of their own: nightly, manual, and on PRs that touch `compat/ae2`,
-  `compat/refinedstorage`, `storage/bridge`, the bridge GameTests or `storage/neoforge/build.gradle.kts`.
-- A `port/**`-only diff runs `python3 -I port/convert.py --check` instead of the build (pr-flow skill). A GameTest
+  `-PwithRs=true`) and their CI steps are not in main on 1.21.1; they return with the compat.
+- A GameTest
   step whose summary is complete but whose Gradle run failed for another reason is never turned green by a retry.
 - Perf: every perf GameTest goes through `PerfBudget`. In CI a budget over twice only warns ("Perf budget over"),
   since hosted runners vary too much to block on; locally it fails the test (owner 2026-11-25). Before merging a change
@@ -103,7 +102,7 @@ not only after 1.0.
 Worlds must survive updates within a major version (PRD §8.2), and beta worlds must survive the step to 1.0.
 
 - **Renamed block, item or block entity type id:** keep loading the old id with `Registry#addAlias(old, new)` on every
-  start, inside the `RegisterEvent` for that registry (NeoForge facts in the `neoforge-26-1` skill), plus a GameTest
+  start, inside the `RegisterEvent` for that registry (NeoForge facts in the `neoforge-1-21-1` skill), plus a GameTest
   that loads the old id.
 - **Changed saved format:** add a `MigrationStep` (version N to N+1, a pure function over the saved tag) to the format
   in `StorageSaveFormats` (Lib: `lib.save.SaveFormat`), plus a JUnit test of the step and, for block entities, a

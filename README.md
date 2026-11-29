@@ -1,8 +1,8 @@
 # MaxTech Lib and Storage
 
-NeoForge mods for Minecraft 26.1.2 (Java 25).
+NeoForge mods for Minecraft 1.21.1 (NeoForge 21.1.268, Java 21).
 
-- **MaxTech Storage** (`maxtech_storage`) is a digital storage network with autocrafting: channel-limited cables and hubs, drives and cells, terminals, ports, a controller cluster, research and optional AE2 and Refined Storage bridges. It runs on FE and needs only MaxTech Lib.
+- **MaxTech Storage** (`maxtech_storage`) is a digital storage network with autocrafting: channel-limited cables and hubs, drives and cells, terminals, ports, a controller cluster, research and (once the compat returns on 1.21.1) optional AE2 and Refined Storage bridges. It runs on FE and needs only MaxTech Lib.
 - **MaxTech Lib** (`maxtech_lib`) is the code library Storage builds on: the conduit and network frameworks, FE helpers, GUI components, config and presets, content and datagen helpers. It publishes an `-api` jar for addons.
 
 Each mod is split into `common` (game logic against Minecraft and the `Platform` interface) and `neoforge` (the loader glue). NeoForge is the only supported loader.

@@ -77,6 +77,10 @@ than reading it whole. Add or correct facts here when you verify or disprove som
 - A page whose `parent` isn't loaded drops out of the navigation (logged), it doesn't show at the top.
 - `progress:` frontmatter was Lib's old guide; it does nothing in GuideME.
 
+Main is on 1.21.1 with GuideME 21.1.22 (`gradle/libs.versions.toml`, jar-in-jar in Lib). The facts below were verified on
+26.1.14-beta and 26.1.15-beta for 26.1.2 and are not re-verified on 21.1.22; the website export and its workflow are
+not in main (#152).
+
 ## Verified facts: GuideME 26.1.14-beta and 26.1.15-beta (verified in its sources jar, by compiling, by `runData` and by the `guide_*` GameTests with GuideME loaded; the guide screen not yet seen in a running client)
 
 - **Official docs:** https://guideme.appliedenergistics.org/ (authoring, game scenes, supported Markdown, live preview, data-driven guides, integration incl. custom recipe types and website export, commands, search, translation). Read the docs page before guessing a tag. From the docs (2026-10-17, not all verified in our code):

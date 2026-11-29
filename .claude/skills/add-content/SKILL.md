@@ -58,7 +58,7 @@ Every cable is a block of its own (ADR-0012). One `ModContent.CONTENT.conduit(na
 
 ## Recipe types and compat
 
-A new recipe type needs a JEI category (`compat.jei`) and a KubeJS schema (`compat.kubejs`, built on Lib's helpers); GameTests fail when one is missing. Other-mod code lives only under `compat.<modid>` behind a `ModList` guard.
+A new recipe type needs a JEI category (`compat.jei`) and a KubeJS schema (`compat.kubejs`, built on Lib's helpers); GameTests fail when one is missing. Returns with compat: neither is in main on 1.21.1 yet, so the rule is paused. Other-mod code lives only under `compat.<modid>` behind a `ModList` guard.
 
 ## Content index
 

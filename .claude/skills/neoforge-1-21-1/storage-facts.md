@@ -1,6 +1,6 @@
 # Storage facts (verified)
 
-Verified Minecraft, NeoForge and repo facts found while building Storage, split out of the `neoforge-26-1` skill (`SKILL.md` beside this file holds the shared ones). Same rules: every entry says where it was verified, and a wrong one is fixed here in the same PR.
+Verified Minecraft, NeoForge and repo facts found while building Storage (written on 26.1.2, see "26.1 (for the later move back)" in `SKILL.md`; not re-verified on 1.21.1 unless an entry says so), split out of the `neoforge-1-21-1` skill (`SKILL.md` beside this file holds the shared ones). Same rules: every entry says where it was verified, and a wrong one is fixed here in the same PR.
 
 Parts, by topic. A new section goes at the end of the part it fits:
 

@@ -18,7 +18,7 @@ patches and recounts, terminal deltas, display updates, saves of changed cells.
   Recurring work is spread over ticks by position hash, never all on the same tick.
 - **No lookups per tick.** No `getCapability` or `getBlockEntity` in a loop: keep a Lib `CachedBlockLookup` (a
   `BlockCapabilityCache`) in a field and react to its invalidation. See the capability cache entry in
-  `neoforge-26-1/SKILL.md` for the two ways it breaks.
+  `neoforge-1-21-1/SKILL.md` for the two ways it breaks.
 - **No allocation.** No streams, lambdas, boxing, iterators over boxed maps or new collections. Use fastutil primitive
   maps keyed by interned key ids, reused mutable `BlockPos`, plain loops. Storage never keeps `ItemStack`s in its
   index.
@@ -110,5 +110,5 @@ finish)` and keep `tick()` free of allocation, since it runs inside the measured
   measured code. Repeated copies run side by side in one level, so level-wide budgets fail then; only the profile
   counts.
 
-Record what a profile or bench taught you about an API's cost in `neoforge-26-1/SKILL.md` or `storage-facts.md`, like
+Record what a profile or bench taught you about an API's cost in `neoforge-1-21-1/SKILL.md` or `storage-facts.md`, like
 the transaction stack walk above.

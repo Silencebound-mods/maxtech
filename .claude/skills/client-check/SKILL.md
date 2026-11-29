@@ -6,7 +6,7 @@ description: Checking a change in a running dev client - starting runClient, the
 # Checking things in a running client
 
 GameTests run a server only, so models, block entity renderers, screens, widgets, overlays and the guide are never
-drawn in CI. Facts about them in `neoforge-26-1/SKILL.md` and `storage-facts.md` say "not yet seen in a running
+drawn in CI. Facts about them in `neoforge-1-21-1/SKILL.md` and `storage-facts.md` say "not yet seen in a running
 client" until someone looks: `rg -n "not yet seen in a|not run in a client" .claude/skills` lists them.
 
 ## Automatic screenshots (check visuals yourself first)
@@ -14,6 +14,9 @@ client" until someone looks: `rg -n "not yet seen in a|not run in a client" .cla
 ```
 ./gradlew :lib:neoforge:runScreenshots -Pscene=pipes        # also toolkit; Farms: labtubes; Storage: a station id
 ```
+
+Not in main on 1.21.1: `runScreenshots` (and its scenes) was left out of #152 and returns later. Until then use
+`runClient` and the showcase stations below, and ask the owner to look.
 
 A dev client opens a window, creates a fresh flat world (no title or first-start screen), builds the scene, takes
 each shot and quits: about 25 s after the first build, all on one Gradle call (run it in the foreground or in the
@@ -42,7 +45,7 @@ a right click and runs the action on the open screen (`screen -> {}` for none); 
 ## Starting the client
 
 ```
-./gradlew :storage:neoforge:runClient            # add -PwithAe2=true etc. for optional mods (CLAUDE.md)
+./gradlew :storage:neoforge:runClient            # optional-mod flags (-PwithAe2 etc.) return with compat
 ```
 
 Run it in the background; the first start takes a few minutes. The game window needs a person (or computer use, if

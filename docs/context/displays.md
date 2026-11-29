@@ -3,7 +3,7 @@
 Orientation for work on display panels, list screens and smart labels. Paths are under
 `storage/common/src/main/java/dev/silencebound/maxtech/storage/` unless noted. Details and owner checks per feature:
 `milestones/M7C/state.md` (milestone notes) (list screens, items 15, 16, 18, 19) and `milestones/M7L2.md` (milestone notes) for text and chart
-screens. Verified API facts: `.claude/skills/neoforge-26-1/storage-facts.md`.
+screens. Verified API facts: `.claude/skills/neoforge-1-21-1/storage-facts.md`.
 
 ## Types
 

@@ -1,6 +1,6 @@
 # CLAUDE.md — MaxTech Storage
 
-Two NeoForge mods for Minecraft 26.1.2 (Java 25): **MaxTech Storage** (`maxtech_storage`, `storage/`) and the library it
+Two NeoForge mods for Minecraft 1.21.1 (NeoForge 21.1.268, Java 21): **MaxTech Storage** (`maxtech_storage`, `storage/`) and the library it
 builds on, **MaxTech Lib** (`maxtech_lib`, `lib/`). Each is split into `common` (game logic) and `neoforge` (the
 `Platform` implementation and loader glue). Requirements: `PRD.md` and `storage/PRD.md`. Mod rules: `storage/CLAUDE.md`,
 `lib/CLAUDE.md`. How we work (risk tiers, review, agents, CI): `docs/workflow.md`. Packages: `dev.silencebound.maxtech.lib`
@@ -15,31 +15,26 @@ builds on Lib's public api only; its rules: `farms/CLAUDE.md`.
 ./gradlew :storage:neoforge:runGameTestServer -Pgametest='maxtech_storage:foo_*'   # only your tests while iterating
 ./gradlew :storage:neoforge:runData              # datagen (same for lib); commit the generated files
 ./gradlew :storage:neoforge:runClient            # dev client; /maxtech_storage showcase [<station> [here]|list|clear|reset-steps]
-./gradlew :lib:neoforge:runScreenshots -Pscene=pipes   # client shots without clicks, then Read the PNGs (client-check)
 ./gradlew spotlessApply                          # format before committing
 scripts/pr.sh merge <pr>                         # wait for green CI and squash-merge (run in the background)
 ```
 
-Optional mods join dev runs only behind a flag (`-P<flag>=true`, or set it in `~/.gradle/gradle.properties`); never the
-jar, datagen or CI:
-
-```
--PwithAe2=true        # AE2 bridge; also GameTests: -Pgametest='maxtech_storage:ae2_*'
--PwithRs=true         # Refined Storage bridge; also GameTests: -Pgametest='maxtech_storage:rs_*'
--PwithKubeJs=true     # KubeJS recipe schemas and script nodes (client and server only, never GameTests)
--PwithRei=true        # REI instead of JEI
--PwithCurios=true     # gadgets in Curios slots; also -Pgametest='maxtech_storage:curios_*'
--PwithCc=true         # CC: Tweaked peripheral on the controller; also GameTests: -Pgametest='maxtech_storage:cc_*'
--PwithFtbChunks=true  # FTB Chunks claim tests (All Rights Reserved: dev-only, never bundled)
-```
+The optional-mod dev flags (`-PwithAe2`, `-PwithRs`, `-PwithKubeJs`, `-PwithRei`, `-PwithCurios`, `-PwithCc`,
+`-PwithFtbChunks`, `-PwithJei`) and `runScreenshots` are gone from main with the compat they served; they return with
+compat. `-Pgametest` picks a namespace only (`maxtech_storage:*`), not a prefix.
 
 ## Facts that bite
 
-- Minecraft 26.1.x is unobfuscated; NeoForge changed a lot since 1.21. Never trust memory for APIs. Order of truth:
-  the `neoforge-26-1` skill (search it with `rg`, don't read it whole), `~/mc-reference/`, Gradle sources jars, web docs.
-  Record what you verify in `SKILL.md` or `storage-facts.md` in the same PR.
-- `common` may import only NeoForge's `transfer`, `fluids`, `capabilities` and `model.data`; everything else goes through
-  `Platform`. Rendering only through Blaze3D/vanilla APIs, never raw GL. Target is 26.1.2; no 26.2 APIs.
+- Main is Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21. The code was written for 26.1.2 first; internal `shim`
+  packages keep the 26.1 names (the vendored transfer api is a nested LGPL-2.1 jar). New code may call shim names; never
+  put new logic in a shim (details in the skill). Never trust memory for APIs. Order of truth: the NeoForge 21.1.268
+  sources jars in the Gradle cache, `~/mc-reference/Documentation` (`versioned_docs/version-1.21.1`), the
+  `neoforge-1-21-1` skill (search it with `rg`, don't read it whole; most entries are 26.1.2 facts, marked as such),
+  web docs. `~/mc-reference/NeoForge` is on `26.1.x`, not 1.21.1. Record what you verify in `SKILL.md` or
+  `storage-facts.md` in the same PR.
+- `common` may import only NeoForge's `fluids`, `capabilities` and `model.data` (`client.model.data` on 21.1) and the
+  transfer api, which on 1.21.1 is the vendored `lib.shim.transfer`; everything else goes through `Platform`. Rendering
+  only through Blaze3D/vanilla APIs, never raw GL. Target is 1.21.1; no 26.1 or later APIs except through the shims.
 - Error Prone and NullAway fail the build. Fix findings; suppress only a real false positive, with a one-line reason.
   Everything is non-null unless `@Nullable`; api methods return `Optional` or empty, not null.
 
