@@ -2,9 +2,15 @@ package dev.silencebound.maxtech.storage.tool.copier;
 
 import dev.silencebound.maxtech.storage.display.DisplayCopy;
 import dev.silencebound.maxtech.storage.display.DisplayItems;
+import dev.silencebound.maxtech.storage.display.DisplayPick;
+import dev.silencebound.maxtech.storage.display.DisplaySettings;
+import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.Level;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
@@ -25,16 +31,41 @@ public final class DisplayCopierItem extends Item {
         super(properties.stacksTo(1));
     }
 
+    /** Sneak-use in the air starts or ends the pick mode (see the class comment). */
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (!player.isSecondaryUseActive()) {
+            return InteractionResult.PASS;
+        }
+        if (level instanceof ServerLevel) {
+            player.sendOverlayMessage(Component.translatable(DisplayPickState.toggle(player, level.getGameTime())
+                    ? CopierContent.PICK_ON_KEY
+                    : CopierContent.PICK_OFF_KEY));
+        }
+        return InteractionResult.SUCCESS;
+    }
+
     // PLATFORM-LEAK: NeoForge's IItemExtension hook; it runs before the display's own use, which would open its screen.
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
         Player player = context.getPlayer();
-        if (player == null || !(context.getLevel()
-                .getBlockEntity(context.getClickedPos()) instanceof DisplayPanelBlockEntity panel)) {
+        if (player == null) {
             return InteractionResult.PASS;
         }
-        if (!(context.getLevel() instanceof ServerLevel level)) {
-            return InteractionResult.SUCCESS;
+        Level world = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        if (!(world instanceof ServerLevel level)) {
+            // The client cannot tell the pick mode; the server decides, and a display click is ours either way.
+            return world.getBlockEntity(pos) instanceof DisplayPanelBlockEntity
+                    ? InteractionResult.SUCCESS
+                    : InteractionResult.PASS;
+        }
+        boolean picking = !player.isSecondaryUseActive() && DisplayPickState.active(player, level.getGameTime());
+        if (picking) {
+            return pick(level, player, pos);
+        }
+        if (!(level.getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel)) {
+            return InteractionResult.PASS;
         }
         if (player.isSecondaryUseActive()) {
             player.sendOverlayMessage(Component.translatable(
@@ -46,6 +77,43 @@ public final class DisplayCopierItem extends Item {
             player.sendOverlayMessage(result.denied() > 0
                     ? Component.translatable(CopierContent.PARTLY_KEY, result.changed(), result.denied())
                     : Component.translatable(CopierContent.PASTED_KEY, result.changed()));
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    /** One click in the pick mode: a display is chosen, any other block is what the chosen display then shows. */
+    private static InteractionResult pick(ServerLevel level, Player player, BlockPos pos) {
+        long time = level.getGameTime();
+        if (level.getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel) {
+            if (!NetworkAccess.canConfigure(player, panel) || !DisplayPick.mayUse(level, player, pos)) {
+                player.sendOverlayMessage(Component.translatable(CopierContent.DENIED_KEY));
+            } else {
+                DisplayPickState.select(player, pos, level.dimension(), time);
+                player.sendOverlayMessage(Component.translatable(CopierContent.PICK_DISPLAY_KEY));
+            }
+            return InteractionResult.SUCCESS;
+        }
+        BlockPos chosen = DisplayPickState.selected(player, level.dimension());
+        if (chosen == null || !(level.getBlockEntity(chosen) instanceof DisplayPanelBlockEntity display)) {
+            player.sendOverlayMessage(Component.translatable(CopierContent.PICK_FIRST_KEY));
+            return InteractionResult.SUCCESS;
+        }
+        // The display is checked again: it may have changed hands or been broken since it was chosen.
+        if (!NetworkAccess.canConfigure(player, display) || !DisplayPick.mayUse(level, player, chosen)
+                || !DisplayPick.mayUse(level, player, pos)) {
+            player.sendOverlayMessage(Component.translatable(CopierContent.DENIED_KEY));
+        } else if (!DisplayPick.inRange(display, pos)) {
+            player.sendOverlayMessage(Component.translatable(CopierContent.PICK_FAR_KEY));
+        } else {
+            DisplaySettings settings = DisplayPick.resolve(level, display, pos);
+            if (settings == null) {
+                player.sendOverlayMessage(Component.translatable(CopierContent.PICK_NOTHING_KEY));
+            } else {
+                display.applyToWall(settings);
+                DisplayPickState.end(player);
+                player.sendOverlayMessage(Component.translatable(CopierContent.PICK_DONE_KEY,
+                        Component.translatable(settings.source().translationKey())));
+            }
         }
         return InteractionResult.SUCCESS;
     }
