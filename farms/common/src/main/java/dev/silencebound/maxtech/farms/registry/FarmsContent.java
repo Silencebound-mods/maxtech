@@ -12,6 +12,8 @@ import dev.silencebound.maxtech.farms.nutrient.CanisterTier;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.farms.vat.GelVatBlock;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
@@ -94,6 +96,15 @@ public final class FarmsContent {
             (Identifier id) -> new BlockItem(MIXER.get(), properties(id).useBlockDescriptionPrefix()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MixerBlockEntity>> MIXER_ENTITY = BLOCK_ENTITIES
             .register("mixer", () -> new BlockEntityType<>(MixerBlockEntity::new, Set.of(MIXER.get())));
+
+    public static final RegistryEntry<Block, GelVatBlock> GEL_VAT = BLOCKS.register("gel_vat",
+            (Identifier id) -> new GelVatBlock(
+                    BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))
+                            .mapColor(MapColor.METAL).strength(3.5F).sound(SoundType.METAL)));
+    public static final RegistryEntry<Item, BlockItem> GEL_VAT_ITEM = ITEMS.register("gel_vat",
+            (Identifier id) -> new BlockItem(GEL_VAT.get(), properties(id).useBlockDescriptionPrefix()));
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<GelVatBlockEntity>> GEL_VAT_ENTITY = BLOCK_ENTITIES
+            .register("gel_vat", () -> new BlockEntityType<>(GelVatBlockEntity::new, Set.of(GEL_VAT.get())));
 
     private FarmsContent() {
     }

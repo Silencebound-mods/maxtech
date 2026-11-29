@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.lab;
 
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -36,6 +37,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final ObjectArrayList<LabHubBlockEntity> hubs = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
+    private final ObjectArrayList<GelVatBlockEntity> vats = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
     LabNetworkLogic(ServerLevel level) {
@@ -115,13 +117,14 @@ final class LabNetworkLogic implements NetworkLogic {
     }
 
     /**
-     * Looks at every tube's neighbours for hubs and ports, marks the tube faces towards them and hands what it found to
-     * the lab. Runs on topology and neighbour events only.
+     * Looks at every tube's neighbours for hubs, ports, mixers and vats, marks the tube faces towards them and hands
+     * what it found to the lab. Runs on topology and neighbour events only.
      */
     private void rescan(Network network, LabNetwork lab) {
         hubs.clear();
         ports.clear();
         mixers.clear();
+        vats.clear();
         for (LongIterator it = network.nodes().iterator(); it.hasNext();) {
             long pos = it.nextLong();
             if (!Conduits.isChunkPresent(level, BlockPos.getX(pos), BlockPos.getZ(pos))) {
@@ -132,10 +135,11 @@ final class LabNetworkLogic implements NetworkLogic {
                 scanTube(tube, pos);
             }
         }
-        lab.update(hubs, ports, mixers);
+        lab.update(hubs, ports, mixers, vats);
         hubs.clear();
         ports.clear();
         mixers.clear();
+        vats.clear();
         lab.refreshContents(graph());
     }
 
@@ -176,6 +180,11 @@ final class LabNetworkLogic implements NetworkLogic {
                 faces |= bit;
                 if (!mixers.contains(mixer)) {
                     mixers.add(mixer);
+                }
+            } else if (neighbour instanceof GelVatBlockEntity vat && !vat.isRemoved()) {
+                faces |= bit;
+                if (!vats.contains(vat)) {
+                    vats.add(vat);
                 }
             }
         }

@@ -14,6 +14,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
     protected void addTranslations() {
         add("block.maxtech_farms.basic_medium", "Basic Medium");
         add("block.maxtech_farms.fluid_port", "Lab Fluid Port");
+        add("block.maxtech_farms.gel_vat", "Gel Vat");
         add("block.maxtech_farms.lab_hub", "Lab Hub");
         add("block.maxtech_farms.lab_tube", "Lab Tube");
         add("block.maxtech_farms.mixer", "Mixer");
@@ -67,7 +68,22 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.sampler.capacityMu.tooltip", "MU a fully charged sampler holds.");
         add("maxtech_farms.configuration.sampler.muPerSample", "Cost per sample (MU)");
         add("maxtech_farms.configuration.sampler.muPerSample.tooltip", "MU the sampler spends on one sample.");
+        add("maxtech_farms.configuration.rolls", "Rolls");
+        add("maxtech_farms.configuration.rolls.cycleTicks", "Cycle (ticks)");
+        add("maxtech_farms.configuration.rolls.cycleTicks.tooltip",
+                "Ticks between a lab's batched rolls of its specimens.");
+        add("maxtech_farms.configuration.rolls.muPerRoll", "Energy per roll (MU)");
+        add("maxtech_farms.configuration.rolls.muPerRoll.tooltip",
+                "MU one roll of one specimen takes from the hub's store; scales with the output.");
+        add("maxtech_farms.configuration.rolls.nutrientPerRoll", "Nutrient per roll (mB)");
+        add("maxtech_farms.configuration.rolls.nutrientPerRoll.tooltip",
+                "Nutrient one roll of one specimen takes from the hub's tank, in mB; scales with the output.");
         add("message.maxtech_farms.fluid_port.feeds", "Feeds the lab hub");
+        add("message.maxtech_farms.gel_vat.empty", "No specimen in the gel vat");
+        add("message.maxtech_farms.gel_vat.no_lab", "Not connected to a lab hub");
+        add("message.maxtech_farms.gel_vat.paused", "Culturing %s: paused, the hub's output is full");
+        add("message.maxtech_farms.gel_vat.refused", "Only mob specimens can be cultured in a gel vat");
+        add("message.maxtech_farms.gel_vat.running", "Culturing %s");
         add("message.maxtech_farms.fluid_port.no_hub", "No lab hub on these lab tubes");
         add("message.maxtech_farms.sampler.boss", "Bosses can't be sampled");
         add("message.maxtech_farms.sampler.no_charge", "The sampler needs charge");

@@ -33,6 +33,9 @@ public final class FarmsServerConfig {
     private static final IntSupplier CANISTER_MEDIUM;
     private static final IntSupplier CANISTER_LARGE;
     private static final IntSupplier MIXER_TANK_CAPACITY;
+    private static final IntSupplier ROLLS_CYCLE_TICKS;
+    private static final LongSupplier ROLLS_NUTRIENT_PER_ROLL;
+    private static final LongSupplier ROLLS_MU_PER_ROLL;
 
     private static volatile @Nullable ConfigFile file;
 
@@ -65,6 +68,16 @@ public final class FarmsServerConfig {
         BUILDER.push("mixer");
         MIXER_TANK_CAPACITY = BUILDER.comment("Water and medium each of the mixer's two tanks hold, in mB.")
                 .defineInRange("tankCapacity", CONFIG.intDefault("mixer.tankCapacity"), 1000, 1_000_000);
+        BUILDER.pop();
+        BUILDER.push("rolls");
+        ROLLS_CYCLE_TICKS = BUILDER.comment("Ticks between a lab's batched rolls of its specimens.")
+                .defineInRange("cycleTicks", CONFIG.intDefault("rolls.cycleTicks"), 20, 72_000);
+        ROLLS_NUTRIENT_PER_ROLL = BUILDER
+                .comment("Nutrient one roll of one specimen takes from the hub's tank, in mB; scales with the output.")
+                .defineInRange("nutrientPerRoll", CONFIG.longDefault("rolls.nutrientPerRoll"), 0L, 1_000_000L);
+        ROLLS_MU_PER_ROLL = BUILDER
+                .comment("MU one roll of one specimen takes from the hub's store; scales with the output.")
+                .defineInRange("muPerRoll", CONFIG.longDefault("rolls.muPerRoll"), 0L, 1L << 30);
         BUILDER.pop();
     }
 
@@ -122,6 +135,23 @@ public final class FarmsServerConfig {
     /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */
     public static int mixerTankCapacity() {
         return loadedInt(MIXER_TANK_CAPACITY, "mixer.tankCapacity");
+    }
+
+    /** Ticks between a lab's rolls ({@code rolls.cycleTicks}); the preset default while none is loaded. */
+    public static int rollsCycleTicks() {
+        return loadedInt(ROLLS_CYCLE_TICKS, "rolls.cycleTicks");
+    }
+
+    /**
+     * mB of nutrient per roll of one specimen ({@code rolls.nutrientPerRoll}); the preset default while none is loaded.
+     */
+    public static long rollsNutrientPerRoll() {
+        return loadedOr(ROLLS_NUTRIENT_PER_ROLL, "rolls.nutrientPerRoll");
+    }
+
+    /** MU per roll of one specimen ({@code rolls.muPerRoll}); the preset default while none is loaded. */
+    public static long rollsMuPerRoll() {
+        return loadedOr(ROLLS_MU_PER_ROLL, "rolls.muPerRoll");
     }
 
     /** Where the built-in presets and the declared values disagree; empty when they agree. */

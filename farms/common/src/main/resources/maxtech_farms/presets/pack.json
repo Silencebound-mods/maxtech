@@ -6,5 +6,8 @@
   "canister.smallMb": 1000,
   "canister.mediumMb": 4000,
   "canister.largeMb": 16000,
-  "mixer.tankCapacity": 4000
+  "mixer.tankCapacity": 4000,
+  "rolls.cycleTicks": 400,
+  "rolls.nutrientPerRoll": 100,
+  "rolls.muPerRoll": 200
 }

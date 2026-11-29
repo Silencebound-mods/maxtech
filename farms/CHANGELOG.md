@@ -6,6 +6,11 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Gel vat (`maxtech_farms:gel_vat`, FM1's minimal specimen block): holds one mob specimen (click to put one in,
+  sneak with an empty hand to take it out, empty hand shows its state), drops with it. Beside a lab tube it joins the
+  lab: every `rolls.cycleTicks` (400) the lab rolls all its specimens' mob loot tables in one pass into the hub's
+  output, for `rolls.nutrientPerRoll` (100 mB) and `rolls.muPerRoll` (200 MU) per specimen from the hub (placeholder
+  numbers). A lab short of either rolls what it can pay; a full output pauses it until something is taken out.
 - Basic nutrient medium (`maxtech_farms:basic_medium`): a pale green fluid with source, flowing, liquid block and
   bucket, in the fluid tag `maxtech_farms:nutrient_media`. The lab hub's tank now takes only nutrient media (water and
   lava no longer go in; a lava bucket used on the hub goes to the fuel slot).

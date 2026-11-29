@@ -31,17 +31,18 @@ final class FarmsModelProvider extends ModelProvider {
     @Override
     protected Stream<? extends Holder<Block>> getKnownBlocks() {
         // The lab tube's block state comes from Lib, which draws every conduit.
-        return Stream.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(), FarmsContent.MIXER.get(),
-                NutrientFluids.BASIC_BLOCK.get()).map(BuiltInRegistries.BLOCK::wrapAsHolder);
+        return Stream
+                .of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(), FarmsContent.MIXER.get(),
+                        FarmsContent.GEL_VAT.get(), NutrientFluids.BASIC_BLOCK.get())
+                .map(BuiltInRegistries.BLOCK::wrapAsHolder);
     }
 
     @Override
     protected Stream<? extends Holder<Item>> getKnownItems() {
-        return Stream
-                .of(FarmsContent.SAMPLER.get(), FarmsContent.SPECIMEN.get(), FarmsContent.LAB_HUB_ITEM.get(),
-                        FarmsContent.FLUID_PORT_ITEM.get(), LabTubes.TUBE.item().get(), FarmsContent.MIXER_ITEM.get(),
-                        FarmsContent.CANISTER_SMALL.get(), FarmsContent.CANISTER_MEDIUM.get(),
-                        FarmsContent.CANISTER_LARGE.get(), NutrientFluids.BASIC_BUCKET.get())
+        return Stream.of(FarmsContent.SAMPLER.get(), FarmsContent.SPECIMEN.get(), FarmsContent.LAB_HUB_ITEM.get(),
+                FarmsContent.FLUID_PORT_ITEM.get(), LabTubes.TUBE.item().get(), FarmsContent.MIXER_ITEM.get(),
+                FarmsContent.CANISTER_SMALL.get(), FarmsContent.CANISTER_MEDIUM.get(),
+                FarmsContent.CANISTER_LARGE.get(), NutrientFluids.BASIC_BUCKET.get(), FarmsContent.GEL_VAT_ITEM.get())
                 .map(BuiltInRegistries.ITEM::wrapAsHolder);
     }
 
@@ -50,6 +51,7 @@ final class FarmsModelProvider extends ModelProvider {
         blockModels.createTrivialCube(FarmsContent.LAB_HUB.get());
         blockModels.createTrivialCube(FarmsContent.FLUID_PORT.get());
         blockModels.createTrivialCube(FarmsContent.MIXER.get());
+        blockModels.createTrivialCube(FarmsContent.GEL_VAT.get());
         blockModels.createParticleOnlyBlock(NutrientFluids.BASIC_BLOCK.get(), Blocks.WATER);
         // A straight piece of the tube as the world draws it; Lib's item model definition names this model.
         itemModels.itemModelOutput.accept(LabTubes.TUBE.item().get(),

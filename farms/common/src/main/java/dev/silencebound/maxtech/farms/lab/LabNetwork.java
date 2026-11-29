@@ -1,7 +1,9 @@
 package dev.silencebound.maxtech.farms.lab;
 
+import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -13,6 +15,7 @@ import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
 import dev.silencebound.maxtech.lib.api.network.Network;
 import dev.silencebound.maxtech.lib.api.network.RouteTree;
+import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -47,7 +50,10 @@ import org.jspecify.annotations.Nullable;
  * Every tube shows the hub tank's fluid and level ({@link ConduitContents}), flowing from the hub: the upstream side of
  * a tube is its next step towards the hub along the network, worked out when the topology or the hub changes. The fill
  * step follows the tank with a margin ({@link TubeFill}), and the tubes are set again only when the fluid or the step
- * changes. The second lane (output flowing back) stays off until output moves through the lab. Server thread only.
+ * changes. The second lane (output flowing back) stays off until output moves through the lab.
+ * <p>
+ * The gel vats beside the tubes are the lab's specimens; {@link #rolls()} rolls them all in one batched pass per cycle
+ * into the hub's output. A vat beside two lab networks belongs to the first that took it. Server thread only.
  */
 public final class LabNetwork {
     private static final Direction[] SIDES = Direction.values();
@@ -60,6 +66,8 @@ public final class LabNetwork {
     private final ObjectArrayList<LabHubBlockEntity> refused = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
+    private final ObjectArrayList<GelVatBlockEntity> vats = new ObjectArrayList<>();
+    private final LabRolls rolls;
     private boolean dirty = true;
     /** Networks this lab merged into or split into since its last update; a hub on them keeps running. */
     private final ObjectArrayList<Network> successors = new ObjectArrayList<>();
@@ -76,6 +84,8 @@ public final class LabNetwork {
         this.network = network;
         upstream.defaultReturnValue(NO_UPSTREAM);
         this.energy = EnergyNetworks.of(level).createNetwork();
+        this.rolls = new LabRolls(this, level);
+        FarmsTasks.group(level).add(rolls);
     }
 
     /**
@@ -123,6 +133,35 @@ public final class LabNetwork {
     /** Mixers powered by this lab's energy network. */
     public int mixerCount() {
         return mixers.size();
+    }
+
+    /** Gel vats in this lab. */
+    public int vatCount() {
+        return vats.size();
+    }
+
+    /** The vats the lab took, as of its last look at the tubes; live, read only. */
+    ObjectArrayList<GelVatBlockEntity> vats() {
+        return vats;
+    }
+
+    /** The lab's rolls task: its specimens' batched rolls into the hub's output. */
+    public LabRolls rolls() {
+        return rolls;
+    }
+
+    /** A vat's specimen changed: the rolls look again. Called by the vat only. */
+    public void vatChanged() {
+        rolls.changed();
+    }
+
+    /**
+     * {@code changed}'s output buffer changed: a lab paused by a full output may roll again. Called by the hub only.
+     */
+    public void hubOutputChanged(LabHubBlockEntity changed) {
+        if (changed == hub) {
+            rolls.outputChanged();
+        }
     }
 
     /** Fluid ports feeding this lab. */
@@ -247,7 +286,7 @@ public final class LabNetwork {
      * let go.
      */
     void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
-            ObjectArrayList<MixerBlockEntity> foundMixers) {
+            ObjectArrayList<MixerBlockEntity> foundMixers, ObjectArrayList<GelVatBlockEntity> foundVats) {
         dirty = false;
         LabHubBlockEntity chosen = null;
         boolean chosenRunning = false;
@@ -309,7 +348,22 @@ public final class LabNetwork {
             mixer.setLab(this, true);
             mixers.add(mixer);
         }
+        for (int i = 0; i < vats.size(); i++) {
+            GelVatBlockEntity old = vats.get(i);
+            if (!foundVats.contains(old)) {
+                old.setLab(this, false);
+            }
+        }
+        vats.clear();
+        for (int i = 0; i < foundVats.size(); i++) {
+            GelVatBlockEntity vat = foundVats.get(i);
+            if (vat.isFreeFor(this)) {
+                vat.setLab(this, true);
+                vats.add(vat);
+            }
+        }
         successors.clear();
+        rolls.changed();
     }
 
     /**
@@ -438,6 +492,14 @@ public final class LabNetwork {
             mixers.get(i).setLab(this, false);
         }
         mixers.clear();
+        for (int i = 0; i < vats.size(); i++) {
+            vats.get(i).setLab(this, false);
+        }
+        vats.clear();
+        TaskGroup group = rolls.group();
+        if (group != null) {
+            group.remove(rolls);
+        }
         energy.dispose();
     }
 }

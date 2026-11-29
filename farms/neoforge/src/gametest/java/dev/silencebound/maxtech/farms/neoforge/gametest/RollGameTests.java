@@ -1,0 +1,341 @@
+package dev.silencebound.maxtech.farms.neoforge.gametest;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.hub.HubStorage;
+import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.lab.LabRolls;
+import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A lab's rolls: a gel vat's mob loot lands in the hub's output once per cycle, costing exactly the configured nutrient
+ * and MU per specimen; a lab short of either rolls what it can pay; an idle or mid-cycle lab runs nothing; a full
+ * output pauses the lab until an extraction wakes it; the next roll's time survives a save; and the vat takes a
+ * specimen by hand and drops with it.
+ */
+@EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
+public final class RollGameTests {
+    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final BlockPos HUB = new BlockPos(1, 1, 1);
+    private static final BlockPos TUBE = new BlockPos(2, 1, 1);
+    private static final BlockPos VAT = new BlockPos(3, 1, 1);
+    private static final BlockPos VAT_2 = new BlockPos(2, 1, 2);
+    /** Ticks a sleeping lab is watched for runs. */
+    private static final int QUIET = 60;
+    private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
+            Map.entry("rolls_loot_into_hub", RollGameTests::lootIntoHub),
+            Map.entry("rolls_cost_exact", RollGameTests::costExact),
+            Map.entry("rolls_short_rolls_what_it_can_pay", RollGameTests::shortRollsWhatItCanPay),
+            Map.entry("rolls_idle_sleeps", RollGameTests::idleSleeps),
+            Map.entry("rolls_pause_when_full", RollGameTests::pauseWhenFull),
+            Map.entry("rolls_save_mid_cycle", RollGameTests::saveMidCycle),
+            Map.entry("rolls_vat_hand_use", RollGameTests::vatHandUse),
+            Map.entry("rolls_vat_drops_specimen", RollGameTests::vatDropsSpecimen));
+
+    private RollGameTests() {
+    }
+
+    /** The test functions, registered on the mod bus; the GameTest source set only exists in dev runs. */
+    @SubscribeEvent
+    static void registerFunctions(RegisterEvent event) {
+        for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
+            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+        }
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("rolls"));
+        for (String name : TESTS.keySet()) {
+            event.registerTest(MaxtechFarms.id(name),
+                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
+                            new TestData<>(environment, STRUCTURE, 3 * cycle() + 200, 0, true)));
+        }
+    }
+
+    /** A cow specimen's roll puts raw beef (1 to 3, always) into the hub's output after one cycle, not before. */
+    private static void lootIntoHub(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, 1000, 5000);
+        GelVatBlockEntity vat = vatAt(helper, VAT, "cow");
+        long[] first = new long[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(hub.nextRoll() >= 0, "a cycle started"))
+                .thenExecute(() -> first[0] = hub.nextRoll()).thenExecuteAfter(cycle() / 2, () -> {
+                    helper.assertValueEqual(rolls(helper).rolled(), 0L, "rolls before the cycle ends");
+                    helper.assertValueEqual(count(hub, Items.BEEF), 0, "beef before the cycle ends");
+                }).thenWaitUntil(() -> helper.assertValueEqual(rolls(helper).rolled(), 1L, "rolls after a cycle"))
+                .thenExecute(() -> {
+                    int beef = count(hub, Items.BEEF);
+                    helper.assertTrue(beef >= 1 && beef <= 3, "a cow drops 1 to 3 beef, got " + beef);
+                    helper.assertTrue(helper.getLevel().getGameTime() >= first[0], "rolled at the cycle's end");
+                    helper.assertValueEqual(hub.nextRoll(), first[0] + cycle(), "the next cycle");
+                    helper.assertTrue(vat.lab().isPresent(), "the vat is in the lab");
+                }).thenSucceed();
+    }
+
+    /** Two specimens take exactly twice the per-roll nutrient and MU in one pass. */
+    private static void costExact(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, 1000, 5000);
+        vatAt(helper, VAT, "cow");
+        vatAt(helper, VAT_2, "chicken");
+        long nutrient = FarmsServerConfig.rollsNutrientPerRoll();
+        long mu = FarmsServerConfig.rollsMuPerRoll();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(rolls(helper).rolled(), 2L, "both specimens rolled"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(hub.storage().tank().amount(), 1000 - 2 * nutrient, "nutrient left");
+                    helper.assertValueEqual(hub.energy().stored(), 5000 - 2 * mu, "MU left");
+                    helper.assertTrue(count(hub, Items.BEEF) >= 1, "cow loot");
+                    helper.assertTrue(count(hub, Items.CHICKEN) >= 1, "chicken loot");
+                }).thenSucceed();
+    }
+
+    /** Nutrient for one roll of two: one specimen rolls, the other waits, and the cost is one roll's. */
+    private static void shortRollsWhatItCanPay(GameTestHelper helper) {
+        long nutrient = FarmsServerConfig.rollsNutrientPerRoll();
+        LabHubBlockEntity hub = lab(helper, nutrient + nutrient / 2, 5000);
+        vatAt(helper, VAT, "cow");
+        vatAt(helper, VAT_2, "cow");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(rolls(helper).rolled(), 1L, "one specimen rolled"))
+                .thenIdle(5).thenExecute(() -> {
+                    helper.assertValueEqual(rolls(helper).rolled(), 1L, "only one");
+                    helper.assertValueEqual(hub.storage().tank().amount(), nutrient / 2, "nutrient left");
+                    helper.assertValueEqual(hub.energy().stored(), 5000 - FarmsServerConfig.rollsMuPerRoll(),
+                            "MU left");
+                }).thenSucceed();
+    }
+
+    /** A lab without specimens and a lab mid-cycle run nothing; putting a specimen in wakes it. */
+    private static void idleSleeps(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, 1000, 5000);
+        GelVatBlockEntity vat = vatAt(helper, VAT, null);
+        long[] runs = new long[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.lab().isPresent(), "the vat joined"))
+                .thenIdle(5).thenExecute(() -> runs[0] = rolls(helper).runs()).thenIdle(QUIET).thenExecute(() -> {
+                    helper.assertValueEqual(rolls(helper).runs(), runs[0], "runs without a specimen");
+                    helper.assertValueEqual(hub.nextRoll(), -1L, "no cycle without a specimen");
+                    vat.setSpecimen(specimen("cow"));
+                }).thenWaitUntil(() -> helper.assertTrue(hub.nextRoll() >= 0, "a specimen starts a cycle"))
+                .thenExecute(() -> runs[0] = rolls(helper).runs()).thenIdle(QUIET).thenExecute(() -> {
+                    helper.assertValueEqual(rolls(helper).runs(), runs[0], "runs mid-cycle");
+                    helper.assertValueEqual(rolls(helper).rolled(), 0L, "rolls mid-cycle");
+                    helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "nutrient while idle");
+                    helper.assertValueEqual(hub.energy().stored(), 5000L, "MU while idle");
+                }).thenSucceed();
+    }
+
+    /**
+     * A full output pauses the lab: no roll, nothing taken and no runs; taking a stack out through the item capability
+     * wakes it and it rolls at once.
+     */
+    private static void pauseWhenFull(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, 1000, 5000);
+        for (int slot = HubStorage.OUTPUT_FIRST; slot < HubStorage.SAMPLER; slot++) {
+            hub.storage().slots().set(slot, new ItemStack(Items.STONE, 64));
+        }
+        vatAt(helper, VAT, "cow");
+        long[] runs = new long[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(rolls(helper).isPaused(), "a full output pauses the lab"))
+                .thenExecute(() -> runs[0] = rolls(helper).runs()).thenIdle(QUIET).thenExecute(() -> {
+                    helper.assertValueEqual(rolls(helper).runs(), runs[0], "runs while paused");
+                    helper.assertValueEqual(rolls(helper).rolled(), 0L, "rolls while paused");
+                    helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "nutrient while paused");
+                    helper.assertValueEqual(hub.energy().stored(), 5000L, "MU while paused");
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        // A cow drops beef and leather: two stacks need two free slots.
+                        int taken = 0;
+                        for (int slot = HubStorage.OUTPUT_FIRST; slot < HubStorage.OUTPUT_FIRST + 2; slot++) {
+                            taken += hub.storage().itemHandler().extract(slot, ItemResource.of(Items.STONE), 64,
+                                    transaction);
+                        }
+                        helper.assertValueEqual(taken, 128, "stone taken out");
+                        transaction.commit();
+                    }
+                }).thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(rolls(helper).rolled(), 1L, "rolled once room opened");
+                    helper.assertFalse(rolls(helper).isPaused(), "no longer paused");
+                    helper.assertTrue(count(hub, Items.BEEF) >= 1, "beef in the freed slot");
+                    helper.assertValueEqual(hub.storage().tank().amount(),
+                            1000 - FarmsServerConfig.rollsNutrientPerRoll(), "nutrient for the roll");
+                }).thenSucceed();
+    }
+
+    /** A hub saved mid-cycle and loaded again rolls at the saved time, not a full cycle after the load. */
+    private static void saveMidCycle(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, 1000, 5000);
+        vatAt(helper, VAT, "cow");
+        long[] due = new long[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(hub.nextRoll() >= 0, "a cycle started"))
+                .thenExecuteAfter(cycle() / 2, () -> {
+                    due[0] = hub.nextRoll();
+                    CompoundTag saved = hub.saveCustomOnly(helper.getLevel().registryAccess());
+                    helper.setBlock(HUB, Blocks.AIR);
+                    helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
+                    LabHubBlockEntity loaded = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+                    loaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
+                            helper.getLevel().registryAccess(), saved));
+                    helper.assertValueEqual(loaded.nextRoll(), due[0], "next roll after the load");
+                }).thenWaitUntil(() -> helper.assertValueEqual(rolls(helper).rolled(), 1L, "rolled after the load"))
+                .thenExecute(() -> {
+                    long now = helper.getLevel().getGameTime();
+                    helper.assertTrue(now >= due[0] && now <= due[0] + 5,
+                            "rolled at the saved time " + due[0] + ", now " + now);
+                    LabHubBlockEntity loaded = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+                    helper.assertValueEqual(loaded.storage().tank().amount(),
+                            1000 - FarmsServerConfig.rollsNutrientPerRoll(), "nutrient of the loaded hub");
+                }).thenSucceed();
+    }
+
+    /**
+     * A mob specimen goes in by hand (one of the stack), a second does not, sneaking with an empty hand takes it out.
+     */
+    private static void vatHandUse(GameTestHelper helper) {
+        GelVatBlockEntity vat = vatAt(helper, VAT, null);
+        ServerPlayer player = player(helper);
+        ItemStack held = specimen("cow").copyWithCount(3);
+        use(helper, player, held, VAT);
+        helper.assertValueEqual(vat.specimen().getCount(), 1, "one specimen in the vat");
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "two left in the hand");
+        use(helper, player, player.getMainHandItem(), VAT);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "a full vat takes no second one");
+        ItemStack crop = SpecimenItem.of(Specimen.fresh(SpecimenKind.CROP, Identifier.withDefaultNamespace("wheat")));
+        helper.assertFalse(GelVatBlockEntity.accepts(crop), "a crop specimen is not a mob");
+        helper.assertFalse(GelVatBlockEntity.accepts(specimen("wither")), "bosses are refused");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setShiftKeyDown(true);
+        use(helper, player, ItemStack.EMPTY, VAT);
+        helper.assertTrue(vat.specimen().isEmpty(), "taken out");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(player.getMainHandItem(), specimen("cow")),
+                "the specimen in the hand");
+        helper.succeed();
+    }
+
+    /** A broken vat drops itself with its specimen, which comes back when it is placed again. */
+    private static void vatDropsSpecimen(GameTestHelper helper) {
+        GelVatBlockEntity vat = vatAt(helper, VAT, "cow");
+        helper.getLevel().destroyBlock(helper.absolutePos(VAT), true);
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(VAT)).inflate(3),
+                entity -> entity.getItem().is(FarmsContent.GEL_VAT_ITEM.get()));
+        helper.assertValueEqual(drops.size(), 1, "dropped vats");
+        helper.assertTrue(vat.isRemoved(), "the vat is gone");
+        ItemStack item = drops.get(0).getItem().copy();
+        drops.get(0).discard();
+        BlockPos place = new BlockPos(5, 1, 1);
+        helper.setBlock(place.below(), Blocks.STONE);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, item);
+        BlockPos below = helper.absolutePos(place.below());
+        item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(below), Direction.UP, below, false)));
+        GelVatBlockEntity placed = helper.getBlockEntity(place, GelVatBlockEntity.class);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(placed.specimen(), specimen("cow")),
+                "the specimen came back");
+        helper.succeed();
+    }
+
+    static int cycle() {
+        return FarmsServerConfig.rollsCycleTicks();
+    }
+
+    /** A hub at {@link #HUB} with {@code nutrient} mB of basic medium and {@code mu} MU, and a tube beside it. */
+    private static LabHubBlockEntity lab(GameTestHelper helper, long nutrient, long mu) {
+        helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
+        LabHubBlockEntity hub = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+        hub.storage().tank().set(FluidKey.of(NutrientFluids.BASIC_SOURCE.get()), nutrient);
+        hub.energy().setStored(mu);
+        helper.setBlock(TUBE, LabTubes.TUBE.block().get());
+        return hub;
+    }
+
+    /** A gel vat at {@code pos} holding a fresh specimen of {@code mob} (a vanilla id), or empty for null. */
+    static GelVatBlockEntity vatAt(GameTestHelper helper, BlockPos pos, @Nullable String mob) {
+        helper.setBlock(pos, FarmsContent.GEL_VAT.get());
+        GelVatBlockEntity vat = helper.getBlockEntity(pos, GelVatBlockEntity.class);
+        if (mob != null) {
+            vat.setSpecimen(specimen(mob));
+        }
+        return vat;
+    }
+
+    static ItemStack specimen(String mob) {
+        return SpecimenItem.of(Specimen.fresh(SpecimenKind.MOB, Identifier.withDefaultNamespace(mob)));
+    }
+
+    private static LabRolls rolls(GameTestHelper helper) {
+        LabNetwork lab = LabNetwork.at(helper.getLevel(), helper.absolutePos(TUBE)).orElse(null);
+        if (lab == null) {
+            throw helper.assertionException("no lab network at the tube");
+        }
+        return lab.rolls();
+    }
+
+    static int count(LabHubBlockEntity hub, Item item) {
+        int total = 0;
+        for (int slot = HubStorage.OUTPUT_FIRST; slot < HubStorage.SAMPLER; slot++) {
+            ItemStack stack = hub.storage().slots().stack(slot);
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
+    private static ServerPlayer player(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        return player;
+    }
+
+    private static void use(GameTestHelper helper, ServerPlayer player, ItemStack stack, BlockPos pos) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        BlockPos absolute = helper.absolutePos(pos);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(absolute), Direction.UP, absolute, false));
+    }
+}
