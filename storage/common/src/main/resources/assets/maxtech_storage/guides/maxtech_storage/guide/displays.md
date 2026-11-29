@@ -32,8 +32,8 @@ the cable behind the screen.
 
 A <ItemLink id="maxtech_storage:full_display" /> is a whole block with the screen on one face and the same settings,
 sources and styles as a panel. It joins walls only with other full-block displays and links to cables on its five sides
-without the screen. Craft it from a panel and a small cell casing; one shapeless craft turns it back into the panel
-with its settings and returns the casing.
+without the screen. Craft it from a panel and a small cell casing; the settings come along. One shapeless craft turns it back into the
+panel with its settings and returns the casing.
 
 <RecipeFor id="maxtech_storage:full_display" />
 

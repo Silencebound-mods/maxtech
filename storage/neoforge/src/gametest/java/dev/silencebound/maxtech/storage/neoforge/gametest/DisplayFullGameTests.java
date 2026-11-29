@@ -218,12 +218,14 @@ public final class DisplayFullGameTests {
      */
     private static void recipeRoundTrip(GameTestHelper helper) {
         ItemStack panel = new ItemStack(DisplayContent.PANEL.item().get());
+        panel.set(ModDataComponents.DISPLAY_SETTINGS.get(), CONFIGURED);
         ItemStack casing = new ItemStack(CellContent.SMALL_CELL_CASING.get());
         CraftingInput forward = CraftingInput.of(3, 3, grid(panel, casing));
         RecipeHolder<CraftingRecipe> toFull = recipe(helper, forward);
         ItemStack made = toFull.value().assemble(forward);
         helper.assertTrue(made.is(DisplayContent.FULL.item().get()), "the full-block display is crafted");
-        made.set(ModDataComponents.DISPLAY_SETTINGS.get(), CONFIGURED);
+        helper.assertValueEqual(made.getOrDefault(ModDataComponents.DISPLAY_SETTINGS.get(), DisplaySettings.DEFAULT),
+                CONFIGURED, "the settings on the full-block display");
 
         CraftingInput back = CraftingInput.of(3, 3, grid(made, ItemStack.EMPTY));
         RecipeHolder<CraftingRecipe> toPanel = recipe(helper, back);

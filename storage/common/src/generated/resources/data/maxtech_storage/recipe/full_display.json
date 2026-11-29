@@ -1,10 +1,8 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "minecraft:crafting_transmute",
   "category": "redstone",
-  "ingredients": [
-    "#maxtech_storage:display_panel",
-    "#maxtech_storage:small_cell_casing"
-  ],
+  "input": "#maxtech_storage:display_panel",
+  "material": "#maxtech_storage:small_cell_casing",
   "result": {
     "id": "maxtech_storage:full_display"
   }

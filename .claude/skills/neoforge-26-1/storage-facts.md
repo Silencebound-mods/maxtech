@@ -1135,7 +1135,7 @@ Parts, by topic. A new section goes at the end of the part it fits:
   like a port; a full-block display (`full_display`, same block entity type and class family) links on every side but its
   screen. A stale saved `links` mask with side bits is cleared on the next scan (`StorageConnectivity.deviceLinks`), so
   old worlds re-form without a migration. `Item.getCraftingRemainder(ItemInstance)` on the full-block item returns the
-  casing, so the shapeless craft back to the panel leaves it in the grid (`CraftingRecipe.getRemainingItems`).
+  casing, so the shapeless craft back to the panel leaves it in the grid (`CraftingRecipe.getRemainingItems`). Vanilla's `crafting_transmute` (`TransmuteRecipe`, `TransmuteRecipeBuilder.transmute(category, input, material, result)`) copies the `input` stack's component patch onto the result (`createWithOriginalComponents`); the full-block recipe uses it (panel input, casing material), so settings survive the way forward. It is a vanilla crafting recipe, so recipe viewers and KubeJS need nothing new.
 
 ## Rich text on displays (2026-10-07; verified in the patched 26.1.2.109 sources, compiled, and by the `display_text_*` and `display_notice_markup` GameTests; the client side not yet seen in a running client)
 

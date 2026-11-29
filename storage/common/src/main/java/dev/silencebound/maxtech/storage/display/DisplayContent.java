@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
+import net.minecraft.data.recipes.TransmuteRecipeBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
@@ -70,16 +71,18 @@ public final class DisplayContent {
 
     /**
      * The full-block display: a panel and a small cell casing (the casing of the first tier, as the panel's basic
-     * signal processor is), shapeless, and back into the panel with its settings; the casing stays in the grid
-     * ({@link DisplayItems.FullItem}).
+     * signal processor is), crafted with its settings (transmute), and back into the panel with its settings; the
+     * casing stays in the grid ({@link DisplayItems.FullItem}).
      */
     public static final BlockEntry<DisplayFullBlock, DisplayItems.FullItem> FULL = ModContent.CONTENT
             .block("full_display", DisplayFullBlock::new)
             .properties(p -> p.mapColor(MapColor.COLOR_CYAN).strength(1.5F, 6.0F).sound(SoundType.METAL))
             .item(DisplayItems.FullItem::new).lang("Full-Block Display").loot(BlockLoot.SELF)
             .tag(BlockTags.MINEABLE_WITH_PICKAXE).itemTag(FULL_TAG)
-            .recipe((recipes, item) -> recipes.shapeless(RecipeCategory.REDSTONE, item).requires(PANEL_TAG)
-                    .requires(CellContent.casingTag(CellCasing.SMALL))
+            // A transmute recipe: the result takes the panel's data components, so its settings stay.
+            .recipe((recipes, item) -> TransmuteRecipeBuilder
+                    .transmute(RecipeCategory.REDSTONE, recipes.ingredient(PANEL_TAG),
+                            recipes.ingredient(CellContent.casingTag(CellCasing.SMALL)), item)
                     .unlockedBy("has_display_panel", recipes.has(PANEL_TAG)).save(recipes.output()))
             .recipe((recipes, item) -> ComponentCopyingRecipe.save(recipes.output(),
                     ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("display_panel_from_full")),
