@@ -32,11 +32,13 @@ port/tools/errormap.sh                     # regenerate, then one javac per work
 port/tools/errormap.sh --single            # ... or ONE javac over everything (faster, can hide errors)
 port/tools/errormap.sh --symbols           # ... plus the most common missing symbols per area
 port/tools/errormap.sh --mod storage --symbols  # Storage against the generated Lib, per area (storage-errors.md)
+(cd port && ./gradlew -PwithStorage=true :storage:common:test)               # Storage's unit tests (plain JUnit)
+(cd port && ./gradlew -PwithStorage=true :storage:neoforge:runGameTestServer) # Storage's GameTests (after --mod storage)
 ```
 
-Storage is ported area by area (`storage-errors.md`; saving and transfer compile since step 1): `convert.py --mod
-storage` adds `port/out/storage` (about two minutes instead of twenty seconds, so Lib's default stays `--mod lib`), and
-its Gradle projects join only with `-PwithStorage=true`, so Lib's `compileJava` and `test` stay green.
+Storage is ported area by area (`storage-errors.md`; saving and transfer compile since step 1, everything but the
+client's rendering, models and screens since step 2): `convert.py --mod storage` adds `port/out/storage` (about two
+minutes instead of twenty seconds, so Lib's default stays `--mod lib`), and its Gradle projects join only with `-PwithStorage=true`, so Lib's `compileJava` and `test` stay green.
 
 `:lib:neoforge:test` runs inside FML (ModDevGradle's `unitTest`, tested mod `maxtech_lib`), so tests can use the
 game's registries; it also runs common's tests under `shim/transfer/bridge/legacy`, which skip themselves in common's
@@ -68,10 +70,11 @@ runs in Git Bash on Windows too (`python3` or `python`, `;` classpath separator,
 | `exclude.txt` | main's files left out of the 1.21.1 build ("Left out") |
 | `ownership.txt` | generated file -> work package (`errors.md`, "Ownership") |
 | `projects/lib-common`, `projects/lib-neoforge` | the Gradle projects; their sources are `out/lib/<piece>/src/<set>/java` |
-| `projects/storage-common`, `projects/storage-neoforge` | Storage's projects (error map only, `-PwithStorage=true`), against the generated Lib |
+| `projects/storage-common`, `projects/storage-neoforge` | Storage's projects (`-PwithStorage=true`), against the generated Lib: error map, unit tests, GameTest server |
 | `rules/storage_shared.py` | Lib's package-wide rules and file-scoped shim moves, rescoped to Storage (`storage-errors.md`) |
 | `rules/storage_api.py` | 26.1 api moves every Storage area needs (tooltips, components, block entity data, `useItemOn`, menus) |
-| `rules/storage_<area>.py` | Storage's rules per area (`storage_saving`, `storage_compat`); applied in name order like Lib's |
+| `rules/storage_<area>.py` | Storage's rules per area (`storage_saving`, `storage_transfer`, `storage_network`, `storage_crafting`, `storage_logic`, `storage_tools`, `storage_other`, `storage_gametest`, `storage_gui`, `storage_compat`); applied in name order like Lib's |
+| `shim/storage/**/storage/shim/**` | Storage's own small adapters (`ItemResults`, `Remainders`, `SmithingParts`, `CodecJsonReloadListener`, `TickSlots`, `ComponentPatches`, `NameCache`) and the render stand-ins (`shim/render`, step 2) |
 | `projects/lib-neoforge` source set `gametestShim` | Lib's GameTest shims (`shim.gametest`) on their own, so Storage's GameTests see them but not Lib's GameTests |
 | `gradle/libs.versions.toml` | 1.21.1 dependency versions (main's catalog stays 26.1.2) |
 
@@ -110,6 +113,13 @@ of those bridges, KubeJS's plugin list and the Curios slot datagen. `rules/stora
 other files make into them; main installs each bridge behind `ModList.isLoaded`, so the 1.21.1 build acts as main does
 with none of those mods installed. Storage's `neoforge.mods.toml` drops their optional dependencies (KubeJS, Curios,
 AE2, FTB Teams, Refined Storage) until the compat step; Lib, NeoForge and Minecraft stay.
+
+Until the rendering step (step 3) `exclude.txt` also leaves out Storage's `neoforge/client` package (models, block
+entity renderers, key mapping and menu screen registration) and the model datagen (`*Models`, `ModelBoxes`,
+`StorageModelProvider`), and the client screenshot harness (`ShootClient`, `StorageScreenshotScenes`) as for Lib. A
+1.21.1 client so has no Storage models, renderers, key mappings or screens yet; servers and GameTests load none of it.
+Common's screens compile through the stand-in rules of `rules/storage_gui.py`, and its display painter against the
+render stand-ins in `shim/storage/.../shim/render`, which nothing reaches until the renderers come back.
 
 ## Shims and the transfer api
 
@@ -176,6 +186,19 @@ Where the 1.21.1 build intentionally differs from main:
   handler last as ports do: it moves at once, counts what really moved, and `LegacyDirectJournal` undoes exactly that
   on rollback. A handler that refuses the opposite move (an insert-only slot) keeps or loses the difference, logged.
   So no dry run may reach a bus: the terminal's probe (`TerminalComfort.available`) reads the network's cached total.
+- Step 2 (compile gate; `storage-errors.md` lists them with their rules): `Item.use` returns a holder of the stack in
+  the hand after the use; `inventoryTick` runs on the server only, with the equipment slot read from NeoForge 21.1's
+  inventory index (`TickSlots`); the logic daytime watch reads one day time, 0 in dimensions with a fixed time (26.1
+  gives the End a clock of its own); the stonecutter options come in 1.21.1's stonecutter order; the goggles are an
+  `Equipable` (right click swaps them onto the head) instead of 26.1's equippable component; smithing patterns read a
+  recipe's slots from its serialized form (`SmithingParts`); `ByteBufCodecs.LONG` fields go as var longs; machine
+  recipes report no recipe book category (as Lib's); cooking recipes take 1.21.1's book category from the result;
+  loot modifiers have no priority; the showcase's structure capture ignores one block (structure void, or air for
+  guide scenes); 26.1's `UPDATE_SKIP_ON_PLACE` is dropped (onPlace runs; GameTests only).
+- The librarian's research notes trade is missing: 26.1's villager trades are a datapack registry that 1.21.1 lacks
+  (owner decision open), so its GameTest fails on purpose.
+- GuideME 21.1 has no website export, so `guide_guideme_web` is dropped; the texture unit tests (main's generators
+  against main's textures) run on main only.
 
 ## Versions
 
