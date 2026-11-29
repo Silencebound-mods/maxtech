@@ -45,6 +45,11 @@ class IncrementalTest(unittest.TestCase):
     def rule(self, new):
         (self.port / "rules" / "core.py").write_text(RULE % new, encoding="utf-8")
 
+    def module(self, name, new, files=None):
+        scope = "" if files is None else f", files={files!r}"
+        (self.port / "rules" / f"{name}.py").write_text(
+            f"from framework import Rename\nRULES = [Rename('Bar', '{new}'{scope})]\n", encoding="utf-8")
+
     def src(self, rel, text):
         f = self.main / JAVA / rel
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +88,43 @@ class IncrementalTest(unittest.TestCase):
         self.rule("Baz")
         self.assertEqual(self.run_convert(), ["A.java", "B.java", "data.json"])
         self.assertEqual(self.out("a/A.java").read_text(), "class Baz {}\n")
+
+    def test_scoped_module_change_converts_only_its_files(self):
+        self.module("area", "Q1", (f"{JAVA}/a/A.java",))
+        self.run_convert()
+        self.assertEqual(self.out("a/A.java").read_text(), "class Q1 {}\n")
+        self.module("area", "Q2", (f"{JAVA}/a/A.java",))
+        self.assertEqual(self.run_convert(), ["A.java"])
+        self.assertEqual(self.out("a/A.java").read_text(), "class Q2 {}\n")
+
+    def test_widened_glob_picks_up_new_files(self):
+        self.module("area", "Q1", (f"{JAVA}/a/A.java",))
+        self.run_convert()
+        self.module("area", "Q1", (f"{JAVA}/a/*.java",))
+        self.assertEqual(self.run_convert(), ["A.java", "B.java"])
+        self.assertEqual(self.out("a/B.java").read_text(), "class Foo2 { Q1 f; }\n")
+
+    def test_unscoped_module_change_converts_all_java(self):
+        self.module("area", "Q1")
+        self.run_convert()
+        self.module("area", "Q2")
+        self.assertEqual(self.run_convert(), ["A.java", "B.java"])
+
+    def test_removed_module_reconverts_its_files(self):
+        self.module("area", "Q1", (f"{JAVA}/a/A.java",))
+        self.run_convert()
+        (self.port / "rules" / "area.py").unlink()
+        self.assertEqual(self.run_convert(), ["A.java"])
+        self.assertEqual(self.out("a/A.java").read_text(), "class Bar {}\n")
+
+    def test_scoped_change_tree_equals_full_tree(self):
+        self.module("area", "Q1", (f"{JAVA}/a/A.java",))
+        self.run_convert()
+        self.module("area", "Q2", (f"{JAVA}/a/*.java",))
+        self.run_convert()
+        incremental = self.tree()
+        self.run_convert(full=True)
+        self.assertEqual(incremental, self.tree())
 
     def test_deleted_source_removes_output(self):
         self.run_convert()

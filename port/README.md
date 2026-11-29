@@ -37,7 +37,10 @@ port/tools/errormap.sh --mod storage --symbols  # Storage against the generated 
 
 `convert.py` is incremental: `port/out/.port/manifest.json` records each file's source hash, so a rerun converts only
 files whose main source changed (or that a shim or override touched) and deletes outputs whose source is gone. Any
-change to `convert.py`, a rule module, `exclude.txt`, `ownership.txt`, `--main` or `--mod` converts everything again.
+change to `convert.py`, `rules/framework.py`, `rules/core.py`, `exclude.txt`, `ownership.txt`, `--main` or `--mod` converts everything
+again. Another rules module is hashed on its own (with the modules it loads by name: `storage_shared` loads `gui` and
+`saving`); a change converts only the files that module's `files=` globs match, before or after the edit, so keep rules
+scoped.
 The result is byte-identical to `--full` (`python3 -I port/tests/test_incremental.py`). Timings: Storage (Lib plus
 Storage) 163 s full, 1.3 s unchanged or one source file changed; Lib 22 s full, 0.8 s.
 

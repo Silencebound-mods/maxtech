@@ -5,8 +5,9 @@
 
 1. Copies <main>/<mod>/{common,neoforge}/src/** to port/out/<mod>/... Incremental: port/out/.port/manifest.json
    records each file's source hash, rule hits and warnings; a file is converted again only when its source changed (or
-   an override or shim touched it last run). Any change to convert.py, the rules, exclude.txt, ownership.txt, --main
-   or --mod wipes port/out and converts everything, as does --full. Outputs without a source are deleted.
+   an override or shim touched it last run). Any change to convert.py, framework.py, core.py, exclude.txt, ownership.txt,
+   --main or --mod wipes port/out and converts everything, as does --full. A change to another rules module (or one it
+   loads, e.g. storage_shared loads gui) converts only the files whose rule globs match it. Outputs without a source are deleted.
    --mod storage adds Storage to Lib (only measured so far, port/storage-errors.md; the default lib keeps Lib's loop at seconds).
 2. Applies the rules: port/rules/core.py first, then every other port/rules/<package>.py in name order.
 3. Overlays port/shim/** (new, Lib-owned files; a shim may not replace a generated file).
@@ -28,6 +29,7 @@ import fnmatch
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -102,29 +104,30 @@ def load_ownership() -> dict[str, str]:
     return owners
 
 
-def convert_file(rel: str, src: Path, dest: Path, flat: list[tuple[str, framework.Rule]], owners: dict[str, str]
-                 ) -> tuple[dict[str, int], list[str]]:
-    """Copies one file and applies the rules matching it; returns the hits per rule index and the warnings."""
+def convert_file(rel: str, src: Path, dest: Path, flat: list[tuple[str, int, framework.Rule]],
+                 owners: dict[str, str]) -> tuple[dict[str, int], list[str], list[str]]:
+    """Copies one file and applies the rules matching it; returns the hits per "module:index", the warnings and the modules with a rule matching."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
     hits: dict[str, int] = {}
     warnings: list[str] = []
-    todo = [(i, name, r) for i, (name, r) in enumerate(flat) if r.matches(rel)]
+    todo = [(f"{name}:{j}", name, r) for name, j, r in flat if r.matches(rel)]
+    mods = sorted({name for _, name, _ in todo})
     if not todo:
-        return hits, warnings
+        return hits, warnings, mods
     text = original = dest.read_text(encoding="utf-8")
     for i, name, rule in todo:
         before, before_hits = text, rule.hits
         text = rule.apply(text, rel)
         if rule.hits != before_hits:
-            hits[str(i)] = rule.hits - before_hits
+            hits[i] = rule.hits - before_hits
         owner = owners.get(rel)
         if text != before and name != "core" and owner is not None and owner != name:
             warnings.append(f"rules/{name}.py ({rule.describe()}) changed {rel}, owned by {owner}; "
                             f"scope the rule with files=")
     if text != original:
         dest.write_text(text, encoding="utf-8")
-    return hits, warnings
+    return hits, warnings, mods
 
 
 def overlay(main: Path, generated: set[str], warnings: list[str], report: list[str]) -> tuple[set[str], set[str]]:
@@ -182,19 +185,36 @@ def tool_key(main: Path, pieces: tuple[str, ...]) -> str:
     """Hash of everything that is not a single source file: this script, the rules, their data files, the target."""
     h = hashlib.sha256()
     inputs = [Path(__file__).resolve(), Path(framework.__file__).resolve(), EXCLUDE, PORT / "ownership.txt"]
-    inputs += sorted((PORT / "rules").glob("*.py"))
+    inputs.append(PORT / "rules" / "core.py")
     for f in inputs:
         h.update(f.name.encode() + b"\0" + (f.read_bytes() if f.is_file() else b"-") + b"\0")
     h.update(f"{MANIFEST_VERSION}|{main}|{','.join(pieces)}".encode())
     return h.hexdigest()
 
 
-def load_manifest(key: str) -> dict[str, dict]:
+def module_hashes() -> dict[str, str]:
+    """Hash per rules module (not core): its file plus the modules it loads by name (storage_shared reads gui)."""
+    texts = {p.stem: p.read_bytes() for p in (PORT / "rules").glob("*.py") if p.stem not in ("core", "framework")}
+    uses = {n: {m for m in texts if m != n and re.search(rb"[\"']" + m.encode() + rb"(\.py)?[\"']", t)}
+            for n, t in texts.items()}
+    result = {}
+    for n in texts:
+        seen, todo = {n}, [n]
+        while todo:
+            for m in uses[todo.pop()]:
+                if m not in seen:
+                    seen.add(m)
+                    todo.append(m)
+        result[n] = hashlib.sha256(b"\0".join(m.encode() + b"=" + texts[m] for m in sorted(seen))).hexdigest()
+    return result
+
+
+def load_manifest(key: str) -> tuple[dict[str, dict], dict[str, str]]:
     try:
         data = json.loads((OUT / ".port" / MANIFEST).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
-    return data.get("files", {}) if data.get("key") == key else {}
+        return {}, {}
+    return (data.get("files", {}), data.get("modules", {})) if data.get("key") == key else ({}, {})
 
 
 def prune(expected: set[str]) -> int:
@@ -213,13 +233,16 @@ def prune(expected: set[str]) -> int:
 def run(main_dir: Path, mod: str = "lib", full: bool = False, check: bool = False) -> int:
     pieces = MODS["lib"] + (MODS["storage"] if mod == "storage" else ())
     key = tool_key(main_dir, pieces)
-    previous = {} if full else load_manifest(key)
+    previous, old_modules = ({}, {}) if full else load_manifest(key)
+    modules = module_hashes()
+    changed = {n for n in set(modules) | set(old_modules) if modules.get(n) != old_modules.get(n)}
     if not previous and OUT.exists():
         shutil.rmtree(OUT)
     excludes = {p: 0 for p in load_excludes()}
     sources = list_main(main_dir, pieces, excludes)
     rules = load_rules()
-    flat = [(name, r) for name, rs in rules for r in rs]
+    flat = [(name, j, r) for name, rs in rules for j, r in enumerate(rs)]
+    changed_rules = [r for name, _, r in flat if name in changed]
     owners = load_ownership()
     warnings: list[str] = []
     for pattern, hits in excludes.items():
@@ -232,19 +255,21 @@ def run(main_dir: Path, mod: str = "lib", full: bool = False, check: bool = Fals
         digest = sha_full(src)
         dest = OUT / rel
         old = previous.get(rel)
-        if old is not None and old["src"] == digest and not old["overlaid"] and dest.is_file():
+        if (old is not None and old["src"] == digest and not old["overlaid"] and dest.is_file()
+                and not changed.intersection(old["mods"]) and not any(r.matches(rel) for r in changed_rules)):
             entries[rel] = old
         else:
-            hits, warns = convert_file(rel, src, dest, flat, owners)
-            entries[rel] = {"src": digest, "hits": hits, "warnings": warns, "overlaid": False}
+            hits, warns, mods = convert_file(rel, src, dest, flat, owners)
+            entries[rel] = {"src": digest, "hits": hits, "warnings": warns, "overlaid": False, "mods": mods}
             converted += 1
     generated = set(entries)
-    for _, r in flat:
+    by_key = {f"{name}:{j}": r for name, j, r in flat}
+    for r in by_key.values():
         r.hits = 0
     for rel in sorted(entries):
         warnings += entries[rel]["warnings"]
         for i, n in entries[rel]["hits"].items():
-            flat[int(i)][1].hits += n
+            by_key[i].hits += n
 
     report = [f"main: {main_dir}", f"files: {len(sources)}", "", "excluded (files):"]
     report += [f"  {hits:6d}  {pattern}" for pattern, hits in excludes.items()]
@@ -261,7 +286,7 @@ def run(main_dir: Path, mod: str = "lib", full: bool = False, check: bool = Fals
 
     (OUT / ".port").mkdir(parents=True, exist_ok=True)
     (OUT / ".port" / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
-    (OUT / ".port" / MANIFEST).write_text(json.dumps({"key": key, "files": entries}, sort_keys=True), encoding="utf-8")
+    (OUT / ".port" / MANIFEST).write_text(json.dumps({"key": key, "modules": modules, "files": entries}, sort_keys=True), encoding="utf-8")
     for w in warnings:
         print("convert: warning:", w, file=sys.stderr)
     print(f"convert: {len(sources)} files ({converted} converted, {len(sources) - converted} unchanged, "
