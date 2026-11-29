@@ -268,6 +268,9 @@ Where the 1.21.1 build intentionally differs from main:
   test's area, so the drops lay next to later tests (`rules/storage_gametest.py`).
 - GuideME 21.1 has no website export, so `guide_guideme_web` is dropped; the texture unit tests (main's generators
   against main's textures) run on main only.
+- The display settings screen's preview draws straight into the screen inside its bounds (overrides
+  `DisplayPreviewRenderer`, `DisplayPreviewState`; registered by `shim/DisplayPreviewClient` with Lib's gui shim
+  drawers), as Lib's faces preview: 1.21.1 has no picture-in-picture renderers.
 - Farms: the lab hub's fuels come from NeoForge 21.1's burn time hook (`getBurnTime(RecipeType)`: item override and
   the furnace fuel data map), which all levels share; 26.1 asks the level's fuel table (`shim/farms/.../FuelValues`).
   A change of the sampler's charge alone does not replay the equip animation, through NeoForge's
