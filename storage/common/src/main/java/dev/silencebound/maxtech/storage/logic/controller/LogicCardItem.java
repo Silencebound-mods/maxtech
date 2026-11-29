@@ -3,12 +3,14 @@ package dev.silencebound.maxtech.storage.logic.controller;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -65,10 +67,8 @@ public final class LogicCardItem extends Item {
     }
 
     @Override
-    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
-            Player player, InteractionHand hand) {
-        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player, hand),
-                player.getItemInHand(hand));
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return new InteractionResultHolder<>(portUse(level, player, hand), player.getItemInHand(hand));
     }
 
     private InteractionResult portUse(Level level, Player player, InteractionHand hand) {
@@ -84,8 +84,7 @@ public final class LogicCardItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // Overridden, not called: Item marks the hook deprecated.
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> builder = portLines::add;
         LogicCard card = card(stack);
         if (card == null) {

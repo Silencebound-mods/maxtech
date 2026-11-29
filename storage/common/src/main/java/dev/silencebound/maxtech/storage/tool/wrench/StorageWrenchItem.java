@@ -83,8 +83,7 @@ public final class StorageWrenchItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         lines.accept(Component.translatable(WrenchContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.IntFunction;
 
 /**
@@ -117,7 +118,7 @@ public final class RuleCalls {
             return;
         }
         String key = Parameters.key(name);
-        java.util.Optional<Parameters.Param<K>> param = Parameters.find(target, key);
+        Optional<Parameters.Param<K>> param = Parameters.find(target, key);
         if (param.isEmpty()) {
             found.add(new GraphError(node.id(), setting, LogicLang.PARAM_UNKNOWN, key));
         } else if (param.get().kind() != kind) {

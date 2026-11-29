@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.display;
 
-import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
@@ -9,12 +8,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -30,6 +29,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
@@ -145,8 +145,8 @@ public class DisplayPanelBlock extends StorageDeviceBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, net.minecraft.world.level.Level portLevel, BlockPos pos,
-            BlockState portNewState, boolean movedByPiston) {
+    protected void onRemove(BlockState state, Level portLevel, BlockPos pos, BlockState portNewState,
+            boolean movedByPiston) {
         super.onRemove(state, portLevel, pos, portNewState, movedByPiston);
         if (state.is(portNewState.getBlock()) || !(portLevel instanceof ServerLevel level)) {
             return;

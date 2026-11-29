@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -180,8 +181,8 @@ public final class LogicEvaluator<K> {
         signalText = new String[watches];
         watchItem = new Object[watches];
         watchText = new String[watches];
-        java.util.Arrays.fill(signalText, "");
-        java.util.Arrays.fill(watchText, "");
+        Arrays.fill(signalText, "");
+        Arrays.fill(watchText, "");
         nodeItem = new Object[n];
         nodeItemRun = new long[n];
         watchValue = new long[watches];
@@ -289,7 +290,7 @@ public final class LogicEvaluator<K> {
      * memory keeps crossings from firing again.
      */
     public void everythingChanged() {
-        java.util.Arrays.fill(dirty, true);
+        Arrays.fill(dirty, true);
         for (int w = 0; w < watchDirty.length; w++) {
             watchDirty[w] = !graph.watches().get(w).kind().signal();
         }
@@ -381,7 +382,7 @@ public final class LogicEvaluator<K> {
             }
         }
         // Signals were read by the nodes; clear them before the actions, which may signal again (kept for next run).
-        java.util.Arrays.fill(watchSignal, false);
+        Arrays.fill(watchSignal, false);
         flush(context);
         starting = false;
         nextWake = earliestDue();
@@ -1293,10 +1294,10 @@ public final class LogicEvaluator<K> {
         }
         if (callCount == callItem.length) {
             int size = Math.max(4, callCount * 2);
-            callItem = java.util.Arrays.copyOf(callItem, size);
-            callItemParam = java.util.Arrays.copyOf(callItemParam, size);
-            callNumberParam = java.util.Arrays.copyOf(callNumberParam, size);
-            callNumber = java.util.Arrays.copyOf(callNumber, size);
+            callItem = Arrays.copyOf(callItem, size);
+            callItemParam = Arrays.copyOf(callItemParam, size);
+            callNumberParam = Arrays.copyOf(callNumberParam, size);
+            callNumber = Arrays.copyOf(callNumber, size);
         }
         boolean itemFits = itemParam >= 0 && itemParam < graph.params.size()
                 && graph.params.kinds[itemParam] == Parameters.ITEM && item != null;
@@ -1391,7 +1392,7 @@ public final class LogicEvaluator<K> {
         System.arraycopy(callItem, served, callItem, 0, rest);
         System.arraycopy(callNumberParam, served, callNumberParam, 0, rest);
         System.arraycopy(callNumber, served, callNumber, 0, rest);
-        java.util.Arrays.fill(callItem, rest, callCount, null);
+        Arrays.fill(callItem, rest, callCount, null);
         callCount = rest;
         if (rest > 0) {
             rerun = true;
@@ -1809,9 +1810,9 @@ public final class LogicEvaluator<K> {
         Object item = found == null ? NO_ITEM : found;
         if (eachCount == eachNode.length) {
             int size = Math.max(16, eachCount * 2);
-            eachNode = java.util.Arrays.copyOf(eachNode, size);
-            eachItem = java.util.Arrays.copyOf(eachItem, size);
-            eachValue = java.util.Arrays.copyOf(eachValue, size);
+            eachNode = Arrays.copyOf(eachNode, size);
+            eachItem = Arrays.copyOf(eachItem, size);
+            eachValue = Arrays.copyOf(eachValue, size);
             // The lookup table holds at most half its slots, so probes stay short.
             queueSlot = new int[size * 2];
             queueMark = new long[size * 2];

@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.research;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.label.LabelMenu;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import java.util.List;
 import java.util.function.Consumer;
@@ -13,8 +15,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.storage.label.LabelMenu;
-import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import org.jspecify.annotations.Nullable;
 
 /**

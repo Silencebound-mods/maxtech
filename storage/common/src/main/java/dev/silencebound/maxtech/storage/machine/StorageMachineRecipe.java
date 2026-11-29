@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -15,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
@@ -142,12 +144,12 @@ public record StorageMachineRecipe(MachineKind kind, Optional<String> mode, List
 
     /** The first output; machines use {@link #outputs} instead. */
     @Override
-    public ItemStack assemble(Input input, net.minecraft.core.HolderLookup.Provider registries) {
+    public ItemStack assemble(Input input, HolderLookup.Provider registries) {
         return getResultItem(registries);
     }
 
     @Override
-    public ItemStack getResultItem(net.minecraft.core.HolderLookup.Provider registries) {
+    public ItemStack getResultItem(HolderLookup.Provider registries) {
         return outputs.getFirst().item().create();
     }
 
@@ -187,7 +189,7 @@ public record StorageMachineRecipe(MachineKind kind, Optional<String> mode, List
      * A machine's slots as recipes read them: the input slots, then the catalyst slots, in {@link #getItem} order. The
      * block entity hands out one live view.
      */
-    public interface Input extends net.minecraft.world.item.crafting.RecipeInput {
+    public interface Input extends RecipeInput {
         /** The selected mode, or an empty string for a machine without modes. */
         String mode();
 

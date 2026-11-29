@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.util.StringRepresentable;
 
@@ -166,7 +167,7 @@ public record StockRule(Optional<StackKey> key, long keep, long restart, long ba
 
         @Override
         public String getSerializedName() {
-            return name().toLowerCase(java.util.Locale.ROOT);
+            return name().toLowerCase(Locale.ROOT);
         }
     }
 }

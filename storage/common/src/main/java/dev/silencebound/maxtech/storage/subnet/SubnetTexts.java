@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.subnet;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import java.util.Locale;
 
 /** The subnet controller's lang keys; the English lines are declared in {@link SubnetContent}. */
 public final class SubnetTexts {
@@ -26,6 +27,6 @@ public final class SubnetTexts {
 
     /** The one-line explanation of {@code mode} under the mode button. */
     public static String help(SubnetMode mode) {
-        return GUI_MODE_HELP_PREFIX + mode.name().toLowerCase(java.util.Locale.ROOT);
+        return GUI_MODE_HELP_PREFIX + mode.name().toLowerCase(Locale.ROOT);
     }
 }

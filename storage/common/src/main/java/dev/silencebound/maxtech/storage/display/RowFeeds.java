@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
-import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
 import dev.silencebound.maxtech.storage.display.alarm.AlarmFeed;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
 import dev.silencebound.maxtech.storage.display.material.MaterialFeed;
 import dev.silencebound.maxtech.storage.display.production.ProductionFeed;
 import dev.silencebound.maxtech.storage.display.task.TaskFeed;

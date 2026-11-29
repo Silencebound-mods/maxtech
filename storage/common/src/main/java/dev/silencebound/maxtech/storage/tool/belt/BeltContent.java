@@ -10,10 +10,10 @@ import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.Item;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.Item;
 
 /** The restock belt (M6e), its marks component, its menu type and its texts. */
 public final class BeltContent {

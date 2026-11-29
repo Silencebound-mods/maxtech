@@ -2,16 +2,17 @@ package dev.silencebound.maxtech.storage.network;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
-import dev.silencebound.maxtech.lib.info.InfoLookups;
-import dev.silencebound.maxtech.lib.info.ScannerItem;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.info.InfoLookups;
+import dev.silencebound.maxtech.lib.info.ScannerItem;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerReport;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerTexts;
-import dev.silencebound.maxtech.storage.energy.EnergyDiagnostics;
 import dev.silencebound.maxtech.storage.analyzer.RouteTrace;
+import dev.silencebound.maxtech.storage.energy.EnergyDiagnostics;
 import dev.silencebound.maxtech.storage.research.source.ItemAnalysis;
+import dev.silencebound.maxtech.storage.shim.TickSlots;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -23,6 +24,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -55,13 +57,12 @@ public final class AnalyzerItem extends Item {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, net.minecraft.world.level.Level portLevel, Entity owner, int portSlot,
-            boolean portSelected) {
+    public void inventoryTick(ItemStack stack, Level portLevel, Entity owner, int portSlot, boolean portSelected) {
         if (!(portLevel instanceof ServerLevel level)) {
             return;
         }
         @Nullable
-        EquipmentSlot slot = dev.silencebound.maxtech.storage.shim.TickSlots.of(portSlot, portSelected);
+        EquipmentSlot slot = TickSlots.of(portSlot, portSelected);
         if (slot != EquipmentSlot.MAINHAND || !(owner instanceof Player player)
                 || (level.getGameTime() + player.getId()) % READOUT_INTERVAL != 0) {
             return;
@@ -179,9 +180,8 @@ public final class AnalyzerItem extends Item {
      * diagnostic report above, which {@code onItemUseFirst} handles first.
      */
     @Override
-    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
-            Player player, InteractionHand hand) {
-        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return new InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
     }
 
     private InteractionResult portUse(Player player, InteractionHand hand) {
@@ -202,8 +202,7 @@ public final class AnalyzerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> builder = portLines::add;
         builder.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }

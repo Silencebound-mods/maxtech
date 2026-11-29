@@ -1,14 +1,15 @@
 package dev.silencebound.maxtech.storage.logic.template;
 
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
+import dev.silencebound.maxtech.storage.shim.CodecJsonReloadListener;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import dev.silencebound.maxtech.storage.shim.CodecJsonReloadListener;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
@@ -28,8 +29,7 @@ public final class LogicTemplateListener
     /** The listener's key for the loader. */
     public static final ResourceLocation ID = MaxtechStorage.id("logic_templates");
     /** The codec of a template file. */
-    public static final com.mojang.serialization.Codec<LogicTemplate<LogicKey>> CODEC = LogicTemplate
-            .codec(LogicKey.GRAPH_CODEC);
+    public static final Codec<LogicTemplate<LogicKey>> CODEC = LogicTemplate.codec(LogicKey.GRAPH_CODEC);
     private static final Logger LOGGER = LogUtils.getLogger();
 
     @Override

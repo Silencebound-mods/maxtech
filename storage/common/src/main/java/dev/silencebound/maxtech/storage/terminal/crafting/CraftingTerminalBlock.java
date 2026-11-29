@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal.crafting;
 
-import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;

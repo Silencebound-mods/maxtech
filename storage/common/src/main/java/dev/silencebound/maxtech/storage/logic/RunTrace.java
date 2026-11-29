@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.logic;
 
+import java.util.Arrays;
+
 /**
  * The "why" line of one run: the nodes that stopped it, each with the reason and the values it saw (for example a
  * compare whose result did not change, or an if whose condition was no). Holds at most {@link #CAPACITY} entries and
@@ -20,8 +22,8 @@ public final class RunTrace {
     private boolean muted;
 
     RunTrace() {
-        java.util.Arrays.fill(reason, "");
-        java.util.Arrays.fill(text, "");
+        Arrays.fill(reason, "");
+        Arrays.fill(text, "");
     }
 
     void clear() {

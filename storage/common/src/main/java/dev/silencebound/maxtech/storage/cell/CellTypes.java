@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.cell;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.List;
@@ -134,9 +135,9 @@ public final class TerminalComfort {
 
     /** How much of {@code key} the source would hand out now, found in a transaction that is never committed. */
     static long available(TerminalSource source, ItemKey key) {
-        // 1.21.1 (port/rules/storage_transfer.py): a network's cached total, so the probe never reaches a storage bus,
-        // which moves a 1.21.1 handler at once and may not get all of it back on rollback
-        dev.silencebound.maxtech.storage.network.NetworkState network = source.network();
+        // A network's cached total, so the probe never reaches a storage bus, which moves a handler without
+        // transactions at once and may not get all of it back on rollback
+        NetworkState network = source.network();
         if (network != null) {
             return source.amount(network.contents().keyId(key));
         }

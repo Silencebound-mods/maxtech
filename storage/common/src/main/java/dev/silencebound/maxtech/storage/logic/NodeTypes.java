@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -1080,7 +1081,7 @@ public final class NodeTypes {
             choices[2 + 2 * i] = CHANNEL_COLOURS[i];
             choices[3 + 2 * i] = CHANNEL_ENGLISH[i];
             CHANNEL_PHRASES[i] = LogicLang.shared("channel." + CHANNEL_COLOURS[i],
-                    "the " + CHANNEL_ENGLISH[i].toLowerCase(java.util.Locale.ROOT) + " channel");
+                    "the " + CHANNEL_ENGLISH[i].toLowerCase(Locale.ROOT) + " channel");
         }
         return SettingSpec.choice(CHANNEL, "Channel", choices);
     }

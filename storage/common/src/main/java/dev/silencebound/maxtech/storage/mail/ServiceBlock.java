@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.mail;
 
-import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.board.BoardMenu;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
+import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import net.minecraft.core.BlockPos;

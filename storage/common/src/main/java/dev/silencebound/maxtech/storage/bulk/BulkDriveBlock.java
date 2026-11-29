@@ -1,8 +1,7 @@
 package dev.silencebound.maxtech.storage.bulk;
 
-import net.minecraft.world.ItemInteractionResult;
-import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import java.util.List;
@@ -11,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;

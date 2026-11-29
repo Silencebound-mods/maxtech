@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
@@ -65,11 +66,11 @@ public final class ControllerLog {
      *            the item's text when it has no lang key (a tag), or empty
      */
     public record Line(String node, String key, String a, String b, String c, String itemKey, String itemText) {
-        public static final StreamCodec<ByteBuf, Line> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(ByteBufCodecs.stringUtf8(MAX_KEY), Line::node, ByteBufCodecs.stringUtf8(MAX_KEY), Line::key,
-                        ByteBufCodecs.stringUtf8(MAX_TEXT), Line::a, ByteBufCodecs.stringUtf8(MAX_TEXT), Line::b,
-                        ByteBufCodecs.stringUtf8(MAX_TEXT), Line::c, ByteBufCodecs.stringUtf8(MAX_KEY), Line::itemKey,
-                        ByteBufCodecs.stringUtf8(MAX_TEXT), Line::itemText, Line::new);
+        public static final StreamCodec<ByteBuf, Line> STREAM_CODEC = StreamCodecs.composite(
+                ByteBufCodecs.stringUtf8(MAX_KEY), Line::node, ByteBufCodecs.stringUtf8(MAX_KEY), Line::key,
+                ByteBufCodecs.stringUtf8(MAX_TEXT), Line::a, ByteBufCodecs.stringUtf8(MAX_TEXT), Line::b,
+                ByteBufCodecs.stringUtf8(MAX_TEXT), Line::c, ByteBufCodecs.stringUtf8(MAX_KEY), Line::itemKey,
+                ByteBufCodecs.stringUtf8(MAX_TEXT), Line::itemText, Line::new);
 
         public Line {
             a = cut(a);
@@ -126,12 +127,12 @@ public final class ControllerLog {
      */
     public record Rule(String name, long lastRun, long runs, int actions, List<Line> lines, List<Line> errors,
             List<Pin> pins) {
-        public static final StreamCodec<ByteBuf, Rule> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(ByteBufCodecs.stringUtf8(GraphSlot.MAX_NAME), Rule::name, ByteBufCodecs.VAR_LONG,
-                        Rule::lastRun, ByteBufCodecs.VAR_LONG, Rule::runs, ByteBufCodecs.VAR_INT, Rule::actions,
-                        Line.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LINES)), Rule::lines,
-                        Line.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_ERRORS)), Rule::errors,
-                        Pin.STREAM_CODEC.apply(ByteBufCodecs.list(GraphSlot.MAX_PINS)), Rule::pins, Rule::new);
+        public static final StreamCodec<ByteBuf, Rule> STREAM_CODEC = StreamCodecs.composite(
+                ByteBufCodecs.stringUtf8(GraphSlot.MAX_NAME), Rule::name, ByteBufCodecs.VAR_LONG, Rule::lastRun,
+                ByteBufCodecs.VAR_LONG, Rule::runs, ByteBufCodecs.VAR_INT, Rule::actions,
+                Line.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LINES)), Rule::lines,
+                Line.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_ERRORS)), Rule::errors,
+                Pin.STREAM_CODEC.apply(ByteBufCodecs.list(GraphSlot.MAX_PINS)), Rule::pins, Rule::new);
 
         public Rule {
             lines = List.copyOf(lines);

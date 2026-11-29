@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.network.chat.ClickEvent;
@@ -252,11 +251,9 @@ public final class MaterialFeed implements RowFeed, KeyListener {
             roots.add(new CraftingPlanner.Root(entries.get(i).key(), entries.get(i).need()));
         }
         Component line = Component.translatable(MaterialTexts.COPY_LINE).withStyle(Style.EMPTY
-                .withClickEvent(new net.minecraft.network.chat.ClickEvent(
-                        net.minecraft.network.chat.ClickEvent.Action.COPY_TO_CLIPBOARD, OrderList.encode(roots)))
-                .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
-                        net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
-                        Component.translatable(MaterialTexts.COPY_TIP)))
+                .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, OrderList.encode(roots)))
+                .withHoverEvent(
+                        new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable(MaterialTexts.COPY_TIP)))
                 .withUnderlined(true));
         tell(player, line, false);
     }

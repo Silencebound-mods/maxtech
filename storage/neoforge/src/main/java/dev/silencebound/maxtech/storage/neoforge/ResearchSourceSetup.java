@@ -9,9 +9,8 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * Loader glue for the research sources: the research notes loot modifier's codec. The librarian trade is data (a
- * {@code minecraft:villager_trade} entry tagged into the librarian's level-3 trade set, written by datagen); 26.1 has
- * no villager trades event.
+ * Loader glue for the research sources: the research notes loot modifier's codec. The librarian trade is added by
+ * {@code shim.ResearchTrades}.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class ResearchSourceSetup {

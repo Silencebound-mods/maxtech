@@ -6,8 +6,8 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * One node of the research tree, an entry of the datapack registry {@code maxtech_storage:research}

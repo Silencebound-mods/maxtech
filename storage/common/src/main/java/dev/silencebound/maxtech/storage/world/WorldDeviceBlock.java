@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.world;
 
-import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import java.util.List;
 import net.minecraft.core.BlockPos;

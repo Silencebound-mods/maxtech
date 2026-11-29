@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -30,7 +31,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.ItemLike;
@@ -257,7 +257,7 @@ public final class WorldContent {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines,
                 TooltipFlag flag) {
             Consumer<Component> lines = portLines::add;
             super.appendHoverText(stack, context, portLines, flag);

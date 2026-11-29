@@ -1,30 +1,29 @@
 package dev.silencebound.maxtech.storage.registry;
 
-import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperMenu;
-import dev.silencebound.maxtech.storage.logic.controller.LogicControllerMenu;
-import dev.silencebound.maxtech.storage.crafting.generator.GeneratorMenu;
-import dev.silencebound.maxtech.storage.crafting.overview.CrafterManagerMenu;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
-
-import dev.silencebound.maxtech.storage.board.BoardMenu;
-import dev.silencebound.maxtech.storage.mail.MailMenu;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.board.BoardMenu;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.controller.ControllerMenu;
 import dev.silencebound.maxtech.storage.controller.module.SecurityMenu;
-import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.generator.GeneratorMenu;
+import dev.silencebound.maxtech.storage.crafting.overview.CrafterManagerMenu;
+import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
+import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperMenu;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.iface.InterfaceMenu;
+import dev.silencebound.maxtech.storage.logic.controller.LogicControllerMenu;
 import dev.silencebound.maxtech.storage.machine.StorageMachineMenu;
-import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import dev.silencebound.maxtech.storage.mail.MailMenu;
 import dev.silencebound.maxtech.storage.port.PortMenu;
 import dev.silencebound.maxtech.storage.research.ResearchMenu;
+import dev.silencebound.maxtech.storage.subnet.SubnetMenu;
+import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import dev.silencebound.maxtech.storage.tool.probe.ProbeMenu;
 import dev.silencebound.maxtech.storage.workbench.CellWorkbenchMenu;
 import dev.silencebound.maxtech.storage.world.WorldMenu;
-import dev.silencebound.maxtech.storage.subnet.SubnetMenu;
-import dev.silencebound.maxtech.storage.tool.probe.ProbeMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 

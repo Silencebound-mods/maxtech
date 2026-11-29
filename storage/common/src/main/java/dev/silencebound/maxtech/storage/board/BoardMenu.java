@@ -20,6 +20,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -231,7 +232,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
             return;
         }
         syncGrid(current, player);
-        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
+        MinecraftServer server = Objects.requireNonNull(player.level().getServer());
         BoardData data = BoardData.get(server);
         if (data.version() == sentVersion) {
             return;

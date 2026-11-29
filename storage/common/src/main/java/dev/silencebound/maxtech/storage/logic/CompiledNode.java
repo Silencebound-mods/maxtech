@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic;
 
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -92,7 +93,7 @@ final class CompiledNode<K> {
     /** For a For each or a call: the event output slots of its branch's nodes, cleared before each pass. */
     final int[] bodyEvents;
     /** For a For each with the list source: the items set in it, in order; empty otherwise. */
-    final java.util.List<K> items;
+    final List<K> items;
 
     static final int INCLUDE_LOW = 1;
     static final int INCLUDE_HIGH = 2;
@@ -101,7 +102,7 @@ final class CompiledNode<K> {
             int action, int[] down, int[] lateDown, int mode, long threshold, long switchBack, long upper, long number,
             @Nullable K item, String label, String to, String text, int channels, int flags, int colour, long[] table,
             int branch, boolean eachItem, int param, int itemFrom, int[] body, int[] entry, int[] bodyEvents,
-            java.util.List<K> items) {
+            List<K> items) {
         this.table = table;
         this.itemFrom = itemFrom;
         this.branch = branch;

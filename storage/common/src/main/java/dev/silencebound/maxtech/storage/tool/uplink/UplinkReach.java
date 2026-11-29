@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.tool.uplink;
 
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.controller.module.DimensionBridge;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -9,7 +10,6 @@ import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import dev.silencebound.maxtech.storage.signal.WirelessCoverage;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
-import dev.silencebound.maxtech.storage.controller.module.DimensionBridge;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;

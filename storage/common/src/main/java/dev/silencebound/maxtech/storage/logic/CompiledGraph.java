@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -94,8 +95,8 @@ public final class CompiledGraph<K> {
      * Every node's use of another network, in evaluation order, each label once ({@link NetworkRef}); empty for a graph
      * that stays on its own network. Allocates; for when a graph is made or its networks are checked.
      */
-    public java.util.List<NetworkUse> networks() {
-        java.util.List<NetworkUse> out = new java.util.ArrayList<>();
+    public List<NetworkUse> networks() {
+        List<NetworkUse> out = new ArrayList<>();
         for (CompiledNode<K> node : nodes) {
             if (!NetworkRef.supports(node.op) || node.op == Op.CONSTANT || node.op == Op.PARAMETER) {
                 continue;

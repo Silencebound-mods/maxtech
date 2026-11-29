@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.research;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import net.minecraft.resources.ResourceLocation;
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;

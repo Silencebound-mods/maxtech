@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.logic;
 
 import java.util.Locale;
 import java.util.OptionalInt;
+import java.util.function.IntFunction;
 
 /**
  * Names and rules of the step sequence node (M7L2 row 16): a few named steps run one after another, such as fill, wait,
@@ -123,8 +124,7 @@ public final class Sequences {
     }
 
     /** Step {@code k}'s name as shown: the typed one, else "Step k" through {@code defaultName}. */
-    public static String shownName(NodeSettings<?> settings, int k,
-            java.util.function.IntFunction<String> defaultName) {
+    public static String shownName(NodeSettings<?> settings, int k, IntFunction<String> defaultName) {
         String typed = typedName(settings, k);
         return typed.isEmpty() ? defaultName.apply(k) : typed;
     }

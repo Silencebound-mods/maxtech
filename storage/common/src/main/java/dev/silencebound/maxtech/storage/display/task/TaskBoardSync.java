@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.storage.display.DisplayDevice;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -39,7 +40,7 @@ public record TaskBoardSync(int containerId, TaskBoardRef board, List<Task> task
     /** Sends {@code device}'s board to {@code player}, whose display menu {@code containerId} is open. */
     static void send(ServerPlayer player, int containerId, DisplayDevice device, String message) {
         TaskBoardSync sync = new TaskBoardSync(containerId, device.settings().board(),
-                TaskEdit.tasks(java.util.Objects.requireNonNull(player.level().getServer()), device), message);
+                TaskEdit.tasks(Objects.requireNonNull(player.level().getServer()), device), message);
         last = sync;
         if (player.connection != null) {
             Platform.get().network().sendToPlayer(player, sync);

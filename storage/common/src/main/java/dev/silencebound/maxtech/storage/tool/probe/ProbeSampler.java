@@ -1,13 +1,13 @@
 package dev.silencebound.maxtech.storage.tool.probe;
 
+import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
+import dev.silencebound.maxtech.lib.api.energy.EnergyReadout;
+import dev.silencebound.maxtech.storage.energy.EnergyDiagnostics;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.AnalyzerItem;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
-import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
-import dev.silencebound.maxtech.lib.api.energy.EnergyReadout;
-import dev.silencebound.maxtech.storage.energy.EnergyDiagnostics;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;

@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.api.StorageDevice;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.NetworkObserver;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -195,7 +196,7 @@ final class NetworkResearch implements NetworkObserver {
                 reportedKinds = 0;
                 reportedDrives = 0;
                 reportedFill = 0;
-                java.util.Arrays.fill(reportedFiltered, 0);
+                Arrays.fill(reportedFiltered, 0);
             }
             team = found;
             teamOwner = owner.owner();

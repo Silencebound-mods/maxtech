@@ -2,7 +2,9 @@ package dev.silencebound.maxtech.storage.bulk;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import dev.silencebound.maxtech.storage.priority.PriorityMenu;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -14,8 +16,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.storage.label.LabelMenu;
-import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import org.jspecify.annotations.Nullable;
 
 /**

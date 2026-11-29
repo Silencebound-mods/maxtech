@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.controller.module;
 
-import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -8,12 +7,14 @@ import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import dev.silencebound.maxtech.storage.p2p.P2PLinkerItem;
+import dev.silencebound.maxtech.storage.shim.ItemResults;
 import dev.silencebound.maxtech.storage.signal.AntennaLinking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -73,8 +74,7 @@ public final class ServiceDeviceBlock extends StorageDeviceBlock {
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
         if (service == NetworkService.ANTENNA_MOUNT && stack.getItem() instanceof P2PLinkerItem) {
-            return dev.silencebound.maxtech.storage.shim.ItemResults
-                    .item(AntennaLinking.use(level, pos, player, stack));
+            return ItemResults.item(AntennaLinking.use(level, pos, player, stack));
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }

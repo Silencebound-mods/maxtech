@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
@@ -129,7 +130,7 @@ public final class SensorTexts {
 
     /** "%s items", "%s mB" and so on. */
     public static String unitKey(SensorUnit unit) {
-        return key("unit." + unit.name().toLowerCase(java.util.Locale.ROOT));
+        return key("unit." + unit.name().toLowerCase(Locale.ROOT));
     }
 
     /** {@code value} as the screen shows it: the state's word, or the number with its unit. */

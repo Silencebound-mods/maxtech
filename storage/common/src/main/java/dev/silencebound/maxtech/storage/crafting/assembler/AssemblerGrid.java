@@ -74,7 +74,7 @@ final class AssemblerGrid {
         if (recipe instanceof ShapedRecipe shaped) {
             int width = shaped.getWidth();
             int height = shaped.getHeight();
-            List<Optional<Ingredient>> ingredients = new java.util.ArrayList<>();
+            List<Optional<Ingredient>> ingredients = new ArrayList<>();
             for (Ingredient portIngredient : shaped.getIngredients()) {
                 ingredients.add(portIngredient.isEmpty() ? Optional.empty() : Optional.of(portIngredient));
             }

@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import net.minecraft.network.chat.Component;
 
@@ -499,7 +500,7 @@ public final class ControllerTexts {
 
     /** The lang key of a rule status's chip on the screen: a switched-off rule reads PAUSED, one with errors ERROR. */
     public static String chipKey(LogicWorker.Status status) {
-        return key("chip." + status.name().toLowerCase(java.util.Locale.ROOT));
+        return key("chip." + status.name().toLowerCase(Locale.ROOT));
     }
 
     private ControllerTexts() {
@@ -515,7 +516,7 @@ public final class ControllerTexts {
 
     /** The lang key of a graph status's name. */
     public static String statusKey(LogicWorker.Status status) {
-        return key("status." + status.name().toLowerCase(java.util.Locale.ROOT));
+        return key("status." + status.name().toLowerCase(Locale.ROOT));
     }
 
     /**

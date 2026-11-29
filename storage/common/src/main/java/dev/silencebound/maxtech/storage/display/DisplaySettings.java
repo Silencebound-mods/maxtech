@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.display;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardRef;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
@@ -15,6 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
@@ -84,10 +86,10 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
                     BlockPos.CODEC.optionalFieldOf("target").forGetter(DisplaySettings::target))
             .apply(instance, DisplaySettings::new));
     /** Everything but the target (a codec has twelve fields at most); {@link #STREAM_CODEC} adds it. */
-    private static final StreamCodec<RegistryFriendlyByteBuf, DisplaySettings> BASE_STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
+    private static final StreamCodec<RegistryFriendlyByteBuf, DisplaySettings> BASE_STREAM_CODEC = StreamCodecs
             .composite(DisplayMode.STREAM_CODEC, DisplaySettings::mode, DisplaySourceKind.STREAM_CODEC,
                     DisplaySettings::source, ByteBufCodecs.optional(StackKey.STREAM_CODEC), DisplaySettings::item,
-                    ByteBufCodecs.optional(net.minecraft.resources.ResourceLocation.STREAM_CODEC
+                    ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC
                             .map(portId -> TagKey.create(Registries.ITEM, portId), TagKey::location)),
                     DisplaySettings::tag, ByteBufCodecs.VAR_INT, DisplaySettings::windowSeconds, ByteBufCodecs.VAR_INT,
                     DisplaySettings::accent, ByteBufCodecs.stringUtf8(RichText.MAX_LENGTH), DisplaySettings::text,

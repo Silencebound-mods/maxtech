@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.label;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.ChannelShortage;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
@@ -91,13 +92,12 @@ public final class LabelPayloads {
             Optional<SwitchSource> switchedOffBy, int powerPriority, boolean powerPaused,
             Optional<ChannelShortage> offline, boolean unpowered) implements CustomPacketPayload {
         public static final Type<Show> TYPE = new Type<>(MaxtechStorage.id("label_show"));
-        public static final StreamCodec<ByteBuf, Show> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(ByteBufCodecs.VAR_INT, Show::containerId, DeviceLabel.STREAM_CODEC, Show::label,
-                        ByteBufCodecs.BOOL, Show::switchable, ByteBufCodecs.BOOL, Show::switchedOff,
-                        ByteBufCodecs.optional(SwitchSource.STREAM_CODEC), Show::switchedOffBy, ByteBufCodecs.VAR_INT,
-                        Show::powerPriority, ByteBufCodecs.BOOL, Show::powerPaused,
-                        ByteBufCodecs.optional(ChannelShortage.STREAM_CODEC), Show::offline, ByteBufCodecs.BOOL,
-                        Show::unpowered, Show::new);
+        public static final StreamCodec<ByteBuf, Show> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
+                Show::containerId, DeviceLabel.STREAM_CODEC, Show::label, ByteBufCodecs.BOOL, Show::switchable,
+                ByteBufCodecs.BOOL, Show::switchedOff, ByteBufCodecs.optional(SwitchSource.STREAM_CODEC),
+                Show::switchedOffBy, ByteBufCodecs.VAR_INT, Show::powerPriority, ByteBufCodecs.BOOL, Show::powerPaused,
+                ByteBufCodecs.optional(ChannelShortage.STREAM_CODEC), Show::offline, ByteBufCodecs.BOOL,
+                Show::unpowered, Show::new);
 
         @Override
         public Type<Show> type() {

@@ -4,9 +4,10 @@ import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
-import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.CablePart;
+import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.shim.ComponentPatches;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentMap;
@@ -39,8 +40,7 @@ public final class Blueprints {
     /** {@code device}'s settings as a card holds them, with its label (M7L) when it has one. */
     public static Blueprint copy(SettingsCopyable device) {
         DeviceSettings settings = device.copyableSettings();
-        DataComponentPatch.Builder patch = dev.silencebound.maxtech.storage.shim.ComponentPatches
-                .set(DataComponentPatch.builder(), settings.copy().get());
+        DataComponentPatch.Builder patch = ComponentPatches.set(DataComponentPatch.builder(), settings.copy().get());
         if (device instanceof NetworkDevice labelled && !labelled.label().isEmpty()) {
             patch.set(ModDataComponents.DEVICE_LABEL.get(), labelled.label());
         }

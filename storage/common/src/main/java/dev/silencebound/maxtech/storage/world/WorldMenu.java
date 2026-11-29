@@ -1,7 +1,9 @@
 package dev.silencebound.maxtech.storage.world;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import java.util.function.IntSupplier;
 import net.minecraft.core.BlockPos;
@@ -19,8 +21,6 @@ import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import dev.silencebound.maxtech.storage.label.LabelMenu;
-import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -78,18 +78,17 @@ public final class WorldMenu extends AbstractContainerMenu implements LabelMenu 
         }
         firstInventorySlot = slots.size();
         {
-            net.minecraft.world.Container portInventory = inventory;
+            Container portInventory = inventory;
             int portLeft = INVENTORY_X;
             int portTop = INVENTORY_Y;
             for (int portRow = 0; portRow < 3; portRow++) {
                 for (int portColumn = 0; portColumn < 9; portColumn++) {
-                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
-                            portLeft + portColumn * 18, portTop + portRow * 18));
+                    addSlot(new Slot(portInventory, portColumn + (portRow + 1) * 9, portLeft + portColumn * 18,
+                            portTop + portRow * 18));
                 }
             }
             for (int portColumn = 0; portColumn < 9; portColumn++) {
-                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
-                        portTop + 58));
+                addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, portTop + 58));
             }
         }
         addDataSlot(mode);

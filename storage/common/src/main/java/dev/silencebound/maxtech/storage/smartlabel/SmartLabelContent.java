@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -141,7 +142,7 @@ public final class SmartLabelContent {
 
         @Override
         @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines,
                 TooltipFlag flag) {
             Consumer<Component> lines = portLines::add;
             super.appendHoverText(stack, context, portLines, flag);

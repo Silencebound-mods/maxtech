@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
+import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -34,7 +35,7 @@ public final class DispatchSplit {
      */
     public static void split(DispatchStrategy strategy, int crafts, int n, int[] load, int @Nullable [] ticksPerCraft,
             int[] share) {
-        java.util.Arrays.fill(share, 0, n, 0);
+        Arrays.fill(share, 0, n, 0);
         if (n == 0 || crafts <= 0) {
             return;
         }

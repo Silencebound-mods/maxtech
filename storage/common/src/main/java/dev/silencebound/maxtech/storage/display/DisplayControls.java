@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
-import dev.silencebound.maxtech.storage.MaxtechStorage;
 import com.google.common.collect.ImmutableList;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;

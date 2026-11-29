@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.display.DisplayTerminal;
-import dev.silencebound.maxtech.storage.tool.copier.DisplayPickState;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
+import dev.silencebound.maxtech.storage.tool.copier.DisplayPickState;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;

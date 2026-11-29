@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.machine;
 
 import com.mojang.serialization.MapCodec;
-import java.util.List;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;

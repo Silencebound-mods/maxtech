@@ -1,16 +1,17 @@
 package dev.silencebound.maxtech.storage.logic;
 
+import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import dev.silencebound.maxtech.storage.display.task.TaskNames;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.jspecify.annotations.Nullable;
 
@@ -582,7 +583,7 @@ public final class LogicCompiler {
         }
 
         // Parameter nodes by index in the graph to their place among the parameters, in node order.
-        Map<Integer, Integer> paramIndex = new java.util.TreeMap<>();
+        Map<Integer, Integer> paramIndex = new TreeMap<>();
         for (int i = 0; i < n; i++) {
             if (nodes.get(i).type().op() == Op.PARAMETER) {
                 paramIndex.put(i, paramIndex.size());

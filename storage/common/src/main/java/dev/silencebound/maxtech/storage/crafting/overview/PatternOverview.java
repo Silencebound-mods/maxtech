@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.overview;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
@@ -157,10 +158,10 @@ public final class PatternOverview {
      */
     public record Row(BlockPos pos, Direction facing, boolean part, DeviceLabel label, int slot,
             CraftingPattern pattern, int priority) {
-        static final StreamCodec<RegistryFriendlyByteBuf, Row> CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(BlockPos.STREAM_CODEC, Row::pos, Direction.STREAM_CODEC, Row::facing, ByteBufCodecs.BOOL,
-                        Row::part, DeviceLabel.STREAM_CODEC, Row::label, ByteBufCodecs.VAR_INT, Row::slot,
-                        PatternCodecs.STREAM_CODEC, Row::pattern, ByteBufCodecs.VAR_INT, Row::priority, Row::new);
+        static final StreamCodec<RegistryFriendlyByteBuf, Row> CODEC = StreamCodecs.composite(BlockPos.STREAM_CODEC,
+                Row::pos, Direction.STREAM_CODEC, Row::facing, ByteBufCodecs.BOOL, Row::part, DeviceLabel.STREAM_CODEC,
+                Row::label, ByteBufCodecs.VAR_INT, Row::slot, PatternCodecs.STREAM_CODEC, Row::pattern,
+                ByteBufCodecs.VAR_INT, Row::priority, Row::new);
     }
 
     /** Server to client: the network's patterns, whether the player may change them, and how many were left out. */

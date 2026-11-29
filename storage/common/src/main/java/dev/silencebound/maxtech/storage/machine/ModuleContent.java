@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.machine;
 
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.data.recipes.RecipeCategory;

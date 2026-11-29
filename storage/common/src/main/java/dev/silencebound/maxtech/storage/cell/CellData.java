@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.cell;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -68,13 +69,13 @@ public record CellData(long id, ResourceLocation type, List<Item> memory, List<I
                     Codec.LONG.optionalFieldOf("total_bytes", 0L).forGetter(CellData::totalBytes),
                     Codec.INT.optionalFieldOf("kinds", 0).forGetter(CellData::kinds),
                     Codec.INT.optionalFieldOf("kept", 0).forGetter(CellData::kept)).apply(i, CellData::new));
-    public static final StreamCodec<RegistryFriendlyByteBuf, CellData> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-            .composite(ByteBufCodecs.VAR_LONG, CellData::id, ResourceLocation.STREAM_CODEC, CellData::type,
-                    ByteBufCodecs.registry(Registries.ITEM).apply(ByteBufCodecs.list(MAX_PARTS)), CellData::memory,
-                    ByteBufCodecs.registry(Registries.ITEM).apply(ByteBufCodecs.list(MAX_PARTS)), CellData::addons,
-                    CellFilter.STREAM_CODEC, CellData::filter, ByteBufCodecs.VAR_LONG, CellData::usedBytes,
-                    ByteBufCodecs.VAR_LONG, CellData::totalBytes, ByteBufCodecs.VAR_INT, CellData::kinds,
-                    ByteBufCodecs.VAR_INT, CellData::kept, CellData::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, CellData> STREAM_CODEC = StreamCodecs.composite(
+            ByteBufCodecs.VAR_LONG, CellData::id, ResourceLocation.STREAM_CODEC, CellData::type,
+            ByteBufCodecs.registry(Registries.ITEM).apply(ByteBufCodecs.list(MAX_PARTS)), CellData::memory,
+            ByteBufCodecs.registry(Registries.ITEM).apply(ByteBufCodecs.list(MAX_PARTS)), CellData::addons,
+            CellFilter.STREAM_CODEC, CellData::filter, ByteBufCodecs.VAR_LONG, CellData::usedBytes,
+            ByteBufCodecs.VAR_LONG, CellData::totalBytes, ByteBufCodecs.VAR_INT, CellData::kinds, ByteBufCodecs.VAR_INT,
+            CellData::kept, CellData::new);
 
     public CellData {
         memory = List.copyOf(memory);

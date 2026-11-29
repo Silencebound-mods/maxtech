@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.display.task;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -40,11 +41,10 @@ public record Task(int id, String name, TaskGoal goal, boolean done, int how, St
                     Codec.LONG.optionalFieldOf("at", 0L).forGetter(Task::at),
                     Codec.LONG.optionalFieldOf("progress", 0L).forGetter(Task::progress))
             .apply(i, Task::new));
-    public static final StreamCodec<ByteBuf, Task> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-            .composite(ByteBufCodecs.VAR_INT, Task::id, ByteBufCodecs.stringUtf8(MAX_NAME * 4), Task::name,
-                    TaskGoal.STREAM_CODEC, Task::goal, ByteBufCodecs.BOOL, Task::done, ByteBufCodecs.VAR_INT, Task::how,
-                    ByteBufCodecs.stringUtf8(MAX_BY * 4), Task::by, ByteBufCodecs.VAR_LONG, Task::at,
-                    ByteBufCodecs.VAR_LONG, Task::progress, Task::new);
+    public static final StreamCodec<ByteBuf, Task> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
+            Task::id, ByteBufCodecs.stringUtf8(MAX_NAME * 4), Task::name, TaskGoal.STREAM_CODEC, Task::goal,
+            ByteBufCodecs.BOOL, Task::done, ByteBufCodecs.VAR_INT, Task::how, ByteBufCodecs.stringUtf8(MAX_BY * 4),
+            Task::by, ByteBufCodecs.VAR_LONG, Task::at, ByteBufCodecs.VAR_LONG, Task::progress, Task::new);
 
     public Task {
         name = clean(name, MAX_NAME);

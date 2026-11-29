@@ -168,12 +168,8 @@ public final class ShowcaseCommand {
                     .translatable(Showcase.Messages.STATION,
                             Component.literal(station.id()).withStyle(ChatFormatting.AQUA),
                             Component.translatable(station.summaryKey()))
-                    .withStyle(style -> style
-                            .withClickEvent(new net.minecraft.network.chat.ClickEvent(
-                                    net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, command))
-                            .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
-                                    net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
-                                    Component.literal(command))));
+                    .withStyle(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
+                            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(command))));
             source.sendSuccess(() -> line, false);
         }
         return ShowcaseStation.values().length;

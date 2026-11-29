@@ -26,6 +26,7 @@ import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
 import dev.silencebound.maxtech.storage.sensor.SensorDevice;
 import dev.silencebound.maxtech.storage.sensor.SensorSettings;
+import dev.silencebound.maxtech.storage.shim.ComponentPatches;
 import dev.silencebound.maxtech.storage.smartlabel.LabelSettings;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelBlockEntity;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelContent;
@@ -139,8 +140,7 @@ public final class SnapshotDevices {
         }
         DataComponentPatch.Builder settings = DataComponentPatch.builder();
         if (device instanceof SettingsCopyable copyable) {
-            dev.silencebound.maxtech.storage.shim.ComponentPatches.set(settings,
-                    copyable.copyableSettings().copy().get());
+            ComponentPatches.set(settings, copyable.copyableSettings().copy().get());
         }
         DeviceLabel label = device.label();
         if (!label.isEmpty()) {

@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.part.PartType;
 import dev.silencebound.maxtech.storage.part.PartTypes;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -177,7 +178,7 @@ public final class PatternTerminalContent {
 
     /** The lang key of an encode result. */
     public static String resultKey(PatternEncoder.Result result) {
-        return key("result." + result.name().toLowerCase(java.util.Locale.ROOT));
+        return key("result." + result.name().toLowerCase(Locale.ROOT));
     }
 
     private static String key(String name) {

@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.concurrent.BackgroundJob;
 import dev.silencebound.maxtech.lib.concurrent.WorkerPool;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -15,6 +16,7 @@ import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.shim.Remainders;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -30,7 +32,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.level.material.Fluid;
 import org.jspecify.annotations.Nullable;
 
@@ -306,7 +307,7 @@ public final class CraftingPlanner {
                 boolean returned = PatternReturns.returned(pattern, i);
                 inputs.add(new Planner.Input<>(candidates, input.amount(), returned));
                 if (!returned && PatternTable.hasRemainders(pattern) && candidates.getFirst() instanceof ItemKey item) {
-                    ItemStackTemplate remainder = dev.silencebound.maxtech.storage.shim.Remainders.of(item.toStack(1));
+                    ItemStackTemplate remainder = Remainders.of(item.toStack(1));
                     if (remainder != null) {
                         if (remainders == null) {
                             remainders = new ArrayList<>(1);
