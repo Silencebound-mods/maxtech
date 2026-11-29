@@ -68,6 +68,7 @@ import dev.silencebound.maxtech.storage.tool.probe.ProbeContent;
 import dev.silencebound.maxtech.storage.tool.usage.UsageContent;
 import dev.silencebound.maxtech.storage.tool.blueprint.BlueprintContent;
 import dev.silencebound.maxtech.storage.tool.setup.SetupContent;
+import dev.silencebound.maxtech.storage.tool.copier.CopierContent;
 import dev.silencebound.maxtech.storage.tool.wrench.WrenchContent;
 import dev.silencebound.maxtech.storage.tool.quarantine.QuarantineContent;
 import dev.silencebound.maxtech.storage.tool.goggles.GogglesContent;
@@ -136,6 +137,7 @@ public final class ModContent {
         CartridgeContent.init();
         UsageContent.init();
         WrenchContent.init();
+        CopierContent.init();
         BlueprintContent.init();
         SetupContent.init();
         QuarantineContent.init();

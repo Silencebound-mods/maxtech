@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Display copier: sneak-use on a display copies its settings, use on a display pastes them on its whole wall (every screen of it); panels you may not configure keep theirs.
 - Display panels: a new panel placed against a chest, tank, energy store or machine starts showing that block (how full it is, its charge, whether it works) as the new "Block behind" source; against anything else it keeps the power default. The settings still override it.
 - Content previews: with Shift, a storage cell's tooltip shows a grid of its twelve biggest kinds with their amounts and "+N more"; a bulk drive item and a storage chest item show what they hold the same way. A cell writes this summary (new item component `maxtech_storage:cell_contents`, keys without their components) whenever it writes its stats; an unreadable summary reads as none.
 - Comparison: holding a storage cell or energy cell (on the cursor, or in the main hand) over another shows the difference in capacity, green or red, and a "Compared with held" line.

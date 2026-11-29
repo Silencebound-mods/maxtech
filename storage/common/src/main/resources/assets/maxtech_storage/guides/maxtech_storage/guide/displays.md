@@ -8,6 +8,7 @@ item_ids:
   - maxtech_storage:display_panel_part
   - maxtech_storage:full_display
   - maxtech_storage:smart_label
+  - maxtech_storage:display_copier
 ---
 
 # Display panels
@@ -28,6 +29,13 @@ machine starts on "Block behind": its fill, charge or lit state, with no setup.
 
 A panel links to a [cable](cables.md) only through its back, where the plate sits against the block behind it, so run
 the cable behind the screen.
+
+## Copying settings
+
+The <ItemLink id="maxtech_storage:display_copier" /> copies a display's settings: sneak-use on a display copies them,
+use on another display pastes them on its whole wall. Displays you have no full access to keep their settings.
+
+<RecipeFor id="maxtech_storage:display_copier" />
 
 ## Full-block display
 
