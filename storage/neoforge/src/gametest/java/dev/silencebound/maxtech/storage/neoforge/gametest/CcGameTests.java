@@ -305,6 +305,15 @@ public final class CcGameTests {
                     helper.assertValueEqual(
                             at(controllerPeripheral.list(Optional.empty(), Optional.empty(), Optional.empty()), "more"),
                             false, "list through the peripheral");
+                    CcStorage.overrideEnabled(false);
+                    try {
+                        helper.assertTrue(
+                                helper.getLevel().getCapability(PeripheralCapability.get(),
+                                        helper.absolutePos(NetworkGameTests.at(1)), Direction.UP) == null,
+                                "no peripheral while the config switch is off");
+                    } finally {
+                        CcStorage.overrideEnabled(null);
+                    }
                 } catch (dan200.computercraft.api.lua.LuaException e) {
                     throw helper.assertionException(Component.literal(String.valueOf(e.getMessage())));
                 }

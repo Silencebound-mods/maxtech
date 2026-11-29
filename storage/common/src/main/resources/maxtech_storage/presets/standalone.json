@@ -213,6 +213,7 @@
   "crafting.tablet.maxInput": 1000,
   "crafting.tablet.energyPerOperation": 50,
   "crafting.tablet.maxPlannedJobs": 4,
+  "computercraft.enabled": true,
   "crafting.autocraftingMode": "extended",
   "crafting.cpu.coreSteps": 8,
   "crafting.cpu.stepsPerStorage": 16,

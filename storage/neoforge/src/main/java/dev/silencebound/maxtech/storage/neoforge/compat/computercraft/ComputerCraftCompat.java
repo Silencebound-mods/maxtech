@@ -16,6 +16,6 @@ public final class ComputerCraftCompat {
 
     private static void register(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(PeripheralCapability.get(), ControllerContent.CONTROLLER_BLOCK_ENTITY.get(),
-                (entity, side) -> new ControllerPeripheral(entity));
+                (entity, side) -> CcStorage.enabled() ? new ControllerPeripheral(entity) : null);
     }
 }

@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
@@ -49,11 +50,11 @@ import org.jspecify.annotations.Nullable;
  * Every method takes the controller block the computer touches and works as that block's owner would at a terminal: the
  * network's {@link NetworkState#accessLevel} for the owner's stand-in player ({@link WorldActors}), which is the
  * security module's rule when the network has one and owner security otherwise. Reading needs {@link AccessLevel#VIEW},
- * requesting a craft {@link AccessLevel#CRAFT}. Reads come from the network's index and pattern registry as they are,
- * without copying them: a page walks the index's snapshot only as far as it returns. Crafts go through Storage's
- * background crafting ({@link QueueBackgroundCrafting}, the path stock keepers and logic controllers use), so they plan
- * on the worker pool, honour the network's automation limits and queue as ordinary jobs. Server thread only; nothing
- * here ticks.
+ * requesting a craft {@link AccessLevel#CRAFT}. Reads come from the network's index snapshot and pattern registry:
+ * taking the snapshot copies the totals once after a change (shared with other readers), and a page then walks it only
+ * as far as it returns. Crafts go through Storage's background crafting ({@link QueueBackgroundCrafting}, the path
+ * stock keepers and logic controllers use), so they plan on the worker pool, honour the network's automation limits and
+ * queue as ordinary jobs. Server thread only; nothing here ticks.
  */
 // Items and fluids are registry singletons.
 @SuppressWarnings("ReferenceEquality")
@@ -69,9 +70,21 @@ public final class CcStorage {
     /** Most amount one craft request may name, as at a terminal. */
     public static final long MAX_AMOUNT = CraftingSession.MAX_AMOUNT;
     private static final int RECENT = 256;
+    private static volatile @Nullable Boolean enabledOverride;
     private static final Map<ServerLevel, Map<UUID, String>> ENDED = new WeakHashMap<>();
 
     private CcStorage() {
+    }
+
+    /** Whether controllers expose the peripheral: the server config, or {@code overrideEnabled} in tests. */
+    public static boolean enabled() {
+        Boolean forced = enabledOverride;
+        return forced != null ? forced : StorageServerConfig.COMPUTERCRAFT_ENABLED.getAsBoolean();
+    }
+
+    /** Forces {@link #enabled()} to {@code value}, or null to follow the config again; for tests. */
+    public static void overrideEnabled(@Nullable Boolean value) {
+        enabledOverride = value;
     }
 
     /** A refusal the script should see as an error: no access, a bad argument, no network. */
