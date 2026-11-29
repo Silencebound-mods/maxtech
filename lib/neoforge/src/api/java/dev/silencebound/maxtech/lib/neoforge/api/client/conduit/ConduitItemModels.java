@@ -51,8 +51,8 @@ public final class ConduitItemModels {
         ItemModelBuilder builder = itemModels.getBuilder(id.toString())
                 .parent(new ModelFile.UncheckedModelFile(ResourceLocation.withDefaultNamespace("block/block")))
                 .texture("particle", glass).texture("glass", glass).texture("flat", ConduitLook.FLAT);
-        // The normal block angle, larger than a block so the thin piece fills the slot, as Storage's cables.
-        builder.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(0.9F).end()
+        // The normal block angle, smaller than a block: the full-length piece at block size filled the whole slot.
+        builder.transforms().transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(0.65F).end()
                 .transform(ItemDisplayContext.GROUND).translation(0, 3, 0).scale(0.4F).end()
                 .transform(ItemDisplayContext.FIXED).scale(0.75F).end();
         if (bar != null) {
