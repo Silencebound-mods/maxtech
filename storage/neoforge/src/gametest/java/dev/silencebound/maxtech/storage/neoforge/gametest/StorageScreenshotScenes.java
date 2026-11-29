@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.dev.ShowcaseCommand;
 import dev.silencebound.maxtech.storage.dev.ShowcaseShots;
+import dev.silencebound.maxtech.storage.dev.ShowcaseStation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -34,7 +35,10 @@ public final class StorageScreenshotScenes {
     static void setup(FMLClientSetupEvent event) {
         List<ScreenshotScene> scenes = new ArrayList<>();
         BlockPos corner = ShowcaseCommand.origin(SPOT, false);
-        for (ShowcaseShots.Shot shot : ShowcaseShots.SHOTS) {
+        List<ShowcaseShots.Shot> shots = new ArrayList<>(ShowcaseShots.SHOTS);
+        // The display station has no documented scene shot, but its wall is what display changes are checked on.
+        shots.add(new ShowcaseShots.Shot(ShowcaseStation.DISPLAY, 0, 10, 4));
+        for (ShowcaseShots.Shot shot : shots) {
             String station = shot.station().id();
             ShowcaseShots.Pose pose = ShowcaseShots.pose(shot, corner.getX(), corner.getY(), corner.getZ(),
                     Showcase.PAD);

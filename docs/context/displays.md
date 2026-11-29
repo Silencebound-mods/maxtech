@@ -23,6 +23,7 @@ screens. Verified API facts: `.claude/skills/neoforge-26-1/storage-facts.md`.
 | `client/DisplayScreen` | Settings GUI in three views (preset grid, settings with preview, source picker); menu buttons only (`SOURCE_BASE + id`, `PRESET_BASE + index`); has a per-source hint `switch`. |
 | `client/DisplayPreviewState`, `DisplayPreviewRenderer` | The preview: `ScreenPainter.submit` into a picture-in-picture (registered in `DisplayClient`). |
 | `client/ScreenPainter` | Hologram drawing with vanilla/Blaze3D quads; lays rows out with the same numbers as `ScreenRows.rowAt`. |
+| `client/ScreenIcon`, `client/IconLayout` | Item icon of an item_count or tag_count screen: beside the value on value, big, progress and light, in the title row on the other modes (not the ticker); a tag count cycles through the held members `ScreenWorker` sends (`DisplayHeldUpdate`) unless `StyleSettings.pinIcon`. Drawn by `ScreenPainter.item`; layout math is pure. |
 | `client/TaskBoardScreen` | Task board editor opened over the display menu; the model for a source with its own editor. |
 | `smartlabel/` (`LabelWorker`, `SmartLabelBlockEntity`, `LabelMode`) | Small block on any face. `LabelWorker` mirrors `ScreenWorker`: counts pushed by a per-key listener, the block behind read through `MachineReader`, sleeps unwatched. `LabelMode` ids are saved. |
 

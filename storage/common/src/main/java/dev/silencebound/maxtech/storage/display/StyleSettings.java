@@ -21,11 +21,14 @@ import net.minecraft.util.Mth;
  * @param lowBad
  *            whether a low value is the bad one (power, stock): amber at or below {@code warn}, red at or below
  *            {@code bad}; otherwise amber at or above {@code warn}, red at or above {@code bad} (storage filling up)
+ * @param pinIcon
+ *            a tag count's icon: false cycles through the tag's items the network holds, true shows the counted item
+ *            (the settings' item slot) only
  */
-public record StyleSettings(long target, int warn, int bad, boolean lowBad) {
+public record StyleSettings(long target, int warn, int bad, boolean lowBad, boolean pinIcon) {
     /** Largest target a screen keeps. */
     public static final long MAX_TARGET = 1_000_000_000_000_000L;
-    public static final StyleSettings DEFAULT = new StyleSettings(0, 75, 90, false);
+    public static final StyleSettings DEFAULT = new StyleSettings(0, 75, 90, false, false);
     /** The light thresholds the settings GUI cycles through (the target is ignored). */
     private static final StyleSettings[] LIGHTS = {DEFAULT, new StyleSettings(0, 90, 98, false),
             new StyleSettings(0, 25, 10, true), new StyleSettings(0, 50, 25, true)};
@@ -34,11 +37,18 @@ public record StyleSettings(long target, int warn, int bad, boolean lowBad) {
             .group(Codec.LONG.optionalFieldOf("target", 0L).forGetter(StyleSettings::target),
                     Codec.INT.optionalFieldOf("warn", DEFAULT.warn()).forGetter(StyleSettings::warn),
                     Codec.INT.optionalFieldOf("bad", DEFAULT.bad()).forGetter(StyleSettings::bad),
-                    Codec.BOOL.optionalFieldOf("low_bad", false).forGetter(StyleSettings::lowBad))
+                    Codec.BOOL.optionalFieldOf("low_bad", false).forGetter(StyleSettings::lowBad),
+                    Codec.BOOL.optionalFieldOf("pin_icon", false).forGetter(StyleSettings::pinIcon))
             .apply(instance, StyleSettings::new));
     public static final StreamCodec<ByteBuf, StyleSettings> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_LONG,
             StyleSettings::target, ByteBufCodecs.VAR_INT, StyleSettings::warn, ByteBufCodecs.VAR_INT,
-            StyleSettings::bad, ByteBufCodecs.BOOL, StyleSettings::lowBad, StyleSettings::new);
+            StyleSettings::bad, ByteBufCodecs.BOOL, StyleSettings::lowBad, ByteBufCodecs.BOOL, StyleSettings::pinIcon,
+            StyleSettings::new);
+
+    /** Settings that cycle a tag count's icon. */
+    public StyleSettings(long target, int warn, int bad, boolean lowBad) {
+        this(target, warn, bad, lowBad, false);
+    }
 
     public StyleSettings {
         target = Mth.clamp(target, 0, MAX_TARGET);
@@ -47,7 +57,11 @@ public record StyleSettings(long target, int warn, int bad, boolean lowBad) {
     }
 
     public StyleSettings withTarget(long target) {
-        return new StyleSettings(target, warn, bad, lowBad);
+        return new StyleSettings(target, warn, bad, lowBad, pinIcon);
+    }
+
+    public StyleSettings withPinIcon(boolean pinIcon) {
+        return new StyleSettings(target, warn, bad, lowBad, pinIcon);
     }
 
     /** The next offered pair of thresholds, wrapping; the target stays. */
@@ -59,7 +73,7 @@ public record StyleSettings(long target, int warn, int bad, boolean lowBad) {
                 break;
             }
         }
-        return new StyleSettings(target, LIGHTS[next].warn, LIGHTS[next].bad, LIGHTS[next].lowBad);
+        return new StyleSettings(target, LIGHTS[next].warn, LIGHTS[next].bad, LIGHTS[next].lowBad, pinIcon);
     }
 
     /** The thresholds in 15 bits, for a menu data slot (which syncs as a short). */

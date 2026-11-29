@@ -233,8 +233,20 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
-        text(pose, collector, font, sourceName(settings.source()), margin + label * 0.6F, top, label,
-                alpha(accent, 0xC0), false, w);
+        ScreenIcon icon = ScreenIcon.of(view, settings, time);
+        IconLayout.Place place = icon == null
+                ? IconLayout.Place.NONE
+                : IconLayout.place(settings.mode(), settings.source());
+        float nameX = margin + label * 0.6F;
+        if (icon != null && place == IconLayout.Place.LABEL) {
+            float size = IconLayout.labelSize(label, w - 2 * margin);
+            icon.draw(pose, collector, nameX, IconLayout.y(top, label, size), size);
+            nameX += IconLayout.reserve(size);
+        }
+        if (place != IconLayout.Place.VALUE) {
+            icon = null;
+        }
+        text(pose, collector, font, sourceName(settings.source()), nameX, top, label, alpha(accent, 0xC0), false, w);
         if (view.status() != DisplayUpdate.ONLINE) {
             FormattedCharSequence status = view.status() == DisplayUpdate.OFFLINE ? offline : stopped;
             text(pose, collector, font, status, w / 2, margin + label * 0.6F, label, OFFLINE_COLOUR, true, w);
@@ -265,15 +277,29 @@ public final class ScreenPainter {
         }
         if (settings.mode().styled()) {
             StyleFaces.draw(pose, collector, font, quads, view, settings, margin, inner, w, label, top, accent, small,
-                    generation);
+                    generation, icon);
             collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
             pose.popPose();
             return;
         }
         FormattedCharSequence shown = valueText(view, settings.source());
         if (!settings.mode().isGraph()) {
-            float big = Math.min(0.32F * h, (w - 2 * margin) * 0.8F / Math.max(1, font.width(shown)) * font.lineHeight);
-            text(pose, collector, font, shown, w / 2, (h - big) / 2 + big * 0.1F, big, accent, true, w);
+            float areaW = w - 2 * margin;
+            float nominal = 0.32F * h;
+            float iconSize = icon == null ? 0 : IconLayout.size(nominal, areaW, h - 2 * margin);
+            float fitting = (areaW * 0.8F - IconLayout.reserve(iconSize)) / Math.max(1, font.width(shown))
+                    * font.lineHeight;
+            float big = Math.min(nominal, fitting);
+            float base = (h - big) / 2 + big * 0.1F;
+            if (icon == null) {
+                text(pose, collector, font, shown, w / 2, base, big, accent, true, w);
+            } else {
+                iconSize = IconLayout.size(big, areaW, h - 2 * margin);
+                float reserve = IconLayout.reserve(iconSize);
+                float left = w / 2 - (reserve + font.width(shown) * big / font.lineHeight) / 2;
+                icon.draw(pose, collector, left, IconLayout.y(base, big, iconSize), iconSize);
+                text(pose, collector, font, shown, left + reserve, base, big, accent, false, 0);
+            }
             if (view.max() > 0) {
                 float fraction = (float) Math.clamp((double) view.value() / view.max(), 0, 1);
                 float barTop = graphBottom;
@@ -510,16 +536,7 @@ public final class ScreenPainter {
             }
             ItemStackRenderState model = row.model();
             if (model != null) {
-                Minecraft minecraft = Minecraft.getInstance();
-                // Resolved each frame, as the rich text's icons, so a resource reload never leaves a stale model.
-                minecraft.getItemModelResolver().updateForTopItem(model, row.icon(), ItemDisplayContext.GUI,
-                        minecraft.level, null, 0);
-                float size = RichLayout.ICON * pixel;
-                pose.pushPose();
-                pose.translate(x + size / 2, textBottom + size / 2, 0.01F);
-                pose.scale(size, size, size * 0.05F);
-                model.submit(pose, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-                pose.popPose();
+                item(pose, collector, row.icon(), model, x, textBottom, RichLayout.ICON * pixel);
                 x += (RichLayout.ICON + 2) * pixel;
             }
             text(pose, collector, font, row.text(), x, textBottom, label, colour, false, 0);
@@ -835,6 +852,23 @@ public final class ScreenPainter {
         pose.scale(scale, -scale, scale);
         collector.submitText(pose, 0, 0, sequence, false, Font.DisplayMode.POLYGON_OFFSET, LightCoordsUtil.FULL_BRIGHT,
                 colour, 0, 0);
+        pose.popPose();
+    }
+
+    /**
+     * Draws {@code icon}'s GUI model {@code size} blocks wide with its bottom-left corner at ({@code x}, {@code y});
+     * the one way the faces draw an item. The model is resolved each frame, so a resource reload never leaves a stale
+     * one.
+     */
+    static void item(PoseStack pose, SubmitNodeCollector collector, ItemStack icon, ItemStackRenderState model, float x,
+            float y, float size) {
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.getItemModelResolver().updateForTopItem(model, icon, ItemDisplayContext.GUI, minecraft.level, null,
+                0);
+        pose.pushPose();
+        pose.translate(x + size / 2, y + size / 2, 0.01F);
+        pose.scale(size, size, size * 0.05F);
+        model.submit(pose, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
         pose.popPose();
     }
 
