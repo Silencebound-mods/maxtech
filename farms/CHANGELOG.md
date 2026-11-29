@@ -6,6 +6,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Mixer numbers in config (`mixer.boneMealPerRun`, `waterPerRun`, `mediumPerRun`, `durationTicks`, `muPerTick`, defaults in both presets): the recipe says what is mixed, the config how much, how long and at what MU cost. Recipe viewers show the configured numbers (the defaults until the server's config reaches the client).
 - Basic nutrient medium (`maxtech_farms:basic_medium`): a pale green fluid with source, flowing, liquid block and
   bucket, in the fluid tag `maxtech_farms:nutrient_media`. The lab hub's tank now takes only nutrient media (water and
   lava no longer go in; a lava bucket used on the hub goes to the fuel slot).
@@ -19,6 +20,8 @@ Api changes are marked **Api**.
 - Lab tubes are 8 px wide (were 6 px); their bars stay 1 px.
 - Lab tubes have smoky grey glass (was clear cyan) and a near-black stripe on the glass beside their bars.
 - The lab tube item looks like a piece of tube in the world (was a flat glass pane).
+- The sampler is a thin graphite tablet with a glass pane and a screen in hand, on the ground and in frames; the
+  inventory keeps a flat icon.
 - The mod itself: an empty `maxtech_farms` on Lib's api.
 - Server config `maxtech_farms-server.toml` with presets (`standalone`, `pack`); values arrive with the features that
   read them. The `presets_complete` GameTest checks that the presets and the values match.

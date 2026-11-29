@@ -37,12 +37,29 @@ public final class FarmsScreenshotScenes {
             .shot("overview", 3.5, FLOOR + 4.5, 5, 180, 45).shot("side", 3.5, FLOOR + 1.2, -3.5, 0, 10)
             .shot("t_closeup", 3.5, FLOOR + 0.8, -1.3, 0, 15).shot("cross_from_above", 5.5, FLOOR + 1.8, 0.5, 0, 90);
 
+    /** The sampler drawn in six display contexts, by item display entities. */
+    static final ScreenshotScene SAMPLER = ScreenshotScene.of("sampler", FarmsScreenshotScenes::sampler)
+            .shot("row", 0, FLOOR + 1.6, -3, 0, 5).shot("left", -1.2, FLOOR + 1.6, -1.5, 0, 0)
+            .shot("right", 1.2, FLOOR + 1.6, -1.5, 0, 0);
+
     private FarmsScreenshotScenes() {
     }
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        ScreenshotHarness.install(List.of(LABTUBES));
+        ScreenshotHarness.install(List.of(LABTUBES, SAMPLER));
+    }
+
+    private static void sampler(ServerLevel level) {
+        // Item displays survive the harness's mob cleanup; the display context is the one the model is drawn for.
+        String[] contexts = {"fixed", "ground", "gui", "firstperson_righthand", "thirdperson_righthand", "head"};
+        for (int i = 0; i < contexts.length; i++) {
+            level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack(),
+                    "summon item_display " + (i - 2) * 1.2 + " " + (FLOOR + 1.5) + " 0 {item:{id:\""
+                            + MaxtechFarms.id("sampler") + "\",count:1},item_display:\"" + contexts[i]
+                            + "\",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
+                            + "translation:[0f,0f,0f],scale:[1f,1f,1f]}}");
+        }
     }
 
     private static void labTubes(ServerLevel level) {

@@ -13,7 +13,7 @@ import dev.silencebound.maxtech.lib.neoforge.gametest.LibGameTests;
 import dev.silencebound.maxtech.lib.neoforge.gametest.TestEnergy;
 import dev.silencebound.maxtech.lib.neoforge.gametest.TestPorts;
 import dev.silencebound.maxtech.lib.neoforge.gametest.TestTanks;
-import dev.silencebound.maxtech.lib.neoforge.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;

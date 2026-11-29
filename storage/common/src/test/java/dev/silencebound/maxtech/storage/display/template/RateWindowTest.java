@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.display.template;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,17 @@ class RateWindowTest {
         assertEquals(0, window.perMinute(50, 0));
         window.sample(50, 0);
         assertEquals(0, window.perMinute(50, 0));
+    }
+
+    @Test
+    void readyOnlyWithASpan() {
+        RateWindow window = new RateWindow(1200);
+        assertFalse(window.ready(0));
+        window.sample(50, 100);
+        assertFalse(window.ready(100));
+        assertTrue(window.ready(120));
+        window.clear();
+        assertFalse(window.ready(120));
     }
 
     @Test

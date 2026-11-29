@@ -43,7 +43,8 @@ public final class StorageScreenshotScenes {
                 {cyan}{bold}Storage{/}{/}{right}{bytes percent}%
                 Used{right}{amber}{bytes used}{/} B
                 Power{right}{green}{power stored}{/} MU
-                {dim}Top:{/} {top 1}""";
+                {dim}Top:{/} {top 1}
+                {icon iron_ingot} Full{right}{amber}{bar {bytes percent} 100}{/} {light {bytes percent} 70 90}""";
         BlockPos panel = SPOT.offset(2, 1, 0);
         return ScreenshotScene.of("display_template", level -> {
             // Behind the wall: panels join a network only through their backs.

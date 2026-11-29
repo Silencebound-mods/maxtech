@@ -1,0 +1,19 @@
+{
+  "type": "maxtech_lib:test_process",
+  "mode": "a",
+  "inputs": [
+    {
+      "ingredient": "minecraft:gold_ingot"
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "minecraft:gold_nugget",
+        "count": 9
+      }
+    }
+  ],
+  "energy_per_tick": 7,
+  "duration": 6
+}

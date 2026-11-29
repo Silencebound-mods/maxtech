@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.neoforge.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -115,7 +115,7 @@ public final class DisplayTemplatePerfGameTests {
                             NetworkGameTests.insert(network, COBBLE, 1 + round);
                             now += 40;
                             long start = System.nanoTime();
-                            reader.read(network, totals, now);
+                            reader.read(network, totals, now, 40);
                             times[round] = System.nanoTime() - start;
                         }
                         Arrays.sort(times);
