@@ -96,7 +96,7 @@ For a conduit `<modid>:<name>` registered with a look:
 
 | File | Needed |
 |---|---|
-| `assets/<modid>/models/item/<name>.json` | yes; Lib's item model definition names `<modid>:item/<name>`. For a shell look, `ConduitItemModels.shell` (Lib's NeoForge api, Lib 0.15.0) writes it in the addon's datagen as a straight piece of the tube |
+| `assets/<modid>/models/item/<name>.json` | yes. For a shell look, `ConduitItemModels.shell` (Lib's NeoForge api, Lib 0.15.0) writes it in the addon's datagen as a straight piece of the tube |
 | `assets/<modid>/textures/block/...png` | only for sprites the look names in the addon's namespace (`end`, `overlay`, `shell`); `ConduitLook.FLAT` is Lib's |
 | `assets/<modid>/lang/en_us.json` | yes: `block.<modid>.<name>` (the item uses the block's name) |
 | `data/<modid>/loot_table/blocks/<name>.json` | only to drop something other than the conduit's item; without one Lib drops the item, and a facade drops either way |
@@ -104,31 +104,28 @@ For a conduit `<modid>:<name>` registered with a look:
 Lib supplies the rest from a built-in client pack that sits below the mods' own resources, so a file the addon ships
 with the same path wins:
 
-- `assets/<modid>/blockstates/<name>.json`: one variant for every state, naming Lib's conduit model with the look;
-- `assets/<modid>/items/<name>.json`: the item model definition.
+- `assets/<modid>/blockstates/<name>.json`: one variant for every state, naming the block model `<modid>:block/<name>`;
+- `assets/<modid>/models/block/<name>.json`: Lib's conduit loader with the look.
 
 Without `look(...)` the addon ships both itself.
 
-## Block state format
+## Block model format
 
-The block state file Lib writes, and an addon writes if it sets no look:
+The block model Lib writes (`models/block/<name>.json`), and an addon writes if it sets no look, with a block state file
+naming it:
 
 ```json
 {
-  "variants": {
-    "": {
-      "type": "maxtech_lib:conduit",
-      "look": "solid",
-      "end": "farms:block/lab_tube_end",
-      "overlay": "farms:block/lab_tube_core",
-      "colour": "#d0d8dc",
-      "overlay_colour": "#ff6400"
-    }
-  }
+  "loader": "maxtech_lib:conduit",
+  "look": "solid",
+  "end": "farms:block/lab_tube_end",
+  "overlay": "farms:block/lab_tube_core",
+  "colour": "#d0d8dc",
+  "overlay_colour": "#ff6400"
 }
 ```
 
-The fields beside `type` are `ConduitLook.CODEC`. `look` names the kind: `solid` or `shell` (below). `end` is the sprite
+The fields beside `loader` are `ConduitLook.CODEC`. `look` names the kind: `solid` or `shell` (below). `end` is the sprite
 on an open end. `overlay` is optional, drawn over `end` in `overlay_colour`. `colour` and `overlay_colour` are optional
 `#rrggbb` (Lib writes lower case and reads either); an absent colour means the type's `baseColour()`. A dye tints
 `colour`, never `overlay_colour`.
@@ -168,14 +165,10 @@ differ without changing its shape. Without frame bars it draws nothing.
 
 ```json
 {
-  "variants": {
-    "": {
-      "type": "maxtech_lib:conduit",
-      "look": "shell",
-      "shell": "farms:block/lab_tube_glass",
-      "border_colour": "#2e4a52"
-    }
-  }
+  "loader": "maxtech_lib:conduit",
+  "look": "shell",
+  "shell": "farms:block/lab_tube_glass",
+  "border_colour": "#2e4a52"
 }
 ```
 

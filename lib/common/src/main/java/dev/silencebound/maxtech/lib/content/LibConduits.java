@@ -25,8 +25,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Lib's side of the api's {@link Conduits}: addons' conduits go through the same {@link ConduitBuilder} and
  * {@link ConduitBlock} as Storage's cables, with their hooks in the block instead of a subclass. No datagen reads their
- * declarations (Lib serves a conduit's block state and item definition from {@link ConduitAssets}), so the item model
- * is only recorded.
+ * declarations (Lib serves a conduit's block state and block model from {@link ConduitAssets}), so the item model is
+ * only recorded.
  */
 public final class LibConduits implements Conduits.Factory {
     // One content builder per addon, so its registrars exist once.

@@ -6,54 +6,69 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitLook;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class ConduitAssetsTest {
     /**
-     * The block state file has one variant for every state naming Lib's conduit model, with the look's fields beside
-     * the type as datagen writes them for Storage's cables; the model reads the look back unchanged.
+     * The block model names Lib's conduit loader with the look's fields beside it, as datagen writes it for Storage's
+     * cables; the loader reads the look back unchanged.
      */
     @Test
-    void blockStateNamesTheConduitModelWithTheLook() {
+    void blockModelNamesTheConduitLoaderWithTheLook() {
         ConduitLook look = ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("test", "end"), null, 0x353529,
                 ConduitLook.TYPE_COLOUR);
-        JsonObject model = ConduitAssets.blockState(look).getAsJsonObject("variants").getAsJsonObject("");
-        assertEquals(ConduitAssets.MODEL_TYPE, model.get("type").getAsString());
-        model.remove("type");
+        JsonObject model = ConduitAssets.blockModel(look);
+        assertEquals(ConduitAssets.LOADER, model.get("loader").getAsString());
+        model.remove("loader");
         assertEquals(look, ConduitLook.CODEC.codec().parse(JsonOps.INSTANCE, model).getOrThrow());
     }
 
-    /** Pins the whole block state file as {@code docs/api/conduit-addon.md} shows it. */
+    /**
+     * The block state variant names a model by string, as 1.21.1 requires; the 26.1 inline model (a {@code type} beside
+     * the look) left every addon conduit with the missing model.
+     */
     @Test
-    void blockStateMatchesTheDocumentedFile() {
+    void blockStateNamesTheBlockModel() {
+        assertEquals(JsonParser.parseString("""
+                {"variants": {"": {"model": "farms:block/lab_tube"}}}
+                """), ConduitAssets.blockState(ResourceLocation.fromNamespaceAndPath("farms", "lab_tube")));
+    }
+
+    /** Pins the whole block model as {@code docs/api/conduit-addon.md} shows it. */
+    @Test
+    void blockModelMatchesTheDocumentedFile() {
         ConduitLook look = ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_end"),
                 ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_core"), 0xD0D8DC, 0xFF6400);
         assertEquals(JsonParser.parseString("""
-                {"variants": {"": {"type": "maxtech_lib:conduit", "look": "solid", "end": "farms:block/lab_tube_end",
-                 "overlay": "farms:block/lab_tube_core", "colour": "#d0d8dc", "overlay_colour": "#ff6400"}}}
-                """), ConduitAssets.blockState(look));
+                {"loader": "maxtech_lib:conduit", "look": "solid", "end": "farms:block/lab_tube_end",
+                 "overlay": "farms:block/lab_tube_core", "colour": "#d0d8dc", "overlay_colour": "#ff6400"}
+                """), ConduitAssets.blockModel(look));
     }
 
-    /** Pins a shell conduit's block state file as {@code docs/api/conduit-addon.md} shows it. */
+    /** Pins a shell conduit's block model as {@code docs/api/conduit-addon.md} shows it. */
     @Test
-    void shellBlockStateMatchesTheDocumentedFile() {
+    void shellBlockModelMatchesTheDocumentedFile() {
         ConduitLook look = ConduitLook.shell(ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_glass"))
                 .withBorderColour(0x2E4A52);
         assertEquals(JsonParser.parseString("""
-                {"variants": {"": {"type": "maxtech_lib:conduit", "look": "shell",
-                 "shell": "farms:block/lab_tube_glass", "border_colour": "#2e4a52"}}}
-                """), ConduitAssets.blockState(look));
-        JsonObject model = ConduitAssets.blockState(look).getAsJsonObject("variants").getAsJsonObject("");
-        model.remove("type");
+                {"loader": "maxtech_lib:conduit", "look": "shell",
+                 "shell": "farms:block/lab_tube_glass", "border_colour": "#2e4a52"}
+                """), ConduitAssets.blockModel(look));
+        JsonObject model = ConduitAssets.blockModel(look);
+        model.remove("loader");
         assertEquals(look, ConduitLook.CODEC.codec().parse(JsonOps.INSTANCE, model).getOrThrow());
     }
 
     @Test
-    void itemDefinitionNamesTheItemModel() {
-        JsonObject model = ConduitAssets.itemDefinition(ResourceLocation.fromNamespaceAndPath("test", "tube"))
-                .getAsJsonObject("model");
-        assertEquals("minecraft:model", model.get("type").getAsString());
-        assertEquals("test:item/tube", model.get("model").getAsString());
+    void filesHoldTheBlockStateAndBlockModel() {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("conduit_assets_test", "tube");
+        ConduitAssets.add(id, ConduitLook.shell(ResourceLocation.fromNamespaceAndPath("conduit_assets_test", "glass")));
+        Set<String> paths = ConduitAssets.files().keySet().stream()
+                .filter(file -> file.getNamespace().equals(id.getNamespace())).map(ResourceLocation::getPath)
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("blockstates/tube.json", "models/block/tube.json"), paths);
     }
 }

@@ -75,6 +75,7 @@ Api changes are marked **Api**.
   replaced by Lib's own packing and `packedLookIndex`.
 
 ### Fixed
+- Addon conduits with a look (Farms' lab tube) drew as the missing model on 1.21.1: Lib served the 26.1 block state format. It now serves a block state naming `<modid>:block/<name>` and that block model with the conduit loader, and no longer serves `items/<name>.json`, which 1.21.1 does not read.
 - A machine whose step the scheduler budget deferred lost the MU the network delivered on the skipped tick, so a busy server's machines used more energy per recipe; `MachineProcess` now counts the flow of every tick, and MU a run got beyond its need goes to the next run (saved as `paid`).
 - Saved data written by a 1.21.1 world loads after the upgrade to 26.1: `LegacySavedData.computeIfAbsent` (`lib.save`,
   internal) reads `<namespace>_<path>.dat` from 1.21.1's data folder when the 26.1 file is missing, writes the new file

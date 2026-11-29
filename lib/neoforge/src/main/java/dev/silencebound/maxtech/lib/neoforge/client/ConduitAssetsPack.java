@@ -28,9 +28,9 @@ import net.neoforged.neoforge.event.AddPackFindersEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A required, hidden client pack holding {@link ConduitAssets}: the block state files and item model definitions of
- * addons' conduits that set a look. It sits at the bottom, below the mods' own resources (NeoForge adds those at the
- * top), so a file an addon ships itself wins.
+ * A required, hidden client pack holding {@link ConduitAssets}: the block state files and block models of addons'
+ * conduits that set a look. It sits at the bottom, below the mods' own resources (NeoForge adds those at the top), so a
+ * file an addon ships itself wins.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 final class ConduitAssetsPack {
