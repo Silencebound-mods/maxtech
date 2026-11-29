@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=east,link=no_channel": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 90
+    },
+    "facing=east,link=offline": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 90
+    },
+    "facing=east,link=online": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 90
+    },
+    "facing=north,link=no_channel": {
+      "model": "maxtech_storage:block/storage_block_tier_3"
+    },
+    "facing=north,link=offline": {
+      "model": "maxtech_storage:block/storage_block_tier_3"
+    },
+    "facing=north,link=online": {
+      "model": "maxtech_storage:block/storage_block_tier_3"
+    },
+    "facing=south,link=no_channel": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 180
+    },
+    "facing=south,link=offline": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 180
+    },
+    "facing=south,link=online": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 180
+    },
+    "facing=west,link=no_channel": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 270
+    },
+    "facing=west,link=offline": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 270
+    },
+    "facing=west,link=online": {
+      "model": "maxtech_storage:block/storage_block_tier_3",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:basic_signal_processor"
+    },
+    "W": {
+      "tag": "c:wires/copper"
+    }
+  },
+  "pattern": [
+    " S ",
+    "PDP",
+    " W "
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:signal_probe"
+  }
+}

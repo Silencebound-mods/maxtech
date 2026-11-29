@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:basic_signal_processor"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    },
+    "X": {
+      "tag": "c:chests"
+    }
+  },
+  "pattern": [
+    "PSP",
+    "WXW",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:mail_port"
+  }
+}

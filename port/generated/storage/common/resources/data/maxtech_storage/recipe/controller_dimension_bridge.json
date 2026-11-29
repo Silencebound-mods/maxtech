@@ -1,0 +1,37 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:wireless"
+    },
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:void_geodes"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "L": {
+      "tag": "maxtech_storage:void_lattice"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "X": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "Y": {
+      "tag": "maxtech_storage:superconductor_wire"
+    }
+  },
+  "pattern": [
+    "LXL",
+    "YXY",
+    "PXP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:controller_dimension_bridge"
+  }
+}

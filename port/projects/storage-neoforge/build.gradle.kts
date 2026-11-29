@@ -2,8 +2,7 @@ import java.util.Properties
 
 // Storage's NeoForge side on 1.21.1 (port/storage-errors.md): main's source sets (main, gametest) from
 // port/out/storage/neoforge, against the generated Lib. Included with -PwithStorage=true. Runs: the GameTest server
-// (Storage's tests on Lib, without Lib's own tests) and the client (step 3a: screens, without Storage's models and
-// renderers); the data run comes with the rendering step.
+// (Storage's tests on Lib, without Lib's own tests), the client and the data run (port/generated/storage, as Lib's).
 // Optional mods stay off as in main's default build; only those with a 1.21.1 line in the port's catalog (KubeJS, FTB
 // Teams) are compiled against, so compat for JEI, REI, Curios, AE2, RS and FTB Library shows as missing packages.
 plugins {
@@ -138,6 +137,18 @@ neoForge {
             gameDirectory = rootProject.file("run/storage-$name")
             // -PquickPlay=<world> opens run/storage-client/saves/<world> straight from the start.
             providers.gradleProperty("quickPlay").orNull?.let { programArguments.addAll("--quickPlaySingleplayer", it) }
+        }
+        // The port's own datagen, as Lib's: 1.21.1's providers write 1.21.1 formats. Output is committed in
+        // port/generated/storage and replaces main's 26.1 generated folder in storage-common's resources.
+        register("data") {
+            data()
+            programArguments.addAll(
+                "--mod", "maxtech_storage", "--all",
+                "--output", rootProject.file("generated/storage/common/resources").absolutePath,
+                "--existing", rootProject.file("out/storage/common/src/main/resources").absolutePath,
+                "--existing", rootProject.file("out/lib/common/src/main/resources").absolutePath,
+            )
+            gameDirectory = rootProject.file("run/storage-$name")
         }
     }
 }

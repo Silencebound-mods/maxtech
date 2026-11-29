@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "M": {
+      "tag": "maxtech_storage:basic_memory_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    }
+  },
+  "pattern": [
+    "PMP",
+    " L "
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:setup_blueprint"
+  }
+}

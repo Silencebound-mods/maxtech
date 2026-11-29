@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:p2p_redstone"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "O": {
+      "tag": "maxtech_storage:advanced_signal_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "X": {
+      "item": "minecraft:repeater"
+    }
+  },
+  "pattern": [
+    "PXP",
+    "POP",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:p2p_redstone_link"
+  }
+}

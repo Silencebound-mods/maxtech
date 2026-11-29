@@ -4,6 +4,31 @@ State of 2026-11-28, branch `port/1.21.1` with Lib compiling (#93) and main merg
 Storage (`port/tools/errormap.sh --mod storage --symbols`) to size the Storage port before any Storage work is
 planned (owner decision 2026-11-28). Nothing in Storage is fixed yet; Lib's rules, shims and overrides are untouched.
 
+## After step 3: models, renderers and data (2026-11-29)
+
+All of Storage's `neoforge/client` and its model datagen are in (`exclude.txt` keeps only compat and the screenshot
+harness); `errormap.sh --mod storage`: rendering 337 errors (with the overlays) and datagen 0 with the models in, both
+to **0**. No override was added; it is rules plus shims of 26.1's shapes:
+
+- `rules/storage_datagen.py`: the 16 model files name `shim/models` (`BlockModelGenerators`, `MultiVariantGenerator`,
+  `MultiPartGenerator`, `ExtendedModelTemplateBuilder`, `TextureMapping`, ...), which write through Lib's
+  `ContentModelProvider` override (new port hook `registerMoreModels`, `itemModelWritten`, `layered` protected).
+- `rules/storage_rendering.py`: the code-built models name `shim/model` (`BlockStateModel`, `BlockStateModelPart`,
+  `QuadCollection`, `SimpleModelWrapper`), drawn by `PortBakedModel`; `QuadBaking`'s quad and the two quad copies are
+  Transforms (`QuadCopies`). The three block entity renderers and the overlays name `shim/render`
+  (`BlockEntityRenderer` with an adapter, `SubmitNodeCollector.of`, `ItemStackRenderState`).
+- Storage's own data run (`:storage:neoforge:runData`) writes `port/generated/storage` (1,279 files; main's 26.1
+  folder has the same blockstates, recipes, loot, tags, advancements and lang; item definitions become `models/item`;
+  no Curios or villager trade data). A second run changes nothing.
+
+GameTests: 1,161 of 1,166 pass with the GameTest fixes of #102 merged (step 2: 1,099; this step alone: 1,143 of
+1,166 before #102). The data run fixed the 26.1-format recipes, loot tables and modifiers and machine data. Left, not
+looked into: `world_collector_radius_and_sleep`, `machine_export_matches_terminal`, `stuck_machine_without_energy`,
+`crafting_terminal_worn_tool_stays` (its hand-written test recipe `maxtech_test:worn_tool_sticks` does not parse) and
+`sensor_reader_furnace`. Nothing of the models and renderers has been seen in a running client.
+
+Main-seam candidates: none needed for a rule; `ScreenPainter` could draw through a Lib render api on both versions.
+
 ## After step 3a: the client's screens (2026-11-29)
 
 Storage's `neoforge/client` is in except its models, block entity renderers and world overlays (`exclude.txt` lists

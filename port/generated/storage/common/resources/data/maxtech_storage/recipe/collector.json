@@ -1,0 +1,33 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:collector"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "M": {
+      "tag": "c:gems/lumen_quartz"
+    },
+    "O": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    }
+  },
+  "pattern": [
+    "PHP",
+    "OMO",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:collector"
+  }
+}

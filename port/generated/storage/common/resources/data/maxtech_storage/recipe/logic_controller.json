@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "S": {
+      "tag": "maxtech_storage:condition_switch"
+    }
+  },
+  "pattern": [
+    "PLP",
+    "SRS",
+    "PLP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:logic_controller"
+  }
+}

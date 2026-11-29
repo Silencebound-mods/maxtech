@@ -1,0 +1,36 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:wireless"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "tag": "c:chests"
+    },
+    "I": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "L": {
+      "tag": "c:leathers"
+    },
+    "O": {
+      "tag": "maxtech_storage:oscillator"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    }
+  },
+  "pattern": [
+    "LCL",
+    "OIO",
+    "LPL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:restock_belt"
+  }
+}

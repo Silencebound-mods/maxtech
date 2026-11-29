@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:crafting_table"
+    },
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "M": {
+      "tag": "maxtech_storage:basic_memory_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
+  },
+  "pattern": [
+    "PDP",
+    "MCM",
+    "PWP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:pattern_terminal"
+  }
+}

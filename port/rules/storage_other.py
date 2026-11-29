@@ -99,7 +99,11 @@ RULES = [
     # 1.21.1's recipe provider is the DataProvider itself and gets the registries in buildRecipes
     Regex(r"final class StorageMachineRecipeProvider extends RecipeProvider \{.*\n\}\n", _MACHINE_RECIPES, flags=re.S,
           scope="all", files=(D + "StorageMachineRecipeProvider.java",)),
-    Regex(r"StorageMachineRecipeProvider\.Runner::new", "StorageMachineRecipeProvider::new",
+    # ... under a name of its own: 1.21.1's RecipeProvider.getName() is a final "Recipes", and a data run refuses two
+    # providers of one name (the declared content's recipes are the other)
+    Regex(r"StorageMachineRecipeProvider\.Runner::new",
+          "(output, registries) -> new dev.silencebound.maxtech.storage.shim.data.NamedProvider("
+          "\"Storage machine recipes\", new StorageMachineRecipeProvider(output, registries))",
           files=(D + "StorageDataGenerators.java",)),
     *_drop_imports("net.minecraft.tags.VillagerTradeTags", "net.minecraft.world.item.trading.TradeCost",
                    "net.minecraft.world.item.trading.VillagerTrade"),

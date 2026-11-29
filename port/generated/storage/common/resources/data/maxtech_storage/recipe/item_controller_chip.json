@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    {
+      "tag": "maxtech_storage:circuit_board"
+    },
+    {
+      "tag": "c:chests"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:item_controller_chip"
+  }
+}

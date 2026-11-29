@@ -1,0 +1,25 @@
+{
+  "type": "maxtech_storage:lithograph",
+  "duration": 120,
+  "energy_per_tick": 10,
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:silicon_wafer"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "c:dusts/redstone"
+      }
+    }
+  ],
+  "mode": "dope",
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_storage:doped_wafer"
+      }
+    }
+  ]
+}

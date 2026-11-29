@@ -1,0 +1,35 @@
+{
+  "type": "maxtech_storage:assembler",
+  "duration": 200,
+  "energy_per_tick": 12,
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:io_die"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "maxtech_storage:insulated_copper_wire"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:oscillator"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:circuit_board"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_storage:basic_io_processor"
+      }
+    }
+  ]
+}

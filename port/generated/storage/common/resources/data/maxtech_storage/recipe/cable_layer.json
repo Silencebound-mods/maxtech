@@ -1,0 +1,36 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:wireless"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "tag": "maxtech_storage:storage_cable_tier_1"
+    },
+    "I": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "item": "minecraft:piston"
+    }
+  },
+  "pattern": [
+    "PCP",
+    "SIS",
+    "PLP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:cable_layer"
+  }
+}

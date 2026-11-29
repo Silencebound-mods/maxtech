@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "maxtech_storage:circuit_board"
+    },
+    "C": {
+      "tag": "maxtech_storage:tantalum_capacitor"
+    },
+    "M": {
+      "tag": "maxtech_storage:memory_module_1"
+    },
+    "P": {
+      "tag": "maxtech_storage:advanced_memory_processor"
+    }
+  },
+  "pattern": [
+    "MPM",
+    "CBC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:memory_module_2"
+  }
+}

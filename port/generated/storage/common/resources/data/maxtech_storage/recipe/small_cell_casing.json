@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "X": {
+      "tag": "c:ingots/iron"
+    }
+  },
+  "pattern": [
+    "PDP",
+    "X X",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:small_cell_casing"
+  }
+}

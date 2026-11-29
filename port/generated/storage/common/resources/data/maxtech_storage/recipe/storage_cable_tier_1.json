@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": {
+      "tag": "c:dusts/lumen_quartz"
+    },
+    "F": {
+      "tag": "maxtech_storage:glass_fibre"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
+  },
+  "pattern": [
+    "WWW",
+    "FDF",
+    "WWW"
+  ],
+  "result": {
+    "count": 8,
+    "id": "maxtech_storage:storage_cable_tier_1"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "S": {
+      "tag": "c:silicon"
+    }
+  },
+  "pattern": [
+    "IRI",
+    "SDS",
+    "IRI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:memory_mask"
+  }
+}

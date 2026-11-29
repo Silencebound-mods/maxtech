@@ -1,0 +1,33 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:void_geodes"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "maxtech_storage:circuit_board"
+    },
+    "E": {
+      "tag": "maxtech_storage:elite_logic_processor"
+    },
+    "L": {
+      "tag": "maxtech_storage:void_lattice"
+    },
+    "P": {
+      "tag": "maxtech_storage:elite_memory_processor"
+    }
+  },
+  "pattern": [
+    "LPL",
+    "EBE",
+    "LPL"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:memory_module_5"
+  }
+}

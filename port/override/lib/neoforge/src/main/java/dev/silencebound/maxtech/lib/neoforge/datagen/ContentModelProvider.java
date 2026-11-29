@@ -121,7 +121,21 @@ public class ContentModelProvider extends BlockStateProvider {
     protected void registerStatesAndModels() {
         itemModelsWritten.clear();
         models(textureExists);
+        registerMoreModels();
         validate();
+    }
+
+    /**
+     * Port hook, where 26.1's subclasses override {@code registerModels}: a subclass writes the models the declarations
+     * cannot express here, after the declared ones and before the check for missing ones. An item model written here
+     * is reported with {@link #itemModelWritten}.
+     */
+    protected void registerMoreModels() {
+    }
+
+    /** Marks {@code item}'s model as written, so the check does not fill it in or report it. */
+    protected final void itemModelWritten(Item item) {
+        itemModelsWritten.add(item);
     }
 
     /** Fails like 26.1's model provider when a declared block or item got nothing. */
@@ -250,7 +264,7 @@ public class ContentModelProvider extends BlockStateProvider {
     }
 
     /** {@code model} drawn in the chunk layer {@code textures}' pixels call for. */
-    private <T extends ModelBuilder<T>> T layered(T model, ResourceLocation... textures) {
+    protected final <T extends ModelBuilder<T>> T layered(T model, ResourceLocation... textures) {
         Transparency transparency = Transparency.NONE;
         for (ResourceLocation texture : textures) {
             transparency = transparency.or(transparency(texture));

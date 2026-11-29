@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "tag": "maxtech_storage:tantalum_capacitor"
+    },
+    "L": {
+      "tag": "maxtech_storage:advanced_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "T": {
+      "tag": "c:ingots/tantalum"
+    }
+  },
+  "pattern": [
+    "PTP",
+    "LCL",
+    "PTP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:crafting_cpu_tier_1"
+  }
+}
