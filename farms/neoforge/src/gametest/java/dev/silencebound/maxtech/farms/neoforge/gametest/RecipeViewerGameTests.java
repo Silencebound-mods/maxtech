@@ -1,0 +1,79 @@
+package dev.silencebound.maxtech.farms.neoforge.gametest;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+/**
+ * Every recipe type and recipe serializer Farms registers is a machine recipe type that Lib shows in JEI and gives a
+ * KubeJS schema, read from the registries so a new type without a registration fails here. Lib's plugins cover each
+ * type registered with {@link MachineRecipeViews} (viewer page, sync) and each {@link MachineRecipeType} (schema).
+ */
+@EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
+public final class RecipeViewerGameTests {
+    private static final String NAME = "recipe_types_have_viewer_categories";
+    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+
+    private RecipeViewerGameTests() {
+    }
+
+    /** The test functions, registered on the mod bus; the GameTest source set only exists in dev runs. */
+    @SubscribeEvent
+    static void registerFunctions(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(NAME),
+                () -> (Consumer<GameTestHelper>) RecipeViewerGameTests::covered);
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("recipe_viewer"));
+        event.registerTest(MaxtechFarms.id(NAME),
+                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(NAME)),
+                        new TestData<>(environment, STRUCTURE, 20, 0, true)));
+    }
+
+    private static void covered(GameTestHelper helper) {
+        Set<Identifier> viewed = new HashSet<>();
+        for (MachineRecipeType type : MachineRecipeType.all()) {
+            if (type.id().getNamespace().equals(MaxtechFarms.MOD_ID)) {
+                viewed.add(type.id());
+                helper.assertTrue(MachineRecipeViews.isRegistered(type),
+                        "recipe type " + type.id() + " is not registered with MachineRecipeViews");
+                String key = "recipe_category." + type.id().getNamespace() + "." + type.id().getPath();
+                helper.assertFalse(Component.translatable(key).getString().equals(key), "no title " + key);
+                helper.assertTrue(BuiltInRegistries.RECIPE_TYPE.containsKey(type.id()),
+                        "recipe type " + type.id() + " is not registered");
+            }
+        }
+        helper.assertFalse(viewed.isEmpty(), "Farms defines no machine recipe type");
+        for (Identifier id : BuiltInRegistries.RECIPE_TYPE.keySet()) {
+            if (id.getNamespace().equals(MaxtechFarms.MOD_ID)) {
+                helper.assertTrue(viewed.contains(id),
+                        "recipe type " + id + " is no MachineRecipeType, so it has no JEI category or KubeJS schema");
+            }
+        }
+        for (Identifier id : BuiltInRegistries.RECIPE_SERIALIZER.keySet()) {
+            if (id.getNamespace().equals(MaxtechFarms.MOD_ID)) {
+                helper.assertTrue(viewed.contains(id), "recipe serializer " + id + " has no recipe type of its own");
+            }
+        }
+        helper.succeed();
+    }
+}

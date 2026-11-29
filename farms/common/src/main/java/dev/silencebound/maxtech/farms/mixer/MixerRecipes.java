@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.farms.mixer;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import java.util.List;
@@ -27,7 +29,9 @@ public final class MixerRecipes {
 
     /**
      * Loads the class so the recipe type registers during mod construction; called from {@link MaxtechFarms#init()}.
+     * Also gives the type its recipe viewer page and KubeJS schema, with the mixer as the machine.
      */
     public static void init() {
+        MachineRecipeViews.register(TYPE, FarmsContent.MIXER_ITEM);
     }
 }

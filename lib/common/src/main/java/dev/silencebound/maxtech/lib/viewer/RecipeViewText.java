@@ -8,11 +8,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * Recipe viewer text: category title keys, the duration and mode lines and the input and output tooltip lines.
- * Storage's JEI categories use it.
+ * Recipe viewer text: category title keys, the duration and mode lines and the input and output tooltip lines. The JEI
+ * categories of Lib's machine recipes and of Storage's machines use it.
  */
 public final class RecipeViewText {
     public static final String DURATION_KEY = "recipe_viewer.maxtech.duration";
+    public static final String ENERGY_PER_TICK_KEY = "recipe_viewer.maxtech.energy_per_tick";
+    public static final String TOTAL_ENERGY_KEY = "recipe_viewer.maxtech.total_energy";
     public static final String MODE_KEY = "recipe_viewer.maxtech.mode";
     public static final String CHANCE_KEY = "recipe_viewer.maxtech.chance";
     public static final String NOT_CONSUMED_KEY = "recipe_viewer.maxtech.not_consumed";
