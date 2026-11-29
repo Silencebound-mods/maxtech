@@ -1,8 +1,10 @@
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
@@ -10,6 +12,7 @@ import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.EnergyValue;
+import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
@@ -25,6 +28,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
@@ -80,6 +84,11 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class ToolkitDemo {
+    /** The demo filter's shape: one row of ghost slots and three tag slots. */
+    static final int FILTER_SLOTS = 9;
+    static final int FILTER_TAGS = 3;
+    private static final Codec<SlotFilter<ItemKey>> FILTER_CODEC = SlotFilter.codec(ResourceKinds.ITEM, FILTER_SLOTS,
+            FILTER_TAGS);
     static final int ARROW_TICKS = 100;
     static final int BURN_TICKS = 200;
     static final int STEP = 5;
@@ -183,6 +192,7 @@ public final class ToolkitDemo {
                 EnumValue<RedstoneMode> mode = m.enumValue(RedstoneMode.class, host -> host.redstone.mode());
                 CycleAction<RedstoneMode> redstone = m.cycle(mode, (host, next) -> host.redstone.setMode(next));
                 PortValue port = m.port(host -> host.port, ResourceKinds.ITEM, ResourceKinds.FLUID);
+                FilterValue filter = m.filter(FILTER_SLOTS, FILTER_TAGS, host -> host.filter, MachineEntity::setFilter);
                 m.sideConfig(port);
                 handles = new Handles(input, fuel, output, tank, energy, arrow, flame, status, cycles, mode, redstone,
                         port);
@@ -196,7 +206,7 @@ public final class ToolkitDemo {
                                 Layout.progress(arrow, Layout.ProgressShape.ARROW), Layout.slots(output, 3, 3),
                                 Layout.energy(energy, 54), Layout.cycleButton(redstone, RedstoneMode.BUTTON_KEY, 48)),
                         Layout.row(Layout.status(status, 90), Layout.value(cycles, "maxtech_lib_demo.cycles", 90, ran)),
-                        Layout.playerInventory()));
+                        Layout.filter(filter, FILTER_SLOTS), Layout.playerInventory()));
             });
 
     static {
@@ -305,6 +315,7 @@ public final class ToolkitDemo {
         private boolean energyCharging = true;
         private final Task task = new Task();
         final RedstoneControl redstone = new RedstoneControl(this::setChanged, task::wake);
+        SlotFilter<ItemKey> filter = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
 
         MachineEntity(BlockPos pos, BlockState state) {
             super(ENTITY.get(), pos, state);
@@ -384,6 +395,7 @@ public final class ToolkitDemo {
             out.putInt("cycles", cycles);
             redstone.save(out.child("redstone"));
             port.save(out.child("port"));
+            out.store("filter", FILTER_CODEC, filter);
         }
 
         @Override
@@ -397,6 +409,13 @@ public final class ToolkitDemo {
             cycles = in.getIntOr("cycles", 0);
             in.child("redstone").ifPresent(redstone::load);
             in.child("port").ifPresent(port::load);
+            filter = in.read("filter", FILTER_CODEC).orElseGet(() -> SlotFilter.items(FILTER_SLOTS, FILTER_TAGS));
+        }
+
+        /** The menu's filter setter: the demo only keeps and saves the filter; nothing reads it. */
+        void setFilter(SlotFilter<ItemKey> edited) {
+            filter = edited;
+            setChanged();
         }
 
         /** One step of the demo loop; every {@link #STEP} ticks. */

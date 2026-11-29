@@ -1,7 +1,9 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import java.util.ArrayList;
@@ -96,6 +98,12 @@ public final class MenuValues<H> {
         /** A tank of {@code kind} read from a Lib {@link ResourceTank}, unknown contents included. */
         <K> void resourceTank(TankValue handle, ResourceKind<K> kind,
                 Function<? super H, ? extends ResourceTank<K>> tank);
+
+        /**
+         * An item filter of the handle's shape: {@code filter} is read every tick and compared with {@code equals}; it
+         * never returns null or a filter of another shape.
+         */
+        void filter(FilterValue handle, Function<? super H, SlotFilter<ItemKey>> filter);
     }
 
     /**
@@ -211,6 +219,26 @@ public final class MenuValues<H> {
             Objects.requireNonNull(kind, "kind");
             TankValue handle = new TankValue(next());
             values.add(reader -> reader.resourceTank(handle, kind, tank));
+            return handle;
+        }
+
+        /**
+         * An item filter of {@code slots} ghost slots and {@code tags} tag slots, the {@code index}-th of its menu
+         * definition; only {@link MenuDefinition.Builder#filter} declares one, since a filter without its edits has no
+         * use. {@code getter} must return a filter of that shape (checked every read, as an
+         * {@link IllegalStateException}).
+         */
+        FilterValue filter(int index, int slots, int tags, Function<? super H, SlotFilter<ItemKey>> getter) {
+            FilterValue handle = new FilterValue(next(), index, slots, tags);
+            Function<H, SlotFilter<ItemKey>> checked = host -> {
+                SlotFilter<ItemKey> filter = getter.apply(host);
+                if (!filter.hasShape(slots, tags)) {
+                    throw new IllegalStateException("Menu filter of " + slots + " slots and " + tags + " tag slots got "
+                            + filter.slots() + " and " + filter.tagSlots());
+                }
+                return filter;
+            };
+            values.add(reader -> reader.filter(handle, checked));
             return handle;
         }
 

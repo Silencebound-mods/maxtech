@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
+import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.LayoutPlan;
 import dev.silencebound.maxtech.lib.api.menu.MenuChoice;
@@ -12,15 +13,18 @@ import dev.silencebound.maxtech.lib.api.menu.MenuItems;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.function.BiPredicate;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -33,8 +37,10 @@ import org.jspecify.annotations.Nullable;
  * plus n; choice {@code c} (the constant's ordinal) of cycle action {@code a} is {@link ToolkitMenu#ACTION_BUTTONS}
  * plus {@code a * }{@link CycleAction#MAX_CHOICES}{@code  + c}. Mode {@code m} ({@link PortFaceMode#id()}) of face
  * {@code f} ({@code get3DDataValue}) of kind {@code k} (its position in the value's kinds) of port value {@code p} is
- * {@link ToolkitMenu#PORT_BUTTONS} plus {@code ((p * }{@link PortValue#MAX_KINDS}{@code  + k) * 6 + f) * 3 + m}. Any
- * other id, an ordinal past the enum's constants, or a mode the port does not allow for the kind does nothing.
+ * {@link ToolkitMenu#PORT_BUTTONS} plus {@code ((p * }{@link PortValue#MAX_KINDS}{@code  + k) * 6 + f) * 3 + m}. Edit
+ * {@code e} ({@link MenuDefinition.Filter}'s constants) of filter {@code n} is {@link ToolkitMenu#FILTER_BUTTONS} plus
+ * {@code n * }{@link FilterValue#BUTTON_STRIDE}{@code  + e}. Any other id, an ordinal past the enum's constants, a mode
+ * the port does not allow for the kind, or a filter edit the filter's shape or the carried item refuses does nothing.
  */
 public final class DefinedMenu<H> extends ToolkitMenu<H> {
     /** Where slots of a group the layout lacks go: off any screen. */
@@ -154,8 +160,71 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
     }
 
     /**
-     * A cycle button (see the class comment) hands its choice to the definition's setter on the server; tank buttons go
-     * to {@link ToolkitMenu}. The client menu has no host and ignores them.
+     * The {@code clickMenuButton} id of edit {@code op} ({@link MenuDefinition.Filter}'s constants) of {@code filter},
+     * or -1 for another definition's filter or an op past the filter's ids.
+     */
+    public int filterButton(FilterValue filter, int op) {
+        List<MenuDefinition.Filter<H>> filters = definition.filters();
+        int index = filter.filterIndex();
+        if (index >= filters.size() || filters.get(index).value() != filter || op < 0
+                || op >= FilterValue.BUTTON_STRIDE) {
+            return -1;
+        }
+        return FILTER_BUTTONS + index * FilterValue.BUTTON_STRIDE + op;
+    }
+
+    /**
+     * The button id a click on ghost slot {@code slot} of {@code filter} sends: a left click with {@code carried} not
+     * empty names it, any other click clears the slot. -1 as for {@link #filterButton}.
+     */
+    public int filterSlotClick(FilterValue filter, int slot, boolean right, ItemStack carried) {
+        if (slot < 0 || slot >= filter.slots()) {
+            return -1;
+        }
+        return filterButton(filter,
+                !right && !carried.isEmpty() ? MenuDefinition.Filter.SET + slot : MenuDefinition.Filter.CLEAR + slot);
+    }
+
+    /**
+     * The button id a click on tag slot {@code slot} of {@code filter} sends: with {@code carried} not empty the tag of
+     * it after (left) or before (right) the one the slot shows in this menu's values, the first or last when it shows
+     * none of the item's; with an empty hand a clear. -1 for an item without tags, and as for {@link #filterButton}.
+     */
+    public int filterTagClick(FilterValue filter, int slot, boolean right, ItemStack carried) {
+        if (slot < 0 || slot >= filter.tags()) {
+            return -1;
+        }
+        if (carried.isEmpty()) {
+            return filterButton(filter, MenuDefinition.Filter.CLEAR_TAG + slot);
+        }
+        List<Identifier> choices = FilterValue.tagChoices(carried);
+        if (choices.isEmpty()) {
+            return -1;
+        }
+        int at = values().filter(filter).tag(slot).map(choices::indexOf).orElse(-1);
+        int size = choices.size();
+        int next = right ? (at < 0 ? size - 1 : Math.floorMod(at - 1, size)) : (at + 1) % size;
+        return filterButton(filter, MenuDefinition.Filter.SET_TAG + slot * FilterValue.MAX_TAG_CHOICES + next);
+    }
+
+    /**
+     * Names {@code key} in ghost slot {@code slot} of the filter at {@code filterIndex}, for a recipe viewer's drag
+     * ({@link FilterDropPayload}); false for the client menu, a menu {@code player} may no longer use, or what
+     * {@link MenuDefinition.Filter#drop} refuses. Server thread.
+     */
+    public boolean dropOnFilter(Player player, int filterIndex, int slot, ItemKey key) {
+        H source = host;
+        List<MenuDefinition.Filter<H>> filters = definition.filters();
+        if (source == null || filterIndex < 0 || filterIndex >= filters.size() || !stillValid(player)) {
+            return false;
+        }
+        return filters.get(filterIndex).drop(source, slot, key, player.level().registryAccess());
+    }
+
+    /**
+     * A cycle button (see the class comment) hands its choice to the definition's setter on the server, a face click
+     * its mode to the port and a filter edit its result to the filter's setter; tank buttons go to {@link ToolkitMenu}.
+     * The client menu has no host and ignores them.
      */
     @Override
     public boolean clickMenuButton(Player player, int id) {
@@ -163,6 +232,9 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
             return super.clickMenuButton(player, id);
         }
         H source = host;
+        if (id >= FILTER_BUTTONS) {
+            return source != null && clickFilter(source, player, id - FILTER_BUTTONS);
+        }
         if (id >= PORT_BUTTONS) {
             return source != null && clickFace(source, id - PORT_BUTTONS);
         }
@@ -173,6 +245,13 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
             return false;
         }
         return cycles.get(index).apply(source, offset % CycleAction.MAX_CHOICES);
+    }
+
+    private boolean clickFilter(H source, Player player, int offset) {
+        int index = offset / FilterValue.BUTTON_STRIDE;
+        List<MenuDefinition.Filter<H>> filters = definition.filters();
+        return index < filters.size() && filters.get(index).apply(source, offset % FilterValue.BUTTON_STRIDE,
+                getCarried(), player.level().registryAccess());
     }
 
     private boolean clickFace(H source, int offset) {
