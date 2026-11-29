@@ -5,16 +5,17 @@ import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.machine.StorageMachineBlock;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
-import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.ModelTemplate;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import java.util.Set;
 import net.minecraft.world.level.block.Block;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The machines' models: a casing cube with the machine's front on the north face, turned to the block's facing, and
@@ -58,7 +59,7 @@ final class MachineModels {
         }
     }
 
-    private static dev.silencebound.maxtech.storage.shim.models.ModelTemplate model(MachineKind kind, boolean active) {
+    private static ModelTemplate model(MachineKind kind, boolean active) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
                 .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
                 .requiredTextureSlot(SIDE).requiredTextureSlot(TOP).requiredTextureSlot(HOUSING)

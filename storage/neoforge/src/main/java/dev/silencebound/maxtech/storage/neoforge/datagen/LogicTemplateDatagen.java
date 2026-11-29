@@ -6,14 +6,18 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplateListener;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.tags.TagKey;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.common.data.JsonCodecProvider;
 
 /**
@@ -22,10 +26,9 @@ import net.neoforged.neoforge.common.data.JsonCodecProvider;
  */
 final class LogicTemplateDatagen extends JsonCodecProvider<LogicTemplate<LogicKey>> {
     LogicTemplateDatagen(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-        super(output, PackOutput.Target.DATA_PACK, LogicTemplateListener.DIRECTORY,
-                net.minecraft.server.packs.PackType.SERVER_DATA, LogicTemplateListener.CODEC, registries,
-                MaxtechStorage.MOD_ID, new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(),
-                        java.util.Set.of(), false, null, null));
+        super(output, PackOutput.Target.DATA_PACK, LogicTemplateListener.DIRECTORY, PackType.SERVER_DATA,
+                LogicTemplateListener.CODEC, registries, MaxtechStorage.MOD_ID,
+                new ExistingFileHelper(List.of(), Set.of(), false, null, null));
     }
 
     @Override

@@ -5,15 +5,15 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.energy.EnergyCellBlock;
 import dev.silencebound.maxtech.storage.energy.EnergyCellItem;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
-import java.util.List;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.ModelTemplates;
 import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
 import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
 import dev.silencebound.maxtech.storage.shim.models.PropertyDispatch;
-import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
-import dev.silencebound.maxtech.storage.shim.models.ModelTemplates;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 
 /**

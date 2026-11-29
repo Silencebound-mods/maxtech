@@ -1,21 +1,21 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.smartlabel.SmartLabelBlock;
-import dev.silencebound.maxtech.storage.smartlabel.SmartLabelContent;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
-import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
 import dev.silencebound.maxtech.storage.shim.models.ConditionBuilder;
-import dev.silencebound.maxtech.storage.shim.models.MultiPartGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import dev.silencebound.maxtech.storage.shim.models.ItemModelUtils;
+import dev.silencebound.maxtech.storage.shim.models.MultiPartGenerator;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.models.VariantMutator;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import dev.silencebound.maxtech.storage.smartlabel.SmartLabelBlock;
+import dev.silencebound.maxtech.storage.smartlabel.SmartLabelContent;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import org.jspecify.annotations.Nullable;
 
 /**

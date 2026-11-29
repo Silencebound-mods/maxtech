@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
-import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitShapes;
 import dev.silencebound.maxtech.lib.content.ConduitEntry;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.CableGeometry;
@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.cable.CableLook;
 import dev.silencebound.maxtech.storage.cable.CableTierMarks;
 import dev.silencebound.maxtech.storage.cable.SmartLoad;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import dev.silencebound.maxtech.storage.shim.models.ItemModelGenerators;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
@@ -21,7 +22,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The storage cables' item models (owner decision 2026-10-15): a straight east-west piece of the cable as the block

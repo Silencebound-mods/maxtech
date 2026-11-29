@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
-import dev.silencebound.maxtech.storage.shim.models.PortModelProvider;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
 import dev.silencebound.maxtech.storage.shim.models.ItemModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.PortModelProvider;
 import net.minecraft.data.PackOutput;
 
 /**

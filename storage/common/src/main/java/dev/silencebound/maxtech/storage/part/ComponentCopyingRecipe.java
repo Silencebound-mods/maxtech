@@ -1,4 +1,3 @@
-// port-override: base=02bf14bfea33653c
 package dev.silencebound.maxtech.storage.part;
 
 import com.mojang.serialization.Codec;
@@ -9,6 +8,7 @@ import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.misc.IngredientStreamCodec;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import java.util.Optional;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.Registries;
@@ -33,11 +33,9 @@ import net.minecraft.world.item.crafting.ShapelessRecipe;
  * Shown and matched like any shapeless recipe; only {@link #assemble} differs.
  *
  * <p>
- * Port (1.21.1): 1.21.1's ShapelessRecipe takes a group, a book category and a result stack instead of 26.1's common
- * and book info, and its serializer is an interface. The JSON keeps 26.1's field names ({@code group},
- * {@code category}, {@code result}, {@code ingredient}); 26.1's {@code show_notification} is ignored (1.21.1's
- * shapeless recipes have none). An optional second {@code material} ingredient, consumed and not copied from, stands in
- * for 26.1's transmute recipes (the full-block display), which 1.21.1 lacks; it is written only when set.
+ * The JSON has {@code group}, {@code category}, {@code result} and {@code ingredient}, and an optional second
+ * {@code material} ingredient, consumed and not copied from (the full-block display); {@code material} is written only
+ * when set.
  */
 public final class ComponentCopyingRecipe extends ShapelessRecipe {
     public static final MapCodec<ComponentCopyingRecipe> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i
@@ -70,10 +68,10 @@ public final class ComponentCopyingRecipe extends ShapelessRecipe {
 
     private final ItemStackTemplate template;
     private final Ingredient ingredient;
-    private final java.util.Optional<Ingredient> material;
+    private final Optional<Ingredient> material;
 
     public ComponentCopyingRecipe(String group, CraftingBookCategory category, ItemStackTemplate result,
-            Ingredient ingredient, java.util.Optional<Ingredient> material) {
+            Ingredient ingredient, Optional<Ingredient> material) {
         super(group, category, result.create(),
                 material.isPresent()
                         ? NonNullList.of(Ingredient.EMPTY, ingredient, material.get())
@@ -91,17 +89,17 @@ public final class ComponentCopyingRecipe extends ShapelessRecipe {
     public static void save(RecipeOutput output, ResourceKey<Recipe<?>> id, RecipeCategory category,
             ItemStackTemplate result, Ingredient ingredient) {
         output.accept(id.location(), new ComponentCopyingRecipe("", RecipeBuilder.determineBookCategory(category),
-                result, ingredient, java.util.Optional.empty()), null);
+                result, ingredient, Optional.empty()), null);
     }
 
     /**
-     * Port: 26.1's transmute recipe ({@code ingredient} and {@code material} into {@code result}, which takes the
-     * components of the stack matching {@code ingredient}), under {@code id}. No unlock advancement.
+     * Writes a recipe turning {@code ingredient} and {@code material} into {@code result}, which takes the components
+     * of the stack matching {@code ingredient}, under {@code id}. No unlock advancement.
      */
     public static void save(RecipeOutput output, ResourceKey<Recipe<?>> id, RecipeCategory category,
             ItemStackTemplate result, Ingredient ingredient, Ingredient material) {
         output.accept(id.location(), new ComponentCopyingRecipe("", RecipeBuilder.determineBookCategory(category),
-                result, ingredient, java.util.Optional.of(material)), null);
+                result, ingredient, Optional.of(material)), null);
     }
 
     @Override

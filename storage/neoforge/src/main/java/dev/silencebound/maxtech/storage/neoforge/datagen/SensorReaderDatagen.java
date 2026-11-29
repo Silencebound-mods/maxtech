@@ -10,9 +10,12 @@ import dev.silencebound.maxtech.storage.sensor.reader.ReaderValue;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
+import net.minecraft.server.packs.PackType;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.common.data.JsonCodecProvider;
 
 /**
@@ -25,10 +28,8 @@ final class SensorReaderDatagen extends JsonCodecProvider<PackReader> {
     private static final String TICKS = "ticks";
 
     SensorReaderDatagen(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-        super(output, PackOutput.Target.DATA_PACK, PackReaderListener.DIRECTORY,
-                net.minecraft.server.packs.PackType.SERVER_DATA, PackReader.CODEC, registries, MaxtechStorage.MOD_ID,
-                new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(), java.util.Set.of(),
-                        false, null, null));
+        super(output, PackOutput.Target.DATA_PACK, PackReaderListener.DIRECTORY, PackType.SERVER_DATA, PackReader.CODEC,
+                registries, MaxtechStorage.MOD_ID, new ExistingFileHelper(List.of(), Set.of(), false, null, null));
     }
 
     @Override

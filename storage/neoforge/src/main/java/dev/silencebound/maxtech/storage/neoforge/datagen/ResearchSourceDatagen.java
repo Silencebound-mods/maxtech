@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.neoforge.ResearchNotesLootModifier;
 import dev.silencebound.maxtech.storage.research.source.SourceContent;
@@ -13,7 +14,6 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.data.GlobalLootModifierProvider;
 
