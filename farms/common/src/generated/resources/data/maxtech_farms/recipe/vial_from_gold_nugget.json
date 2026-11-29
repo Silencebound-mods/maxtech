@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "#c:nuggets/gold"
+  ],
+  "result": {
+    "count": 4,
+    "id": "maxtech_farms:vial"
+  }
+}

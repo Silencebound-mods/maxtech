@@ -32,6 +32,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RecipeViewerGameTests {
     private static final String NAME = "recipe_types_have_viewer_categories";
+    /** A crafting recipe (vanilla's type, shown by the crafting viewers), not a machine recipe. */
+    private static final Identifier SAMPLER_UPGRADE = MaxtechFarms.id("sampler_upgrade");
     private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
 
     private RecipeViewerGameTests() {
@@ -74,7 +76,8 @@ public final class RecipeViewerGameTests {
         }
         for (Identifier id : BuiltInRegistries.RECIPE_SERIALIZER.keySet()) {
             if (id.getNamespace().equals(MaxtechFarms.MOD_ID)) {
-                helper.assertTrue(viewed.contains(id), "recipe serializer " + id + " has no recipe type of its own");
+                helper.assertTrue(viewed.contains(id) || id.equals(SAMPLER_UPGRADE),
+                        "recipe serializer " + id + " has no recipe type of its own");
             }
         }
         helper.succeed();

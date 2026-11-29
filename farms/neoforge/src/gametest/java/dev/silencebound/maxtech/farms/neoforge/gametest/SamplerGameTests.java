@@ -5,6 +5,8 @@ import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.neoforge.SamplerScanSync;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerScan;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgradeRecipe;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
@@ -26,6 +28,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -54,14 +60,24 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class SamplerGameTests {
+    private static final int VIAL_SLOT = 20;
+    private static final int VIALS = 8;
     private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
-    private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.of("sampler_takes_specimen",
-            SamplerGameTests::takesSpecimen, "sampler_refuses_boss_and_player", SamplerGameTests::refusesBossAndPlayer,
-            "sampler_refuses_without_charge", SamplerGameTests::refusesWithoutCharge, "sampler_cancel_costs_nothing",
-            SamplerGameTests::cancelCostsNothing, "sampler_fresh_specimens_stack",
-            SamplerGameTests::freshSpecimensStack, "sampler_charges_from_fe", SamplerGameTests::chargesFromFe,
-            "sampler_charges_at_uneven_rate", SamplerGameTests::chargesAtUnevenRate, "sampler_full_inventory_drops",
-            SamplerGameTests::fullInventoryDrops, "sampler_scan_payloads", SamplerGameTests::scanPayloads);
+    private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
+            Map.entry("sampler_takes_specimen", SamplerGameTests::takesSpecimen),
+            Map.entry("sampler_refuses_boss_and_player", SamplerGameTests::refusesBossAndPlayer),
+            Map.entry("sampler_refuses_without_charge", SamplerGameTests::refusesWithoutCharge),
+            Map.entry("sampler_cancel_costs_nothing", SamplerGameTests::cancelCostsNothing),
+            Map.entry("sampler_fresh_specimens_stack", SamplerGameTests::freshSpecimensStack),
+            Map.entry("sampler_charges_from_fe", SamplerGameTests::chargesFromFe),
+            Map.entry("sampler_charges_at_uneven_rate", SamplerGameTests::chargesAtUnevenRate),
+            Map.entry("sampler_full_inventory_drops", SamplerGameTests::fullInventoryDrops),
+            Map.entry("sampler_scan_payloads", SamplerGameTests::scanPayloads),
+            Map.entry("sampler_uses_one_vial", SamplerGameTests::usesOneVial),
+            Map.entry("sampler_refuses_without_vial", SamplerGameTests::refusesWithoutVial),
+            Map.entry("sampler_upgrade_recipe", SamplerGameTests::upgradeRecipe),
+            Map.entry("sampler_upgrade_effects", SamplerGameTests::upgradeEffects),
+            Map.entry("sampler_fast_scan_payloads", SamplerGameTests::fastScanPayloads));
 
     private SamplerGameTests() {
     }
@@ -148,6 +164,7 @@ public final class SamplerGameTests {
 
         helper.assertTrue(player.getInventory().getItem(1).isEmpty(), "no specimen");
         helper.assertValueEqual(SamplerItem.charge(sampler(player)), SamplerItem.capacity(), "charge");
+        helper.assertValueEqual(SamplerItem.vials(player), VIALS, "vials");
         helper.succeed();
     }
 
@@ -214,11 +231,135 @@ public final class SamplerGameTests {
         for (int slot = 1; slot < player.getInventory().getContainerSize(); slot++) {
             player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
         }
+        player.getInventory().setItem(VIAL_SLOT, new ItemStack(FarmsContent.VIAL.get(), 2));
         helper.assertValueEqual(sample(helper, player, zombie), true, "sampled");
         Specimen fresh = Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(EntityType.ZOMBIE));
         List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                 player.getBoundingBox().inflate(2), drop -> fresh.equals(SpecimenItem.data(drop.getItem())));
         helper.assertValueEqual(drops.size(), 1, "dropped specimens");
+        helper.succeed();
+    }
+
+    private static void usesOneVial(GameTestHelper helper) {
+        Player player = player(helper);
+        Zombie zombie = zombie(helper);
+        helper.assertValueEqual(sample(helper, player, zombie), true, "first sample");
+        helper.assertValueEqual(SamplerItem.vials(player), VIALS - 1, "vials after one sample");
+        helper.assertValueEqual(sample(helper, player, zombie), true, "second sample");
+        helper.assertValueEqual(SamplerItem.vials(player), VIALS - 2, "vials after two samples");
+        helper.assertValueEqual(player.getInventory().getItem(1).getCount(), 2, "one specimen per vial");
+        // A sample with a failing precondition keeps its vial: out of charge, then the mob leaving reach.
+        SamplerItem.setCharge(sampler(player), 0);
+        helper.assertFalse(SamplerItem.complete(player, sampler(player)), "no sample without charge");
+        SamplerItem.setCharge(sampler(player), SamplerItem.capacity());
+        start(helper, player, zombie);
+        zombie.setPos(player.position().add(20, 0, 0));
+        helper.assertFalse(SamplerItem.complete(player, sampler(player)), "no sample out of reach");
+        player.stopUsingItem();
+        helper.assertValueEqual(SamplerItem.vials(player), VIALS - 2, "vials after failed samples");
+        // The last vial of a stack is used up too.
+        player.getInventory().setItem(VIAL_SLOT, new ItemStack(FarmsContent.VIAL.get(), 1));
+        zombie.setPos(helper.absoluteVec(new Vec3(3.5, 1, 1.5)));
+        helper.assertValueEqual(sample(helper, player, zombie), true, "sample with the last vial");
+        helper.assertValueEqual(SamplerItem.vials(player), 0, "no vials left");
+        helper.assertTrue(player.getInventory().getItem(VIAL_SLOT).isEmpty(), "the stack is gone");
+        helper.succeed();
+    }
+
+    private static void refusesWithoutVial(GameTestHelper helper) {
+        Player player = player(helper);
+        Zombie zombie = zombie(helper);
+        player.getInventory().setItem(VIAL_SLOT, ItemStack.EMPTY);
+        assertRefused(helper, player, zombie, SamplerItem.Refusal.NO_VIAL);
+        helper.assertFalse(SamplerItem.complete(player, sampler(player)), "no sample without a vial");
+        SamplerItem.setCharge(sampler(player), 0);
+        assertRefused(helper, player, zombie, SamplerItem.Refusal.NO_CHARGE);
+        helper.assertTrue(player.getInventory().getItem(1).isEmpty(), "no specimen");
+        helper.succeed();
+    }
+
+    private static void upgradeRecipe(GameTestHelper helper) {
+        SamplerUpgradeRecipe recipe = new SamplerUpgradeRecipe();
+        ItemStack sampler = new ItemStack(FarmsContent.SAMPLER.get());
+        SamplerItem.setCharge(sampler, 1234);
+        SamplerUpgrades.setTier(sampler, SamplerUpgrades.Kind.SPEED, 2);
+        ItemStack range2 = new ItemStack(FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 2).get());
+        CraftingInput input = CraftingInput.of(2, 2, List.of(ItemStack.EMPTY, range2, sampler, ItemStack.EMPTY));
+        helper.assertTrue(recipe.matches(input, helper.getLevel()), "sampler and upgrade match");
+        ItemStack result = recipe.assemble(input);
+        helper.assertValueEqual(SamplerUpgrades.tier(result, SamplerUpgrades.Kind.RANGE), 2, "range tier");
+        helper.assertValueEqual(SamplerUpgrades.tier(result, SamplerUpgrades.Kind.SPEED), 2, "speed tier is kept");
+        helper.assertValueEqual(SamplerItem.charge(result), 1234L, "charge is kept");
+        helper.assertTrue(
+                sampler.is(FarmsContent.SAMPLER.get())
+                        && SamplerUpgrades.tier(sampler, SamplerUpgrades.Kind.RANGE) == 0,
+                "the input sampler is untouched");
+
+        ItemStack speed1 = new ItemStack(FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 1).get());
+        helper.assertFalse(recipe.matches(CraftingInput.of(2, 1, List.of(sampler, speed1)), helper.getLevel()),
+                "a lower tier than the sampler has");
+        helper.assertFalse(recipe.matches(CraftingInput.of(1, 1, List.of(sampler)), helper.getLevel()), "no upgrade");
+        helper.assertFalse(recipe.matches(CraftingInput.of(2, 1, List.of(range2, range2)), helper.getLevel()),
+                "no sampler");
+        helper.assertFalse(recipe.matches(CraftingInput.of(3, 1, List.of(sampler, range2, new ItemStack(Items.STONE))),
+                helper.getLevel()), "something else in the grid");
+        helper.assertFalse(recipe.matches(CraftingInput.of(3, 1, List.of(sampler, range2, range2)), helper.getLevel()),
+                "two upgrades");
+        helper.succeed();
+    }
+
+    private static void upgradeEffects(GameTestHelper helper) {
+        ItemStack sampler = new ItemStack(FarmsContent.SAMPLER.get());
+        helper.assertValueEqual(SamplerUpgrades.useTicks(sampler), SamplerItem.BASE_USE_TICKS, "base duration");
+        helper.assertTrue(rangeBonus(sampler) == 0, "no range bonus");
+        int[] speed = {27, 20, 13};
+        double[] range = {0.5, 1.0, 2.0};
+        for (int tier = 1; tier <= 3; tier++) {
+            SamplerUpgrades.setTier(sampler, SamplerUpgrades.Kind.SPEED, tier);
+            SamplerUpgrades.setTier(sampler, SamplerUpgrades.Kind.RANGE, tier);
+            helper.assertValueEqual(SamplerUpgrades.useTicks(sampler), speed[tier - 1], "duration at tier " + tier);
+            helper.assertValueEqual(sampler.getUseDuration(helper.makeMockPlayer(GameType.SURVIVAL)), speed[tier - 1],
+                    "use duration at tier " + tier);
+            helper.assertTrue(rangeBonus(sampler) == range[tier - 1], "range bonus at tier " + tier);
+        }
+        helper.succeed();
+    }
+
+    /** The interaction range bonus (a fraction of the base) the stack's attribute modifiers give; 0 for none. */
+    private static double rangeBonus(ItemStack sampler) {
+        double[] bonus = {0};
+        sampler.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+            if (attribute.is(Attributes.ENTITY_INTERACTION_RANGE)
+                    && modifier.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE) {
+                bonus[0] += modifier.amount();
+            }
+        });
+        return bonus[0];
+    }
+
+    /** A speed 2 sampler's 20 tick sample still sends five payloads, and the last one holds everything. */
+    private static void fastScanPayloads(GameTestHelper helper) {
+        List<SamplerScan> sent = new ArrayList<>();
+        SamplerScanSync.sendTo((to, scan) -> sent.add(scan));
+        try {
+            Player player = player(helper);
+            Zombie zombie = zombie(helper);
+            SamplerUpgrades.setTier(sampler(player), SamplerUpgrades.Kind.SPEED, 2);
+            start(helper, player, zombie);
+            int total = player.getUseItem().getUseDuration(player);
+            helper.assertValueEqual(total, 20, "scan length");
+            for (int remaining = total; remaining >= 1; remaining--) {
+                EventHooks.onItemUseTick(player, player.getUseItem(), remaining);
+            }
+            int id = zombie.getId();
+            helper.assertValueEqual(sent, List.of(new SamplerScan(id, 0, false, 1, 0, 0, 0, 0),
+                    new SamplerScan(id, 5, false, 1, 1, 0, 0, 0), new SamplerScan(id, 10, false, 1, 1, 1, 0, 0),
+                    new SamplerScan(id, 15, false, 1, 1, 1, 1, 0), new SamplerScan(id, 20, true, 1, 1, 1, 1, 0)),
+                    "payloads of a fast sample");
+            player.stopUsingItem();
+        } finally {
+            SamplerScanSync.sendTo(null);
+        }
         helper.succeed();
     }
 
@@ -232,11 +373,11 @@ public final class SamplerGameTests {
         try {
             Player player = player(helper);
             Zombie zombie = zombie(helper);
-            EventHooks.onItemUseTick(player, sampler(player), SamplerItem.USE_TICKS);
+            EventHooks.onItemUseTick(player, sampler(player), SamplerItem.BASE_USE_TICKS);
             helper.assertValueEqual(sent.size(), 0, "payloads before sampling");
 
             start(helper, player, zombie);
-            for (int remaining = SamplerItem.USE_TICKS; remaining >= 1; remaining--) {
+            for (int remaining = SamplerItem.BASE_USE_TICKS; remaining >= 1; remaining--) {
                 EventHooks.onItemUseTick(player, player.getUseItem(), remaining);
             }
             int id = zombie.getId();
@@ -244,7 +385,7 @@ public final class SamplerGameTests {
                     List.of(new SamplerScan(id, 0, false, 1, 0, 0, 0, 0), new SamplerScan(id, 10, false, 1, 1, 0, 0, 0),
                             new SamplerScan(id, 20, false, 1, 1, 1, 0, 0),
                             new SamplerScan(id, 30, false, 1, 1, 1, 1, 0),
-                            new SamplerScan(id, SamplerItem.USE_TICKS, true, 1, 1, 1, 1, 0)),
+                            new SamplerScan(id, SamplerItem.BASE_USE_TICKS, true, 1, 1, 1, 1, 0)),
                     "payloads of one sample");
 
             player.releaseUsingItem();
@@ -268,6 +409,7 @@ public final class SamplerGameTests {
         player.setPos(helper.absoluteVec(new Vec3(1.5, 1, 1.5)));
         player.getInventory().setItem(0, new ItemStack(FarmsContent.SAMPLER.get()));
         player.getInventory().setSelectedSlot(0);
+        player.getInventory().setItem(VIAL_SLOT, new ItemStack(FarmsContent.VIAL.get(), VIALS));
         return player;
     }
 
@@ -285,7 +427,7 @@ public final class SamplerGameTests {
         helper.assertTrue(player.isUsingItem(), "using the sampler");
     }
 
-    /** Starts sampling and finishes it the way the game does after {@link SamplerItem#USE_TICKS}. */
+    /** Starts sampling and finishes it the way the game does after {@link SamplerItem#BASE_USE_TICKS}. */
     private static boolean sample(GameTestHelper helper, Player player, Entity target) {
         start(helper, player, target);
         long before = SamplerItem.charge(sampler(player));
@@ -297,7 +439,7 @@ public final class SamplerGameTests {
     private static void assertRefused(GameTestHelper helper, Player player, Entity target,
             SamplerItem.Refusal expected) {
         long before = SamplerItem.charge(sampler(player));
-        helper.assertTrue(SamplerItem.refusal(sampler(player), target) == expected, "refusal " + expected);
+        helper.assertTrue(SamplerItem.refusal(player, sampler(player), target) == expected, "refusal " + expected);
         InteractionResult result = SamplerItem.startSampling(player, InteractionHand.MAIN_HAND, target);
         helper.assertTrue(result instanceof InteractionResult.Pass, "a refusal passes to the entity's own interaction");
         helper.assertFalse(player.isUsingItem(), "not using the sampler");
