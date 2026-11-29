@@ -54,7 +54,7 @@ final class FarmsModelProvider extends ModelProvider {
         // A straight piece of the tube as the world draws it; Lib's item model definition names this model.
         itemModels.itemModelOutput.accept(LabTubes.TUBE.item().get(),
                 ItemModelUtils.plainModel(ConduitItemModels.shell(itemModels, LabTubes.TUBE, LabTubes.LOOK)));
-        itemModels.generateFlatItem(FarmsContent.SAMPLER.get(), ModelTemplates.FLAT_ITEM);
+        SamplerModels.generate(itemModels);
         itemModels.generateFlatItem(FarmsContent.SPECIMEN.get(), ModelTemplates.FLAT_ITEM);
         itemModels.generateFlatItem(FarmsContent.CANISTER_SMALL.get(), ModelTemplates.FLAT_ITEM);
         itemModels.generateFlatItem(FarmsContent.CANISTER_MEDIUM.get(), ModelTemplates.FLAT_ITEM);
