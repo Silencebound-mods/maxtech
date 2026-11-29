@@ -90,6 +90,9 @@ public final class HistoryPerfGameTests {
                 panels.add(panel);
             }
         }
+        // Panels link through their back: cables under the ones facing up and over the ones facing down.
+        DisplayGameTests.cableBox(helper, new BlockPos(1, 0, 1), new BlockPos(1 + COLUMNS, 0, ROWS));
+        DisplayGameTests.cableBox(helper, new BlockPos(1, 2, 1), new BlockPos(1 + COLUMNS, 2, ROWS));
         String[] values = {"count:minecraft:cobblestone", "energy", "items", "bytes"};
         NetworkGraph graph = NetworkManager.get(helper.getLevel()).graph(StorageNetworks.TYPE);
         long[] total = new long[1];

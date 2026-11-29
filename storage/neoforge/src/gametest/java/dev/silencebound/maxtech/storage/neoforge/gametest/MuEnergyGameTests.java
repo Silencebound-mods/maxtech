@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlock;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.energy.EnergyCellBlock;
 import dev.silencebound.maxtech.storage.energy.EnergyCellBlockEntity;
@@ -332,7 +333,9 @@ public final class MuEnergyGameTests {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         TestStorage.TestDevice drive = NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos displayPos = NetworkGameTests.at(2).above();
-        helper.setBlock(displayPos, DisplayContent.PANEL.get());
+        // Facing up, its back is the drive below it.
+        helper.setBlock(displayPos,
+                DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, Direction.UP));
         DisplayPanelBlockEntity display = helper.getBlockEntity(displayPos, DisplayPanelBlockEntity.class);
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(drive.network() != null && display.network() == drive.network(), "not joined");

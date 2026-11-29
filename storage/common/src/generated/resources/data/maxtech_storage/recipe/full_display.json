@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "redstone",
+  "input": "#maxtech_storage:display_panel",
+  "material": "#maxtech_storage:small_cell_casing",
+  "result": {
+    "id": "maxtech_storage:full_display"
+  }
+}
