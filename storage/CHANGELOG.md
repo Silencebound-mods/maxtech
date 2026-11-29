@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Tooltips of storage cells, drives, energy cells and the wireless terminal use Lib's tooltip builder: bars for bytes and energy, icons, coloured state lines and the Accent frame. A cell's parts (memory modules, add-ons, filter) show while Shift is held; the words are unchanged.
 - Display panels: big number with a trend arrow, progress, status light, gauge, ring and sparkline faces, with a target
   amount and light thresholds in the settings screen. Old saves load unchanged.
 - Display panels: item icon grid and table (new Top items source), stacked bar by kind (new Storage by kind source),
