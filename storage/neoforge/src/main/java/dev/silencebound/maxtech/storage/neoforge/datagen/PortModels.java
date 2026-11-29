@@ -86,13 +86,18 @@ final class PortModels {
      * lying wholly against a wider step are left out.
      */
     static void steps(ExtendedModelTemplateBuilder builder, List<AABB> steps) {
+        steps(builder, steps, new float[3]);
+    }
+
+    /** As {@link #steps(ExtendedModelTemplateBuilder, List)}, with every element moved by {@code shift} pixels. */
+    static void steps(ExtendedModelTemplateBuilder builder, List<AABB> steps, float[] shift) {
         for (int i = 0; i < steps.size(); i++) {
             AABB box = steps.get(i);
             int index = i;
             TextureSlot slot = PortShapes.tip(box) ? TIP : STEP;
             builder.element(element -> {
-                element.from((float) box.minX, (float) box.minY, (float) box.minZ).to((float) box.maxX,
-                        (float) box.maxY, (float) box.maxZ);
+                element.from((float) box.minX + shift[0], (float) box.minY + shift[1], (float) box.minZ + shift[2])
+                        .to((float) box.maxX + shift[0], (float) box.maxY + shift[1], (float) box.maxZ + shift[2]);
                 for (Direction face : Direction.values()) {
                     boolean front = face == Direction.NORTH;
                     if ((front || face == Direction.SOUTH) && PortShapes.hidden(steps, index, front)) {
