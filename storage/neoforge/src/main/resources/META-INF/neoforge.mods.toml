@@ -38,6 +38,15 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
+# Machine recipe schemas and the logic script events and node types. compat.kubejs is loaded only by KubeJS, through
+# kubejs.plugins.txt. The minimum is the version it is compiled and tested against.
+[[dependencies.maxtech_storage]]
+modId = "kubejs"
+type = "optional"
+versionRange = "[2101.7.2-build.381,)"
+ordering = "NONE"
+side = "BOTH"
+
 # The network bridge's AE2 side (compat.ae2): reads and moves through an AE2 grid and mounts the Storage network into
 # it, installed only when AE2 is loaded. The minimum is the version the ae2_* GameTests run against.
 [[dependencies.maxtech_storage]]
