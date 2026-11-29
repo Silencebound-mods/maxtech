@@ -206,13 +206,14 @@ public final class RollGameTests {
     }
 
     /**
-     * Drops that do not fit wait in the hub's saved roll overflow instead of being lost: with room for one beef only, a
-     * cow's roll keeps the rest, the lab pauses and runs nothing, the overflow survives a save, and taking stone out
+     * Drops that do not fit wait in the hub's saved roll overflow instead of being lost: with no room for any drop, a
+     * cow's roll keeps them all, the lab pauses and runs nothing, the overflow survives a save, and taking stone out
      * moves every waiting drop into the output and lets the lab go on.
      */
     private static void fullHubLosesNothing(GameTestHelper helper) {
         LabHubBlockEntity hub = lab(helper, 1000, 5000);
-        hub.storage().slots().set(HubStorage.OUTPUT_FIRST, new ItemStack(Items.BEEF, 63));
+        // Room for one stone only: the output is not full, but no drop fits.
+        hub.storage().slots().set(HubStorage.OUTPUT_FIRST, new ItemStack(Items.STONE, 63));
         for (int slot = HubStorage.OUTPUT_FIRST + 1; slot < HubStorage.SAMPLER; slot++) {
             hub.storage().slots().set(slot, new ItemStack(Items.STONE, 64));
         }
@@ -225,8 +226,8 @@ public final class RollGameTests {
                 .thenExecute(() -> {
                     beef[0] = count(hub, Items.BEEF) + overflow(hub, Items.BEEF);
                     leather[0] = count(hub, Items.LEATHER) + overflow(hub, Items.LEATHER);
-                    helper.assertTrue(beef[0] >= 64 && beef[0] <= 66, "63 beef plus 1 to 3 rolled: " + beef[0]);
-                    helper.assertValueEqual(count(hub, Items.BEEF), 64, "beef in the output");
+                    helper.assertTrue(beef[0] >= 1 && beef[0] <= 3, "1 to 3 beef rolled: " + beef[0]);
+                    helper.assertValueEqual(count(hub, Items.BEEF), 0, "no beef fits the output");
                     helper.assertTrue(hub.storage().hasRollOverflow(), "the rest waits in the overflow");
                     helper.assertTrue(rolls(helper).isPaused(), "the lab pauses");
                     helper.assertValueEqual(hub.storage().tank().amount(),
