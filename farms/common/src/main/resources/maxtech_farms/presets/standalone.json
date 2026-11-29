@@ -4,5 +4,9 @@
   "hub.tankCapacity": 16000,
   "hub.energyCapacity": 100000,
   "hub.fuelMuPerTick": 20,
-  "hub.samplerChargeMuPerTick": 32
+  "hub.samplerChargeMuPerTick": 32,
+  "canister.smallMb": 1000,
+  "canister.mediumMb": 4000,
+  "canister.largeMb": 16000,
+  "mixer.tankCapacity": 4000
 }

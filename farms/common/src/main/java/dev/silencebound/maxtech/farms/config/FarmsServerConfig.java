@@ -29,6 +29,10 @@ public final class FarmsServerConfig {
     private static final LongSupplier HUB_ENERGY_CAPACITY;
     private static final LongSupplier HUB_FUEL_MU_PER_TICK;
     private static final LongSupplier HUB_SAMPLER_CHARGE_MU_PER_TICK;
+    private static final IntSupplier CANISTER_SMALL;
+    private static final IntSupplier CANISTER_MEDIUM;
+    private static final IntSupplier CANISTER_LARGE;
+    private static final IntSupplier MIXER_TANK_CAPACITY;
 
     private static volatile @Nullable ConfigFile file;
 
@@ -50,6 +54,18 @@ public final class FarmsServerConfig {
                 .comment("MU per tick the lab hub moves from its store into its sampler.").defineInRange(
                         "samplerChargeMuPerTick", CONFIG.longDefault("hub.samplerChargeMuPerTick"), 0L, 1L << 20);
         BUILDER.pop();
+        BUILDER.push("canister");
+        CANISTER_SMALL = BUILDER.comment("Medium the small canister holds, in mB.").defineInRange("smallMb",
+                CONFIG.intDefault("canister.smallMb"), 1, 1_000_000);
+        CANISTER_MEDIUM = BUILDER.comment("Medium the medium canister holds, in mB.").defineInRange("mediumMb",
+                CONFIG.intDefault("canister.mediumMb"), 1, 1_000_000);
+        CANISTER_LARGE = BUILDER.comment("Medium the large canister holds, in mB.").defineInRange("largeMb",
+                CONFIG.intDefault("canister.largeMb"), 1, 1_000_000);
+        BUILDER.pop();
+        BUILDER.push("mixer");
+        MIXER_TANK_CAPACITY = BUILDER.comment("Water and medium each of the mixer's two tanks hold, in mB.")
+                .defineInRange("tankCapacity", CONFIG.intDefault("mixer.tankCapacity"), 1000, 1_000_000);
+        BUILDER.pop();
     }
 
     private FarmsServerConfig() {
@@ -67,15 +83,7 @@ public final class FarmsServerConfig {
 
     /** The lab hub's tank capacity in mB ({@code hub.tankCapacity}); the preset default while none is loaded. */
     public static int hubTankCapacity() {
-        ConfigFile current = file;
-        if (current != null && current.isLoaded()) {
-            try {
-                return HUB_TANK_CAPACITY.getAsInt();
-            } catch (IllegalStateException | NullPointerException e) {
-                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
-            }
-        }
-        return CONFIG.intDefault("hub.tankCapacity");
+        return loadedInt(HUB_TANK_CAPACITY, "hub.tankCapacity");
     }
 
     /** MU the lab hub stores ({@code hub.energyCapacity}); the preset default while none is loaded. */
@@ -96,6 +104,26 @@ public final class FarmsServerConfig {
         return loadedOr(HUB_SAMPLER_CHARGE_MU_PER_TICK, "hub.samplerChargeMuPerTick");
     }
 
+    /** The small canister's capacity in mB ({@code canister.smallMb}); the preset default while none is loaded. */
+    public static int canisterSmallMb() {
+        return loadedInt(CANISTER_SMALL, "canister.smallMb");
+    }
+
+    /** The medium canister's capacity in mB ({@code canister.mediumMb}); the preset default while none is loaded. */
+    public static int canisterMediumMb() {
+        return loadedInt(CANISTER_MEDIUM, "canister.mediumMb");
+    }
+
+    /** The large canister's capacity in mB ({@code canister.largeMb}); the preset default while none is loaded. */
+    public static int canisterLargeMb() {
+        return loadedInt(CANISTER_LARGE, "canister.largeMb");
+    }
+
+    /** Capacity of each mixer tank in mB ({@code mixer.tankCapacity}); the preset default while none is loaded. */
+    public static int mixerTankCapacity() {
+        return loadedInt(MIXER_TANK_CAPACITY, "mixer.tankCapacity");
+    }
+
     /** Where the built-in presets and the declared values disagree; empty when they agree. */
     public static List<String> presetProblems() {
         return CONFIG.presetProblems();
@@ -104,6 +132,18 @@ public final class FarmsServerConfig {
     /** Registers the file; called once from {@link MaxtechFarms#init()}. */
     public static void register() {
         file = CONFIG.register();
+    }
+
+    private static int loadedInt(IntSupplier value, String path) {
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return value.getAsInt();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.intDefault(path);
     }
 
     private static long loadedOr(LongSupplier value, String path) {

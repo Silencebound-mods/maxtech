@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.lab;
 
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -34,6 +35,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private final Int2ObjectOpenHashMap<LabNetwork> labs = new Int2ObjectOpenHashMap<>();
     private final ObjectArrayList<LabHubBlockEntity> hubs = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
+    private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private @Nullable NetworkGraph graph;
 
     LabNetworkLogic(ServerLevel level) {
@@ -119,6 +121,7 @@ final class LabNetworkLogic implements NetworkLogic {
     private void rescan(Network network, LabNetwork lab) {
         hubs.clear();
         ports.clear();
+        mixers.clear();
         for (LongIterator it = network.nodes().iterator(); it.hasNext();) {
             long pos = it.nextLong();
             if (!Conduits.isChunkPresent(level, BlockPos.getX(pos), BlockPos.getZ(pos))) {
@@ -129,9 +132,10 @@ final class LabNetworkLogic implements NetworkLogic {
                 scanTube(tube, pos);
             }
         }
-        lab.update(hubs, ports);
+        lab.update(hubs, ports, mixers);
         hubs.clear();
         ports.clear();
+        mixers.clear();
         lab.refreshContents(graph());
     }
 
@@ -167,6 +171,11 @@ final class LabNetworkLogic implements NetworkLogic {
                 faces |= bit;
                 if (!ports.contains(port)) {
                     ports.add(port);
+                }
+            } else if (neighbour instanceof MixerBlockEntity mixer && !mixer.isRemoved()) {
+                faces |= bit;
+                if (!mixers.contains(mixer)) {
+                    mixers.add(mixer);
                 }
             }
         }

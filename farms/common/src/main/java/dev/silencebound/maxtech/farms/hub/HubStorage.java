@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.hub;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
@@ -95,7 +96,7 @@ public final class HubStorage {
             Level current = level.get();
             return current != null && burnTime(current.fuelValues(), stack) > 0;
         }).build(slot -> slotChanged(listener, slot));
-        tank = FluidTank.create(FarmsServerConfig.hubTankCapacity(), () -> {
+        tank = FluidTank.create(FarmsServerConfig.hubTankCapacity(), key -> key.fluid().is(NutrientTags.MEDIA), () -> {
             listener.changed();
             listener.tankChanged();
         });
@@ -127,7 +128,10 @@ public final class HubStorage {
         clientFuels = Objects.requireNonNull(source, "source");
     }
 
-    /** The nutrient tank, for any fluid; capacity {@code hub.tankCapacity} when the hub was made. */
+    /**
+     * The nutrient tank, for nutrient media only ({@link NutrientTags#MEDIA}); capacity {@code hub.tankCapacity} when
+     * the hub was made.
+     */
     public FluidTank tank() {
         return tank;
     }

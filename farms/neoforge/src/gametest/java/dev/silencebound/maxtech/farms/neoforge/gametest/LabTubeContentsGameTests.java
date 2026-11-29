@@ -5,6 +5,10 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
+import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.Conduits;
@@ -70,8 +74,8 @@ public final class LabTubeContentsGameTests {
     }
 
     /**
-     * Every tube shows the tank's fluid (any fluid, lava here) and fill step; within a step nothing is set again, past
-     * the next boundary every tube shows the new step.
+     * Every tube shows the tank's fluid (lava here, put in directly: the tank takes only medium) and fill step; within
+     * a step nothing is set again, past the next boundary every tube shows the new step.
      */
     private static void followTank(GameTestHelper helper) {
         LabHubBlockEntity hub = hub(helper, HUB);
@@ -116,8 +120,8 @@ public final class LabTubeContentsGameTests {
             assertUpstream(helper, new BlockPos(4, 0, 1), Direction.UP);
             // Five steps either way, through (4,0,1) or (4,1,2); Lib's route tree breaks the tie deterministically.
             assertUpstream(helper, new BlockPos(4, 0, 2), Direction.NORTH);
-            helper.assertValueEqual(contents(helper, new BlockPos(4, 0, 2)).fluid(), Optional.of(Fluids.WATER),
-                    "fluid in the branch");
+            helper.assertValueEqual(contents(helper, new BlockPos(4, 0, 2)).fluid(),
+                    Optional.of(NutrientFluids.BASIC_SOURCE.get()), "fluid in the branch");
         });
     }
 
@@ -250,7 +254,7 @@ public final class LabTubeContentsGameTests {
     }
 
     private static FluidResource water() {
-        return FluidResource.of(Fluids.WATER);
+        return FluidResource.of(NutrientFluids.BASIC_SOURCE.get());
     }
 
     private static FluidResource lava() {
@@ -293,6 +297,13 @@ public final class LabTubeContentsGameTests {
     }
 
     private static void fill(LabHubBlockEntity hub, FluidResource fluid, int amount) {
+        if (!fluid.getFluid().is(NutrientTags.MEDIA)) {
+            // The tank refuses it; a pack's own medium tier would hold another fluid, so put it in directly.
+            FluidKey key = FluidKey.of(fluid.getFluid());
+            FluidTank tank = hub.storage().tank();
+            tank.set(key, (tank.resource().equals(Optional.of(key)) ? tank.amount() : 0) + amount);
+            return;
+        }
         try (Transaction transaction = Transaction.openRoot()) {
             hub.storage().fluidHandler().insert(fluid, amount, transaction);
             transaction.commit();

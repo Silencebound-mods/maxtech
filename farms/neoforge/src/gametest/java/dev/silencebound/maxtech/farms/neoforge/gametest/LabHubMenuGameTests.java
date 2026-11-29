@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlock;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity.LabLink;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.lib.api.conduit.Conduits;
@@ -347,12 +348,13 @@ public final class LabHubMenuGameTests {
         LabHubBlockEntity hub = hub(helper, HUB);
         withMenu(helper, hub, (player, session) -> {
             AbstractContainerMenu menu = session.menu();
-            hub.storage().tank().set(FluidKey.of(Fluids.WATER), 1500);
+            hub.storage().tank().set(FluidKey.of(NutrientFluids.BASIC_SOURCE.get()), 1500);
             menu.setCarried(new ItemStack(Items.BUCKET, 2));
             helper.assertTrue(session.pressTankButton(HubMenu.TANK), "bucket filled");
             helper.assertTrue(ItemStack.matches(menu.getCarried(), new ItemStack(Items.BUCKET)),
                     "carried " + menu.getCarried());
-            helper.assertValueEqual(player.getInventory().countItem(Items.WATER_BUCKET), 1, "water bucket");
+            helper.assertValueEqual(player.getInventory().countItem(NutrientFluids.BASIC_BUCKET.get()), 1,
+                    "medium bucket");
             helper.assertValueEqual(hub.storage().tank().amount(), 500L, "tank after filling one bucket");
         });
         helper.succeed();
@@ -363,10 +365,10 @@ public final class LabHubMenuGameTests {
         LabHubBlockEntity hub = hub(helper, HUB);
         withMenu(helper, hub, (player, session) -> {
             AbstractContainerMenu menu = session.menu();
-            hub.storage().tank().set(FluidKey.of(Fluids.WATER), 1500);
+            hub.storage().tank().set(FluidKey.of(NutrientFluids.BASIC_SOURCE.get()), 1500);
             menu.setCarried(new ItemStack(Items.BUCKET));
             helper.assertTrue(session.pressTankButton(HubMenu.TANK), "bucket filled");
-            helper.assertTrue(menu.getCarried().is(Items.WATER_BUCKET), "carried " + menu.getCarried());
+            helper.assertTrue(menu.getCarried().is(NutrientFluids.BASIC_BUCKET.get()), "carried " + menu.getCarried());
             helper.assertValueEqual(hub.storage().tank().amount(), 500L, "tank after filling a bucket");
             helper.assertTrue(session.pressTankButton(HubMenu.TANK), "bucket emptied");
             helper.assertTrue(menu.getCarried().is(Items.BUCKET), "carried " + menu.getCarried());
