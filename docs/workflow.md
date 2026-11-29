@@ -71,8 +71,7 @@ same reviewer.
   It merges only on an up-to-date base (owner decision 2026-10-18): when the PR branch does not contain the current
   `origin/main` (the PR's base), it merges it in through a temporary worktree, pushes and waits for CI on the new head;
   on a conflict it stops and names the files, to be merged by hand (`scripts/merge-main.sh`).
-- Milestone items: the `milestone-item` skill (`.claude/skills/milestone-item/SKILL.md`) lists what every item PR
-  needs, on top of `docs/IMPLEMENTER_CHECKLIST.md`.
+- Milestone items: `docs/IMPLEMENTER_CHECKLIST.md` (section "Milestone item") lists what every item PR needs.
 - Versions: Storage imports internal Lib packages (`docs/api/lib-1.0.md`), so each Storage release pins exactly one Lib
   minor in `lib_version_range` (e.g. `[0.9,0.10)`), and a Lib minor bump moves the range in the same PR. Third-party
   addons use only the api jar and may declare a wider range. An api change bumps the mod's version (minor before 1.0).
