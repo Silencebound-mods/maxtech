@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Generates the 1.21.1 sources of MaxTech Lib (and Storage) from main's 26.1.2 sources (port/README.md).
+"""Generates the 1.21.1 sources of MaxTech Lib (and Storage, Farms) from main's 26.1.2 sources (port/README.md).
 
-    python3 -I port/convert.py [--main <checkout>] [--check] [--mod lib|storage]
+    python3 -I port/convert.py [--main <checkout>] [--check] [--mod lib|storage|farms|all]
 
 1. Copies <main>/<mod>/{common,neoforge}/src/** to port/out/<mod>/... Incremental: port/out/.port/manifest.json
    records each file's source hash, rule hits and warnings; a file is converted again only when its source changed (or
    an override or shim touched it last run). Any change to convert.py, framework.py, core.py, exclude.txt, ownership.txt,
    --main or --mod wipes port/out and converts everything, as does --full. A change to another rules module (or one it
    loads, e.g. storage_shared loads gui) converts only the files whose rule globs match it. Outputs without a source are deleted.
-   --mod storage adds Storage to Lib (only measured so far, port/storage-errors.md; the default lib keeps Lib's loop at seconds).
+   --mod storage adds Storage to Lib (port/storage-errors.md; the default lib keeps Lib's loop at seconds), --mod farms
+   adds Farms (port/farms-errors.md), --mod all both.
 2. Applies the rules: port/rules/core.py first, then every other port/rules/<package>.py in name order.
 3. Overlays port/shim/** (new, Lib-owned files; a shim may not replace a generated file).
    Files matching a pattern in port/exclude.txt are not copied (code left out of the 1.21.1 build, e.g. Storage's
@@ -36,7 +37,10 @@ from pathlib import Path
 
 PORT = Path(__file__).resolve().parent
 OUT = PORT / "out"
-MODS = {"lib": ("lib/common/src", "lib/neoforge/src"), "storage": ("storage/common/src", "storage/neoforge/src")}
+MODS = {"lib": ("lib/common/src", "lib/neoforge/src"), "storage": ("storage/common/src", "storage/neoforge/src"),
+        "farms": ("farms/common/src", "farms/neoforge/src")}
+# --mod: which mods join Lib (each builds on Lib only, so any set of them converts on its own)
+WITH = {"lib": (), "storage": ("storage",), "farms": ("farms",), "all": ("storage", "farms")}
 REMOVE = ".port-remove"
 EXCLUDE = PORT / "exclude.txt"
 HEADER = "// port-override: base="
@@ -231,7 +235,7 @@ def prune(expected: set[str]) -> int:
 
 
 def run(main_dir: Path, mod: str = "lib", full: bool = False, check: bool = False) -> int:
-    pieces = MODS["lib"] + (MODS["storage"] if mod == "storage" else ())
+    pieces = MODS["lib"] + tuple(p for m in WITH[mod] for p in MODS[m])
     key = tool_key(main_dir, pieces)
     previous, old_modules = ({}, {}) if full else load_manifest(key)
     modules = module_hashes()
@@ -300,8 +304,8 @@ def main() -> int:
     parser.add_argument("--main", type=Path, default=PORT.parent, help="main checkout to convert (default: this one)")
     parser.add_argument("--check", action="store_true", help="exit 1 on warnings")
     parser.add_argument("--full", action="store_true", help="ignore the manifest and convert everything")
-    parser.add_argument("--mod", choices=("lib", "storage"), default="lib",
-                        help="lib, or storage for Lib and Storage (Storage needs Lib)")
+    parser.add_argument("--mod", choices=tuple(WITH), default="lib",
+                        help="lib; storage or farms for Lib and that mod (both need Lib); all for all three")
     args = parser.parse_args()
     return run(args.main.resolve(), args.mod, args.full, args.check)
 

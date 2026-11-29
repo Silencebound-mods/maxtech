@@ -1,0 +1,64 @@
+// port-override: base=22e6a07def791385
+package dev.silencebound.maxtech.farms.neoforge.datagen;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitItemModels;
+import net.minecraft.data.PackOutput;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
+import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.neoforged.neoforge.data.event.GatherDataEvent;
+
+/**
+ * Farms' block states and models: placeholder flat items and plain cubes until the FM8 textures pass, and the lab
+ * tube's item as a piece of tube (Lib's {@link ConduitItemModels}). Only the mod's own content; GameTest entries never
+ * ship.
+ * <p>
+ * 1.21.1 port: 26.1's one {@code ModelProvider} is NeoForge 21.1's block state and item model providers, registered by
+ * {@link #register}; 26.1's item model definitions ({@code items/*.json}) are the {@code models/item} files.
+ */
+final class FarmsModelProvider {
+    private FarmsModelProvider() {
+    }
+
+    /** Adds both providers to the data run. */
+    static void register(GatherDataEvent event) {
+        ExistingFileHelper files = event.getExistingFileHelper();
+        event.createProvider(output -> new BlockStates(output, files));
+        event.createProvider(output -> new ItemModels(output, files));
+    }
+
+    private static final class BlockStates extends BlockStateProvider {
+        BlockStates(PackOutput output, ExistingFileHelper files) {
+            super(output, MaxtechFarms.MOD_ID, files);
+        }
+
+        @Override
+        protected void registerStatesAndModels() {
+            // The lab tube's block state comes from Lib, which draws every conduit.
+            cube(FarmsContent.LAB_HUB.get());
+            cube(FarmsContent.FLUID_PORT.get());
+        }
+
+        private void cube(Block block) {
+            simpleBlockWithItem(block, cubeAll(block));
+        }
+    }
+
+    private static final class ItemModels extends ItemModelProvider {
+        ItemModels(PackOutput output, ExistingFileHelper files) {
+            super(output, MaxtechFarms.MOD_ID, files);
+        }
+
+        @Override
+        protected void registerModels() {
+            // A straight piece of the tube as the world draws it.
+            ConduitItemModels.shell(this, LabTubes.TUBE, LabTubes.LOOK);
+            basicItem(FarmsContent.SAMPLER.get());
+            basicItem(FarmsContent.SPECIMEN.get());
+        }
+    }
+}

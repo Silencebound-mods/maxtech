@@ -1620,6 +1620,25 @@ Parts, by topic. A new section goes at the end of the part it fits:
   "Duplicate provider: Recipes". Every `GlobalLootModifierProvider` writes
   `data/neoforge/loot_modifiers/global_loot_modifiers.json`, so a second provider overwrites the first's list.
 
+## Farms' 26.1 apis the 1.21.1 port maps (verified 2026-11-29 in neoforge-21.1.268-sources and minecraft-patched-26.1.2.109-sources)
+
+- Burn times: 26.1's `ItemStack.getBurnTime(RecipeType, FuelValues)` and `level.fuelValues()`; NeoForge 21.1 has
+  `IItemStackExtension.getBurnTime(@Nullable RecipeType)` (item hook, then the furnace fuel data map) and no fuel table.
+- 26.1's `ItemUseAnimation` is 1.21.1's `UseAnim`. 26.1's `Player.isWithinEntityInteractionRange(entity, buffer)` is
+  1.21.1's `canInteractWithEntity(entity, buffer)` (both: interaction range plus buffer, squared distance from the eyes
+  to the box). 26.1's `getTicksUsingItem(float partial)` is `isUsingItem() ? getTicksUsingItem() + partial : 0`;
+  1.21.1 has only the int one. 1.21.1's `Entity` has no `is(TagKey)`: `getType().is(tag)`.
+- 26.1's `DataComponentType.Builder.ignoreSwapAnimation()` has no 1.21.1 form; NeoForge 21.1's
+  `IItemExtension.shouldCauseReequipAnimation(old, new, slotChanged)` (default `!old.equals(new)`) decides, called from
+  `ClientHooks.shouldCauseReequipAnimation` when `ItemStack.matches` fails.
+- 1.21.1's GUI layers are `LayeredDraw.Layer.render(GuiGraphics, DeltaTracker)` (`RegisterGuiLayersEvent.registerAbove`).
+- 1.21.1's `RecipeProvider(PackOutput, CompletableFuture<Provider>)` is the provider itself, with
+  `buildRecipes(RecipeOutput)` and static `has(TagKey)`/`has(ItemLike)`; builders are `ShapedRecipeBuilder.shaped`.
+  `BlockTagsProvider(output, lookup, modId, @Nullable ExistingFileHelper)`. `GatherDataEvent.createProvider` takes a
+  `(PackOutput)` or a `(PackOutput, lookup)` factory; `getExistingFileHelper()` gives the run's helper.
+- 26.1's zombie is `monster.zombie.Zombie`, 1.21.1's `monster.Zombie`; 1.21.1's `EntityType.create(Level)` has no spawn
+  reason; 1.21.1's `InteractionResult` is an enum (26.1's `InteractionResult.Pass` is a record type).
+
 ## Showcase labels (2026-11-29; verified by `showcase_builds_every_station`, which checks every label is on a network)
 
 - A text display (`DisplayDevice.showText`) with no network shows "OFFLINE" under its text (`ScreenWorker.networkChanged` sends `DisplayUpdate.OFFLINE`), so a static label needs a network: the showcase puts its labels on top of the station's cable (a cable links to any device that links back on that side), or, for a chest or machine that touches no cable, gives the label a controller and a creative source on top (`Pad.labelOwn`).

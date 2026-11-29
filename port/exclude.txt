@@ -21,3 +21,6 @@ storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gam
 # its own, built and captured by the 1.21.1 game (port/shim/storage/.../guide/*.nbt, README "Differences from 26.1");
 # guide_scene_build_* fails when main's scenes change and the port's copy no longer matches what 1.21.1 builds.
 storage/common/src/main/resources/assets/maxtech_storage/guides/maxtech_storage/guide/*.nbt
+
+# Farms' client screenshot scenes, as Storage's and Lib's (the harness is not ported).
+farms/neoforge/src/gametest/java/dev/silencebound/maxtech/farms/neoforge/gametest/FarmsScreenshotScenes.java

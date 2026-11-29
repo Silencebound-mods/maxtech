@@ -2,6 +2,7 @@
 # Regenerates port/out and lists every compile error left (port/README.md, "Error map"). Works in Git Bash on Windows.
 #   port/tools/errormap.sh [--single] [--symbols] [--write-ownership]
 #   port/tools/errormap.sh --mod storage [--single] [--symbols]   (Storage against the generated Lib)
+#   port/tools/errormap.sh --mod farms [--single] [--symbols]     (Farms against the generated Lib's api)
 # Default: one javac run per work package (Storage: per area), own files only (honest counts); --single: one run over
 # everything. Summary on stdout, every message in port/build/errormap.log (errormap-storage.log). Logic: errormap.py.
 set -euo pipefail
@@ -17,6 +18,9 @@ done
 if [ "$mod" = storage ]; then
     (cd "$port" && ./gradlew --no-configuration-cache -q -PwithStorage=true \
         :storage:common:errorMapInputs :storage:neoforge:errorMapInputs >&2)
+elif [ "$mod" = farms ]; then
+    (cd "$port" && ./gradlew --no-configuration-cache -q -PwithFarms=true \
+        :farms:common:errorMapInputs :farms:neoforge:errorMapInputs >&2)
 else
     (cd "$port" && ./gradlew --no-configuration-cache -q errorMapInputs >&2)
 fi

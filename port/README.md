@@ -38,6 +38,12 @@ port/tools/errormap.sh --mod storage --symbols  # Storage against the generated 
 (cd port && ./gradlew -PwithStorage=true :storage:neoforge:test)             # the port's own Storage unit tests, inside FML
 (cd port && ./gradlew -PwithStorage=true :storage:neoforge:runClient)         # Storage's dev client; -PquickPlay=<world>
 (cd port && ./gradlew -PwithStorage=true :storage:neoforge:runData)           # Storage's 1.21.1 datagen ("Resources")
+python3 -I port/convert.py --mod farms     # Lib and Farms (--mod all: Lib, Storage and Farms in one tree)
+port/tools/errormap.sh --mod farms         # Farms against the generated Lib's api, per area (farms-errors.md)
+(cd port && ./gradlew -PwithFarms=true :farms:common:test)                   # Farms' unit tests (plain JUnit)
+(cd port && ./gradlew -PwithFarms=true :farms:neoforge:runGameTestServer)    # Farms' GameTests
+(cd port && ./gradlew -PwithFarms=true :farms:neoforge:runClient)            # Farms' dev client; -PquickPlay=<world>
+(cd port && ./gradlew -PwithFarms=true :farms:neoforge:runData)              # Farms' 1.21.1 datagen ("Resources")
 ```
 
 `convert.py` is incremental: `port/out/.port/manifest.json` records each file's source hash, so a rerun converts only
@@ -53,6 +59,11 @@ Storage is ported area by area (`storage-errors.md`; saving and transfer compile
 client's rendering, models and screens since step 2, screens since step 3a, models, renderers and data since step 3): `convert.py --mod storage` adds `port/out/storage` (about two
 minutes instead of twenty seconds, so Lib's default stays `--mod lib`), and its Gradle projects join only with
 `-PwithStorage=true`, so Lib's `compileJava` and `test` stay green.
+
+Farms (`farms-errors.md`) is ported whole: `convert.py --mod farms` adds `port/out/farms`, and its projects join with
+`-PwithFarms=true`. As on main it compiles against Lib's api only (Lib common's api jar, Lib neoforge's api source set,
+Lib's GameTest shims for its GameTests), never against Storage. Switching `--mod` converts everything again, so a tree
+for all three is `--mod all` (`-PwithStorage=true -PwithFarms=true`).
 
 `:lib:neoforge:test` runs inside FML (ModDevGradle's `unitTest`, tested mod `maxtech_lib`), so tests can use the
 game's registries; it also runs common's tests under `shim/transfer/bridge/legacy`, which skip themselves in common's
@@ -89,6 +100,10 @@ runs in Git Bash on Windows too (`python3` or `python`, `;` classpath separator,
 | `rules/storage_api.py` | 26.1 api moves every Storage area needs (tooltips, components, block entity data, `useItemOn`, menus) |
 | `rules/storage_<area>.py` | Storage's rules per area (`storage_saving`, `storage_transfer`, `storage_network`, `storage_crafting`, `storage_logic`, `storage_tools`, `storage_other`, `storage_gametest`, `storage_gui`, `storage_client`, `storage_rendering`, `storage_datagen`, `storage_compat`); applied in name order like Lib's |
 | `shim/storage/**/storage/shim/**` | Storage's own small adapters (`ItemResults`, `Remainders`, `SmithingParts`, `CodecJsonReloadListener`, `TickSlots`, `ComponentPatches`, `NameCache`); 26.1's model datagen (`shim/models`), block state models (`shim/model`), two-pass block entity renderers, submit collector and item render state (`shim/render`), step 3 |
+| `projects/farms-common`, `projects/farms-neoforge` | Farms' projects (`-PwithFarms=true`), against the generated Lib's api: error map, unit tests, GameTest server, client, data run |
+| `rules/farms_shared.py` | Storage's tree-wide rules (with Lib's package-wide ones), rescoped to Farms; Storage shim names become Farms' copies |
+| `rules/farms_api.py`, `rules/farms_gametest.py` | Farms' own moves (content properties, fuels, sampler, GUI layer, providers; GameTest apis) |
+| `shim/farms/**/farms/shim/**`, `override/farms/**` | Farms' adapters (`FuelValues`, `Remainders`) and its one override (`FarmsModelProvider`) |
 | `projects/lib-neoforge` source set `gametestShim` | Lib's GameTest shims (`shim.gametest`) on their own, so Storage's GameTests see them but not Lib's GameTests |
 | `gradle/libs.versions.toml` | 1.21.1 dependency versions (main's catalog stays 26.1.2) |
 
@@ -156,7 +171,9 @@ python3 -I port/convert.py && rm -rf port/generated && (cd port && ./gradlew :li
 It writes `port/generated/lib/common/resources` (committed; its `.cache` is ignored), which replaces main's 26.1
 `lib/common/src/generated` in lib-common's resources. Storage's works the same way (after `convert.py --mod storage`):
 `rm -rf port/generated/storage && (cd port && ./gradlew -PwithStorage=true :storage:neoforge:runData)` writes
-`port/generated/storage/common/resources`, which replaces `storage/common/src/generated` in storage-common's resources. Rerun it when main's datagen or content changes. The JSON main
+`port/generated/storage/common/resources`, which replaces `storage/common/src/generated` in storage-common's resources;
+Farms' likewise (`--mod farms` or `all`, `rm -rf port/generated/farms`, `-PwithFarms=true :farms:neoforge:runData`,
+`port/generated/farms`). Rerun it when main's datagen or content changes. The JSON main
 writes by hand (the GameTest data and item models) goes through `rules/resources.py`: ingredient strings become
 `{"tag"}`/`{"item"}` objects, `custom_name` becomes text JSON in a string, glass item models get the translucent
 render type (1.21.1 takes a block item's render type from the block's layer; children inherit it from the parent).
@@ -251,6 +268,12 @@ Where the 1.21.1 build intentionally differs from main:
   test's area, so the drops lay next to later tests (`rules/storage_gametest.py`).
 - GuideME 21.1 has no website export, so `guide_guideme_web` is dropped; the texture unit tests (main's generators
   against main's textures) run on main only.
+- Farms: the lab hub's fuels come from NeoForge 21.1's burn time hook (`getBurnTime(RecipeType)`: item override and
+  the furnace fuel data map), which all levels share; 26.1 asks the level's fuel table (`shim/farms/.../FuelValues`).
+  A change of the sampler's charge alone does not replay the equip animation, through NeoForge's
+  `shouldCauseReequipAnimation` instead of 26.1's `ignoreSwapAnimation`. Farms' model datagen is NeoForge 21.1's
+  block state and item model providers (override `FarmsModelProvider`); item model definitions are `models/item`. The
+  screenshot scenes (`FarmsScreenshotScenes`) are left out with the harness.
 
 ## Versions
 
