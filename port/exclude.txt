@@ -1,9 +1,9 @@
 # Main's files left out of the 1.21.1 build (convert.py, port/README.md "Left out"). fnmatch patterns of paths
 # relative to the repository root; `*` also matches `/`. convert warns when a pattern matches nothing any more.
 
-# Storage's compat (owner 2026-11-28: compat comes after the core port). JEI, REI, AE2, RS, Curios, KubeJS and FTB
-# Teams each need their 1.21.1 api, so the whole package is out, with the GameTests that test it and KubeJS's plugin
-# list. rules/storage_compat.py drops the calls from Storage's other files.
+# Storage's compat (owner 2026-11-28: compat comes after the core port). JEI, REI, AE2, RS, Curios, KubeJS, FTB
+# Teams and CC:Tweaked each need their 1.21.1 api, so the whole package is out, with the GameTests that test it and
+# KubeJS's plugin list. rules/storage_compat.py drops the calls from Storage's other files.
 storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/compat/*
 storage/neoforge/src/main/resources/kubejs.plugins.txt
 storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/Ae2BridgeGameTests.java
@@ -11,6 +11,7 @@ storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gam
 storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/CuriosGameTests.java
 storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/KubeJSSchemaGameTests.java
 storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/RecipeViewerGameTests.java
+storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/CcGameTests.java
 storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/CuriosSlotDatagen.java
 
 # The client screenshot harness (main's runScreenshots), not ported, as Lib's (README, "Differences from 26.1").

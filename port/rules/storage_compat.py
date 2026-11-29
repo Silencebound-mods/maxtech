@@ -1,7 +1,8 @@
 """Storage on 1.21.1 without its compat (owner 2026-11-28): port/exclude.txt leaves compat/** out, these rules drop
 what Storage's other files call of it. Main loads every bridge behind ModList.isLoaded (or, for RS, a check inside
 RefinedStorageCompat.init), so without the classes the 1.21.1 build behaves as main does with none of the mods
-installed. Each edit is exact; convert stops when main's text changes.
+installed (CC:Tweaked's peripheral too). Each edit is exact; convert stops with the text it expected when main's
+text changes.
 """
 
 import re
@@ -30,8 +31,9 @@ def _imports(*classes: str) -> tuple[str, str]:
 
 RULES = [
     exact("MaxtechStorageNeoForge.java",
-          _imports("ae2.Ae2Compat", "ae2.Ae2Lang", "curios.CuriosCarriedSource", "curios.CuriosSlots",
-                   "ftbteams.FtbTeamsSource", "refinedstorage.RefinedStorageCompat"),
+          _imports("ae2.Ae2Compat", "ae2.Ae2Lang", "computercraft.CcStorage", "computercraft.ComputerCraftCompat",
+                   "curios.CuriosCarriedSource", "curios.CuriosSlots", "ftbteams.FtbTeamsSource",
+                   "refinedstorage.RefinedStorageCompat"),
           ("import net.neoforged.fml.ModList;\n", ""),
           ("""        if (ModList.get().isLoaded(FtbTeamsSource.MOD_ID)) {
             FtbTeamsSource.init();
@@ -41,6 +43,9 @@ RULES = [
         }
         if (ModList.get().isLoaded(Ae2Lang.MOD_ID)) {
             Ae2Compat.install();
+        }
+        if (ModList.get().isLoaded(CcStorage.MOD_ID)) {
+            ComputerCraftCompat.install(modBus);
         }
         RefinedStorageCompat.init();
 """, "")),

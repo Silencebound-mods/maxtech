@@ -137,7 +137,7 @@ package's file. A move every package needs goes into `core.py`, in its own small
 
 `exclude.txt` lists main's files that convert does not copy at all (fnmatch patterns of repository paths; convert warns
 when one matches nothing). Today that is Storage's compat (owner 2026-11-28: compat comes after the core port): all of
-`storage/neoforge/.../compat/` (JEI, REI, AE2, RS, Curios, KubeJS, FTB Teams and the recipe viewer glue), the GameTests
+`storage/neoforge/.../compat/` (JEI, REI, AE2, RS, Curios, KubeJS, FTB Teams, CC:Tweaked and the recipe viewer glue), the GameTests
 of those bridges, KubeJS's plugin list and the Curios slot datagen. `rules/storage_compat.py` drops the calls Storage's
 other files make into them; main installs each bridge behind `ModList.isLoaded`, so the 1.21.1 build acts as main does
 with none of those mods installed. Storage's `neoforge.mods.toml` drops their optional dependencies (KubeJS, Curios,
