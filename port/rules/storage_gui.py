@@ -2,8 +2,8 @@
 meaning, checked against Minecraft 1.21.1's sources; the client boots with them (step 3a), but not every screen has
 been opened in it (storage-errors.md). DeviceScreen's contents pass is Lib's ExtractContainerScreen.extractContents.
 Left as they are: MultiLineEditBox has no line limit on 1.21.1, so a display text past RichText.MAX_LINES shows the
-"too long" problem and cannot be saved instead of refusing the line; the display painter's render stand-ins
-(rendering step).
+"too long" problem and cannot be saved instead of refusing the line. The display painter draws through the render
+shims (rules/storage_rendering.py).
 """
 
 import re
@@ -63,10 +63,7 @@ RULES = [
           r"new MultiLineEditBox(font, \1, \2, \3, \4, \5, \5);", files=_EDITORS),
     Regex(r"editor\.setValue\(([^;]*), true\);", r"editor.setValue(\1);", files=_EDITORS),
     Regex(r"\s*editor\.setLineLimit\([^;]*\);", "", files=_EDITORS),
-    # The model datagen is left out until the rendering step (exclude.txt)
-    Regex(r"\.models\(StorageModelProvider::new\)", "",
-          files=("storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/StorageDataGenerators.java",)),
-    # The display painter's 26.1 render types (render stand-ins, port/shim/storage/.../shim/render)
+    # The display painter's 26.1 render types (render shims, port/shim/storage/.../shim/render)
     ImportMove("net.minecraft.client.renderer.SubmitNodeCollector", f"{_RENDER}.SubmitNodeCollector", files=_PAINTER),
     ImportMove("net.minecraft.client.renderer.item.ItemStackRenderState", f"{_RENDER}.ItemStackRenderState",
                files=_PAINTER),

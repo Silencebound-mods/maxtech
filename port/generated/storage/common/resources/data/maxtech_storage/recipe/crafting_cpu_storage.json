@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "T": {
+      "tag": "c:ingots/tantalum"
+    },
+    "X": {
+      "tag": "maxtech_storage:advanced_memory_processor"
+    }
+  },
+  "pattern": [
+    "PXP",
+    "XTX",
+    "PXP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:crafting_cpu_storage"
+  }
+}

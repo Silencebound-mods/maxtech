@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "c:ingots/iron"
+    },
+    {
+      "tag": "c:ingots/copper"
+    },
+    {
+      "tag": "c:dusts/lumen_quartz"
+    },
+    {
+      "tag": "c:dusts/lumen_quartz"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "id": "maxtech_storage:signal_alloy_blend"
+  }
+}

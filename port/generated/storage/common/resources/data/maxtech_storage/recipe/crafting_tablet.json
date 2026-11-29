@@ -1,0 +1,36 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:wireless"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "item": "minecraft:crafting_table"
+    },
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "I": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "O": {
+      "tag": "maxtech_storage:oscillator"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    }
+  },
+  "pattern": [
+    "PDP",
+    "OCO",
+    "PIP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:crafting_tablet"
+  }
+}

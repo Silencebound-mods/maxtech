@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "maxtech_storage:storage_terminal_part"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:storage_terminal"
+  }
+}

@@ -37,6 +37,7 @@ port/tools/errormap.sh --mod storage --symbols  # Storage against the generated 
 (cd port && ./gradlew -PwithStorage=true :storage:neoforge:runGameTestServer) # Storage's GameTests (after --mod storage)
 (cd port && ./gradlew -PwithStorage=true :storage:neoforge:test)             # the port's own Storage unit tests, inside FML
 (cd port && ./gradlew -PwithStorage=true :storage:neoforge:runClient)         # Storage's dev client; -PquickPlay=<world>
+(cd port && ./gradlew -PwithStorage=true :storage:neoforge:runData)           # Storage's 1.21.1 datagen ("Resources")
 ```
 
 `convert.py` is incremental: `port/out/.port/manifest.json` records each file's source hash, so a rerun converts only
@@ -49,7 +50,7 @@ The result is byte-identical to `--full` (`python3 -I port/tests/test_incrementa
 Storage) 163 s full, 1.3 s unchanged or one source file changed; Lib 22 s full, 0.8 s.
 
 Storage is ported area by area (`storage-errors.md`; saving and transfer compile since step 1, everything but the
-client's rendering, models and screens since step 2): `convert.py --mod storage` adds `port/out/storage` (about two
+client's rendering, models and screens since step 2, screens since step 3a, models, renderers and data since step 3): `convert.py --mod storage` adds `port/out/storage` (about two
 minutes instead of twenty seconds, so Lib's default stays `--mod lib`), and its Gradle projects join only with
 `-PwithStorage=true`, so Lib's `compileJava` and `test` stay green.
 
@@ -76,7 +77,7 @@ runs in Git Bash on Windows too (`python3` or `python`, `;` classpath separator,
 | `rules/core.py` | rules every file needs (naming, package moves, contract moves to shims, `_` for Java 21); applied first |
 | `rules/<package>.py` | one module per work package (`transfer`, `rendering`, `gui`, `saving`, `other`); applied in name order after core |
 | `rules/resources.py` | rules for main's hand-written JSON (README, "Resources"); not a work package |
-| `generated/lib/common/resources` | the port's `runData` output, committed (README, "Resources") |
+| `generated/lib/common/resources`, `generated/storage/common/resources` | the port's `runData` output, committed (README, "Resources") |
 | `shim/lib/**` | Lib-owned adapters under `dev.silencebound.maxtech.lib.shim`, laid out like `lib/` (e.g. `shim/lib/common/src/api/java/...`) |
 | `shim/.../shim/transfer/**` | NeoForge 26.1.2's transfer api, vendored and relocated (`NOTICE-transfer.md`, `tools/vendor_transfer.py`) |
 | `override/lib/**`, `override/storage/**` | whole-file replacements, same paths as `lib/` and `storage/` |
@@ -86,8 +87,8 @@ runs in Git Bash on Windows too (`python3` or `python`, `;` classpath separator,
 | `projects/storage-common`, `projects/storage-neoforge` | Storage's projects (`-PwithStorage=true`), against the generated Lib: error map, unit tests, GameTest server |
 | `rules/storage_shared.py` | Lib's package-wide rules and file-scoped shim moves, rescoped to Storage (`storage-errors.md`) |
 | `rules/storage_api.py` | 26.1 api moves every Storage area needs (tooltips, components, block entity data, `useItemOn`, menus) |
-| `rules/storage_<area>.py` | Storage's rules per area (`storage_saving`, `storage_transfer`, `storage_network`, `storage_crafting`, `storage_logic`, `storage_tools`, `storage_other`, `storage_gametest`, `storage_gui`, `storage_client`, `storage_compat`); applied in name order like Lib's |
-| `shim/storage/**/storage/shim/**` | Storage's own small adapters (`ItemResults`, `Remainders`, `SmithingParts`, `CodecJsonReloadListener`, `TickSlots`, `ComponentPatches`, `NameCache`) and the render stand-ins (`shim/render`, step 2) |
+| `rules/storage_<area>.py` | Storage's rules per area (`storage_saving`, `storage_transfer`, `storage_network`, `storage_crafting`, `storage_logic`, `storage_tools`, `storage_other`, `storage_gametest`, `storage_gui`, `storage_client`, `storage_rendering`, `storage_datagen`, `storage_compat`); applied in name order like Lib's |
+| `shim/storage/**/storage/shim/**` | Storage's own small adapters (`ItemResults`, `Remainders`, `SmithingParts`, `CodecJsonReloadListener`, `TickSlots`, `ComponentPatches`, `NameCache`); 26.1's model datagen (`shim/models`), block state models (`shim/model`), two-pass block entity renderers, submit collector and item render state (`shim/render`), step 3 |
 | `projects/lib-neoforge` source set `gametestShim` | Lib's GameTest shims (`shim.gametest`) on their own, so Storage's GameTests see them but not Lib's GameTests |
 | `gradle/libs.versions.toml` | 1.21.1 dependency versions (main's catalog stays 26.1.2) |
 
@@ -127,14 +128,10 @@ other files make into them; main installs each bridge behind `ModList.isLoaded`,
 with none of those mods installed. Storage's `neoforge.mods.toml` drops their optional dependencies (KubeJS, Curios,
 AE2, FTB Teams, Refined Storage) until the compat step; Lib, NeoForge and Minecraft stay.
 
-Until the rendering step (step 3) `exclude.txt` also leaves out Storage's models, block entity renderers and world
-overlays in `neoforge/client` (the cable mode marks, display parts, smart labels and ghost previews) and the model
-datagen (`*Models`, `ModelBoxes`, `StorageModelProvider`), and the client screenshot harness (`ShootClient`,
-`StorageScreenshotScenes`) as for Lib. Since step 3a the rest of `neoforge/client` is in: the screen registration, key
-mappings, network pick, tooltip reload and still-effects pack (`rules/storage_client.py`); common's screens go through
-`rules/storage_gui.py`, and the display painter compiles against the render stand-ins in `shim/storage/.../shim/render`,
-which only the left-out renderers reach. A 1.21.1 client so opens Storage's screens but draws its blocks without
-Storage's models; servers and GameTests load none of it.
+`exclude.txt` also leaves out the client screenshot harness (`ShootClient`, `StorageScreenshotScenes`) as for Lib.
+All of Storage's `neoforge/client` is in: the screens and client glue since step 3a (`rules/storage_gui.py`,
+`rules/storage_client.py`), the models, block entity renderers and overlays since step 3 (`rules/storage_rendering.py`),
+and the model datagen (`rules/storage_datagen.py`).
 
 ## Shims and the transfer api
 
@@ -157,7 +154,9 @@ python3 -I port/convert.py && rm -rf port/generated && (cd port && ./gradlew :li
 ```
 
 It writes `port/generated/lib/common/resources` (committed; its `.cache` is ignored), which replaces main's 26.1
-`lib/common/src/generated` in lib-common's resources. Rerun it when main's datagen or content changes. The JSON main
+`lib/common/src/generated` in lib-common's resources. Storage's works the same way (after `convert.py --mod storage`):
+`rm -rf port/generated/storage && (cd port && ./gradlew -PwithStorage=true :storage:neoforge:runData)` writes
+`port/generated/storage/common/resources`, which replaces `storage/common/src/generated` in storage-common's resources. Rerun it when main's datagen or content changes. The JSON main
 writes by hand (the GameTest data and item models) goes through `rules/resources.py`: ingredient strings become
 `{"tag"}`/`{"item"}` objects, `custom_name` becomes text JSON in a string, glass item models get the translucent
 render type (1.21.1 takes a block item's render type from the block's layer; children inherit it from the parent).
@@ -227,6 +226,18 @@ Where the 1.21.1 build intentionally differs from main:
 - Step 3a: a display text past 24 lines is refused at save ("too long") rather than while typing (1.21.1's
   `MultiLineEditBox` has no line limit); 26.1's `nextStratum` is a z offset of 200 for the rest of the frame; a
   container screen's contents pass also draws the carried item (26.1 draws it after), so a device flyout covers it.
+- Step 3 (models, renderers, data): Storage's code-built models are 26.1-shaped block state models drawn as NeoForge
+  21.1 baked models (`shim/model/PortBakedModel`): the parts are collected once per block when meshing asks for its
+  model data, and a part keeps its quads by chunk layer, picked per quad from the sprite's pixels as on 26.1; 1.21.1
+  shares no meshes, so geometry keys and material flags are not asked. The block breaking overlay of a code-built
+  model collects its parts without the neighbours (a controller or CPU block shows its lone face). Block entity
+  renderers run 26.1's extract and submit passes in 1.21.1's one `render` call, and the cable mode marks and display
+  parts draw at `RenderLevelStageEvent.Stage.AFTER_PARTICLES`, as Lib's overlays, each submission drawn at once. In
+  datagen a model's render type is one per model, picked from all its textures (26.1 picks it per quad), element and
+  face `light_emission` is NeoForge's block and sky emissivity, item model definitions are `models/item` files (a
+  tinted one bakes its colours), and the machine recipes run as their own provider ("Storage machine recipes") since
+  1.21.1 names every recipe provider "Recipes"; the two loot modifier providers are one, since 1.21.1 lists all of a
+  run's modifiers in one file.
 - The librarian's research notes trade is missing: 26.1's villager trades are a datapack registry that 1.21.1 lacks
   (owner decision open), so its GameTest fails on purpose.
 - GuideME 21.1 has no website export, so `guide_guideme_web` is dropped; the texture unit tests (main's generators

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "G": {
+      "tag": "c:dusts/glowstone"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "c:wires/copper"
+    }
+  },
+  "pattern": [
+    " G ",
+    "PWP"
+  ],
+  "result": {
+    "count": 4,
+    "id": "maxtech_storage:smart_label"
+  }
+}

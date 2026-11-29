@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "A": {
+      "tag": "maxtech_storage:antenna_tier_1"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:advanced_signal_processor"
+    },
+    "W": {
+      "tag": "maxtech_storage:superconductor_wire"
+    }
+  },
+  "pattern": [
+    "PSP",
+    "WAW",
+    "PSP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:antenna_tier_2"
+  }
+}

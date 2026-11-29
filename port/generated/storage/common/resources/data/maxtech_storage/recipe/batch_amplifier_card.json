@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "X": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "Y": {
+      "tag": "maxtech_storage:oscillator"
+    }
+  },
+  "pattern": [
+    "PXP",
+    "YXY",
+    "PXP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:batch_amplifier_card"
+  }
+}

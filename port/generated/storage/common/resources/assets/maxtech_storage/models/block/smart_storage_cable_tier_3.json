@@ -1,0 +1,5 @@
+{
+  "end": "maxtech_lib:block/conduit/flat",
+  "loader": "maxtech_lib:conduit",
+  "look": "solid"
+}

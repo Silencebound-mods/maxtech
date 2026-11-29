@@ -1,27 +1,44 @@
 package dev.silencebound.maxtech.storage.shim.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Port stand-in (compile gate, port/storage-errors.md): the part of 26.1's {@code ItemStackRenderState} that Storage's
- * display text keeps per icon. Creating one is free; resolving and drawing it belong to the rendering step and throw
- * until then. Only {@link SubmitNodeCollector} paths draw it, and nothing reaches those on 1.21.1 yet. Client thread.
+ * The part of 26.1's {@code ItemStackRenderState} that Storage keeps per drawn item: the stack and how to draw it, set
+ * by {@link #updateForTopItem} (26.1's {@code ItemModelResolver.updateForTopItem}) and drawn by {@link #submit} through
+ * 1.21.1's item renderer into the collector's buffers. Render thread.
  */
 public final class ItemStackRenderState {
-    private static final String NOT_PORTED = "Storage's display rendering is not ported to 1.21.1 yet";
+    private ItemStack stack = ItemStack.EMPTY;
+    private ItemDisplayContext context = ItemDisplayContext.NONE;
+    private @Nullable Level level;
+    private @Nullable LivingEntity entity;
+    private int seed;
 
     /** 26.1's {@code ItemModelResolver.updateForTopItem}. */
     public static void updateForTopItem(ItemStackRenderState state, ItemStack stack, ItemDisplayContext context,
             @Nullable Level level, @Nullable LivingEntity entity, int seed) {
-        throw new UnsupportedOperationException(NOT_PORTED);
+        state.stack = stack;
+        state.context = context;
+        state.level = level;
+        state.entity = entity;
+        state.seed = seed;
+    }
+
+    public boolean isEmpty() {
+        return stack.isEmpty();
     }
 
     public void submit(PoseStack pose, SubmitNodeCollector collector, int light, int overlay, int outline) {
-        throw new UnsupportedOperationException(NOT_PORTED);
+        if (stack.isEmpty()) {
+            return;
+        }
+        Minecraft.getInstance().getItemRenderer().renderStatic(entity, stack, context, false, pose,
+                collector.buffers(), level, light, overlay, seed);
     }
 }

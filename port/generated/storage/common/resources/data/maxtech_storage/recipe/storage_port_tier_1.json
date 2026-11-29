@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "O": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
+  },
+  "pattern": [
+    "PHP",
+    "WOW",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:storage_port_tier_1"
+  }
+}

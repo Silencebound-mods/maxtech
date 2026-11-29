@@ -1,0 +1,36 @@
+{
+  "type": "maxtech_storage:assembler",
+  "duration": 200,
+  "energy_per_tick": 20,
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:elite_signal_die"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "maxtech_storage:superconductor_wire"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:tantalum_capacitor"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:circuit_board"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_storage:elite_signal_processor"
+      }
+    }
+  ],
+  "research": "maxtech_storage:elite_processors"
+}

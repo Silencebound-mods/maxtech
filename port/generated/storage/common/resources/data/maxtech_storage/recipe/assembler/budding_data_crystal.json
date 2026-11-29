@@ -1,0 +1,54 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:data_geodes"
+    }
+  ],
+  "type": "maxtech_storage:assembler",
+  "duration": 1000,
+  "energy_per_tick": 40,
+  "inputs": [
+    {
+      "count": 32,
+      "ingredient": {
+        "tag": "c:gems/data_crystal"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:elite_logic_processor"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:elite_memory_processor"
+      }
+    },
+    {
+      "ingredient": {
+        "tag": "maxtech_storage:elite_signal_processor"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "tag": "maxtech_storage:superconductor_wire"
+      }
+    },
+    {
+      "count": 16,
+      "ingredient": {
+        "tag": "c:gems/ember_quartz"
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "item": {
+        "id": "maxtech_storage:budding_data_crystal"
+      }
+    }
+  ],
+  "research": "maxtech_storage:elite_processors"
+}

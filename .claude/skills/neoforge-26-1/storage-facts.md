@@ -1582,3 +1582,26 @@ Parts, by topic. A new section goes at the end of the part it fits:
   `IModBusEvent` listener to the mod's bus and the rest to the game bus.
 - `MultiLineEditBox(font, x, y, w, h, placeholder, message)` has `setCharacterLimit` but no line limit, and
   `setValue(String)` without 26.1's cursor flag.
+
+## 1.21.1 models, renderers and datagen the port maps (verified 2026-11-29 in neoforge-21.1.268-sources and a data run)
+
+- `ModelEvent.ModifyBakingResult` keys its baked models by `ModelResourceLocation` (`BlockModelShaper
+  .stateToModelLocation(state)`, static) and its texture getter takes a 1.21.1 `Material(atlas, id)`. Meshing calls
+  `IBakedModelExtension.getModelData(level, pos, state, data)` with the section's level once per block, then
+  `getRenderTypes(state, rand, data)` and `getQuads(state, side, rand, data, renderType)` with that data only;
+  `IBlockGetterExtension.getModelData(pos)` gives a block entity's model data.
+- 1.21.1 `BakedQuad(int[] vertices, tintIndex, direction, sprite, shade, hasAmbientOcclusion)`: a vertex is
+  `IQuadTransformer.STRIDE` ints with its UV at `UV0` (float bits, atlas coordinates). `FaceBakery.bakeQuad(from, to,
+  BlockElementFace, sprite, facing, ModelState, rotation, shade)` is an instance method; `BlockElementFace` carries
+  NeoForge's `ExtraFaceData(colour, blockLight, skyLight, ao)`.
+- `BlockEntityRenderer<T>` has one `render(be, partialTick, pose, buffers, light, overlay)`;
+  `shouldRenderOffScreen(T)` takes the block entity; `BlockEntityRendererProvider.Context.getFont()`.
+  `RenderLevelStageEvent` has `getStage()`, `getPoseStack()`, `getCamera()`, `getFrustum()`, `getPartialTick()` (a
+  `DeltaTracker`) and no level; `ItemRenderer.renderStatic(entity, stack, context, leftHand, pose, buffers, level,
+  light, overlay, seed)`.
+- Datagen: `BlockStateProvider.registeredBlocks` is protected (`IGeneratedBlockState` is `JsonObject toJson()`),
+  `ModelProvider.generatedModels` is public and `getBuilder("ns:block/x")` keeps a path that has a `/`. NeoForge's
+  model builders write `neoforge_data` for face and element colour and `emissivity(block, sky)`.
+  `RecipeProvider.getName()` is a final "Recipes", and a data run with two providers of one name fails with
+  "Duplicate provider: Recipes". Every `GlobalLootModifierProvider` writes
+  `data/neoforge/loot_modifiers/global_loot_modifiers.json`, so a second provider overwrites the first's list.

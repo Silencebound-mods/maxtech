@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "maxtech_lib:content_enabled",
+      "toggle": "maxtech_storage:void_geodes"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": {
+      "tag": "maxtech_storage:void_lattice"
+    },
+    "M": {
+      "tag": "maxtech_storage:memory_module_5"
+    }
+  },
+  "pattern": [
+    "MLM",
+    "LLL",
+    "MLM"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:memory_module_6"
+  }
+}

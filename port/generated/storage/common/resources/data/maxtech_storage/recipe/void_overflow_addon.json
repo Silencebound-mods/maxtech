@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    {
+      "tag": "maxtech_storage:circuit_board"
+    },
+    {
+      "tag": "c:obsidians"
+    },
+    {
+      "tag": "c:ender_pearls"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:void_overflow_addon"
+  }
+}
