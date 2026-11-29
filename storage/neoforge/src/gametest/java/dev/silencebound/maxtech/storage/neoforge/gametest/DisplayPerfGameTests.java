@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.display.template.TemplateReader;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -97,10 +98,13 @@ public final class DisplayPerfGameTests {
                 DisplaySettings settings = switch (panels.size() % 4) {
                     case 0, 1 -> DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE);
                     case 2 -> DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TAG_COUNT).withTag(ItemTags.PLANKS);
-                    default -> panels.size() % 8 == 3
-                            ? DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TOP_ITEMS)
-                                    .withMode(DisplayMode.TABLE)
-                            : DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_STORED);
+                    default -> switch (panels.size() % 8) {
+                        case 3 ->
+                            DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TOP_ITEMS).withMode(DisplayMode.TABLE);
+                        // A custom display with the most placeholders, counts and sampled ones.
+                        case 7 -> DisplaySettings.DEFAULT.withTemplate(DisplayTemplatePerfGameTests.TEMPLATE);
+                        default -> DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_STORED);
+                    };
                 };
                 panel.applyToWall(settings);
                 panels.add(panel);
@@ -151,6 +155,12 @@ public final class DisplayPerfGameTests {
                         sends += panel.worker().sends();
                     }
                     helper.assertValueEqual(sends, 0, "updates sent by unseen screens");
+                    int reads = 0;
+                    for (DisplayPanelBlockEntity panel : panels) {
+                        TemplateReader reader = panel.worker().template();
+                        reads += reader == null ? 0 : reader.reads() + panel.worker().templateSends();
+                    }
+                    helper.assertValueEqual(reads, 0, "template reads and sends of unseen screens");
                     // Only the busy task runs: unseen screens sleep whatever changes.
                     long runs = NetworkGameTests.taskRuns(NetworkGameTests.net(helper, busy)) - runsAtStart[0];
                     helper.assertTrue(runs <= stores[0] - storesAtStart[0] + 2,

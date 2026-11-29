@@ -14,6 +14,9 @@ Api changes are marked **Api**.
   time left, hourly bars and a scrolling ticker. Old saves load unchanged.
 - Display panels: a new panel opens on ten presets, the source button opens a grouped picker, the settings show only the
   controls the source uses and a live preview draws the face.
+- Display panels: "Edit as text" turns a display into a custom one written as a template with placeholders (counts,
+  rates, top items, bytes, power, time left, jobs, alarms) and colour tags, with an error line and a live preview;
+  "Back to preset" undoes it. Old saves load unchanged.
 - REI: entries can be dragged onto the pattern terminal's draft slots, the request board's request slot, port filter
   slots and the view filter, as with JEI.
 - Guide: 3D scenes on eleven pages (getting started, cables, drives, terminals, ports, pattern providers, crafting

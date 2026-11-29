@@ -12,7 +12,13 @@ import dev.silencebound.maxtech.storage.dev.ShowcaseStation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
+import dev.silencebound.maxtech.storage.display.DisplayContent;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlock;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
+import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -29,6 +35,32 @@ public final class StorageScreenshotScenes {
     private static final BlockPos SPOT = new BlockPos(0, FLOOR, 0);
 
     private StorageScreenshotScenes() {
+    }
+
+    /** A custom display (template) on a two-panel wall, and its template editor opened from the settings. */
+    private static ScreenshotScene templateScene() {
+        String template = """
+                {cyan}{bold}Storage{/}{/}{right}{bytes percent}%
+                Used{right}{amber}{bytes used}{/} B
+                Power{right}{green}{power stored}{/} MU
+                {dim}Top:{/} {top 1}""";
+        BlockPos panel = SPOT.offset(2, 1, 0);
+        return ScreenshotScene.of("display_template", level -> {
+            // Behind the wall: panels join a network only through their backs.
+            level.setBlock(SPOT.offset(1, 1, 1), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get().defaultBlockState(),
+                    3);
+            level.setBlock(SPOT.offset(2, 1, 1), TestStorage.DEVICE.get().defaultBlockState(), 3);
+            level.setBlock(SPOT.offset(3, 1, 1), TestStorage.DEVICE.get().defaultBlockState(), 3);
+            for (int x = 2; x <= 3; x++) {
+                level.setBlock(SPOT.offset(x, 1, 0), DisplayContent.PANEL.get().defaultBlockState()
+                        .setValue(DisplayPanelBlock.FACING, Direction.NORTH), 3);
+            }
+            if (level.getBlockEntity(panel) instanceof DisplayPanelBlockEntity entity) {
+                entity.applyToWall(DisplaySettings.DEFAULT.withTemplate(template));
+            }
+        }).shot("front", SPOT.getX() + 3.0, SPOT.getY() + 1.6, SPOT.getZ() - 2.5, 0, 0).menu("editor",
+                SPOT.getX() + 3.0, SPOT.getY() + 1.6, SPOT.getZ() - 2.5, 0, 0, panel,
+                ScreenshotScene.clickWidgetOfClass("AccentButton"));
     }
 
     @SubscribeEvent
@@ -49,6 +81,7 @@ public final class StorageScreenshotScenes {
                                 SPOT.getY(), SPOT.getZ(), MaxtechStorage.MOD_ID, station));
             }).shot("front", pose.x(), pose.y(), pose.z(), pose.yaw(), pose.pitch()));
         }
+        scenes.add(templateScene());
         ScreenshotHarness.install(scenes);
     }
 }

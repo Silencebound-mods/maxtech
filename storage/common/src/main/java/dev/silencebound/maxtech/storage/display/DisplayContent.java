@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.display;
 
 import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingTexts;
+import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -378,6 +379,7 @@ public final class DisplayContent {
         ProductionTexts.init();
         StyleTexts.init();
         CraftingTexts.init();
+        TemplateTexts.init();
         CraftingFeed.init();
         MaterialTexts.init();
         TaskBoards.init();
@@ -388,6 +390,7 @@ public final class DisplayContent {
             DisplayChartSave.clear();
             DisplayTargetSave.clear();
             DisplayListSave.clear();
+            DisplayTemplateSave.clear();
         });
     }
 
