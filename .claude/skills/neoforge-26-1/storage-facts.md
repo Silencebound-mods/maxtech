@@ -1559,3 +1559,16 @@ Parts, by topic. A new section goes at the end of the part it fits:
   transaction already marked closed, so a `revertToSnapshot` must not open a transaction; a journal that first changed
   in a nested transaction moves to the parent's list on commit. `onRootCommit` runs after the root closed
   (`isInTransaction()` false), unless a root opened from another journal's `onRootCommit` enlisted it again.
+
+## 1.21.1 client glue the port maps (verified 2026-11-29 in neoforge-21.1.268-sources and FML 4.0.45)
+
+- `KeyMapping(String name, int key, String category)`: the category is a translation key; `RegisterKeyMappingsEvent`
+  has only `register(KeyMapping)` (no categories). A category missing from `KeyMapping.CATEGORY_SORT_ORDER` sorts after
+  vanilla's by its translated text.
+- 26.1's `AddClientReloadListenersEvent.addListener(id, listener)` is 21.1's
+  `RegisterClientReloadListenersEvent.registerReloadListener(listener)` (no id). `AddPackFindersEvent.addPackFinders`,
+  `InputEvent.InteractionKeyMappingTriggered.isPickBlock()` and `Player.hasInfiniteMaterials()` exist unchanged.
+- `@EventBusSubscriber` without `bus` works for mod bus events on FML 4.0.45: `AutomaticEventSubscriber` sends each
+  `IModBusEvent` listener to the mod's bus and the rest to the game bus.
+- `MultiLineEditBox(font, x, y, w, h, placeholder, message)` has `setCharacterLimit` but no line limit, and
+  `setValue(String)` without 26.1's cursor flag.
