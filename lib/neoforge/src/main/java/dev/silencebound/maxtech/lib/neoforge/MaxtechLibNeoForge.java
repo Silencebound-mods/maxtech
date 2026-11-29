@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
 import dev.silencebound.maxtech.lib.menu.LibMenus;
+import dev.silencebound.maxtech.lib.menu.FilterDropPayload;
 import dev.silencebound.maxtech.lib.menu.MenuValuesPayload;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
 import dev.silencebound.maxtech.lib.neoforge.compat.ftbteams.FtbTeamsCompat;
@@ -29,6 +30,8 @@ public final class MaxtechLibNeoForge {
         ContentEnabledCondition.init();
         Platform.get().network().registerToClient(MaxtechLib.MOD_ID, MenuValuesPayload.TYPE, MenuValuesPayload.CODEC,
                 MenuValuesPayload::receive);
+        Platform.get().network().registerToServer(MaxtechLib.MOD_ID, FilterDropPayload.TYPE, FilterDropPayload.CODEC,
+                FilterDropPayload::receive);
         if (ModList.get().isLoaded(FTB_TEAMS)) {
             FtbTeamsCompat.init();
         }

@@ -105,6 +105,11 @@ public abstract class ToolkitMenu<H> extends AbstractContainerMenu {
      * belong to them, and the cycle actions' ids stop below it.
      */
     public static final int PORT_BUTTONS = 3_000_000;
+    /**
+     * The first {@code clickMenuButton} id of a {@link DefinedMenu}'s filter edits; ids from here on belong to them,
+     * and the face clicks' ids stop below it.
+     */
+    public static final int FILTER_BUTTONS = 4_000_000;
 
     /**
      * Adds menu slots for slots {@code from} (inclusive) to {@code to} (exclusive) of {@code slots}, in rows of

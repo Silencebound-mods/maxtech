@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "#c:ingots/iron",
+    "L": "#maxtech_storage:basic_logic_processor",
+    "P": "#c:plates/signal_alloy"
+  },
+  "pattern": [
+    " L ",
+    "PIP"
+  ],
+  "result": {
+    "id": "maxtech_storage:display_copier"
+  }
+}

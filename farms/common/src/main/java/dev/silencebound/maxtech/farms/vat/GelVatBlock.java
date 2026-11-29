@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.farms.vat;
 
 import com.mojang.serialization.MapCodec;
-import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import java.util.List;
+import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -18,17 +19,30 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.VisibleForTesting;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The gel vat block. Registers no ticker. A click with a mob specimen puts one in an empty vat, sneaking with an empty
- * hand takes it out, and an empty hand otherwise shows what the vat does on the action bar. Drops itself with its
- * specimen, creative breaking and explosions included.
+ * hand takes it out, and an empty hand otherwise opens the vat's screen ({@link VatMenu}). Drops itself with its slots
+ * and filter, creative breaking and explosions included.
  */
 public final class GelVatBlock extends Block implements EntityBlock {
     private static final MapCodec<GelVatBlock> CODEC = simpleCodec(GelVatBlock::new);
+    private static final BiConsumer<ServerPlayer, GelVatBlockEntity> OPEN_SCREEN = VatMenu::open;
+    private static volatile BiConsumer<ServerPlayer, GelVatBlockEntity> screenOpener = OPEN_SCREEN;
 
     public GelVatBlock(Properties properties) {
         super(properties);
+    }
+
+    /**
+     * Replaces what a use that opens the vat's screen does, or restores it with null: GameTests record the opening
+     * instead, since Lib refuses to send a menu's values to a mock player. Server thread.
+     */
+    @VisibleForTesting
+    public static void openScreenWith(@Nullable BiConsumer<ServerPlayer, GelVatBlockEntity> opener) {
+        screenOpener = opener == null ? OPEN_SCREEN : opener;
     }
 
     @Override
@@ -77,27 +91,13 @@ public final class GelVatBlock extends Block implements EntityBlock {
             player.setItemInHand(InteractionHand.MAIN_HAND, vat.take());
             return InteractionResult.SUCCESS;
         }
-        player.sendOverlayMessage(status(vat));
+        if (player instanceof ServerPlayer server) {
+            screenOpener.accept(server, vat);
+        }
         return InteractionResult.SUCCESS;
     }
 
-    /** What the vat does, for the action bar: empty, no running lab, paused by a full output, or culturing. */
-    static Component status(GelVatBlockEntity vat) {
-        ItemStack specimen = vat.specimen();
-        if (specimen.isEmpty()) {
-            return Component.translatable("message.maxtech_farms.gel_vat.empty");
-        }
-        LabNetwork lab = vat.lab().orElse(null);
-        if (lab == null || lab.hub().isEmpty()) {
-            return Component.translatable("message.maxtech_farms.gel_vat.no_lab");
-        }
-        Component mob = specimen.getHoverName();
-        return lab.rolls().isPaused()
-                ? Component.translatable("message.maxtech_farms.gel_vat.paused", mob)
-                : Component.translatable("message.maxtech_farms.gel_vat.running", mob);
-    }
-
-    /** The loot table's vat, carrying its specimen. */
+    /** The loot table's vat, carrying its slots and filter. */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<ItemStack> drops = super.getDrops(state, params);
@@ -111,7 +111,7 @@ public final class GelVatBlock extends Block implements EntityBlock {
         return drops;
     }
 
-    /** A creative player gets no drops, so a vat with a specimen drops itself here, like a shulker box. */
+    /** A creative player gets no drops, so a vat with contents drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide() && player.preventsBlockDrops()

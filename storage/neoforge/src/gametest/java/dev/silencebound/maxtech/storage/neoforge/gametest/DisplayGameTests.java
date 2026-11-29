@@ -11,6 +11,10 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
+import dev.silencebound.maxtech.storage.display.DisplayHeldUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayRowsUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayTemplateUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayTopUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayHistory;
 import dev.silencebound.maxtech.storage.display.DisplayHistoryUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
@@ -475,23 +479,45 @@ public final class DisplayGameTests {
         return ChunkPos.pack(helper.absolutePos(pos));
     }
 
-    private static final Map<UUID, List<Sent>> SENT = new ConcurrentHashMap<>();
+    /** What one test collects: its list, and the area whose screens it listens to. */
+    private record Collector(List<Sent> sent, AABB area) {
+    }
+
+    private static final Map<UUID, Collector> SENT = new ConcurrentHashMap<>();
 
     /**
-     * Collects what screens send to {@code viewer} (a player without a connection) from now on. The collector stays
-     * installed for the whole run, since the tests of a batch run side by side; payloads for players it does not know
-     * are dropped like the real sender drops them for players without a connection.
+     * Collects what the screens of {@code helper}'s test send to {@code viewer} (a player without a connection) from
+     * now on. Screens of other tests may share a chunk with this one and so see the viewer too; their payloads are left
+     * out, judged by the screen position in the payload. The collector stays installed for the whole run, since the
+     * tests of a batch run side by side; payloads for players it does not know are dropped like the real sender drops
+     * them for players without a connection.
      */
-    static List<Sent> collect(ServerPlayer viewer) {
+    static List<Sent> collect(GameTestHelper helper, ServerPlayer viewer) {
         List<Sent> sent = new CopyOnWriteArrayList<>();
-        SENT.put(viewer.getUUID(), sent);
+        SENT.put(viewer.getUUID(), new Collector(sent, helper.getBounds()));
         DisplaySync.setSender((player, payload) -> {
-            List<Sent> target = SENT.get(player.getUUID());
-            if (target != null) {
-                target.add(new Sent(player, payload));
+            Collector target = SENT.get(player.getUUID());
+            if (target != null && inArea(target.area(), payload)) {
+                target.sent().add(new Sent(player, payload));
             }
         });
         return sent;
+    }
+
+    /** Whether the screen a payload is about stands in {@code area}; payloads without a screen always are. */
+    private static boolean inArea(AABB area, CustomPacketPayload payload) {
+        BlockPos pos = switch (payload) {
+            case DisplayUpdate update -> update.pos();
+            case DisplayHistoryUpdate update -> update.pos();
+            case DisplayHeldUpdate update -> update.pos();
+            case DisplayRowsUpdate update -> update.pos();
+            case DisplayTemplateUpdate update -> update.pos();
+            case DisplayNoticesUpdate update -> update.pos();
+            case DisplayTopUpdate update -> update.pos();
+            case DisplayValuesUpdate update -> update.pos();
+            default -> null;
+        };
+        return pos == null || area.contains(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
     private static List<DisplayUpdate> updates(List<Sent> sent) {
@@ -515,7 +541,7 @@ public final class DisplayGameTests {
                 DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE));
         DisplayPanelBlockEntity polled = panel(helper, NetworkGameTests.at(4), Direction.SOUTH);
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         long chunk = chunk(helper, NetworkGameTests.at(3));
         long polledChunk = chunk(helper, NetworkGameTests.at(4));
         helper.startSequence().thenWaitUntil(() -> {
@@ -562,7 +588,7 @@ public final class DisplayGameTests {
         DisplayPanelBlockEntity panel = poweredPanel(helper,
                 DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "restart_viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         helper.startSequence().thenWaitUntil(() -> helper
                 .assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running"))
                 .thenExecute(() -> {
@@ -609,7 +635,7 @@ public final class DisplayGameTests {
         DisplaySourceKind[] kinds = DisplaySourceKind.values();
         List<DisplayPanelBlockEntity> panels = new ArrayList<>();
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         for (int i = 0; i < kinds.length; i++) {
             DisplayPanelBlockEntity panel = panel(helper, new BlockPos(2 + 2 * i, 1, 1), Direction.NORTH);
             panel.applyToWall(DisplaySettings.DEFAULT.withSource(kinds[i]).withItem(COBBLE).withTag(ItemTags.PLANKS));
@@ -667,7 +693,7 @@ public final class DisplayGameTests {
         rowCables(helper, Direction.SOUTH, 3, 4);
         rowCables(helper, Direction.NORTH, 3, 5);
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, NodeTypes.NOTIFY,
                         s -> s.withText("text", "door open").withFlag("log", false).withFlag("toast", false)
@@ -750,7 +776,7 @@ public final class DisplayGameTests {
                 DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TEXT));
         DisplayPanelBlockEntity second = panel(helper, NetworkGameTests.at(4), Direction.NORTH);
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         ServerPlayer editor = editor(helper, "editor", NetworkGameTests.at(3), panel);
         helper.startSequence().thenWaitUntil(() -> {
             DisplayPanelBlockEntity anchor = at(helper, NetworkGameTests.at(4));
@@ -799,7 +825,7 @@ public final class DisplayGameTests {
         DisplayPanelBlockEntity panel = poweredPanel(helper, DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TEXT)
                 .withText("Cobble {count:cobblestone}, planks {count:#minecraft:planks}"));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         long chunk = chunk(helper, NetworkGameTests.at(3));
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running");
@@ -870,7 +896,7 @@ public final class DisplayGameTests {
         DisplayPanelBlockEntity panel = poweredPanel(helper,
                 DisplaySettings.DEFAULT.withSource(DisplaySourceKind.LOGIC_NOTICES));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         String markup = "<red>Alarm</red> at [item:minecraft:bell]";
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running");
@@ -936,7 +962,7 @@ public final class DisplayGameTests {
         DisplayPanelBlockEntity panel = poweredPanel(helper,
                 DisplaySettings.DEFAULT.withMode(DisplayMode.LINE).withAccent(HISTORY_ACCENT));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running");
         }).thenExecute(() -> DisplayViewers.watch(helper.getLevel(), viewer, chunk(helper, NetworkGameTests.at(3))))
@@ -964,7 +990,7 @@ public final class DisplayGameTests {
         }
         // The player is already in the Nether, as when the event fires; the overworld still lists them.
         ServerPlayer viewer = NetworkGameTests.player(nether, "traveller");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         long chunk = chunk(helper, NetworkGameTests.at(3));
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running");
@@ -991,7 +1017,7 @@ public final class DisplayGameTests {
                 .usePart(helper, helper.makeMockPlayer(GameType.SURVIVAL), 2, Direction.NORTH, item).consumesAction(),
                 "the part was not placed");
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
-        List<Sent> sent = collect(viewer);
+        List<Sent> sent = collect(helper, viewer);
         helper.startSequence().thenWaitUntil(() -> {
             if (!(PartGameTests.part(helper, PartGameTests.parts(helper, 2), Direction.NORTH) instanceof DisplayPart p)
                     || p.deviceLink().network() == null) {

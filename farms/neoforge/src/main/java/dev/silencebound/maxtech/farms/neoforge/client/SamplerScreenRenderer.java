@@ -121,6 +121,7 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
         t.left(s.healthText, 138, 45, 1, WHITE);
         t.right(s.distance, 306, 10, 1.5F, CYAN);
         t.right(s.inRange, 306, 26, 1, GREEN);
+        t.right(s.stock, 306, 160, 1, DIM);
         t.centre(s.hint, 160, 182, 1, GREEN, pulse(s.seconds()));
     }
 
@@ -143,6 +144,7 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
         }
         t.left(s.traitsLabel, 120, 116, 1, DIM);
         t.left(s.analysing, 180, 116, 1, DIM);
+        t.right(s.stock, 306, 160, 1, DIM);
         t.centre(s.keepHolding, 160, 189, 1, DIM, 1);
     }
 
@@ -163,12 +165,14 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
             t.left(s.traits[i], 34, 132 + i * 14, 1, s.traitColors[i]);
         }
         t.left(s.stored, 14, 182, 1, GREEN);
+        t.right(s.stock, 306, 182, 1, DIM);
     }
 
     private static void errorText(SamplerScreenState s, Text t) {
         t.left(s.name, 14, 10, 1.5F, WHITE);
         t.centre(s.errorTitle, 160, 82, 2, RED, 1);
         t.centre(s.errorDetail, 160, 104, 1, WHITE, 1);
+        t.right(s.stock, 306, 166, 1, DIM);
         t.centre(s.nothingSampled, 160, 182, 1, DIM, 1);
     }
 
@@ -271,7 +275,9 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
             float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
             float progress = player == null || !player.isUsingItem()
                     ? 1
-                    : Mth.clamp(player.getTicksUsingItem(partial) / SamplerItem.USE_TICKS, 0, 1);
+                    : Mth.clamp(
+                            player.getTicksUsingItem(partial) / Math.max(1, player.getUseItem().getUseDuration(player)),
+                            0, 1);
             ring(60, 95, 31, 37, progress);
             SamplerScan scan = s.scan;
             pips(180, 46, scan == null ? Specimen.MIN_VALUE : scan.generation(), Specimen.MAX_GENERATION, CYAN);

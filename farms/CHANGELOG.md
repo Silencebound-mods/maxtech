@@ -6,7 +6,20 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Gel vat rates, switched on its screen: Normal, Boost (twice as fast for 2.5 times the nutrient per cycle, the same MU; `rates.boostSpeedPercent`, `rates.boostNutrientPercent`) and Auto (boosts above 60 % hub tank fill, normal below 40 %, keeps its rate in between; `rates.autoBoostAbovePercent`, `rates.autoNormalBelowPercent`). Each cycle pays the rate it started at. Packs can lock every vat to one rate and hide the switch with `rates.lockedMode` (`off`, `normal`, `boost`, `auto`).
+- The gel vat has a screen: a specimen slot, four upgrade slots (empty until speed and batch upgrades exist), a drop filter (8 items and 4 tags, allow or deny, from Lib's filter editor) and a status with the danger class, success chance, cycle time and cost per cycle. Drops the filter does not pass are discarded and the cycle costs the same. An empty hand opens the screen (sneak to take the specimen out); the vat drops with its slots and filter. Vats saved by earlier builds keep their specimen.
+- Vials (`maxtech_farms:vial`): the sampler now uses up one vial per sample, taken from the player's inventory, and refuses with "no vial" without one (the screen shows NO VIAL; a failed or cancelled sample keeps its vial). Four vials from a glass bottle and an iron or gold nugget. The sampler's screen also shows the charge and the vials left. Saved data is unchanged.
+- Sampler upgrades: three range tiers (+50 / +100 / +200 % interaction range) and three scan speed tiers (x1.5 / x2 / x3, a shorter hold), set by crafting the sampler with an upgrade item (`sampler_range_upgrade_1..3`, `sampler_speed_upgrade_1..3`, each four copper / iron / diamond around an ender pearl or redstone dust; placeholder recipes). Only a higher tier than the sampler has applies; charge and the other upgrade are kept. Tiers are the data components `sampler_range_tier` and `sampler_speed_tier`; numbers in config (`sampler.rangeBonusTier1..3`, `sampler.scanSpeedTier1..3`).
 - Enriched and advanced nutrient media (`enriched_medium`, `advanced_medium`, with buckets, in `maxtech_farms:nutrient_media`), made in the mixer from 1000 mB water and one additive of their dimension: magma cream or nether wart (Nether) for enriched, chorus fruit (End) for advanced. Each tier has its own mixer numbers in config (`mixer.enriched*`, `mixer.advanced*`; defaults 200 / 400 ticks at 20 / 40 MU per tick). The lab hub's tank holds one medium at a time and reports its tier (`HubStorage#mediumTier`); canisters carry any medium. Colours are placeholder tints.
+- Danger classes I to V for mobs, from health + 2 x attack + 3 x armour of the mob type's default attributes, cut at
+  `danger.classIIScore` to `classVScore` (40, 100, 200, 400); entity type tags `maxtech_farms:danger_class/i` to `/v`
+  override it. Specimen tooltips show the class. Each class has its own cycle (`rolls.cycleTicksI` to `V`: 400, 500,
+  600, 800, 1000 ticks) and cost (`rolls.costPercentI` to `V`: 100 to 400 % of the per-roll nutrient and MU; class
+  II-V numbers are placeholders). The medium in the hub's tank caps the class a lab cultures (`danger.basicMaxClass`
+  II, `enrichedMaxClass` IV, `advancedMaxClass` V); without a medium nothing runs.
+- Cycles succeed with a chance: `success.curve` (generation=percent table, default `1=25, 5=50, 10=75`) for class I,
+  shifted down for higher classes (`success.startII` to `V`: 20, 15, 10, 5 %), at most `success.maxPercent` (90). A
+  failed cycle pays and drops nothing. Each vat keeps its own cycle; `rolls.cycleTicks` is gone.
 - Gel vat (`maxtech_farms:gel_vat`, FM1's minimal specimen block): holds one mob specimen (click to put one in,
   sneak with an empty hand to take it out, empty hand shows its state), drops with it. Beside a lab tube it joins the
   lab: every `rolls.cycleTicks` (400) the lab rolls all its specimens' mob loot tables in one pass into the hub's

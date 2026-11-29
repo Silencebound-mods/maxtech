@@ -1,15 +1,19 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
+import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,10 +29,15 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.Direction;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -92,6 +101,7 @@ public final class MenuDefinition<H> {
     private final List<Tank<H, ?>> tanks;
     private final List<Cycle<H, ?>> cycles;
     private final List<Port<H>> ports;
+    private final List<Filter<H>> filters;
     private final Layout.@Nullable Faces sideConfig;
     private final List<MenuSlots> shiftOrder;
     private final @Nullable BiPredicate<? super H, Player> validWhile;
@@ -113,6 +123,7 @@ public final class MenuDefinition<H> {
         this.slots = List.copyOf(builder.slots);
         this.tanks = List.copyOf(builder.tanks);
         this.cycles = List.copyOf(builder.cycles);
+        this.filters = List.copyOf(builder.filters);
         this.sideConfig = builder.sideConfig;
         this.shiftOrder = List.copyOf(builder.shiftOrder);
         this.validWhile = builder.validWhile;
@@ -282,6 +293,12 @@ public final class MenuDefinition<H> {
         return ports;
     }
 
+    /** The item filters, in declaration order (their button ids follow it). */
+    @ApiStatus.Internal
+    public List<Filter<H>> filters() {
+        return filters;
+    }
+
     /** The faces node the side config tab shows, when {@link Builder#sideConfig} declared one. */
     @ApiStatus.Internal
     public Optional<Layout.Faces> sideConfig() {
@@ -383,6 +400,144 @@ public final class MenuDefinition<H> {
     }
 
     /**
+     * A declared item filter: its handle, the getter of the host's filter and the setter that takes an edited one.
+     *
+     * @param value
+     *            the handle
+     * @param getter
+     *            the host's filter
+     * @param setter
+     *            stores an edited filter on the host
+     */
+    @ApiStatus.Internal
+    public record Filter<H>(FilterValue value, Function<? super H, SlotFilter<ItemKey>> getter,
+            BiConsumer<? super H, SlotFilter<ItemKey>> setter) {
+        /** Sets ghost slot {@code op} to the carried item. */
+        public static final int SET = 0;
+        /** Clears ghost slot {@code op - CLEAR}. */
+        public static final int CLEAR = 64;
+        /** Clears tag slot {@code op - CLEAR_TAG}. */
+        public static final int CLEAR_TAG = 128;
+        /** Allow mode. */
+        public static final int ALLOW = 192;
+        /** Deny mode. */
+        public static final int DENY = 193;
+        /** Components off. */
+        public static final int COMPONENTS_OFF = 194;
+        /** Components on. */
+        public static final int COMPONENTS_ON = 195;
+        /** Sets tag slot {@code t} to tag {@code i} of the carried item: {@code SET_TAG + t * MAX_TAG_CHOICES + i}. */
+        public static final int SET_TAG = 256;
+
+        /**
+         * Applies edit {@code op} (see the constants) with {@code carried} the server's copy of the carried stack.
+         * Returns false and changes nothing for an op outside the declared shape, a set with an empty hand, a tag
+         * position past the carried item's tags, an item refused by {@link #stored}, or a host filter of another shape;
+         * true otherwise, also when the edit changes nothing (the setter is then not called). Server thread.
+         */
+        public boolean apply(H host, int op, ItemStack carried, RegistryAccess registries) {
+            SlotFilter<ItemKey> current = getter.apply(host);
+            if (!current.hasShape(value.slots(), value.tags())) {
+                return false;
+            }
+            SlotFilter<ItemKey> next = edit(current, op, carried, registries);
+            if (next == null) {
+                return false;
+            }
+            if (!next.equals(current)) {
+                setter.accept(host, next);
+            }
+            return true;
+        }
+
+        /**
+         * Names {@code key} in ghost slot {@code slot}, as a recipe viewer's drag asks; false for a slot outside the
+         * shape, a key refused by {@link #stored} or a host filter of another shape. Server thread.
+         */
+        public boolean drop(H host, int slot, ItemKey key, RegistryAccess registries) {
+            SlotFilter<ItemKey> current = getter.apply(host);
+            if (slot < 0 || slot >= value.slots() || !current.hasShape(value.slots(), value.tags())) {
+                return false;
+            }
+            ItemKey kept = stored(current, key, registries);
+            if (kept == null) {
+                return false;
+            }
+            SlotFilter<ItemKey> next = current.withKey(slot, kept);
+            if (!next.equals(current)) {
+                setter.accept(host, next);
+            }
+            return true;
+        }
+
+        /**
+         * What a ghost slot keeps of {@code key}, so a client cannot bloat saves and syncs: the plain item while
+         * {@code current} ignores components, else the key itself unless its encoded components take more than
+         * {@link FilterValue#MAX_COMPONENT_BYTES} (null: refused).
+         */
+        public static @Nullable ItemKey stored(SlotFilter<ItemKey> current, ItemKey key, RegistryAccess registries) {
+            if (!current.matchComponents() || !key.hasComponents()) {
+                return key.hasComponents() ? ItemKey.of(key.item()) : key;
+            }
+            RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+            try {
+                DataComponentPatch.STREAM_CODEC.encode(buf, key.components());
+                return buf.writerIndex() <= FilterValue.MAX_COMPONENT_BYTES ? key : null;
+            } finally {
+                buf.release();
+            }
+        }
+
+        private @Nullable SlotFilter<ItemKey> edit(SlotFilter<ItemKey> current, int op, ItemStack carried,
+                RegistryAccess registries) {
+            int slots = value.slots();
+            int tags = value.tags();
+            if (op < SET) {
+                return null;
+            }
+            if (op < CLEAR) {
+                if (op >= slots || carried.isEmpty()) {
+                    return null;
+                }
+                ItemKey kept = stored(current, ItemKey.of(carried), registries);
+                return kept == null ? null : current.withKey(op, kept);
+            }
+            if (op < CLEAR_TAG) {
+                return op - CLEAR < slots ? current.withoutKey(op - CLEAR) : null;
+            }
+            if (op < ALLOW) {
+                return op - CLEAR_TAG < tags ? current.withoutTag(op - CLEAR_TAG) : null;
+            }
+            switch (op) {
+                case ALLOW -> {
+                    return current.withMode(PortFilter.Mode.ALLOW);
+                }
+                case DENY -> {
+                    return current.withMode(PortFilter.Mode.DENY);
+                }
+                case COMPONENTS_OFF -> {
+                    return current.withMatchComponents(false);
+                }
+                case COMPONENTS_ON -> {
+                    return current.withMatchComponents(true);
+                }
+                default -> {
+                }
+            }
+            if (op < SET_TAG) {
+                return null;
+            }
+            int slot = (op - SET_TAG) / FilterValue.MAX_TAG_CHOICES;
+            int choice = (op - SET_TAG) % FilterValue.MAX_TAG_CHOICES;
+            if (slot >= tags) {
+                return null;
+            }
+            List<Identifier> choices = FilterValue.tagChoices(carried);
+            return choice < choices.size() ? current.withTag(slot, choices.get(choice)) : null;
+        }
+    }
+
+    /**
      * Collects a definition inside {@link Menus#define}; every method returns a handle for the layout (or nothing).
      * Usable only inside that call; not thread-safe.
      */
@@ -402,6 +557,7 @@ public final class MenuDefinition<H> {
         private final List<Tank<H, ?>> tanks = new ArrayList<>();
         private final List<Cycle<H, ?>> cycles = new ArrayList<>();
         private final List<Port<H>> ports = new ArrayList<>();
+        private final List<Filter<H>> filters = new ArrayList<>();
         private Layout.@Nullable Faces sideConfig;
         private final List<MenuSlots> shiftOrder = new ArrayList<>();
         private final Set<Object> handles = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -589,6 +745,48 @@ public final class MenuDefinition<H> {
         }
 
         /**
+         * The host's item filter, synced and editable from the screen: a {@link Layout#filter} node over the returned
+         * handle shows its {@code slots} ghost slots and {@code tags} tag slots with an allow/deny and a components
+         * toggle. {@code getter} returns the host's {@link SlotFilter} of exactly that shape (kept in a field; it is
+         * read every tick, and a filter of another shape throws {@link IllegalStateException} there);
+         * {@link SlotFilter#codec SlotFilter.codec(ResourceKinds.ITEM, slots, tags)} saves it.
+         * <p>
+         * No real item ever moves. A click on a ghost slot with an item on the cursor names that item in the slot (with
+         * its components only while the filter matches them, and only up to {@link FilterValue#MAX_COMPONENT_BYTES}); a
+         * right click or a click with an empty hand clears it. A click on a tag slot with an item names the next of the
+         * item's tags ({@link FilterValue#tagChoices}; a right click the previous); with an empty hand it clears the
+         * slot. Each click names its result (slot and item, or tag position), so a click the server sees twice sets the
+         * same thing twice. The server reads the carried item from its own copy of the cursor, refuses slots outside
+         * the shape and tag positions past the item's tags, and only then calls {@code setter} with the edited filter,
+         * on the server thread; the setter should keep it, save the host ({@code setChanged}) and wake what the filter
+         * controls. A recipe viewer's drag (JEI, when installed) names the dragged item in a ghost slot the same way.
+         *
+         * @throws IllegalArgumentException
+         *             for a shape outside 0 to {@link SlotFilter#MAX_SLOTS} ghost slots and 0 to
+         *             {@link SlotFilter#MAX_TAGS} tag slots, no slot at all, or more than
+         *             {@link FilterValue#MAX_FILTERS} filters
+         */
+        @ApiStatus.Experimental
+        public FilterValue filter(int slots, int tags, Function<? super H, SlotFilter<ItemKey>> getter,
+                BiConsumer<? super H, SlotFilter<ItemKey>> setter) {
+            checkOpen();
+            Objects.requireNonNull(getter, "getter");
+            Objects.requireNonNull(setter, "setter");
+            if (slots < 0 || slots > SlotFilter.MAX_SLOTS || tags < 0 || tags > SlotFilter.MAX_TAGS
+                    || slots + tags == 0) {
+                throw new IllegalArgumentException("A filter has 0 to " + SlotFilter.MAX_SLOTS + " slots and 0 to "
+                        + SlotFilter.MAX_TAGS + " tag slots, at least one in all; got " + slots + " and " + tags);
+            }
+            if (filters.size() >= FilterValue.MAX_FILTERS) {
+                throw new IllegalArgumentException("More than " + FilterValue.MAX_FILTERS + " filters");
+            }
+            FilterValue handle = values.filter(filters.size(), slots, tags, getter);
+            filters.add(new Filter<>(handle, getter, setter));
+            handles.add(handle);
+            return handle;
+        }
+
+        /**
          * Adds the standard side config tab: a side tab whose flyout shows {@link Layout#faces} of {@code port} for
          * {@code kinds} (every kind of {@code port} when none are given). At most one per definition. The screen
          * centres the panel, the tab column and the flyout together; the three must fit a GUI of
@@ -749,6 +947,7 @@ public final class MenuDefinition<H> {
                         yield node.value();
                     }
                     case Layout.CycleButton node -> node.action();
+                    case Layout.Filter node -> node.value();
                     case Layout.Faces node -> {
                         problems.addAll(checkFaces(node));
                         yield node.port();

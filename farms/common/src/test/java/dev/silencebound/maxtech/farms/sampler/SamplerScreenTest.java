@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.sampler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -85,8 +86,8 @@ class SamplerScreenTest {
     @Test
     void sendsEveryIntervalAndOnCompletion() {
         List<Integer> sent = new ArrayList<>();
-        for (int remaining = SamplerItem.USE_TICKS; remaining >= 1; remaining--) {
-            if (SamplerScan.shouldSend(remaining)) {
+        for (int remaining = SamplerItem.BASE_USE_TICKS; remaining >= 1; remaining--) {
+            if (SamplerScan.shouldSend(remaining, SamplerItem.BASE_USE_TICKS)) {
                 sent.add(remaining);
             }
         }
@@ -94,21 +95,72 @@ class SamplerScreenTest {
     }
 
     @Test
+    void fastScansStillSendFiveAndRevealAllValues() {
+        for (int total : new int[]{27, 20, 13, 8}) {
+            List<Integer> sent = new ArrayList<>();
+            for (int remaining = total; remaining >= 1; remaining--) {
+                if (SamplerScan.shouldSend(remaining, total)) {
+                    sent.add(remaining);
+                }
+            }
+            assertTrue(sent.size() >= SamplerScan.STEPS && sent.size() <= SamplerScan.STEPS + 1,
+                    "payloads of a " + total + " tick scan: " + sent);
+            assertEquals(1, sent.getLast());
+            SamplerScan last = SamplerScan.of(7, 1, total, BRED);
+            assertEquals(total, last.ticksUsed());
+            assertTrue(last.done());
+            assertEquals(0, SamplerScan.of(7, total, total, BRED).growth(), "nothing found at the start");
+        }
+        assertEquals(4, SamplerScan.of(7, 20 - 5, 20, BRED).growth(), "Growth after a quarter of a 20 tick scan");
+        assertEquals(0, SamplerScan.of(7, 20 - 5, 20, BRED).gain());
+    }
+
+    @Test
+    void noVialIsItsOwnProblemAfterNoCharge() {
+        assertEquals(Problem.NO_VIAL, SamplerScreen.problem(SamplerItem.Refusal.NO_VIAL, true));
+        assertEquals(Problem.OUT_OF_RANGE, SamplerScreen.problem(SamplerItem.Refusal.NO_VIAL, false));
+        assertEquals(State.ERROR, SamplerScreen.select(false, Problem.NO_VIAL, false));
+    }
+
+    @Test
+    void stockLineKeyChangesWithEitherValue() {
+        assertEquals(50, SamplerScreen.chargePercent(3200, 6400));
+        assertEquals(100, SamplerScreen.chargePercent(9999, 6400));
+        assertEquals(0, SamplerScreen.chargePercent(5, 0));
+        assertNotEquals(SamplerScreen.stockKey(50, 3), SamplerScreen.stockKey(50, 2));
+        assertNotEquals(SamplerScreen.stockKey(50, 3), SamplerScreen.stockKey(49, 3));
+    }
+
+    @Test
+    void upgradeNumbers() {
+        assertEquals(40, SamplerUpgrades.useTicks(40, 100));
+        assertEquals(27, SamplerUpgrades.useTicks(40, 150));
+        assertEquals(20, SamplerUpgrades.useTicks(40, 200));
+        assertEquals(13, SamplerUpgrades.useTicks(40, 300));
+        assertEquals(1, SamplerUpgrades.useTicks(40, 100_000));
+        assertTrue(SamplerUpgrades.canApply(0, 1));
+        assertTrue(SamplerUpgrades.canApply(1, 3));
+        assertFalse(SamplerUpgrades.canApply(2, 2), "the same tier is not an upgrade");
+        assertFalse(SamplerUpgrades.canApply(3, 1), "a lower tier is not an upgrade");
+        assertFalse(SamplerUpgrades.canApply(0, 4));
+    }
+
+    @Test
     void revealsValuesOneByOneAndTraitsLast() {
-        SamplerScan first = SamplerScan.of(7, 40, BRED);
+        SamplerScan first = SamplerScan.of(7, 40, 40, BRED);
         assertEquals(new SamplerScan(7, 0, false, 3, 0, 0, 0, 0), first);
-        assertEquals(new SamplerScan(7, 10, false, 3, 4, 0, 0, 0), SamplerScan.of(7, 30, BRED));
-        assertEquals(new SamplerScan(7, 30, false, 3, 4, 2, 6, 0), SamplerScan.of(7, 10, BRED));
-        assertFalse(SamplerScan.of(7, 10, BRED).hasTrait(SpecimenTrait.LUCKY), "traits come with the last payload");
-        SamplerScan last = SamplerScan.of(7, 1, BRED);
-        assertEquals(new SamplerScan(7, SamplerItem.USE_TICKS, true, 3, 4, 2, 6, SpecimenTrait.LUCKY.bit()), last);
+        assertEquals(new SamplerScan(7, 10, false, 3, 4, 0, 0, 0), SamplerScan.of(7, 30, 40, BRED));
+        assertEquals(new SamplerScan(7, 30, false, 3, 4, 2, 6, 0), SamplerScan.of(7, 10, 40, BRED));
+        assertFalse(SamplerScan.of(7, 10, 40, BRED).hasTrait(SpecimenTrait.LUCKY), "traits come with the last payload");
+        SamplerScan last = SamplerScan.of(7, 1, 40, BRED);
+        assertEquals(new SamplerScan(7, SamplerItem.BASE_USE_TICKS, true, 3, 4, 2, 6, SpecimenTrait.LUCKY.bit()), last);
         assertTrue(last.hasTrait(SpecimenTrait.LUCKY));
         assertFalse(last.hasTrait(SpecimenTrait.HARDY));
     }
 
     @Test
     void payloadRoundTrips() {
-        SamplerScan scan = SamplerScan.of(12345, 1, BRED);
+        SamplerScan scan = SamplerScan.of(12345, 1, 40, BRED);
         ByteBuf buffer = Unpooled.buffer();
         SamplerScan.STREAM_CODEC.encode(buffer, scan);
         assertEquals(scan, SamplerScan.STREAM_CODEC.decode(buffer));

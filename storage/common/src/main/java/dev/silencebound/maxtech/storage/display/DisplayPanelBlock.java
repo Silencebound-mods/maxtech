@@ -166,9 +166,10 @@ public class DisplayPanelBlock extends StorageDeviceBlock {
                         : DisplayWalls.panel(level, pos.relative(step), facing, this);
                 if (neighbour != null) {
                     panel.setSettings(neighbour.settings());
-                    break;
+                    return;
                 }
             }
+            panel.adoptAttached();
         }
     }
 

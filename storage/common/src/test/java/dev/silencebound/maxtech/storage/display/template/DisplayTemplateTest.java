@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.display.template;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.storage.display.ScreenRows;
@@ -16,6 +17,7 @@ import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Slot;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Style;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Text;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate.Value;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -280,5 +282,120 @@ class DisplayTemplateTest {
         assertFalse(DisplayTemplate.validId(":a"));
         assertFalse(DisplayTemplate.validId("a/b:c"));
         assertTrue(DisplayTemplate.validId("c:ingots/iron"));
+    }
+
+    private static DisplayTemplate quick(String text) {
+        return assertTimeoutPreemptively(Duration.ofSeconds(2), () -> parse(text));
+    }
+
+    @Test
+    void failedWidgetLeavesNoOrphanSlot() {
+        DisplayTemplate template = parse("{bar {count iron_ingot} nope}");
+        assertEquals(DisplayTemplate.BAD_NUMBER, template.problems().getFirst().code());
+        assertEquals(List.of(), template.slots());
+        assertEquals(0, template.used());
+        DisplayTemplate light = parse("{light {count iron_ingot} {count diamond} x} {count diamond}");
+        assertEquals(List.of(new Slot(Kind.COUNT, "minecraft:diamond", 0)), light.slots());
+        assertEquals(new Value(0, Style.PLAIN), light.lines().getFirst().left().getLast());
+        assertEquals(1, light.used());
+    }
+
+    @Test
+    void wrongWidgetArityLeavesNoSlot() {
+        DisplayTemplate template = parse("{bar {count iron_ingot}}");
+        assertEquals(List.of(), template.slots());
+        assertEquals(1, template.problems().size());
+    }
+
+    @Test
+    void failedWidgetDoesNotUseUpTheLimit() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 40; i++) {
+            text.append("{bar {count iron_ingot} x}");
+        }
+        text.append("{count diamond}");
+        DisplayTemplate template = quick(text.toString());
+        assertEquals(List.of(new Slot(Kind.COUNT, "minecraft:diamond", 0)), template.slots());
+        assertTrue(template.problems().stream().noneMatch(p -> p.code().equals(DisplayTemplate.TOO_MANY_SLOTS)));
+    }
+
+    @Test
+    void widgetOverTheLimitLeavesNoSlot() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 31; i++) {
+            text.append("{count diamond}");
+        }
+        text.append("{bar {count diamond} 10}");
+        DisplayTemplate template = quick(text.toString());
+        assertEquals(31, template.slots().size());
+        assertEquals(31, template.used());
+        assertTrue(template.problems().stream().anyMatch(p -> p.code().equals(DisplayTemplate.TOO_MANY_SLOTS)));
+    }
+
+    @Test
+    void nestedWidgetsWithBadArgsAreRejected() {
+        for (String text : new String[]{"{bar {bar {count diamond} 1} 2}", "{bar {count {count diamond}} 2}",
+                "{bar {icon diamond} 2}", "{light {bar 1 2} 1 2}", "{icon {count diamond}}", "{bar {} {}}",
+                "{bar {count} 1}", "{bar {count #} 1}", "{bar 1 {rate diamond 0s}}", "{bar { 1}"}) {
+            DisplayTemplate template = quick(text);
+            assertFalse(template.ok(), text);
+            assertEquals(List.of(), template.slots(), text);
+        }
+    }
+
+    @Test
+    void deepNestingIsRejectedWithoutRecursion() {
+        String text = "{bar ".repeat(1000) + "1 2" + "}".repeat(1000);
+        DisplayTemplate template = quick(text);
+        assertFalse(template.ok());
+        assertEquals(List.of(), template.slots());
+        DisplayTemplate braces = quick("{".repeat(2048));
+        assertFalse(braces.ok());
+        assertTrue(quick("{".repeat(100) + "}".repeat(100)).problems().size() <= DisplayTemplate.MAX_LINES);
+    }
+
+    @Test
+    void overLongTokensAreUnclosed() {
+        DisplayTemplate template = quick("{count " + "a".repeat(200) + "}");
+        assertEquals(DisplayTemplate.UNCLOSED, only("{count " + "a".repeat(200) + "}").code());
+        assertEquals(List.of(), template.slots());
+        assertTrue(parse("{count " + "a".repeat(100) + "}").problems().stream()
+                .noneMatch(p -> p.code().equals(DisplayTemplate.UNCLOSED)));
+    }
+
+    @Test
+    void tooManyPlaceholdersAreCapped() {
+        DisplayTemplate template = quick("{bytes used}".repeat(170));
+        assertEquals(32, template.slots().size());
+        assertFalse(template.problems().isEmpty());
+        assertTrue(template.problems().stream().allMatch(p -> p.code().equals(DisplayTemplate.TOO_MANY_SLOTS)));
+        assertEquals(DisplayTemplate.MAX_SLOTS,
+                DisplayTemplate.parse("{bytes used}".repeat(170), 24, 10_000, ITEMS::contains).slots().size());
+    }
+
+    @Test
+    void hugeTemplatesAreCutAtTheLimit() {
+        DisplayTemplate template = quick("x\n".replace("\\n", "\n").repeat(100_000));
+        assertTrue(template.problems().stream().anyMatch(p -> p.code().equals(DisplayTemplate.TOO_LONG)));
+        assertTrue(template.lines().size() <= 24);
+        assertTrue(template.problems().stream().anyMatch(p -> p.code().equals(DisplayTemplate.TOO_MANY_LINES)));
+        assertEquals(DisplayTemplate.TOO_LONG, quick("a".repeat(1_000_000)).problems().getFirst().code());
+        assertTrue(quick("{bold}".repeat(100_000)).problems().stream()
+                .anyMatch(p -> p.code().equals(DisplayTemplate.TOO_LONG)));
+    }
+
+    @Test
+    void strayBracesAndEscapesNeverThrow() {
+        for (String text : new String[]{"}", "}}{{", "{", "\\", "\\{", "\\}", "a\\", "\\\\{count diamond}",
+                "\\{count diamond\\}", "{count diamond", "count diamond}", "{}", "{ }", "{/}{/}{/}", "{right}{right}",
+                "{bold}{/}{/}", "§§{count diamond}", "\u0000{\u0000}", "{count diamond}}", "{{count diamond}}"}) {
+            DisplayTemplate template = quick(text);
+            assertTrue(template.slots().size() <= 24, text);
+            assertTrue(template.lines().size() <= 24, text);
+        }
+        assertEquals(DisplayTemplate.UNCLOSED, only("{count diamond").code());
+        assertEquals(List.of(new Text("{count diamond}", Style.PLAIN)),
+                parse("\\{count diamond\\}").lines().getFirst().left());
+        assertEquals(DisplayTemplate.UNKNOWN, parse("{{count diamond}}").problems().getFirst().code());
     }
 }

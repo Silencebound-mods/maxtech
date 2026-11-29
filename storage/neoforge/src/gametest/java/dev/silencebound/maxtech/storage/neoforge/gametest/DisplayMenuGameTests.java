@@ -246,7 +246,7 @@ public final class DisplayMenuGameTests {
         helper.assertValueEqual(panel.settings().mode(), DisplayMode.RING, "a style both sources draw is kept");
         DisplaySettings before = panel.settings();
         helper.assertFalse(menu.clickMenuButton(owner, DisplayMenu.SOURCE_BASE + 31), "an id that is no source");
-        helper.assertFalse(menu.clickMenuButton(owner, DisplayMenu.SOURCE_BASE + 18), "the id after the last source");
+        helper.assertFalse(menu.clickMenuButton(owner, DisplayMenu.SOURCE_BASE + 21), "the id after the last source");
         helper.assertValueEqual(panel.settings(), before, "settings after the refused ids");
         helper.succeed();
     }
