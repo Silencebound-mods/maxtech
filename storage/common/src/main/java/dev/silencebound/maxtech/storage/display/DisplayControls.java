@@ -19,8 +19,9 @@ public final class DisplayControls {
                 "rates", DisplaySourceKind.THROUGHPUT, DisplaySourceKind.PRODUCTION,
                 DisplaySourceKind.HISTORY), POWER("power", DisplaySourceKind.POWER_STORED, DisplaySourceKind.POWER_IN,
                         DisplaySourceKind.POWER_OUT), STORAGE("storage", DisplaySourceKind.BYTES_USED,
-                                DisplaySourceKind.BYTES_FREE, DisplaySourceKind.STORAGE_KINDS), LISTS("lists",
-                                        DisplaySourceKind.TEXT, DisplaySourceKind.TASK_BOARD, DisplaySourceKind.ALARMS,
+                                DisplaySourceKind.BYTES_FREE, DisplaySourceKind.STORAGE_KINDS,
+                                DisplaySourceKind.ATTACHED), LISTS("lists", DisplaySourceKind.TEXT,
+                                        DisplaySourceKind.TASK_BOARD, DisplaySourceKind.ALARMS,
                                         DisplaySourceKind.CRAFTING_STATUS, DisplaySourceKind.MATERIAL_LIST,
                                         DisplaySourceKind.LOGIC_NOTICES);
 

@@ -38,8 +38,8 @@ final class SamplerProgressLayer {
                 || !(player.getUseItem().getItem() instanceof SamplerItem)) {
             return;
         }
-        float progress = Mth.clamp(
-                player.getTicksUsingItem(delta.getGameTimeDeltaPartialTick(false)) / SamplerItem.USE_TICKS, 0, 1);
+        float progress = Mth.clamp(player.getTicksUsingItem(delta.getGameTimeDeltaPartialTick(false))
+                / Math.max(1, player.getUseItem().getUseDuration(player)), 0, 1);
         int left = (graphics.guiWidth() - WIDTH) / 2;
         int top = graphics.guiHeight() / 2 + OFFSET_Y;
         graphics.fill(left, top, left + WIDTH, top + HEIGHT, BACKGROUND);

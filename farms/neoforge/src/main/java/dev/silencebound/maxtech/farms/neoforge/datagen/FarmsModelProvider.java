@@ -4,7 +4,9 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitItemModels;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
@@ -40,12 +42,17 @@ final class FarmsModelProvider extends ModelProvider {
 
     @Override
     protected Stream<? extends Holder<Item>> getKnownItems() {
-        return Stream.of(FarmsContent.SAMPLER.get(), FarmsContent.SPECIMEN.get(), FarmsContent.LAB_HUB_ITEM.get(),
-                FarmsContent.FLUID_PORT_ITEM.get(), LabTubes.TUBE.item().get(), FarmsContent.MIXER_ITEM.get(),
-                FarmsContent.CANISTER_SMALL.get(), FarmsContent.CANISTER_MEDIUM.get(),
-                FarmsContent.CANISTER_LARGE.get(), NutrientFluids.BASIC_BUCKET.get(),
-                NutrientFluids.ENRICHED_BUCKET.get(), NutrientFluids.ADVANCED_BUCKET.get(),
-                FarmsContent.GEL_VAT_ITEM.get()).map(BuiltInRegistries.ITEM::wrapAsHolder);
+        return Stream
+                .of(Stream.of(FarmsContent.SAMPLER.get(), FarmsContent.SPECIMEN.get(), FarmsContent.LAB_HUB_ITEM.get(),
+                        FarmsContent.FLUID_PORT_ITEM.get(), LabTubes.TUBE.item().get(), FarmsContent.MIXER_ITEM.get(),
+                        FarmsContent.CANISTER_SMALL.get(), FarmsContent.CANISTER_MEDIUM.get(),
+                        FarmsContent.CANISTER_LARGE.get(), NutrientFluids.BASIC_BUCKET.get(),
+                        NutrientFluids.ENRICHED_BUCKET.get(), NutrientFluids.ADVANCED_BUCKET.get(),
+                        FarmsContent.GEL_VAT_ITEM.get(), FarmsContent.VIAL.get()),
+                        Stream.of(SamplerUpgrades.Kind.values())
+                                .flatMap(kind -> IntStream.rangeClosed(1, SamplerUpgrades.MAX_TIER)
+                                        .mapToObj(tier -> FarmsContent.upgrade(kind, tier).get())))
+                .flatMap(items -> items).map(BuiltInRegistries.ITEM::wrapAsHolder);
     }
 
     @Override
@@ -68,5 +75,11 @@ final class FarmsModelProvider extends ModelProvider {
         itemModels.generateFlatItem(NutrientFluids.BASIC_BUCKET.get(), ModelTemplates.FLAT_ITEM);
         itemModels.generateFlatItem(NutrientFluids.ENRICHED_BUCKET.get(), ModelTemplates.FLAT_ITEM);
         itemModels.generateFlatItem(NutrientFluids.ADVANCED_BUCKET.get(), ModelTemplates.FLAT_ITEM);
+        itemModels.generateFlatItem(FarmsContent.VIAL.get(), ModelTemplates.FLAT_ITEM);
+        for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
+            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+                itemModels.generateFlatItem(FarmsContent.upgrade(kind, tier).get(), ModelTemplates.FLAT_ITEM);
+            }
+        }
     }
 }

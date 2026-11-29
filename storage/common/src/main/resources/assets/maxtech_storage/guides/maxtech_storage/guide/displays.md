@@ -23,7 +23,8 @@ Touching panels merge into a wall, up to <Config key="display.maxWallSize" /> by
 usage, power, text sign, task board, alarms, production, crafting status, top items and stock target. One click sets
 the source, style and window, and the settings follow with a preview of the face. The settings show only what the
 source uses; the source button opens the sources by group (counts, rates, power, storage, text and lists), and the
-presets button goes back to the grid. Graphs need the Holographic Displays [research](research.md).
+presets button goes back to the grid. Graphs need the Holographic Displays [research](research.md). A new panel placed against a chest, tank, energy store or
+machine starts on "Block behind": its fill, charge or lit state, with no setup.
 
 A panel links to a [cable](cables.md) only through its back, where the plate sits against the block behind it, so run
 the cable behind the screen.

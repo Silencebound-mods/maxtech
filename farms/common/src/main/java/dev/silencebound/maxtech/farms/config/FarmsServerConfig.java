@@ -27,6 +27,8 @@ public final class FarmsServerConfig {
 
     private static final LongSupplier SAMPLER_MU_PER_SAMPLE;
     private static final LongSupplier SAMPLER_CAPACITY_MU;
+    private static final IntSupplier[] SAMPLER_RANGE_BONUS = new IntSupplier[3];
+    private static final IntSupplier[] SAMPLER_SCAN_SPEED = new IntSupplier[3];
     private static final IntSupplier HUB_TANK_CAPACITY;
     private static final LongSupplier HUB_ENERGY_CAPACITY;
     private static final LongSupplier HUB_FUEL_MU_PER_TICK;
@@ -56,6 +58,16 @@ public final class FarmsServerConfig {
                 CONFIG.longDefault("sampler.muPerSample"), 0L, 1L << 40);
         SAMPLER_CAPACITY_MU = BUILDER.comment("MU a fully charged sampler holds.").defineInRange("capacityMu",
                 CONFIG.longDefault("sampler.capacityMu"), 1L, 1L << 40);
+        for (int tier = 1; tier <= 3; tier++) {
+            SAMPLER_RANGE_BONUS[tier - 1] = BUILDER
+                    .comment("Extra reach of range upgrade " + tier + ", in percent of the interaction range.")
+                    .defineInRange("rangeBonusTier" + tier, CONFIG.intDefault("sampler.rangeBonusTier" + tier), 1,
+                            1000);
+            SAMPLER_SCAN_SPEED[tier - 1] = BUILDER
+                    .comment("Scan speed of speed upgrade " + tier + ", in percent; 200 scans in half the time.")
+                    .defineInRange("scanSpeedTier" + tier, CONFIG.intDefault("sampler.scanSpeedTier" + tier), 100,
+                            1000);
+        }
         BUILDER.pop();
         BUILDER.push("hub");
         HUB_TANK_CAPACITY = BUILDER.comment("Nutrient the lab hub's tank holds, in mB.").defineInRange("tankCapacity",
@@ -133,6 +145,16 @@ public final class FarmsServerConfig {
     /** The sampler's capacity in MU ({@code sampler.capacityMu}); the preset default while none is loaded. */
     public static long samplerCapacityMu() {
         return loadedOr(SAMPLER_CAPACITY_MU, "sampler.capacityMu");
+    }
+
+    /** Extra reach of range upgrade {@code tier} (1 to 3) in percent ({@code sampler.rangeBonusTier<n>}). */
+    public static int samplerRangeBonusPercent(int tier) {
+        return loadedInt(SAMPLER_RANGE_BONUS[tier - 1], "sampler.rangeBonusTier" + tier);
+    }
+
+    /** Scan speed of speed upgrade {@code tier} (1 to 3) in percent ({@code sampler.scanSpeedTier<n>}). */
+    public static int samplerScanSpeedPercent(int tier) {
+        return loadedInt(SAMPLER_SCAN_SPEED[tier - 1], "sampler.scanSpeedTier" + tier);
     }
 
     /** The lab hub's tank capacity in mB ({@code hub.tankCapacity}); the preset default while none is loaded. */

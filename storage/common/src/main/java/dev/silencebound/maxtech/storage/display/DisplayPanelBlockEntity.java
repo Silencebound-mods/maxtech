@@ -3,7 +3,9 @@ package dev.silencebound.maxtech.storage.display;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.PowerPriority;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.sensor.MachineReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -95,6 +97,18 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
         return worldPosition;
     }
 
+    /** The block this screen sits against: behind a panel, and behind the screen of a full block. */
+    @Override
+    public BlockPos attachedPos() {
+        return worldPosition.relative(facing().getOpposite());
+    }
+
+    @Override
+    public boolean readAttached(MachineReader reader, ServerLevel level, long gameTime, long maxAge) {
+        return reader.refresh(level, worldPosition.asLong(), facing().getOpposite(), ownerRecord(),
+                TeamBudget.team(level, this), gameTime, maxAge);
+    }
+
     @Override
     public int side() {
         return -1;
@@ -148,6 +162,28 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
         int row = ScreenGeometry.wall(first.worldPosition, first.facing(), first.width, first.height, first.isFull())
                 .rowAt(player);
         return row >= 0 && first.worker.clickRow(player, row);
+    }
+
+    /**
+     * A fresh display on a block it can show starts with that block's face (owner 2026-11-29, smart defaults): only
+     * while its settings are the defaults, read once here; the settings screen overrides it like any other settings.
+     */
+    void adoptAttached() {
+        if (!(level instanceof ServerLevel serverLevel) || !settings.equals(DisplaySettings.DEFAULT)) {
+            return;
+        }
+        MachineReader reader = new MachineReader(() -> {
+        });
+        try {
+            if (readAttached(reader, serverLevel, serverLevel.getGameTime(), 0)) {
+                AttachedBlock.Kind kind = AttachedBlock.kind(reader, serverLevel.getBlockState(attachedPos()));
+                if (kind != AttachedBlock.Kind.NONE) {
+                    setSettings(AttachedBlock.settingsFor(kind));
+                }
+            }
+        } finally {
+            reader.close();
+        }
     }
 
     /** Sets this panel's own settings (server); {@link #applyToWall} sets a whole wall's. */

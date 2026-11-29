@@ -10,6 +10,10 @@ import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.farms.nutrient.CanisterItem;
 import dev.silencebound.maxtech.farms.nutrient.CanisterTier;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgradeRecipe;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import dev.silencebound.maxtech.farms.sampler.UpgradeItem;
+import dev.silencebound.maxtech.farms.sampler.VialItem;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.GelVatBlock;
@@ -22,9 +26,15 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -38,6 +48,8 @@ import net.neoforged.neoforge.fluids.SimpleFluidContent;
 public final class FarmsContent {
     private static final Registrar<DataComponentType<?>> COMPONENTS = Registrars.create(MaxtechFarms.MOD_ID,
             Registries.DATA_COMPONENT_TYPE);
+    private static final Registrar<RecipeSerializer<?>> RECIPE_SERIALIZERS = Registrars.create(MaxtechFarms.MOD_ID,
+            Registries.RECIPE_SERIALIZER);
     private static final Registrar<Item> ITEMS = Registrars.create(MaxtechFarms.MOD_ID, Registries.ITEM);
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechFarms.MOD_ID, Registries.BLOCK);
     private static final Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Registrars.create(MaxtechFarms.MOD_ID,
@@ -56,6 +68,18 @@ public final class FarmsContent {
             .register("sampler_charge", () -> DataComponentType.<Long>builder().persistent(Codec.LONG)
                     .networkSynchronized(ByteBufCodecs.VAR_LONG).ignoreSwapAnimation().build());
 
+    /** The sampler's range upgrade tier, 1 to 3; absent when not upgraded. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> SAMPLER_RANGE_TIER = COMPONENTS
+            .register("sampler_range_tier",
+                    () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(1, SamplerUpgrades.MAX_TIER))
+                            .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
+    /** The sampler's scan speed upgrade tier, 1 to 3; absent when not upgraded. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Integer>> SAMPLER_SPEED_TIER = COMPONENTS
+            .register("sampler_speed_tier",
+                    () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(1, SamplerUpgrades.MAX_TIER))
+                            .networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
     /** The medium a canister holds; absent on an empty one. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<SimpleFluidContent>> CANISTER_FLUID = COMPONENTS
             .register("canister_fluid", () -> DataComponentType.<SimpleFluidContent>builder()
@@ -65,6 +89,25 @@ public final class FarmsContent {
             (Identifier id) -> new SpecimenItem(properties(id).stacksTo(SpecimenItem.MAX_STACK)));
     public static final RegistryEntry<Item, SamplerItem> SAMPLER = ITEMS.register("sampler",
             (Identifier id) -> new SamplerItem(properties(id).stacksTo(1)));
+
+    public static final RegistryEntry<Item, VialItem> VIAL = ITEMS.register("vial",
+            (Identifier id) -> new VialItem(properties(id)));
+    private static final Map<SamplerUpgrades.Kind, List<RegistryEntry<Item, UpgradeItem>>> UPGRADES = new EnumMap<>(
+            SamplerUpgrades.Kind.class);
+    static {
+        for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
+            List<RegistryEntry<Item, UpgradeItem>> tiers = new ArrayList<>();
+            UPGRADES.put(kind, tiers);
+            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+                int fixedTier = tier;
+                tiers.add(ITEMS.register("sampler_" + kind.id() + "_upgrade_" + tier,
+                        (Identifier id) -> new UpgradeItem(properties(id).stacksTo(16), kind, fixedTier)));
+            }
+        }
+    }
+    /** Applies an upgrade item to a sampler by crafting; see {@link SamplerUpgradeRecipe}. */
+    public static final RegistryEntry<RecipeSerializer<?>, RecipeSerializer<SamplerUpgradeRecipe>> SAMPLER_UPGRADE_RECIPE = RECIPE_SERIALIZERS
+            .register("sampler_upgrade", () -> SamplerUpgradeRecipe.SERIALIZER);
 
     public static final RegistryEntry<Block, LabHubBlock> LAB_HUB = BLOCKS.register("lab_hub",
             (Identifier id) -> new LabHubBlock(
@@ -105,6 +148,11 @@ public final class FarmsContent {
             (Identifier id) -> new BlockItem(GEL_VAT.get(), properties(id).useBlockDescriptionPrefix()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<GelVatBlockEntity>> GEL_VAT_ENTITY = BLOCK_ENTITIES
             .register("gel_vat", () -> new BlockEntityType<>(GelVatBlockEntity::new, Set.of(GEL_VAT.get())));
+
+    /** The upgrade item for {@code kind} at {@code tier} (1 to 3). */
+    public static RegistryEntry<Item, UpgradeItem> upgrade(SamplerUpgrades.Kind kind, int tier) {
+        return Objects.requireNonNull(UPGRADES.get(kind)).get(tier - 1);
+    }
 
     private FarmsContent() {
     }

@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Sends the sampling player what the server has found so far ({@link SamplerScan}), from the use tick sampling already
- * runs: every {@link SamplerScan#INTERVAL} ticks and in the completing tick, nothing while not sampling. The client
+ * runs: every {@link SamplerScan#interval} ticks and in the completing tick, nothing while not sampling. The client
  * registers the handler.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
@@ -40,14 +40,15 @@ public final class SamplerScanSync {
     static void useTick(LivingEntityUseItemEvent.Tick event) {
         if (!(event.getEntity() instanceof Player player) || player.level().isClientSide()
                 || !(event.getItem().getItem() instanceof SamplerItem)
-                || !SamplerScan.shouldSend(event.getDuration())) {
+                || !SamplerScan.shouldSend(event.getDuration(), event.getItem().getUseDuration(player))) {
             return;
         }
         LivingEntity target = SamplerItem.currentTarget(player);
-        if (target == null || SamplerItem.refusal(event.getItem(), target) != null) {
+        if (target == null || SamplerItem.refusal(player, event.getItem(), target) != null) {
             return;
         }
-        sink.accept(player, SamplerScan.of(target.getId(), event.getDuration(), SamplerItem.specimenOf(target)));
+        sink.accept(player, SamplerScan.of(target.getId(), event.getDuration(), event.getItem().getUseDuration(player),
+                SamplerItem.specimenOf(target)));
     }
 
     private static void send(Player player, SamplerScan scan) {

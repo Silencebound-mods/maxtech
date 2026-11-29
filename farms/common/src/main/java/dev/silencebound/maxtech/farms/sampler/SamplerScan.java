@@ -17,7 +17,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param entityId
  *            the sampled mob's network id
  * @param ticksUsed
- *            ticks of sampling so far, 0 to {@link SamplerItem#USE_TICKS}
+ *            ticks of sampling so far, 0 to the sample's length
  * @param done
  *            whether this is the finished sample's payload; all values and the traits are then known
  * @param generation
@@ -35,8 +35,8 @@ public record SamplerScan(int entityId, int ticksUsed, boolean done, int generat
         int traitMask) implements CustomPacketPayload {
     /** A value not found yet. */
     public static final int UNKNOWN = 0;
-    /** Ticks between two payloads while sampling, so a sample sends five: four while running and the last one. */
-    public static final int INTERVAL = 10;
+    /** Payload steps in a sample: up to four while running and the last one, whatever the scan speed. */
+    public static final int STEPS = 4;
 
     public static final CustomPacketPayload.Type<SamplerScan> TYPE = new CustomPacketPayload.Type<>(
             MaxtechFarms.id("sampler_scan"));
@@ -46,23 +46,29 @@ public record SamplerScan(int entityId, int ticksUsed, boolean done, int generat
             ByteBufCodecs.VAR_INT, SamplerScan::gain, ByteBufCodecs.VAR_INT, SamplerScan::strength,
             ByteBufCodecs.VAR_INT, SamplerScan::traitMask, SamplerScan::new);
 
-    /**
-     * Whether the server sends a payload in the sampling tick with {@code remaining} use ticks left (the count before
-     * this tick's decrement): every {@link #INTERVAL} ticks from the first, and in the tick that completes.
-     */
-    public static boolean shouldSend(int remaining) {
-        return remaining == 1 || (SamplerItem.USE_TICKS - remaining) % INTERVAL == 0;
+    /** Ticks between two payloads in a sample of {@code total} ticks. */
+    public static int interval(int total) {
+        return Math.max(1, (total + STEPS - 1) / STEPS);
     }
 
     /**
-     * The payload for a sample of {@code entityId} that will give {@code result}, with {@code remaining} use ticks
-     * left: Growth after the first interval, Gain after the second, Strength after the third, and everything in the
-     * completing tick.
+     * Whether the server sends a payload in the sampling tick with {@code remaining} use ticks left (the count before
+     * this tick's decrement) of a sample of {@code total} ticks: every {@link #interval} ticks from the first, and in
+     * the tick that completes.
      */
-    public static SamplerScan of(int entityId, int remaining, Specimen result) {
+    public static boolean shouldSend(int remaining, int total) {
+        return remaining == 1 || (total - remaining) % interval(total) == 0;
+    }
+
+    /**
+     * The payload for a sample of {@code entityId} of {@code total} ticks that will give {@code result}, with
+     * {@code remaining} use ticks left: Growth after the first quarter, Gain after the second, Strength after the
+     * third, and everything in the completing tick.
+     */
+    public static SamplerScan of(int entityId, int remaining, int total, Specimen result) {
         boolean done = remaining == 1;
-        int ticksUsed = done ? SamplerItem.USE_TICKS : SamplerItem.USE_TICKS - remaining;
-        int found = done ? 3 : ticksUsed / INTERVAL;
+        int ticksUsed = done ? total : total - remaining;
+        int found = done ? 3 : Math.min(3, ticksUsed / interval(total));
         int mask = 0;
         if (done) {
             for (SpecimenTrait trait : result.traits()) {
