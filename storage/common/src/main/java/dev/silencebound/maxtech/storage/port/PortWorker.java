@@ -5,6 +5,8 @@ import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
@@ -341,7 +343,7 @@ public final class PortWorker {
      * the storage access and priority.
      */
     public void save(ValueOutput output) {
-        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(FILTER), filter.getItems());
+        PortSaving.saveAllItems(output.child(FILTER), filter.getItems());
         List<PortEntrySettings> entries = filter.settings();
         if (!entries.isEmpty()) {
             output.store(ENTRIES, PortEntrySettings.LIST_CODEC, entries);
@@ -349,7 +351,7 @@ public final class PortWorker {
         if (order != PortOrder.FILTER) {
             output.putString(ORDER, order.getSerializedName());
         }
-        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(CARDS), cards.getItems());
+        PortSaving.saveAllItems(output.child(CARDS), cards.getItems());
         if (busAccess != BusAccess.BOTH) {
             output.putString(ACCESS, busAccess.getSerializedName());
         }
@@ -362,18 +364,16 @@ public final class PortWorker {
     /** Reads the filter and the cards straight into the slots: loading must not save or wake. */
     public void load(ValueInput input) {
         filter.getItems().clear();
-        input.child(FILTER).ifPresent(
-                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, filter.getItems()));
+        input.child(FILTER).ifPresent(child -> PortSaving.loadAllItems(child, filter.getItems()));
         // Ports saved before the entry settings existed have none: every slot loads as exact.
         filter.loadSettings(input.read(ENTRIES, PortEntrySettings.LIST_CODEC).orElse(List.of()));
         filter.rebuild();
-        order = PortOrder.byName(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, ORDER, ""));
+        order = PortOrder.byName(Nbt.getStringOr(input, ORDER, ""));
         cards.getItems().clear();
-        input.child(CARDS).ifPresent(
-                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, cards.getItems()));
+        input.child(CARDS).ifPresent(child -> PortSaving.loadAllItems(child, cards.getItems()));
         cards.recount();
-        busAccess = BusAccess.byName(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, ACCESS, ""));
-        priority = PriorityControl.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PRIORITY, 0));
+        busAccess = BusAccess.byName(Nbt.getStringOr(input, ACCESS, ""));
+        priority = PriorityControl.clamp(Nbt.getIntOr(input, PRIORITY, 0));
         redstone.load(input);
     }
 

@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.api.resource.TestKinds;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter.Mode;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
@@ -59,8 +60,7 @@ class PortFilterTest {
     void savedKeysThatDoNotLoadAreKeptAndSavedBack() {
         CompoundTag saved = new CompoundTag();
         saved.putString("mode", "allow");
-        saved.put("keys", NbtOps.INSTANCE
-                .createList(java.util.stream.Stream.of(IntTag.valueOf(7), StringTag.valueOf("not a number"))));
+        saved.put("keys", NbtOps.INSTANCE.createList(Stream.of(IntTag.valueOf(7), StringTag.valueOf("not a number"))));
         ListTag tags = new ListTag();
         tags.add(StringTag.valueOf("test:shouts"));
         saved.put("tags", tags);

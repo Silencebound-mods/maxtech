@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.lib.neoforge.api.transfer;
 
-import java.util.Optional;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
+import java.util.Optional;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

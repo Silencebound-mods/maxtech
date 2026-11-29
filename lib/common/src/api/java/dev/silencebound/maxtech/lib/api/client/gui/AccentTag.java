@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
-import org.jetbrains.annotations.ApiStatus;
-import net.minecraft.client.gui.Font;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Font;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * A tag: a small word in a box filled with a state colour and dark text ("RUNNING" in green, "SIMULATE" in cyan). It is

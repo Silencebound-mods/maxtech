@@ -11,17 +11,23 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -261,8 +267,7 @@ public final class LabHubBlockEntity extends BlockEntity {
     /** Puts what the hub holds on {@code stack} (its block entity data); nothing for a pristine hub. */
     public void writeContents(ItemStack stack, HolderLookup.Provider registries) {
         if (!isPristine()) {
-            stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
     }
 
@@ -323,11 +328,9 @@ public final class LabHubBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
+        super.saveAdditional(tag, portRegistries);
         storage.save(out);
         out.putLong("energy", energy.stored());
         out.putInt("burn_left", burner.burnLeft());
@@ -338,16 +341,13 @@ public final class LabHubBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput
-                .create(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.loadAdditional(portTag, portRegistries);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, tag);
+        super.loadAdditional(tag, portRegistries);
         storage.load(in);
-        energy.setStored(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(in, "energy", 0));
-        burner.load(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "burn_left", 0),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "burn_total", 0));
-        nextRoll = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(in, "next_roll", -1);
+        energy.setStored(Nbt.getLongOr(in, "energy", 0));
+        burner.load(Nbt.getIntOr(in, "burn_left", 0), Nbt.getIntOr(in, "burn_total", 0));
+        nextRoll = Nbt.getLongOr(in, "next_roll", -1);
     }
 
     /** Charges the sampler and burns fuel into the MU store while there is work; sleeps otherwise. */

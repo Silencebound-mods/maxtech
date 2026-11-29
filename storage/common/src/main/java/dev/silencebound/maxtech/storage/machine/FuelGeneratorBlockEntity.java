@@ -6,6 +6,9 @@ import dev.silencebound.maxtech.lib.energy.FeLookups;
 import dev.silencebound.maxtech.lib.energy.FeTransfer;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.energy.FeView;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -19,7 +22,10 @@ import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
+import dev.silencebound.maxtech.storage.shim.Remainders;
 import java.util.List;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -186,7 +192,7 @@ public final class FuelGeneratorBlockEntity extends StorageMachineBlockEntity {
         if (time <= 0) {
             return;
         }
-        ItemStackTemplate remainder = dev.silencebound.maxtech.storage.shim.Remainders.of(fuel);
+        ItemStackTemplate remainder = Remainders.of(fuel);
         if (remainder != null && !fits(remainder.create())) {
             return;
         }
@@ -377,11 +383,9 @@ public final class FuelGeneratorBlockEntity extends StorageMachineBlockEntity {
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         output.putInt("burn_left", burnLeft);
         output.putInt("burn_total", burnTotal);
         if (device.link.joinSeq() > 0) {
@@ -392,11 +396,11 @@ public final class FuelGeneratorBlockEntity extends StorageMachineBlockEntity {
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        burnLeft = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "burn_left", 0);
-        burnTotal = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "burn_total", 0);
+        burnLeft = Nbt.getIntOr(input, "burn_left", 0);
+        burnTotal = Nbt.getIntOr(input, "burn_total", 0);
         if (level == null) {
             // Kept from when generators held a channel (MLE item 4 to 2026-10-17), so a save keeps its number.
-            device.link.loadJoinSeq(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, JOIN_SEQ, 0L));
+            device.link.loadJoinSeq(Nbt.getLongOr(input, JOIN_SEQ, 0L));
         }
     }
 

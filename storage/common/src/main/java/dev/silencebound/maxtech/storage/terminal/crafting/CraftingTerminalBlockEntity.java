@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal.crafting;
 
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
@@ -11,6 +13,8 @@ import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -59,25 +63,23 @@ public final class CraftingTerminalBlockEntity extends StorageDeviceBlockEntity 
         terminal.networkChanged();
     }
 
-    /** Broken or replaced (never on chunk unload): the grid's items drop where the terminal was. */
-    private boolean portUnloading;
+    private boolean unloading;
 
     @Override
     public void onChunkUnloaded() {
-        portUnloading = true;
+        unloading = true;
         super.onChunkUnloaded();
     }
 
     @Override
     public void setRemoved() {
-        if (!portUnloading && !isRemoved()
-                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+        if (!unloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
             preRemoveSideEffects(worldPosition, getBlockState());
         }
         super.setRemoved();
     }
 
-    /** Port: run by setRemoved. */
+    /** Broken or replaced (never on chunk unload): the grid's items drop where the terminal was. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level != null && !level.isClientSide()) {
             for (ItemStack stack : grid.takeAll()) {
@@ -156,11 +158,9 @@ public final class CraftingTerminalBlockEntity extends StorageDeviceBlockEntity 
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         viewFilters.save(output);
         grid.save(output);
     }

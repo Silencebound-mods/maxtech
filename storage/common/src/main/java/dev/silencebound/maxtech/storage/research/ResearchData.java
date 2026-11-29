@@ -1,12 +1,14 @@
 package dev.silencebound.maxtech.storage.research;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.ResearchWaits;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +16,6 @@ import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * offline machine owner) to one map read. A player who leaves a team returns to their own team's progress. Server
  * thread only.
  */
-public final class ResearchData extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class ResearchData extends CodecSavedData {
     /** How the data is saved: the list of teams. */
     public static final Codec<ResearchData> CODEC = ResearchTeam.CODEC.listOf().xmap(ResearchData::new, d -> d.teams);
     public static final SavedDataType<ResearchData> TYPE = StorageSaveFormats.savedData(MaxtechStorage.id("research"),

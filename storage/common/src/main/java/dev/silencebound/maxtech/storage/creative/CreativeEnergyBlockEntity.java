@@ -7,12 +7,17 @@ import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.energy.FeView;
 import dev.silencebound.maxtech.storage.machine.MachineTasks;
 import dev.silencebound.maxtech.storage.network.NetworkPowerSource;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -122,11 +127,9 @@ public final class CreativeEnergyBlockEntity extends StorageDeviceBlockEntity im
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, portTag);
+        super.saveAdditional(portTag, registries);
         if (push) {
             output.putBoolean(PUSH, true);
         }
@@ -135,7 +138,7 @@ public final class CreativeEnergyBlockEntity extends StorageDeviceBlockEntity im
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        push = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, PUSH, false);
+        push = Nbt.getBooleanOr(input, PUSH, false);
     }
 
     /** Push mode travels in the dropped item as block entity data, like other settings. */
@@ -145,8 +148,7 @@ public final class CreativeEnergyBlockEntity extends StorageDeviceBlockEntity im
         if (push) {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean(PUSH, true);
-            components.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), tag));
+            components.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), tag));
         }
     }
 

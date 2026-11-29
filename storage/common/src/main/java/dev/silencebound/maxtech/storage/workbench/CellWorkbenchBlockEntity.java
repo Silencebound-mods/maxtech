@@ -1,17 +1,21 @@
 package dev.silencebound.maxtech.storage.workbench;
 
+import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.cell.CellAssembly;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Containers;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.save.SaveFormat;
-import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * The cell workbench's one slot: the casing or cell being built. The parts live in the cell's own data, so this is all
@@ -57,24 +61,23 @@ public final class CellWorkbenchBlockEntity extends VersionedBlockEntity {
         slot.setItem(0, stack);
     }
 
-    private boolean portUnloading;
+    private boolean unloading;
 
     @Override
     public void onChunkUnloaded() {
-        portUnloading = true;
+        unloading = true;
         super.onChunkUnloaded();
     }
 
     @Override
     public void setRemoved() {
-        if (!portUnloading && !isRemoved()
-                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+        if (!unloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
             preRemoveSideEffects(worldPosition, getBlockState());
         }
         super.setRemoved();
     }
 
-    /** Port: run by setRemoved. */
+    /** Run by {@link #setRemoved} when the block is broken or replaced, not when its chunk unloads. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level != null) {
             Containers.dropContents(level, pos, slot);
@@ -82,11 +85,9 @@ public final class CellWorkbenchBlockEntity extends VersionedBlockEntity {
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         ItemStack stack = slot.getItem(0);
         output.storeNullable(CELL, ItemStack.CODEC, stack.isEmpty() ? null : stack);
     }

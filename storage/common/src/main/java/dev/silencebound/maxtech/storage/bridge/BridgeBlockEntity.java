@@ -7,6 +7,11 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
@@ -22,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -30,8 +36,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -433,8 +437,7 @@ public final class BridgeBlockEntity extends StorageDeviceBlockEntity implements
      */
     public void writeHeld(ItemStack stack, HolderLookup.Provider registries) {
         if (holdsAnything()) {
-            stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), saveCustomOnly(registries)));
         } else {
             stack.remove(DataComponents.BLOCK_ENTITY_DATA);
         }
@@ -469,11 +472,9 @@ public final class BridgeBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
+        super.saveAdditional(tag, portRegistries);
         List<BridgeStorage.Held> held = storage.held();
         if (!held.isEmpty() || !keptHeld.isEmpty()) {
             output.store(HELD, HELD_CODEC, KeptList.of(held, keptHeld));

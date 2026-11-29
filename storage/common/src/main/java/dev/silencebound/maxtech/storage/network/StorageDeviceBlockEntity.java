@@ -8,13 +8,19 @@ import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.energy.FeView;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -292,11 +298,9 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         if (owner.isOwned()) {
             output.store(OWNER, OwnerRecord.CODEC, owner);
         }
@@ -330,17 +334,17 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         owner = input.read(OWNER, OwnerRecord.CODEC).orElse(OwnerRecord.UNOWNED);
-        linkMask = dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(input, LINKS, (byte) 0);
+        linkMask = Nbt.getByteOr(input, LINKS, (byte) 0);
         link.setLabel(input.read(LABEL, DeviceLabel.CODEC).orElse(DeviceLabel.NONE));
-        link.setSwitchedOff(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, SWITCHED_OFF, false),
+        link.setSwitchedOff(Nbt.getBooleanOr(input, SWITCHED_OFF, false),
                 input.read(SWITCHED_OFF_BY, SwitchSource.CODEC).orElse(null));
-        link.loadPowerPriority(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, POWER_PRIORITY, 0));
+        link.loadPowerPriority(Nbt.getIntOr(input, POWER_PRIORITY, 0));
         // The fraction of one MU an FE insert or the move from FE (MLE item 4) left.
         feView().load(input);
         if (level == null) {
             // Only a chunk load (the level is set afterwards) keeps the join order for channels (M7N); data from a
             // placed item (a drive's cells) or a command must not, so a block placed again joins as the newest device.
-            link.loadJoinSeq(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, JOIN_SEQ, 0L));
+            link.loadJoinSeq(Nbt.getLongOr(input, JOIN_SEQ, 0L));
         }
     }
 
@@ -364,9 +368,8 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     }
 
     @Override
-    protected void applyImplicitComponents(
-            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
-        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         // Only when the item has one: items that carry block entity data (the subnet controller's) already brought the
         // label through loadSaved, which runs first, and a missing component must not clear it.

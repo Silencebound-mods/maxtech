@@ -1,11 +1,13 @@
 package dev.silencebound.maxtech.storage.research.source;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.ArrayList;
@@ -17,14 +19,13 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 
 /**
  * What each research team has scanned (block ids) and analysed (item ids), saved next to the research data in the
  * Overworld ({@code data/maxtech_storage/research_sources.dat}). Keyed by the team's anchor, so a player who changes
  * team reads the new team's sets, as with every other research progress. Server thread only.
  */
-public final class SourceData extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class SourceData extends CodecSavedData {
     private static final Codec<Team> TEAM_CODEC = RecordCodecBuilder.create(instance -> instance
             .group(UUIDUtil.CODEC.fieldOf("team").forGetter(Team::anchor),
                     ResourceLocation.CODEC.listOf().optionalFieldOf("scanned", List.of())

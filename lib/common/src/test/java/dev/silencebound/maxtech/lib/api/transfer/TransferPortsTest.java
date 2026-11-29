@@ -14,12 +14,12 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyScheduler;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.TestKinds;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.Direction;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.junit.jupiter.api.Test;
 
 class TransferPortsTest {

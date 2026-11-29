@@ -12,7 +12,6 @@ import java.util.Locale;
 import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
 import net.minecraft.gametest.framework.GameTestAssertException;
-import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
@@ -466,7 +465,7 @@ public final class PerfBudget {
             }
             String message = report(test, outcome, first, measured, budget, busy, failure);
             if (message != null) {
-                helper.testInfo.fail(new net.minecraft.gametest.framework.GameTestAssertException(message));
+                helper.testInfo.fail(new GameTestAssertException(message));
             }
             return false;
         }

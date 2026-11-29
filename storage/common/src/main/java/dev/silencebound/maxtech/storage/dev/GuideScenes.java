@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.dev;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.CableLook;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
@@ -129,17 +130,15 @@ public final class GuideScenes {
         template.fillFromWorld(level, origin, scene.size(), false, Blocks.AIR);
         CompoundTag root = template.save(new CompoundTag());
         HolderLookup.Provider registries = level.registryAccess();
-        ListTag blocks = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "blocks");
+        ListTag blocks = Nbt.getListOrEmpty(root, "blocks");
         for (int i = 0; i < blocks.size(); i++) {
-            CompoundTag block = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(blocks, i);
+            CompoundTag block = Nbt.getCompoundOrEmpty(blocks, i);
             if (block.getCompound("nbt").isEmpty()) {
                 continue;
             }
-            ListTag pos = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(block, "pos");
-            BlockEntity entity = level
-                    .getBlockEntity(origin.offset(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(pos, 0, 0),
-                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(pos, 1, 0),
-                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(pos, 2, 0)));
+            ListTag pos = Nbt.getListOrEmpty(block, "pos");
+            BlockEntity entity = level.getBlockEntity(
+                    origin.offset(Nbt.getIntOr(pos, 0, 0), Nbt.getIntOr(pos, 1, 0), Nbt.getIntOr(pos, 2, 0)));
             CompoundTag look = entity == null ? new CompoundTag() : entity.getUpdateTag(registries);
             if (look.isEmpty()) {
                 block.remove("nbt");

@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.crafting.generator;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
@@ -14,8 +16,6 @@ import java.util.UUID;
 import java.util.function.ToLongFunction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * The open orders of one {@link dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource}: units still owed

@@ -1,7 +1,5 @@
 package dev.silencebound.maxtech.storage.cell;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
@@ -15,9 +13,13 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
 import dev.silencebound.maxtech.lib.resource.KeyPalette;
 import dev.silencebound.maxtech.lib.resource.KeyRegistry;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -33,7 +35,6 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -55,7 +56,7 @@ import org.slf4j.Logger;
  * <p>
  * Server thread only.
  */
-public final class CellStorage extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class CellStorage extends CodecSavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
     static final Codec<KeyPalette<StackKey>> PALETTE = KeyPalette.codec(StackKey.CODEC);
     /** The palette with its keys left undecoded, so each key can fail on its own. */

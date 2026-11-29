@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.lib.api.registry;
 
 import java.util.function.Supplier;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A registered object. {@link #get()} throws until the registry has been populated; {@link #id()} and {@link #key()}

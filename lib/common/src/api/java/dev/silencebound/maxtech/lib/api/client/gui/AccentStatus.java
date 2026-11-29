@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
-import org.jetbrains.annotations.ApiStatus;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * A state shown as a colour in the Accent look: a status dot ({@link #dot}), a list row's dot, a tag or a toast's

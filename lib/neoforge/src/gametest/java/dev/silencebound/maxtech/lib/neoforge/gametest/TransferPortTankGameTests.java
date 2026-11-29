@@ -20,6 +20,17 @@ import dev.silencebound.maxtech.lib.neoforge.gametest.TestTanks.TankEntity;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
 import dev.silencebound.maxtech.lib.transfer.LibTransferPort;
 import java.util.List;
 import java.util.Objects;
@@ -29,27 +40,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
-import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
 
 /**
  * Lib's transfer ports with tanks (ADR-0018) on real blocks: fluids pushed into a NeoForge tank and pulled from a
@@ -65,7 +67,7 @@ public final class TransferPortTankGameTests {
     private static final FluidKey WATER = FluidKey.of(Fluids.WATER);
     private static final FluidKey LAVA = FluidKey.of(Fluids.LAVA);
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<Test> TESTS = List.of(new Test("transfer_port_fluid_push_tank", 100, false),
             new Test("transfer_port_fluid_pull_cauldron", 100, false),
             new Test("transfer_port_fluid_tank_roles", 100, false), new Test("transfer_port_fluid_filter", 150, false),
@@ -114,9 +116,7 @@ public final class TransferPortTankGameTests {
         for (Test test : TESTS) {
             ResourceLocation id = MaxtechLib.id(test.name());
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, test.far() ? LibGameTests.EMPTY_STRUCTURE : STRUCTURE,
                                     test.maxTicks(), 0, true)));
         }
@@ -286,8 +286,7 @@ public final class TransferPortTankGameTests {
         port.output.save(out);
         CompoundTag saved = out.buildResult();
         CompoundTag missing = saved.copy();
-        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(missing, "resource").putString("id",
-                "missing_mod:goo");
+        Nbt.getCompoundOrEmpty(missing, "resource").putString("id", "missing_mod:goo");
         port.output.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), missing));
         helper.assertTrue(port.output.unknown(), "the tank holds unknown contents: " + missing);
         port.port.setSettings(faces(Direction.EAST, PUSH));
@@ -366,8 +365,7 @@ public final class TransferPortTankGameTests {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         port.inputA.save(out);
         CompoundTag missing = out.buildResult().copy();
-        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(missing, "resource").putString("id",
-                "missing_mod:goo");
+        Nbt.getCompoundOrEmpty(missing, "resource").putString("id", "missing_mod:goo");
         port.inputA.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), missing));
         helper.assertTrue(port.inputA.unknown(), "the tank holds unknown contents: " + missing);
         port.inputB.set(LAVA, 4000);

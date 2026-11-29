@@ -1,12 +1,19 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
-import dev.silencebound.maxtech.storage.network.PowerPriority;
-import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
+import dev.silencebound.maxtech.storage.network.PowerPriority;
+import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.sensor.MachineReader;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -21,9 +28,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -105,7 +111,7 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
      */
     @Override
     public @Nullable BlockPos attachedPos() {
-        java.util.Optional<BlockPos> picked = settings.target();
+        Optional<BlockPos> picked = settings.target();
         if (picked.isEmpty()) {
             return worldPosition.relative(facing().getOpposite());
         }
@@ -320,19 +326,16 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
     }
 
     @Override
-    protected void applyImplicitComponents(
-            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
-        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         DisplaySettings read = DisplayItems.read(components);
         settings = read == null ? DisplaySettings.DEFAULT : read;
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+    protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
         super.saveAdditional(portTag, portRegistries);
         output.store(SETTINGS, DisplaySettings.CODEC, settings);
         output.store(ANCHOR, BlockPos.CODEC, anchorOffset);
@@ -348,8 +351,8 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
         super.loadSaved(input);
         settings = input.read(SETTINGS, DisplaySettings.CODEC).orElse(DisplaySettings.DEFAULT);
         anchorOffset = input.read(ANCHOR, BlockPos.CODEC).orElse(BlockPos.ZERO);
-        width = Math.max(1, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, WIDTH, 1));
-        height = Math.max(1, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, HEIGHT, 1));
+        width = Math.max(1, Nbt.getIntOr(input, WIDTH, 1));
+        height = Math.max(1, Nbt.getIntOr(input, HEIGHT, 1));
         worker.chart().load(input);
     }
 

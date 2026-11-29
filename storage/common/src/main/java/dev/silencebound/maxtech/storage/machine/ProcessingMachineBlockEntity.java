@@ -2,12 +2,17 @@ package dev.silencebound.maxtech.storage.machine;
 
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -360,11 +365,9 @@ public final class ProcessingMachineBlockEntity extends StorageMachineBlockEntit
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         output.putString("mode", mode());
         output.putInt("progress", progress);
         RecipeHolder<StorageMachineRecipe> recipe = current;
@@ -376,11 +379,9 @@ public final class ProcessingMachineBlockEntity extends StorageMachineBlockEntit
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        modeIndex = Math.max(0,
-                kind.modes().indexOf(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, "mode", "")));
-        progress = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "progress", 0);
-        savedRecipe = ResourceLocation
-                .tryParse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, "recipe", ""));
+        modeIndex = Math.max(0, kind.modes().indexOf(Nbt.getStringOr(input, "mode", "")));
+        progress = Nbt.getIntOr(input, "progress", 0);
+        savedRecipe = ResourceLocation.tryParse(Nbt.getStringOr(input, "recipe", ""));
         current = null;
         lookUp = true;
     }

@@ -4,13 +4,13 @@ import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.inventory.SlotRole;
-import java.util.List;
-import java.util.Objects;
-import net.minecraft.world.item.ItemStack;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
+import java.util.List;
+import java.util.Objects;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

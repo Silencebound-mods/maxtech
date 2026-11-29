@@ -1,4 +1,3 @@
-// port-override: base=f712abc0f319e0db
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
@@ -27,10 +26,10 @@ import net.neoforged.neoforge.common.IOUtilities;
 import org.slf4j.Logger;
 
 /**
- * Port only (1.21.1): Storage's saved data stays in 1.21.1's {@code data/maxtech_storage_mail.dat} (a list codec's
- * result under {@code port_value}): mail saved there reloads with its contents and saves back in place, nothing is
- * renamed to {@code .migrated}, and a damaged file is copied aside before the first save over it. Main's tests of the
- * 26.1 take-over have no 1.21.1 counterpart. Each test uses a storage of its own in a temporary folder.
+ * Storage's saved data stays in {@code data/maxtech_storage_mail.dat} (a list codec's result under {@code port_value}):
+ * mail saved there reloads with its contents and saves back in place, nothing is renamed to {@code .migrated}, and a
+ * damaged file is copied aside before the first save over it. Each test uses a storage of its own in a temporary
+ * folder.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class SavedDataLegacyGameTests {

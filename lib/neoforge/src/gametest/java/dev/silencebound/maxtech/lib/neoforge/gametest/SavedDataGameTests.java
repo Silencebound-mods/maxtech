@@ -1,4 +1,3 @@
-// port-override: base=e778e15a2ea63dfe
 package dev.silencebound.maxtech.lib.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
@@ -11,6 +10,7 @@ import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
@@ -35,15 +35,13 @@ import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.IOUtilities;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
- * Port only (1.21.1): {@link LegacySavedData} on 1.21.1 is the storage's own lookup. Saved data lives in 1.21.1's
- * {@code <namespace>_<path>.dat} in the dimension's data folder, reloads intact (through the format's steps for an
- * older file), and nothing is moved or renamed to {@code .migrated}, so the file is still there for 26.1 to take over.
- * Main's tests of the 26.1 take-over have no 1.21.1 counterpart. Each test uses a storage of its own in a temporary
- * folder, so the test world's data is not touched.
+ * {@link LegacySavedData} is the storage's own lookup: saved data lives in {@code <namespace>_<path>.dat} in the
+ * dimension's data folder, reloads intact (through the format's steps for an older file), and nothing is moved or
+ * renamed to {@code .migrated}, so the file is still there for a 26.1 build to take over. Each test uses a storage of
+ * its own in a temporary folder, so the test world's data is not touched.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class SavedDataGameTests {

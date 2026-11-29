@@ -7,6 +7,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -15,10 +20,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.slf4j.Logger;
 
 /**
@@ -80,14 +81,12 @@ public final class SaveFormat {
 
     /** The version {@code tag} was saved in; {@link #FIRST_VERSION} when it has none or an invalid one. */
     public static int versionOf(CompoundTag tag) {
-        return Math.max(FIRST_VERSION,
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, VERSION_KEY, FIRST_VERSION));
+        return Math.max(FIRST_VERSION, Nbt.getIntOr(tag, VERSION_KEY, FIRST_VERSION));
     }
 
     /** The version {@code input} was saved in; {@link #FIRST_VERSION} when it has none or an invalid one. */
     public static int versionOf(ValueInput input) {
-        return Math.max(FIRST_VERSION,
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, VERSION_KEY, FIRST_VERSION));
+        return Math.max(FIRST_VERSION, Nbt.getIntOr(input, VERSION_KEY, FIRST_VERSION));
     }
 
     /** Writes the current version into {@code output}, next to the data's own fields. */

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
+import dev.silencebound.maxtech.farms.shim.Remainders;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import com.mojang.serialization.Codec;
@@ -236,7 +237,7 @@ public final class HubStorage {
         if (time <= 0) {
             return 0;
         }
-        ItemStackTemplate remainder = dev.silencebound.maxtech.farms.shim.Remainders.of(stack);
+        ItemStackTemplate remainder = Remainders.of(stack);
         ItemStack left = remainder == null ? ItemStack.EMPTY : remainder.create();
         if (!left.isEmpty() && insertOutput(left, true) < left.getCount()) {
             return 0;

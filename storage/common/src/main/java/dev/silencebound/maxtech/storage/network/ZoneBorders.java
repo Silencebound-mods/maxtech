@@ -1,9 +1,11 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
@@ -12,7 +14,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 
 /**
  * The storage cables painted as zone borders in one level (M6e, the zone painter): a painted cable always starts a zone
@@ -20,7 +21,7 @@ import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
  * in the level's saved data, since the cable block entity belongs to Lib's shared conduit type; a mark is dropped when
  * its cable is broken, not when its chunk unloads ({@link StorageNetworkLogic#onNodeRemoved}). Server thread only.
  */
-public final class ZoneBorders extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class ZoneBorders extends CodecSavedData {
     static final ResourceLocation ID = MaxtechStorage.id("zone_borders");
     private static final Codec<ZoneBorders> CODEC = Codec.LONG_STREAM.xmap(
             stream -> new ZoneBorders(new LongOpenHashSet(stream.toArray())),

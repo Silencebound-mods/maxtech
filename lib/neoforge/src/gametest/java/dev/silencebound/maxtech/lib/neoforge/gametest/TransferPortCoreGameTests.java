@@ -20,6 +20,16 @@ import dev.silencebound.maxtech.lib.neoforge.gametest.TestPorts.PortEntity;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.transfer.LibTransferPort;
 import dev.silencebound.maxtech.lib.transfer.PortRegistry;
 import java.util.List;
@@ -29,30 +39,22 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 
 /**
  * Lib's transfer port core with items (ADR-0018) on real blocks: pushing and pulling, round-robin, filters, buffer
@@ -66,7 +68,7 @@ public final class TransferPortCoreGameTests {
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final BlockPos PORT = new BlockPos(1, 0, 1);
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<Test> TESTS = List.of(new Test("transfer_port_push_chest", 100, false),
             new Test("transfer_port_pull_chest", 100, false), new Test("transfer_port_round_robin", 100, false),
             new Test("transfer_port_filter", 100, false), new Test("transfer_port_buffer_roles", 150, false),
@@ -116,9 +118,7 @@ public final class TransferPortCoreGameTests {
         for (Test test : TESTS) {
             ResourceLocation id = MaxtechLib.id(test.name());
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, test.far() ? LibGameTests.EMPTY_STRUCTURE : STRUCTURE,
                                     test.maxTicks(), 0, true)));
         }
@@ -144,8 +144,7 @@ public final class TransferPortCoreGameTests {
 
     private static ChestBlockEntity chest(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, Blocks.CHEST);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ChestBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ChestBlockEntity.class);
     }
 
     private static int count(ChestBlockEntity chest, Item item) {
@@ -337,8 +336,7 @@ public final class TransferPortCoreGameTests {
     private static void stingyTarget(GameTestHelper helper) {
         PortEntity port = port(helper, PORT);
         helper.setBlock(PORT.east(), TestPorts.SINK.get());
-        TestPorts.SinkEntity sink = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                PORT.east(), TestPorts.SinkEntity.class);
+        TestPorts.SinkEntity sink = GameTestHelpers.getBlockEntity(helper, PORT.east(), TestPorts.SinkEntity.class);
         port.output.set(0, new ItemStack(Items.STONE, 64));
         port.output.set(1, new ItemStack(Items.DIRT, 64));
         port.port.setSettings(faces(Direction.EAST, PUSH));
@@ -673,8 +671,8 @@ public final class TransferPortCoreGameTests {
     private static void stingySource(GameTestHelper helper) {
         PortEntity port = port(helper, PORT);
         helper.setBlock(PORT.west(), TestPorts.STINGY.get());
-        TestPorts.StingyEntity source = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, PORT.west(), TestPorts.StingyEntity.class);
+        TestPorts.StingyEntity source = GameTestHelpers.getBlockEntity(helper, PORT.west(),
+                TestPorts.StingyEntity.class);
         source.handler.set(0, ItemResource.of(Items.COAL), 20);
         port.port.setSettings(faces(Direction.WEST, PULL));
         helper.startSequence().thenExecuteAfter(30, () -> {

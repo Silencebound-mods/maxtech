@@ -1,12 +1,12 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
-import org.jetbrains.annotations.ApiStatus;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 /**

@@ -1,22 +1,23 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
-import org.jetbrains.annotations.ApiStatus;
-import java.util.function.IntFunction;
-import java.util.function.IntSupplier;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * {@link #onRightClick} when one is set (step buttons that go back). Client thread only.
  */
 @ApiStatus.Experimental
-public class AccentButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
+public class AccentButton extends ExtractButton {
     /** The normal height. */
     public static final int HEIGHT = 16;
     /** The compact variant's height, for rows of small step buttons. */

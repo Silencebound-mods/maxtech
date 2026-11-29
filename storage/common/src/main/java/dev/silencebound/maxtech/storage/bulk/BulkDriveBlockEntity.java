@@ -9,6 +9,11 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -23,6 +28,7 @@ import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
 import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -33,6 +39,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
@@ -257,8 +265,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
         if (kept != null) {
             CompoundTag data = new CompoundTag();
             data.put(CONTENTS, kept.copy());
-            components.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), data));
+            components.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), data));
         }
         if (store.priority() != 0) {
             components.set(BulkContent.PRIORITY.get(), store.priority());
@@ -270,9 +277,8 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
      * Contents the item keeps unread (a removed mod's item) are kept by the drive too, which then takes nothing in.
      */
     @Override
-    protected void applyImplicitComponents(
-            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
-        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         KeptValue<BulkContents> carried = components.get(BulkContent.CONTENTS.get());
         BulkContents contents = carried == null ? null : carried.value();
@@ -291,11 +297,9 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         Tag kept = keptContents;
         if (kept != null) {
             output.store(CONTENTS, Codec.PASSTHROUGH, new Dynamic<>(NbtOps.INSTANCE, kept.copy()));
@@ -312,9 +316,8 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
      * {@link BulkContent#CONTENTS}. For the tooltip; copies the data, so not for hot paths.
      */
     static boolean keptOnItem(ItemStack stack) {
-        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        return data != null
-                && dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data).contains(CONTENTS);
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        return data != null && TypedEntityData.copyTagWithoutId(data).contains(CONTENTS);
     }
 
     /** Whether the drive holds anything, contents it keeps unread included. */
@@ -340,8 +343,7 @@ public final class BulkDriveBlockEntity extends StorageDeviceBlockEntity impleme
         }
         store.setLocked(keptContents != null);
         store.load(contents == null ? null : contents.key(), contents == null ? 0 : contents.count());
-        store.setPriority(Math.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PRIORITY, 0),
-                MIN_PRIORITY, MAX_PRIORITY));
+        store.setPriority(Math.clamp(Nbt.getIntOr(input, PRIORITY, 0), MIN_PRIORITY, MAX_PRIORITY));
         providersChanged();
     }
 }

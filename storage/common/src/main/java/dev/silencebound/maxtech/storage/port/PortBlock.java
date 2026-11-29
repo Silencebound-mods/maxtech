@@ -1,20 +1,21 @@
 package dev.silencebound.maxtech.storage.port;
 
-import net.minecraft.world.ItemInteractionResult;
-import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.lib.tool.ToolTags;
+import dev.silencebound.maxtech.storage.network.LinkLook;
+import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
-import java.util.List;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -120,7 +121,7 @@ public final class PortBlock extends StorageDeviceBlock {
                 && level.getBlockEntity(pos) instanceof PortBlockEntity port) {
             port.inventoryChanged();
             // The faced machine's contents changed: a logic pool reading it directly looks again (M7L2).
-            dev.silencebound.maxtech.storage.network.NetworkState.neighbourChanged(port);
+            NetworkState.neighbourChanged(port);
         }
     }
 

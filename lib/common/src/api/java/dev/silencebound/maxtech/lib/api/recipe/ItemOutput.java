@@ -2,12 +2,12 @@ package dev.silencebound.maxtech.lib.api.recipe;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.RandomSource;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 
 /**
  * An item output of a machine recipe. Outputs are always our own items (PRD 5.5). Immutable and safe from any thread.

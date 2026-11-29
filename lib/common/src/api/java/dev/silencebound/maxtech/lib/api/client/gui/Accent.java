@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.lib.api.client.gui;
 
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
-import org.jetbrains.annotations.ApiStatus;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.ApiStatus;
 import org.joml.Matrix3x2f;
 
 /**

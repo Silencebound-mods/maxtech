@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.storage.togglebus;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.ChannelFree;
 import dev.silencebound.maxtech.storage.network.Glance;
@@ -15,8 +18,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -212,6 +213,6 @@ public final class ToggleBusPart extends CablePart implements ChannelFree {
     @Override
     protected void load(ValueInput input) {
         super.load(input);
-        linked = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, LINKED, false);
+        linked = Nbt.getBooleanOr(input, LINKED, false);
     }
 }

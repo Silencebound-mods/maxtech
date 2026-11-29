@@ -1,17 +1,19 @@
 package dev.silencebound.maxtech.storage.tool.setup;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
 import dev.silencebound.maxtech.storage.tool.blueprint.SettingsCopyable;
@@ -45,7 +47,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -59,7 +60,7 @@ import org.jspecify.annotations.Nullable;
  * ghost. Auto-build ({@link SetupBuild}) places blocks with the facings of {@code entry.state().rotate(rotation)}; any
  * directional setting added to a blueprint later must be turned the same way. Server thread.
  */
-public final class SetupGhosts extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class SetupGhosts extends CodecSavedData {
     /** Most ghosts per player; pasting another drops the oldest. */
     public static final int MAX_GHOSTS = 4;
     /** How long a placed block device may wait to join a network before its settings are applied anyway. */

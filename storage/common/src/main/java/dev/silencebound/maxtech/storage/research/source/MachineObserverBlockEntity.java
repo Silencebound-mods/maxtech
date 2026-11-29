@@ -1,23 +1,28 @@
 package dev.silencebound.maxtech.storage.research.source;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import dev.silencebound.maxtech.lib.save.SaveFormat;
-import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * A machine observer's owner and count. Every finished run of the watched machine is counted here
@@ -89,18 +94,15 @@ public final class MachineObserverBlockEntity extends VersionedBlockEntity {
     public ItemStack toItemStack(HolderLookup.Provider registries) {
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         if (tally.runs() > 0 || tally.pointsToday() > 0) {
-            stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
         return stack;
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
+        super.saveAdditional(tag, portRegistries);
         if (owner.isOwned()) {
             output.store("owner", OwnerRecord.CODEC, owner);
         }
@@ -118,8 +120,7 @@ public final class MachineObserverBlockEntity extends VersionedBlockEntity {
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         owner = input.read("owner", OwnerRecord.CODEC).orElse(OwnerRecord.UNOWNED);
-        tally = new ObserverTally(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "runs", 0),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, "day", 0L),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "points_today", 0));
+        tally = new ObserverTally(Nbt.getIntOr(input, "runs", 0), Nbt.getLongOr(input, "day", 0L),
+                Nbt.getIntOr(input, "points_today", 0));
     }
 }

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.vat;
 
+import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
@@ -15,7 +16,13 @@ import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
-import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -30,8 +37,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -348,8 +353,7 @@ public final class GelVatBlockEntity extends BlockEntity {
             // A placed vat starts a fresh cycle, so breaking and placing it never makes a roll due early.
             data.remove(NEXT_ROLL);
             data.remove(BOOSTING);
-            stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), data));
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), data));
         }
     }
 
@@ -361,11 +365,9 @@ public final class GelVatBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
+        super.saveAdditional(tag, portRegistries);
         slots.save(out.child(ITEMS));
         if (!filter.equals(NO_FILTER)) {
             out.store(FILTER, FILTER_CODEC, filter);
@@ -382,19 +384,17 @@ public final class GelVatBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput
-                .create(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.loadAdditional(portTag, portRegistries);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, tag);
+        super.loadAdditional(tag, portRegistries);
         in.child(ITEMS).ifPresent(slots::load);
         if (specimen().isEmpty() && !slots.unknown(SPECIMEN)) {
             in.read(LEGACY_SPECIMEN, ItemStack.CODEC).ifPresent(stack -> slots.set(SPECIMEN, stack));
         }
         filter = in.read(FILTER, FILTER_CODEC).orElse(NO_FILTER);
-        nextRoll = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(in, NEXT_ROLL, -1);
-        chosenRate = parseRate(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(in, RATE_MODE, ""));
-        boosting = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(in, BOOSTING, false);
+        nextRoll = Nbt.getLongOr(in, NEXT_ROLL, -1);
+        chosenRate = parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
+        boosting = Nbt.getBooleanOr(in, BOOSTING, false);
         rollEntity = null;
         rollEntityKnown = false;
     }

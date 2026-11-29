@@ -2,21 +2,26 @@ package dev.silencebound.maxtech.storage.signal;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
+import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
+import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ServiceDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.RemoteLinkNode;
 import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * An antenna mount (M6d; a standalone network device since M7R item 4): a device on its network like any other that,
@@ -110,25 +115,23 @@ public final class AntennaMountBlockEntity extends ServiceDeviceBlockEntity impl
         }
     }
 
-    /** Broken (not unloaded): the antenna lets go of this mount. */
-    private boolean portUnloading;
+    private boolean unloading;
 
     @Override
     public void onChunkUnloaded() {
-        portUnloading = true;
+        unloading = true;
         super.onChunkUnloaded();
     }
 
     @Override
     public void setRemoved() {
-        if (!portUnloading && !isRemoved()
-                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+        if (!unloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
             preRemoveSideEffects(worldPosition, getBlockState());
         }
         super.setRemoved();
     }
 
-    /** Port: run by setRemoved. */
+    /** Broken (not unloaded): the antenna lets go of this mount. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level instanceof ServerLevel server && antenna != Antennas.NONE) {
             BlockPos far = BlockPos.of(antenna);
@@ -152,11 +155,9 @@ public final class AntennaMountBlockEntity extends ServiceDeviceBlockEntity impl
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         if (antenna != Antennas.NONE) {
             output.putLong(ANTENNA, antenna);
             output.putInt(ANTENNA_TIER, antennaTier);
@@ -166,7 +167,7 @@ public final class AntennaMountBlockEntity extends ServiceDeviceBlockEntity impl
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        antenna = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, ANTENNA, Antennas.NONE);
-        antennaTier = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, ANTENNA_TIER, 1);
+        antenna = Nbt.getLongOr(input, ANTENNA, Antennas.NONE);
+        antennaTier = Nbt.getIntOr(input, ANTENNA_TIER, 1);
     }
 }

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.TestKinds;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.Direction;
@@ -64,7 +65,7 @@ class PortSettingsTest {
         gone.putInt("faces", 5);
         gone.putString("anything", "kept as is");
         CompoundTag saved = (CompoundTag) CODEC.encodeStart(NbtOps.INSTANCE, sample()).getOrThrow();
-        dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "kinds").add(gone);
+        Nbt.getListOrEmpty(saved, "kinds").add(gone);
 
         PortSettings loaded = CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
         assertEquals(List.<Tag>of(gone), loaded.unknownKinds());

@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -179,7 +180,7 @@ public class LibResourceTank<K> implements ResourceTank<K> {
     @Override
     public final void load(ValueInput input) {
         unblock();
-        long amount = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, AMOUNT, 0);
+        long amount = Nbt.getLongOr(input, AMOUNT, 0);
         Optional<Dynamic<?>> raw = amount > 0 ? input.read(RESOURCE, Codec.PASSTHROUGH) : Optional.empty();
         // Only a full success: a partial result would silently drop what did not decode (a removed mod's component
         // on a fluid, say), so anything less stays unknown as saved.

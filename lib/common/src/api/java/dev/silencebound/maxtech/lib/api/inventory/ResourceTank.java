@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.lib.api.inventory;
 
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

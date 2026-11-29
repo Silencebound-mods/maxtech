@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.SlotRole;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -268,7 +269,7 @@ public final class LibItemSlots extends ItemStacksResourceHandler implements Ite
         strays.clear();
         int unknownCount = 0;
         for (ValueInput entry : input.childrenListOrEmpty(ITEMS)) {
-            int slot = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(entry, SLOT, -1);
+            int slot = Nbt.getIntOr(entry, SLOT, -1);
             boolean fits = slot >= 0 && slot < stacks.size() && stacks.get(slot).isEmpty() && unknown[slot] == null;
             Optional<Dynamic<?>> raw = entry.read(ITEM, Codec.PASSTHROUGH);
             if (raw.isEmpty()) {

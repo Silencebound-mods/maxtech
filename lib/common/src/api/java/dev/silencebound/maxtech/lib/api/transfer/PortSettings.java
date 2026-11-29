@@ -10,6 +10,7 @@ import com.mojang.serialization.MapLike;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -192,8 +193,7 @@ public final class PortSettings {
 
     private static @Nullable ResourceLocation kindOf(Tag raw) {
         return raw instanceof CompoundTag compound
-                ? ResourceLocation
-                        .tryParse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(compound, KIND, ""))
+                ? ResourceLocation.tryParse(Nbt.getStringOr(compound, KIND, ""))
                 : null;
     }
 

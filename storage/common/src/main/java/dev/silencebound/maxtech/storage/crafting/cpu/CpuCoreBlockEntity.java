@@ -5,6 +5,10 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
 import dev.silencebound.maxtech.storage.cluster.ClusterPreview;
@@ -30,13 +34,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -191,8 +195,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
 
     @Override
     public void setRemoved() {
-        if (!portUnloading && !isRemoved()
-                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+        if (!portUnloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
             preRemoveSideEffects(worldPosition, getBlockState());
         }
         if (registered && level instanceof ServerLevel server) {
@@ -202,7 +205,6 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         super.setRemoved();
     }
 
-    /** Broken (not unloaded): the job is cancelled and the core's items go back. */
     private boolean portUnloading;
 
     @Override
@@ -211,7 +213,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         super.onChunkUnloaded();
     }
 
-    /** Port: run by setRemoved. */
+    /** Broken (not unloaded): the job is cancelled and the core's items go back. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         UUID current = job;
         if (current != null) {
@@ -344,11 +346,9 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         UUID current = job;
         if (current != null) {
             output.store(JOB, UUIDUtil.CODEC, current);

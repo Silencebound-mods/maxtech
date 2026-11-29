@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -42,6 +43,6 @@ public record LogicCard(String name, CompoundTag graph) {
 
     /** How many nodes the data lists, for the tooltip; not checked (loading checks). */
     public int nodes() {
-        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(graph, "nodes").size();
+        return Nbt.getListOrEmpty(graph, "nodes").size();
     }
 }

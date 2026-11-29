@@ -2,21 +2,26 @@ package dev.silencebound.maxtech.storage.signal;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
+import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
+import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.network.RemoteLinkNode;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * An antenna (M6d): a storage device that links to the cables and devices it touches like any other and, once paired
@@ -195,8 +200,7 @@ public final class AntennaBlockEntity extends StorageDeviceBlockEntity implement
 
     @Override
     public void setRemoved() {
-        if (!portUnloading && !isRemoved()
-                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+        if (!unloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
             preRemoveSideEffects(worldPosition, getBlockState());
         }
         super.setRemoved();
@@ -205,16 +209,15 @@ public final class AntennaBlockEntity extends StorageDeviceBlockEntity implement
         }
     }
 
-    /** Broken (not unloaded): the far antenna or mount is unpaired. */
-    private boolean portUnloading;
+    private boolean unloading;
 
     @Override
     public void onChunkUnloaded() {
-        portUnloading = true;
+        unloading = true;
         super.onChunkUnloaded();
     }
 
-    /** Port: run by setRemoved. */
+    /** Broken (not unloaded): the far antenna or mount is unpaired. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level instanceof ServerLevel) {
             unpair();
@@ -233,11 +236,9 @@ public final class AntennaBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         if (partner != Antennas.NONE) {
             output.putLong(PARTNER, partner);
             output.putBoolean(PARTNER_MOUNT, partnerMount);
@@ -248,8 +249,8 @@ public final class AntennaBlockEntity extends StorageDeviceBlockEntity implement
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        partner = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, PARTNER, Antennas.NONE);
-        partnerMount = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, PARTNER_MOUNT, false);
-        partnerTier = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PARTNER_TIER, 1);
+        partner = Nbt.getLongOr(input, PARTNER, Antennas.NONE);
+        partnerMount = Nbt.getBooleanOr(input, PARTNER_MOUNT, false);
+        partnerTier = Nbt.getIntOr(input, PARTNER_TIER, 1);
     }
 }

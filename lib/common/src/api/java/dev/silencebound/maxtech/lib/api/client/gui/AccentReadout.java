@@ -2,9 +2,9 @@ package dev.silencebound.maxtech.lib.api.client.gui;
 
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
-import org.jetbrains.annotations.ApiStatus;
-import net.minecraft.client.gui.Font;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Font;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * A small readout in the Accent look: a label on the left in {@link Accent#LABEL} and a value right-aligned in

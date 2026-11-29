@@ -7,12 +7,17 @@ import dev.silencebound.maxtech.lib.resource.MachineItemStorage;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.energy.FeView;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
@@ -300,8 +305,7 @@ public abstract class StorageMachineBlockEntity extends VersionedBlockEntity {
     public ItemStack toItemStack(HolderLookup.Provider registries) {
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         if (!isPristine()) {
-            stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
         return stack;
     }
@@ -324,11 +328,9 @@ public abstract class StorageMachineBlockEntity extends VersionedBlockEntity {
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
+        super.saveAdditional(tag, portRegistries);
         output.putLong("energy", savedEnergy());
         FeView view = feView;
         if (view != null) {
@@ -354,7 +356,7 @@ public abstract class StorageMachineBlockEntity extends VersionedBlockEntity {
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        energy.load(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, "energy", 0));
+        energy.load(Nbt.getLongOr(input, "energy", 0));
         // The fraction of one MU an FE insert or the move from FE (MLE item 4) left.
         feView().load(input);
         inputs.deserialize(input.childOrEmpty("inputs"));

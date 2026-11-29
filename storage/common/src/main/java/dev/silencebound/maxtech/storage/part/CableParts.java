@@ -5,10 +5,13 @@ import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.conduit.SyncedConduitState;
-import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.network.DeviceHost;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
@@ -25,8 +28,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -368,7 +369,7 @@ public final class CableParts implements SyncedConduitState, DeviceHost {
     public void load(ValueInput input) {
         for (ValueInput child : input.childrenListOrEmpty(PARTS)) {
             PartType type = readType(child);
-            int side = dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(child, SIDE, (byte) -1);
+            int side = Nbt.getByteOr(child, SIDE, (byte) -1);
             if (type == null || side < 0 || side >= SIDES.length) {
                 continue;
             }
@@ -412,11 +413,11 @@ public final class CableParts implements SyncedConduitState, DeviceHost {
 
     @Override
     public void loadSynced(ValueInput input) {
-        load = dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(input, LOAD, (byte) 0);
+        load = Nbt.getByteOr(input, LOAD, (byte) 0);
         int seen = 0;
         for (ValueInput child : input.childrenListOrEmpty(PARTS)) {
             PartType type = readType(child);
-            int side = dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(child, SIDE, (byte) -1);
+            int side = Nbt.getByteOr(child, SIDE, (byte) -1);
             if (type == null || side < 0 || side >= SIDES.length) {
                 continue;
             }
@@ -427,9 +428,8 @@ public final class CableParts implements SyncedConduitState, DeviceHost {
                 put(SIDES[side], part);
             }
             part.loadSynced(child.childOrEmpty(DATA));
-            syncedVariants[side] = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(child, VARIANT, 0);
-            syncedLinks[side] = LinkLook
-                    .byName(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(child, LINK, ""));
+            syncedVariants[side] = Nbt.getIntOr(child, VARIANT, 0);
+            syncedLinks[side] = LinkLook.byName(Nbt.getStringOr(child, LINK, ""));
             seen |= 1 << side;
         }
         for (int side = 0; side < parts.length; side++) {

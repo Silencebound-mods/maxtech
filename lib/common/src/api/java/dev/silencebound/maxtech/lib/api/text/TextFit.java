@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.lib.api.text;
 
-import org.jetbrains.annotations.ApiStatus;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.ToIntFunction;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * Fits text into a width for MaxTech screens (owner request 2026-10-07: nothing cut mid-word without a sign). Layouts

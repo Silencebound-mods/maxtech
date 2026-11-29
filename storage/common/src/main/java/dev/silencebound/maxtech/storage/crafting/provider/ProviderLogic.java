@@ -8,6 +8,8 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
@@ -1276,7 +1278,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
 
     /** Writes the patterns, the blocking setting, the lock and the batches in flight. */
     public void save(ValueOutput output) {
-        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(SLOTS), slots.getItems());
+        PortSaving.saveAllItems(output.child(SLOTS), slots.getItems());
         output.putBoolean(BLOCKING, blocking);
         if (lockMode != LockMode.NONE) {
             output.putInt(LOCK, lockMode.id());
@@ -1315,22 +1317,19 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     /** Reads what {@link #save} wrote, without saving or telling the network. */
     public void load(ValueInput input) {
         slots.getItems().clear();
-        input.child(SLOTS).ifPresent(
-                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, slots.getItems()));
-        blocking = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, BLOCKING, true);
-        lockMode = LockMode
-                .byId(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, LOCK, LockMode.NONE.id()));
-        lockPowered = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, LOCK_POWERED, false);
+        input.child(SLOTS).ifPresent(child -> PortSaving.loadAllItems(child, slots.getItems()));
+        blocking = Nbt.getBooleanOr(input, BLOCKING, true);
+        lockMode = LockMode.byId(Nbt.getIntOr(input, LOCK, LockMode.NONE.id()));
+        lockPowered = Nbt.getBooleanOr(input, LOCK_POWERED, false);
         lockStale = !lockMode.redstone();
-        awaitingPulse = lockMode == LockMode.UNTIL_PULSE
-                && dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, LOCK_PULSE, false);
+        awaitingPulse = lockMode == LockMode.UNTIL_PULSE && Nbt.getBooleanOr(input, LOCK_PULSE, false);
         // A result whose key no longer loads (a removed mod) cannot come back: the lock is dropped.
         Expected result = lockMode == LockMode.UNTIL_RESULT
                 ? input.read(LOCK_RESULT, Expected.CODEC).orElse(null)
                 : null;
         resultKey = result == null ? null : result.key();
         resultOwed = result == null ? 0 : result.amount();
-        lastDispatch = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, LAST_DISPATCH, 0L);
+        lastDispatch = Nbt.getLongOr(input, LAST_DISPATCH, 0L);
         batches.clear();
         expected.clear();
         inFlight = 0;

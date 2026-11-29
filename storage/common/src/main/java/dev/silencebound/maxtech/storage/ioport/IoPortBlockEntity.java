@@ -4,6 +4,10 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
@@ -28,6 +32,7 @@ import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
@@ -238,8 +243,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     public ItemStack toItemStack(HolderLookup.Provider registries) {
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         if (hasContents()) {
-            stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
         stack.applyComponents(collectComponents());
         return stack;
@@ -293,10 +297,8 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+    protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
         super.saveAdditional(portTag, portRegistries);
         for (int i = 0; i < INPUTS; i++) {
             refreshStats(i);
@@ -318,11 +320,9 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         slots.deserialize(input.childOrEmpty(CELLS));
-        mode = IoPortMode
-                .byId(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, MODE, IoPortMode.UNLOAD.id()));
-        output = IoPortOutput.byId(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, OUTPUT, IoPortOutput.WORK_DONE.id()));
-        cards.fill(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, CARDS, 0));
+        mode = IoPortMode.byId(Nbt.getIntOr(input, MODE, IoPortMode.UNLOAD.id()));
+        output = IoPortOutput.byId(Nbt.getIntOr(input, OUTPUT, IoPortOutput.WORK_DONE.id()));
+        cards.fill(Nbt.getIntOr(input, CARDS, 0));
         redstone.load(input);
         for (Pass pass : passes) {
             pass.reset();

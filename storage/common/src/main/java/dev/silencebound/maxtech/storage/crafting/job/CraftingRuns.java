@@ -1,11 +1,13 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.KeptList;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.save.KeptList;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -15,14 +17,13 @@ import java.util.UUID;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The executor's progress of every unfinished job of a level ({@link JobRun}), keyed by job id beside
  * {@link CraftingJobs}, saved with the level so a job survives restarts and its CPU's chunk unloading. Server thread.
  */
-public final class CraftingRuns extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class CraftingRuns extends CodecSavedData {
     /**
      * A run naming an item of a removed mod (in its buffer, say) is kept as saved ({@link KeptList}) instead of losing
      * every run and the items their buffers hold.

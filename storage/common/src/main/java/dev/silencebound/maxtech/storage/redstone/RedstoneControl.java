@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.redstone;
 
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.function.BooleanSupplier;
@@ -7,8 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.level.Level;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -216,8 +217,7 @@ public final class RedstoneControl {
 
     /** Reads what {@link #save} wrote, without saving or waking. */
     public void load(ValueInput input) {
-        powered = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, POWERED, false);
-        restore(RedstoneMode
-                .byId(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, MODE, RedstoneMode.IGNORE.id())));
+        powered = Nbt.getBooleanOr(input, POWERED, false);
+        restore(RedstoneMode.byId(Nbt.getIntOr(input, MODE, RedstoneMode.IGNORE.id())));
     }
 }

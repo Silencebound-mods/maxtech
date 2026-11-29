@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.energy.FeLookups;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Optional;
 import java.util.Set;
@@ -138,9 +139,9 @@ final class EnergyChannel extends PortChannel {
     @Override
     void load(ValueInput input) {
         Optional<ValueInput> child = input.child(REMAINDER);
-        long held = child.map(c -> dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(c, HELD, 0L)).orElse(0L);
-        int fe = child.map(c -> dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(c, HELD_FE, 0)).orElse(0);
-        int mu = child.map(c -> dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(c, HELD_MU, 0)).orElse(0);
+        long held = child.map(c -> Nbt.getLongOr(c, HELD, 0L)).orElse(0L);
+        int fe = child.map(c -> Nbt.getIntOr(c, HELD_FE, 0)).orElse(0);
+        int mu = child.map(c -> Nbt.getIntOr(c, HELD_MU, 0)).orElse(0);
         if (held > 0 && fe >= 1 && mu >= 1) {
             remainder.use(new FeRate(fe, mu));
             remainder.restore(held);

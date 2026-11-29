@@ -4,7 +4,10 @@ import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -14,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
@@ -31,13 +35,11 @@ public final class DriveItem extends BlockItem {
 
     /** Cells in a drive item's block entity data; 0 without data. */
     public static int cells(ItemStack stack) {
-        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
             return 0;
         }
-        ListTag stacks = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
-                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data), "cells"),
+        ListTag stacks = Nbt.getListOrEmpty(Nbt.getCompoundOrEmpty(TypedEntityData.copyTagWithoutId(data), "cells"),
                 "stacks");
         int count = 0;
         for (Tag entry : stacks) {
@@ -50,8 +52,7 @@ public final class DriveItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
         TooltipBuilder tooltip = Tooltips.builder(AccentTheme.LIB);
@@ -68,10 +69,7 @@ public final class DriveItem extends BlockItem {
 
     /** The priority in a drive item's block entity data; 0 without data. */
     public static int priority(ItemStack stack) {
-        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        return data == null
-                ? 0
-                : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(
-                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data), "priority", 0);
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        return data == null ? 0 : Nbt.getIntOr(TypedEntityData.copyTagWithoutId(data), "priority", 0);
     }
 }

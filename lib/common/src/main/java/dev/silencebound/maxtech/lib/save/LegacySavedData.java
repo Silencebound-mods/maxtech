@@ -1,4 +1,3 @@
-// port-override: base=e0e45bf6116b6e60
 package dev.silencebound.maxtech.lib.save;
 
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
@@ -13,11 +12,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 
 /**
- * Port only (1.21.1): looks up saved data the way main's {@code LegacySavedData} does on 26.1, but takes nothing over.
- * 1.21.1 itself reads and writes {@code <namespace>_<path>.dat} ({@link #legacyName}) in the dimension's data folder
- * ({@link #legacyFolder}), the file main's 26.1 version moves to its own place, so here a lookup is the storage's
- * {@link SavedDataType#computeIfAbsent}: nothing is moved, written early or renamed to {@link #MIGRATED_SUFFIX}, and a
- * world later opened on 26.1 still finds its file there.
+ * Looks up saved data where the game keeps it, {@code <namespace>_<path>.dat} ({@link #legacyName}) in the dimension's
+ * data folder ({@link #legacyFolder}): a lookup is the storage's {@link SavedDataType#computeIfAbsent}, so nothing is
+ * moved, written early or renamed to {@link #MIGRATED_SUFFIX}, and a world later opened on a 26.1 build, which takes
+ * the file over to its own place, still finds it there.
  *
  * <p>
  * Server thread only, like the storage.

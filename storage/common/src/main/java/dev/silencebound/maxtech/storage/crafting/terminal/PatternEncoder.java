@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.crafting.terminal;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -11,6 +13,7 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.pattern.TableRecipes;
+import dev.silencebound.maxtech.storage.shim.SmithingParts;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -20,8 +23,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -40,8 +43,6 @@ import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -296,7 +297,7 @@ public final class PatternEncoder {
         }
         Optional<RecipeHolder<?>> holder = level.getRecipeManager().byKey(recipe.get());
         return holder.isEmpty() || !(holder.get().value() instanceof SmithingRecipe smithing)
-                || dev.silencebound.maxtech.storage.shim.SmithingParts.template(smithing).isPresent();
+                || SmithingParts.template(smithing).isPresent();
     }
 
     /**
@@ -552,9 +553,9 @@ public final class PatternEncoder {
             return null;
         }
         List<@Nullable Ingredient> slots = new ArrayList<>(3);
-        slots.add(dev.silencebound.maxtech.storage.shim.SmithingParts.template(recipe).orElse(null));
-        slots.add(dev.silencebound.maxtech.storage.shim.SmithingParts.base(recipe));
-        slots.add(dev.silencebound.maxtech.storage.shim.SmithingParts.addition(recipe).orElse(null));
+        slots.add(SmithingParts.template(recipe).orElse(null));
+        slots.add(SmithingParts.base(recipe));
+        slots.add(SmithingParts.addition(recipe).orElse(null));
         return slots;
     }
 
