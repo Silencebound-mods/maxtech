@@ -12,6 +12,10 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.farms.hub.FarmsTasks;
+import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
+import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
+import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -84,6 +88,7 @@ public final class LabHubGameTests {
             Map.entry("hub_fuel_resumes_when_output_frees", LabHubGameTests::fuelResumesWhenOutputFrees),
             Map.entry("hub_items_in_and_out", LabHubGameTests::itemsInAndOut),
             Map.entry("hub_idle_sleeps", LabHubGameTests::idleSleeps),
+            Map.entry("hub_idle_sleeps_deferred", LabHubGameTests::idleSleepsDeferred),
             Map.entry("hub_fe_wakes_nothing", LabHubGameTests::feWakesNothing),
             Map.entry("hub_hand_buckets", LabHubGameTests::handBuckets),
             Map.entry("hub_hand_fuel", LabHubGameTests::handFuel),
@@ -99,6 +104,9 @@ public final class LabHubGameTests {
             Map.entry("hub_pending_remainder_unknown_kept", LabHubGameTests::pendingRemainderUnknownKept),
             Map.entry("hub_hand_sampler_unknown_slot", LabHubGameTests::handSamplerUnknownSlot),
             Map.entry("hub_unknown_survives_drop", LabHubGameTests::unknownSurvivesDrop));
+
+    private static final int DEFERRING_TASKS = 6;
+    private static final long BUSY_NANOS = 1_000_000;
 
     private LabHubGameTests() {
     }
@@ -314,20 +322,51 @@ public final class LabHubGameTests {
     }
 
     private static void idleSleeps(GameTestHelper helper) {
+        idleSleeps(helper, 0);
+    }
+
+    /** The same idle hub when other tasks of the group use up the tick budget, so its first run is deferred. */
+    private static void idleSleepsDeferred(GameTestHelper helper) {
+        idleSleeps(helper, DEFERRING_TASKS);
+    }
+
+    private static void idleSleeps(GameTestHelper helper, int busyTasks) {
+        for (int i = 0; i < busyTasks; i++) {
+            FarmsTasks.group(helper.getLevel()).add(new BusyTask());
+        }
         LabHubBlockEntity hub = hub(helper);
         helper.assertTrue(
                 helper.getBlockState(HUB).getTicker(helper.getLevel(), FarmsContent.LAB_HUB_ENTITY.get()) == null,
                 "the hub registers a ticker");
-        helper.startSequence().thenIdle(3).thenExecute(() -> {
-            helper.assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1,
-                    "an idle hub waits without a timer");
-            EnergyHandler fe = capability(helper, Capabilities.Energy.BLOCK);
-            try (Transaction transaction = Transaction.openRoot()) {
-                fe.insert(100, transaction);
-                transaction.commit();
+        // A run the budget deferred leaves the task queued; the hub has to be idle once it has run.
+        helper.startSequence().thenIdle(1)
+                .thenWaitUntil(() -> helper.assertTrue(!hub.fuelTask().isQueued(), "the hub ran")).thenIdle(3)
+                .thenExecute(() -> {
+                    helper.assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1,
+                            "an idle hub waits without a timer");
+                    EnergyHandler fe = capability(helper, Capabilities.Energy.BLOCK);
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        fe.insert(100, transaction);
+                        transaction.commit();
+                    }
+                    helper.assertTrue(!hub.fuelTask().isQueued(), "FE woke the idle fuel task");
+                }).thenSucceed();
+    }
+
+    /** Runs once, longer than any tick budget, then waits for good. */
+    private static final class BusyTask extends ScheduledTask {
+        BusyTask() {
+            super(TaskPriority.BACKGROUND);
+        }
+
+        @Override
+        protected int run(TaskGroup group, long gameTime) {
+            long end = System.nanoTime() + BUSY_NANOS;
+            while (System.nanoTime() < end) {
+                Thread.onSpinWait();
             }
-            helper.assertTrue(!hub.fuelTask().isQueued(), "FE woke the idle fuel task");
-        }).thenSucceed();
+            return DONE;
+        }
     }
 
     private static void dropsWithContents(GameTestHelper helper) {
