@@ -33,7 +33,8 @@ public final class HubHandlers {
         return bridge().items(slots);
     }
 
-    static ResourceHandler<FluidResource> fluids(FluidTank tank) {
+    /** Lib's handler of {@code tank}; public for the mixer, which builds its own fluid view. */
+    public static ResourceHandler<FluidResource> fluids(FluidTank tank) {
         return bridge().fluids(tank);
     }
 

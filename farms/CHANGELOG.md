@@ -6,6 +6,16 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Basic nutrient medium (`maxtech_farms:basic_medium`): a pale green fluid with source, flowing, liquid block and
+  bucket, in the fluid tag `maxtech_farms:nutrient_media`. The lab hub's tank now takes only nutrient media (water and
+  lava no longer go in; a lava bucket used on the hub goes to the fuel slot).
+- Mixer (`maxtech_farms:mixer`): 1000 mB water and one bone meal make 1000 mB basic medium in 5 seconds for 10 MU per
+  tick (the `maxtech_farms:mixer` recipe, so amounts, time and MU are recipe data a datapack changes; tank size
+  `mixer.tankCapacity`). A lab tube beside it powers it from the lab hub. Water goes in and medium comes out through
+  pipes and buckets; a click on its screen's medium tank fills a canister or bucket. It drops with its contents.
+- Canisters (`canister_small`, `canister_medium`, `canister_large`): hold 1,000 / 4,000 / 16,000 mB of medium
+  (`canister.smallMb`, `mediumMb`, `largeMb`), fill and empty like buckets in any amount; empty ones stack to 16,
+  filled ones to 1. Recipes: four iron ingots, gold ingots or diamonds around a glass pane.
 - Lab tubes are 8 px wide (were 6 px); their bars stay 1 px.
 - Lab tubes have smoky grey glass (was clear cyan) and a near-black stripe on the glass beside their bars.
 - The lab tube item looks like a piece of tube in the world (was a flat glass pane).

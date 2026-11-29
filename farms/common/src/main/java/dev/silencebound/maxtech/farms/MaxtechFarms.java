@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.farms;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.mixer.MixerMenu;
+import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.registry.FarmsCreativeTab;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
@@ -23,8 +26,11 @@ public final class MaxtechFarms {
     public static void init() {
         FarmsServerConfig.register();
         FarmsContent.init();
+        NutrientFluids.init();
+        MixerRecipes.init();
         LabTubes.init();
         FarmsCreativeTab.init();
         HubMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
+        MixerMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
     }
 }

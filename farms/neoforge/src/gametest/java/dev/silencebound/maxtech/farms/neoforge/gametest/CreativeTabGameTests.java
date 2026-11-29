@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.registry.FarmsCreativeTab;
 import java.util.ArrayList;
@@ -50,7 +51,9 @@ public final class CreativeTabGameTests {
     private static void listsFarms(GameTestHelper helper) {
         List<Item> farms = items(helper, FarmsCreativeTab.FARMS.get());
         List<Item> expected = List.of(FarmsContent.LAB_HUB_ITEM.get(), FarmsContent.FLUID_PORT_ITEM.get(),
-                LabTubes.TUBE.item().get(), FarmsContent.SAMPLER.get());
+                LabTubes.TUBE.item().get(), FarmsContent.MIXER_ITEM.get(), FarmsContent.CANISTER_SMALL.get(),
+                FarmsContent.CANISTER_MEDIUM.get(), FarmsContent.CANISTER_LARGE.get(),
+                NutrientFluids.BASIC_BUCKET.get(), FarmsContent.SAMPLER.get());
         helper.assertValueEqual(farms, expected, "Farms tab");
         for (ResourceKey<CreativeModeTab> key : List.of(CreativeModeTabs.FUNCTIONAL_BLOCKS,
                 CreativeModeTabs.TOOLS_AND_UTILITIES)) {

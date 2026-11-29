@@ -1,9 +1,16 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
+import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeBuilder;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
@@ -35,6 +42,24 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .define('I', Tags.Items.INGOTS_IRON).define('T', LabTubes.TUBE.item().get())
                 .define('C', Tags.Items.INGOTS_COPPER).define('B', Tags.Items.BUCKETS_EMPTY)
                 .unlockedBy("has_lab_tube", has(LabTubes.TUBE.item().get())).save(output);
+        shaped(RecipeCategory.MISC, FarmsContent.MIXER_ITEM.get()).pattern("IGI").pattern("CBC").pattern("IRI")
+                .define('I', Tags.Items.INGOTS_IRON).define('G', Tags.Items.GLASS_BLOCKS)
+                .define('C', Tags.Items.INGOTS_COPPER).define('B', Tags.Items.BUCKETS_EMPTY)
+                .define('R', Tags.Items.DUSTS_REDSTONE).unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
+                .save(output);
+        canister(FarmsContent.CANISTER_SMALL.get(), Tags.Items.INGOTS_IRON);
+        canister(FarmsContent.CANISTER_MEDIUM.get(), Tags.Items.INGOTS_GOLD);
+        canister(FarmsContent.CANISTER_LARGE.get(), Tags.Items.GEMS_DIAMOND);
+        // Basic medium: a bucket of water and a bone meal make a bucket of medium in 5 seconds; both amounts, the time
+        // and the MU are recipe data (Lib's machine recipes), so a datapack or script changes them.
+        MachineRecipeBuilder.of(MixerRecipes.TYPE, registries.lookupOrThrow(Registries.ITEM)).input(Items.BONE_MEAL, 1)
+                .tankInput(MixerRecipes.WATER, 1000).tankOutput(NutrientFluids.BASIC_SOURCE.get(), 1000)
+                .energyPerTick(10).duration(100).save(output, MaxtechFarms.id("mixer/basic_medium"));
+    }
+
+    private void canister(Item canister, TagKey<Item> material) {
+        shaped(RecipeCategory.MISC, canister).pattern(" M ").pattern("MPM").pattern(" M ").define('M', material)
+                .define('P', Tags.Items.GLASS_PANES).unlockedBy("has_material", has(material)).save(output);
     }
 
     /** Runs the provider in {@code runData}. */

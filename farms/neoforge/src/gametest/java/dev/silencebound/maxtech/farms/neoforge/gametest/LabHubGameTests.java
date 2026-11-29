@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlock;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
@@ -123,7 +124,7 @@ public final class LabHubGameTests {
     private static void tankFillsAndDrains(GameTestHelper helper) {
         LabHubBlockEntity hub = hub(helper);
         ResourceHandler<FluidResource> tank = capability(helper, Capabilities.Fluid.BLOCK);
-        FluidResource water = FluidResource.of(Fluids.WATER);
+        FluidResource water = FluidResource.of(NutrientFluids.BASIC_SOURCE.get());
         int capacity = FarmsServerConfig.hubTankCapacity();
         try (Transaction transaction = Transaction.openRoot()) {
             helper.assertValueEqual(tank.insert(water, capacity + 4000, transaction), capacity,
@@ -388,22 +389,28 @@ public final class LabHubGameTests {
         helper.succeed();
     }
 
-    /** A bucket fills the tank and drains it back; a lava bucket by hand goes into the tank, not the fuel slot. */
+    /**
+     * A medium bucket fills the tank and drains it back; a water bucket stays in the hand; a lava bucket is no medium
+     * and goes into the fuel slot.
+     */
     private static void handBuckets(GameTestHelper helper) {
         LabHubBlockEntity hub = hub(helper);
         ServerPlayer player = player(helper, GameType.SURVIVAL);
-        use(helper, player, new ItemStack(Items.WATER_BUCKET));
-        helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "water in");
+        use(helper, player, new ItemStack(NutrientFluids.BASIC_BUCKET.get()));
+        helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "medium in");
         helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "hand after filling: " + player.getMainHandItem());
         use(helper, player, player.getMainHandItem());
-        helper.assertValueEqual(hub.storage().tank().amount(), 0L, "water out");
-        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET),
+        helper.assertValueEqual(hub.storage().tank().amount(), 0L, "medium out");
+        helper.assertTrue(player.getMainHandItem().is(NutrientFluids.BASIC_BUCKET.get()),
                 "hand after draining: " + player.getMainHandItem());
+        use(helper, player, new ItemStack(Items.WATER_BUCKET));
+        helper.assertValueEqual(hub.storage().tank().amount(), 0L, "a water bucket is not medium");
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "water bucket kept");
         use(helper, player, new ItemStack(Items.LAVA_BUCKET));
         helper.getLevel().getServer().getPlayerList().remove(player);
-        helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "lava in the tank");
-        helper.assertTrue(hub.storage().tank().resource().equals(Optional.of(FluidKey.of(Fluids.LAVA))), "lava");
-        helper.assertTrue(hub.storage().slots().stack(HubStorage.FUEL).isEmpty(), "lava went into the fuel slot");
+        helper.assertValueEqual(hub.storage().tank().amount(), 0L, "lava is not medium");
+        helper.assertTrue(hub.storage().slots().stack(HubStorage.FUEL).is(Items.LAVA_BUCKET),
+                "lava went into the fuel slot");
         helper.succeed();
     }
 
