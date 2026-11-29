@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.neoforge.compat.jade;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.info.InfoLookups;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,6 +13,7 @@ import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.IWailaPlugin;
+import snownee.jade.api.JadeIds;
 import snownee.jade.api.WailaPlugin;
 
 /**
@@ -42,6 +44,14 @@ public final class MaxtechJadePlugin implements IWailaPlugin {
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(BlockInfoComponentProvider.INSTANCE, Block.class);
+        // Jade's universal energy bar shows FE from Lib's FE adapter (a whole network's buffer on a display panel);
+        // MaxTech blocks show their own MU lines instead, so the bar is removed from their tooltips only.
+        registration.addTooltipCollectedCallback((box, accessor) -> {
+            if (accessor instanceof BlockAccessor block
+                    && BlockInfoLines.hidesJadeEnergy(BuiltInRegistries.BLOCK.getKey(block.getBlock()))) {
+                box.getTooltip().remove(JadeIds.UNIVERSAL_ENERGY_STORAGE);
+            }
+        });
         registration.addRayTraceCallback((hit, accessor, original) -> withDetailLevel(registration, accessor));
     }
 

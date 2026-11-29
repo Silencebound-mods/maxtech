@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import net.minecraft.ChatFormatting;
@@ -24,6 +25,9 @@ import net.minecraft.resources.Identifier;
 public final class EnergyInfo {
     public static final String PRODUCING_KEY = "info.maxtech.energy.producing";
     public static final String USING_KEY = "info.maxtech.energy.using";
+    public static final String IDLE_KEY = "info.maxtech.energy.idle";
+    /** A bar's label for an unlimited store: "∞". */
+    public static final String UNLIMITED_KEY = "info.maxtech.energy.unlimited";
     public static final String STORED_KEY = "info.maxtech.energy.stored";
     public static final String CHARGING_KEY = "info.maxtech.energy.charging";
     public static final String DISCHARGING_KEY = "info.maxtech.energy.discharging";
@@ -64,8 +68,9 @@ public final class EnergyInfo {
 
     /**
      * The entries for {@code endpoint}. {@link BlockInfoRequest.Detail#BRIEF} gives one: what it produces, what it uses
-     * (amber in a brownout), or for a buffer a bar of its stored energy. {@link BlockInfoRequest.Detail#FULL} adds a
-     * buffer's flow and the network's lines, or a line saying it is in none.
+     * ("Uses 4 MU/t", "Idle" at 0; amber in a brownout), or for a buffer a bar of its stored energy.
+     * {@link BlockInfoRequest.Detail#FULL} adds a buffer's flow and the network's lines, or a line saying it is in
+     * none.
      */
     public static void endpoint(EnergyEndpoint endpoint, BlockInfoRequest.Detail detail, BlockInfoSink sink) {
         Optional<EnergyNetwork> network = endpoint.network();
@@ -73,14 +78,13 @@ public final class EnergyInfo {
             case PRODUCER -> sink.line(Component.translatable(PRODUCING_KEY, InfoFormat.compact(endpoint.drawn()),
                     InfoFormat.compact(endpoint.supply())));
             case CONSUMER -> {
-                MutableComponent using = Component.translatable(USING_KEY, InfoFormat.compact(endpoint.received()),
-                        InfoFormat.compact(endpoint.demand()), percent(endpoint.suppliedFraction()));
+                MutableComponent using = endpoint.received() == 0 && endpoint.demand() == 0
+                        ? Component.translatable(IDLE_KEY)
+                        : Component.translatable(USING_KEY, InfoFormat.compact(endpoint.received()));
                 boolean brownout = network.isPresent() && network.get().readout().brownout();
                 sink.line(brownout ? using.withStyle(ChatFormatting.GOLD) : using);
             }
-            case BUFFER -> sink.progress(SPRITE,
-                    Component.translatable(BAR_KEY, InfoFormat.percent(endpoint.stored(), endpoint.capacity())),
-                    endpoint.stored(), endpoint.capacity(), InfoBars.energy(endpoint.stored(), endpoint.capacity()));
+            case BUFFER -> bar(sink, endpoint.stored(), endpoint.capacity(), false);
         }
         if (detail != BlockInfoRequest.Detail.FULL) {
             return;
@@ -99,6 +103,30 @@ public final class EnergyInfo {
             return;
         }
         network(network.get().readout(), detail, sink);
+    }
+
+    /** Whether {@code entries} hold a stored-energy bar (made by {@link #bar}). */
+    public static boolean hasBar(List<InfoEntry> entries) {
+        for (int i = 0; i < entries.size(); i++) {
+            InfoEntry entry = entries.get(i);
+            if (entry.kind() == InfoEntry.Kind.PROGRESS && entry.sprite().filter(SPRITE::equals).isPresent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A stored-energy bar for {@code stored} of {@code capacity} MU, or with {@code unlimited} a full bar labelled "∞"
+     * (a creative source powers the network, so the numbers mean nothing).
+     */
+    public static void bar(BlockInfoSink sink, long stored, long capacity, boolean unlimited) {
+        if (unlimited) {
+            sink.progress(SPRITE, Component.translatable(UNLIMITED_KEY), 1, 1, InfoBars.energy(1, 1));
+        } else {
+            sink.progress(SPRITE, Component.translatable(BAR_KEY, InfoFormat.percent(stored, capacity)), stored,
+                    capacity, InfoBars.energy(stored, capacity));
+        }
     }
 
     /**
