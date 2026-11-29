@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.mixer;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubHandlers;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
@@ -14,7 +15,6 @@ import dev.silencebound.maxtech.lib.api.machine.MachineProcess;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -30,11 +30,11 @@ import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The mixer: a water tank, one input slot (bone meal) and a medium tank, run by Lib's {@link MachineProcess} on the
- * {@link MixerRecipes#TYPE} recipes. Nothing ticks: the process is one task in Farms' group that sleeps without a
- * recipe, without power or with a full medium tank, and wakes on a slot or tank change. Power is MU through a consumer
- * endpoint: a lab tube beside the mixer joins it to the lab's energy network (the hub's MU store), and Lib's energy
- * networks reach it through the endpoint capability. Server thread only.
+ * The mixer: a water tank, one input slot (the tier's additive) and a medium tank, run by Lib's {@link MachineProcess}
+ * on the {@link MixerRecipes#TYPE} recipes. Nothing ticks: the process is one task in Farms' group that sleeps without
+ * a recipe, without power or with a full medium tank, and wakes on a slot or tank change. Power is MU through a
+ * consumer endpoint: a lab tube beside the mixer joins it to the lab's energy network (the hub's MU store), and Lib's
+ * energy networks reach it through the endpoint capability. Server thread only.
  */
 public final class MixerBlockEntity extends BlockEntity {
     /** The single input slot. */
@@ -47,7 +47,7 @@ public final class MixerBlockEntity extends BlockEntity {
     private final MachineProcess process;
     private @Nullable MixerFluidHandler fluidHandler;
     private Function<ServerLevel, TaskGroup> groups = FarmsTasks::group;
-    private Supplier<MixerNumbers> numbers = FarmsServerConfig::mixerNumbers;
+    private Function<MediumTier, MixerNumbers> numbers = FarmsServerConfig::mixerNumbers;
     /** The lab network whose lab tubes touch the mixer; it powers the mixer from the lab hub. */
     private @Nullable LabNetwork lab;
 
@@ -58,8 +58,7 @@ public final class MixerBlockEntity extends BlockEntity {
         medium = FluidTank.create(capacity, key -> key.fluid().is(NutrientTags.MEDIA), this::mediumChanged);
         process = MachineProcess.builder(MixerRecipes.TYPE).items(slots, INPUT, 1).inputTank(water).outputTank(medium)
                 .energy(energy).tasks(level -> groups.apply(level))
-                .recipeAdjuster(recipe -> MixerRecipes.adjust(recipe, numbers.get())).onChange(this::setChanged)
-                .build();
+                .recipeAdjuster(recipe -> MixerRecipes.adjust(recipe, numbers)).onChange(this::setChanged).build();
     }
 
     /**
@@ -80,7 +79,7 @@ public final class MixerBlockEntity extends BlockEntity {
      * test changes them without a config file.
      */
     @VisibleForTesting
-    public void useNumbers(Supplier<MixerNumbers> numbers) {
+    public void useNumbers(Function<MediumTier, MixerNumbers> numbers) {
         this.numbers = numbers;
     }
 

@@ -8,7 +8,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.FluidTagsProvider;
 
-/** The nutrient media tag: the basic medium for now; later tiers join it. */
+/** The nutrient media tag: the still fluid of every medium tier. */
 final class FarmsFluidTagsProvider extends FluidTagsProvider {
     FarmsFluidTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
         super(output, registries, MaxtechFarms.MOD_ID);
@@ -16,6 +16,7 @@ final class FarmsFluidTagsProvider extends FluidTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider registries) {
-        tag(NutrientTags.MEDIA).add(NutrientFluids.BASIC_SOURCE.get());
+        tag(NutrientTags.MEDIA).add(NutrientFluids.BASIC_SOURCE.get(), NutrientFluids.ENRICHED_SOURCE.get(),
+                NutrientFluids.ADVANCED_SOURCE.get());
     }
 }

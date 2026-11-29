@@ -6,6 +6,13 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Enriched and advanced nutrient media (`enriched_medium`, `advanced_medium`, with buckets, in `maxtech_farms:nutrient_media`), made in the mixer from 1000 mB water and one additive of their dimension: magma cream or nether wart (Nether) for enriched, chorus fruit (End) for advanced. Each tier has its own mixer numbers in config (`mixer.enriched*`, `mixer.advanced*`; defaults 200 / 400 ticks at 20 / 40 MU per tick). The lab hub's tank holds one medium at a time and reports its tier (`HubStorage#mediumTier`); canisters carry any medium. Colours are placeholder tints.
+- Gel vat (`maxtech_farms:gel_vat`, FM1's minimal specimen block): holds one mob specimen (click to put one in,
+  sneak with an empty hand to take it out, empty hand shows its state), drops with it. Beside a lab tube it joins the
+  lab: every `rolls.cycleTicks` (400) the lab rolls all its specimens' mob loot tables in one pass into the hub's
+  output, for `rolls.nutrientPerRoll` (100 mB) and `rolls.muPerRoll` (200 MU) per specimen from the hub (placeholder
+  numbers). A lab short of either rolls what it can pay; a full output pauses it until something is taken out.
+- The sampler's screen shows scan information while it targets a mob: the target (name, health, distance), live readouts while sampling (generation, then Growth, Gain and Strength as they are found), the finished sample, and why a mob can't be sampled (out of range, no charge, players and bosses). The glass stays clear otherwise. Client option `sampler.screenOverlay` turns it off.
 - Mixer numbers in config (`mixer.boneMealPerRun`, `waterPerRun`, `mediumPerRun`, `durationTicks`, `muPerTick`, defaults in both presets): the recipe says what is mixed, the config how much, how long and at what MU cost. Recipe viewers show the configured numbers (the defaults until the server's config reaches the client).
 - Basic nutrient medium (`maxtech_farms:basic_medium`): a pale green fluid with source, flowing, liquid block and
   bucket, in the fluid tag `maxtech_farms:nutrient_media`. The lab hub's tank now takes only nutrient media (water and

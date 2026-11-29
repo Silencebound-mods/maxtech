@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
 import net.minecraft.core.Direction;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,6 +20,7 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -46,6 +48,11 @@ final class LabHubSetup {
             @Override
             public ResourceHandler<FluidResource> fluids(FluidTank tank) {
                 return Handlers.fluids(tank);
+            }
+
+            @Override
+            public boolean extractExactly(FluidTank tank, FluidKey key, long amount, TransactionContext transaction) {
+                return Handlers.machineTank(tank).extractExactly(key, amount, transaction);
             }
         });
     }

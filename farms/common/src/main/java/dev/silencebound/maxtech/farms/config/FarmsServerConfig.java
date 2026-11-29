@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.Configs;
 import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -39,6 +40,13 @@ public final class FarmsServerConfig {
     private static final IntSupplier MIXER_MEDIUM;
     private static final IntSupplier MIXER_DURATION;
     private static final IntSupplier MIXER_MU_PER_TICK;
+    /**
+     * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
+     */
+    private static final IntSupplier[][] MIXER_TIERS = new IntSupplier[2][];
+    private static final IntSupplier ROLLS_CYCLE_TICKS;
+    private static final LongSupplier ROLLS_NUTRIENT_PER_ROLL;
+    private static final LongSupplier ROLLS_MU_PER_ROLL;
 
     private static volatile @Nullable ConfigFile file;
 
@@ -83,10 +91,38 @@ public final class FarmsServerConfig {
                 CONFIG.intDefault("mixer.durationTicks"), 1, 1_000_000);
         MIXER_MU_PER_TICK = BUILDER.comment("MU the mixer draws each tick of a run.").defineInRange("muPerTick",
                 CONFIG.intDefault("mixer.muPerTick"), 0, 1_000_000);
+        MIXER_TIERS[0] = mixerTier("enriched", "Nether ingredient");
+        MIXER_TIERS[1] = mixerTier("advanced", "End ingredient");
+        BUILDER.pop();
+        BUILDER.push("rolls");
+        ROLLS_CYCLE_TICKS = BUILDER.comment("Ticks between a lab's batched rolls of its specimens.")
+                .defineInRange("cycleTicks", CONFIG.intDefault("rolls.cycleTicks"), 20, 72_000);
+        ROLLS_NUTRIENT_PER_ROLL = BUILDER
+                .comment("Nutrient one roll of one specimen takes from the hub's tank, in mB; scales with the output.")
+                .defineInRange("nutrientPerRoll", CONFIG.longDefault("rolls.nutrientPerRoll"), 0L, 1_000_000L);
+        ROLLS_MU_PER_ROLL = BUILDER
+                .comment("MU one roll of one specimen takes from the hub's store; scales with the output.")
+                .defineInRange("muPerRoll", CONFIG.longDefault("rolls.muPerRoll"), 0L, 1L << 30);
         BUILDER.pop();
     }
 
     private FarmsServerConfig() {
+    }
+
+    private static IntSupplier[] mixerTier(String tier, String item) {
+        return new IntSupplier[]{
+                BUILDER.comment(item + " one " + tier + " mixer run uses.").defineInRange(tier + "ItemsPerRun",
+                        CONFIG.intDefault("mixer." + tier + "ItemsPerRun"), 1, 64),
+                BUILDER.comment("Water one " + tier + " mixer run uses, in mB; at most the tank capacity.")
+                        .defineInRange(tier + "WaterPerRun", CONFIG.intDefault("mixer." + tier + "WaterPerRun"), 1,
+                                1_000_000),
+                BUILDER.comment("Medium one " + tier + " mixer run makes, in mB; at most the tank capacity.")
+                        .defineInRange(tier + "MediumPerRun", CONFIG.intDefault("mixer." + tier + "MediumPerRun"), 1,
+                                1_000_000),
+                BUILDER.comment("Ticks one " + tier + " mixer run takes.").defineInRange(tier + "DurationTicks",
+                        CONFIG.intDefault("mixer." + tier + "DurationTicks"), 1, 1_000_000),
+                BUILDER.comment("MU the mixer draws each tick of an " + tier + " run.").defineInRange(
+                        tier + "MuPerTick", CONFIG.intDefault("mixer." + tier + "MuPerTick"), 0, 1_000_000)};
     }
 
     /** MU per sample ({@code sampler.muPerSample}); the preset default while no server config is loaded. */
@@ -142,11 +178,38 @@ public final class FarmsServerConfig {
         return loadedInt(MIXER_TANK_CAPACITY, "mixer.tankCapacity");
     }
 
-    /** The mixer's numbers (the {@code mixer.*PerRun}, {@code durationTicks} and {@code muPerTick} values). */
-    public static MixerNumbers mixerNumbers() {
-        return new MixerNumbers(loadedInt(MIXER_BONE_MEAL, "mixer.boneMealPerRun"),
-                loadedInt(MIXER_WATER, "mixer.waterPerRun"), loadedInt(MIXER_MEDIUM, "mixer.mediumPerRun"),
-                loadedInt(MIXER_DURATION, "mixer.durationTicks"), loadedInt(MIXER_MU_PER_TICK, "mixer.muPerTick"));
+    /**
+     * The mixer's numbers for {@code tier}'s recipes: the {@code mixer.*PerRun}, {@code durationTicks} and
+     * {@code muPerTick} values for basic, the {@code mixer.enriched*} and {@code mixer.advanced*} ones for the others.
+     */
+    public static MixerNumbers mixerNumbers(MediumTier tier) {
+        if (tier == MediumTier.BASIC) {
+            return new MixerNumbers(loadedInt(MIXER_BONE_MEAL, "mixer.boneMealPerRun"),
+                    loadedInt(MIXER_WATER, "mixer.waterPerRun"), loadedInt(MIXER_MEDIUM, "mixer.mediumPerRun"),
+                    loadedInt(MIXER_DURATION, "mixer.durationTicks"), loadedInt(MIXER_MU_PER_TICK, "mixer.muPerTick"));
+        }
+        String name = tier == MediumTier.ENRICHED ? "enriched" : "advanced";
+        IntSupplier[] v = MIXER_TIERS[tier == MediumTier.ENRICHED ? 0 : 1];
+        return new MixerNumbers(loadedInt(v[0], "mixer." + name + "ItemsPerRun"),
+                loadedInt(v[1], "mixer." + name + "WaterPerRun"), loadedInt(v[2], "mixer." + name + "MediumPerRun"),
+                loadedInt(v[3], "mixer." + name + "DurationTicks"), loadedInt(v[4], "mixer." + name + "MuPerTick"));
+    }
+
+    /** Ticks between a lab's rolls ({@code rolls.cycleTicks}); the preset default while none is loaded. */
+    public static int rollsCycleTicks() {
+        return loadedInt(ROLLS_CYCLE_TICKS, "rolls.cycleTicks");
+    }
+
+    /**
+     * mB of nutrient per roll of one specimen ({@code rolls.nutrientPerRoll}); the preset default while none is loaded.
+     */
+    public static long rollsNutrientPerRoll() {
+        return loadedOr(ROLLS_NUTRIENT_PER_ROLL, "rolls.nutrientPerRoll");
+    }
+
+    /** MU per roll of one specimen ({@code rolls.muPerRoll}); the preset default while none is loaded. */
+    public static long rollsMuPerRoll() {
+        return loadedOr(ROLLS_MU_PER_ROLL, "rolls.muPerRoll");
     }
 
     /** Where the built-in presets and the declared values disagree; empty when they agree. */

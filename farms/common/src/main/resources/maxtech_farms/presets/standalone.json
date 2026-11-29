@@ -13,5 +13,18 @@
   "mixer.waterPerRun": 1000,
   "mixer.mediumPerRun": 1000,
   "mixer.durationTicks": 100,
-  "mixer.muPerTick": 10
+  "mixer.muPerTick": 10,
+  "mixer.enrichedItemsPerRun": 1,
+  "mixer.enrichedWaterPerRun": 1000,
+  "mixer.enrichedMediumPerRun": 1000,
+  "mixer.enrichedDurationTicks": 200,
+  "mixer.enrichedMuPerTick": 20,
+  "mixer.advancedItemsPerRun": 1,
+  "mixer.advancedWaterPerRun": 1000,
+  "mixer.advancedMediumPerRun": 1000,
+  "mixer.advancedDurationTicks": 400,
+  "mixer.advancedMuPerTick": 40,
+  "rolls.cycleTicks": 400,
+  "rolls.nutrientPerRoll": 100,
+  "rolls.muPerRoll": 200
 }

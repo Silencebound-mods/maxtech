@@ -27,11 +27,14 @@ public final class FarmsCreativeTab {
                         output.accept(FarmsContent.LAB_HUB_ITEM.get());
                         output.accept(FarmsContent.FLUID_PORT_ITEM.get());
                         output.accept(LabTubes.TUBE.item().get());
+                        output.accept(FarmsContent.GEL_VAT_ITEM.get());
                         output.accept(FarmsContent.MIXER_ITEM.get());
                         output.accept(FarmsContent.CANISTER_SMALL.get());
                         output.accept(FarmsContent.CANISTER_MEDIUM.get());
                         output.accept(FarmsContent.CANISTER_LARGE.get());
                         output.accept(NutrientFluids.BASIC_BUCKET.get());
+                        output.accept(NutrientFluids.ENRICHED_BUCKET.get());
+                        output.accept(NutrientFluids.ADVANCED_BUCKET.get());
                         output.accept(FarmsContent.SAMPLER.get());
                     }).build());
 
