@@ -13,7 +13,7 @@ public enum TooltipSection {
     ABOUT("about"),
     /** Its numbers: capacity, energy, rates. */
     STATS("stats"),
-    /** What it holds: a {@link TooltipBuilder#preview content preview} (Lib 0.17.0). */
+    /** What it holds: a {@link TooltipBuilder#preview content preview} (Lib 0.18.0). */
     CONTENTS("contents"),
     /** Its state: bound, charged, locked. */
     STATE("state"),
