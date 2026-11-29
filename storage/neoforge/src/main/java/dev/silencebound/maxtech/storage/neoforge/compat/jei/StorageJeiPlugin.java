@@ -68,9 +68,9 @@ public final class StorageJeiPlugin implements IModPlugin {
             for (RecipeHolder<StorageMachineRecipe> holder : recipes) {
                 research |= holder.value().research().isPresent();
             }
-            StorageMachineJeiCategory jeiCategory = new StorageMachineJeiCategory(category, research,
-                    registration.getJeiHelpers().getGuiHelper());
-            registration.addRecipeCategories(jeiCategory);
+            StorageMachineJeiCategory jeiCategory = StorageMachineJeiCategory.of(category, research,
+                    registration.getJeiHelpers().getGuiHelper(), registration.getJeiHelpers().getPlatformFluidHelper());
+            registration.addRecipeCategories(jeiCategory.category());
             built.add(new Entry(jeiCategory, List.copyOf(recipes)));
         }
         entries = List.copyOf(built);

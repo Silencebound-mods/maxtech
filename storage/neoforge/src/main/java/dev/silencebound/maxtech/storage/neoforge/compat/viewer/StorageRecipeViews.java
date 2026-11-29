@@ -15,8 +15,6 @@ import net.minecraft.world.item.crafting.RecipeType;
  * per entry of {@link #categories()}.
  */
 public final class StorageRecipeViews {
-    public static final String FE_PER_TICK_KEY = "recipe_viewer.maxtech_storage.fe_per_tick";
-    public static final String TOTAL_FE_KEY = "recipe_viewer.maxtech_storage.total_fe";
     public static final String RESEARCH_KEY = "recipe_viewer.maxtech_storage.research";
 
     private StorageRecipeViews() {

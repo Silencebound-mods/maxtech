@@ -16,6 +16,8 @@ import dev.latvian.mods.rhino.type.TypeInfo;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
+import dev.silencebound.maxtech.lib.api.recipe.KindInput;
+import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
@@ -36,6 +38,15 @@ public final class MachineRecipeComponents {
     public static final RecipeComponent<ItemInput> ITEM_INPUT = new ItemInputComponent(type("item_input"));
     /** An item output: the JSON object of {@link ItemOutput#CODEC} or an item stack. */
     public static final RecipeComponent<ItemOutput> ITEM_OUTPUT = new ItemOutputComponent(type("item_output"));
+    /**
+     * A tank input: the JSON object of {@link KindInput#CODEC}, {@code {kind: 'maxtech_lib:fluid', tag: 'c:water',
+     * amount: 1000}} for a tag or {@code {resource: {...}, amount: 1000}} for one resource.
+     */
+    public static final RecipeComponent<KindInput> KIND_INPUT = new CodecComponent<>(type("kind_input"),
+            KindInput.CODEC, KindInput.class);
+    /** A tank output: the JSON object of {@link KindOutput#CODEC}. */
+    public static final RecipeComponent<KindOutput> KIND_OUTPUT = new CodecComponent<>(type("kind_output"),
+            KindOutput.CODEC, KindOutput.class);
 
     private MachineRecipeComponents() {
     }
@@ -126,6 +137,29 @@ public final class MachineRecipeComponents {
         @Override
         public void buildUniqueId(UniqueIdBuilder builder, ItemOutput value) {
             builder.append(BuiltInRegistries.ITEM.getKey(value.item().create().getItem()));
+        }
+
+        @Override
+        public String toString() {
+            return type.identifier().toString();
+        }
+    }
+
+    /** A part a script writes as its JSON object only, read and written by the part's codec. */
+    private record CodecComponent<T>(ResourceKey<RecipeComponentType<?>> type, Codec<T> codec,
+            Class<T> valueClass) implements RecipeComponent<T> {
+        @Override
+        public TypeInfo typeInfo() {
+            return TypeInfo.OBJECT;
+        }
+
+        @Override
+        public T wrap(RecipeScriptContext cx, @Nullable Object from) {
+            if (valueClass.isInstance(from)) {
+                return valueClass.cast(from);
+            }
+            JsonElement json = JsonUtils.of(cx.cx(), from);
+            return codec.parse(cx.ops().json(), json).getOrThrow();
         }
 
         @Override
