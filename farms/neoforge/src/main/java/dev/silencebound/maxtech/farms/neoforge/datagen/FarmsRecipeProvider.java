@@ -6,6 +6,9 @@ import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeBuilder;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgradeRecipe;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -15,6 +18,7 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.data.recipes.SpecialRecipeBuilder;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.common.Tags;
@@ -31,6 +35,11 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .define('B', Items.GLASS_BOTTLE).define('I', Tags.Items.INGOTS_IRON)
                 .define('R', Tags.Items.DUSTS_REDSTONE).define('C', Tags.Items.INGOTS_COPPER)
                 .unlockedBy("has_redstone", has(Tags.Items.DUSTS_REDSTONE)).save(output);
+        vial("iron", Tags.Items.NUGGETS_IRON);
+        vial("gold", Tags.Items.NUGGETS_GOLD);
+        upgrade(SamplerUpgrades.Kind.RANGE, Tags.Items.ENDER_PEARLS);
+        upgrade(SamplerUpgrades.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
+        SpecialRecipeBuilder.special(SamplerUpgradeRecipe::new).save(output, MaxtechFarms.MOD_ID + ":sampler_upgrade");
         shaped(RecipeCategory.MISC, FarmsContent.LAB_HUB_ITEM.get()).pattern("IGI").pattern("CFC").pattern("IRI")
                 .define('I', Tags.Items.INGOTS_IRON).define('G', Tags.Items.GLASS_BLOCKS)
                 .define('C', Tags.Items.INGOTS_COPPER).define('F', Tags.Items.PLAYER_WORKSTATIONS_FURNACES)
@@ -73,6 +82,23 @@ final class FarmsRecipeProvider extends RecipeProvider {
         MachineRecipeBuilder.of(MixerRecipes.TYPE, registries.lookupOrThrow(Registries.ITEM)).input(additive, 1)
                 .tankInput(MixerRecipes.WATER, 1000).tankOutput(medium, 1000).energyPerTick(muPerTick).duration(ticks)
                 .save(output, MaxtechFarms.id("mixer/" + name));
+    }
+
+    private void vial(String metal, TagKey<Item> nugget) {
+        shapeless(RecipeCategory.MISC, FarmsContent.VIAL.get(), 4).requires(Items.GLASS_BOTTLE).requires(nugget)
+                .unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get()))
+                .save(output, MaxtechFarms.MOD_ID + ":vial_from_" + metal + "_nugget");
+    }
+
+    /** An upgrade item: four of the tier's metal around the kind's centre ingredient (copper, iron, diamond). */
+    private void upgrade(SamplerUpgrades.Kind kind, TagKey<Item> centre) {
+        List<TagKey<Item>> metals = List.of(Tags.Items.INGOTS_COPPER, Tags.Items.INGOTS_IRON, Tags.Items.GEMS_DIAMOND);
+        for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+            TagKey<Item> metal = metals.get(tier - 1);
+            shaped(RecipeCategory.MISC, FarmsContent.upgrade(kind, tier).get()).pattern(" M ").pattern("MCM")
+                    .pattern(" M ").define('M', metal).define('C', centre)
+                    .unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get())).save(output);
+        }
     }
 
     private void canister(Item canister, TagKey<Item> material) {

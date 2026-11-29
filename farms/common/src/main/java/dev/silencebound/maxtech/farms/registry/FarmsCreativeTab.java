@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -36,6 +37,12 @@ public final class FarmsCreativeTab {
                         output.accept(NutrientFluids.ENRICHED_BUCKET.get());
                         output.accept(NutrientFluids.ADVANCED_BUCKET.get());
                         output.accept(FarmsContent.SAMPLER.get());
+                        output.accept(FarmsContent.VIAL.get());
+                        for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
+                            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+                                output.accept(FarmsContent.upgrade(kind, tier).get());
+                            }
+                        }
                     }).build());
 
     private FarmsCreativeTab() {
