@@ -186,9 +186,13 @@ Where the 1.21.1 build intentionally differs from main:
 - The GameTest server has no `--tests` filter: `-Pgametest=<namespace>` (default `maxtech_lib`) sets `neoforge.enabledGameTestNamespaces`; a `:pattern` suffix is ignored, so a whole namespace runs.
 - Storage's saved data (`shim.saving.SavedDataType`, `CodecSavedData`) saves through the same codecs as on 26.1, but
   to `data/<namespace>_<path>.dat` instead of 26.1's `data/<namespace>/<path>.dat` (1.21.1 creates no subfolders), so
-  a 1.21.1 world opened on 26.1 would not find it. Unlike 26.1, a file that cannot be loaded whole (codec error,
+  a 1.21.1 world opened on 26.1 would not find it without main's `LegacySavedData`. Unlike 26.1, a file that cannot be loaded whole (codec error,
   partial result, unreadable NBT) is copied to `<file>.unreadable` before the first save over it; if the copy fails
   the data is not saved.
+- `LegacySavedData` (override) is the storage's own lookup: 1.21.1 already reads and writes the
+  `<namespace>_<path>.dat` file that main's version takes over on 26.1, so nothing is moved or renamed to `.migrated`
+  and a later 26.1 run still finds the file. Its GameTests (Lib's `SavedDataGameTests`, Storage's
+  `SavedDataLegacyGameTests`, both overrides) check a save and reload in place instead of main's take-over.
 - Block entity data on items (26.1's `TypedEntityData`) is 1.21.1's `CustomData` with the type's `id`
   (`shim.misc.TypedEntityData`).
 - `useItemOn` of Storage's blocks and parts returns an `ItemInteractionResult`: 26.1's `TRY_WITH_EMPTY_HAND` is

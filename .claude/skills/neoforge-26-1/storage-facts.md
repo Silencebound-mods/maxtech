@@ -1548,6 +1548,10 @@ Parts, by topic. A new section goes at the end of the part it fits:
   null, version)` is public and throws `FileNotFoundException` for a missing file. `SavedData.save(File, Provider)` is
   public and overridable; it writes only when dirty, through `IOUtilities.withIOWorker` (tests wait with
   `IOUtilities.waitUntilIOWorkerComplete()`). The port's `CodecSavedData` copies an unloadable file aside there.
+- 1.21.1's `DimensionType.getStorageFolder(dimension, root)` (verified 2026-11-29 in neoforge-21.1.268-sources) is
+  `root` for the overworld, `DIM-1` and `DIM1` for the nether and the end, else `dimensions/<namespace>/<path>`; a
+  level's `DimensionDataStorage` reads its `data` subfolder, the same folders main's `LegacySavedData.legacyFolder`
+  names, so the port's `LegacySavedData` needs no take-over.
 - `ContainerHelper.saveAllItems(ValueOutput, items)` writes `Items` as `ItemStackWithSlot` (`Slot` unsigned byte plus
   the stack's map codec), skipping empty stacks; `loadAllItems(ValueInput, items)` drops slots outside the list.
 - `Player.preventsBlockDrops()` returns `abilities.instabuild`. `AbstractContainerMenu.addStandardInventorySlots(c,
