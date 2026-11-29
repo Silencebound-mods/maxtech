@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.config.StorageConfigNames;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
+import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeViews;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.data.PackOutput;
 
@@ -27,6 +28,11 @@ final class StorageLanguageProvider extends ContentLanguageProvider {
             add(entry.titleKey(), entry.title());
             add(entry.descriptionKey(), entry.description());
         }
+        // Recipe viewer pages; StorageRecipeViews holds no JEI classes, so datagen runs without JEI.
+        for (StorageRecipeViews.Category category : StorageRecipeViews.categories()) {
+            add(category.titleKey(), StorageRecipeViews.englishTitle(category.kind()));
+        }
+        add(StorageRecipeViews.RESEARCH_KEY, "Needs research: %s");
         // The built-in logic templates' names and descriptions, so a translation can replace the English in their
         // files.
         BuiltInTemplates.all(item -> item).forEach((path, template) -> {

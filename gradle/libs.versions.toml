@@ -17,6 +17,13 @@ jspecify = "1.0.0"
 # KubeJS for 1.21.1 and its Rhino engine; compileOnly, from Modrinth's maven.
 kubejs = "2101.7.2-build.381"
 rhino = "2101.2.8-build.91+Rhino-1.21"
+# JEI for 1.21.1 NeoForge (compileOnly API, runtime only in dev runs). From BlameJared's maven.
+jei = "19.76.1.484"
+# Roughly Enough Items 16 (1.21.1 NeoForge); compileOnly API, runtime only with -PwithRei=true. REI needs Architectury and
+# Cloth Config at runtime; the versions are the ones its POM names.
+rei = "16.0.799"
+architectury = "13.0.6"
+cloth-config = "15.0.130"
 # Jade for 1.21.1 NeoForge; compileOnly, runtime only in dev runs.
 jade = "15.10.6+neoforge"
 # GuideME for 1.21.1 (the guides): required by Lib and bundled in its jar. From Maven Central.
@@ -33,6 +40,12 @@ junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
+jei-common-api = { module = "mezz.jei:jei-1.21.1-common-api", version.ref = "jei" }
+jei-neoforge-api = { module = "mezz.jei:jei-1.21.1-neoforge-api", version.ref = "jei" }
+jei-neoforge = { module = "mezz.jei:jei-1.21.1-neoforge", version.ref = "jei" }
+rei-neoforge = { module = "me.shedaniel:RoughlyEnoughItems-neoforge", version.ref = "rei" }
+architectury-neoforge = { module = "dev.architectury:architectury-neoforge", version.ref = "architectury" }
+cloth-config-neoforge = { module = "me.shedaniel.cloth:cloth-config-neoforge", version.ref = "cloth-config" }
 kubejs = { module = "maven.modrinth:kubejs", version.ref = "kubejs" }
 rhino = { module = "maven.modrinth:rhino", version.ref = "rhino" }
 jade-neoforge = { module = "maven.modrinth:jade", version.ref = "jade" }
