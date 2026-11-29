@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "#c:glass_blocks",
+    "I": "#c:ingots/iron",
+    "S": "#c:slime_balls",
+    "T": "maxtech_farms:lab_tube"
+  },
+  "pattern": [
+    "GSG",
+    "GTG",
+    "III"
+  ],
+  "result": {
+    "id": "maxtech_farms:gel_vat"
+  }
+}

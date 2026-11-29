@@ -1,0 +1,207 @@
+package dev.silencebound.maxtech.farms.neoforge.gametest;
+
+import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.hub.FarmsTasks;
+import dev.silencebound.maxtech.farms.hub.HubStorage;
+import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.lab.LabNetwork;
+import dev.silencebound.maxtech.farms.lab.LabRolls;
+import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
+import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import org.slf4j.Logger;
+
+/**
+ * Budgets for a lab with many specimens (Farms PRD 13.2): one batched pass rolls 128 gel vats into the hub, and the
+ * same lab between cycles costs its task group nothing. Each test has its own environment batch, so no other Farms test
+ * shares the task group while it measures; the lab is taken apart at the end so it rolls nothing in later batches.
+ */
+@EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
+public final class RollPerfGameTests {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_42x4x27");
+    private static final String BATCH = "perf_farms_rolls_batch";
+    private static final String IDLE = "perf_farms_rolls_idle";
+    private static final BlockPos HUB = new BlockPos(0, 1, 0);
+    /** Branches of tubes along x, at these z, each with a vat on both sides. */
+    private static final int[] BRANCHES = {1, 4, 7, 10};
+    private static final int BRANCH_LENGTH = 16;
+    private static final int VATS = BRANCHES.length * BRANCH_LENGTH * 2;
+    private static final int ROUNDS = 5;
+    private static final int MEASURED_TICKS = 200;
+    /** Median time of one batched pass rolling 128 cow specimens into the hub, costs and transaction included. */
+    private static final long BATCH_BUDGET_NANOS = 3_000_000;
+    /** Mean Farms task group time per tick while 128 specimens wait for their next cycle. */
+    private static final long IDLE_BUDGET_NANOS = 20_000;
+    private static final int SETTLE_TICKS = 40;
+
+    private RollPerfGameTests() {
+    }
+
+    @SubscribeEvent
+    static void registerFunctions(RegisterEvent event) {
+        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(BATCH),
+                () -> (Consumer<GameTestHelper>) RollPerfGameTests::batch);
+        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(IDLE),
+                () -> (Consumer<GameTestHelper>) RollPerfGameTests::idle);
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        register(event, BATCH, 400);
+        register(event, IDLE, SETTLE_TICKS + 2 * (MEASURED_TICKS + 1) + 200);
+    }
+
+    private static void register(RegisterGameTestsEvent event, String name, int maxTicks) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(name));
+        event.registerTest(MaxtechFarms.id(name),
+                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
+                        new TestData<>(environment, STRUCTURE, maxTicks, 0, true)));
+    }
+
+    /** One batched pass over 128 specimens: every specimen rolls, the cost is exact, within the budget. */
+    private static void batch(GameTestHelper helper) {
+        LabHubBlockEntity hub = build(helper);
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
+            helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
+        }).thenExecute(() -> {
+            LabRolls rolls = lab(helper).rolls();
+            PerfBudget.measureUnder(helper, BATCH, BATCH_BUDGET_NANOS, () -> {
+                long[] times = new long[ROUNDS];
+                for (int round = 0; round < ROUNDS; round++) {
+                    refill(hub);
+                    long now = helper.getLevel().getGameTime();
+                    hub.setNextRoll(now);
+                    long before = rolls.rolled();
+                    long start = System.nanoTime();
+                    rolls.runNow(now);
+                    times[round] = System.nanoTime() - start;
+                    helper.assertValueEqual(rolls.rolled() - before, (long) VATS, "specimens rolled in one pass");
+                    helper.assertValueEqual(hub.storage().tank().amount(),
+                            16_000L - VATS * FarmsServerConfig.rollsNutrientPerRoll(), "nutrient for one pass");
+                    helper.assertTrue(RollGameTests.count(hub, Items.BEEF) >= VATS, "every cow dropped beef");
+                }
+                Arrays.sort(times);
+                long median = times[ROUNDS / 2];
+                LOGGER.info("{}: {} specimens, median pass {} ms (budget {} ms).", BATCH, VATS, millis(median),
+                        millis(BATCH_BUDGET_NANOS));
+                return median;
+            }, median -> "one pass over " + VATS + " specimens takes " + millis(median) + " ms, over the "
+                    + millis(BATCH_BUDGET_NANOS) + " ms budget");
+            tearDown(helper);
+        }).thenSucceed();
+    }
+
+    /** 128 specimens between cycles: the lab's task and the group run nothing. */
+    private static void idle(GameTestHelper helper) {
+        LabHubBlockEntity hub = build(helper);
+        TaskGroup group = FarmsTasks.group(helper.getLevel());
+        long[] total = new long[1];
+        long[] lastRuns = new long[1];
+        long[] labRuns = new long[1];
+        int[] measured = new int[1];
+        PerfBudget.TickMeasurement measurement = PerfBudget.TickMeasurement.of(() -> {
+            total[0] = 0;
+            measured[0] = 0;
+            lastRuns[0] = group.runs();
+            labRuns[0] = lab(helper).rolls().runs();
+        }, () -> {
+            long runs = group.runs();
+            if (runs != lastRuns[0]) {
+                total[0] += group.lastPassNanos();
+                lastRuns[0] = runs;
+            }
+            measured[0]++;
+        }, () -> {
+            long mean = total[0] / Math.max(1, measured[0]);
+            long ran = lab(helper).rolls().runs() - labRuns[0];
+            LOGGER.info(
+                    "{}: {} specimens between cycles, {} lab runs in {} ticks; mean group time {} ms (budget {} ms).",
+                    IDLE, VATS, ran, measured[0], millis(mean), millis(IDLE_BUDGET_NANOS));
+            helper.assertValueEqual(ran, 0L, "runs of a lab between cycles");
+            return mean;
+        });
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
+            helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
+        }).thenExecute(() -> hub.setNextRoll(helper.getLevel().getGameTime() + 100_000))
+                .thenExecute(() -> lab(helper).rolls().wake()).thenIdle(SETTLE_TICKS)
+                .thenWaitUntil(PerfBudget.measureTicks(helper, IDLE, MEASURED_TICKS, IDLE_BUDGET_NANOS, measurement,
+                        mean -> VATS + " specimens between cycles take " + millis(mean) + " ms per tick, over the "
+                                + millis(IDLE_BUDGET_NANOS) + " ms budget"))
+                .thenExecute(() -> tearDown(helper)).thenSucceed();
+    }
+
+    /**
+     * A hub at {@link #HUB}, a spine of tubes along z at x 0 and four branches along x, each with 16 vats on both sides
+     * holding a cow specimen; the hub full of medium and MU.
+     */
+    private static LabHubBlockEntity build(GameTestHelper helper) {
+        helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
+        LabHubBlockEntity hub = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+        refill(hub);
+        int last = BRANCHES[BRANCHES.length - 1];
+        for (int z = 1; z <= last; z++) {
+            helper.setBlock(new BlockPos(0, 1, z), LabTubes.TUBE.block().get());
+        }
+        ItemStack cow = RollGameTests.specimen("cow");
+        for (int z : BRANCHES) {
+            for (int x = 1; x <= BRANCH_LENGTH; x++) {
+                helper.setBlock(new BlockPos(x, 1, z), LabTubes.TUBE.block().get());
+                RollGameTests.vatAt(helper, new BlockPos(x, 1, z - 1), null).setSpecimen(cow);
+                RollGameTests.vatAt(helper, new BlockPos(x, 1, z + 1), null).setSpecimen(cow);
+            }
+        }
+        return hub;
+    }
+
+    private static void refill(LabHubBlockEntity hub) {
+        hub.storage().tank().set(FluidKey.of(NutrientFluids.BASIC_SOURCE.get()), 16_000);
+        hub.energy().setStored(100_000);
+        for (int slot = HubStorage.OUTPUT_FIRST; slot < HubStorage.SAMPLER; slot++) {
+            hub.storage().slots().set(slot, ItemStack.EMPTY);
+        }
+    }
+
+    /** Removes the hub, so the 128 specimens roll nothing in later batches. */
+    private static void tearDown(GameTestHelper helper) {
+        helper.setBlock(HUB, Blocks.AIR);
+    }
+
+    private static LabNetwork lab(GameTestHelper helper) {
+        LabNetwork lab = LabNetwork.at(helper.getLevel(), helper.absolutePos(new BlockPos(0, 1, 1))).orElse(null);
+        if (lab == null) {
+            throw helper.assertionException("no lab network");
+        }
+        return lab;
+    }
+
+    private static String millis(long nanos) {
+        return String.format(Locale.ROOT, "%.4f", nanos / 1_000_000.0);
+    }
+}

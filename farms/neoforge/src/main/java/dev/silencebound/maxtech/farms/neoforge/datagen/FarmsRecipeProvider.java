@@ -47,6 +47,10 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .define('C', Tags.Items.INGOTS_COPPER).define('B', Tags.Items.BUCKETS_EMPTY)
                 .define('R', Tags.Items.DUSTS_REDSTONE).unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
                 .save(output);
+        shaped(RecipeCategory.MISC, FarmsContent.GEL_VAT_ITEM.get()).pattern("GSG").pattern("GTG").pattern("III")
+                .define('G', Tags.Items.GLASS_BLOCKS).define('S', Tags.Items.SLIME_BALLS)
+                .define('T', LabTubes.TUBE.item().get()).define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_lab_tube", has(LabTubes.TUBE.item().get())).save(output);
         canister(FarmsContent.CANISTER_SMALL.get(), Tags.Items.INGOTS_IRON);
         canister(FarmsContent.CANISTER_MEDIUM.get(), Tags.Items.INGOTS_GOLD);
         canister(FarmsContent.CANISTER_LARGE.get(), Tags.Items.GEMS_DIAMOND);

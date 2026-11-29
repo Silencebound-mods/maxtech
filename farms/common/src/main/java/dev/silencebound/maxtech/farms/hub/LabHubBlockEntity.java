@@ -34,7 +34,8 @@ import org.jspecify.annotations.Nullable;
  * only for a sampler that waits for charge, and then not before the next step. Other mods reach the tank, the fuel
  * slot, the output and the FE input through the capabilities the loader glue registers. Beside a lab tube the hub runs
  * that lab network, and its MU store becomes the buffer of the lab's energy network ({@link LabNetwork}); a lab takes
- * only one hub, so another one on the same tubes stays out of it ({@link LabLink#REFUSED}). Server thread only.
+ * only one hub, so another one on the same tubes stays out of it ({@link LabLink#REFUSED}). The lab's specimens roll
+ * into the output buffer, and the hub keeps the game time of their next roll. Server thread only.
  */
 public final class LabHubBlockEntity extends BlockEntity {
     /** How the hub stands towards the lab tubes beside it. */
@@ -73,6 +74,10 @@ public final class LabHubBlockEntity extends BlockEntity {
 
         @Override
         public void outputChanged() {
+            LabNetwork running = lab;
+            if (running != null && running.isAlive()) {
+                running.hubOutputChanged(LabHubBlockEntity.this);
+            }
             // A fuel remainder that did not fit may fit now.
             Level current = level;
             if (current != null && !burner.isBurning() && storage.hasFuel(current)) {
@@ -106,6 +111,8 @@ public final class LabHubBlockEntity extends BlockEntity {
     private boolean running;
     /** Game tick from which the next sampler charging step may run; steps are at least {@link #BURN_STEP} apart. */
     private long nextCharge = Long.MIN_VALUE;
+    /** Game time of the lab's next roll, or -1 while it has no cycle running ({@code LabRolls}); saved. */
+    private long nextRoll = -1;
 
     public LabHubBlockEntity(BlockPos pos, BlockState state) {
         super(FarmsContent.LAB_HUB_ENTITY.get(), pos, state);
@@ -223,6 +230,23 @@ public final class LabHubBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * Game time of the next roll of the lab this hub runs, or -1 while no cycle runs. Kept here so it is saved with the
+     * hub: after a reload the lab goes on mid-cycle.
+     */
+    public long nextRoll() {
+        return nextRoll;
+    }
+
+    /** Sets the next roll's game time (-1: no cycle); called by the lab's rolls only. */
+    public void setNextRoll(long gameTime) {
+        long value = Math.max(-1, gameTime);
+        if (value != nextRoll) {
+            nextRoll = value;
+            setChanged();
+        }
+    }
+
     /** Whether the hub holds nothing worth keeping on its dropped item. */
     public boolean isPristine() {
         return storage.isEmpty() && energy.stored() == 0 && !burner.isBurning();
@@ -306,6 +330,9 @@ public final class LabHubBlockEntity extends BlockEntity {
         out.putLong("energy", energy.stored());
         out.putInt("burn_left", burner.burnLeft());
         out.putInt("burn_total", burner.burnTotal());
+        if (nextRoll >= 0) {
+            out.putLong("next_roll", nextRoll);
+        }
     }
 
     @Override
@@ -314,6 +341,7 @@ public final class LabHubBlockEntity extends BlockEntity {
         storage.load(in);
         energy.setStored(in.getLongOr("energy", 0));
         burner.load(in.getIntOr("burn_left", 0), in.getIntOr("burn_total", 0));
+        nextRoll = in.getLongOr("next_roll", -1);
     }
 
     /** Charges the sampler and burns fuel into the MU store while there is work; sleeps otherwise. */
