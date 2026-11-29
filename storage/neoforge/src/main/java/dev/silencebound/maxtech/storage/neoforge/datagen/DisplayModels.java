@@ -47,23 +47,44 @@ final class DisplayModels {
     private static final float[][] TOP_LEFT = {{14, 14, 13}, {16, 16, 14}};
     private static final float[][] TOP_RIGHT = {{0, 14, 13}, {2, 16, 14}};
 
+    /** The full block's glass: its front is 1 px behind the face, where the renderer draws the picture. */
+    private static final float[][] FULL_GLASS = {{0, 0, 1}, {16, 16, 16}};
+    private static final float[][] FULL_LEFT = flat(LEFT);
+    private static final float[][] FULL_RIGHT = flat(RIGHT);
+    private static final float[][] FULL_BOTTOM = flat(BOTTOM);
+    private static final float[][] FULL_TOP = flat(TOP);
+    private static final float[][] FULL_BOTTOM_LEFT = flat(BOTTOM_LEFT);
+    private static final float[][] FULL_BOTTOM_RIGHT = flat(BOTTOM_RIGHT);
+    private static final float[][] FULL_TOP_LEFT = flat(TOP_LEFT);
+    private static final float[][] FULL_TOP_RIGHT = flat(TOP_RIGHT);
+
     private DisplayModels() {
     }
 
     static void generate(BlockModelGenerators blockModels) {
         TextureMapping textures = new TextureMapping().put(SCREEN, texture("screen")).put(FRAME, texture("frame"))
                 .put(EDGE, texture("edge")).put(BACK, texture("side")).put(TextureSlot.PARTICLE, texture("side"));
-        Identifier glass = model(blockModels, "display_panel", textures, GLASS);
-        Identifier left = model(blockModels, "display_panel_frame_left", textures, LEFT);
-        Identifier right = model(blockModels, "display_panel_frame_right", textures, RIGHT);
-        Identifier bottom = model(blockModels, "display_panel_frame_bottom", textures, BOTTOM);
-        Identifier top = model(blockModels, "display_panel_frame_top", textures, TOP);
-        Identifier bottomLeft = model(blockModels, "display_panel_corner_bottom_left", textures, BOTTOM_LEFT);
-        Identifier bottomRight = model(blockModels, "display_panel_corner_bottom_right", textures, BOTTOM_RIGHT);
-        Identifier topLeft = model(blockModels, "display_panel_corner_top_left", textures, TOP_LEFT);
-        Identifier topRight = model(blockModels, "display_panel_corner_top_right", textures, TOP_RIGHT);
+        blockState(blockModels, textures, DisplayContent.PANEL.get(), "display_panel", GLASS, LEFT, RIGHT, BOTTOM, TOP,
+                BOTTOM_LEFT, BOTTOM_RIGHT, TOP_LEFT, TOP_RIGHT);
+        blockState(blockModels, textures, DisplayContent.FULL.get(), "full_display", FULL_GLASS, FULL_LEFT, FULL_RIGHT,
+                FULL_BOTTOM, FULL_TOP, FULL_BOTTOM_LEFT, FULL_BOTTOM_RIGHT, FULL_TOP_LEFT, FULL_TOP_RIGHT);
+    }
 
-        Block block = DisplayContent.PANEL.get();
+    /** The multipart state of {@code block} from its glass and frame boxes, and its fully framed item model. */
+    private static void blockState(BlockModelGenerators blockModels, TextureMapping textures, Block block, String name,
+            float[][] glassBox, float[][] leftBox, float[][] rightBox, float[][] bottomBox, float[][] topBox,
+            float[][] bottomLeftBox, float[][] bottomRightBox, float[][] topLeftBox, float[][] topRightBox) {
+        float glassFrom = glassBox[0][2];
+        Identifier glass = model(blockModels, name, textures, glassFrom, glassBox);
+        Identifier left = model(blockModels, name + "_frame_left", textures, glassFrom, leftBox);
+        Identifier right = model(blockModels, name + "_frame_right", textures, glassFrom, rightBox);
+        Identifier bottom = model(blockModels, name + "_frame_bottom", textures, glassFrom, bottomBox);
+        Identifier top = model(blockModels, name + "_frame_top", textures, glassFrom, topBox);
+        Identifier bottomLeft = model(blockModels, name + "_corner_bottom_left", textures, glassFrom, bottomLeftBox);
+        Identifier bottomRight = model(blockModels, name + "_corner_bottom_right", textures, glassFrom, bottomRightBox);
+        Identifier topLeft = model(blockModels, name + "_corner_top_left", textures, glassFrom, topLeftBox);
+        Identifier topRight = model(blockModels, name + "_corner_top_right", textures, glassFrom, topRightBox);
+
         MultiPartGenerator states = MultiPartGenerator.multiPart(block);
         for (Direction facing : Direction.values()) {
             VariantMutator turn = turn(facing);
@@ -83,9 +104,14 @@ final class DisplayModels {
         }
         blockModels.blockStateOutput.accept(states);
 
-        Identifier item = model(blockModels, "display_panel_framed", textures, GLASS, LEFT, RIGHT, BOTTOM, TOP,
-                BOTTOM_LEFT, BOTTOM_RIGHT, TOP_LEFT, TOP_RIGHT);
+        Identifier item = model(blockModels, name + "_framed", textures, glassFrom, glassBox, leftBox, rightBox,
+                bottomBox, topBox, bottomLeftBox, bottomRightBox, topLeftBox, topRightBox);
         blockModels.itemModelOutput.accept(block.asItem(), ItemModelUtils.plainModel(item));
+    }
+
+    /** A frame piece of the panel moved to the full block's face: 1 px deep from the front, z 0 to 1. */
+    private static float[][] flat(float[][] piece) {
+        return new float[][]{{piece[0][0], piece[0][1], 0}, {piece[1][0], piece[1][1], 1}};
     }
 
     /**
@@ -121,7 +147,7 @@ final class DisplayModels {
 
     /** A model of the boxes given as {from, to} pairs: glass (behind z 14) or frame pieces (in front of it). */
     private static Identifier model(BlockModelGenerators blockModels, String name, TextureMapping textures,
-            float[][]... boxes) {
+            float glassFrom, float[][]... boxes) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
                 .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(SCREEN)
                 .requiredTextureSlot(FRAME).requiredTextureSlot(EDGE).requiredTextureSlot(BACK)
@@ -129,7 +155,7 @@ final class DisplayModels {
         for (float[][] box : boxes) {
             float[] from = box[0];
             float[] to = box[1];
-            boolean glass = from[2] >= GLASS[0][2];
+            boolean glass = from[2] >= glassFrom;
             builder.element(element -> {
                 element.from(from[0], from[1], from[2]).to(to[0], to[1], to[2]);
                 for (Direction face : Direction.values()) {

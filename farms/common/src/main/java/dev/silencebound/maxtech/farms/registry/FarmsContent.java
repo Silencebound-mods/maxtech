@@ -5,6 +5,10 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlock;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.FluidPortBlock;
 import dev.silencebound.maxtech.farms.lab.FluidPortBlockEntity;
+import dev.silencebound.maxtech.farms.mixer.MixerBlock;
+import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.nutrient.CanisterItem;
+import dev.silencebound.maxtech.farms.nutrient.CanisterTier;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
@@ -25,6 +29,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import com.mojang.serialization.Codec;
+// PLATFORM-LEAK: NeoForge's fluid content component, the canister's contents.
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 
 /** Farms' blocks, items, block entities and data components. */
 public final class FarmsContent {
@@ -47,6 +53,11 @@ public final class FarmsContent {
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<Long>> SAMPLER_CHARGE = COMPONENTS
             .register("sampler_charge", () -> DataComponentType.<Long>builder().persistent(Codec.LONG)
                     .networkSynchronized(ByteBufCodecs.VAR_LONG).ignoreSwapAnimation().build());
+
+    /** The medium a canister holds; absent on an empty one. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<SimpleFluidContent>> CANISTER_FLUID = COMPONENTS
+            .register("canister_fluid", () -> DataComponentType.<SimpleFluidContent>builder()
+                    .persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
 
     public static final RegistryEntry<Item, SpecimenItem> SPECIMEN = ITEMS.register("specimen",
             (Identifier id) -> new SpecimenItem(properties(id).stacksTo(SpecimenItem.MAX_STACK)));
@@ -71,11 +82,29 @@ public final class FarmsContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<FluidPortBlockEntity>> FLUID_PORT_ENTITY = BLOCK_ENTITIES
             .register("fluid_port", () -> new BlockEntityType<>(FluidPortBlockEntity::new, Set.of(FLUID_PORT.get())));
 
+    public static final RegistryEntry<Item, CanisterItem> CANISTER_SMALL = canister(CanisterTier.SMALL);
+    public static final RegistryEntry<Item, CanisterItem> CANISTER_MEDIUM = canister(CanisterTier.MEDIUM);
+    public static final RegistryEntry<Item, CanisterItem> CANISTER_LARGE = canister(CanisterTier.LARGE);
+
+    public static final RegistryEntry<Block, MixerBlock> MIXER = BLOCKS.register("mixer",
+            (Identifier id) -> new MixerBlock(
+                    BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))
+                            .mapColor(MapColor.METAL).strength(3.5F).sound(SoundType.METAL)));
+    public static final RegistryEntry<Item, BlockItem> MIXER_ITEM = ITEMS.register("mixer",
+            (Identifier id) -> new BlockItem(MIXER.get(), properties(id).useBlockDescriptionPrefix()));
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MixerBlockEntity>> MIXER_ENTITY = BLOCK_ENTITIES
+            .register("mixer", () -> new BlockEntityType<>(MixerBlockEntity::new, Set.of(MIXER.get())));
+
     private FarmsContent() {
     }
 
     /** Loads the class so the registrars exist before registration; called from {@link MaxtechFarms#init()}. */
     public static void init() {
+    }
+
+    private static RegistryEntry<Item, CanisterItem> canister(CanisterTier tier) {
+        return ITEMS.register(tier.id(),
+                (Identifier id) -> new CanisterItem(properties(id).stacksTo(CanisterItem.EMPTY_STACK), tier));
     }
 
     private static Item.Properties properties(Identifier id) {

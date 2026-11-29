@@ -1,7 +1,11 @@
 package dev.silencebound.maxtech.storage.energy;
 
+import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import java.util.function.Consumer;
@@ -19,11 +23,15 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.BlockPlaceContext;
 
 /**
- * An energy cell's item: shows the FE it carries (a bar and a tooltip line), and refuses to place a tier the placing
- * player's team has not researched yet. A cell placed without a player (a dispenser or another mod's placer) is not
- * checked.
+ * An energy cell's item: shows the FE it carries (a bar and a tooltip line, with the difference in capacity while
+ * another energy cell is held), and refuses to place a tier the placing player's team has not researched yet. A cell
+ * placed without a player (a dispenser or another mod's placer) is not checked.
  */
 public final class EnergyCellItem extends BlockItem {
+    /** Energy cells compare with energy cells: held over another, the tooltip shows the difference in capacity. */
+    public static final Identifier COMPARE_GROUP = MaxtechStorage.id("energy_cell");
+    /** The compared stat: the capacity in MU. */
+    public static final String CAPACITY_STAT = "capacity";
     private static final int BAR_COLOUR = 0x3CB8D0;
 
     private final EnergyCellTier tier;
@@ -74,7 +82,10 @@ public final class EnergyCellItem extends BlockItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
             Consumer<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, lines, flag);
-        lines.accept(Component.translatable(EnergyContent.STORED_KEY, InfoFormat.number(stored(stack)),
-                InfoFormat.number(tier.capacity())).withStyle(ChatFormatting.GRAY));
+        long stored = stored(stack);
+        Tooltips.builder(AccentTheme.LIB).comparesAs(COMPARE_GROUP).bar(TooltipBar.ENERGY,
+                Component.translatable(EnergyContent.STORED_KEY, InfoFormat.number(stored),
+                        InfoFormat.number(tier.capacity())).withStyle(ChatFormatting.GRAY),
+                stored, tier.capacity()).compare(CAPACITY_STAT, tier.capacity()).appendTo(lines);
     }
 }

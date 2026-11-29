@@ -12,9 +12,19 @@ final class FarmsLanguageProvider extends LanguageProvider {
 
     @Override
     protected void addTranslations() {
+        add("block.maxtech_farms.basic_medium", "Basic Medium");
         add("block.maxtech_farms.fluid_port", "Lab Fluid Port");
         add("block.maxtech_farms.lab_hub", "Lab Hub");
         add("block.maxtech_farms.lab_tube", "Lab Tube");
+        add("block.maxtech_farms.mixer", "Mixer");
+        add("container.maxtech_farms.mixer", "Mixer");
+        add("recipe_category.maxtech_farms.mixer", "Mixing");
+        add("fluid_type.maxtech_farms.basic_medium", "Basic Medium");
+        add("gui.maxtech_farms.mixer.inventory", "Inventory");
+        add("item.maxtech_farms.basic_medium_bucket", "Basic Medium Bucket");
+        add("item.maxtech_farms.canister_large", "Large Canister");
+        add("item.maxtech_farms.canister_medium", "Medium Canister");
+        add("item.maxtech_farms.canister_small", "Small Canister");
         add("container.maxtech_farms.lab_hub", "Lab Hub");
         add("gui.maxtech_farms.lab_hub.inventory", "Inventory");
         add("gui.maxtech_farms.lab_hub.output", "Output");
@@ -28,6 +38,13 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("item.maxtech_farms.specimen", "Specimen");
         add("item.maxtech_farms.specimen.named", "%s Specimen");
         add("itemGroup.maxtech_farms", "MaxTech Farms");
+        add("maxtech_farms.configuration.canister", "Canisters");
+        add("maxtech_farms.configuration.canister.largeMb", "Large canister (mB)");
+        add("maxtech_farms.configuration.canister.largeMb.tooltip", "Medium the large canister holds, in mB.");
+        add("maxtech_farms.configuration.canister.mediumMb", "Medium canister (mB)");
+        add("maxtech_farms.configuration.canister.mediumMb.tooltip", "Medium the medium canister holds, in mB.");
+        add("maxtech_farms.configuration.canister.smallMb", "Small canister (mB)");
+        add("maxtech_farms.configuration.canister.smallMb.tooltip", "Medium the small canister holds, in mB.");
         add("maxtech_farms.configuration.hub", "Lab hub");
         add("maxtech_farms.configuration.hub.energyCapacity", "Energy capacity (MU)");
         add("maxtech_farms.configuration.hub.energyCapacity.tooltip", "MU the lab hub stores.");
@@ -39,6 +56,10 @@ final class FarmsLanguageProvider extends LanguageProvider {
                 "MU per tick the lab hub moves from its store into its sampler.");
         add("maxtech_farms.configuration.hub.tankCapacity", "Tank capacity (mB)");
         add("maxtech_farms.configuration.hub.tankCapacity.tooltip", "Nutrient the lab hub's tank holds, in mB.");
+        add("maxtech_farms.configuration.mixer", "Mixer");
+        add("maxtech_farms.configuration.mixer.tankCapacity", "Tank capacity (mB)");
+        add("maxtech_farms.configuration.mixer.tankCapacity.tooltip",
+                "Water and medium each of the mixer's two tanks hold, in mB.");
         add("maxtech_farms.configuration.preset", "Preset");
         add("maxtech_farms.configuration.preset.tooltip",
                 "Default bundle for the values below: standalone, pack, custom, or the name of a JSON file in config/maxtech_farms/presets/. Values you edit are kept; untouched values follow the preset, also across mod updates. custom never changes any value.");
@@ -60,6 +81,8 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("specimen.maxtech_farms.trait.frugal", "Frugal");
         add("specimen.maxtech_farms.trait.hardy", "Hardy");
         add("specimen.maxtech_farms.trait.lucky", "Lucky");
+        add("tooltip.maxtech_farms.canister.empty", "Empty, holds %s mB");
+        add("tooltip.maxtech_farms.canister.filled", "%s / %s mB %s");
         add("tooltip.maxtech_farms.sampler.charge", "Charge: %s / %s MU");
         add("tooltip.maxtech_farms.sampler.cost", "%s MU per sample");
         add("tooltip.maxtech_farms.sampler.usage", "Hold use on a mob to take a specimen");

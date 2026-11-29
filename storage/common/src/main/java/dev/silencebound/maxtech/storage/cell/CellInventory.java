@@ -55,6 +55,10 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private long fluidBytes;
     private final long keptBytes;
     private boolean closed;
+    /** Committed changes since mounting, for writers of the item's {@link CellContents}. */
+    private int changes;
+    /** {@link #changes} when the item's summary was last written; -1 before the first write. */
+    private int summarized = -1;
     private boolean draining;
     private boolean extractsHeld;
     private @Nullable Listener listener;
@@ -281,6 +285,28 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         return counts.count(id);
     }
 
+    /** How many transactions changed the contents since the cell was mounted; any change moves it on. */
+    public int changes() {
+        return changes;
+    }
+
+    /** The content summary for the item's tooltip; one pass over the contents. */
+    public CellContents summary() {
+        return CellContents.of(counts.view(), keys);
+    }
+
+    /**
+     * Whether the item's summary needs writing: true once after mounting and once after each change, false until the
+     * next change. A writer that gets true writes {@link #summary()}.
+     */
+    public boolean takeSummaryChange() {
+        if (summarized == changes) {
+            return false;
+        }
+        summarized = changes;
+        return true;
+    }
+
     /** The cell's id in {@link CellStorage}. */
     public long id() {
         return cell.id;
@@ -395,6 +421,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         voidAmounts.clear();
         // A transaction that only destroyed overflow changed nothing stored.
         if (size > 0) {
+            changes++;
             storage.setDirty();
             onCommit.run();
         }

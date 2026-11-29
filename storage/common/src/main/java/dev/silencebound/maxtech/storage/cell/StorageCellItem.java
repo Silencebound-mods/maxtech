@@ -1,11 +1,21 @@
 package dev.silencebound.maxtech.storage.cell;
 
+import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
+import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
+import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
+import dev.silencebound.maxtech.lib.api.text.TooltipSection;
+import dev.silencebound.maxtech.lib.api.text.TooltipState;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.recovery.CellRecovery;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -19,7 +29,8 @@ import org.jspecify.annotations.Nullable;
  * A storage cell (PRD 7.2, the cell builder): one item per casing. The item holds only its {@link CellData}: the parts
  * it is built from, its id and a cache of its stats; the contents live in {@link CellStorage}. Its name carries its
  * type ("Small Item Storage Cell") and its tooltip the bytes used and the kinds held, as of the last time it left a
- * drive or its drive was saved, then its parts.
+ * drive or its drive was saved, then (with Shift) a preview of its biggest kinds ({@link CellContents}) and its parts.
+ * Held over another cell, it shows the difference in capacity.
  */
 public class StorageCellItem extends Item {
     public static final String BYTES_KEY = "tooltip.maxtech_storage.cell.bytes";
@@ -33,6 +44,11 @@ public class StorageCellItem extends Item {
     public static final String FUZZY_KEY = "tooltip.maxtech_storage.cell.fuzzy";
     public static final String DENY_KEY = "tooltip.maxtech_storage.cell.deny";
     public static final String DENY_FUZZY_KEY = "tooltip.maxtech_storage.cell.deny_fuzzy";
+
+    /** Cells compare with cells: held over another, the tooltip shows the difference in capacity. */
+    public static final Identifier COMPARE_GROUP = MaxtechStorage.id("storage_cell");
+    /** The compared stat: the capacity in bytes. */
+    public static final String CAPACITY_STAT = "bytes";
 
     private final CellCasing casing;
 
@@ -60,6 +76,15 @@ public class StorageCellItem extends Item {
         return stack.get(ModDataComponents.CELL.get());
     }
 
+    /** Sets {@code stack}'s content summary, or removes it when {@code contents} is empty. */
+    public static void setContents(ItemStack stack, CellContents contents) {
+        if (contents.isEmpty()) {
+            stack.remove(ModDataComponents.CELL_CONTENTS.get());
+        } else {
+            stack.set(ModDataComponents.CELL_CONTENTS.get(), contents);
+        }
+    }
+
     @Override
     public Component getName(ItemStack stack) {
         CellData data = data(stack);
@@ -84,29 +109,49 @@ public class StorageCellItem extends Item {
                 ? data.totalBytes()
                 : StorageServerConfig.loadedOr(() -> data.capacity(casing), 0);
         Object shownTotal = total > 0 ? total : "?";
-        lines.accept(Component.translatable(BYTES_KEY, data.usedBytes(), shownTotal).withStyle(ChatFormatting.GRAY));
-        lines.accept(Component.translatable(KINDS_KEY, data.kinds()).withStyle(ChatFormatting.GRAY));
+        TooltipBuilder tooltip = Tooltips.builder(AccentTheme.LIB);
+        Component bytes = Component.translatable(BYTES_KEY, data.usedBytes(), shownTotal)
+                .withStyle(ChatFormatting.GRAY);
+        tooltip.comparesAs(COMPARE_GROUP);
+        if (total > 0) {
+            tooltip.bar(TooltipBar.STORAGE, bytes, data.usedBytes(), total).compare(CAPACITY_STAT, total);
+        } else {
+            tooltip.stat(TooltipIcon.BYTES, bytes);
+        }
+        tooltip.stat(TooltipIcon.KINDS, Component.translatable(KINDS_KEY, data.kinds()).withStyle(ChatFormatting.GRAY));
         if (data.kept() > 0) {
-            lines.accept(Component.translatable(KEPT_KEY, data.kept()).withStyle(ChatFormatting.GOLD));
+            tooltip.section(TooltipSection.STATE).state(TooltipState.ACTION,
+                    Component.translatable(KEPT_KEY, data.kept()));
         }
-        lines.accept(Component.translatable(MEMORY_KEY, data.memory().size(), casing.memorySlots())
-                .withStyle(ChatFormatting.DARK_GRAY));
-        if (casing.bulk()) {
-            lines.accept(Component.translatable(BULK_KEY).withStyle(ChatFormatting.DARK_GRAY));
+        CellContents contents = stack.get(ModDataComponents.CELL_CONTENTS.get());
+        // The contents and parts are details: the drawn tooltip shows them while Shift is held, text views always.
+        if (contents != null && !contents.isEmpty()) {
+            tooltip.detail(TooltipDetail.SHIFT,
+                    held -> held.section(TooltipSection.CONTENTS).preview(contents.preview(), contents.kinds()));
         }
-        for (Item addon : data.addons()) {
-            lines.accept(Component.translatable(ADDONS_KEY, Component.translatable(addon.getDescriptionId()))
-                    .withStyle(ChatFormatting.DARK_AQUA));
-        }
-        if ((data.has(CellAddon.PARTITION) || data.has(CellAddon.VOID_OVERFLOW)) && !data.filter().isBlank()) {
-            lines.accept(Component
-                    .translatable(filterKey(data.filter()),
-                            data.filter().entries().size() + data.filter().kept().size())
-                    .withStyle(ChatFormatting.DARK_AQUA));
-        }
+        tooltip.detail(TooltipDetail.SHIFT, parts -> {
+            parts.section(TooltipSection.ABOUT)
+                    .line(Component.translatable(MEMORY_KEY, data.memory().size(), casing.memorySlots())
+                            .withStyle(ChatFormatting.DARK_GRAY));
+            if (casing.bulk()) {
+                parts.line(Component.translatable(BULK_KEY).withStyle(ChatFormatting.DARK_GRAY));
+            }
+            for (Item addon : data.addons()) {
+                parts.line(Component.translatable(ADDONS_KEY, Component.translatable(addon.getDescriptionId()))
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            }
+            if ((data.has(CellAddon.PARTITION) || data.has(CellAddon.VOID_OVERFLOW)) && !data.filter().isBlank()) {
+                parts.line(Component
+                        .translatable(filterKey(data.filter()),
+                                data.filter().entries().size() + data.filter().kept().size())
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            }
+        });
         if (flag.isAdvanced() && data.hasId()) {
-            lines.accept(Component.translatable(ID_KEY, data.id()).withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.section(TooltipSection.ABOUT)
+                    .line(Component.translatable(ID_KEY, data.id()).withStyle(ChatFormatting.DARK_GRAY));
         }
+        tooltip.appendTo(lines);
     }
 
     /** The tooltip line's key for a filter: allow or deny list, exact or fuzzy. */

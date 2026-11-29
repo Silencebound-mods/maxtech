@@ -6,6 +6,7 @@ navigation:
 item_ids:
   - maxtech_storage:display_panel
   - maxtech_storage:display_panel_part
+  - maxtech_storage:full_display
   - maxtech_storage:smart_label
 ---
 
@@ -24,6 +25,18 @@ the source, style and window, and the settings follow with a preview of the face
 source uses; the source button opens the sources by group (counts, rates, power, storage, text and lists), and the
 presets button goes back to the grid. Graphs need the Holographic Displays [research](research.md).
 
+A panel links to a [cable](cables.md) only through its back, where the plate sits against the block behind it, so run
+the cable behind the screen.
+
+## Full-block display
+
+A <ItemLink id="maxtech_storage:full_display" /> is a whole block with the screen on one face and the same settings,
+sources and styles as a panel. It joins walls only with other full-block displays and links to cables on its five sides
+without the screen. Craft it from a panel and a small cell casing; the settings come along. One shapeless craft turns it back into the
+panel with its settings and returns the casing.
+
+<RecipeFor id="maxtech_storage:full_display" />
+
 ## Styles
 
 The mode button also offers faces for a value: a big number with an arrow for where it is heading, progress toward a
@@ -37,6 +50,27 @@ and a rate per minute (what came in minus what went out; it counts only while so
 the stacked bar splits the used bytes into items, fluids and other. **Time left** says "Full in 3 h" or "Empty in
 20 min" from how the value moved over the window, against the target or maximum. **Hourly bars** turns a history chart
 into one bar per hour, and the **ticker** scrolls the text, the newest notices or the value on one line.
+
+## Custom displays
+
+**Edit as text** on the preset grid opens the face as a template, filled with what the settings show. Each line is a
+line of the face; saving makes the display custom, and **Back to preset** (click twice) shows the preset again. Up to
+<Config key="display.templateLines" /> lines and <Config key="display.templatePlaceholders" /> placeholders; the line
+under the editor names the first mistake by line and column. Item ids without a namespace mean `minecraft:`.
+
+| Placeholder | Shows |
+| --- | --- |
+| `{count iron_ingot}`, `{count #c:ingots/iron}` | stored amount of an item or a tag |
+| `{rate iron_ingot 5m}` | change of that amount per minute over `10s` to `1h` (default `1m`) |
+| `{top 1}` | the most stored item and its count (up to `{top 16}`) |
+| `{bytes used}`, `{bytes free}`, `{bytes percent}` | cell bytes |
+| `{power stored}`, `{power in}`, `{power out}` | stored MU, MU per tick in and out |
+| `{eta full}`, `{eta empty}` | time until the cells are full or empty |
+| `{jobs running}`, `{job iron_ingot progress}`, `{alarms count}` | crafting jobs, a job's percent, active alarms |
+
+Tags: `{cyan}`, `{amber}`, `{green}`, `{red}`, `{gold}`, `{dim}`, `{bright}` and `{bold}`, each closed by `{/}`;
+`{right}` puts the rest of the line against the right edge. Write `\{` for a brace. Values are read only while someone
+sees the display.
 
 ## History charts
 

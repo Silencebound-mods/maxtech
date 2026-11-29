@@ -2,9 +2,12 @@ package dev.silencebound.maxtech.lib.neoforge.compat.kubejs;
 
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
 import dev.latvian.mods.kubejs.recipe.component.RecipeComponentTypeRegistry;
+import dev.latvian.mods.kubejs.recipe.schema.RecipeSchemaRegistry;
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 
 /**
- * Registers Lib's recipe components with KubeJS, so JSON schemas and typing tools can name them. Listed in Lib's
+ * Registers Lib's recipe components with KubeJS, so JSON schemas and typing tools can name them, and a
+ * {@link MachineRecipeSchemas#machine() schema} for every {@link MachineRecipeType} any mod defined. Listed in Lib's
  * {@code kubejs.plugins.txt}; KubeJS instantiates it, nothing else does.
  */
 public final class LibKubeJSPlugin implements KubeJSPlugin {
@@ -12,5 +15,14 @@ public final class LibKubeJSPlugin implements KubeJSPlugin {
     public void registerRecipeComponents(RecipeComponentTypeRegistry registry) {
         registry.unit(MachineRecipeComponents.ITEM_INPUT);
         registry.unit(MachineRecipeComponents.ITEM_OUTPUT);
+        registry.unit(MachineRecipeComponents.KIND_INPUT);
+        registry.unit(MachineRecipeComponents.KIND_OUTPUT);
+    }
+
+    @Override
+    public void registerRecipeSchemas(RecipeSchemaRegistry registry) {
+        for (MachineRecipeType type : MachineRecipeType.all()) {
+            registry.register(type.id(), MachineRecipeSchemas.machine());
+        }
     }
 }

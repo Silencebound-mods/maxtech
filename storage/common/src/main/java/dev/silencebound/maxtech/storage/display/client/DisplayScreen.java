@@ -23,6 +23,8 @@ import dev.silencebound.maxtech.storage.display.crafting.CraftingTexts;
 import dev.silencebound.maxtech.storage.display.material.MaterialTexts;
 import dev.silencebound.maxtech.storage.display.production.ProductionTexts;
 import dev.silencebound.maxtech.storage.display.task.TaskTexts;
+import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
+import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.history.ChartValue;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
@@ -73,6 +75,8 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     /** The target last sent or loaded, as typed. */
     private String sentTarget = "";
     private boolean targetBad;
+    /** Until when a click on "Back to preset" confirms it (game time). */
+    private long confirmUntil = Long.MIN_VALUE;
 
     public DisplayScreen(DisplayMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, DisplayMenu.WIDTH, DisplayMenu.HEIGHT);
@@ -106,7 +110,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         return switch (view) {
             case PRESETS -> 1;
             case SOURCES -> 2;
-            case SETTINGS -> 3 + menu.source().id() * 32 + menu.mode().id();
+            case SETTINGS -> (custom() ? 4096 : 3) + menu.source().id() * 32 + menu.mode().id();
         };
     }
 
@@ -121,6 +125,10 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     }
 
     private void initSettings() {
+        if (custom()) {
+            initCustom();
+            return;
+        }
         DisplaySettings settings = current();
         DisplaySourceKind source = settings.source();
         boolean chart = DisplayControls.isChart(settings);
@@ -192,7 +200,69 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         }
     }
 
-    /** The ten presets, two columns, and a way past them to the settings. */
+    /** Whether the display shows a custom template, as the client's copy of its settings says. */
+    private boolean custom() {
+        return minecraft != null && minecraft.level != null && menu.clientSettings(minecraft.level).custom();
+    }
+
+    /**
+     * A custom display's settings: its template editor, the presets, the way back to the preset underneath (a second
+     * click within three seconds confirms) and the colour.
+     */
+    private void initCustom() {
+        button(DisplaySetupLayout.EDIT_TEMPLATE, () -> {
+            if (minecraft != null && minecraft.level != null) {
+                minecraft.setScreen(
+                        new DisplayTemplateScreen(menu, this, menu.clientSettings(minecraft.level).template()));
+            }
+        }, () -> Component.translatable(TemplateTexts.EDIT));
+        button(DisplaySetupLayout.PRESETS, () -> setView(View.PRESETS),
+                () -> Component.translatable(DisplayContent.PRESETS_KEY));
+        AccentButton back = button(DisplaySetupLayout.BACK_TO_PRESET, () -> {
+            long now = minecraft == null || minecraft.level == null ? 0 : minecraft.level.getGameTime();
+            if (now < confirmUntil) {
+                confirmUntil = Long.MIN_VALUE;
+                MenuClick.send(menu, DisplayMenu.BACK_TO_PRESET);
+            } else {
+                confirmUntil = now + 60;
+            }
+        }, () -> Component.translatable(confirming() ? TemplateTexts.CONFIRM : TemplateTexts.BACK_TO_PRESET));
+        back.setTooltip(Tooltip.create(Component.translatable(TemplateTexts.BACK_TIP)));
+        add(DisplaySetupLayout.ACCENT, DisplayMenu.CYCLE_ACCENT,
+                () -> Component.translatable(DisplayContent.ACCENT_KEY));
+    }
+
+    private boolean confirming() {
+        return minecraft != null && minecraft.level != null && minecraft.level.getGameTime() < confirmUntil;
+    }
+
+    /** The template editor, filled with the custom template or one showing what the settings show now. */
+    private void editAsText() {
+        if (minecraft == null) {
+            return;
+        }
+        DisplaySettings settings = current();
+        if (settings.custom()) {
+            minecraft.setScreen(new DisplayTemplateScreen(menu, this, settings.template()));
+            return;
+        }
+        String template = Templates.of(settings, Component.translatable(settings.source().translationKey()).getString(),
+                new Templates.Words() {
+                    @Override
+                    public String text(String key) {
+                        return Component.translatable(key).getString();
+                    }
+
+                    @Override
+                    public String item(String id) {
+                        Item item = Templates.item(id);
+                        return item == null ? id : Component.translatable(item.getDescriptionId()).getString();
+                    }
+                });
+        minecraft.setScreen(new DisplayTemplateScreen(menu, this, template));
+    }
+
+    /** The ten presets, two columns, and a way past them to the settings or the template editor. */
     private void initPresets() {
         DisplayPreset[] presets = DisplayPreset.values();
         for (int i = 0; i < presets.length; i++) {
@@ -212,6 +282,11 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         Box other = DisplaySetupLayout.other();
         addRenderableWidget(new AccentButton(leftPos + other.x(), topPos + other.y(), other.width(), other.height(),
                 Component.translatable(DisplayContent.OTHER_KEY), () -> setView(View.SETTINGS)));
+        Box asText = DisplaySetupLayout.asText();
+        AccentButton text = new AccentButton(leftPos + asText.x(), topPos + asText.y(), asText.width(), asText.height(),
+                Component.translatable(TemplateTexts.TITLE), this::editAsText);
+        text.setTooltip(Tooltip.create(Component.translatable(TemplateTexts.EDIT_AS_TEXT_TIP)));
+        addRenderableWidget(text);
     }
 
     /** The grouped source picker: one click picks a source and goes back to the settings. */
@@ -239,7 +314,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
 
     private void setView(View next) {
         view = next;
-        menu.setSlotHidden(next != View.SETTINGS);
+        menu.setSlotHidden(next != View.SETTINGS || custom());
     }
 
     /** The settings as the menu's synced data and the client's copy know them. */
@@ -354,7 +429,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         if (targetEdit != null) {
             targetEdit.setTextColor(targetBad ? 0xFFFF6060 : AccentFrame.TEXT);
         }
-        menu.setSlotHidden(view != View.SETTINGS);
+        menu.setSlotHidden(view != View.SETTINGS || custom());
     }
 
     @Override
@@ -424,6 +499,11 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     }
 
     private void settingsLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
+        if (custom()) {
+            AccentFrame.text(graphics, font, Component.translatable(TemplateTexts.CUSTOM_HINT), 8,
+                    DisplayMenu.SLOT_Y + 4, imageWidth - 16, AccentFrame.LABEL, xm, ym);
+            return;
+        }
         DisplaySettings settings = current();
         if (DisplayControls.isChart(settings)) {
             EditBox box = chartValue;

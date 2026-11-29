@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.lab;
 
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitHost;
@@ -58,6 +59,7 @@ public final class LabNetwork {
     private @Nullable LabHubBlockEntity hub;
     private final ObjectArrayList<LabHubBlockEntity> refused = new ObjectArrayList<>();
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
+    private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private boolean dirty = true;
     /** Networks this lab merged into or split into since its last update; a hub on them keeps running. */
     private final ObjectArrayList<Network> successors = new ObjectArrayList<>();
@@ -116,6 +118,11 @@ public final class LabNetwork {
      */
     public EnergyNetwork energy() {
         return energy;
+    }
+
+    /** Mixers powered by this lab's energy network. */
+    public int mixerCount() {
+        return mixers.size();
     }
 
     /** Fluid ports feeding this lab. */
@@ -239,7 +246,8 @@ public final class LabNetwork {
      * replaced hub's MU store leaves the energy network before the new one's joins. Hubs and ports that are gone are
      * let go.
      */
-    void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found) {
+    void update(ObjectArrayList<LabHubBlockEntity> hubs, ObjectArrayList<FluidPortBlockEntity> found,
+            ObjectArrayList<MixerBlockEntity> foundMixers) {
         dirty = false;
         LabHubBlockEntity chosen = null;
         boolean chosenRunning = false;
@@ -288,6 +296,18 @@ public final class LabNetwork {
             FluidPortBlockEntity port = found.get(i);
             port.setLab(this, true);
             ports.add(port);
+        }
+        for (int i = 0; i < mixers.size(); i++) {
+            MixerBlockEntity old = mixers.get(i);
+            if (!foundMixers.contains(old)) {
+                old.setLab(this, false);
+            }
+        }
+        mixers.clear();
+        for (int i = 0; i < foundMixers.size(); i++) {
+            MixerBlockEntity mixer = foundMixers.get(i);
+            mixer.setLab(this, true);
+            mixers.add(mixer);
         }
         successors.clear();
     }
@@ -414,6 +434,10 @@ public final class LabNetwork {
             ports.get(i).setLab(this, false);
         }
         ports.clear();
+        for (int i = 0; i < mixers.size(); i++) {
+            mixers.get(i).setLab(this, false);
+        }
+        mixers.clear();
         energy.dispose();
     }
 }

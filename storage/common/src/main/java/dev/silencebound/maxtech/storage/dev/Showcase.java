@@ -1411,6 +1411,10 @@ public final class Showcase {
             for (int x = 0; x < ShowcaseBoards.WALL_WIDTH; x++) {
                 for (int y = 0; y < ShowcaseBoards.WALL_HEIGHT; y++) {
                     place(ShowcaseBoards.WALL_X + x, y, 0, DisplayContent.PANEL.get(), Direction.NORTH);
+                    // Panels link through their back: a cable behind each, around the controller and the source.
+                    if (y != 1 || x > 1) {
+                        cable(ShowcaseBoards.WALL_X + x, y, 1, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+                    }
                 }
             }
             owned(place(ShowcaseBoards.WALL_X + 1, 1, 1, ControllerContent.CONTROLLER.get(), null));
@@ -1470,13 +1474,14 @@ public final class Showcase {
         }
 
         /**
-         * A label of {@code width} panels from ({@code x}, {@code y}, {@code z}) facing north, showing {@code title}
-         * and a line under it. It reads "offline" unless a network cable or device touches it; keep it a block clear of
-         * other labels, or the two merge into one wall.
+         * A label of {@code width} full-block displays from ({@code x}, {@code y}, {@code z}) facing north, showing
+         * {@code title} and a line under it. It reads "offline" unless a network cable or device touches one of its
+         * five sides other than the screen (a panel would need its back touched); keep it a block clear of other
+         * labels, or the two merge into one wall.
          */
         void labelAt(int x, int y, int z, int width, String title, String detail) {
             for (int i = 0; i < width; i++) {
-                place(x + i, y, z, DisplayContent.PANEL.get(), Direction.NORTH);
+                place(x + i, y, z, DisplayContent.FULL.get(), Direction.NORTH);
             }
             DisplayPanelBlockEntity panel = entity(pos(x, y, z), DisplayPanelBlockEntity.class);
             if (panel != null) {

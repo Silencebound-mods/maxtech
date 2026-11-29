@@ -126,6 +126,7 @@ public final class HistoryChartGameTests {
         helper.setBlock(NetworkGameTests.at(1), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        DisplayGameTests.rowCables(helper, Direction.SOUTH, 2, 4);
         panel.applyToWall(chart(value));
         return panel;
     }
@@ -292,6 +293,7 @@ public final class HistoryChartGameTests {
     private static void seriesLimit(GameTestHelper helper) {
         DisplayPanelBlockEntity first = chartPanel(helper, "energy");
         DisplayPanelBlockEntity second = DisplayGameTests.panel(helper, NetworkGameTests.at(4), Direction.SOUTH);
+        DisplayGameTests.rowCables(helper, Direction.NORTH, 2, 4);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(recorder(first).samples() > 0, "first sample"))
                 .thenExecute(() -> second.applyToWall(chart("items"))).thenIdle(3 * FAST).thenExecute(() -> {
                     helper.assertValueEqual(recorder(second).state(), ChartRecorder.LIMIT, "state past the limit");

@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongLists;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
@@ -60,6 +61,47 @@ public final class DisplayView {
     private int rowsVersion;
     private @Nullable Object rowsLayout;
     private int rowsLayoutKey;
+
+    private long[] templateValues = new long[0];
+    private @Nullable Item[] templateItems = new Item[0];
+    private int templateVersion;
+
+    /**
+     * Takes a custom template's changed slot values the server sent: a full list replaces what the view had, a list of
+     * a different size starts over with unknown values ({@link #NO_TEMPLATE_VALUE}).
+     */
+    public void template(DisplayTemplateUpdate update) {
+        if (update.full() || update.size() != templateValues.length) {
+            templateValues = new long[update.size()];
+            Arrays.fill(templateValues, NO_TEMPLATE_VALUE);
+            templateItems = new Item[update.size()];
+        }
+        for (DisplayTemplateUpdate.Entry entry : update.entries()) {
+            if (entry.slot() >= 0 && entry.slot() < templateValues.length) {
+                templateValues[entry.slot()] = entry.value();
+                templateItems[entry.slot()] = entry.item().orElse(null);
+            }
+        }
+        templateVersion++;
+    }
+
+    /** A template slot the server has not sent yet. */
+    public static final long NO_TEMPLATE_VALUE = Long.MIN_VALUE + 1;
+
+    /** The template's slot values, in slot order; {@link #NO_TEMPLATE_VALUE} for one not sent yet. Do not change. */
+    public long[] templateValues() {
+        return templateValues;
+    }
+
+    /** The item each template slot shows, null for none. Do not change. */
+    public @Nullable Item[] templateItems() {
+        return templateItems;
+    }
+
+    /** Counts the template updates received; a changed count means the template's layout is out of date. */
+    public int templateVersion() {
+        return templateVersion;
+    }
 
     /** Takes the placeholder values of the screen's text the server sent, in placeholder order. */
     public void values(LongList values) {

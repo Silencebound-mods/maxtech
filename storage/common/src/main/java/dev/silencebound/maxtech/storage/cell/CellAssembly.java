@@ -183,7 +183,9 @@ public final class CellAssembly {
         }
         int kinds = data.hasId() ? storage.kinds(data.id()) : 0;
         int kept = data.hasId() ? storage.keptKinds(data.id()) : 0;
-        return with(stack, data.withStats(used, capacity, kinds, kept));
+        ItemStack result = with(stack, data.withStats(used, capacity, kinds, kept));
+        StorageCellItem.setContents(result, data.hasId() ? storage.summary(data.id()) : CellContents.EMPTY);
+        return result;
     }
 
     private static ItemStack with(ItemStack stack, CellData data) {

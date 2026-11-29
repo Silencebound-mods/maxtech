@@ -133,6 +133,12 @@ public final class DisplayGameTests {
         register("display_notice_markup", DisplayGameTests::noticeMarkup);
         register("display_place_on_edge_joins_wall", DisplayGameTests::placeOnEdgeJoinsWall);
         register("display_settings_survive_reform", DisplayGameTests::settingsSurviveReform);
+        register("display_template_save_and_reset", DisplayTemplateGameTests::saveAndReset);
+        register("display_template_save_access", DisplayTemplateGameTests::saveAccess);
+        register("display_template_sends_changed_slots", DisplayTemplateGameTests::sendsChangedSlots);
+        register("display_template_reads_stats", DisplayTemplateGameTests::readsStats);
+        register("display_template_settings_round_trip", DisplayTemplateGameTests::settingsRoundTrip);
+        register("display_template_presets_parse", DisplayTemplateGameTests::presetsParse);
     }
 
     private DisplayGameTests() {
@@ -152,6 +158,26 @@ public final class DisplayGameTests {
             event.registerTest(MaxtechStorage.id(name),
                     new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
                             new TestData<>(environment, STRUCTURE, 400, 0, true)));
+        }
+    }
+
+    /**
+     * Storage cables at x {@code fromX} to {@code toX} one block to the {@code side} (north or south) of the test's
+     * device row ({@link NetworkGameTests#at}): behind panels in that row that face away from {@code side}. Panels link
+     * through their back only; the cables join a device of the row at {@code fromX}.
+     */
+    static void rowCables(GameTestHelper helper, Direction side, int fromX, int toX) {
+        for (int x = fromX; x <= toX; x++) {
+            ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(NetworkGameTests.at(x).relative(side)),
+                    CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+        }
+    }
+
+    /** Storage cables in every position of the box from {@code from} to {@code to}, both inclusive. */
+    static void cableBox(GameTestHelper helper, BlockPos from, BlockPos to) {
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(pos),
+                    CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
         }
     }
 
@@ -433,15 +459,16 @@ public final class DisplayGameTests {
     }
 
     /** A creative-powered network with a storage device at x 2 and, at x 3, a panel facing north; returns it. */
-    private static DisplayPanelBlockEntity poweredPanel(GameTestHelper helper, DisplaySettings settings) {
+    static DisplayPanelBlockEntity poweredPanel(GameTestHelper helper, DisplaySettings settings) {
         helper.setBlock(NetworkGameTests.at(1), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        rowCables(helper, Direction.SOUTH, 2, 4);
         panel.applyToWall(settings);
         return panel;
     }
 
-    private static long chunk(GameTestHelper helper, BlockPos pos) {
+    static long chunk(GameTestHelper helper, BlockPos pos) {
         return ChunkPos.pack(helper.absolutePos(pos));
     }
 
@@ -452,7 +479,7 @@ public final class DisplayGameTests {
      * installed for the whole run, since the tests of a batch run side by side; payloads for players it does not know
      * are dropped like the real sender drops them for players without a connection.
      */
-    private static List<Sent> collect(ServerPlayer viewer) {
+    static List<Sent> collect(ServerPlayer viewer) {
         List<Sent> sent = new CopyOnWriteArrayList<>();
         SENT.put(viewer.getUUID(), sent);
         DisplaySync.setSender((player, payload) -> {
@@ -634,6 +661,8 @@ public final class DisplayGameTests {
         DisplayPanelBlockEntity notices = panel(helper, NetworkGameTests.at(4), Direction.NORTH);
         notices.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.LOGIC_NOTICES));
         DisplayPanelBlockEntity power = panel(helper, NetworkGameTests.at(5), Direction.SOUTH);
+        rowCables(helper, Direction.SOUTH, 3, 4);
+        rowCables(helper, Direction.NORTH, 3, 5);
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
         List<Sent> sent = collect(viewer);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
@@ -698,7 +727,7 @@ public final class DisplayGameTests {
     }
 
     /** A player standing at {@code pos} with the display menu of {@code device} open as container 7. */
-    private static ServerPlayer editor(GameTestHelper helper, String name, BlockPos pos, DisplayDevice device) {
+    static ServerPlayer editor(GameTestHelper helper, String name, BlockPos pos, DisplayDevice device) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), name);
         player.setPos(Vec3.atCenterOf(helper.absolutePos(pos)));
         player.containerMenu = DisplayMenu.forDevice(7, player.getInventory(), device);

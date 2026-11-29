@@ -2,12 +2,15 @@ package dev.silencebound.maxtech.storage.display;
 
 import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingTexts;
+import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.cell.CellCasing;
+import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.display.material.MaterialTexts;
 import dev.silencebound.maxtech.storage.display.production.ProductionTexts;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardSync;
@@ -23,6 +26,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
+import net.minecraft.data.recipes.TransmuteRecipeBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
@@ -43,6 +47,7 @@ public final class DisplayContent {
     /** Recipes name the two forms by these tags, never the items. */
     public static final TagKey<Item> PANEL_TAG = MaterialTags.component("display_panel");
     public static final TagKey<Item> PANEL_PART_TAG = MaterialTags.component("display_panel_part");
+    public static final TagKey<Item> FULL_TAG = MaterialTags.component("full_display");
     /** The unlock the line and bar graph modes need (research node {@code holo_displays}). */
     public static final Identifier HOLO_GRAPHS = MaxtechStorage.id("holo_graphs");
 
@@ -65,6 +70,27 @@ public final class DisplayContent {
                     RecipeCategory.REDSTONE, new ItemStackTemplate(item), recipes.ingredient(PANEL_PART_TAG)))
             .creativeTab().register();
 
+    /**
+     * The full-block display: a panel and a small cell casing (the casing of the first tier, as the panel's basic
+     * signal processor is), crafted with its settings (transmute), and back into the panel with its settings; the
+     * casing stays in the grid ({@link DisplayItems.FullItem}).
+     */
+    public static final BlockEntry<DisplayFullBlock, DisplayItems.FullItem> FULL = ModContent.CONTENT
+            .block("full_display", DisplayFullBlock::new)
+            .properties(p -> p.mapColor(MapColor.COLOR_CYAN).strength(1.5F, 6.0F).sound(SoundType.METAL))
+            .item(DisplayItems.FullItem::new).lang("Full-Block Display").loot(BlockLoot.SELF)
+            .tag(BlockTags.MINEABLE_WITH_PICKAXE).itemTag(FULL_TAG)
+            // A transmute recipe: the result takes the panel's data components, so its settings stay.
+            .recipe((recipes, item) -> TransmuteRecipeBuilder
+                    .transmute(RecipeCategory.REDSTONE, recipes.ingredient(PANEL_TAG),
+                            recipes.ingredient(CellContent.casingTag(CellCasing.SMALL)), item)
+                    .unlockedBy("has_display_panel", recipes.has(PANEL_TAG)).save(recipes.output()))
+            .recipe((recipes, item) -> ComponentCopyingRecipe.save(recipes.output(),
+                    ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("display_panel_from_full")),
+                    RecipeCategory.REDSTONE, new ItemStackTemplate(DisplayContent.PANEL.get().asItem()),
+                    recipes.ingredient(FULL_TAG)))
+            .creativeTab().register();
+
     /** The panel as a part on a cable's face; Storage's model provider draws its item. */
     public static final RegistryEntry<Item, PartItem> PANEL_PART_ITEM = ModContent.CONTENT
             .item("display_panel_part", p -> new PartItem(p, () -> DisplayContent.PANEL_PART))
@@ -80,8 +106,8 @@ public final class DisplayContent {
                     List.of(new AABB(2, 2, 0, 14, 14, 2)), DisplayPart::new).tooltip(DisplayItems::appendTooltip));
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<DisplayPanelBlockEntity>> PANEL_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("display_panel", () -> new BlockEntityType<>(DisplayPanelBlockEntity::new, Set.of(PANEL.get())));
+            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("display_panel",
+                    () -> new BlockEntityType<>(DisplayPanelBlockEntity::new, Set.of(PANEL.get(), FULL.get())));
 
     /** Tooltip: what the screen shows ({@code %s} source, {@code %s} mode). */
     public static final String SHOWS_KEY = "tooltip." + MaxtechStorage.MOD_ID + ".display.shows";
@@ -353,6 +379,7 @@ public final class DisplayContent {
         ProductionTexts.init();
         StyleTexts.init();
         CraftingTexts.init();
+        TemplateTexts.init();
         CraftingFeed.init();
         MaterialTexts.init();
         TaskBoards.init();
@@ -363,6 +390,7 @@ public final class DisplayContent {
             DisplayChartSave.clear();
             DisplayTargetSave.clear();
             DisplayListSave.clear();
+            DisplayTemplateSave.clear();
         });
     }
 

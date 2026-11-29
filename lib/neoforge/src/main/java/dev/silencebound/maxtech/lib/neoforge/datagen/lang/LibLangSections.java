@@ -27,6 +27,7 @@ public final class LibLangSections {
         all.add(ConfigLang::addTo);
         all.add(GuideConfigLang::addTo);
         all.add(RecipeViewerLang::addTo);
+        all.add(TooltipLang::addTo);
         return all;
     }
 }

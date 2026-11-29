@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.display.ChartRecorder;
 import dev.silencebound.maxtech.storage.display.ChartSettings;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlock;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
@@ -121,7 +122,9 @@ public final class LoadSheddingGameTests {
     private static Row row(GameTestHelper helper) {
         NetworkGameTests.controller(helper, 1);
         TestStorage.TestDevice drive = NetworkGameTests.device(helper, DRIVE);
-        helper.setBlock(DISPLAY, DisplayContent.PANEL.get());
+        // Facing up, its back is the drive below it.
+        helper.setBlock(DISPLAY,
+                DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, Direction.UP));
         DisplayPanelBlockEntity display = helper.getBlockEntity(DISPLAY, DisplayPanelBlockEntity.class);
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, PortMode.IMPORT));
@@ -419,6 +422,7 @@ public final class LoadSheddingGameTests {
         NetworkGameTests.controller(helper, 1);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        DisplayGameTests.rowCables(helper, Direction.SOUTH, 2, 3);
         panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.HISTORY)
                 .withChart(new ChartSettings("energy", CHART_TICKS, 1)));
         int[] start = {-1};

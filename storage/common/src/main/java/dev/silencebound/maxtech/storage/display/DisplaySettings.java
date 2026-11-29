@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardRef;
+import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
@@ -40,10 +41,14 @@ import org.jspecify.annotations.Nullable;
  *            {@link #LIST_MAX} characters; kept whatever the source
  * @param style
  *            the target and light thresholds of the styled faces ({@link DisplayMode#styled()}); kept whatever the mode
+ * @param template
+ *            a custom display's template ({@link DisplayTemplate}), cut to {@link DisplayTemplate#MAX_LENGTH}; empty
+ *            for none. While set, the screen shows it instead of its source; the source settings stay underneath, so
+ *            going back to the preset is clearing it
  */
 public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
         Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart, TaskBoardRef board,
-        String list, StyleSettings style) {
+        String list, StyleSettings style, String template) {
     /** Longest list code a screen keeps (about sixty entries); the screen shows {@link ScreenRows#MAX_ROWS} rows. */
     public static final int LIST_MAX = 2048;
     /** The graph windows the settings GUI offers, in seconds. */
@@ -53,7 +58,7 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
             .unmodifiable(IntArrayList.of(0x3CD6F0, 0x5CE08A, 0xF0B44C, 0xE06CD0, 0xE8F4F8));
     public static final DisplaySettings DEFAULT = new DisplaySettings(DisplayMode.VALUE, DisplaySourceKind.POWER_STORED,
             Optional.empty(), Optional.empty(), 60, 0, "", ChartSettings.DEFAULT, TaskBoardRef.DEFAULT, "",
-            StyleSettings.DEFAULT);
+            StyleSettings.DEFAULT, "");
 
     public static final Codec<DisplaySettings> CODEC = RecordCodecBuilder.create(instance -> instance
             .group(DisplayMode.CODEC.optionalFieldOf("mode", DisplayMode.VALUE).forGetter(DisplaySettings::mode),
@@ -67,8 +72,10 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
                     ChartSettings.CODEC.optionalFieldOf("chart", ChartSettings.DEFAULT)
                             .forGetter(DisplaySettings::chart),
                     TaskBoardRef.CODEC.optionalFieldOf("board", TaskBoardRef.DEFAULT).forGetter(DisplaySettings::board),
-                    Codec.STRING.optionalFieldOf("list", "").forGetter(DisplaySettings::list), StyleSettings.CODEC
-                            .optionalFieldOf("style", StyleSettings.DEFAULT).forGetter(DisplaySettings::style))
+                    Codec.STRING.optionalFieldOf("list", "").forGetter(DisplaySettings::list),
+                    StyleSettings.CODEC.optionalFieldOf("style", StyleSettings.DEFAULT)
+                            .forGetter(DisplaySettings::style),
+                    Codec.STRING.optionalFieldOf("template", "").forGetter(DisplaySettings::template))
             .apply(instance, DisplaySettings::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, DisplaySettings> STREAM_CODEC = StreamCodec.composite(
             DisplayMode.STREAM_CODEC, DisplaySettings::mode, DisplaySourceKind.STREAM_CODEC, DisplaySettings::source,
@@ -78,13 +85,24 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
             ByteBufCodecs.stringUtf8(RichText.MAX_LENGTH), DisplaySettings::text, ChartSettings.STREAM_CODEC,
             DisplaySettings::chart, TaskBoardRef.STREAM_CODEC, DisplaySettings::board,
             ByteBufCodecs.stringUtf8(LIST_MAX), DisplaySettings::list, StyleSettings.STREAM_CODEC,
-            DisplaySettings::style, DisplaySettings::new);
+            DisplaySettings::style, ByteBufCodecs.stringUtf8(DisplayTemplate.MAX_LENGTH), DisplaySettings::template,
+            DisplaySettings::new);
 
     public DisplaySettings {
         windowSeconds = Mth.clamp(windowSeconds, WINDOWS.getInt(0), WINDOWS.getInt(WINDOWS.size() - 1));
         accent = Mth.clamp(accent, 0, ACCENTS.size() - 1);
         text = RichText.clean(text);
         list = list.length() > LIST_MAX ? list.substring(0, LIST_MAX) : list;
+        template = template.length() > DisplayTemplate.MAX_LENGTH
+                ? template.substring(0, DisplayTemplate.MAX_LENGTH)
+                : template;
+    }
+
+    /** Settings without a template. */
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+            Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart,
+            TaskBoardRef board, String list, StyleSettings style) {
+        this(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style, "");
     }
 
     /** Settings without text. */
@@ -109,7 +127,7 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart,
             TaskBoardRef board, String list) {
-        this(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, StyleSettings.DEFAULT);
+        this(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, StyleSettings.DEFAULT, "");
     }
 
     /** Settings without a list. */
@@ -120,56 +138,76 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     }
 
     public DisplaySettings withMode(DisplayMode mode) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
     }
 
     public DisplaySettings withSource(DisplaySourceKind source) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
     }
 
     /** These settings counting {@code item}, or nothing with null. */
     public DisplaySettings withItem(@Nullable StackKey item) {
         return new DisplaySettings(mode, source, Optional.ofNullable(item), tag, windowSeconds, accent, text, chart,
-                board, list, style);
+                board, list, style, template);
     }
 
     /** These settings counting {@code tag}, or no tag with null. */
     public DisplaySettings withTag(@Nullable TagKey<Item> tag) {
         return new DisplaySettings(mode, source, item, Optional.ofNullable(tag), windowSeconds, accent, text, chart,
-                board, list, style);
+                board, list, style, template);
     }
 
     public DisplaySettings withWindow(int windowSeconds) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
     }
 
     public DisplaySettings withAccent(int accent) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
     }
 
     /** These settings with the markup {@code text} (cleaned, see {@link RichText#clean}). */
     public DisplaySettings withText(String text) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
     }
 
     /** These settings with the history chart {@code chart}. */
     public DisplaySettings withChart(ChartSettings chart) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
     }
 
     /** These settings showing task board {@code board}. */
     public DisplaySettings withBoard(TaskBoardRef board) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
     }
 
     /** These settings counting the list code {@code list} (cut to {@link #LIST_MAX} characters). */
     public DisplaySettings withList(String list) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
     }
 
     /** These settings with the styled faces' target and thresholds {@code style}. */
     public DisplaySettings withStyle(StyleSettings style) {
-        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style);
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
+    }
+
+    /** These settings showing the custom template {@code template}, or their source again with an empty one. */
+    public DisplaySettings withTemplate(String template) {
+        return new DisplaySettings(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style,
+                template);
+    }
+
+    /** Whether the screen shows a custom template instead of its source. */
+    public boolean custom() {
+        return !template.isEmpty();
     }
 
     /** The accent as an opaque ARGB colour. */

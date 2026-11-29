@@ -405,6 +405,7 @@ public final class DisplayTerminalGameTests {
         ServerPlayer owner = near(helper, owned(helper, controller));
         TestStorage.TestDevice device = NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        DisplayGameTests.rowCables(helper, Direction.SOUTH, 2, 3);
         panel.applyToWall(settings);
         return new Setup(controller, device, panel, owner);
     }

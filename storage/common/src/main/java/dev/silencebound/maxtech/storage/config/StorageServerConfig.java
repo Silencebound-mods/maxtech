@@ -1002,6 +1002,10 @@ public final class StorageServerConfig {
     public static final IntSupplier DISPLAY_UPDATE_TICKS;
     /** Most panels along each side of one wall screen ({@code display.maxWallSize}). */
     public static final IntSupplier DISPLAY_MAX_WALL_SIZE;
+    /** Most lines of a custom display's template ({@code display.templateLines}). */
+    public static final IntSupplier DISPLAY_TEMPLATE_LINES;
+    /** Most placeholders of a custom display's template ({@code display.templatePlaceholders}). */
+    public static final IntSupplier DISPLAY_TEMPLATE_PLACEHOLDERS;
 
     static {
         ConfigBuilder builder = BUILDER;
@@ -1013,6 +1017,12 @@ public final class StorageServerConfig {
         DISPLAY_MAX_WALL_SIZE = builder
                 .comment("Most display panels along each side of one wall screen; larger groups split into several.")
                 .defineInRange("maxWallSize", CONFIG.intDefault("display.maxWallSize"), 1, 16);
+        DISPLAY_TEMPLATE_LINES = builder.comment("Most lines a custom display's template may have.")
+                .defineInRange("templateLines", CONFIG.intDefault("display.templateLines"), 1, 64);
+        DISPLAY_TEMPLATE_PLACEHOLDERS = builder
+                .comment("Most placeholders a custom display's template may have. Each one the server reads while",
+                        "someone sees the display.")
+                .defineInRange("templatePlaceholders", CONFIG.intDefault("display.templatePlaceholders"), 0, 64);
         builder.pop();
     }
 

@@ -40,6 +40,12 @@ class DisplaySetupLayoutTest {
         assertEquals(List.of(), problems);
     }
 
+    @Test
+    void customSettingsAreClean() {
+        DisplaySettings custom = DisplaySettings.DEFAULT.withTemplate("{bytes used}");
+        assertEquals(List.of(), check(DisplaySetupLayout.settings(custom), DisplayMenu.INVENTORY_Y));
+    }
+
     /** The icon button is a control of the tag count only (not on its ticker), next to the window or the target. */
     @Test
     void iconButtonBelongsToTagCountOnly() {

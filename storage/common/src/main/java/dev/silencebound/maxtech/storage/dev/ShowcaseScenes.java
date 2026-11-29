@@ -361,6 +361,7 @@ public final class ShowcaseScenes {
                     CellData data = cell.get(ModDataComponents.CELL.get());
                     if (data != null) {
                         cell.set(ModDataComponents.CELL.get(), data.withId(CellData.NO_ID).withStats(0, 0, 0, 0));
+                        cell.remove(ModDataComponents.CELL_CONTENTS.get());
                     }
                     drive.insertCell(cell);
                 }
@@ -706,7 +707,7 @@ public final class ShowcaseScenes {
                 continue;
             }
             for (int y = 1; y <= 2; y++) {
-                pad.place(x, y, 1, DisplayContent.PANEL.get(), Direction.SOUTH);
+                pad.place(x, y, 1, DisplayContent.FULL.get(), Direction.SOUTH);
             }
         }
         DisplayPanelBlockEntity count = pad.entity(pad.pos(3, 1, 1), DisplayPanelBlockEntity.class);
@@ -753,7 +754,7 @@ public final class ShowcaseScenes {
         }
         pad.drive(11, 0, 1, Direction.SOUTH, cells(1));
         pad.place(11, 2, 1, TerminalContent.TERMINAL.get(), Direction.SOUTH);
-        pad.place(11, 4, 1, DisplayContent.PANEL.get(), Direction.SOUTH);
+        pad.place(11, 4, 1, DisplayContent.FULL.get(), Direction.SOUTH);
         DisplayPanelBlockEntity panel = pad.entity(pad.pos(11, 4, 1), DisplayPanelBlockEntity.class);
         if (panel != null) {
             panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE));
