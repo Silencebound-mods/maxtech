@@ -89,6 +89,12 @@ public final class LabHubGameTests {
             Map.entry("hub_items_in_and_out", LabHubGameTests::itemsInAndOut),
             Map.entry("hub_idle_sleeps", LabHubGameTests::idleSleeps),
             Map.entry("hub_idle_sleeps_deferred", LabHubGameTests::idleSleepsDeferred),
+            Map.entry("hub_fuel_burns_deferred", h -> deferred(h, LabHubGameTests::fuelBurns)),
+            Map.entry("hub_fuel_pauses_when_full_deferred", h -> deferred(h, LabHubGameTests::fuelPausesWhenFull)),
+            Map.entry("hub_fuel_resumes_when_output_frees_deferred",
+                    h -> deferred(h, LabHubGameTests::fuelResumesWhenOutputFrees)),
+            Map.entry("hub_sampler_charges_deferred", h -> deferred(h, LabHubGameTests::samplerCharges)),
+            Map.entry("hub_sampler_stops_when_full_deferred", h -> deferred(h, LabHubGameTests::samplerStopsWhenFull)),
             Map.entry("hub_fe_wakes_nothing", LabHubGameTests::feWakesNothing),
             Map.entry("hub_hand_buckets", LabHubGameTests::handBuckets),
             Map.entry("hub_hand_fuel", LabHubGameTests::handFuel),
@@ -183,14 +189,14 @@ public final class LabHubGameTests {
         LabHubBlockEntity hub = hub(helper);
         long rate = FarmsServerConfig.hubFuelMuPerTick();
         insertItem(helper, new ItemStack(Items.COAL, 2), 2);
-        helper.startSequence().thenIdle(45).thenExecute(() -> {
-            helper.assertValueEqual(hub.storage().slots().stack(HubStorage.FUEL).getCount(), 1, "coal left");
-            long stored = hub.energy().stored();
-            helper.assertTrue(stored > 0, "nothing burned");
-            helper.assertValueEqual(stored, (COAL_TICKS - hub.burner().burnLeft()) * rate,
-                    "MU match the burn time used");
-            helper.assertValueEqual(hub.burner().burnTotal(), COAL_TICKS, "coal burn time");
-        }).thenSucceed();
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(hub.energy().stored() > 0, "nothing burned"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(hub.storage().slots().stack(HubStorage.FUEL).getCount(), 1, "coal left");
+                    long stored = hub.energy().stored();
+                    helper.assertValueEqual(stored, (COAL_TICKS - hub.burner().burnLeft()) * rate,
+                            "MU match the burn time used");
+                    helper.assertValueEqual(hub.burner().burnTotal(), COAL_TICKS, "coal burn time");
+                }).thenSucceed();
     }
 
     private static void fuelPausesWhenFull(GameTestHelper helper) {
@@ -199,15 +205,18 @@ public final class LabHubGameTests {
         long capacity = hub.energy().capacity();
         hub.energy().setStored(capacity - 5 * rate);
         insertItem(helper, new ItemStack(Items.COAL), 1);
-        helper.startSequence().thenIdle(60).thenExecute(() -> {
+        // The budgeted group can defer runs: wait for the hub to be full and settled, then assert as before.
+        helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(hub.energy().stored(), capacity, "full");
-            helper.assertValueEqual(hub.burner().burnLeft(), COAL_TICKS - 5, "burned only what fit");
             helper.assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1,
                     "a full hub waits without a timer");
+        }).thenExecute(() -> {
+            helper.assertValueEqual(hub.burner().burnLeft(), COAL_TICKS - 5, "burned only what fit");
             helper.assertValueEqual(hub.useEnergy(10 * rate), 10 * rate, "used");
-        }).thenIdle(30).thenExecute(() -> {
+        }).thenWaitUntil(() -> {
             helper.assertValueEqual(hub.burner().burnLeft(), COAL_TICKS - 15, "resumed after energy was used");
             helper.assertValueEqual(hub.energy().stored(), capacity, "full again");
+        }).thenExecute(() -> {
         }).thenSucceed();
     }
 
@@ -236,15 +245,18 @@ public final class LabHubGameTests {
             hub.storage().slots().set(HubStorage.OUTPUT_FIRST + slot, new ItemStack(Items.DIRT, 64));
         }
         hub.storage().slots().set(HubStorage.FUEL, new ItemStack(Items.LAVA_BUCKET));
-        helper.startSequence().thenIdle(5).thenExecute(() -> {
-            helper.assertTrue(!hub.burner().isBurning(), "burned without room for the bucket");
-            ResourceHandler<ItemResource> items = capability(helper, Capabilities.Item.BLOCK);
-            try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(items.extract(1, ItemResource.of(Items.DIRT), 64, transaction), 64, "dirt out");
-                transaction.commit();
-            }
-        }).thenWaitUntil(
-                () -> helper.assertTrue(hub.burner().isBurning(), "the burn did not start after output room opened"))
+        helper.startSequence().thenWaitUntil(() -> helper
+                .assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1, "the hub ran and waits"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!hub.burner().isBurning(), "burned without room for the bucket");
+                    ResourceHandler<ItemResource> items = capability(helper, Capabilities.Item.BLOCK);
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        helper.assertValueEqual(items.extract(1, ItemResource.of(Items.DIRT), 64, transaction), 64,
+                                "dirt out");
+                        transaction.commit();
+                    }
+                }).thenWaitUntil(() -> helper.assertTrue(hub.burner().isBurning(),
+                        "the burn did not start after output room opened"))
                 .thenExecute(() -> {
                     helper.assertTrue(hub.storage().slots().stack(HubStorage.FUEL).isEmpty(),
                             "lava left the fuel slot");
@@ -326,6 +338,14 @@ public final class LabHubGameTests {
         helper.succeed();
     }
 
+    /** Runs a test with other tasks using up the tick budget, so the hub's first run is deferred. */
+    private static void deferred(GameTestHelper helper, Consumer<GameTestHelper> test) {
+        for (int i = 0; i < DEFERRING_TASKS; i++) {
+            FarmsTasks.group(helper.getLevel()).add(new BusyTask());
+        }
+        test.accept(helper);
+    }
+
     private static void idleSleeps(GameTestHelper helper) {
         idleSleeps(helper, 0);
     }
@@ -344,11 +364,10 @@ public final class LabHubGameTests {
                 helper.getBlockState(HUB).getTicker(helper.getLevel(), FarmsContent.LAB_HUB_ENTITY.get()) == null,
                 "the hub registers a ticker");
         // A run the budget deferred leaves the task queued; the hub has to be idle once it has run.
-        helper.startSequence().thenIdle(1)
-                .thenWaitUntil(() -> helper.assertTrue(!hub.fuelTask().isQueued(), "the hub ran")).thenIdle(3)
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1,
+                        "an idle hub waits without a timer"))
                 .thenExecute(() -> {
-                    helper.assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1,
-                            "an idle hub waits without a timer");
                     EnergyHandler fe = capability(helper, Capabilities.Energy.BLOCK);
                     try (Transaction transaction = Transaction.openRoot()) {
                         fe.insert(100, transaction);
@@ -488,18 +507,20 @@ public final class LabHubGameTests {
         use(helper, player, sampler);
         helper.assertTrue(player.getMainHandItem().isEmpty(), "the sampler left the hand");
         long step = FarmsServerConfig.hubSamplerChargeMuPerTick() * 20;
-        helper.startSequence().thenIdle(45).thenExecute(() -> {
-            long charge = SamplerItem.charge(hub.storage().sampler());
-            helper.assertTrue(charge >= 2 * step && charge <= 3 * step, "charged " + charge + " in 45 ticks");
-            helper.assertValueEqual(hub.energy().stored(), 50_000 - charge, "MU taken from the store");
-            player.setShiftKeyDown(true);
-            use(helper, player, ItemStack.EMPTY);
-            player.setShiftKeyDown(false);
-            helper.getLevel().getServer().getPlayerList().remove(player);
-            helper.assertTrue(player.getMainHandItem().is(FarmsContent.SAMPLER.get()), "taken out");
-            helper.assertValueEqual(SamplerItem.charge(player.getMainHandItem()), charge, "charge kept");
-            helper.assertTrue(hub.storage().sampler().isEmpty(), "the slot is empty");
-        }).thenSucceed();
+        helper.startSequence().thenWaitUntil(
+                () -> helper.assertTrue(SamplerItem.charge(hub.storage().sampler()) >= 2 * step, "two charge steps"))
+                .thenExecute(() -> {
+                    long charge = SamplerItem.charge(hub.storage().sampler());
+                    helper.assertTrue(charge <= 3 * step, "charged " + charge + " after two steps");
+                    helper.assertValueEqual(hub.energy().stored(), 50_000 - charge, "MU taken from the store");
+                    player.setShiftKeyDown(true);
+                    use(helper, player, ItemStack.EMPTY);
+                    player.setShiftKeyDown(false);
+                    helper.getLevel().getServer().getPlayerList().remove(player);
+                    helper.assertTrue(player.getMainHandItem().is(FarmsContent.SAMPLER.get()), "taken out");
+                    helper.assertValueEqual(SamplerItem.charge(player.getMainHandItem()), charge, "charge kept");
+                    helper.assertTrue(hub.storage().sampler().isEmpty(), "the slot is empty");
+                }).thenSucceed();
     }
 
     /** A full sampler and an empty store leave the task waiting without a timer; energy coming in resumes charging. */
@@ -508,23 +529,24 @@ public final class LabHubGameTests {
         hub.energy().setStored(50_000);
         long capacity = SamplerItem.capacity();
         hub.storage().slots().set(HubStorage.SAMPLER, sampler(capacity - 100));
-        helper.startSequence().thenIdle(30).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(SamplerItem.charge(hub.storage().sampler()), capacity, "full");
             helper.assertValueEqual(hub.energy().stored(), 50_000L - 100, "took only what fit");
             helper.assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1,
                     "a full sampler waits without a timer");
+        }).thenExecute(() -> {
             hub.energy().setStored(0);
             hub.storage().slots().set(HubStorage.SAMPLER, sampler(0));
-        }).thenIdle(3).thenExecute(() -> {
-            helper.assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1,
-                    "an empty store waits without a timer");
-            EnergyHandler fe = capability(helper, Capabilities.Energy.BLOCK);
-            try (Transaction transaction = Transaction.openRoot()) {
-                fe.insert((int) EnergyNetworks.feRate().toFe(1000), transaction);
-                transaction.commit();
-            }
-        }).thenIdle(25).thenExecute(() -> helper.assertTrue(SamplerItem.charge(hub.storage().sampler()) > 0,
-                "energy coming in resumed charging")).thenSucceed();
+        }).thenWaitUntil(() -> helper.assertTrue(!hub.fuelTask().isQueued() && hub.fuelTask().wakeAt() == -1,
+                "an empty store waits without a timer")).thenExecute(() -> {
+                    EnergyHandler fe = capability(helper, Capabilities.Energy.BLOCK);
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        fe.insert((int) EnergyNetworks.feRate().toFe(1000), transaction);
+                        transaction.commit();
+                    }
+                }).thenWaitUntil(() -> helper.assertTrue(SamplerItem.charge(hub.storage().sampler()) > 0,
+                        "energy coming in resumed charging"))
+                .thenSucceed();
     }
 
     /**
