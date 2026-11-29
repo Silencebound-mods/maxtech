@@ -52,7 +52,9 @@ import org.jspecify.annotations.Nullable;
  * finish that did not fit rolls the chances again next time, which can only make fewer outputs. Right after a finished
  * run the next one is looked up in the same step, so the demand the network pays for the next tick is that run's or
  * none. Events during its own step come from its own moves or redstone pulse and only mark the recipe for a lookup.
- * Server thread only.
+ * Energy counts by game tick, the way a buffer settles: a step takes the flow of every tick since the last one, so a
+ * step the scheduler budget deferred loses nothing, and MU a run got beyond its need (a deferred last step) goes to the
+ * next run. Server thread only.
  */
 public final class LibMachineProcess implements MachineProcess {
     /** Lib's factory, installed from Lib's init. */
@@ -60,6 +62,7 @@ public final class LibMachineProcess implements MachineProcess {
 
     private static final String PROGRESS = "progress";
     private static final String ACTIVE = "active";
+    private static final String PAID = "paid";
     private static final String RECIPE = "recipe";
     private static final String MODE = "mode";
     private static final ItemResource[] NO_RESOURCES = new ItemResource[0];
@@ -100,6 +103,15 @@ public final class LibMachineProcess implements MachineProcess {
      * Game time the energy demand was last raised; its flow arrives with the network's pass at the end of that tick.
      */
     private long demandSince = -1;
+    /**
+     * MU the network delivered and no run took yet: the flow of ticks whose step the scheduler deferred, and what a run
+     * got beyond its need. The next run with energy takes it first.
+     */
+    private long unspent;
+    /** The endpoint's received flow per tick since {@link #paidTo}, kept up to date by the endpoint's listener. */
+    private long rate;
+    /** Game tick up to which {@link #unspent} includes the flow, like a buffer's settled tick. */
+    private long paidTo;
     private MachineStatus status = MachineStatus.IDLE;
     /** Copies of the input and catalyst stacks at the last lookup, to tell a top-up from a change. */
     private final ItemStack[] heldStacks;
@@ -138,6 +150,11 @@ public final class LibMachineProcess implements MachineProcess {
         EnergyEndpoint endpoint = energy;
         if (endpoint != null) {
             endpoint.setListener(changed -> {
+                ServerLevel at = level;
+                if (at != null) {
+                    collect(at.getGameTime());
+                }
+                rate = changed.received();
                 if (status == MachineStatus.NO_ENERGY) {
                     wake();
                 }
@@ -171,14 +188,19 @@ public final class LibMachineProcess implements MachineProcess {
         manager = null;
         lookUp = true;
         demandSince = -1;
+        EnergyEndpoint endpoint = energy;
+        rate = endpoint == null ? 0 : endpoint.received();
+        paidTo = newLevel.getGameTime();
         join(newLevel);
     }
 
     @Override
     public void stop() {
-        if (level == null) {
+        ServerLevel at = level;
+        if (at == null) {
             return;
         }
+        collect(at.getGameTime());
         level = null;
         MachineTasks.stopped(this);
         TaskGroup group = task.group();
@@ -338,6 +360,13 @@ public final class LibMachineProcess implements MachineProcess {
         if (active) {
             output.putBoolean(ACTIVE, true);
         }
+        ServerLevel at = level;
+        if (at != null) {
+            collect(at.getGameTime());
+        }
+        if (unspent > 0) {
+            output.putLong(PAID, unspent);
+        }
         RecipeHolder<MachineRecipe> holder = current;
         Identifier id = holder != null ? holder.id().identifier() : savedRecipe;
         if (id != null && (progress > 0 || active)) {
@@ -352,6 +381,7 @@ public final class LibMachineProcess implements MachineProcess {
     public void load(ValueInput input) {
         progress = Math.max(0, input.getLongOr(PROGRESS, 0));
         active = input.getBooleanOr(ACTIVE, false);
+        unspent = Math.max(0, input.getLongOr(PAID, 0));
         String saved = input.getStringOr(RECIPE, "");
         savedRecipe = saved.isEmpty() ? null : Identifier.tryParse(saved);
         String savedMode = input.getStringOr(MODE, "");
@@ -410,21 +440,21 @@ public final class LibMachineProcess implements MachineProcess {
         long total = total(recipe);
         int cost = recipe.energyPerTick();
         EnergyEndpoint endpoint = energy;
-        boolean paid = endpoint != null && cost > 0;
+        boolean powered = endpoint != null && cost > 0;
         if (progress < total) {
             if (endpoint != null && cost > 0) {
-                if (endpoint.demand() == 0 || gameTime == demandSince) {
-                    // The flow for a new demand comes with the network's pass at the end of this tick.
-                    demand(Math.min(cost, total - progress), gameTime);
-                    setStatus(MachineStatus.RUNNING);
-                    return ScheduledTask.NEXT_TICK;
-                }
-                long received = Math.min(endpoint.received(), total - progress);
-                if (received <= 0) {
+                // Every tick's flow since the last step counts, so a step the budget deferred loses nothing.
+                collect(gameTime);
+                if (!takePaid(total)) {
+                    if (endpoint.demand() == 0 || gameTime == demandSince) {
+                        // The flow for a new demand comes with the network's pass at the end of this tick.
+                        demand(Math.min(cost, total - progress), gameTime);
+                        setStatus(MachineStatus.RUNNING);
+                        return ScheduledTask.NEXT_TICK;
+                    }
                     setStatus(MachineStatus.NO_ENERGY);
                     return ScheduledTask.WAIT;
                 }
-                progress += received;
             } else {
                 if (endpoint != null) {
                     demand(0, gameTime);
@@ -451,7 +481,7 @@ public final class LibMachineProcess implements MachineProcess {
             lookUp = false;
             resolve(at);
             demand(nextDemand(), gameTime);
-        } else if (paid) {
+        } else if (powered) {
             // Only what the run still needs, so the last tick takes no more than the rest.
             demand(Math.min(cost, total - progress), gameTime);
         }
@@ -472,21 +502,41 @@ public final class LibMachineProcess implements MachineProcess {
         if ((control != null && !control.allowsRun()) || !roomFor(next.value())) {
             return 0;
         }
-        return Math.min(next.value().energyPerTick(), total(next.value()) - progress);
+        return Math.max(0, Math.min(next.value().energyPerTick(), total(next.value()) - progress - unspent));
     }
 
-    /** Adds the energy received this tick to an active run about to pause, so the flow already paid is not lost. */
+    /** Adds the energy received so far to an active run about to pause, so the flow already paid is not lost. */
     private void absorb(MachineRecipe recipe, long gameTime) {
-        EnergyEndpoint endpoint = energy;
-        long total = total(recipe);
-        if (active && endpoint != null && recipe.energyPerTick() > 0 && endpoint.demand() > 0 && gameTime != demandSince
-                && progress < total) {
-            long received = Math.min(endpoint.received(), total - progress);
-            if (received > 0) {
-                progress += received;
+        if (active && energy != null && recipe.energyPerTick() > 0) {
+            collect(gameTime);
+            if (takePaid(total(recipe))) {
                 onChange.run();
             }
         }
+    }
+
+    /** Adds the flow of the ticks since {@link #paidTo} to {@link #unspent}; what a buffer's settle does. */
+    private void collect(long gameTime) {
+        long elapsed = gameTime - paidTo;
+        if (elapsed > 0 && rate > 0) {
+            long delivered = elapsed >= Long.MAX_VALUE / rate ? Long.MAX_VALUE : rate * elapsed;
+            unspent = delivered >= Long.MAX_VALUE - unspent ? Long.MAX_VALUE : unspent + delivered;
+        }
+        paidTo = gameTime;
+    }
+
+    /**
+     * Moves {@link #unspent} MU into the run's progress, up to {@code total}; the rest stays for the next run. Returns
+     * whether any moved.
+     */
+    private boolean takePaid(long total) {
+        long take = Math.min(unspent, total - progress);
+        if (take <= 0) {
+            return false;
+        }
+        progress += take;
+        unspent -= take;
+        return true;
     }
 
     /**

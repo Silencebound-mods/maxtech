@@ -118,7 +118,10 @@ public interface MachineProcess {
      */
     void setMode(String id);
 
-    /** Writes the progress, the run's recipe id and the mode, leaving out defaults. */
+    /**
+     * Writes the progress, the run's recipe id, the mode and the MU paid but not yet used by a run, leaving out
+     * defaults. Saves written before {@code paid} existed load with 0.
+     */
     void save(ValueOutput output);
 
     /** Reads what {@link #save} wrote, without saving or waking; an unknown mode loads as the first. */
