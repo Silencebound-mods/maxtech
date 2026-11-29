@@ -1,6 +1,9 @@
-"""Stand-ins for Storage's screens on 1.21.1 (port/storage-errors.md, step 2): only what keeps common's main source set
-compiling. The gui port proper is step 3; each rule here is a 1.21.1 call of the same meaning, checked against
-Minecraft 1.21.1's sources, but none has been seen in a running client yet.
+"""Storage's screens on 1.21.1 (port/storage-errors.md, steps 2 and 3a). Each rule is a 1.21.1 call of the same
+meaning, checked against Minecraft 1.21.1's sources; the client boots with them (step 3a), but not every screen has
+been opened in it (storage-errors.md). DeviceScreen's contents pass is Lib's ExtractContainerScreen.extractContents.
+Left as they are: MultiLineEditBox has no line limit on 1.21.1, so a display text past RichText.MAX_LINES shows the
+"too long" problem and cannot be saved instead of refusing the line; the display painter's render stand-ins
+(rendering step).
 """
 
 import re
@@ -43,9 +46,8 @@ RULES = [
           files=STORAGE_CLIENT),
     Regex(r"super\.hasClickedOutside\(mouseX, mouseY, left, top\)",
           "super.hasClickedOutside(mouseX, mouseY, left, top, portButton)", files=STORAGE_CLIENT),
-    # DeviceScreen: 26.1's contents pass is part of 1.21.1's render (Lib's extractRenderState); a later stratum is a
-    # higher z on 1.21.1's depth-tested GUI
-    Regex(r"\bextractContents\(", "extractRenderState(", files=(S + "devicetab/client/DeviceScreen.java",)),
+    # A later stratum is a higher z on 1.21.1's depth-tested GUI. The offset is not popped: it holds for the rest of
+    # the frame's drawing, which is what 26.1's stratum does too (DeviceScreen's flyout, JobToastPanel)
     Regex(r"\bgraphics\.nextStratum\(\);", "graphics.graphics().pose().translate(0.0F, 0.0F, 200.0F);",
           files=STORAGE_CLIENT),
     # Window.getGuiScale() is a double on 1.21.1 (whole numbers either way)

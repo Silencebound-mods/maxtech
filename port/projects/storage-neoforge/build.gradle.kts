@@ -1,8 +1,9 @@
 import java.util.Properties
 
 // Storage's NeoForge side on 1.21.1 (port/storage-errors.md): main's source sets (main, gametest) from
-// port/out/storage/neoforge, against the generated Lib. Included with -PwithStorage=true. One run so far, the GameTest
-// server (Storage's tests on Lib, without Lib's own tests); client and data runs come with the rendering step.
+// port/out/storage/neoforge, against the generated Lib. Included with -PwithStorage=true. Runs: the GameTest server
+// (Storage's tests on Lib, without Lib's own tests) and the client (step 3a: screens, without Storage's models and
+// renderers); the data run comes with the rendering step.
 // Optional mods stay off as in main's default build; only those with a 1.21.1 line in the port's catalog (KubeJS, FTB
 // Teams) are compiled against, so compat for JEI, REI, Curios, AE2, RS and FTB Library shows as missing packages.
 plugins {
@@ -61,6 +62,8 @@ dependencies {
     // come from the mods' source sets below.
     "gametestRuntimeOnly"(libs.guideme)
     "gametestRuntimeOnly"(libs.jade.neoforge)
+    runtimeOnly(libs.guideme)
+    runtimeOnly(libs.jade.neoforge)
 }
 
 val mainProperties = Properties().apply { rootProject.file("../gradle.properties").reader().use { load(it) } }
@@ -109,6 +112,12 @@ neoForge {
             systemProperty("neoforge.enabledGameTestNamespaces",
                 providers.gradleProperty("gametest").map { it.substringBefore(':') }.orElse("maxtech_storage").get())
             gameDirectory = rootProject.file("run/storage-$name")
+        }
+        register("client") {
+            client()
+            gameDirectory = rootProject.file("run/storage-$name")
+            // -PquickPlay=<world> opens run/storage-client/saves/<world> straight from the start.
+            providers.gradleProperty("quickPlay").orNull?.let { programArguments.addAll("--quickPlaySingleplayer", it) }
         }
     }
 }

@@ -4,6 +4,21 @@ State of 2026-11-28, branch `port/1.21.1` with Lib compiling (#93) and main merg
 Storage (`port/tools/errormap.sh --mod storage --symbols`) to size the Storage port before any Storage work is
 planned (owner decision 2026-11-28). Nothing in Storage is fixed yet; Lib's rules, shims and overrides are untouched.
 
+## After step 3a: the client's screens (2026-11-29)
+
+Storage's `neoforge/client` is in except its models, block entity renderers and world overlays (`exclude.txt` lists
+those 16 files for the rendering step): screen registration, config screens, key mappings, network pick, tooltip
+reload, still-effects pack (`rules/storage_client.py`). Storage's client (`:storage:neoforge:runClient`,
+`-PquickPlay=<world>`) boots to the title screen and into a world. Its log shows only the rendering step's errors:
+missing block and item models, and recipes and data in 26.1's formats (no Storage data run yet). Lib's and Storage's
+unit tests and GameTests are as before (Storage 1,099 of 1,166, Lib 216 of 216).
+
+Gui stand-ins: DeviceScreen's contents pass is now Lib's `ExtractContainerScreen.extractContents` (26.1's
+`extractContents`, before the tooltip), so a slot under an open flyout shows no tooltip again. Left as they are:
+`MultiLineEditBox` has no line limit on 1.21.1 (a display text past 24 lines shows "too long" and cannot be saved,
+instead of refusing the line); `nextStratum` is a z offset of 200 for the rest of the frame. No screen has been opened
+in a client yet: the title screen, world join and key mapping registration are the only parts seen.
+
 ## After step 2: the compile gate (2026-11-29)
 
 All seven of Storage's source sets compile on 1.21.1 (`errormap.sh --mod storage`: 0 errors), the unit tests run
