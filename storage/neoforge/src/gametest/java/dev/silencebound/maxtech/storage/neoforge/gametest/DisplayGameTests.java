@@ -131,6 +131,7 @@ public final class DisplayGameTests {
         register("display_text_values_only_on_change", DisplayGameTests::textValuesOnlyOnChange);
         register("display_text_save_access", DisplayGameTests::textSaveAccess);
         register("display_notice_markup", DisplayGameTests::noticeMarkup);
+        register("display_place_on_edge_joins_wall", DisplayGameTests::placeOnEdgeJoinsWall);
         register("display_settings_survive_reform", DisplayGameTests::settingsSurviveReform);
     }
 
@@ -351,6 +352,73 @@ public final class DisplayGameTests {
         place(helper, new ItemStack(DisplayContent.PANEL.item().get()), beside, Direction.SOUTH);
         helper.assertValueEqual(at(helper, beside).settings(), CONFIGURED, "a fresh panel beside the wall");
         helper.succeed();
+    }
+
+    /**
+     * Placing a panel against the edge of a 2x2 wall, in every facing, takes the wall's facing; against its front or
+     * back the new panel keeps facing away from the clicked panel.
+     */
+    private static void placeOnEdgeJoinsWall(GameTestHelper helper) {
+        BlockPos base = new BlockPos(10, 1, 10);
+        for (Direction facing : Direction.values()) {
+            Direction[] axes = new Direction[2];
+            int found = 0;
+            for (Direction d : new Direction[]{Direction.EAST, Direction.UP, Direction.SOUTH}) {
+                if (d.getAxis() != facing.getAxis()) {
+                    axes[found++] = d;
+                }
+            }
+            Direction u = axes[0];
+            Direction v = axes[1];
+            for (int i = 0; i < 2; i++) {
+                for (int j = 0; j < 2; j++) {
+                    panel(helper, base.relative(u, i).relative(v, j), facing);
+                }
+            }
+            for (int i = 0; i < 2; i++) {
+                for (int j = 0; j < 2; j++) {
+                    BlockPos clicked = base.relative(u, i).relative(v, j);
+                    for (Direction edge : new Direction[]{u, u.getOpposite(), v, v.getOpposite()}) {
+                        BlockPos target = clicked.relative(edge);
+                        if (helper.getBlockState(target).is(DisplayContent.PANEL.get())) {
+                            continue;
+                        }
+                        placeAgainst(helper, clicked, edge);
+                        helper.assertValueEqual(helper.getBlockState(target).getValue(DisplayPanelBlock.FACING), facing,
+                                "facing of a panel placed on the " + edge + " edge, wall facing " + facing);
+                        helper.setBlock(target, Blocks.AIR);
+                    }
+                }
+            }
+            placeAgainst(helper, base, facing);
+            helper.assertValueEqual(helper.getBlockState(base.relative(facing)).getValue(DisplayPanelBlock.FACING),
+                    facing, "a panel placed on the front, wall facing " + facing);
+            helper.setBlock(base.relative(facing), Blocks.AIR);
+            placeAgainst(helper, base, facing.getOpposite());
+            helper.assertValueEqual(
+                    helper.getBlockState(base.relative(facing.getOpposite())).getValue(DisplayPanelBlock.FACING),
+                    facing.getOpposite(), "a panel placed on the back, wall facing " + facing);
+            helper.setBlock(base.relative(facing.getOpposite()), Blocks.AIR);
+            for (int i = 0; i < 2; i++) {
+                for (int j = 0; j < 2; j++) {
+                    helper.setBlock(base.relative(u, i).relative(v, j), Blocks.AIR);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Places a panel by clicking the {@code face} of the block at {@code clicked}, sneaking. */
+    private static void placeAgainst(GameTestHelper helper, BlockPos clicked, Direction face) {
+        BlockPos target = helper.absolutePos(clicked);
+        ItemStack stack = new ItemStack(DisplayContent.PANEL.item().get());
+        Player placer = helper.makeMockPlayer(GameType.SURVIVAL);
+        placer.setShiftKeyDown(true);
+        placer.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        helper.assertTrue(stack
+                .useOn(new UseOnContext(helper.getLevel(), placer, InteractionHand.MAIN_HAND, stack,
+                        new BlockHitResult(target.getCenter().relative(face, 0.5), face, target, false)))
+                .consumesAction(), "placing a panel against " + face);
     }
 
     /** Places {@code stack} into the air at {@code pos} as if clicking a block's {@code clicked} face. */
