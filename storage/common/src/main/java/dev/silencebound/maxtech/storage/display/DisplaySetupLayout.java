@@ -38,6 +38,11 @@ public final class DisplaySetupLayout {
     public static final Box TARGET = new Box("target", 9, ROW_WINDOW + 1, 158, 14);
     public static final Box CHART_VALUE = new Box("chart value", 9, DisplayMenu.SLOT_Y + 1, 158, 14);
     public static final Box LIGHT = new Box("light", 8, ROW_EXTRA, 160, BUTTON_HEIGHT);
+    /** The light's box when the tag count's icon button shares its row. */
+    public static final Box LIGHT_NARROW = new Box("light", 8, ROW_EXTRA, 100, BUTTON_HEIGHT);
+    /** A tag count's icon button: right of the window, or in the row below when a target box has the window's row. */
+    public static final Box ICON = new Box("icon", 112, ROW_WINDOW, 56, BUTTON_HEIGHT);
+    public static final Box ICON_BELOW = new Box("icon", 112, ROW_EXTRA, 56, BUTTON_HEIGHT);
 
     /** One source button of the picker. */
     public record Cell(DisplaySourceKind source, Box box) {
@@ -118,6 +123,16 @@ public final class DisplaySetupLayout {
         return out;
     }
 
+    /** The tag count's icon button for {@code settings}. */
+    public static Box icon(DisplaySettings settings) {
+        return DisplayControls.usesTarget(settings) ? ICON_BELOW : ICON;
+    }
+
+    /** The status light's button for {@code settings}. */
+    public static Box light(DisplaySettings settings) {
+        return DisplayControls.usesIconPin(settings) ? LIGHT_NARROW : LIGHT;
+    }
+
     /** The settings view's widgets for {@code settings}: only the controls its source and style use. */
     public static List<Box> settings(DisplaySettings settings) {
         DisplaySourceKind source = settings.source();
@@ -141,7 +156,10 @@ public final class DisplaySetupLayout {
             out.add(CHART_VALUE);
         }
         if (DisplayControls.usesLight(settings)) {
-            out.add(LIGHT);
+            out.add(light(settings));
+        }
+        if (DisplayControls.usesIconPin(settings)) {
+            out.add(icon(settings));
         }
         if (target) {
             out.add(TARGET);

@@ -16,6 +16,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The styled faces of a screen ({@link DisplayMode#styled()}): big number with a trend arrow, progress, status light,
@@ -40,7 +41,7 @@ final class StyleFaces {
      */
     static void draw(PoseStack pose, SubmitNodeCollector collector, Font font, ScreenPainter.Quads quads,
             DisplayView view, DisplaySettings settings, float margin, float inner, float w, float label, float top,
-            int accent, float small, int generation) {
+            int accent, float small, int generation, @Nullable ScreenIcon icon) {
         DisplayMode mode = settings.mode();
         DisplaySourceKind source = settings.source();
         StyleSettings style = settings.style();
@@ -63,11 +64,11 @@ final class StyleFaces {
         Face face = face(view, settings, source, mode, value, reference, first, generation);
         switch (mode) {
             case BIG -> big(pose, collector, font, quads, face, DisplayStyles.trend(first, value), x0, y0, x1, y1,
-                    label, accent);
+                    label, accent, icon);
             case PROGRESS -> progress(pose, collector, font, quads, face, fraction, reference > 0, x0, y0, x1, y1,
-                    label, accent, small);
+                    label, accent, small, icon);
             case LIGHT -> light(pose, collector, font, quads, face, fraction, style, reference > 0, x0, y0, x1, y1,
-                    label, accent);
+                    label, accent, icon);
             case ETA -> eta(pose, collector, font, face, x0, y0, x1, y1, label, accent);
             case GAUGE -> gauge(pose, collector, font, quads, face, fraction, x0, y0, x1, y1, label, accent);
             case RING -> ring(pose, collector, font, quads, face, fraction, x0, y0, x1, y1, label, accent);
@@ -153,17 +154,25 @@ final class StyleFaces {
     }
 
     private static void big(PoseStack pose, SubmitNodeCollector collector, Font font, ScreenPainter.Quads quads,
-            Face face, int trend, float x0, float y0, float x1, float y1, float label, int accent) {
+            Face face, int trend, float x0, float y0, float x1, float y1, float label, int accent,
+            @Nullable ScreenIcon icon) {
         float aw = x1 - x0;
         float ah = y1 - y0;
         float arrow = Math.min(ah * 0.3F, aw * 0.15F);
         float gap = arrow * 0.3F;
-        float height = fit(font, face.main(), ah * 0.42F, aw - arrow - gap);
+        float nominal = ah * 0.42F;
+        float iconSize = icon == null ? 0 : IconLayout.size(nominal, aw, ah);
+        float height = fit(font, face.main(), nominal, aw - arrow - gap - IconLayout.reserve(iconSize));
+        iconSize = icon == null ? 0 : IconLayout.size(height, aw, ah);
+        float reserve = IconLayout.reserve(iconSize);
         float textWidth = width(font, face.main(), height);
-        float left = (x0 + x1) / 2 - (textWidth + gap + arrow) / 2;
+        float left = (x0 + x1) / 2 - (reserve + textWidth + gap + arrow) / 2;
         float base = y0 + ah * 0.32F;
-        ScreenPainter.text(pose, collector, font, face.main(), left, base, height, accent, false, 0);
-        float ax = left + textWidth + gap;
+        if (icon != null) {
+            icon.draw(pose, collector, left, IconLayout.y(base, height, iconSize), iconSize);
+        }
+        ScreenPainter.text(pose, collector, font, face.main(), left + reserve, base, height, accent, false, 0);
+        float ax = left + reserve + textWidth + gap;
         float ay = base + height / 2 - arrow / 2;
         int colour = ScreenPainter.alpha(accent, 0xE0);
         if (trend > 0) {
@@ -194,11 +203,20 @@ final class StyleFaces {
 
     private static void progress(PoseStack pose, SubmitNodeCollector collector, Font font, ScreenPainter.Quads quads,
             Face face, double fraction, boolean known, float x0, float y0, float x1, float y1, float label, int accent,
-            float small) {
+            float small, @Nullable ScreenIcon icon) {
         float aw = x1 - x0;
         float ah = y1 - y0;
-        float height = fit(font, face.main(), ah * 0.34F, aw);
-        ScreenPainter.text(pose, collector, font, face.main(), (x0 + x1) / 2, y0 + ah * 0.46F, height, accent, true, 0);
+        float nominal = ah * 0.34F;
+        float iconSize = icon == null ? 0 : IconLayout.size(nominal, aw, ah);
+        float height = fit(font, face.main(), nominal, aw - IconLayout.reserve(iconSize));
+        iconSize = icon == null ? 0 : IconLayout.size(height, aw, ah);
+        float reserve = IconLayout.reserve(iconSize);
+        float left = (x0 + x1) / 2 - (reserve + width(font, face.main(), height)) / 2;
+        float base = y0 + ah * 0.46F;
+        if (icon != null) {
+            icon.draw(pose, collector, left, IconLayout.y(base, height, iconSize), iconSize);
+        }
+        ScreenPainter.text(pose, collector, font, face.main(), left + reserve, base, height, accent, false, 0);
         float barHeight = Math.max(0.03F, 0.07F * small);
         float barY = y0 + ah * 0.3F;
         quads.rect(x0, barY, x1, barY + barHeight, ScreenPainter.alpha(accent, 0x30));
@@ -212,7 +230,7 @@ final class StyleFaces {
 
     private static void light(PoseStack pose, SubmitNodeCollector collector, Font font, ScreenPainter.Quads quads,
             Face face, double fraction, StyleSettings style, boolean known, float x0, float y0, float x1, float y1,
-            float label, int accent) {
+            float label, int accent, @Nullable ScreenIcon icon) {
         float aw = x1 - x0;
         float ah = y1 - y0;
         float radius = Math.min(ah * 0.42F, aw * 0.2F);
@@ -224,8 +242,15 @@ final class StyleFaces {
         quads.arc(cx, cy, radius * 1.08F, radius * 1.22F, 0, 2 * PI, ScreenPainter.alpha(colour, 0x70));
         float textLeft = cx + radius * 1.5F;
         float textWidth = x1 - textLeft;
-        float height = fit(font, face.main(), ah * 0.3F, textWidth);
-        ScreenPainter.text(pose, collector, font, face.main(), textLeft, cy - height * 0.1F, height, accent, false, 0);
+        float nominal = ah * 0.3F;
+        float iconSize = icon == null ? 0 : IconLayout.size(nominal, textWidth, ah);
+        float height = fit(font, face.main(), nominal, textWidth - IconLayout.reserve(iconSize));
+        iconSize = icon == null ? 0 : IconLayout.size(height, textWidth, ah);
+        if (icon != null) {
+            icon.draw(pose, collector, textLeft, IconLayout.y(cy - height * 0.1F, height, iconSize), iconSize);
+        }
+        ScreenPainter.text(pose, collector, font, face.main(), textLeft + IconLayout.reserve(iconSize),
+                cy - height * 0.1F, height, accent, false, 0);
         float subHeight = Math.min(label * 1.1F, ah * 0.2F);
         ScreenPainter.text(pose, collector, font, face.sub(), textLeft, cy - height * 0.1F - subHeight * 1.3F,
                 fit(font, face.sub(), subHeight, textWidth), colour, false, 0);

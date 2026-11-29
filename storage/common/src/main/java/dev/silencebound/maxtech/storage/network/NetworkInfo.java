@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.network;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
+import dev.silencebound.maxtech.lib.info.EnergyInfo;
 import dev.silencebound.maxtech.lib.info.InfoBars;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -247,6 +248,17 @@ public final class NetworkInfo {
         Glance.status(Glance.of(device), sink);
         device.addGlance(request, sink);
         details(device, request, sink);
+    }
+
+    /**
+     * The energy line of a network device that owns no energy endpoint: "Idle", with the details only (the compact
+     * overlay keeps to three entries). Devices pay per operation, so they have no standing draw; Jade's FE bar is
+     * hidden on MaxTech blocks, and this is what takes its place.
+     */
+    public static void idleEnergy(BlockInfoRequest request, BlockInfoSink sink) {
+        if (request.detail() == BlockInfoRequest.Detail.FULL) {
+            sink.line(Component.translatable(EnergyInfo.IDLE_KEY));
+        }
     }
 
     /**

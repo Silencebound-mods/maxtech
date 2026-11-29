@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.storage.energy.EnergyCellBlockEntity;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
+import dev.silencebound.maxtech.lib.info.EnergyInfo;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
@@ -1898,7 +1899,8 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
 
     /**
      * At a glance: the channels in use against what the root links carry, as a bar; a dark block or a standby
-     * controller says so instead. The energy bar comes from Lib's entries for the controller's buffer.
+     * controller says so instead. The energy bar is the network's, in MU ("∞" with a creative source); it replaces
+     * Lib's bar for the controller's own buffer.
      */
     @Override
     public void addGlance(BlockInfoRequest request, BlockInfoSink sink) {
@@ -1918,6 +1920,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         NetworkState current = p.network();
         if (current != null) {
             NetworkInfo.channels(current.channelsHeld(), current.rootCapacity(), current.channelsInfinite(), sink);
+            EnergyInfo.bar(sink, current.storedEnergy(), current.energyCapacity(), current.powerLimitless());
         }
     }
 
@@ -1939,12 +1942,29 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         }
     }
 
+    /** The network's energy in MU: stored of capacity ("∞" with a creative source), then its flows. */
+    private static void addEnergyInfo(NetworkState state, BlockInfoSink sink) {
+        if (state.powerLimitless()) {
+            Component unlimited = Component.translatable(EnergyInfo.UNLIMITED_KEY);
+            sink.line(Component.translatable(EnergyInfo.STORED_KEY, unlimited, unlimited));
+        } else {
+            sink.line(Component.translatable(EnergyInfo.STORED_KEY, InfoFormat.number(state.storedEnergy()),
+                    InfoFormat.number(state.energyCapacity())));
+        }
+        state.energyNetwork()
+                .ifPresent(network -> EnergyInfo.network(network.readout(), BlockInfoRequest.Detail.BRIEF, sink));
+    }
+
     /** The primary's own lines: size, modules, anchor, recorder, wireless range and security. */
     private void addControllerInfo(BlockInfoRequest request, BlockInfoSink sink) {
         sink.line(Component.translatable(ControllerContent.CLUSTER_KEY, InfoFormat.number(blockCount()),
                 InfoFormat.number(cap)));
         if (over) {
             sink.line(Component.translatable(ControllerContent.OVER_CAP_KEY));
+        }
+        NetworkState energy = network();
+        if (energy != null && request.detail() == BlockInfoRequest.Detail.FULL) {
+            addEnergyInfo(energy, sink);
         }
         if (cards.usable() > 0) {
             sink.line(Component.translatable(CardContent.INFO_KEY, InfoFormat.number(cards.installed()),

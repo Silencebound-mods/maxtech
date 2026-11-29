@@ -6,11 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
+import dev.silencebound.maxtech.lib.info.EnergyInfo;
+import dev.silencebound.maxtech.lib.info.InfoEntries;
 import dev.silencebound.maxtech.lib.info.InfoEntry;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 class BlockInfoLinesTest {
@@ -49,6 +52,27 @@ class BlockInfoLinesTest {
         TranslatableContents more = (TranslatableContents) capped.getLast().text().getContents();
         assertEquals(BlockInfoLines.MORE_KEY, more.getKey());
         assertEquals(6, more.getArgs()[0]);
+    }
+
+    @Test
+    void hidesJadesEnergyBarOnlyOnMaxtechBlocks() {
+        assertTrue(BlockInfoLines.hidesJadeEnergy(Identifier.fromNamespaceAndPath("maxtech_storage", "display_panel")));
+        assertTrue(BlockInfoLines.hidesJadeEnergy(Identifier.fromNamespaceAndPath("maxtech_lib", "x")));
+        assertFalse(BlockInfoLines.hidesJadeEnergy(Identifier.fromNamespaceAndPath("minecraft", "furnace")));
+        assertFalse(BlockInfoLines.hidesJadeEnergy(Identifier.fromNamespaceAndPath("maxtechnology", "x")));
+    }
+
+    @Test
+    void anEnergyBarFromTheProviderReplacesTheEndpointsBar() {
+        InfoEntries entries = new InfoEntries();
+        assertFalse(EnergyInfo.hasBar(entries.entries()));
+        EnergyInfo.bar(entries, 5, 10, false);
+        assertTrue(EnergyInfo.hasBar(entries.entries()));
+        InfoEntries unlimited = new InfoEntries();
+        EnergyInfo.bar(unlimited, 5, 10, true);
+        assertEquals(1, unlimited.entries().get(0).value());
+        assertEquals(EnergyInfo.UNLIMITED_KEY,
+                ((TranslatableContents) unlimited.entries().get(0).text().getContents()).getKey());
     }
 
     @Test

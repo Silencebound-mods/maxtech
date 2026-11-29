@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
+import dev.silencebound.maxtech.storage.display.DisplayHeldUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
@@ -28,6 +29,8 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.material.Fluids;
@@ -48,7 +51,7 @@ public final class DisplayStylesGameTests {
     private static final StackKey STONE = ItemKey.of(Items.STONE);
     private static final StackKey SAND = ItemKey.of(Items.SAND);
     private static final String[] NAMES = {"display_styles_top_items", "display_styles_top_rates",
-            "display_styles_cell_kinds"};
+            "display_styles_cell_kinds", "display_styles_tag_held"};
 
     static {
         TestStorage.init();
@@ -56,6 +59,7 @@ public final class DisplayStylesGameTests {
         StorageTests.function(NAMES[0], StorageTestEnvironment.clearing(DisplayStylesGameTests::topItems));
         StorageTests.function(NAMES[1], StorageTestEnvironment.clearing(DisplayStylesGameTests::topRates));
         StorageTests.function(NAMES[2], StorageTestEnvironment.clearing(DisplayStylesGameTests::cellKinds));
+        StorageTests.function(NAMES[3], StorageTestEnvironment.clearing(DisplayStylesGameTests::tagHeld));
     }
 
     private DisplayStylesGameTests() {
@@ -86,6 +90,14 @@ public final class DisplayStylesGameTests {
             throw helper.assertionException(Component.literal("no list has reached the viewer yet"));
         }
         return top;
+    }
+
+    private static java.util.List<Item> heldOf(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+        java.util.List<Item> held = panel.worker().sentHeld();
+        if (held == null) {
+            throw helper.assertionException(Component.literal("no held list has reached the viewer yet"));
+        }
+        return held;
     }
 
     private static void insert(DisplayPanelBlockEntity panel, StackKey key, long amount) {
@@ -139,6 +151,44 @@ public final class DisplayStylesGameTests {
                 }).thenExecute(() -> insert(panel, DIRT, 5000)).thenIdle(100).thenExecute(() -> helper
                         .assertValueEqual(panel.worker().topSends(), sends[0], "sends after the viewer left"))
                 .thenSucceed();
+    }
+
+    /**
+     * A tag count sends the tag's members the network holds to a viewer, only when a member goes to or from zero (more
+     * of a held one changes nothing sent), never without a viewer, and never an item outside the tag.
+     */
+    private static void tagHeld(GameTestHelper helper) {
+        helper.setBlock(NetworkGameTests.at(1), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
+        NetworkGameTests.device(helper, NetworkGameTests.at(2));
+        DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TAG_COUNT).withTag(ItemTags.PLANKS));
+        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "held_viewer");
+        long chunk = ChunkPos.pack(helper.absolutePos(NetworkGameTests.at(3)));
+        int[] sends = new int[1];
+        helper.startSequence().thenWaitUntil(
+                () -> helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen runs"))
+                .thenExecute(() -> {
+                    insert(panel, ItemKey.of(Items.OAK_PLANKS), 10);
+                    insert(panel, DIRT, 5);
+                }).thenIdle(40).thenExecute(() -> {
+                    helper.assertValueEqual(panel.worker().heldSends(), 0, "sends without a viewer");
+                    DisplayViewers.watch(helper.getLevel(), viewer, chunk);
+                }).thenWaitUntil(() -> {
+                    java.util.List<Item> held = heldOf(helper, panel);
+                    helper.assertValueEqual(held, java.util.List.of(Items.OAK_PLANKS), "only the tag's held member");
+                    RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                            helper.getLevel().registryAccess());
+                    DisplayHeldUpdate update = new DisplayHeldUpdate(BlockPos.ZERO, -1, held);
+                    DisplayHeldUpdate.STREAM_CODEC.encode(buffer, update);
+                    helper.assertValueEqual(DisplayHeldUpdate.STREAM_CODEC.decode(buffer), update, "decoded update");
+                    sends[0] = panel.worker().heldSends();
+                }).thenExecute(() -> insert(panel, ItemKey.of(Items.OAK_PLANKS), 500)).thenIdle(60).thenExecute(() -> {
+                    helper.assertValueEqual(panel.worker().heldSends(), sends[0], "more of a held member is sent");
+                    insert(panel, ItemKey.of(Items.BIRCH_PLANKS), 1);
+                }).thenWaitUntil(() -> {
+                    helper.assertTrue(panel.worker().heldSends() > sends[0], "a new member reached the viewer");
+                    helper.assertValueEqual(heldOf(helper, panel).size(), 2, "both members");
+                }).thenSucceed();
     }
 
     /**

@@ -10,7 +10,9 @@ final class EnergyInfoLang {
 
     static void addTo(BiConsumer<String, String> lang) {
         lang.accept(EnergyInfo.PRODUCING_KEY, "Producing: %s / %s MU/t");
-        lang.accept(EnergyInfo.USING_KEY, "Using: %s / %s MU/t (%s%%)");
+        lang.accept(EnergyInfo.USING_KEY, "Uses %s MU/t");
+        lang.accept(EnergyInfo.IDLE_KEY, "Idle");
+        lang.accept(EnergyInfo.UNLIMITED_KEY, "∞");
         lang.accept(EnergyInfo.STORED_KEY, "Stored: %s / %s MU");
         lang.accept(EnergyInfo.BAR_KEY, "%s%%");
         lang.accept(EnergyInfo.CHARGING_KEY, "Charging: %s MU/t");

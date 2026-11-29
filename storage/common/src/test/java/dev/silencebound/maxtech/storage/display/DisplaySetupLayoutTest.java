@@ -39,4 +39,21 @@ class DisplaySetupLayoutTest {
         }
         assertEquals(List.of(), problems);
     }
+
+    /** The icon button is a control of the tag count only (not on its ticker), next to the window or the target. */
+    @Test
+    void iconButtonBelongsToTagCountOnly() {
+        for (DisplaySourceKind source : DisplaySourceKind.values()) {
+            for (DisplayMode mode : DisplayControls.modes(source)) {
+                DisplaySettings settings = DisplaySettings.DEFAULT.withSource(source).withMode(mode);
+                boolean has = DisplaySetupLayout.settings(settings).contains(DisplaySetupLayout.ICON)
+                        || DisplaySetupLayout.settings(settings).contains(DisplaySetupLayout.ICON_BELOW);
+                boolean expected = source == DisplaySourceKind.TAG_COUNT
+                        && !(mode == DisplayMode.TICKER && mode.drawnFor(source));
+                assertEquals(expected, has, source + "/" + mode);
+            }
+        }
+        assertEquals(DisplaySetupLayout.ICON_BELOW, DisplaySetupLayout
+                .icon(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TAG_COUNT).withMode(DisplayMode.PROGRESS)));
+    }
 }

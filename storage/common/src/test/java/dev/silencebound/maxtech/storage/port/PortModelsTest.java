@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -67,8 +68,15 @@ class PortModelsTest {
             List<JsonObject> elements = elements(model);
             List<AABB> steps = PortShapes.partSteps(PortMode.IMPORT);
             assertEquals(steps.size(), elements.size(), name);
+            AABB all = steps.get(0);
+            for (AABB step : steps) {
+                all = all.minmax(step);
+            }
+            // The item model is shifted to the middle of the block (PartModels.centre).
+            Vec3 centre = all.getCenter();
             for (int i = 0; i < steps.size(); i++) {
-                assertBox(steps.get(i), elements.get(i), name + " step " + i);
+                assertBox(steps.get(i).move(8 - centre.x, 8 - centre.y, 8 - centre.z), elements.get(i),
+                        name + " step " + i);
                 assertEquals(PortShapes.tip(steps.get(i)) ? "#tip" : "#step", texture(elements.get(i)), name);
             }
         }
