@@ -1,4 +1,3 @@
-// port-override: base=884bffe7d2960d72
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
@@ -14,10 +13,10 @@ import net.neoforged.neoforge.client.model.generators.loaders.SeparateTransforms
  * The sampler's item: a thin graphite tablet with a glass pane and a screen (owner pick "simple tablet", graphite
  * frame, 2026-11), drawn as elements in every context except the inventory, where the flat 16x16 icon reads better.
  * <p>
- * 1.21.1 port: 26.1's display-context select is NeoForge 21.1's {@code separate_transforms} loader
- * ({@code item/sampler}: the tablet as base, the icon for the GUI). The glass is translucent through its texture's
- * alpha, as 1.21.1 draws items that are not blocks on the translucent item sheet. 26.1's first-person screen overlay (a
- * special model) is drawn by {@code SamplerScreenRenderer}, the item's custom renderer in first person.
+ * NeoForge's {@code separate_transforms} loader picks the model per context ({@code item/sampler}: the tablet as base,
+ * the icon for the GUI). The glass is translucent through its texture's alpha, as items that are not blocks are drawn
+ * on the translucent item sheet. The first-person screen overlay is drawn by {@code SamplerScreenRenderer}, the item's
+ * custom renderer in first person.
  */
 final class SamplerModels {
     // Texture 0 is 32x32 and its regions are given in the 16-unit uv space, as the model came out of the mockup.

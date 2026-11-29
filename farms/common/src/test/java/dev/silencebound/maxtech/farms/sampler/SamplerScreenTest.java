@@ -8,15 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.farms.sampler.SamplerScreen.Problem;
 import dev.silencebound.maxtech.farms.sampler.SamplerScreen.State;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
+import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
-import dev.silencebound.maxtech.farms.specimen.Specimen;
-import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
-import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import org.junit.jupiter.api.Test;
 
 /**

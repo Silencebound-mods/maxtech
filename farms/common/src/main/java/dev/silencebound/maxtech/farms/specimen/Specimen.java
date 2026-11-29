@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.specimen;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,11 +57,11 @@ public record Specimen(SpecimenKind kind, ResourceLocation target, int generatio
             .apply(instance, Specimen::new));
 
     /** Network form; traits travel as a mask of their bits. */
-    public static final StreamCodec<ByteBuf, Specimen> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-            .composite(SpecimenKind.STREAM_CODEC, Specimen::kind, ResourceLocation.STREAM_CODEC, Specimen::target,
-                    ByteBufCodecs.VAR_INT, Specimen::generation, ByteBufCodecs.VAR_INT, Specimen::growth,
-                    ByteBufCodecs.VAR_INT, Specimen::gain, ByteBufCodecs.VAR_INT, Specimen::strength,
-                    ByteBufCodecs.VAR_INT.map(Specimen::fromMask, Specimen::toMask), Specimen::traits, Specimen::new);
+    public static final StreamCodec<ByteBuf, Specimen> STREAM_CODEC = StreamCodecs.composite(SpecimenKind.STREAM_CODEC,
+            Specimen::kind, ResourceLocation.STREAM_CODEC, Specimen::target, ByteBufCodecs.VAR_INT,
+            Specimen::generation, ByteBufCodecs.VAR_INT, Specimen::growth, ByteBufCodecs.VAR_INT, Specimen::gain,
+            ByteBufCodecs.VAR_INT, Specimen::strength, ByteBufCodecs.VAR_INT.map(Specimen::fromMask, Specimen::toMask),
+            Specimen::traits, Specimen::new);
 
     /** Checks the bounds; throws {@link IllegalArgumentException} for a value out of range or too many traits. */
     public Specimen {

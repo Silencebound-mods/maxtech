@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerScan;
 import java.util.function.BiConsumer;
@@ -29,8 +30,7 @@ public final class SamplerScanSync {
 
     @SubscribeEvent
     static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(SamplerScan.TYPE, SamplerScan.STREAM_CODEC,
-                dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads::handle);
+        event.registrar("1").playToClient(SamplerScan.TYPE, SamplerScan.STREAM_CODEC, ClientPayloads::handle);
     }
 
     /**

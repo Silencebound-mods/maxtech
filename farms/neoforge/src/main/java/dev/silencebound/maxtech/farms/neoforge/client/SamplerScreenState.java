@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.neoforge.client;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.config.FarmsClientConfig;
+import dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerScan;
 import dev.silencebound.maxtech.farms.sampler.SamplerScreen;
@@ -9,13 +10,13 @@ import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import java.util.Locale;
 import java.util.Objects;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
-import net.minecraft.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -28,8 +29,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -106,7 +107,7 @@ final class SamplerScreenState {
 
     @SubscribeEvent
     static void registerHandler(FMLClientSetupEvent event) {
-        dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads.register(SamplerScan.TYPE, INSTANCE::receive);
+        ClientPayloads.register(SamplerScan.TYPE, INSTANCE::receive);
     }
 
     @SubscribeEvent

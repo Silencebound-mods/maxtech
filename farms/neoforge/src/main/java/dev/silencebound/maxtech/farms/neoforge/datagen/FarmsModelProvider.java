@@ -1,4 +1,3 @@
-// port-override: base=100f89c9708a7cda
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
@@ -20,8 +19,7 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
  * tube's item as a piece of tube (Lib's {@link ConduitItemModels}). Only the mod's own content; GameTest entries never
  * ship.
  * <p>
- * 1.21.1 port: 26.1's one {@code ModelProvider} is NeoForge 21.1's block state and item model providers, registered by
- * {@link #register}; 26.1's item model definitions ({@code items/*.json}) are the {@code models/item} files.
+ * Two providers, block states and item models, registered by {@link #register}.
  */
 final class FarmsModelProvider {
     private FarmsModelProvider() {
@@ -46,7 +44,7 @@ final class FarmsModelProvider {
             cube(FarmsContent.FLUID_PORT.get());
             cube(FarmsContent.MIXER.get());
             cube(FarmsContent.GEL_VAT.get());
-            // 26.1's particle-only blocks: a fluid block draws nothing of its own, its particle is water's.
+            // Particle-only blocks: a fluid block draws nothing of its own, its particle is water's.
             fluid(NutrientFluids.BASIC_BLOCK.get());
             fluid(NutrientFluids.ENRICHED_BLOCK.get());
             fluid(NutrientFluids.ADVANCED_BLOCK.get());

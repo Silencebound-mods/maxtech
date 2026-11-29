@@ -1,4 +1,3 @@
-// port-override: base=5729e85c40658bcc
 package dev.silencebound.maxtech.farms.neoforge.client;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
@@ -15,8 +14,7 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
  * The media's look: vanilla's water sprites with a tint per tier (pale green, orange, violet), a placeholder until the
  * FM8 textures pass. Lib's tank gauges read the same textures, so the gauges are pale green too. Client only.
  * <p>
- * 1.21.1 port: 26.1's fluid models ({@code RegisterFluidModelsEvent}) are NeoForge 21.1's client fluid type extensions,
- * one per medium's fluid type, with the same sprites and constant tint.
+ * One client fluid type extension per medium's fluid type, with the same sprites and a constant tint.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID, value = Dist.CLIENT)
 final class NutrientClientSetup {

@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import java.util.function.Supplier;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
@@ -29,7 +30,7 @@ import net.neoforged.neoforge.fluids.FluidType;
  */
 public final class NutrientFluids {
     /** The registry of NeoForge's fluid types; built by key since common does not import NeoForge's registries. */
-    private static final ResourceKey<net.minecraft.core.Registry<FluidType>> TYPE_REGISTRY = ResourceKey
+    private static final ResourceKey<Registry<FluidType>> TYPE_REGISTRY = ResourceKey
             .createRegistryKey(ResourceLocation.fromNamespaceAndPath("neoforge", "fluid_type"));
 
     private static final Registrar<FluidType> TYPES = Registrars.create(MaxtechFarms.MOD_ID, TYPE_REGISTRY);

@@ -1,19 +1,20 @@
 package dev.silencebound.maxtech.farms.sampler;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
-import java.util.function.Consumer;
-import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.lib.api.text.TooltipBar;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.TooltipSection;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.registries.Registries;
@@ -31,8 +32,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -205,7 +206,7 @@ public class SamplerItem extends Item {
 
     @Override
     public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
-        // Port: 26.1's ignoreSwapAnimation on the charge component; any other change re-equips as vanilla's.
+        // A change of charge alone does not re-equip; any other change does, as vanilla's.
         if (slotChanged) {
             return true;
         }
@@ -283,7 +284,7 @@ public class SamplerItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> portLines,
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> portLines,
             TooltipFlag flag) {
         Consumer<Component> builder = portLines::add;
         long charge = charge(stack);

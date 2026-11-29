@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.nutrient;
 
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -38,7 +39,7 @@ public final class CanisterItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> portLines,
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> portLines,
             TooltipFlag flag) {
         Consumer<Component> builder = portLines::add;
         SimpleFluidContent content = content(stack);
