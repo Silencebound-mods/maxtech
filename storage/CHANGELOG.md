@@ -95,6 +95,8 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- Cable part items (terminals, ports, display panel, interfaces, links and the rest) are centred in their icons, with
+  the front turned towards you.
 - Storage's saved data (cells, crafting jobs, networks, mail, research and the rest) from a world played on 1.21.1
   loads after the upgrade to 26.1 instead of starting empty.
 - Guide scenes no longer crash when no server config is loaded (the guide's web export, a client outside a world):

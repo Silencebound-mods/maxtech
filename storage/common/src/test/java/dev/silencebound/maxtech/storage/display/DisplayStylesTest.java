@@ -96,6 +96,24 @@ class DisplayStylesTest {
         assertEquals(0, wild.bad());
     }
 
+    /** A style saved before the icon pin existed loads cycling; the pin round-trips and survives the light cycle. */
+    @Test
+    void iconPinDefaultsOffAndRoundTrips() {
+        JsonObject oldStyle = new JsonObject();
+        oldStyle.addProperty("target", 40);
+        oldStyle.addProperty("warn", 50);
+        JsonObject old = new JsonObject();
+        old.add("style", oldStyle);
+        StyleSettings loaded = DisplaySettings.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow().style();
+        assertEquals(40, loaded.target());
+        assertFalse(loaded.pinIcon());
+        DisplaySettings pinned = DisplaySettings.DEFAULT.withStyle(loaded.withPinIcon(true));
+        var json = DisplaySettings.CODEC.encodeStart(JsonOps.INSTANCE, pinned).getOrThrow();
+        assertEquals(pinned, DisplaySettings.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        assertTrue(pinned.style().nextLight().pinIcon());
+        assertTrue(pinned.style().withTarget(5).pinIcon());
+    }
+
     /** Mode ids are saved and sent: they never change. */
     @Test
     void modeIdsAreStable() {

@@ -27,7 +27,9 @@ import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import java.util.List;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
 
@@ -89,12 +91,36 @@ final class PartModels {
                 MaxtechStorage.id("block/crafting_terminal_front"), MaxtechStorage.id("block/terminal/bezel"), false);
     }
 
+    /**
+     * The offset in pixels that puts the middle of {@code boxes} in the middle of the block: a part sits at one block
+     * face, so unshifted its item would be drawn off-centre. Only item models use it; a cable draws the part itself.
+     */
+    static float[] centre(List<AABB> boxes) {
+        AABB all = boxes.get(0);
+        for (AABB box : boxes) {
+            all = all.minmax(box);
+        }
+        return new float[]{(float) (8 - all.getCenter().x), (float) (8 - all.getCenter().y),
+                (float) (8 - all.getCenter().z)};
+    }
+
+    /**
+     * The display transforms every part item shares: the front turned towards the viewer, a bit larger than a block.
+     */
+    private static void display(ExtendedModelTemplateBuilder builder) {
+        builder.transform(ItemDisplayContext.GUI, t -> t.rotation(30, 45, 0).scale(1.0f));
+        builder.transform(ItemDisplayContext.FIXED, t -> t.rotation(0, 180, 0).scale(1.0f));
+        builder.transform(ItemDisplayContext.GROUND, t -> t.translation(0, 3, 0).scale(0.5f));
+    }
+
     /** A port part's item: the import mode's steps as the cable model draws them, without the cable's arm. */
     private static void portItem(ItemModelGenerators itemModels, PortTier tier) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
                 .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(PortModels.STEP)
                 .requiredTextureSlot(PortModels.TIP).requiredTextureSlot(TextureSlot.PARTICLE);
-        PortModels.steps(builder, PortShapes.partSteps(PortMode.IMPORT));
+        List<AABB> steps = PortShapes.partSteps(PortMode.IMPORT);
+        PortModels.steps(builder, steps, centre(steps));
+        display(builder);
         TextureMapping textures = new TextureMapping().put(PortModels.STEP, new Material(PortModels.partStep(tier)))
                 .put(PortModels.TIP, new Material(PortModels.STEP_TIP))
                 .put(TextureSlot.PARTICLE, new Material(PortModels.partStep(tier)));
@@ -109,11 +135,13 @@ final class PartModels {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
                 .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
                 .requiredTextureSlot(SIDE).requiredTextureSlot(TextureSlot.PARTICLE);
+        float[] shift = centre(type.boxes());
+        display(builder);
         for (AABB box : type.boxes()) {
             float[] from = {(float) box.minX, (float) box.minY, (float) box.minZ};
             float[] to = {(float) box.maxX, (float) box.maxY, (float) box.maxZ};
-            builder.element(
-                    element -> element.from(from[0], from[1], from[2]).to(to[0], to[1], to[2]).allFaces((face, f) -> {
+            builder.element(element -> element.from(from[0] + shift[0], from[1] + shift[1], from[2] + shift[2])
+                    .to(to[0] + shift[0], to[1] + shift[1], to[2] + shift[2]).allFaces((face, f) -> {
                         if (face == Direction.NORTH && from[2] <= 0) {
                             f.texture(FRONT).uvs(0, 0, 16, 16);
                             if (glowing) {

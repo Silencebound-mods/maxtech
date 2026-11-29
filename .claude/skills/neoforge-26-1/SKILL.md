@@ -906,6 +906,11 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
   from the accessor), so a `registration.addRayTraceCallback((hit, accessor, original) -> ...)` that returns
   `registration.blockAccessor().from(block).showDetails(x).build()` decides what the server's
   `IServerDataProvider` sees. WTHIT is not in this repository's build (no plugin, no dependency).
+- Hiding Jade's own energy bar (`javap` on 26.1.11; not yet seen in a running client): the bar is the tooltip lines
+  tagged `JadeIds.UNIVERSAL_ENERGY_STORAGE` (the uid of `EnergyStorageProvider`). `registration.addTooltipCollectedCallback((box,
+  accessor) -> ...)` runs after all providers; `box.getTooltip().remove(JadeIds.UNIVERSAL_ENERGY_STORAGE)` drops them, so
+  a check on `BlockAccessor.getBlock()` hides it for chosen blocks only. The client config ids `UNIVERSAL_ENERGY_STORAGE_*`
+  are global switches, not per block.
 
 ## GuideME
 

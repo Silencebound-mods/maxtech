@@ -286,6 +286,9 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     @Override
     public void addInfo(BlockInfoRequest request, BlockInfoSink sink) {
         NetworkInfo.device(this, request, sink);
+        if (energyEndpoint() == null) {
+            NetworkInfo.idleEnergy(request, sink);
+        }
     }
 
     @Override

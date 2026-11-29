@@ -1,13 +1,53 @@
 {
   "parent": "minecraft:block/block",
+  "display": {
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ]
+    },
+    "ground": {
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ]
+    },
+    "gui": {
+      "rotation": [
+        30,
+        45,
+        0
+      ]
+    }
+  },
   "elements": [
     {
       "faces": {
         "down": {
-          "texture": "#side"
+          "texture": "#side",
+          "uv": [
+            2.0,
+            14.0,
+            14.0,
+            16.0
+          ]
         },
         "east": {
-          "texture": "#side"
+          "texture": "#side",
+          "uv": [
+            14.0,
+            2.0,
+            16.0,
+            14.0
+          ]
         },
         "north": {
           "texture": "#front",
@@ -22,30 +62,54 @@
           "texture": "#side"
         },
         "up": {
-          "texture": "#side"
+          "texture": "#side",
+          "uv": [
+            2.0,
+            0.0,
+            14.0,
+            2.0
+          ]
         },
         "west": {
-          "texture": "#side"
+          "texture": "#side",
+          "uv": [
+            0.0,
+            2.0,
+            2.0,
+            14.0
+          ]
         }
       },
       "from": [
         2,
         2,
-        0
+        5
       ],
       "to": [
         14,
         14,
-        2
+        7
       ]
     },
     {
       "faces": {
         "down": {
-          "texture": "#side"
+          "texture": "#side",
+          "uv": [
+            4.0,
+            10.0,
+            12.0,
+            14.0
+          ]
         },
         "east": {
-          "texture": "#side"
+          "texture": "#side",
+          "uv": [
+            10.0,
+            4.0,
+            14.0,
+            12.0
+          ]
         },
         "north": {
           "texture": "#side"
@@ -54,21 +118,33 @@
           "texture": "#side"
         },
         "up": {
-          "texture": "#side"
+          "texture": "#side",
+          "uv": [
+            4.0,
+            2.0,
+            12.0,
+            6.0
+          ]
         },
         "west": {
-          "texture": "#side"
+          "texture": "#side",
+          "uv": [
+            2.0,
+            4.0,
+            6.0,
+            12.0
+          ]
         }
       },
       "from": [
         4,
         4,
-        2
+        7
       ],
       "to": [
         12,
         12,
-        6
+        11
       ]
     }
   ],
