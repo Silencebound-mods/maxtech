@@ -29,130 +29,78 @@ RULES += [
           files=_BRIDGE),
 ]
 
-_ITEM_CHANNEL = ("lib/common/src/main/java/dev/silencebound/maxtech/lib/transfer/ItemChannel.java",)
+_ITEM_SIDE = ("lib/common/src/main/java/dev/silencebound/maxtech/lib/transfer/ItemHandlerSide.java",)
 
-_ITEM_EDITS = [
-    # imports
-    ("import dev.silencebound.maxtech.lib.resource.StackKeys;\n",
-     "import dev.silencebound.maxtech.lib.resource.StackKeys;\n"
-     "import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;\n"
-     "import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyForeignLast;\n"),
-    # push: a 1.21.1 target is moved into foreign side last, then the root commits
-    ("""        int moved = 0;
-        try (Transaction root = Transaction.openRoot()) {
-            for (int b = 0; b < buffers.length && moved < amount; b++) {
-                if (!pushes[b]) {
-                    continue;
-                }
-                RoleView view = buffers[b];
-                for (int slot = 0; slot < view.size() && moved < amount; slot++) {
-                    ItemResource resource = pushable(view, slot, port);
-                    if (resource == null) {
-                        continue;
-                    }
-                    int offer = (int) Math.min(amount - moved, view.getAmountAsLong(slot));
+# Main's ItemChannel moves a handler that cannot roll back through KindMoves foreign side last (#123); the handler
+# answers that in ItemHandlerSide, which is always transactional on 26.1. A 1.21.1 handler behind a LegacyDirect
+# wrapper is not: its moves happen at once and skip the deferred ledger, as ForeignKinds' (owner, 2026-11-28).
+_LEGACY_PKG = "dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy"
+_LEGACY = f"{_LEGACY_PKG}.LegacyDirect"
+_SIDE_EDITS = [
+    ("""    @Override
+    public long insert(ItemResource resource, long amount, TransactionContext transaction) {
+        ResourceHandler<ItemResource> current = handler;
 """,
-     """        int moved = 0;
-        LegacyDirect<ItemResource> foreign = port == null ? LegacyDirect.of(target) : null;
-        boolean foreignMoved = false;
-        try (Transaction root = Transaction.openRoot()) {
-            for (int b = 0; b < buffers.length && moved < amount && !foreignMoved; b++) {
-                if (!pushes[b]) {
-                    continue;
-                }
-                RoleView view = buffers[b];
-                for (int slot = 0; slot < view.size() && moved < amount && !foreignMoved; slot++) {
-                    ItemResource resource = pushable(view, slot, port);
-                    if (resource == null) {
-                        continue;
-                    }
-                    int offer = (int) Math.min(amount - moved, view.getAmountAsLong(slot));
-                    if (foreign != null) {
-                        // 1.21.1: the target has no transactions; it changes last, and then the root commits.
-                        pushSide.view = view;
-                        pushSide.slot = slot;
-                        int step = LegacyForeignLast.into(pushSide, foreign, resource, offer, root);
-                        pushSide.view = null;
-                        moved += step;
-                        foreignMoved = step > 0;
-                        continue;
-                    }
-"""),
-    # pull: a 1.21.1 source is taken from foreign side last, then the root commits
-    ("""        int moved = 0;
-        try (Transaction root = Transaction.openRoot()) {
-            for (int index = 0; index < size && moved < amount; index++) {
-""",
-     """        int moved = 0;
-        LegacyDirect<ItemResource> foreign = LegacyDirect.of(source);
-        try (Transaction root = Transaction.openRoot()) {
-            for (int index = 0; index < size && moved < amount; index++) {
-"""),
-    ("""                try (Transaction part = Transaction.open(root)) {
-                    int put = insertPull(resource, offer, part);
-""",
-     """                if (foreign != null) {
-                    // 1.21.1: the source has no transactions; it changes last, and then the root commits.
-                    int step = LegacyForeignLast.from(foreign, pullSide, resource, offer, root);
-                    moved += step;
-                    if (step > 0) {
-                        break;
-                    }
-                    continue;
-                }
-                try (Transaction part = Transaction.open(root)) {
-                    int put = insertPull(resource, offer, part);
-"""),
-    ("""    /** Inserts into the pulling buffers, first-fit in the order they were added; returns what went in. */
-""",
-     """    /** 1.21.1: Lib's side of a push into a 1.21.1 handler, one pushing slot; reused, set per move. */
-    private static final class PushSide implements LegacyForeignLast.LibSide<ItemResource> {
-        @Nullable RoleView view;
-        int slot;
+     f"""    /** 1.21.1: {{@code handler}} as direct moves when it is a 1.21.1 handler without transactions, else null. */
+    private {_LEGACY_PKG}.@Nullable LegacyDirect<ItemResource> direct() {{
+        return {_LEGACY}.of(handler);
+    }}
 
-        @Override
-        public int insert(ItemResource resource, int amount, TransactionContext transaction) {
-            return 0;
-        }
-
-        @Override
-        public int extract(ItemResource resource, int amount, TransactionContext transaction) {
-            RoleView current = view;
-            return current == null ? 0 : current.extract(slot, resource, amount, transaction);
-        }
+    @Override
+    public long insert(ItemResource resource, long amount, TransactionContext transaction) {{
+        {_LEGACY}<ItemResource> direct = direct();
+        if (direct != null) {{
+            return amount <= 0 ? 0 : direct.insertNow(resource, (int) Math.min(Integer.MAX_VALUE, amount));
+        }}
+        ResourceHandler<ItemResource> current = handler;
+"""),
+    ("""    @Override
+    public long extract(ItemResource resource, long amount, TransactionContext transaction) {
+        ResourceHandler<ItemResource> current = handler;
+""",
+     f"""    @Override
+    public long extract(ItemResource resource, long amount, TransactionContext transaction) {{
+        {_LEGACY}<ItemResource> direct = direct();
+        if (direct != null) {{
+            return amount <= 0 ? 0 : direct.extractNow(resource, (int) Math.min(Integer.MAX_VALUE, amount));
+        }}
+        ResourceHandler<ItemResource> current = handler;
+"""),
+    ("""    public boolean transactional() {
+        return true;
     }
-
-    /** 1.21.1: Lib's side of a pull from a 1.21.1 handler, the pulling buffers. */
-    private final class PullSide implements LegacyForeignLast.LibSide<ItemResource> {
-        @Override
-        public int insert(ItemResource resource, int amount, TransactionContext transaction) {
-            return insertPull(resource, amount, transaction);
-        }
-
-        @Override
-        public int extract(ItemResource resource, int amount, TransactionContext transaction) {
-            return 0;
-        }
+""",
+     """    public boolean transactional() {
+        return direct() == null;
     }
-
-    private final PushSide pushSide = new PushSide();
-    private final PullSide pullSide = new PullSide();
-
-    /** Inserts into the pulling buffers, first-fit in the order they were added; returns what went in. */
 """),
+    ("""    public long simulateInsert(ItemResource resource, long amount, TransactionContext transaction) {
+        try (Transaction nested""",
+     f"""    public long simulateInsert(ItemResource resource, long amount, TransactionContext transaction) {{
+        {_LEGACY}<ItemResource> direct = direct();
+        if (direct != null) {{
+            return amount <= 0 ? 0 : direct.simulateInsertNow(resource, (int) Math.min(Integer.MAX_VALUE, amount));
+        }}
+        try (Transaction nested"""),
+    ("""    public long simulateExtract(ItemResource resource, long amount, TransactionContext transaction) {
+        try (Transaction nested""",
+     f"""    public long simulateExtract(ItemResource resource, long amount, TransactionContext transaction) {{
+        {_LEGACY}<ItemResource> direct = direct();
+        if (direct != null) {{
+            return amount <= 0 ? 0 : direct.simulateExtractNow(resource, (int) Math.min(Integer.MAX_VALUE, amount));
+        }}
+        try (Transaction nested"""),
 ]
 
 
-def _item_channel(text: str, rel: str) -> str:
-    for old, new in _ITEM_EDITS:
+def _item_side(text: str, rel: str) -> str:
+    for old, new in _SIDE_EDITS:
         if text.count(old) != 1:
-            raise SystemExit(f"transfer.py: ItemChannel changed on main; re-check the foreign-last edit at:\n{old}")
+            raise SystemExit(f"transfer.py: ItemHandlerSide changed on main; re-check the foreign-last edit at:\n{old}")
         text = text.replace(old, new)
     return text
 
 
 RULES += [
-    # 1.21.1 item handlers have no transactions: ItemChannel moves into and out of them foreign side last
-    # (LegacyForeignLast), like KindMoves, instead of trusting the deferred ledger (owner, 2026-11-28).
-    Transform(_item_channel, name="ItemChannel foreign-last", files=_ITEM_CHANNEL),
+    Transform(_item_side, name="ItemHandlerSide: 1.21.1 handlers move at once", files=_ITEM_SIDE),
 ]

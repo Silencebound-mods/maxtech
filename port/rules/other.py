@@ -382,4 +382,7 @@ RULES = [
     *NEOFORGE_RULES,
     *KUBEJS_RULES,
     *MODS_TOML_RULES,
+    # 26.1's RecipeManager.recipeMap().byType(type) is 1.21.1's getAllRecipesFor(type) (both every recipe of the type)
+    Regex(r"\brecipes\.recipeMap\(\)\.byType\(", "recipes.getAllRecipesFor(",
+          files=(API + "recipe/MachineRecipeLookup.java",)),
 ]

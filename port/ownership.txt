@@ -705,7 +705,7 @@ other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/guid
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/guide/LibGuides.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/guide/package-info.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/package-info.java
-saving     lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/perf/PerfBudget.java
+saving     lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/perf/PerfBudget.java
 saving     lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/perf/package-info.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/platform/ConfigTranslations.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/platform/ModContainers.java
@@ -735,4 +735,10 @@ rendering  lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/clie
 other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/compat/jade/BlockInfoLinesTest.java
 other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/compat/jade/OverlayLayoutTest.java
 other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/guide/GuideConfigTextTest.java
-other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/perf/PerfBudgetTest.java
+other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/api/perf/PerfBudgetTest.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/AccentTooltipFrame.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/ClientRowTooltip.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/HeldComparison.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/PreviewGrid.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/RichTooltips.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/package-info.java

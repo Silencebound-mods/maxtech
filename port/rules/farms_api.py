@@ -64,7 +64,7 @@ def _recipes(text: str, rel: str) -> str:
 
 RULES = [
     # --- content: 1.21.1 takes a block's and item's id from the registry; no description prefix to choose ----------
-    Regex(r"\s*\.setId\(ResourceKey\.create\(Registries\.(?:ITEM|BLOCK), id\)\)", "", files=(_C + "registry/*.java",)),
+    Regex(r"\s*\.setId\(ResourceKey\.create\(Registries\.(?:ITEM|BLOCK), id\)\)", "", files=MAIN),
     Regex(r"\.useBlockDescriptionPrefix\(\)", "", files=(_C + "registry/*.java",)),
     Regex(r"\.ignoreSwapAnimation\(\)", "", files=(_C + "registry/FarmsContent.java",)),
     # --- fuels: 26.1's per-level FuelValues; NeoForge 21.1's burn time hook has no fuel table argument --------------

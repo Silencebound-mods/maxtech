@@ -76,4 +76,21 @@ JADE = [
     Rename("LayoutElement", "IElement", files=_only(f"{_JADE}/BlockInfoComponentProvider.java")),
 ]
 
-RULES = [*SUPERTYPES, *TINTED_BUTTON, *VANILLA, *JADE]
+# Lib's tooltip rows (#122, #127): 1.21.1's ClientTooltipComponent has getHeight() without the font and draws images
+# with renderImage(font, x, y, GuiGraphics), without the tooltip's size; the width comes from TooltipWidths (set by the
+# TooltipClient override), the height is the row's own.
+_TIP = "lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip"
+TOOLTIPS = [
+    Regex(r"public int getHeight\(Font font\) \{",
+          "public int getHeight() {\n        Font font = net.minecraft.client.Minecraft.getInstance().font;",
+          files=_only(f"{_TIP}/ClientRowTooltip.java", f"{_TIP}/AccentTooltipFrame.java")),
+    Regex(r"\bcomponent\.getHeight\(font\)", "component.getHeight()", files=_only(f"{_TIP}/AccentTooltipFrame.java")),
+    Regex(r"public void extractImage\(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics\) \{",
+          "public void renderImage(Font font, int x, int y, net.minecraft.client.gui.GuiGraphics portGraphics) {\n"
+          f"        int width = {_SHIM}.TooltipWidths.atLeast(getWidth(font));\n"
+          "        int height = getHeight();\n"
+          "        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);",
+          files=_only(f"{_TIP}/ClientRowTooltip.java")),
+]
+
+RULES = [*SUPERTYPES, *TINTED_BUTTON, *VANILLA, *JADE, *TOOLTIPS]
