@@ -385,7 +385,10 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
         loadRefused[slot] = false;
     }
 
-    /** Writes the mounted cell's stats into its item, so its tooltip and the screen's gauge are current. */
+    /**
+     * Writes the mounted cell's stats and content summary into its item, so its tooltip and the screen's gauge are
+     * current.
+     */
     private void refreshStats(int slot) {
         CellInventory inventory = mounted[slot];
         ItemStack stack = slots.stack(slot);
@@ -395,6 +398,9 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                         || data.kinds() != inventory.kinds() || data.kept() != inventory.keptKinds())) {
             stack.set(ModDataComponents.CELL.get(), data.withStats(inventory.usedBytes(), inventory.totalBytes(),
                     inventory.kinds(), inventory.keptKinds()));
+        }
+        if (inventory != null && data != null && data.id() == inventory.id() && inventory.takeSummaryChange()) {
+            StorageCellItem.setContents(stack, inventory.summary());
         }
     }
 
