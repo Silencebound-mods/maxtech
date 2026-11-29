@@ -133,6 +133,12 @@ public final class DisplayGameTests {
         register("display_notice_markup", DisplayGameTests::noticeMarkup);
         register("display_place_on_edge_joins_wall", DisplayGameTests::placeOnEdgeJoinsWall);
         register("display_settings_survive_reform", DisplayGameTests::settingsSurviveReform);
+        register("display_template_save_and_reset", DisplayTemplateGameTests::saveAndReset);
+        register("display_template_save_access", DisplayTemplateGameTests::saveAccess);
+        register("display_template_sends_changed_slots", DisplayTemplateGameTests::sendsChangedSlots);
+        register("display_template_reads_stats", DisplayTemplateGameTests::readsStats);
+        register("display_template_settings_round_trip", DisplayTemplateGameTests::settingsRoundTrip);
+        register("display_template_presets_parse", DisplayTemplateGameTests::presetsParse);
     }
 
     private DisplayGameTests() {
@@ -453,7 +459,7 @@ public final class DisplayGameTests {
     }
 
     /** A creative-powered network with a storage device at x 2 and, at x 3, a panel facing north; returns it. */
-    private static DisplayPanelBlockEntity poweredPanel(GameTestHelper helper, DisplaySettings settings) {
+    static DisplayPanelBlockEntity poweredPanel(GameTestHelper helper, DisplaySettings settings) {
         helper.setBlock(NetworkGameTests.at(1), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = panel(helper, NetworkGameTests.at(3), Direction.NORTH);
@@ -462,7 +468,7 @@ public final class DisplayGameTests {
         return panel;
     }
 
-    private static long chunk(GameTestHelper helper, BlockPos pos) {
+    static long chunk(GameTestHelper helper, BlockPos pos) {
         return ChunkPos.pack(helper.absolutePos(pos));
     }
 
@@ -473,7 +479,7 @@ public final class DisplayGameTests {
      * installed for the whole run, since the tests of a batch run side by side; payloads for players it does not know
      * are dropped like the real sender drops them for players without a connection.
      */
-    private static List<Sent> collect(ServerPlayer viewer) {
+    static List<Sent> collect(ServerPlayer viewer) {
         List<Sent> sent = new CopyOnWriteArrayList<>();
         SENT.put(viewer.getUUID(), sent);
         DisplaySync.setSender((player, payload) -> {
@@ -721,7 +727,7 @@ public final class DisplayGameTests {
     }
 
     /** A player standing at {@code pos} with the display menu of {@code device} open as container 7. */
-    private static ServerPlayer editor(GameTestHelper helper, String name, BlockPos pos, DisplayDevice device) {
+    static ServerPlayer editor(GameTestHelper helper, String name, BlockPos pos, DisplayDevice device) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), name);
         player.setPos(Vec3.atCenterOf(helper.absolutePos(pos)));
         player.containerMenu = DisplayMenu.forDevice(7, player.getInventory(), device);

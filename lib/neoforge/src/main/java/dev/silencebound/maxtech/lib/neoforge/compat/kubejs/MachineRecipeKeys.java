@@ -5,6 +5,8 @@ import dev.latvian.mods.kubejs.recipe.component.NumberComponent;
 import dev.latvian.mods.kubejs.recipe.component.StringComponent;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
+import dev.silencebound.maxtech.lib.api.recipe.KindInput;
+import dev.silencebound.maxtech.lib.api.recipe.KindOutput;
 import java.util.List;
 
 /**
@@ -32,6 +34,16 @@ public final class MachineRecipeKeys {
     /** A list of item outputs; a script may pass a single output in place of the list. */
     public static RecipeKey<List<ItemOutput>> itemOutputs(String name) {
         return MachineRecipeComponents.ITEM_OUTPUT.asListOrSelf().outputKey(name);
+    }
+
+    /** A list of tank inputs, empty when a script sets none. */
+    public static RecipeKey<List<KindInput>> tankInputs(String name) {
+        return MachineRecipeComponents.KIND_INPUT.asListOrSelf().inputKey(name).optional(List.of());
+    }
+
+    /** A list of tank outputs, empty when a script sets none. */
+    public static RecipeKey<List<KindOutput>> tankOutputs(String name) {
+        return MachineRecipeComponents.KIND_OUTPUT.asListOrSelf().outputKey(name).optional(List.of());
     }
 
     /** FE drawn per tick, at least 0. */

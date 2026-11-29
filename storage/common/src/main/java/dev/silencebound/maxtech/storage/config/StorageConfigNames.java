@@ -277,6 +277,8 @@ public final class StorageConfigNames {
         names.put("display", "Displays");
         names.put("display.updateTicks", "Update gap (ticks)");
         names.put("display.maxWallSize", "Wall size (panels)");
+        names.put("display.templateLines", "Template lines");
+        names.put("display.templatePlaceholders", "Template placeholders");
 
         names.put("alarms", "Alarm panel");
         names.put("alarms.lowPowerPercent", "Low power (%)");

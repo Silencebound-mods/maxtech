@@ -51,6 +51,27 @@ the stacked bar splits the used bytes into items, fluids and other. **Time left*
 20 min" from how the value moved over the window, against the target or maximum. **Hourly bars** turns a history chart
 into one bar per hour, and the **ticker** scrolls the text, the newest notices or the value on one line.
 
+## Custom displays
+
+**Edit as text** on the preset grid opens the face as a template, filled with what the settings show. Each line is a
+line of the face; saving makes the display custom, and **Back to preset** (click twice) shows the preset again. Up to
+<Config key="display.templateLines" /> lines and <Config key="display.templatePlaceholders" /> placeholders; the line
+under the editor names the first mistake by line and column. Item ids without a namespace mean `minecraft:`.
+
+| Placeholder | Shows |
+| --- | --- |
+| `{count iron_ingot}`, `{count #c:ingots/iron}` | stored amount of an item or a tag |
+| `{rate iron_ingot 5m}` | change of that amount per minute over `10s` to `1h` (default `1m`) |
+| `{top 1}` | the most stored item and its count (up to `{top 16}`) |
+| `{bytes used}`, `{bytes free}`, `{bytes percent}` | cell bytes |
+| `{power stored}`, `{power in}`, `{power out}` | stored MU, MU per tick in and out |
+| `{eta full}`, `{eta empty}` | time until the cells are full or empty |
+| `{jobs running}`, `{job iron_ingot progress}`, `{alarms count}` | crafting jobs, a job's percent, active alarms |
+
+Tags: `{cyan}`, `{amber}`, `{green}`, `{red}`, `{gold}`, `{dim}`, `{bright}` and `{bold}`, each closed by `{/}`;
+`{right}` puts the rest of the line against the right edge. Write `\{` for a brace. Values are read only while someone
+sees the display.
+
 ## History charts
 
 Records one value over 1, 4 or 24 hours, up to <Config key="history.maxSeriesPerNetwork" /> values per network.
