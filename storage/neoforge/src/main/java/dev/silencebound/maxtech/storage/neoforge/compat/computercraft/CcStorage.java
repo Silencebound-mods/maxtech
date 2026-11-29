@@ -1,0 +1,461 @@
+package dev.silencebound.maxtech.storage.neoforge.compat.computercraft;
+
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.storage.api.StorageContents;
+import dev.silencebound.maxtech.storage.api.StorageNetwork;
+import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
+import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
+import dev.silencebound.maxtech.storage.crafting.job.JobRun;
+import dev.silencebound.maxtech.storage.crafting.job.JobState;
+import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
+import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
+import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
+import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.world.WorldActors;
+import it.unimi.dsi.fastutil.ints.Int2LongMap;
+import it.unimi.dsi.fastutil.ints.Int2LongMaps;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.function.BiConsumer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What the controller peripheral does, without any CC: Tweaked type, so the {@code cc_*} GameTests call it directly.
+ * Every method takes the controller block the computer touches and works as that block's owner would at a terminal: the
+ * network's {@link NetworkState#accessLevel} for the owner's stand-in player ({@link WorldActors}), which is the
+ * security module's rule when the network has one and owner security otherwise. Reading needs {@link AccessLevel#VIEW},
+ * requesting a craft {@link AccessLevel#CRAFT}. Reads come from the network's index and pattern registry as they are,
+ * without copying them: a page walks the index's snapshot only as far as it returns. Crafts go through Storage's
+ * background crafting ({@link QueueBackgroundCrafting}, the path stock keepers and logic controllers use), so they plan
+ * on the worker pool, honour the network's automation limits and queue as ordinary jobs. Server thread only; nothing
+ * here ticks.
+ */
+// Items and fluids are registry singletons.
+@SuppressWarnings("ReferenceEquality")
+public final class CcStorage {
+    /** CC: Tweaked's mod id. */
+    public static final String MOD_ID = "computercraft";
+    /** Entries a page returns when the script names no limit. */
+    public static final int DEFAULT_PAGE = 100;
+    /** Most entries one call returns, whatever limit the script names. */
+    public static final int MAX_PAGE = 500;
+    /** Most jobs {@link #jobs} lists. */
+    public static final int MAX_JOBS = 100;
+    /** Most amount one craft request may name, as at a terminal. */
+    public static final long MAX_AMOUNT = CraftingSession.MAX_AMOUNT;
+    private static final int RECENT = 256;
+    private static final Map<ServerLevel, Map<UUID, String>> ENDED = new WeakHashMap<>();
+
+    private CcStorage() {
+    }
+
+    /** A refusal the script should see as an error: no access, a bad argument, no network. */
+    public static final class CcError extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        public CcError(String message) {
+            super(message);
+        }
+
+        @Override
+        public String getMessage() {
+            return Objects.requireNonNullElse(super.getMessage(), "");
+        }
+    }
+
+    // ---- access ----
+
+    /** The network behind {@code host} if its owner has at least {@code needed} there; else the reason as an error. */
+    public static NetworkState network(ControllerBlockEntity host, AccessLevel needed) throws CcError {
+        // Any block of the controller multiblock works; the primary holds the network.
+        ControllerBlockEntity primary = host.primary();
+        NetworkState network = (primary == null ? host : primary).network();
+        if (network == null || !(host.getLevel() instanceof ServerLevel level)) {
+            throw new CcError("this controller is not part of a storage network");
+        }
+        if (network.status() != StorageNetwork.Status.ONLINE) {
+            throw new CcError("the storage network is paused (part of it is not loaded)");
+        }
+        ServerPlayer actor = WorldActors.get().player(level, host.ownerRecord());
+        AccessLevel have = network.accessLevel(actor);
+        if (!have.atLeast(needed)) {
+            throw new CcError("access denied: the network's security gives this controller's owner "
+                    + have.getSerializedName() + " access, " + needed.getSerializedName() + " is needed");
+        }
+        return network;
+    }
+
+    // ---- reading ----
+
+    /** The network in a few numbers. */
+    public static Map<String, Object> info(ControllerBlockEntity host) throws CcError {
+        NetworkState network = network(host, AccessLevel.VIEW);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("name", network.name());
+        out.put("powered", network.isPowered());
+        out.put("generation", network.contents().generation());
+        out.put("distinct", network.contents().size());
+        out.put("cpus", JobQueue.cpus(network));
+        out.put("freeCpus", JobQueue.freeCpus(network));
+        return out;
+    }
+
+    /**
+     * One page of what the network holds: {@code offset} entries skipped, at most {@code limit} returned (default
+     * {@link #DEFAULT_PAGE}, never over {@link #MAX_PAGE}), of one {@code kind} ("item" or "fluid") or both. The order
+     * is stable while {@code generation} does not change.
+     */
+    public static Map<String, Object> list(ControllerBlockEntity host, int offset, int limit, @Nullable String kind)
+            throws CcError {
+        NetworkState network = network(host, AccessLevel.VIEW);
+        StackKey.Kind only = kind(kind);
+        StorageContents contents = network.contents();
+        StorageContents.Snapshot snapshot = contents.snapshot();
+        int max = page(limit);
+        int skip = Math.max(0, offset);
+        List<Object> items = new ArrayList<>(Math.min(max, snapshot.totals().size()));
+        boolean more = false;
+        int seen = 0;
+        ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(snapshot.totals());
+        while (it.hasNext()) {
+            Int2LongMap.Entry entry = it.next();
+            StackKey key = contents.key(entry.getIntKey());
+            if (key == null || (only != null && key.kind() != only)) {
+                continue;
+            }
+            if (seen++ < skip) {
+                continue;
+            }
+            if (items.size() == max) {
+                more = true;
+                break;
+            }
+            Map<String, Object> row = describe(key);
+            row.put("count", entry.getLongValue());
+            items.add(row);
+        }
+        return page(snapshot.generation(), skip, more, items);
+    }
+
+    /** One page of what the network can craft (some pattern or generator makes it), like {@link #list}. */
+    public static Map<String, Object> listCraftable(ControllerBlockEntity host, int offset, int limit,
+            @Nullable String kind) throws CcError {
+        NetworkState network = network(host, AccessLevel.VIEW);
+        StackKey.Kind only = kind(kind);
+        int max = page(limit);
+        int skip = Math.max(0, offset);
+        List<Object> items = new ArrayList<>(Math.min(max, 64));
+        boolean more = false;
+        int seen = 0;
+        for (StackKey key : network.patterns().craftableKeys()) {
+            if (only != null && key.kind() != only) {
+                continue;
+            }
+            if (seen++ < skip) {
+                continue;
+            }
+            if (items.size() == max) {
+                more = true;
+                break;
+            }
+            items.add(describe(key));
+        }
+        return page(network.patterns().generation(), skip, more, items);
+    }
+
+    /**
+     * What the network holds of the item or fluid {@code name}, all variants (with data components) added up; fluids in
+     * mB. {@code kind} limits it to "item" or "fluid" when both registries know the name. O(distinct keys).
+     */
+    public static long count(ControllerBlockEntity host, String name, @Nullable String kind) throws CcError {
+        NetworkState network = network(host, AccessLevel.VIEW);
+        StackKey.Kind only = kind(kind);
+        Identifier id = id(name);
+        Item item = only == StackKey.Kind.FLUID ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        Fluid fluid = only == StackKey.Kind.ITEM ? null : BuiltInRegistries.FLUID.getOptional(id).orElse(null);
+        if (fluid == Fluids.EMPTY) {
+            fluid = null;
+        }
+        if (item == null && fluid == null) {
+            throw new CcError("unknown " + (only == null ? "item or fluid" : only.getSerializedName()) + ": " + name);
+        }
+        StorageContents contents = network.contents();
+        long total = 0;
+        ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(contents.snapshot().totals());
+        while (it.hasNext()) {
+            Int2LongMap.Entry entry = it.next();
+            StackKey key = contents.key(entry.getIntKey());
+            if (key != null && (key.base() == item || key.base() == fluid)) {
+                total += entry.getLongValue();
+            }
+        }
+        return total;
+    }
+
+    /**
+     * What the network holds of everything in the item or fluid tag {@code tag} ("c:ingots/iron", a leading "#" is
+     * fine), counted as {@link #count}. A tag nothing is in counts 0.
+     */
+    public static long countByTag(ControllerBlockEntity host, String tag, @Nullable String kind) throws CcError {
+        NetworkState network = network(host, AccessLevel.VIEW);
+        StackKey.Kind only = kind(kind);
+        Identifier id = id(tag.startsWith("#") ? tag.substring(1) : tag);
+        TagKey<Item> items = TagKey.create(Registries.ITEM, id);
+        TagKey<Fluid> fluids = TagKey.create(Registries.FLUID, id);
+        StorageContents contents = network.contents();
+        long total = 0;
+        ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(contents.snapshot().totals());
+        while (it.hasNext()) {
+            Int2LongMap.Entry entry = it.next();
+            StackKey key = contents.key(entry.getIntKey());
+            if (key == null || (only != null && key.kind() != only)) {
+                continue;
+            }
+            boolean in = switch (key) {
+                case ItemKey stack -> BuiltInRegistries.ITEM.wrapAsHolder(stack.item()).is(items);
+                case FluidKey fluid -> BuiltInRegistries.FLUID.wrapAsHolder(fluid.fluid()).is(fluids);
+            };
+            if (in) {
+                total += entry.getLongValue();
+            }
+        }
+        return total;
+    }
+
+    /** Whether the network can craft the plain (no data components) item or fluid {@code name}. */
+    public static boolean isCraftable(ControllerBlockEntity host, String name, @Nullable String kind) throws CcError {
+        NetworkState network = network(host, AccessLevel.VIEW);
+        return network.patterns().isCraftable(key(name, kind));
+    }
+
+    // ---- crafting ----
+
+    /**
+     * Asks for {@code amount} of the plain item or fluid {@code name}, as a stock keeper does: planned on the worker
+     * pool, then queued as a background job that waits for a CPU the network keeps free for automation, at most the
+     * network's per-job maximum (the answer's {@code amount} says how much). Needs {@link AccessLevel#CRAFT}.
+     * {@code done} is called once on the server thread, never inside this call: with the new job ({@code job} is its
+     * id) and no error, or with an error text when the plan failed. Returns an error text instead (and never calls
+     * {@code done}) when the request is refused now: not craftable, crafting automation off (classic mode), or the
+     * planner busy; null when taken.
+     */
+    public static @Nullable String requestCraft(ControllerBlockEntity host, String name, @Nullable String kind,
+            long amount, BiConsumer<@Nullable Map<String, Object>, @Nullable String> done) throws CcError {
+        NetworkState network = network(host, AccessLevel.CRAFT);
+        if (amount < 1 || amount > MAX_AMOUNT) {
+            throw new CcError("amount must be between 1 and " + MAX_AMOUNT);
+        }
+        StackKey key = key(name, kind);
+        if (!network.patterns().isCraftable(key)) {
+            return "not craftable: no pattern makes " + name;
+        }
+        if (!CraftingMode.current().extended()) {
+            return "crafting from computers is off while crafting runs in classic mode";
+        }
+        ServerLevel level = network.level();
+        long capped = network.craftLimits().cap(amount);
+        UUID[] queued = new UUID[1];
+        boolean taken = QueueBackgroundCrafting.INSTANCE.submit(network,
+                new BackgroundCrafting.Request(key, amount, 0, 0, host.ownerRecord()), outcome -> {
+                    UUID id = queued[0];
+                    if (id == null) {
+                        done.accept(null, "the craft could not be planned or started");
+                    } else {
+                        ended(level, id, outcome.name().toLowerCase(Locale.ROOT));
+                    }
+                }, id -> {
+                    queued[0] = id;
+                    Map<String, Object> job = new LinkedHashMap<>();
+                    job.put("job", id.toString());
+                    job.put("amount", capped);
+                    job.put("requested", amount);
+                    done.accept(job, null);
+                });
+        return taken ? null : "the planner is busy; try again";
+    }
+
+    /** Remembers how a job ended, for {@link #job}: the job leaves the level's data once it is over. */
+    static void ended(ServerLevel level, UUID id, String state) {
+        Map<UUID, String> map = ENDED.computeIfAbsent(level, l -> new LinkedHashMap<>(16, 0.75f, false) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<UUID, String> eldest) {
+                return size() > RECENT;
+            }
+        });
+        map.put(id, state);
+    }
+
+    /**
+     * The state of the job {@code id}, or null for one this network never ran, or ran before a restart. A job that is
+     * over answers with {@code state} done, partial or cancelled and {@code finished}.
+     */
+    public static @Nullable Map<String, Object> job(ControllerBlockEntity host, String id) throws CcError {
+        NetworkState network = network(host, AccessLevel.VIEW);
+        UUID uuid;
+        try {
+            uuid = UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            throw new CcError("not a job id: " + id);
+        }
+        for (CraftingJob job : JobQueue.jobsOn(network)) {
+            if (job.id().equals(uuid)) {
+                return describe(network, job);
+            }
+        }
+        Map<UUID, String> ended = ENDED.get(network.level());
+        String state = ended == null ? null : ended.get(uuid);
+        if (state == null) {
+            return null;
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("job", id);
+        out.put("state", state);
+        out.put("finished", true);
+        return out;
+    }
+
+    /** The network's unfinished jobs, newest first, at most {@link #MAX_JOBS}. */
+    public static List<Object> jobs(ControllerBlockEntity host) throws CcError {
+        NetworkState network = network(host, AccessLevel.VIEW);
+        List<CraftingJob> jobs = new ArrayList<>(JobQueue.jobsOn(network));
+        jobs.sort((a, b) -> Long.compare(b.created(), a.created()));
+        List<Object> out = new ArrayList<>(Math.min(jobs.size(), MAX_JOBS));
+        for (int i = 0; i < jobs.size() && i < MAX_JOBS; i++) {
+            out.add(describe(network, jobs.get(i)));
+        }
+        return out;
+    }
+
+    private static Map<String, Object> describe(NetworkState network, CraftingJob job) {
+        JobRun run = JobQueue.progress(network.level(), job.id());
+        long crafts = 0;
+        long left = 0;
+        for (int i = 0; i < job.steps().size(); i++) {
+            crafts += Math.max(0, job.steps().get(i).crafts());
+            left += left(job, run, i);
+        }
+        Map<String, Object> out = describe(job.key());
+        out.put("job", job.id().toString());
+        out.put("amount", job.amount());
+        out.put("state", job.state().getSerializedName());
+        out.put("finished", job.state().finished());
+        out.put("crafts", crafts);
+        out.put("craftsLeft", left);
+        out.put("progress", crafts == 0 ? 0.0 : (double) (crafts - left) / crafts);
+        List<RequestPayloads.Stuck> stuck = CraftingSession.stuck(network, job, run);
+        if (!stuck.isEmpty()) {
+            out.put("stuck", stuck.getFirst().reason().name().toLowerCase(Locale.ROOT));
+        }
+        return out;
+    }
+
+    /** Crafts step {@code step} still has to run, as the job view counts them. */
+    private static long left(CraftingJob job, @Nullable JobRun run, int step) {
+        CraftingJob.Step s = job.steps().get(step);
+        if (s.crafts() <= 0 || job.state() == JobState.DONE) {
+            return 0;
+        }
+        if (run == null) {
+            return s.crafts();
+        }
+        long perCraft = Math.max(1, Math.ceilDiv(s.toCraft(), s.crafts()));
+        return Math.max(0, s.crafts() - run.received(step) / perCraft);
+    }
+
+    // ---- names ----
+
+    /** {@code name}, {@code displayName}, {@code kind} and {@code data} (whether it has data components) of a key. */
+    static Map<String, Object> describe(StackKey key) {
+        Map<String, Object> row = new HashMap<>(8);
+        row.put("name", name(key));
+        row.put("displayName", PatternItem.name(key).getString());
+        row.put("kind", key.kind().getSerializedName());
+        row.put("data", key.hasComponents());
+        return row;
+    }
+
+    /** The registry id of a key's item or fluid. */
+    static String name(StackKey key) {
+        return switch (key) {
+            case ItemKey item -> BuiltInRegistries.ITEM.getKey(item.item()).toString();
+            case FluidKey fluid -> BuiltInRegistries.FLUID.getKey(fluid.fluid()).toString();
+        };
+    }
+
+    private static StackKey key(String name, @Nullable String kind) throws CcError {
+        StackKey.Kind only = kind(kind);
+        Identifier id = id(name);
+        if (only != StackKey.Kind.FLUID) {
+            Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
+            if (item.isPresent()) {
+                return ItemKey.of(item.get());
+            }
+        }
+        if (only != StackKey.Kind.ITEM) {
+            Optional<Fluid> fluid = BuiltInRegistries.FLUID.getOptional(id);
+            if (fluid.isPresent() && fluid.get() != Fluids.EMPTY) {
+                return FluidKey.of(fluid.get());
+            }
+        }
+        throw new CcError("unknown " + (only == null ? "item or fluid" : only.getSerializedName()) + ": " + name);
+    }
+
+    private static Identifier id(String name) throws CcError {
+        Identifier id = Identifier.tryParse(name);
+        if (id == null) {
+            throw new CcError("not a valid name: " + name);
+        }
+        return id;
+    }
+
+    private static StackKey.@Nullable Kind kind(@Nullable String kind) throws CcError {
+        if (kind == null) {
+            return null;
+        }
+        return switch (kind) {
+            case "item" -> StackKey.Kind.ITEM;
+            case "fluid" -> StackKey.Kind.FLUID;
+            default -> throw new CcError("kind must be \"item\" or \"fluid\"");
+        };
+    }
+
+    private static int page(int limit) {
+        return limit <= 0 ? DEFAULT_PAGE : Math.min(limit, MAX_PAGE);
+    }
+
+    private static Map<String, Object> page(long generation, int offset, boolean more, List<Object> items) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("generation", generation);
+        out.put("offset", offset);
+        out.put("more", more);
+        out.put("items", items);
+        return out;
+    }
+}

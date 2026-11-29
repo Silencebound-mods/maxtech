@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Compat;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
+import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.CcStorage;
+import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.ComputerCraftCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosCarriedSource;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.ftbteams.FtbTeamsSource;
@@ -24,6 +26,9 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(Ae2Lang.MOD_ID)) {
             Ae2Compat.install();
+        }
+        if (ModList.get().isLoaded(CcStorage.MOD_ID)) {
+            ComputerCraftCompat.install(modBus);
         }
         RefinedStorageCompat.init();
     }
