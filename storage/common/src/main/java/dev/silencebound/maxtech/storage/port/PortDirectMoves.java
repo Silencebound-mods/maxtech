@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
@@ -145,6 +146,8 @@ final class PortDirectMoves {
     }
 
     /** {@link #pullMany} without the report to the network's observer (the part a unit test can reach). */
+    // The refused resource is skipped by identity, as in PortTransfers.pullMany.
+    @SuppressWarnings("ReferenceEquality")
     static <T extends Resource> long pullSlots(LegacyDirect<T> direct, ResourceHandler<T> source, int start,
             PortFilter filter, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
         moves.clear();
@@ -153,13 +156,20 @@ final class PortDirectMoves {
             return 0;
         }
         int first = start < size ? start : 0;
+        // As PortTransfers.pullMany: a slot full of what the filter refused is checked once, by identity.
+        @Nullable
+        T refused = null;
         int from = 0;
         for (; from < size; from++) {
             int index = first + from < size ? first + from : first + from - size;
             T resource = source.getResource(index);
-            if (!resource.isEmpty() && source.getAmountAsLong(index) > 0 && filter.accepts(resource)) {
+            if (resource.isEmpty() || resource == refused || source.getAmountAsLong(index) <= 0) {
+                continue;
+            }
+            if (filter.accepts(resource)) {
                 break;
             }
+            refused = resource;
         }
         if (from == size) {
             return 0;
@@ -174,7 +184,8 @@ final class PortDirectMoves {
                 for (int n = from; n < size && moved < budget; n++) {
                     int index = first + n < size ? first + n : first + n - size;
                     T resource = source.getResource(index);
-                    if (resource.isEmpty() || source.getAmountAsLong(index) <= 0 || !filter.accepts(resource)) {
+                    if (resource.isEmpty() || resource == refused || source.getAmountAsLong(index) <= 0
+                            || !filter.accepts(resource)) {
                         continue;
                     }
                     StackKey key = StackKeys.of(resource);

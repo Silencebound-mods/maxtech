@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.registries.Registries;
@@ -38,8 +39,10 @@ public final class ProfilerPerfGameTests {
     private static final int WARMUP_TICKS = 100;
     private static final int MEASURED_TICKS = 200;
     /**
-     * Mean level scheduler tick for 5,000 runs of a trivial task with the profiler off; before the run hook the scene
-     * measured 71 to 84 µs on an M3 Pro (median 72 µs over three runs; 69 to 82 µs with the hook, 2026-11-28).
+     * Median level scheduler tick for 5,000 runs of a trivial task with the profiler off; before the run hook the scene
+     * measured 71 to 84 µs on an M3 Pro as a mean (median 72 µs over three runs; 69 to 82 µs with the hook,
+     * 2026-11-28). The median, since every tick runs the same tasks: a mean over 200 ticks rose by up to half with one
+     * GC pause or descheduled tick (141 µs in one run, 2026-11-29) while the ticks around it stayed under budget.
      */
     private static final long BUDGET_NANOS = 90_000;
 
@@ -78,6 +81,7 @@ public final class ProfilerPerfGameTests {
                 }
             });
         }
+        long[] ticks = new long[2 * MEASURED_TICKS];
         long[] total = new long[1];
         int[] measured = new int[1];
         long[] runsAtStart = new long[1];
@@ -92,9 +96,9 @@ public final class ProfilerPerfGameTests {
             @Override
             public void tick() {
                 long nanos = LevelTasks.lastTickNanos(helper.getLevel());
-                if (nanos >= 0) {
+                if (nanos >= 0 && measured[0] < ticks.length) {
+                    ticks[measured[0]++] = nanos;
                     total[0] += nanos;
-                    measured[0]++;
                 }
             }
 
@@ -103,12 +107,19 @@ public final class ProfilerPerfGameTests {
                 helper.assertTrue(measured[0] > MEASURED_TICKS / 2, "only " + measured[0] + " ticks timed");
                 helper.assertFalse(LibProfiler.isRunning(), "a profile started while measuring");
                 long mean = total[0] / measured[0];
+                long[] sorted = Arrays.copyOf(ticks, measured[0]);
+                Arrays.sort(sorted);
+                long median = sorted[sorted.length / 2];
                 long ran = runs[0] - runsAtStart[0];
-                LOGGER.info("{}: {} tasks, {} runs in {} ticks; mean task tick {} ms (budget {} ms).", OFF, TASKS, ran,
-                        measured[0], millis(mean), millis(BUDGET_NANOS));
+                LOGGER.info(
+                        "{}: {} tasks, {} runs in {} ticks; task tick median {} ms, mean {} ms, 90th percentile {} "
+                                + "ms, max {} ms (budget {} ms).",
+                        OFF, TASKS, ran, measured[0], millis(median), millis(mean),
+                        millis(sorted[sorted.length * 9 / 10]), millis(sorted[sorted.length - 1]),
+                        millis(BUDGET_NANOS));
                 helper.assertTrue(ran >= (long) TASKS * (MEASURED_TICKS - 2),
                         ran + " runs: the tasks did not all run every tick");
-                return mean;
+                return median;
             }
         };
         helper.startSequence().thenIdle(WARMUP_TICKS).thenWaitUntil(PerfBudget.measureTicks(helper, OFF, MEASURED_TICKS,

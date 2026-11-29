@@ -24,9 +24,10 @@ patches and recounts, terminal deltas, display updates, saves of changed cells.
   index.
 - **Incremental, not full.** Change one node, touch its neighbours; split work that can grow (rebuilds, scans) across
   ticks with a budget. Totals update from the change that caused them, never by recounting.
-- **Watch the hidden costs.** Every `Transaction.open`/`openRoot` walks the stack (about a sixth of a busy port's
-  operation time in a profile), and `insertStacking` opens a nested one: a hot loop opens only the transactions it
-  needs (`PortTransfers.insertStacking`). Listeners subscribe by key id so a change is dispatched once.
+- **Watch the hidden costs.** On 26.1 every `Transaction.open`/`openRoot` walks the stack (about a sixth of a busy
+  port's operation time in a profile; main's vendored copy skips it, see the shim layer in `neoforge-1-21-1`), and
+  `insertStacking` opens a nested one: a hot loop opens only the transactions it needs (`PortTransfers.insertStacking`).
+  Listeners subscribe by key id so a change is dispatched once.
 - **fastutil shrinks on removal.** `ObjectArrayFIFOQueue` halves its array once it drains to a quarter, so a queue
   that fills and empties each tick allocates on most ticks (Lib's `TaskQueue` never shrinks); the open hash maps and
   sets rehash down the same way while a batch removes many entries (`KeyRegistry.releaseUnused` holds that back).
