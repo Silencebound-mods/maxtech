@@ -587,7 +587,7 @@ public final class ScreenWorker
             case BYTES_USED -> network.usedBytes();
             case BYTES_FREE -> Math.max(0, network.totalBytes() - network.usedBytes());
             case LOGIC_NOTICES -> network.displayNotices().posted();
-            case TEXT, TASK_BOARD, ALARMS, MATERIAL_LIST, PRODUCTION -> 0;
+            case TEXT, TASK_BOARD, ALARMS, MATERIAL_LIST, PRODUCTION, CRAFTING_STATUS -> 0;
             case HISTORY -> {
                 var ring = chart.ring();
                 yield ring == null ? 0 : ring.latest();
