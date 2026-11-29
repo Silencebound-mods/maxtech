@@ -40,6 +40,7 @@ public final class DisplayView {
     private int textGeneration = -1;
     private List<NetworkNotices.Notice> notices = List.of();
     private @Nullable Object noticeText;
+    private @Nullable Object icon;
     private int noticeKey;
     private LongList values = LongLists.EMPTY_LIST;
     private int valuesVersion;
@@ -244,6 +245,19 @@ public final class DisplayView {
         this.textValue = value;
         this.textSource = source;
         this.textGeneration = generation;
+    }
+
+    /**
+     * The renderer's item icon for the screen, or null before the first; the renderer replaces it when the item
+     * changes.
+     */
+    public @Nullable Object cachedIcon() {
+        return icon;
+    }
+
+    /** Keeps the renderer's item icon for {@link #cachedIcon}. */
+    public void cacheIcon(@Nullable Object icon) {
+        this.icon = icon;
     }
 
     /** Counts the past samples received; a history chart's labels are out of date when it changed. */

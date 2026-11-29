@@ -152,15 +152,7 @@ final class DataFaces {
 
     private static void icon(PoseStack pose, SubmitNodeCollector collector, TopEntry entry, float x, float y,
             float size) {
-        Minecraft minecraft = Minecraft.getInstance();
-        // Resolved each frame, like the list screens' icons, so a resource reload never leaves a stale model.
-        minecraft.getItemModelResolver().updateForTopItem(entry.model(), entry.icon(), ItemDisplayContext.GUI,
-                minecraft.level, null, 0);
-        pose.pushPose();
-        pose.translate(x + size / 2, y + size / 2, 0.01F);
-        pose.scale(size, size, size * 0.05F);
-        entry.model().submit(pose, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-        pose.popPose();
+        ScreenPainter.item(pose, collector, entry.icon(), entry.model(), x, y, size);
     }
 
     private static void table(PoseStack pose, SubmitNodeCollector collector, Font font, ScreenPainter.Quads quads,
