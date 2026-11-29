@@ -29,6 +29,7 @@ jar, datagen or CI:
 -PwithKubeJs=true     # KubeJS recipe schemas and script nodes (client and server only, never GameTests)
 -PwithRei=true        # REI instead of JEI
 -PwithCurios=true     # gadgets in Curios slots; also -Pgametest='maxtech_storage:curios_*'
+-PwithCc=true         # CC: Tweaked peripheral on the controller; also GameTests: -Pgametest='maxtech_storage:cc_*'
 -PwithFtbChunks=true  # FTB Chunks claim tests (All Rights Reserved: dev-only, never bundled)
 ```
 

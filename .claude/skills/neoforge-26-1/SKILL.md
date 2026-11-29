@@ -905,6 +905,11 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
   from the accessor), so a `registration.addRayTraceCallback((hit, accessor, original) -> ...)` that returns
   `registration.blockAccessor().from(block).showDetails(x).build()` decides what the server's
   `IServerDataProvider` sees. WTHIT is not in this repository's build (no plugin, no dependency).
+- Hiding Jade's own energy bar (`javap` on 26.1.11; not yet seen in a running client): the bar is the tooltip lines
+  tagged `JadeIds.UNIVERSAL_ENERGY_STORAGE` (the uid of `EnergyStorageProvider`). `registration.addTooltipCollectedCallback((box,
+  accessor) -> ...)` runs after all providers; `box.getTooltip().remove(JadeIds.UNIVERSAL_ENERGY_STORAGE)` drops them, so
+  a check on `BlockAccessor.getBlock()` hides it for chosen blocks only. The client config ids `UNIVERSAL_ENERGY_STORAGE_*`
+  are global switches, not per block.
 
 ## GuideME
 
@@ -960,3 +965,4 @@ Facts found while working on the guide that are not about GuideME:
 - Hold-to-use: `startUsingItem(hand)` from `interactLivingEntity` runs `getUseDuration` ticks of `onUseTick`; `completeUsingItem` (server only) calls `finishUsingItem`, release calls `releaseUsing`, and every path ends in NeoForge's `Item.onStopUsing(stack, entity, count)`. `user.stopUsingItem()` inside `onUseTick` cancels. `CommonHooks.canContinueUsing` keeps the use going when the hand gets a new stack of the same item (an FE charger's `exchange`).
 - `Entity.is(TagKey<EntityType<?>>)` checks entity type tags (`EntityType` itself has no `is(TagKey)`); NeoForge's `c:bosses` holds the ender dragon and the wither. `Player.sendOverlayMessage(Component)` is the action bar message (a no-op on a plain mock player). Error Prone's `EnumOrdinal` fails `Enum.ordinal()` calls, but not a `SomeEnum::ordinal` method reference.
 - `DataComponentType.Builder.ignoreSwapAnimation()` keeps a component change (charge) from replaying the hand's equip animation.
+- Display settings preview (Storage, FM-free): `ScreenPainter.submit(pose, nodes, font, frame, view, settings, time)` runs inside a `PictureInPictureRenderer.renderToTexture` with `features.getSubmitNodeStorage()` as the collector and `features.renderAllFeatures()` after it; after `pose.scale(1, -1, -1)` a south-facing `Frame` needs no rotation (right +x, up +y, out +z). Compiled only; not yet seen in a running client (no monitor in the agent session).

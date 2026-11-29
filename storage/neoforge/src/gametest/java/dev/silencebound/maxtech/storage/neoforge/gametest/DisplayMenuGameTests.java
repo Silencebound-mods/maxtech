@@ -6,7 +6,9 @@ import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
+import dev.silencebound.maxtech.storage.display.DisplayControls;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
+import dev.silencebound.maxtech.storage.display.DisplayPreset;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
@@ -44,6 +46,8 @@ public final class DisplayMenuGameTests {
     private static final String SETTINGS = "display_menu_settings";
     private static final String GRAPHS = "display_menu_graphs_without_research";
     private static final String STYLES = "display_menu_styles";
+    private static final String PRESETS = "display_menu_presets";
+    private static final String PICKER = "display_menu_source_picker";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
             .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
@@ -53,6 +57,8 @@ public final class DisplayMenuGameTests {
         StorageTestEnvironment.init();
         FUNCTIONS.register(SETTINGS, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::settings));
         FUNCTIONS.register(STYLES, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::styles));
+        FUNCTIONS.register(PRESETS, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::presets));
+        FUNCTIONS.register(PICKER, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::picker));
         FUNCTIONS.register(GRAPHS, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::graphs));
     }
 
@@ -63,6 +69,8 @@ public final class DisplayMenuGameTests {
     static void register(RegisterGameTestsEvent event) {
         test(event, SETTINGS, event.registerEnvironment(MaxtechStorage.id(SETTINGS), StorageTestEnvironment.plain()));
         test(event, STYLES, event.registerEnvironment(MaxtechStorage.id(STYLES), StorageTestEnvironment.plain()));
+        test(event, PRESETS, event.registerEnvironment(MaxtechStorage.id(PRESETS), StorageTestEnvironment.plain()));
+        test(event, PICKER, event.registerEnvironment(MaxtechStorage.id(PICKER), StorageTestEnvironment.plain()));
         test(event, GRAPHS, event.registerEnvironment(MaxtechStorage.id(GRAPHS),
                 new StorageTestEnvironment("research.preset", "off", false)));
     }
@@ -72,6 +80,10 @@ public final class DisplayMenuGameTests {
         event.registerTest(MaxtechStorage.id(name),
                 new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
                         new TestData<>(environment, STRUCTURE, 200, 0, true)));
+    }
+
+    private static int source(DisplaySourceKind source) {
+        return DisplayMenu.SOURCE_BASE + source.id();
     }
 
     /** Two panels side by side (one wall), owned by {@code owner}; returns the first. */
@@ -101,10 +113,10 @@ public final class DisplayMenuGameTests {
                     helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.CYCLE_MODE), "mode click");
                     helper.assertValueEqual(panel.settings().mode(), DisplayMode.BIG, "mode without research");
                     panel.applySettings(panel.settings().withMode(DisplayMode.VALUE));
-                    menu.clickMenuButton(owner, DisplayMenu.CYCLE_SOURCE);
+                    menu.clickMenuButton(owner, source(DisplaySourceKind.POWER_IN));
                     menu.clickMenuButton(owner, DisplayMenu.CYCLE_WINDOW);
                     menu.clickMenuButton(owner, DisplayMenu.CYCLE_ACCENT);
-                    DisplaySettings expected = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_STORED.next())
+                    DisplaySettings expected = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN)
                             .withWindow(120).withAccent(1);
                     helper.assertValueEqual(panel.settings(), expected, "settings after the buttons");
                     helper.assertValueEqual(second(helper).settings(), expected, "the wall's anchor's settings");
@@ -123,7 +135,7 @@ public final class DisplayMenuGameTests {
                     ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "display_stranger");
                     DisplaySettings before = panel.settings();
                     helper.assertFalse(DisplayMenu.forDevice(2, stranger.getInventory(), panel)
-                            .clickMenuButton(stranger, DisplayMenu.CYCLE_SOURCE), "a stranger's click");
+                            .clickMenuButton(stranger, source(DisplaySourceKind.ITEM_COUNT)), "a stranger's click");
                     helper.assertValueEqual(panel.settings(), before, "settings after a stranger's click");
                 }).thenSucceed();
     }
@@ -139,8 +151,7 @@ public final class DisplayMenuGameTests {
         owner.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 1, 1))));
         owner.containerMenu = menu;
         DisplayMode[] order = {DisplayMode.BIG, DisplayMode.PROGRESS, DisplayMode.LIGHT, DisplayMode.GAUGE,
-                DisplayMode.RING, DisplayMode.SPARK, DisplayMode.GRID, DisplayMode.TABLE, DisplayMode.STACK,
-                DisplayMode.ETA, DisplayMode.HIST, DisplayMode.TICKER, DisplayMode.VALUE};
+                DisplayMode.RING, DisplayMode.SPARK, DisplayMode.ETA, DisplayMode.TICKER, DisplayMode.VALUE};
         for (DisplayMode expected : order) {
             menu.clickMenuButton(owner, DisplayMenu.CYCLE_MODE);
             helper.assertValueEqual(panel.settings().mode(), expected, "mode in the cycle");
@@ -164,6 +175,82 @@ public final class DisplayMenuGameTests {
         }).thenSucceed();
     }
 
+    /**
+     * Every preset sets its source, style and window on the whole wall and leaves the item, colour and text alone; a
+     * stranger and an index past the last preset change nothing.
+     */
+    private static void presets(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "display_owner");
+        DisplayPanelBlockEntity panel = wall(helper, owner);
+        DisplayMenu menu = DisplayMenu.forDevice(1, owner.getInventory(), panel);
+        helper.startSequence().thenWaitUntil(
+                () -> helper.assertValueEqual(panel.anchor(), second(helper).getBlockPos(), "the wall's anchor"))
+                .thenExecute(() -> presetsRun(helper, owner, panel, menu)).thenSucceed();
+    }
+
+    private static void presetsRun(GameTestHelper helper, ServerPlayer owner, DisplayPanelBlockEntity panel,
+            DisplayMenu menu) {
+        panel.applySettings(DisplaySettings.DEFAULT.withAccent(2).withText("hello")
+                .withItem(dev.silencebound.maxtech.lib.api.resource.ItemKey.of(new ItemStack(Items.IRON_INGOT))));
+        DisplayPreset[] all = DisplayPreset.values();
+        helper.assertValueEqual(all.length, 10, "the grid has ten presets");
+        for (int i = 0; i < all.length; i++) {
+            DisplayPreset preset = all[i];
+            helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.PRESET_BASE + i), "preset " + preset);
+            DisplaySettings now = panel.settings();
+            helper.assertValueEqual(now.source(), preset.source(), "source of " + preset);
+            helper.assertValueEqual(now.mode(), preset.mode(), "mode of " + preset);
+            helper.assertValueEqual(now.windowSeconds(), preset.windowSeconds(), "window of " + preset);
+            helper.assertValueEqual(now.accent(), 2, "accent kept by " + preset);
+            helper.assertValueEqual(now.text(), "hello", "text kept by " + preset);
+            helper.assertTrue(now.item().isPresent(), "item kept by " + preset);
+            helper.assertValueEqual(second(helper).settings(), now, "the wall follows " + preset);
+            helper.assertTrue(now.mode().drawnFor(now.source()) || now.mode() == DisplayMode.VALUE,
+                    "preset style is drawn for its source: " + preset);
+        }
+        DisplaySettings before = panel.settings();
+        helper.assertFalse(menu.clickMenuButton(owner, DisplayMenu.PRESET_BASE + all.length), "past the last preset");
+        ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "display_stranger");
+        helper.assertFalse(DisplayMenu.forDevice(2, stranger.getInventory(), panel).clickMenuButton(stranger,
+                DisplayMenu.PRESET_BASE), "a stranger's preset");
+        helper.assertValueEqual(panel.settings(), before, "settings after the refused clicks");
+    }
+
+    /**
+     * The source picker's buttons set one source each, keep the style when the new source draws it and otherwise fall
+     * back to the source's first; ids that are no source and the history chart without research are refused.
+     */
+    private static void picker(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "display_owner");
+        DisplayPanelBlockEntity panel = wall(helper, owner);
+        DisplayMenu menu = DisplayMenu.forDevice(1, owner.getInventory(), panel);
+        for (DisplaySourceKind kind : DisplaySourceKind.values()) {
+            DisplaySettings before = panel.settings();
+            boolean accepted = menu.clickMenuButton(owner, source(kind));
+            if (kind == DisplaySourceKind.HISTORY) {
+                helper.assertFalse(accepted, "the history chart without research");
+                helper.assertValueEqual(panel.settings(), before, "settings after the refused chart");
+                continue;
+            }
+            helper.assertTrue(accepted, "source " + kind);
+            helper.assertValueEqual(panel.settings().source(), kind, "picked source");
+            helper.assertTrue(DisplayControls.modes(kind).contains(panel.settings().mode()),
+                    "mode " + panel.settings().mode() + " applies to " + kind);
+        }
+        panel.applySettings(
+                DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TOP_ITEMS).withMode(DisplayMode.TABLE));
+        menu.clickMenuButton(owner, source(DisplaySourceKind.STORAGE_KINDS));
+        helper.assertValueEqual(panel.settings().mode(), DisplayMode.VALUE, "a style the new source lacks resets");
+        panel.applySettings(DisplaySettings.DEFAULT.withMode(DisplayMode.RING));
+        menu.clickMenuButton(owner, source(DisplaySourceKind.BYTES_USED));
+        helper.assertValueEqual(panel.settings().mode(), DisplayMode.RING, "a style both sources draw is kept");
+        DisplaySettings before = panel.settings();
+        helper.assertFalse(menu.clickMenuButton(owner, DisplayMenu.SOURCE_BASE + 31), "an id that is no source");
+        helper.assertFalse(menu.clickMenuButton(owner, DisplayMenu.SOURCE_BASE + 18), "the id after the last source");
+        helper.assertValueEqual(panel.settings(), before, "settings after the refused ids");
+        helper.succeed();
+    }
+
     private static void graphs(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "display_owner");
         DisplayPanelBlockEntity panel = wall(helper, owner);
@@ -176,6 +263,8 @@ public final class DisplayMenuGameTests {
         helper.assertValueEqual(panel.settings().mode(), DisplayMode.BIG, "first styled mode");
         menu.broadcastChanges();
         helper.assertFalse(menu.graphsLocked(), "graphs locked with research off");
+        helper.assertTrue(menu.clickMenuButton(owner, source(DisplaySourceKind.HISTORY)),
+                "the chart with research off");
         helper.succeed();
     }
 }

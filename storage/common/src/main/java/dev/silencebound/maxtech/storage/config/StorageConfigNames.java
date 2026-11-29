@@ -255,7 +255,9 @@ public final class StorageConfigNames {
         names.put("world.breaker.maxHardness", "Hardest block");
 
         names.put("claims", "Land claims");
+        names.put("computercraft", "CC: Tweaked");
         names.put("claims.enabled", "Ask claim mods");
+        names.put("computercraft.enabled", "CC: Tweaked peripheral");
         names.put("claims.checkUnowned", "Check unowned devices");
         names.put("claims.cacheSeconds", "Answer cache (seconds)");
 
