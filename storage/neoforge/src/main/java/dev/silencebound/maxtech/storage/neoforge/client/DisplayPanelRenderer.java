@@ -32,6 +32,8 @@ final class DisplayPanelRenderer implements BlockEntityRenderer<DisplayPanelBloc
      * the frame (DisplayModels' glass and frame elements).
      */
     private static final double SCREEN_FROM_CENTRE = -6.0 / 16.0;
+    /** The full-block display's glass lies 1 px behind its face, 7 px ahead of the centre. */
+    private static final double FULL_SCREEN_FROM_CENTRE = 7.0 / 16.0;
     /** Lifts the picture off the glass so it never fights it for depth. */
     private static final double LIFT = 0.001;
 
@@ -47,6 +49,7 @@ final class DisplayPanelRenderer implements BlockEntityRenderer<DisplayPanelBloc
         DisplayView view;
         DisplaySettings settings = DisplaySettings.DEFAULT;
         Direction facing = Direction.NORTH;
+        boolean full;
         int width = 1;
         int height = 1;
         float time;
@@ -71,6 +74,7 @@ final class DisplayPanelRenderer implements BlockEntityRenderer<DisplayPanelBloc
         state.view = view;
         state.settings = settings;
         state.facing = panel.facing();
+        state.full = panel.isFull();
         state.width = panel.wallWidth();
         state.height = panel.wallHeight();
         state.time = gameTime + partialTicks;
@@ -85,7 +89,7 @@ final class DisplayPanelRenderer implements BlockEntityRenderer<DisplayPanelBloc
         Direction facing = state.facing;
         Direction right = DisplayWalls.right(facing);
         Direction up = DisplayWalls.up(facing);
-        double along = SCREEN_FROM_CENTRE + LIFT;
+        double along = (state.full ? FULL_SCREEN_FROM_CENTRE : SCREEN_FROM_CENTRE) + LIFT;
         double x = 0.5 + facing.getStepX() * along - 0.5 * (right.getStepX() + up.getStepX());
         double y = 0.5 + facing.getStepY() * along - 0.5 * (right.getStepY() + up.getStepY());
         double z = 0.5 + facing.getStepZ() * along - 0.5 * (right.getStepZ() + up.getStepZ());

@@ -92,6 +92,7 @@ public final class MaterialListGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        DisplayGameTests.rowCables(helper, Direction.SOUTH, 2, 3);
         panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.MATERIAL_LIST).withList(LIST));
         panel.setOwner(OwnerRecord.of(owner));
         return panel;

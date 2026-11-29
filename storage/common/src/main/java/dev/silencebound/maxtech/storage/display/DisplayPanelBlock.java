@@ -36,15 +36,15 @@ import org.jspecify.annotations.Nullable;
 /**
  * A display panel (PRD 7.2, Devices; replaces the storage monitor): a 3 px plate against the block behind it with its
  * screen towards {@link #FACING}. Panels that touch in one plane and face the same way merge into wall screens
- * ({@link DisplayWalls}), re-formed one block tick after a panel is placed or broken. A storage device on every side
- * but its screen, so a wall needs one cable touching any of its panels. No ticker.
+ * ({@link DisplayWalls}), re-formed one block tick after a panel is placed or broken. A storage device through its back
+ * only (like a port), so a wall needs one cable behind any of its panels. No ticker.
  *
  * <p>
  * The frame properties say which edges of the panel (as the viewer sees it) lie on its screen's outer edge; the model
  * draws the frame there only, so a wall reads as one screen. {@link DisplayWalls} sets them when it re-forms the walls;
  * a fresh panel is framed all round until then.
  */
-public final class DisplayPanelBlock extends StorageDeviceBlock {
+public class DisplayPanelBlock extends StorageDeviceBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty FRAME_LEFT = BooleanProperty.create("frame_left");
     public static final BooleanProperty FRAME_RIGHT = BooleanProperty.create("frame_right");
@@ -73,6 +73,13 @@ public final class DisplayPanelBlock extends StorageDeviceBlock {
         return (state.getValue(FRAME_LEFT) ? WallLayout.LEFT : 0) | (state.getValue(FRAME_RIGHT) ? WallLayout.RIGHT : 0)
                 | (state.getValue(FRAME_BOTTOM) ? WallLayout.BOTTOM : 0)
                 | (state.getValue(FRAME_TOP) ? WallLayout.TOP : 0);
+    }
+
+    /**
+     * Whether this is the full-block form ({@link DisplayFullBlock}); the panel's walls only merge with their own kind.
+     */
+    public boolean isFull() {
+        return false;
     }
 
     @Override
@@ -140,7 +147,7 @@ public final class DisplayPanelBlock extends StorageDeviceBlock {
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
             boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
-        DisplayWalls.removed(level, pos, state.getValue(FACING));
+        DisplayWalls.removed(level, pos, state.getValue(FACING), this);
     }
 
     /**
@@ -156,7 +163,7 @@ public final class DisplayPanelBlock extends StorageDeviceBlock {
             for (Direction step : Direction.values()) {
                 DisplayPanelBlockEntity neighbour = step.getAxis() == facing.getAxis()
                         ? null
-                        : DisplayWalls.panel(level, pos.relative(step), facing);
+                        : DisplayWalls.panel(level, pos.relative(step), facing, this);
                 if (neighbour != null) {
                     panel.setSettings(neighbour.settings());
                     break;

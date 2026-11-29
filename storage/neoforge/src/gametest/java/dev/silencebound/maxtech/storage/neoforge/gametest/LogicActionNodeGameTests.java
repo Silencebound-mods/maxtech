@@ -457,7 +457,7 @@ public final class LogicActionNodeGameTests {
      */
     private static void displayRate(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lan_display");
-        DisplayPanelBlockEntity board = DisplayGameTests.panel(helper, NetworkGameTests.at(4), Direction.NORTH);
+        DisplayPanelBlockEntity board = DisplayGameTests.panel(helper, NetworkGameTests.at(4), Direction.EAST);
         board.setLabel(DeviceLabel.of("board", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.ITEM_COUNT, s -> s.withItem("item", LogicKey.of(COBBLE)))
@@ -491,7 +491,7 @@ public final class LogicActionNodeGameTests {
      */
     private static void displayWaitChecksAgain(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lan_display_again");
-        DisplayPanelBlockEntity board = DisplayGameTests.panel(helper, NetworkGameTests.at(4), Direction.NORTH);
+        DisplayPanelBlockEntity board = DisplayGameTests.panel(helper, NetworkGameTests.at(4), Direction.EAST);
         board.setLabel(DeviceLabel.of("board", null));
         DisplayPanelBlockEntity owned = DisplayGameTests.panel(helper, NetworkGameTests.at(3).south(), Direction.SOUTH);
         owned.setLabel(DeviceLabel.of("board", null));

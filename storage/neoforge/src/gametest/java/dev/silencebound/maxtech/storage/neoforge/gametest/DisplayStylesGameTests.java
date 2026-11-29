@@ -75,6 +75,7 @@ public final class DisplayStylesGameTests {
         helper.setBlock(NetworkGameTests.at(1), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        DisplayGameTests.rowCables(helper, Direction.SOUTH, 2, 3);
         panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TOP_ITEMS).withMode(mode));
         return panel;
     }

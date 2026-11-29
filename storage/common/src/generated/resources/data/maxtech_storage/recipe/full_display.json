@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "#maxtech_storage:display_panel",
+    "#maxtech_storage:small_cell_casing"
+  ],
+  "result": {
+    "id": "maxtech_storage:full_display"
+  }
+}
