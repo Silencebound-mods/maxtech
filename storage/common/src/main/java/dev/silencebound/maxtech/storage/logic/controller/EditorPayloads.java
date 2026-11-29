@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.SettingSpec;
 import dev.silencebound.maxtech.storage.logic.controller.client.LogicEditorClient;
@@ -107,15 +108,15 @@ public final class EditorPayloads {
             boolean readOnly, String editor, List<LabelInfo> labels, boolean networkKnown, int maxNodes,
             List<Integer> pins, int maxPins) implements CustomPacketPayload {
         public static final Type<Graph> TYPE = new Type<>(MaxtechStorage.id("logic_editor_graph"));
-        public static final StreamCodec<ByteBuf, Graph> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(ByteBufCodecs.VAR_INT, Graph::containerId, ByteBufCodecs.VAR_INT, Graph::index,
-                        ByteBufCodecs.stringUtf8(GraphSlot.MAX_NAME), Graph::name, ByteBufCodecs.COMPOUND_TAG,
-                        Graph::graph, NOTE_CODEC.apply(ByteBufCodecs.list(EditorNote.MAX)), Graph::notes,
-                        ByteBufCodecs.BOOL, Graph::readOnly, ByteBufCodecs.stringUtf8(MAX_PORT), Graph::editor,
-                        LabelInfo.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LABELS)), Graph::labels, ByteBufCodecs.BOOL,
-                        Graph::networkKnown, ByteBufCodecs.VAR_INT, Graph::maxNodes,
-                        ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(GraphSlot.MAX_PINS)), Graph::pins,
-                        ByteBufCodecs.VAR_INT, Graph::maxPins, Graph::new);
+        public static final StreamCodec<ByteBuf, Graph> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
+                Graph::containerId, ByteBufCodecs.VAR_INT, Graph::index, ByteBufCodecs.stringUtf8(GraphSlot.MAX_NAME),
+                Graph::name, ByteBufCodecs.COMPOUND_TAG, Graph::graph,
+                NOTE_CODEC.apply(ByteBufCodecs.list(EditorNote.MAX)), Graph::notes, ByteBufCodecs.BOOL, Graph::readOnly,
+                ByteBufCodecs.stringUtf8(MAX_PORT), Graph::editor,
+                LabelInfo.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LABELS)), Graph::labels, ByteBufCodecs.BOOL,
+                Graph::networkKnown, ByteBufCodecs.VAR_INT, Graph::maxNodes,
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(GraphSlot.MAX_PINS)), Graph::pins, ByteBufCodecs.VAR_INT,
+                Graph::maxPins, Graph::new);
 
         public Graph {
             pins = List.copyOf(pins);
@@ -180,12 +181,12 @@ public final class EditorPayloads {
     public record Live(int containerId, int status, int lastCost, int lastPoints, long runs, List<LiveValue> values,
             List<Why> why, int flags) implements CustomPacketPayload {
         public static final Type<Live> TYPE = new Type<>(MaxtechStorage.id("logic_editor_live"));
-        public static final StreamCodec<ByteBuf, Live> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(ByteBufCodecs.VAR_INT, Live::containerId, ByteBufCodecs.VAR_INT, Live::status,
-                        ByteBufCodecs.VAR_INT, Live::lastCost, ByteBufCodecs.VAR_INT, Live::lastPoints,
-                        ByteBufCodecs.VAR_LONG, Live::runs, LiveValue.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LIVE)),
-                        Live::values, Why.STREAM_CODEC.apply(ByteBufCodecs.list(16)), Live::why, ByteBufCodecs.VAR_INT,
-                        Live::flags, Live::new);
+        public static final StreamCodec<ByteBuf, Live> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
+                Live::containerId, ByteBufCodecs.VAR_INT, Live::status, ByteBufCodecs.VAR_INT, Live::lastCost,
+                ByteBufCodecs.VAR_INT, Live::lastPoints, ByteBufCodecs.VAR_LONG, Live::runs,
+                LiveValue.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_LIVE)), Live::values,
+                Why.STREAM_CODEC.apply(ByteBufCodecs.list(16)), Live::why, ByteBufCodecs.VAR_INT, Live::flags,
+                Live::new);
 
         @Override
         public Type<Live> type() {

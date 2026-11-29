@@ -1,10 +1,12 @@
 package dev.silencebound.maxtech.storage.board;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,7 +17,6 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,7 +24,7 @@ import org.jspecify.annotations.Nullable;
  * order they were posted. A request names one kind of item and how many are wanted; fulfilling it delivers into the
  * poster's mail inbox, and the request goes once all are delivered or the poster cancels it. Server thread.
  */
-public final class BoardData extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class BoardData extends CodecSavedData {
     /** Request ids stay below this, so a menu button id can carry one. */
     public static final int MAX_ID = 1 << 20;
 

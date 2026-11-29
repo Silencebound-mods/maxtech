@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.conduit;
 
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
@@ -21,6 +22,6 @@ final class ConduitRenderValue {
 
     /** The saved value, or 0 for data without one. */
     static int read(ValueInput input) {
-        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, KEY, 0);
+        return Nbt.getIntOr(input, KEY, 0);
     }
 }

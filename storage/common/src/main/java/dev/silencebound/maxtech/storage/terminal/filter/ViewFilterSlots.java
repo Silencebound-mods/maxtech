@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.terminal.filter;
 
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,8 +12,6 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * A terminal block's or part's view filter slots (B09 item 24): {@link TerminalLayout#FILTER_SLOTS} slots that hold one
@@ -66,13 +67,13 @@ public final class ViewFilterSlots extends SimpleContainer {
 
     public void save(ValueOutput output) {
         if (!isEmpty()) {
-            dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(ITEMS), getItems(), false);
+            PortSaving.saveAllItems(output.child(ITEMS), getItems(), false);
         }
     }
 
     public void load(ValueInput input) {
         getItems().clear();
-        dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(input.childOrEmpty(ITEMS), getItems());
+        PortSaving.loadAllItems(input.childOrEmpty(ITEMS), getItems());
     }
 
     /**

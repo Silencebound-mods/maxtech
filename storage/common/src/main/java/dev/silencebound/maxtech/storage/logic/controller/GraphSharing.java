@@ -1,39 +1,40 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.serialization.Dynamic;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.logic.GraphChange;
 import dev.silencebound.maxtech.storage.logic.GraphText;
-import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
+import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.logic.Parameters;
-import dev.silencebound.maxtech.storage.logic.SettingValue;
 import dev.silencebound.maxtech.storage.logic.SettingSpec;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
+import dev.silencebound.maxtech.storage.logic.SettingValue;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplates;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -354,7 +355,7 @@ public final class GraphSharing {
      * refusal with {@link GraphText#TOO_MANY_NODES} or {@link GraphText#TOO_LONG}; an empty error when it fits.
      */
     private static GraphText.Read<LogicKey> cardLimits(String name, CompoundTag data) {
-        int nodes = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(data, "nodes").size();
+        int nodes = Nbt.getListOrEmpty(data, "nodes").size();
         int maxNodes = StorageServerConfig.LOGIC_MAX_NODES.getAsInt();
         if (nodes > maxNodes) {
             return new GraphText.Read<>(Optional.empty(), "", GraphText.TOO_MANY_NODES,

@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.research.source;
 
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -7,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
@@ -25,19 +29,16 @@ public final class MachineObserverItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
-        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
             return;
         }
-        CompoundTag tag = dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data);
-        lines.accept(Component.translatable(POINTS_KEY,
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "points_today", 0),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, "day", 0L)));
-        lines.accept(Component.translatable(RUNS_KEY,
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "runs", 0)));
+        CompoundTag tag = TypedEntityData.copyTagWithoutId(data);
+        lines.accept(Component.translatable(POINTS_KEY, Nbt.getIntOr(tag, "points_today", 0),
+                Nbt.getLongOr(tag, "day", 0L)));
+        lines.accept(Component.translatable(RUNS_KEY, Nbt.getIntOr(tag, "runs", 0)));
     }
 }

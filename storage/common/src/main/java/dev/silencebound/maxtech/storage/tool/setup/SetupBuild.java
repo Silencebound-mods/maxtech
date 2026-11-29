@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.api.carried.CarriedItems;
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -24,6 +25,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -206,7 +208,7 @@ public final class SetupBuild {
      * The auto-builds saved with the world (one instance on the overworld): the running jobs, written as they stand
      * when the world saves, and the jobs of players who logged out, which wait here until they log in again.
      */
-    public static final class Store extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+    public static final class Store extends CodecSavedData {
         public static final Codec<Store> CODEC = Saved.CODEC.listOf().xmap(Store::new, Store::saved);
         public static final SavedDataType<Store> TYPE = new SavedDataType<>(MaxtechStorage.id("setup_builds"),
                 Store::new, CODEC);
@@ -265,7 +267,7 @@ public final class SetupBuild {
         Job job = new Job(player, ghost);
         job.source = source;
         job.locates = 1;
-        add(java.util.Objects.requireNonNull(player.level().getServer()), job);
+        add(Objects.requireNonNull(player.level().getServer()), job);
         return Start.STARTED;
     }
 
@@ -298,8 +300,7 @@ public final class SetupBuild {
 
     /** Puts {@code loaded} in place of the world's store, as loading the world would; for tests. */
     public static void restore(MinecraftServer server, Store loaded) {
-        dev.silencebound.maxtech.lib.shim.saving.SavedDataType.set(server.overworld().getDataStorage(), Store.TYPE,
-                loaded);
+        SavedDataType.set(server.overworld().getDataStorage(), Store.TYPE, loaded);
         store = loaded;
     }
 
@@ -311,7 +312,7 @@ public final class SetupBuild {
         if (job == null) {
             return;
         }
-        Store saved = store(java.util.Objects.requireNonNull(player.level().getServer()));
+        Store saved = store(Objects.requireNonNull(player.level().getServer()));
         saved.waiting.add(Saved.of(job));
         job.ended = true;
         JOBS.remove(job);
@@ -324,7 +325,7 @@ public final class SetupBuild {
      * next tick, and the take-out right is checked there as on every tick.
      */
     public static boolean resume(ServerPlayer player) {
-        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
+        MinecraftServer server = Objects.requireNonNull(player.level().getServer());
         Store saved = store(server);
         Saved found = null;
         Iterator<Saved> it = saved.waiting.iterator();

@@ -1,13 +1,15 @@
 package dev.silencebound.maxtech.storage.display.task;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.ArrayList;
@@ -21,7 +23,6 @@ import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,7 +31,7 @@ import org.jspecify.annotations.Nullable;
  * only holds boards in use, and at most {@link #MAX_BOARDS} boards exist. Screens and Logic Controllers listen per
  * board or to every board; every change tells them after it is made. Server thread.
  */
-public final class TaskBoardData extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class TaskBoardData extends CodecSavedData {
     /** Tasks per board: a wall shows at most this many rows. */
     public static final int MAX_TASKS = ScreenRows.MAX_ROWS;
     /** Boards on the server; adding the first task to a new board past this is refused. */

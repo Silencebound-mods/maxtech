@@ -2,11 +2,14 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
-import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
+import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageTask;
@@ -23,8 +26,6 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -467,8 +468,8 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
 
     public void load(ValueInput in) {
         loadRules(in.read(RULES, StockRule.CODEC.listOf()).orElse(List.of()));
-        int mask = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, FILLING, 0);
-        int shortMask = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, SHORT, 0);
+        int mask = Nbt.getIntOr(in, FILLING, 0);
+        int shortMask = Nbt.getIntOr(in, SHORT, 0);
         for (int i = 0; i < MAX_RULES; i++) {
             filling[i] = (mask & (1 << i)) != 0;
             shortOf[i] = (shortMask & (1 << i)) != 0;

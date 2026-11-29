@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -449,7 +450,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     public void load(ValueInput input) {
         settings = input.read(SETTINGS, GeneratorSettings.CODEC).orElse(GeneratorSettings.DEFAULT);
         orders.load(input, ORDERS);
-        ticksPerThousand = Math.max(0, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, RATE, 0L));
+        ticksPerThousand = Math.max(0, Nbt.getLongOr(input, RATE, 0L));
     }
 
     /** Takes settings from a placed item; open orders are not kept in items. */

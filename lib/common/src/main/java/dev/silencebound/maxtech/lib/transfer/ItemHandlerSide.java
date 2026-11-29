@@ -1,4 +1,3 @@
-// port-override: base=a8361a001b260010
 package dev.silencebound.maxtech.lib.transfer;
 
 import dev.silencebound.maxtech.lib.platform.KindStorage;
@@ -14,12 +13,12 @@ import org.jspecify.annotations.Nullable;
  * {@link ItemChannel#insertStacking}, extracts take from the index set with {@link #over}. One per channel, reused for
  * each move, so a move allocates nothing. Server thread only.
  * <p>
- * 1.21.1 port: a 1.21.1 item handler behind a {@link LegacyDirect} wrapper has no transactions, so this side answers
+ * An item handler behind a {@link LegacyDirect} wrapper has no transactions, so this side answers
  * {@link #transactional()} false and moves on it at once, past the deferred ledger (as {@code ForeignKinds}); then
  * {@link ItemChannel} moves through {@link KindMoves} foreign side last, which simulates this side, moves Lib's side in
  * a nested transaction, carries this side out last and keeps only what really moved. A direct extract takes the
  * resource from any of the handler's slots, not only {@code index}; the amount is what counts. Every other handler
- * (Lib's own, vendored-api ones) is transactional, as on 26.1.
+ * (Lib's own, vendored-api ones) is transactional.
  */
 final class ItemHandlerSide implements KindStorage<ItemResource> {
     private @Nullable ResourceHandler<ItemResource> handler;
@@ -59,7 +58,7 @@ final class ItemHandlerSide implements KindStorage<ItemResource> {
         return current == null ? 0 : current.getAmountAsLong(slot);
     }
 
-    /** {@code handler} as direct moves when it is a 1.21.1 handler without transactions, else null. */
+    /** {@code handler} as direct moves when it is a handler without transactions, else null. */
     private @Nullable LegacyDirect<ItemResource> direct() {
         return LegacyDirect.of(handler);
     }

@@ -1,5 +1,10 @@
 package dev.silencebound.maxtech.storage.smartlabel;
 
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -14,9 +19,8 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -113,19 +117,16 @@ public final class SmartLabelBlockEntity extends StorageDeviceBlockEntity {
     }
 
     @Override
-    protected void applyImplicitComponents(
-            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
-        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         LabelSettings read = components.get(SmartLabelContent.SETTINGS.get());
         settings = read == null ? LabelSettings.DEFAULT : read;
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+    protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
         super.saveAdditional(portTag, portRegistries);
         output.store(SETTINGS, LabelSettings.CODEC, settings);
     }

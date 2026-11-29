@@ -9,25 +9,29 @@ import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
+import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.neoforge.gametest.LibGameTests;
 import dev.silencebound.maxtech.lib.neoforge.gametest.TestEnergy;
 import dev.silencebound.maxtech.lib.neoforge.gametest.TestPorts;
 import dev.silencebound.maxtech.lib.neoforge.gametest.TestTanks;
-import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -37,8 +41,6 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -87,7 +89,7 @@ public final class TransferPerfGameTests {
     private static final long STORM_BUDGET_NANOS = 60_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         PerfEnvironment.init();
@@ -113,8 +115,7 @@ public final class TransferPerfGameTests {
 
     private static void register(RegisterGameTestsEvent event, String name, ResourceLocation structure, int maxTicks) {
         ResourceLocation id = MaxtechLib.id(name);
-        event.registerTest(id, new FunctionGameTestInstance(
-                ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+        event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                 new TestData<>(event.registerEnvironment(id, new PerfEnvironment()), structure, maxTicks, 0, true)));
     }
 
@@ -133,8 +134,7 @@ public final class TransferPerfGameTests {
         for (int i = 0; i < PORTS; i++) {
             BlockPos pos = new BlockPos((i % 14) * 3, 0, i / 14);
             helper.setBlock(pos.east(), Blocks.CHEST);
-            ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    pos.east(), ChestBlockEntity.class);
+            ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, pos.east(), ChestBlockEntity.class);
             for (int slot = 0; slot < chest.getContainerSize(); slot++) {
                 chest.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
             }

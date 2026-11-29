@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.history.ChartValue;
 import dev.silencebound.maxtech.storage.history.HistoryClaims;
@@ -8,8 +11,6 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import java.util.Optional;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -200,7 +201,7 @@ public final class ChartRecorder implements StorageTask, HistoryClaims.Claimant 
     /** Loads the ring {@link #save} wrote; a ring for another value or interval is dropped on the next sample. */
     void load(ValueInput input) {
         ring = input.read(SAVE_KEY, ValueRing.CODEC).orElse(null);
-        ringValue = dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, SAVE_VALUE_KEY, "");
+        ringValue = Nbt.getStringOr(input, SAVE_VALUE_KEY, "");
         parsedFor = null;
     }
 }

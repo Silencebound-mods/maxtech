@@ -8,6 +8,11 @@ import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.ForeignKinds;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -16,10 +21,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -65,8 +66,7 @@ public final class ResourceHandlerBridge<K, R extends Resource> implements KindB
                     last = current;
                     wrapped = current == null
                             ? Optional.empty()
-                            : Optional.of(dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.ForeignKinds
-                                    .wrap(current, new Wrapped(current), toResource));
+                            : Optional.of(ForeignKinds.wrap(current, new Wrapped(current), toResource));
                 }
                 return wrapped;
             }

@@ -14,6 +14,9 @@ import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
 import dev.silencebound.maxtech.lib.api.network.NodeConnectivity;
 import dev.silencebound.maxtech.lib.registry.ModBlockEntities;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Objects;
@@ -544,19 +547,18 @@ public final class ConduitBlockEntity extends BlockEntity implements ConduitHost
         }
     }
 
+    private boolean unloading;
+
+    @Override
+    public void onChunkUnloaded() {
+        unloading = true;
+        super.onChunkUnloaded();
+    }
+
     /**
      * Runs when the conduit is broken or replaced, but not when its chunk unloads (that saves the conduit's state
      * instead), so this is where the conduit drops what it holds, like a chest's contents.
      */
-    private boolean portUnloading;
-
-    @Override
-    public void onChunkUnloaded() {
-        portUnloading = true;
-        super.onChunkUnloaded();
-    }
-
-    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         ConduitState conduitState = conduit.state();
         if (conduitState != null && level instanceof ServerLevel serverLevel) {
@@ -567,8 +569,7 @@ public final class ConduitBlockEntity extends BlockEntity implements ConduitHost
     /** Covers both breaking and chunk unload; the graph tells the two apart by whether the chunk is still there. */
     @Override
     public void setRemoved() {
-        if (!portUnloading && !isRemoved()
-                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+        if (!unloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
             preRemoveSideEffects(worldPosition, getBlockState());
         }
         super.setRemoved();
@@ -617,20 +618,16 @@ public final class ConduitBlockEntity extends BlockEntity implements ConduitHost
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
+        super.saveAdditional(tag, portRegistries);
         write(output, true);
     }
 
     @Override
-    protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput
-                .create(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.loadAdditional(portTag, portRegistries);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueInput input = TagValueInput.create(PortSaving.reporter(this), portRegistries, tag);
+        super.loadAdditional(tag, portRegistries);
         // Data loaded into a conduit that is already in a level (e.g. /data merge block) replaces its state; the
         // network must drop the old node and read the new one, or it keeps moving stacks that no longer exist here. A
         // chunk load reads data before the level is set, and onLoad adds the node then.
@@ -640,12 +637,10 @@ public final class ConduitBlockEntity extends BlockEntity implements ConduitHost
         }
         loaded = true;
         ConduitType type = conduit.type();
-        int connections = dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(input, CONNECTIONS, (byte) 0);
+        int connections = Nbt.getByteOr(input, CONNECTIONS, (byte) 0);
         ConduitData read = new ConduitData(type, input.read(COLOUR, DyeColor.CODEC).orElse(null), connections,
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(input, CONDUIT_FACES, (byte) connections),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(input, BLOCK_FACES, (byte) 0),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, FACE_MODES,
-                        ConduitFaceModes.all(type.defaultFaceMode())));
+                Nbt.getByteOr(input, CONDUIT_FACES, (byte) connections), Nbt.getByteOr(input, BLOCK_FACES, (byte) 0),
+                Nbt.getIntOr(input, FACE_MODES, ConduitFaceModes.all(type.defaultFaceMode())));
         ConduitState state = read.state();
         if (state != null) {
             state.load(input.childOrEmpty(STATE));
@@ -734,7 +729,7 @@ public final class ConduitBlockEntity extends BlockEntity implements ConduitHost
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(
-                dev.silencebound.maxtech.lib.shim.saving.PortSaving.problemPath(this), LOGGER)) {
+                PortSaving.problemPath(this), LOGGER)) {
             TagValueOutput output = TagValueOutput.createWithContext(reporter, registries);
             write(output, false);
             return output.buildResult();

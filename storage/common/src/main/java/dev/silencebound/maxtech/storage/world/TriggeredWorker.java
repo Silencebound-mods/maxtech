@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.world;
 
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import net.minecraft.core.BlockPos;
@@ -9,8 +12,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * A placer or breaker: it acts on the block it faces, either once per redstone pulse (mode 0, a rising edge of the
@@ -119,6 +120,6 @@ abstract class TriggeredWorker extends WorldWorker {
     @Override
     public void load(ValueInput input) {
         super.load(input);
-        powered = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, POWERED, false);
+        powered = Nbt.getBooleanOr(input, POWERED, false);
     }
 }

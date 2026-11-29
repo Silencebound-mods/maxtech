@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.terminal.crafting;
 
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.NonNullList;
@@ -8,8 +11,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.StackedContents;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * The crafting terminal's 3 x 3 grid: real items the terminal holds, saved with the block or part and dropped when it
@@ -147,13 +148,13 @@ public final class TerminalGrid implements CraftingContainer {
 
     public void save(ValueOutput output) {
         if (!isEmpty()) {
-            dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(ITEMS), items, false);
+            PortSaving.saveAllItems(output.child(ITEMS), items, false);
         }
     }
 
     public void load(ValueInput input) {
         items.clear();
-        dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(input.childOrEmpty(ITEMS), items);
+        PortSaving.loadAllItems(input.childOrEmpty(ITEMS), items);
         version++;
     }
 }

@@ -184,7 +184,7 @@ public final class PortItems {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines,
                 TooltipFlag flag) {
             Consumer<Component> lines = portLines::add;
             super.appendHoverText(stack, context, portLines, flag);

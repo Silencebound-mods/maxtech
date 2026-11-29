@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
-import org.jetbrains.annotations.ApiStatus;
-import net.minecraft.client.gui.Font;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * A screen's Accent Frame panel as a layout: where it is, its title (and an optional second part after it, such as a

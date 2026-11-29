@@ -1,13 +1,17 @@
 package dev.silencebound.maxtech.storage.machine;
 
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponents;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
@@ -26,20 +30,19 @@ public final class StorageMachineItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
-        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
             return;
         }
-        CompoundTag tag = dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data);
+        CompoundTag tag = TypedEntityData.copyTagWithoutId(data);
         long energy = StorageSaveFormats.savedMu(tag);
         if (energy > 0) {
             lines.accept(Component.translatable(ENERGY_KEY, energy));
         }
-        if (dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(tag, "holds_items", false)) {
+        if (Nbt.getBooleanOr(tag, "holds_items", false)) {
             lines.accept(Component.translatable(ITEMS_KEY));
         }
     }

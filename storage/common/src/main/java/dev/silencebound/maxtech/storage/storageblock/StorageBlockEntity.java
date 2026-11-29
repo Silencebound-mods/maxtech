@@ -2,6 +2,12 @@ package dev.silencebound.maxtech.storage.storageblock;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.cell.CellBytes;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
@@ -13,19 +19,20 @@ import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
-import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import dev.silencebound.maxtech.storage.priority.Prioritized;
+import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -304,9 +311,8 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
      * set the priority only and keep the block's cell, so its contents are never cut off from every block and item.
      */
     @Override
-    protected void applyImplicitComponents(
-            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
-        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         StorageBlockData data = components.get(StorageBlockContent.DATA.get());
         if (data == null) {
@@ -335,11 +341,9 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         if (cellId != CellData.NO_ID) {
             output.putLong(CELL, cellId);
         }
@@ -351,7 +355,7 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        cellId = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, CELL, CellData.NO_ID);
-        priority = PriorityControl.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PRIORITY, 0));
+        cellId = Nbt.getLongOr(input, CELL, CellData.NO_ID);
+        priority = PriorityControl.clamp(Nbt.getIntOr(input, PRIORITY, 0));
     }
 }

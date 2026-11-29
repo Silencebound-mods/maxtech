@@ -5,6 +5,10 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.cell.CellBytes;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
@@ -234,8 +238,7 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
     public ItemStack toItemStack(HolderLookup.Provider registries) {
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         if (hasContents()) {
-            stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
         stack.applyComponents(collectComponents());
         return stack;
@@ -544,10 +547,8 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+    protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
         super.saveAdditional(portTag, portRegistries);
         for (int slot = 0; slot < SLOTS; slot++) {
             refreshStats(slot);
@@ -567,11 +568,11 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         cells.deserialize(input.childOrEmpty(CELLS));
-        bands = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, BANDS, bands);
+        bands = Nbt.getIntOr(input, BANDS, bands);
         // Read before mountAll below, which hands it to the cells.
-        priority = PriorityControl.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PRIORITY, 0));
+        priority = PriorityControl.clamp(Nbt.getIntOr(input, PRIORITY, 0));
         // Before mountAll too: a cell being emptied is mounted draining.
-        transfer.loadModes(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, TRANSFERS, 0));
+        transfer.loadModes(Nbt.getIntOr(input, TRANSFERS, 0));
         if (level != null && level.isClientSide()) {
             requestModelDataUpdate();
             // The server's block update carries an unchanged state, which re-meshes nothing on its own.

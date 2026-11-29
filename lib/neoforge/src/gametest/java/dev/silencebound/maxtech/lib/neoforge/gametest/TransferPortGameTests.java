@@ -16,32 +16,35 @@ import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.LegacyChestMoves;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /** Port filters and settings over the built-in kinds, which need registries and tags (JUnit covers the rest). */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
@@ -52,7 +55,7 @@ public final class TransferPortGameTests {
     private static final String BRIDGE = "transfer_bridge_chest";
     private static final String ENERGY = "transfer_energy_buffer";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(TAGS, () -> TransferPortGameTests::tags);
@@ -71,9 +74,7 @@ public final class TransferPortGameTests {
         for (String name : List.of(TAGS, SAVED, RAW_KEYS, BRIDGE, ENERGY)) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
@@ -136,7 +137,7 @@ public final class TransferPortGameTests {
         helper.assertFalse(filter.test(ItemKey.of(Items.STONE)), "stone denied");
         helper.assertTrue(filter.test(ItemKey.of(Items.DIRT)), "raw keys match nothing");
         CompoundTag again = (CompoundTag) PortFilter.codec(ResourceKinds.ITEM).encodeStart(ops, filter).getOrThrow();
-        ListTag savedKeys = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(again, "keys");
+        ListTag savedKeys = Nbt.getListOrEmpty(again, "keys");
         helper.assertTrue(savedKeys.contains(goneItem) && savedKeys.contains(goneComponent) && savedKeys.size() == 3,
                 "raw keys saved back: " + savedKeys);
         helper.succeed();
@@ -182,7 +183,7 @@ public final class TransferPortGameTests {
             helper.assertValueEqual(chest.simulateInsert(ItemKey.of(Items.DIRT), Long.MAX_VALUE, tx), 26L * 64,
                     "insert Long.MAX fills the free slots");
         }
-        dev.silencebound.maxtech.lib.shim.gametest.LegacyChestMoves.check(helper, helper.absolutePos(BlockPos.ZERO));
+        LegacyChestMoves.check(helper, helper.absolutePos(BlockPos.ZERO));
         helper.succeed();
     }
 

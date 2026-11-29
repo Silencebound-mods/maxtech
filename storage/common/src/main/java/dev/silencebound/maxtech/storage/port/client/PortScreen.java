@@ -1,11 +1,14 @@
 package dev.silencebound.maxtech.storage.port.client;
 
-import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
-import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabTexts;
 import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
@@ -28,10 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -200,7 +202,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
             return super.mouseScrolled(x, y, scrollX, scrollY);
         }
         select(slot);
-        int step = net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 64 : 1;
+        int step = Screen.hasShiftDown() ? 64 : 1;
         long next = (long) menu.keep(slot) + (scrollY > 0 ? step : -step);
         send(slot, (int) Math.clamp(next, 0, Integer.MAX_VALUE));
         sentKeep = -1;
@@ -380,9 +382,8 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
      * blank filter, what a blank filter does; over a card slot in storage mode, that cards do nothing.
      */
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         if (!menu.getCarried().isEmpty()) {
             super.renderTooltip(portGraphics, mouseX, mouseY);
             return;

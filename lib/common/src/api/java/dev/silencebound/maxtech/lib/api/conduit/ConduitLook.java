@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.lib.api.conduit;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.shim.misc.RgbCodecs;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
@@ -174,19 +175,17 @@ public sealed interface ConduitLook {
         /** The widest {@link #border} or {@link #rim}, in pixels. */
         public static final float MAX_WIDTH = 4.0F;
 
-        static final MapCodec<Shell> CODEC = RecordCodecBuilder
-                .mapCodec(i -> i
-                        .group(ResourceLocation.CODEC.fieldOf("shell").forGetter(Shell::shell),
-                                colourField("border_colour").forGetter(Shell::borderColour),
-                                widthField("border", DEFAULT_BORDER).forGetter(Shell::border),
-                                widthField("rim", DEFAULT_RIM).forGetter(Shell::rim),
-                                widthField("inset", DEFAULT_INSET).forGetter(Shell::inset),
-                                widthField("lane_width", DEFAULT_LANE_WIDTH).forGetter(Shell::laneWidth),
-                                Codec.BOOL.optionalFieldOf("frame_bars", false).forGetter(Shell::frameBars),
-                                ResourceLocation.CODEC.optionalFieldOf("bar_texture").forGetter(Shell::barTexture),
-                                dev.silencebound.maxtech.lib.shim.misc.RgbCodecs.STRING_RGB_COLOR
-                                        .optionalFieldOf("tier_stripe").forGetter(Shell::tierStripe))
-                        .apply(i, Shell::new));
+        static final MapCodec<Shell> CODEC = RecordCodecBuilder.mapCodec(i -> i
+                .group(ResourceLocation.CODEC.fieldOf("shell").forGetter(Shell::shell),
+                        colourField("border_colour").forGetter(Shell::borderColour),
+                        widthField("border", DEFAULT_BORDER).forGetter(Shell::border),
+                        widthField("rim", DEFAULT_RIM).forGetter(Shell::rim),
+                        widthField("inset", DEFAULT_INSET).forGetter(Shell::inset),
+                        widthField("lane_width", DEFAULT_LANE_WIDTH).forGetter(Shell::laneWidth),
+                        Codec.BOOL.optionalFieldOf("frame_bars", false).forGetter(Shell::frameBars),
+                        ResourceLocation.CODEC.optionalFieldOf("bar_texture").forGetter(Shell::barTexture),
+                        RgbCodecs.STRING_RGB_COLOR.optionalFieldOf("tier_stripe").forGetter(Shell::tierStripe))
+                .apply(i, Shell::new));
 
         /**
          * Checks the widths.
@@ -335,7 +334,7 @@ public sealed interface ConduitLook {
 
     /** An optional {@code #RRGGBB} field; absent means {@link #TYPE_COLOUR}. */
     private static MapCodec<Integer> colourField(String name) {
-        return dev.silencebound.maxtech.lib.shim.misc.RgbCodecs.STRING_RGB_COLOR.optionalFieldOf(name).xmap(
+        return RgbCodecs.STRING_RGB_COLOR.optionalFieldOf(name).xmap(
                 colour -> colour.map(c -> c & 0xFFFFFF).orElse(TYPE_COLOUR),
                 colour -> colour == TYPE_COLOUR ? Optional.empty() : Optional.of(colour));
     }

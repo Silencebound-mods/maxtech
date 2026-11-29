@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
-import org.jetbrains.annotations.ApiStatus;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * A cheap check that a screen's laid-out pieces stay on the screen and that its widgets do not overlap, plus the

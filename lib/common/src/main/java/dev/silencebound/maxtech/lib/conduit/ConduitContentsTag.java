@@ -9,6 +9,9 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,8 +21,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.slf4j.Logger;
 
 /**
@@ -125,12 +126,9 @@ final class ConduitContentsTag {
             }
             resource = Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.get())));
         }
-        int fill = resource.isEmpty()
-                ? 0
-                : Math.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(child, FILL, 0), 0,
-                        ConduitContents.FULL);
+        int fill = resource.isEmpty() ? 0 : Math.clamp(Nbt.getIntOr(child, FILL, 0), 0, ConduitContents.FULL);
         return new ConduitContents(resource, fill, child.read(UPSTREAM, Direction.CODEC),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(child, LANE, false));
+                Nbt.getBooleanOr(child, LANE, false));
     }
 
     private static <K> void storeKey(ValueOutput child, KindKey<K> resource) {

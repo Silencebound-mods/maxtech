@@ -1,5 +1,9 @@
 package dev.silencebound.maxtech.storage.crafting.terminal;
 
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.ItemStack;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
@@ -117,11 +121,9 @@ public final class PatternTerminalBlockEntity extends StorageDeviceBlockEntity i
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         viewFilters.save(output);
         encoder.save(output);
     }
@@ -138,25 +140,23 @@ public final class PatternTerminalBlockEntity extends StorageDeviceBlockEntity i
         return viewFilters;
     }
 
-    /** Broken or replaced (never on chunk unload): the view filters drop where the terminal was. */
-    private boolean portUnloading;
+    private boolean unloading;
 
     @Override
     public void onChunkUnloaded() {
-        portUnloading = true;
+        unloading = true;
         super.onChunkUnloaded();
     }
 
     @Override
     public void setRemoved() {
-        if (!portUnloading && !isRemoved()
-                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+        if (!unloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
             preRemoveSideEffects(worldPosition, getBlockState());
         }
         super.setRemoved();
     }
 
-    /** Port: run by setRemoved. */
+    /** Broken or replaced (never on chunk unload): the view filters drop where the terminal was. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level != null && !level.isClientSide()) {
             for (ItemStack stack : viewFilters.takeAll()) {

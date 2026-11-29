@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
-import org.jetbrains.annotations.ApiStatus;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * A row of text tabs in the Accent look, for switching a screen's pages or views: each tab is a compact button face

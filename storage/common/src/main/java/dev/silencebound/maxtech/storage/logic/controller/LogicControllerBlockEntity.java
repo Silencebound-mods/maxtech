@@ -1,22 +1,29 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -156,9 +163,8 @@ public final class LogicControllerBlockEntity extends StorageDeviceBlockEntity
     }
 
     @Override
-    protected void applyImplicitComponents(
-            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
-        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         List<GraphSlot> graphs = components.get(ModDataComponents.LOGIC_GRAPHS.get());
         if (graphs != null) {
@@ -171,11 +177,9 @@ public final class LogicControllerBlockEntity extends StorageDeviceBlockEntity
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         if (worker.size() > 0) {
             output.store(GRAPHS, GraphSlot.LIST_CODEC, worker.slots());
         }
@@ -213,8 +217,7 @@ public final class LogicControllerBlockEntity extends StorageDeviceBlockEntity
         }
         worker.loadPulsedSwitches(input.read(PULSED, Codec.LONG.listOf()).orElse(List.of()));
         worker.loadVariables(input.read(VARIABLES, SharedVariable.LIST_CODEC).orElse(List.of()));
-        worker.loadChannelShares(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(input, CHANNELS).orElse(new int[0]));
+        worker.loadChannelShares(Nbt.getIntArray(input, CHANNELS).orElse(new int[0]));
         worker.loadRemoteValues(input.read(REMOTE_VALUES, REMOTE_VALUES_CODEC).orElse(Map.of()));
         pinHistory.load(input.read(PIN_HISTORY, PinHistory.LIST_CODEC).orElse(List.of()));
     }

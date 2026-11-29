@@ -1,22 +1,23 @@
 package dev.silencebound.maxtech.storage.p2p;
 
-import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.PartType;
+import dev.silencebound.maxtech.storage.shim.ItemResults;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -78,7 +79,7 @@ public final class P2PPart extends CablePart implements P2PDevice {
     @Override
     public ItemInteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
         if (stack.getItem() instanceof P2PLinkerItem) {
-            return dev.silencebound.maxtech.storage.shim.ItemResults.item(P2PLinkerItem.use(this, player, stack));
+            return ItemResults.item(P2PLinkerItem.use(this, player, stack));
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }

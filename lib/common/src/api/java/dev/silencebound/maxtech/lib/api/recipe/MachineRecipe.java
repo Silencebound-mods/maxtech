@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -80,12 +81,12 @@ public record MachineRecipe(MachineRecipeType type, Optional<String> mode, List<
 
     /** The first item output, or empty; machines use {@link #outputs} and {@link #tankOutputs} instead. */
     @Override
-    public ItemStack assemble(MachineRecipeInput input, net.minecraft.core.HolderLookup.Provider registries) {
+    public ItemStack assemble(MachineRecipeInput input, HolderLookup.Provider registries) {
         return getResultItem(registries);
     }
 
     @Override
-    public ItemStack getResultItem(net.minecraft.core.HolderLookup.Provider registries) {
+    public ItemStack getResultItem(HolderLookup.Provider registries) {
         return outputs.isEmpty() ? ItemStack.EMPTY : outputs.getFirst().item().create();
     }
 

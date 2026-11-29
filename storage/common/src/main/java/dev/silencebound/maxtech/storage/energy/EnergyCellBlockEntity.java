@@ -2,16 +2,23 @@ package dev.silencebound.maxtech.storage.energy;
 
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.EnergyCells;
 import dev.silencebound.maxtech.storage.network.NetworkEnergyCell;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
@@ -194,9 +201,8 @@ public final class EnergyCellBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     @Override
-    protected void applyImplicitComponents(
-            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
-        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         if (components.get(ModDataComponents.STORED_ENERGY.get()) != null) {
             store.load(ItemEnergy.get(components, ModDataComponents.STORED_ENERGY.get()));
@@ -205,11 +211,9 @@ public final class EnergyCellBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         // What the edges hold counts as the cell's, so an unload right after this save loses none of it.
         output.putLong(ENERGY, store.stored() + edges.heldMu());
     }
@@ -217,6 +221,6 @@ public final class EnergyCellBlockEntity extends StorageDeviceBlockEntity implem
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        store.load(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, ENERGY, 0L));
+        store.load(Nbt.getLongOr(input, ENERGY, 0L));
     }
 }

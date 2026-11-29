@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
@@ -717,10 +718,10 @@ public final class InterfaceWorker {
 
     /** Writes the ghost slots and the stock. */
     public void save(ValueOutput output) {
-        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(CONFIG), config.getItems());
+        PortSaving.saveAllItems(output.child(CONFIG), config.getItems());
         output.child(ITEMS).store(StacksResourceHandler.VALUE_IO_KEY, ITEM_STOCK_CODEC, items.saved());
         output.child(FLUIDS).store(StacksResourceHandler.VALUE_IO_KEY, FLUID_STOCK_CODEC, fluids.saved());
-        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(CARD), card.getItems());
+        PortSaving.saveAllItems(output.child(CARD), card.getItems());
         redstone.save(output);
     }
 
@@ -798,8 +799,7 @@ public final class InterfaceWorker {
     /** Reads what {@link #save} wrote, without saving or waking. */
     public void load(ValueInput input) {
         config.getItems().clear();
-        input.child(CONFIG).ifPresent(
-                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, config.getItems()));
+        input.child(CONFIG).ifPresent(child -> PortSaving.loadAllItems(child, config.getItems()));
         rebuild();
         Arrays.fill(keptItems, null);
         Arrays.fill(keptTanks, null);
@@ -810,8 +810,7 @@ public final class InterfaceWorker {
         // Builds before #332 kept tanks only here, beside every tank; such a save loads them from it.
         input.read(OLD_KEPT_FLUIDS, FluidStock.LIST_CODEC).ifPresent(this::readTanks);
         card.getItems().clear();
-        input.child(CARD).ifPresent(
-                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, card.getItems()));
+        input.child(CARD).ifPresent(child -> PortSaving.loadAllItems(child, card.getItems()));
         redstone.load(input);
     }
 

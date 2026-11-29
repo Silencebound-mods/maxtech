@@ -6,6 +6,8 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
+import dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import io.netty.handler.codec.DecoderException;
 import java.util.List;
 import java.util.Optional;
@@ -58,16 +60,15 @@ public final class MachineRecipeType {
                         (mode, inputs, tankInputs, outputs, tankOutputs, energy, duration) -> new MachineRecipe(this,
                                 mode, inputs, tankInputs, outputs, tankOutputs, energy, duration)))
                 .validate(this::validate);
-        StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> fields = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8), MachineRecipe::mode,
-                        ItemInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::inputs,
-                        KindInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankInputs,
-                        ItemOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::outputs,
-                        KindOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankOutputs,
-                        ByteBufCodecs.VAR_INT, MachineRecipe::energyPerTick, ByteBufCodecs.VAR_INT,
-                        MachineRecipe::duration,
-                        (mode, inputs, tankInputs, outputs, tankOutputs, energy, duration) -> new MachineRecipe(this,
-                                mode, inputs, tankInputs, outputs, tankOutputs, energy, duration));
+        StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> fields = StreamCodecs.composite(
+                ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8), MachineRecipe::mode,
+                ItemInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::inputs,
+                KindInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankInputs,
+                ItemOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::outputs,
+                KindOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankOutputs, ByteBufCodecs.VAR_INT,
+                MachineRecipe::energyPerTick, ByteBufCodecs.VAR_INT, MachineRecipe::duration,
+                (mode, inputs, tankInputs, outputs, tankOutputs, energy, duration) -> new MachineRecipe(this, mode,
+                        inputs, tankInputs, outputs, tankOutputs, energy, duration));
         this.streamCodec = StreamCodec.of(fields, buffer -> {
             try {
                 return fields.decode(buffer);
@@ -78,7 +79,7 @@ public final class MachineRecipeType {
         });
         this.type = Registrars.create(modId, Registries.RECIPE_TYPE).register(name, () -> RecipeType.simple(id));
         this.serializer = Registrars.create(modId, Registries.RECIPE_SERIALIZER).register(name,
-                () -> dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers.of(codec, streamCodec));
+                () -> RecipeSerializers.of(codec, streamCodec));
         DEFINED.add(this);
     }
 

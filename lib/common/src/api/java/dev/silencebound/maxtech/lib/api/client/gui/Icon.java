@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.lib.api.client.gui;
 
-import org.jetbrains.annotations.ApiStatus;
-import java.util.List;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
+import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * What an {@link IconButton} or a device side tab shows: a tinted GUI sprite, a pixel glyph drawn with fills, or an

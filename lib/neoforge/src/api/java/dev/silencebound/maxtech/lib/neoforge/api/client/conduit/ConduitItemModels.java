@@ -1,4 +1,3 @@
-// port-override: base=1e2d93f78255b7b5
 package dev.silencebound.maxtech.lib.neoforge.api.client.conduit;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitEntry;
@@ -25,8 +24,7 @@ import org.jetbrains.annotations.ApiStatus;
  * sprites, the border and stripe colours baked into the faces, both ends closed as an open end is. A static element
  * model, so it costs what any block item costs. Datagen only (client data run).
  * <p>
- * Experimental (Lib 0.15.0, for Farms). 1.21.1 port: takes the addon's {@link ItemModelProvider}; 26.1 takes its
- * {@code ItemModelGenerators}.
+ * Experimental (Lib 0.15.0, for Farms). Takes the addon's {@link ItemModelProvider}.
  */
 @ApiStatus.Experimental
 public final class ConduitItemModels {

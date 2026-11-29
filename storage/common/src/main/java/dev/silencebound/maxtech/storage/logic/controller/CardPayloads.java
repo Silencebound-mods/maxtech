@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.controller.client.LogicShareClient;
 import io.netty.buffer.ByteBuf;
@@ -112,12 +113,11 @@ public final class CardPayloads {
     public record Edit(int containerId, int index, int op, int node, String part, String setting, CompoundTag value,
             String nodeType) implements CustomPacketPayload {
         public static final Type<Edit> TYPE = new Type<>(MaxtechStorage.id("logic_card_edit"));
-        public static final StreamCodec<ByteBuf, Edit> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(ByteBufCodecs.VAR_INT, Edit::containerId, ByteBufCodecs.VAR_INT, Edit::index,
-                        ByteBufCodecs.VAR_INT, Edit::op, ByteBufCodecs.VAR_INT, Edit::node,
-                        ByteBufCodecs.stringUtf8(MAX_NAME), Edit::part, ByteBufCodecs.stringUtf8(MAX_NAME),
-                        Edit::setting, ByteBufCodecs.COMPOUND_TAG, Edit::value, ByteBufCodecs.stringUtf8(MAX_ID),
-                        Edit::nodeType, Edit::new);
+        public static final StreamCodec<ByteBuf, Edit> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
+                Edit::containerId, ByteBufCodecs.VAR_INT, Edit::index, ByteBufCodecs.VAR_INT, Edit::op,
+                ByteBufCodecs.VAR_INT, Edit::node, ByteBufCodecs.stringUtf8(MAX_NAME), Edit::part,
+                ByteBufCodecs.stringUtf8(MAX_NAME), Edit::setting, ByteBufCodecs.COMPOUND_TAG, Edit::value,
+                ByteBufCodecs.stringUtf8(MAX_ID), Edit::nodeType, Edit::new);
 
         @Override
         public Type<Edit> type() {

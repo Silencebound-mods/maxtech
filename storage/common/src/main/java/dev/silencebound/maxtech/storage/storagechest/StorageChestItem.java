@@ -7,6 +7,11 @@ import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.api.text.TooltipSection;
 import dev.silencebound.maxtech.lib.api.text.TooltipStack;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,14 +20,12 @@ import java.util.function.Consumer;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,15 +43,11 @@ public final class StorageChestItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
-        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        int used = data == null
-                ? 0
-                : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(
-                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data), "used_slots", 0);
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        int used = data == null ? 0 : Nbt.getIntOr(TypedEntityData.copyTagWithoutId(data), "used_slots", 0);
         if (used <= 0) {
             return;
         }
@@ -68,17 +67,15 @@ public final class StorageChestItem extends BlockItem {
 
     // Identity on purpose: a stack's component value is the same object as long as the chest's contents are unchanged.
     @SuppressWarnings("ReferenceEquality")
-    private static Preview preview(net.minecraft.world.item.component.CustomData data,
-            HolderLookup.Provider registries) {
+    private static Preview preview(CustomData data, HolderLookup.Provider registries) {
         Preview cached = last;
         if (cached != null && cached.data() == data) {
             return cached;
         }
         ItemStacksResourceHandler slots = new ItemStacksResourceHandler(StorageChestBlockEntity.SLOTS);
-        slots.deserialize(TagValueInput
-                .create(ProblemReporter.DISCARDING, registries,
-                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data))
-                .childOrEmpty(StorageChestBlockEntity.ITEMS));
+        slots.deserialize(
+                TagValueInput.create(ProblemReporter.DISCARDING, registries, TypedEntityData.copyTagWithoutId(data))
+                        .childOrEmpty(StorageChestBlockEntity.ITEMS));
         Map<ItemKey, ItemStack> kinds = new LinkedHashMap<>();
         Map<ItemKey, Long> counts = new LinkedHashMap<>();
         for (ItemStack stack : slots.copyToList()) {
@@ -99,6 +96,6 @@ public final class StorageChestItem extends BlockItem {
         return read;
     }
 
-    private record Preview(net.minecraft.world.item.component.CustomData data, List<TooltipStack> cells, int kinds) {
+    private record Preview(CustomData data, List<TooltipStack> cells, int kinds) {
     }
 }

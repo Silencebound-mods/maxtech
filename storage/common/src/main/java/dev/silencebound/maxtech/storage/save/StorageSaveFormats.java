@@ -5,12 +5,13 @@ import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.save.MigrationStep;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 
 /**
  * The save formats of Storage's data. A change to what one of them saves after 1.0 adds a migration step here (with a
@@ -134,7 +135,7 @@ public final class StorageSaveFormats {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        for (int index : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
+        for (int index : Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
             if (index == 2 || index == 6 || index == 7) {
                 tag.putBoolean("redetect", true);
                 break;
@@ -147,7 +148,7 @@ public final class StorageSaveFormats {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        for (int index : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
+        for (int index : Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
             if (index == 10 || index == 11 || index == 16) {
                 tag.putBoolean("redetect", true);
                 break;
@@ -164,7 +165,7 @@ public final class StorageSaveFormats {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        for (int index : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
+        for (int index : Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
             if (index == 8 || index == 9 || index == 14 || index == 15 || index == 17) {
                 tag.putBoolean("redetect", true);
                 break;
@@ -177,8 +178,8 @@ public final class StorageSaveFormats {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        int[] kinds = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0]);
-        long[] members = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongArray(tag, "members").orElse(new long[0]);
+        int[] kinds = Nbt.getIntArray(tag, "kinds").orElse(new int[0]);
+        long[] members = Nbt.getLongArray(tag, "members").orElse(new long[0]);
         int banks = 0;
         for (int i = 0; i < kinds.length && i < members.length; i++) {
             if (kinds[i] == 1) {
@@ -208,7 +209,7 @@ public final class StorageSaveFormats {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        for (int index : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
+        for (int index : Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
             if (index == 12 || index == 13) {
                 tag.putBoolean("redetect", true);
                 break;
@@ -230,8 +231,7 @@ public final class StorageSaveFormats {
     }
 
     private static CompoundTag feToMu(ResourceLocation kind, CompoundTag tag) {
-        if (!FE_HOLDERS.contains(kind)
-                || dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, ENERGY, 0L) <= 0) {
+        if (!FE_HOLDERS.contains(kind) || Nbt.getLongOr(tag, ENERGY, 0L) <= 0) {
             return tag;
         }
         return feToMu(kind, tag, rate.get());
@@ -246,9 +246,8 @@ public final class StorageSaveFormats {
      * only, for tooltips; Lib's rate as configured now.
      */
     public static long savedMu(CompoundTag tag) {
-        long energy = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, ENERGY, 0L);
-        if (energy <= 0 || dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, SaveFormat.VERSION_KEY,
-                1) >= MU_VERSION) {
+        long energy = Nbt.getLongOr(tag, ENERGY, 0L);
+        if (energy <= 0 || Nbt.getIntOr(tag, SaveFormat.VERSION_KEY, 1) >= MU_VERSION) {
             return Math.max(0, energy);
         }
         return feToMu(energy, rate.get())[0];
@@ -259,7 +258,7 @@ public final class StorageSaveFormats {
         if (!FE_HOLDERS.contains(kind)) {
             return tag;
         }
-        long fe = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, ENERGY, 0L);
+        long fe = Nbt.getLongOr(tag, ENERGY, 0L);
         if (fe <= 0) {
             return tag;
         }

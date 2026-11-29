@@ -9,6 +9,10 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.energy.EndpointBuffer;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
@@ -30,6 +34,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
@@ -322,22 +327,19 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
     /** The block as an item with its settings and energy in vanilla's block entity data. */
     public ItemStack toItemStack(HolderLookup.Provider registries) {
         ItemStack stack = new ItemStack(getBlockState().getBlock());
-        stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
+        stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), saveCustomOnly(registries)));
         return stack;
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider portRegistries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, tag);
+        super.saveAdditional(tag, portRegistries);
         output.putLong(ENERGY, buffer.stored());
         output.putBoolean(SHEDDING_ARMED, sheddingArmed);
         output.putInt(MODE, mode.id());
         output.putInt(PRIORITY, priority);
-        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(FILTER), filter.getItems());
+        PortSaving.saveAllItems(output.child(FILTER), filter.getItems());
         if (uplink.link.joinSeq() > 0) {
             output.putLong(UPLINK_JOIN_SEQ, uplink.link.joinSeq());
         }
@@ -349,23 +351,20 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        buffer.load(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, ENERGY, 0L));
-        sheddingArmed = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, SHEDDING_ARMED, false);
-        mode = SubnetMode
-                .byId(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, MODE, SubnetMode.MERGED.id()));
-        priority = Math.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PRIORITY, 0), MIN_PRIORITY,
-                MAX_PRIORITY);
+        buffer.load(Nbt.getLongOr(input, ENERGY, 0L));
+        sheddingArmed = Nbt.getBooleanOr(input, SHEDDING_ARMED, false);
+        mode = SubnetMode.byId(Nbt.getIntOr(input, MODE, SubnetMode.MERGED.id()));
+        priority = Math.clamp(Nbt.getIntOr(input, PRIORITY, 0), MIN_PRIORITY, MAX_PRIORITY);
         if (level == null) {
             // Only a chunk load keeps the placement time; block data put on a placed block (an item) does not.
-            placedAt = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, PLACED_AT, UNPLACED);
+            placedAt = Nbt.getLongOr(input, PLACED_AT, UNPLACED);
         }
         filter.getItems().clear();
-        input.child(FILTER).ifPresent(
-                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, filter.getItems()));
+        input.child(FILTER).ifPresent(child -> PortSaving.loadAllItems(child, filter.getItems()));
         filter.rebuild();
         if (level == null) {
             // As for the block's own link: only a chunk load keeps the uplink's join order for the parent's channels.
-            uplink.link.loadJoinSeq(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, UPLINK_JOIN_SEQ, 0L));
+            uplink.link.loadJoinSeq(Nbt.getLongOr(input, UPLINK_JOIN_SEQ, 0L));
         }
         refreshProviders();
         if (level != null && !level.isClientSide()) {

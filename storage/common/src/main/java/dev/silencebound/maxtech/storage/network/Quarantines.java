@@ -1,16 +1,17 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.stream.LongStream;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 
 /**
  * The node positions of quarantined storage networks in one level, saved with the level
@@ -20,7 +21,7 @@ import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
  * loses its position at once ({@link StorageNetworkLogic#onNodeRemoved}), so a later network built through that spot
  * starts unfrozen. Lifting the quarantine removes the network's positions. Server thread only.
  */
-public final class Quarantines extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class Quarantines extends CodecSavedData {
     private static final Codec<Quarantines> CODEC = Codec.LONG_STREAM.xmap(Quarantines::new,
             data -> LongStream.of(data.nodes.toLongArray()));
     private static final SavedDataType<Quarantines> TYPE = StorageSaveFormats

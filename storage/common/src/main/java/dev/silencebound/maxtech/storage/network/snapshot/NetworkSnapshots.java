@@ -1,9 +1,11 @@
 package dev.silencebound.maxtech.storage.network.snapshot;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,14 +16,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 
 /**
  * The server's network snapshots (M7C item 27), saved data on the overworld for every dimension, keyed by name in the
  * order they were taken. Caps: {@code snapshots.maxPerNetwork} per dimension and anchor and {@code snapshots.maxTotal}
  * in all; a save past either is refused rather than dropping an older snapshot. Server thread.
  */
-public final class NetworkSnapshots extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class NetworkSnapshots extends CodecSavedData {
     /** Longest snapshot name. */
     public static final int MAX_NAME = 32;
     public static final Codec<NetworkSnapshots> CODEC = NetworkSnapshot.CODEC.listOf().xmap(NetworkSnapshots::new,

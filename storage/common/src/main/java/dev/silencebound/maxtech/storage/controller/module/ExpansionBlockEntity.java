@@ -1,23 +1,30 @@
 package dev.silencebound.maxtech.storage.controller.module;
 
+import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
-import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import net.minecraft.core.component.DataComponentHolder;
-import net.minecraft.core.component.DataComponentMap;
-import dev.silencebound.maxtech.storage.network.ClusterNode;
-import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
-import com.mojang.serialization.Codec;
-import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
-import net.minecraft.server.level.ServerLevel;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
+import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
+import dev.silencebound.maxtech.storage.network.ClusterNode;
+import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentHolder;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -153,25 +160,23 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
         }
     }
 
-    /** Broken (not unloaded): the core finds its cluster again on the next tick. */
-    private boolean portUnloading;
+    private boolean unloading;
 
     @Override
     public void onChunkUnloaded() {
-        portUnloading = true;
+        unloading = true;
         super.onChunkUnloaded();
     }
 
     @Override
     public void setRemoved() {
-        if (!portUnloading && !isRemoved()
-                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+        if (!unloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
             preRemoveSideEffects(worldPosition, getBlockState());
         }
         super.setRemoved();
     }
 
-    /** Port: run by setRemoved. */
+    /** Broken (not unloaded): the core finds its cluster again on the next tick. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         ControllerBlockEntity entity = coreEntity();
         if (entity != null && level != null && !level.isClientSide()) {
@@ -199,9 +204,8 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     }
 
     @Override
-    protected void applyImplicitComponents(
-            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
-        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = ComponentInputs.holder(portInput::get);
         super.applyImplicitComponents(portInput);
         AlarmSettings settings = components.get(ModDataComponents.ALARM.get());
         if (settings != null && kind() == ModuleKind.ALARM_MODULE) {
@@ -210,11 +214,9 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-            net.minecraft.core.HolderLookup.Provider portRegistries) {
-        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
-        super.saveAdditional(portTag, portRegistries);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), registries, tag);
+        super.saveAdditional(tag, registries);
         if (core != NO_CORE) {
             output.putLong(CORE, core);
         }
@@ -231,7 +233,7 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        core = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, CORE, NO_CORE);
+        core = Nbt.getLongOr(input, CORE, NO_CORE);
         // Only an old alarm or ledger module holds these, until a controller takes them.
         oldAlarm = input.read(ALARM, AlarmSettings.CODEC).orElse(null);
         oldLedger = input.read(LEDGER, LEDGER_CODEC).filter(book -> book.rows() > 0 || book.unrecorded() > 0)

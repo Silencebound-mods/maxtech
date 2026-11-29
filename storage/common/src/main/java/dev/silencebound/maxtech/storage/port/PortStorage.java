@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.NetworkView;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -80,7 +81,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
 
     private final Host host;
     /** 1.21.1: the moves on handlers without transactions, undone when their transaction rolls back. */
-    private final dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal direct = new dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal();
+    private final LegacyDirectJournal direct = new LegacyDirectJournal();
     /** What the network was told the inventory holds: the last look, changed since by committed moves. */
     private Object2LongOpenHashMap<StackKey> seen = new Object2LongOpenHashMap<>();
     /** The next look, swapped with {@link #seen}. */

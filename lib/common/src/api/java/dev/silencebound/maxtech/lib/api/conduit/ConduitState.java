@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.lib.api.conduit;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 
 /**
  * Server-side state one conduit keeps in its block entity and saves with it. Networks are not persisted, so transport

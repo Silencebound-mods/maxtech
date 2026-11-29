@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
 import java.util.Objects;
@@ -53,8 +54,7 @@ public record UnknownResource(ResourceLocation kind, CompoundTag raw) {
     public UnknownResource {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(raw, "raw");
-        if (!Objects.equals(ResourceLocation.tryParse(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(raw, KindKey.KIND_FIELD, "")), kind)) {
+        if (!Objects.equals(ResourceLocation.tryParse(Nbt.getStringOr(raw, KindKey.KIND_FIELD, "")), kind)) {
             throw new IllegalArgumentException(
                     "Unknown resource of kind " + kind + " with a tag of kind " + raw.get(KindKey.KIND_FIELD));
         }

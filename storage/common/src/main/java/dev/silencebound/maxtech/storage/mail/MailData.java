@@ -1,11 +1,13 @@
 package dev.silencebound.maxtech.storage.mail;
 
-import dev.silencebound.maxtech.lib.save.LegacySavedData;
-import dev.silencebound.maxtech.storage.save.KeptList;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
+import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.save.KeptList;
+import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,7 +23,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,7 +31,7 @@ import org.jspecify.annotations.Nullable;
  * a player who is offline. An inbox holds at most {@code services.mail.inboxStacks} stacks; mail to a full one is
  * refused, never dropped. Server thread.
  */
-public final class MailData extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
+public final class MailData extends CodecSavedData {
     private static final Codec<Inbox> INBOX_CODEC = RecordCodecBuilder.create(instance -> instance
             .group(UUIDUtil.CODEC.fieldOf("player").forGetter(Inbox::player),
                     Codec.STRING.fieldOf("name").forGetter(Inbox::name),

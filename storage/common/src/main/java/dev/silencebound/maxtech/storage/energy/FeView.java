@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.energy.EdgeSettings;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -236,9 +237,9 @@ public final class FeView extends SnapshotJournal<long[]> implements EnergyHandl
 
     /** Loads what {@link #save} wrote, or nothing held. */
     public void load(ValueInput input) {
-        long units = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, HELD, 0L);
-        int fe = Math.max(1, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, HELD_RATE_FE, 1));
-        int mu = Math.max(1, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, HELD_RATE_MU, 1));
+        long units = Nbt.getLongOr(input, HELD, 0L);
+        int fe = Math.max(1, Nbt.getIntOr(input, HELD_RATE_FE, 1));
+        int mu = Math.max(1, Nbt.getIntOr(input, HELD_RATE_MU, 1));
         restoreHeld(units, new FeRate(fe, mu));
     }
 

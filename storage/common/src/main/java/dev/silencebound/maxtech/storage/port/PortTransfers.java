@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 // PLATFORM-LEAK: every port move is a NeoForge transfer transaction against the real handlers (PRD 7.2).
@@ -32,8 +33,7 @@ final class PortTransfers {
      */
     static <T extends Resource> long pull(ResourceHandler<T> source, int index, T resource, int amount,
             StorageTransfer transfer) {
-        dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect<T> portDirect = dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect
-                .of(source);
+        LegacyDirect<T> portDirect = LegacyDirect.of(source);
         if (portDirect != null) {
             return PortDirectMoves.pull(portDirect, resource, amount, transfer);
         }
@@ -75,8 +75,7 @@ final class PortTransfers {
     @SuppressWarnings("ReferenceEquality")
     static <T extends Resource> long pullMany(ResourceHandler<T> source, int start, PortFilter filter, int amount,
             StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
-        dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect<T> portDirect = dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect
-                .of(source);
+        LegacyDirect<T> portDirect = LegacyDirect.of(source);
         if (portDirect != null) {
             return PortDirectMoves.pullMany(portDirect, source, start, filter, amount, kind, transfer, moves);
         }
@@ -179,8 +178,7 @@ final class PortTransfers {
     @SuppressWarnings("unchecked") // the list of a kind holds resources of the target's kind only
     static <T extends Resource> long pushMany(ResourceHandler<T> target, PortExports list, int start, long[] room,
             int maxTries, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
-        dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect<T> portDirect = dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect
-                .of(target);
+        LegacyDirect<T> portDirect = LegacyDirect.of(target);
         if (portDirect != null) {
             return PortDirectMoves.pushMany(portDirect, target, list, start, room, maxTries, amount, kind, transfer,
                     moves);
@@ -319,8 +317,7 @@ final class PortTransfers {
      */
     static <T extends Resource> long push(ResourceHandler<T> target, StackKey key, T resource, int amount,
             StorageTransfer transfer) {
-        dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect<T> portDirect = dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect
-                .of(target);
+        LegacyDirect<T> portDirect = LegacyDirect.of(target);
         if (portDirect != null) {
             return PortDirectMoves.push(portDirect, key, resource, amount, transfer);
         }

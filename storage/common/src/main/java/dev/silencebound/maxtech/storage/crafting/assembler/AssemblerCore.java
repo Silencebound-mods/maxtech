@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.assembler;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.pattern.TableRecipes;
@@ -318,9 +319,7 @@ public final class AssemblerCore {
     /** Reads {@link #saveDisplay}'s fields on a client; an update without them clears the display. */
     public void loadDisplay(ValueInput input) {
         crafting = input.read(CRAFTING, ItemStack.CODEC).orElse(ItemStack.EMPTY);
-        craftingUntil = crafting.isEmpty()
-                ? 0
-                : dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, CRAFTING_UNTIL, 0L);
+        craftingUntil = crafting.isEmpty() ? 0 : Nbt.getLongOr(input, CRAFTING_UNTIL, 0L);
     }
 
     /** Puts the buffer, when anything is in it, into {@code type} of a dropped item. */
