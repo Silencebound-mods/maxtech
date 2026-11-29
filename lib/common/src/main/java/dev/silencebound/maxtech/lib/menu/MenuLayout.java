@@ -1,7 +1,9 @@
 package dev.silencebound.maxtech.lib.menu;
 
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.menu.EnergyValue;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
+import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
 import dev.silencebound.maxtech.lib.api.menu.LongValue;
 import dev.silencebound.maxtech.lib.api.menu.MenuValues;
@@ -9,6 +11,7 @@ import dev.silencebound.maxtech.lib.api.menu.ProgressValue;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
@@ -45,7 +48,9 @@ final class MenuLayout<H> {
         /** Two long fields: current, total. */
         PROGRESS,
         /** One object field (the content) and two long fields: amount, capacity. */
-        TANK
+        TANK,
+        /** One object field: the item filter. */
+        FILTER
     }
 
     private static final Enum<?>[] NO_CONSTANTS = new Enum<?>[0];
@@ -259,6 +264,13 @@ final class MenuLayout<H> {
                 return held.unknown() ? held.unknownAmount() : held.amount();
             });
             longReaders.add(host -> tank.apply(host).capacity());
+        }
+
+        @Override
+        public void filter(FilterValue handle, Function<? super H, SlotFilter<ItemKey>> filter) {
+            add(Kind.FILTER, NO_CONSTANTS);
+            addContent(null, filter, null, SlotFilter.streamCodec(ResourceKinds.ITEM, handle.slots(), handle.tags()),
+                    handle.emptyFilter(), content -> Optional.empty(), null);
         }
 
         @SuppressWarnings("unchecked") // the codec's own values

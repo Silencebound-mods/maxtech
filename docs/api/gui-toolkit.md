@@ -167,6 +167,31 @@ ignored. With a side config the screen centres the panel, the tab column and the
 side: three kinds beside a 176 wide panel fit a 320 by 240 GUI, and a fourth is a layout problem. Name a compat kind with the lang key
 `kind.<namespace>.<path>` (Lib ships items, fluids and energy); without one the screen shows the id's path.
 
+## Item filters
+
+A host that lets players say which items it takes keeps a `SlotFilter<ItemKey>` (`lib.api.filter`) in a field and
+saves it with the filter's codec; the menu edits it:
+
+```java
+// block entity:  SlotFilter<ItemKey> filter = SlotFilter.items(9, 3);   // 9 ghost slots, 3 tag slots
+//                out.store("filter", CODEC, filter);  with CODEC = SlotFilter.codec(ResourceKinds.ITEM, 9, 3)
+// menu:          FilterValue filter = m.filter(9, 3, host -> host.filter, (host, edited) -> host.setFilter(edited));
+// layout:        Layout.filter(filter, 9)            // 9 cells a row; the toggles below
+// matching:      host.filter.test(ItemKey.of(stack))  // the test allocates nothing
+```
+
+The node shows the ghost slots, the tag slots below them and two toggles: allow or deny, and match components (off by
+default, so a ghost slot matches every variant of its item). A new filter is an empty deny list and passes everything;
+an empty allow list passes nothing. A click on a ghost slot with an item names it (with its components only while the filter matches them, up to `FilterValue.MAX_COMPONENT_BYTES`, 2 KB; a larger item is refused); a right click
+or an empty hand clears it. A click on a tag slot with an item names the item's next tag in id order (a right click
+the previous one), an empty hand clears it; the slot shows the tag's items in turn. Nothing ever leaves the cursor.
+With JEI installed, an item dragged from it onto a ghost slot names itself there.
+
+Every click is a request the server checks: slots past the declared shape, a set with an empty hand and tag positions
+past the carried item's tags (read from the server's own cursor) do nothing, and only then does the setter get the
+edited filter. The setter should keep it, `setChanged()` and wake what the filter controls. A saved item whose mod is
+gone stays in its slot (shown as `?`) and is saved back. The demo machine (`/maxtech_lib_demo toolkit`) has a filter.
+
 ## Testing menus
 
 `MenuTesting` (`lib.api.menu`, experimental, for GameTests only) opens a definition for a mock server player, which has
@@ -182,6 +207,9 @@ try (var session = MenuTesting.open(LabBlockEntity.MENU, player, lab)) {
     session.pressTankButton(tank);                    // a bucket click on the gauge; true if fluid moved
     session.pressCycleButton(mode, RedstoneMode.HIGH); // a cycle button asking for HIGH; tick() before reading it back
     session.pressFace(port, ResourceKinds.ITEM, Direction.UP, PortFaceMode.PUSH); // false if the kind disallows it
+    session.clickFilterSlot(filter, 0, false);        // a ghost slot click with menu().getCarried(); clickFilterTag too
+    session.pressFilterMode(filter, true);            // the allow/deny toggle; pressFilterComponents(filter, on)
+    session.dropOnFilter(filter, 1, ItemKey.of(Items.APPLE)); // a JEI drop, as its payload reaches the server
     session.shiftClick(input, 0);                     // slot 0 of a group; shiftClickPlayerSlot(i) for the player's
     session.menu().setCarried(new ItemStack(Items.BUCKET));   // vanilla's menu for everything else
 }

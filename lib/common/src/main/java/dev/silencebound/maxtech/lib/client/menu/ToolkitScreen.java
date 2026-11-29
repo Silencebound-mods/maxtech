@@ -8,9 +8,11 @@ import dev.silencebound.maxtech.lib.api.client.gui.AccentProgress;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentStatus;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentTank;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
+import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
+import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.LayoutPlan;
 import dev.silencebound.maxtech.lib.api.menu.MenuChoice;
@@ -18,10 +20,13 @@ import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuStatus;
 import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
+import dev.silencebound.maxtech.lib.menu.FilterDropPayload;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +40,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -50,9 +56,9 @@ import org.jspecify.annotations.Nullable;
  * narrated after the title). The panel's size and every box come from {@link MenuDefinition#plan()}, so nothing here
  * moves with the text size: text too large for its box at the client's text size is drawn smaller. A click on a fluid
  * tank sends its bucket click to the server; a cycle button asks the server for the next or previous choice; a faces
- * node ({@link FacesWidget}) asks for a face's next or previous mode. A definition with a side config
- * ({@code MenuDefinition.Builder.sideConfig}) gets one side tab whose flyout holds that faces node. Lib binds it to
- * each registered definition. Client only.
+ * node ({@link FacesWidget}) asks for a face's next or previous mode; a filter node ({@link FilterWidget} and two
+ * toggles) asks for one edit of its filter. A definition with a side config ({@code MenuDefinition.Builder.sideConfig})
+ * gets one side tab whose flyout holds that faces node. Lib binds it to each registered definition. Client only.
  */
 public final class ToolkitScreen<H> extends AbstractContainerScreen<DefinedMenu<H>> {
     /** Room between a status dot and its text. */
@@ -60,10 +66,18 @@ public final class ToolkitScreen<H> extends AbstractContainerScreen<DefinedMenu<
     /** The side config tab's icon: a block net. */
     private static final Icon SIDE_CONFIG_ICON = Icon.glyph("..##....", "..##....", "########", "########", "..##....",
             "..##....");
+    /** The filter's allow and deny states: a tick and a cross. */
+    private static final List<Icon> MODE_ICONS = List.of(
+            Icon.glyph(".......#", "......##", "#....##.", "##..##..", ".####...", "..##...."),
+            Icon.glyph("##....##", ".##..##.", "..####..", "..####..", ".##..##.", "##....##"));
+    /** The components toggle: a stack with a tag on its corner. */
+    private static final Icon COMPONENTS_ICON = Icon.glyph("####....", "#..#....", "#..#.###", "####.#.#", ".....###",
+            "........");
 
     private final MenuDefinition<H> definition;
     private final AccentTheme theme;
     private final List<TankBox> tanks = new ArrayList<>();
+    private final List<FilterWidget> filters = new ArrayList<>();
     private final @Nullable SideTabs sideTabs;
     private @Nullable AccentPanel panel;
 
@@ -118,6 +132,7 @@ public final class ToolkitScreen<H> extends AbstractContainerScreen<DefinedMenu<
         }
         panel = AccentPanel.of(leftPos, topPos, imageWidth, imageHeight, title).theme(theme);
         tanks.clear();
+        filters.clear();
         MenuValueView values = menu.values();
         for (LayoutPlan.Box box : definition.plan().boxes()) {
             int x = leftPos + box.x();
@@ -137,11 +152,76 @@ public final class ToolkitScreen<H> extends AbstractContainerScreen<DefinedMenu<
                         theme, () -> values.current(progress.value()), () -> values.total(progress.value())));
                 case Layout.CycleButton button -> addRenderableWidget(cycleButton(button, x, y, box));
                 case Layout.Faces faces -> addRenderableWidget(new FacesWidget(x, y, faces, menu, theme));
+                case Layout.Filter filter -> addFilter(filter, x, y);
                 default -> {
                 }
             }
         }
         layoutSideTabs();
+    }
+
+    /** A filter node: its cells, then the allow/deny and components toggles below them. */
+    private void addFilter(Layout.Filter node, int x, int y) {
+        FilterValue value = node.value();
+        filters.add(addRenderableWidget(new FilterWidget(x, y, node, menu, theme)));
+        int buttonsY = y + node.buttonsY();
+        addRenderableWidget(IconButton.cycle(x, buttonsY, MODE_ICONS,
+                () -> menu.values().filter(value).mode() == PortFilter.Mode.ALLOW ? 0 : 1,
+                state -> Component.translatable(state == 0 ? FilterTexts.ALLOW_KEY : FilterTexts.DENY_KEY), forward -> {
+                    boolean allow = menu.values().filter(value).mode() == PortFilter.Mode.ALLOW;
+                    send(menu.filterButton(value, allow ? MenuDefinition.Filter.DENY : MenuDefinition.Filter.ALLOW));
+                }).theme(theme));
+        addRenderableWidget(IconButton.toggle(x + IconButton.SIZE + Layout.SMALL_GAP, buttonsY, COMPONENTS_ICON,
+                () -> menu.values().filter(value).matchComponents(),
+                () -> Component.translatable(menu.values().filter(value).matchComponents()
+                        ? FilterTexts.COMPONENTS_ON_KEY
+                        : FilterTexts.COMPONENTS_OFF_KEY),
+                () -> send(menu.filterButton(value,
+                        menu.values().filter(value).matchComponents()
+                                ? MenuDefinition.Filter.COMPONENTS_OFF
+                                : MenuDefinition.Filter.COMPONENTS_ON)))
+                .theme(theme));
+    }
+
+    private void send(int button) {
+        if (button >= 0 && minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button);
+        }
+    }
+
+    /**
+     * Where a recipe viewer may drop an item: every ghost slot of the screen's filter nodes, in screen coordinates.
+     * Rebuilt on each call; for drags only.
+     */
+    public List<FilterTarget> filterTargets() {
+        List<FilterTarget> out = new ArrayList<>();
+        for (FilterWidget widget : filters) {
+            FilterValue value = widget.value();
+            for (int slot = 0; slot < value.slots(); slot++) {
+                int[] area = widget.slotArea(slot);
+                out.add(new FilterTarget(new Rect2i(area[0], area[1], area[2], area[3]), value, slot));
+            }
+        }
+        return out;
+    }
+
+    /** Asks the server to name {@code key} in {@code target}'s ghost slot, as a recipe viewer's drop does. */
+    public void dropOnFilter(FilterTarget target, ItemKey key) {
+        Platform.get().network().sendToServer(
+                new FilterDropPayload(menu.containerId, target.filter().filterIndex(), target.slot(), key));
+    }
+
+    /**
+     * A ghost slot a recipe viewer may drop an item on.
+     *
+     * @param area
+     *            the slot's item area in screen coordinates
+     * @param filter
+     *            the filter it belongs to
+     * @param slot
+     *            the ghost slot
+     */
+    public record FilterTarget(Rect2i area, FilterValue filter, int slot) {
     }
 
     private void layoutSideTabs() {
