@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One pad of the showcase. The English texts live here so the language provider and the builder share them; the three
- * sign hints are short enough to fit a sign.
+ * One pad of the showcase, each showing one idea. The English texts live here so the language provider and the builder
+ * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    CORE, PRIORITY, PORTS, CABLES, CHANNELS, SUBNET, BRIDGES, MACHINES, ENERGY, CRAFTING, TOOLS, LOGIC;
+    CORE, ACCESS, CHESTS, PRIORITY, PORTS, P2P, DISPLAY, WORLD, CABLES, CHANNELS, HUBS, CONTROLLERS, SUBNET, ANTENNAS, BRIDGES, MACHINES, ENERGY, CPUS, CRAFTING, KEEPER, CARD, TOOLS, LOGIC;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -29,19 +29,38 @@ public enum ShowcaseStation {
         return key("summary");
     }
 
+    /**
+     * Whether the station has a Storage network with a controller to check; the machines station has generators
+     * instead.
+     */
+    public boolean networked() {
+        return this != MACHINES;
+    }
+
     /** The English name, as the step wall shows it. */
     public String english() {
         return switch (this) {
             case CORE -> "Core network";
+            case ACCESS -> "Terminals";
+            case CHESTS -> "Chests";
             case PRIORITY -> "Priority";
-            case PORTS -> "Ports, devices";
+            case PORTS -> "Ports, interface";
+            case P2P -> "P2P";
+            case DISPLAY -> "Display, condition";
+            case WORLD -> "World devices";
             case CABLES -> "Cables";
-            case CHANNELS -> "Channels, hubs";
-            case SUBNET -> "Subnet, antennas";
+            case CHANNELS -> "Channels";
+            case HUBS -> "Hubs";
+            case CONTROLLERS -> "Controllers";
+            case SUBNET -> "Subnet";
+            case ANTENNAS -> "Antennas, wireless";
             case BRIDGES -> "AE2 and RS bridges";
             case MACHINES -> "Machines";
             case ENERGY -> "Energy";
+            case CPUS -> "CPU clusters";
             case CRAFTING -> "Autocrafting";
+            case KEEPER -> "Stock keeper";
+            case CARD -> "Crafting card";
             case TOOLS -> "Tools";
             case LOGIC -> "Logic";
         };
@@ -50,16 +69,27 @@ public enum ShowcaseStation {
     /** The sign's three hint lines. */
     List<String> hints() {
         return switch (this) {
-            case CORE -> List.of("Open the terminal", "Drives: 4 cell tiers", "Fluid cell in drive 2");
+            case CORE -> List.of("Open the terminal", "Drives: 4 cell tiers", "Fluid cell: 2nd drive");
+            case ACCESS -> List.of("Three terminals", "side by side;", "labels name them");
+            case CHESTS -> List.of("Network chest and", "storage chest:", "put dirt in each");
             case PRIORITY -> List.of("Hopper > port > net", "Highest priority", "with room fills first");
-            case PORTS -> List.of("Hopper feeds P2P", "Lamp: >64 cobble", "Wall graphs cobble");
-            case CABLES -> List.of("Rows: plain covered", "smart glass fiber", "Tiers 1-4 left>right");
-            case CHANNELS -> List.of("Front: full cable", "Middle: hubs", "Back: no controller");
-            case SUBNET -> List.of("Child net: right", "Antennas paired", "Chest: wireless term");
+            case PORTS -> List.of("Block port, port", "part, interface:", "chests in front");
+            case P2P -> List.of("Hopper feeds the", "input; logs come", "out at the output");
+            case DISPLAY -> List.of("Wall graphs cobble", "Lamp lights over", "64 cobblestone");
+            case WORLD -> List.of("Placer places,", "breaker breaks,", "collector collects");
+            case CABLES -> List.of("Rows: plain covered", "smart fiber", "Tiers 1-4 left>right");
+            case CHANNELS -> List.of("Tier-1 cable: 8", "channels; the last", "two terminals wait");
+            case HUBS -> List.of("Hubs of tier 3, 2,", "1: 64, 32 and 16", "channels each");
+            case CONTROLLERS -> List.of("Front: two", "controllers;", "back: none");
+            case SUBNET -> List.of("Subnet controller", "merges with the", "main network");
+            case ANTENNAS -> List.of("Antennas paired;", "chest: wireless", "terminal");
             case BRIDGES -> List.of("AE2 grid: west", "RS network: east", "Both in the terminal");
-            case MACHINES -> List.of("Generator burns", "coal, feeds all", "three around it");
-            case ENERGY -> List.of("Generator feeds", "controller, then", "cells; chest: tools");
-            case CRAFTING -> List.of("Request sticks or", "iron ingots in the", "terminal");
+            case MACHINES -> List.of("Each generator", "burns coal and", "feeds its machine");
+            case ENERGY -> List.of("Generator feeds", "controller, then", "the cells");
+            case CPUS -> List.of("CPU tiers 1 to 3", "open each core", "to see its parts");
+            case CRAFTING -> List.of("Request sticks in", "the terminal; the", "CPU runs the job");
+            case KEEPER -> List.of("Stock keeper keeps", "32 sticks; watch", "it craft them");
+            case CARD -> List.of("Export port with", "a crafting card", "smelts iron ingots");
             case TOOLS -> List.of("Chests: every tool", "Uplink, belt, tablet", "bound to this net");
             case LOGIC -> List.of("Edit the 8 graphs", "Levers and button", "drive them");
         };
@@ -67,35 +97,48 @@ public enum ShowcaseStation {
 
     String summary() {
         return switch (this) {
-            case CORE -> "A controller of two blocks with upgrade cards, a security module on the cable, a tier-1"
-                    + " energy cell, two drives (item cells of four tiers, a fluid cell), terminal, pattern terminal,"
-                    + " network chest and a storage chest.";
-            case PORTS -> "Block port and port part importing from chests, interface stocking cobblestone, item P2P"
-                    + " pair fed by a hopper, condition switch on a lamp, display wall graphing cobblestone, placer,"
-                    + " breaker and collector on the cable.";
+            case CORE -> "A controller of two blocks with upgrade cards, two drives (item cells of four tiers, a fluid"
+                    + " cell), a terminal and a security module.";
+            case ACCESS -> "Terminal, pattern terminal and crafting terminal on one network with a drive.";
+            case CHESTS -> "A network chest, which puts what is dropped into it in the network, and a storage chest,"
+                    + " which keeps its own items, with a drive and a terminal.";
             case PRIORITY -> "An import port fed by a hopper and a chest, a drive at priority 2147483647, a bulk drive"
                     + " at 0 and a drive at -100: new items go to the highest priority with room, and a kind already"
                     + " stored goes where it is first.";
+            case PORTS -> "A block port and a port part importing from chests, and an interface stocking cobblestone,"
+                    + " with a drive.";
+            case P2P -> "An item P2P pair: a hopper under a chest feeds the input, the output fills the chest in front"
+                    + " of it.";
+            case DISPLAY -> "A display wall graphing cobblestone and a condition switch that lights a lamp over 64"
+                    + " cobblestone, with a drive.";
+            case WORLD -> "A placer putting cobblestone down, a breaker breaking stone and a collector taking the"
+                    + " drops, with a drive.";
             case CABLES -> "Every cable look in tiers 1 to 4, a red cable and a cable under a stone brick facade.";
             case CHANNELS -> "A tier-1 cable (8 channels) with ten terminals on it, so the two placed last are offline"
-                    + " and name the full cable; hubs of tiers 3, 2 and 1 (64, 32 and 16 channels) nested on one"
-                    + " branch, each with three terminals; a second controller in the same network on standby; and at"
-                    + " the back a network without a controller, which holds 8 channels in all.";
+                    + " and name the full cable.";
+            case HUBS -> "Hubs of tiers 3, 2 and 1 (64, 32 and 16 channels) nested on one branch, each with three"
+                    + " terminals around it.";
+            case CONTROLLERS -> "A second controller in the same network on standby, which takes over when the first"
+                    + " is broken; and a network without a controller, which holds 8 channels in all.";
+            case SUBNET -> "A subnet controller in merged mode at the end of the main network's cable, with its own"
+                    + " drive and terminal.";
+            case ANTENNAS -> "Wireless access and antenna mounts, a paired antenna pair with a terminal on the far end,"
+                    + " and a bound, charged wireless terminal in a chest.";
             case BRIDGES -> "A Storage network with a bridge to a powered AE2 grid (west) and one to a Refined Storage"
                     + " network (east), each stocked with items of its own, so each side lists the other's items. A"
                     + " mod that is not loaded gets a sign naming its dev-run flag (-PwithAe2=true, -PwithRs=true).";
-            case SUBNET -> "Subnet controller in merged mode with its own drive and terminal, a paired antenna pair"
-                    + " with a terminal on the far end, and a bound, charged wireless terminal in the chest.";
-            case MACHINES -> "Fuel generator with coal feeding a lithograph, fabricator and assembler, each with a"
-                    + " full buffer and inputs for one recipe.";
+            case MACHINES -> "A lithograph, a fabricator and an assembler, each with its own fuel generator beside it,"
+                    + " a full buffer and inputs for one recipe.";
             case ENERGY -> "A network run on MU from a fuel generator alone, no creative source: the generator uses no"
-                    + " channel (nor do the cells) and fills the controller's buffer first, then energy cells of tiers 1"
-                    + " to 3 take what is left. A terminal and a drive on the cable, and a chest with a signal probe"
-                    + " and a network analyzer for the readouts. Another mod's FE block next to a cell would feed the"
-                    + " network at Lib's FE rate.";
-            case CRAFTING -> "CPU clusters of tiers 1 to 3, a pattern provider on a furnace (raw iron to ingot) and"
-                    + " one on a crafting assembler (planks to sticks), a stock keeper keeping 32 sticks and an export"
-                    + " port with a crafting card that smelts iron ingots into its chest.";
+                    + " channel (nor do the cells) and fills the controller's buffer first, then energy cells of tiers"
+                    + " 1 to 3 take what is left. A chest holds a signal probe and a network analyzer for the readouts."
+                    + " Another mod's FE block next to a cell would feed the network at Lib's FE rate.";
+            case CPUS -> "CPU clusters of tiers 1 to 3, the second with a cache, each with storage and a lane.";
+            case CRAFTING -> "A terminal, a CPU, and a pattern provider that feeds a crafting assembler: request sticks"
+                    + " from planks.";
+            case KEEPER -> "A stock keeper keeping 32 sticks, crafted through a pattern provider and an assembler.";
+            case CARD -> "An export port with a crafting card that smelts iron ingots into its chest, through a pattern"
+                    + " provider on a furnace.";
             case TOOLS -> "Chests with every Storage tool (bound and charged where that matters), bulk drive and void"
                     + " items; a bulk drive on the network.";
             case LOGIC -> "Logic Controller with eight ready graphs: one per action, one on a sensor crossing and one"

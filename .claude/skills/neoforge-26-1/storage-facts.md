@@ -1535,3 +1535,11 @@ Parts, by topic. A new section goes at the end of the part it fits:
 
 - Register in `REIClientPlugin.registerScreens(ScreenRegistry)` with `registry.registerDraggableStackVisitor(DraggableStackVisitor<T>)`. A visitor implements `<R extends Screen> boolean isHandingScreen(R)`, `acceptDraggedStack(DraggingContext<T>, DraggableStack)` (return `CONSUMED` to take it, `PASS` for the next visitor) and optionally `getDraggableAcceptingBounds(context, stack)` returning a `Stream<BoundsProvider>` (`BoundsProvider.ofRectangles(Iterable<Rectangle>)`) that REI highlights while dragging.
 - `context.getCurrentPosition()` is a `me.shedaniel.math.Point` in screen coordinates (same space as a screen's `leftPos + x`); `Rectangle.contains(Point)` tests it. `context.getScreen()` is the screen. `stack.getStack().getValue()` is an `ItemStack` or a NeoForge `FluidStack`, as in `ReiRecipeInputs`.
+
+## Showcase labels (2026-11-29; verified by `showcase_builds_every_station`, which checks every label is on a network)
+
+- A text display (`DisplayDevice.showText`) with no network shows "OFFLINE" under its text (`ScreenWorker.networkChanged` sends `DisplayUpdate.OFFLINE`), so a static label needs a network: the showcase puts its labels on top of the station's cable (a cable links to any device that links back on that side), or, for a chest or machine that touches no cable, gives the label a controller and a creative source on top (`Pad.labelOwn`).
+- Which sides a device links on (`StorageDeviceBlockEntity.linksOn`): display panels, terminals, P2P and pattern providers every side but their screen or front; ports only their back; world devices every side but the front (the collector all). A terminal facing the cable it sits on does not link to it, so devices stand north of the cable facing north.
+- Adjacent panels in one plane merge into one wall (up to `display.maxWallSize`), so labels need a gap of one block; a label panel touching two networks (above a cable end and a subnet controller) joins them, so keep labels off the subnet controller.
+- A channel shortage names `LINK` rather than `CABLE` when a device also touches a second network block (a creative source beside a terminal); keep sources off the terminals' rows.
+- `GameTestHelper.assertValueEqual(actual, expected, name)` prints "Expected name to be <actual>: was <expected>".
