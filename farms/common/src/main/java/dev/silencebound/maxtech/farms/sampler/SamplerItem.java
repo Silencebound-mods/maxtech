@@ -199,11 +199,16 @@ public class SamplerItem extends Item {
             return false;
         }
         setCharge(sampler, charge(sampler) - costPerSample());
-        ItemStack specimen = SpecimenItem.of(Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(target.getType())));
+        ItemStack specimen = SpecimenItem.of(specimenOf(target));
         if (!player.getInventory().add(specimen)) {
             player.drop(specimen, false);
         }
         return true;
+    }
+
+    /** The specimen a sample of {@code target} gives; the sampler screen shows it while sampling. */
+    public static Specimen specimenOf(LivingEntity target) {
+        return Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(target.getType()));
     }
 
     @Override

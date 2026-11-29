@@ -21,6 +21,33 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("recipe_category.maxtech_farms.mixer", "Mixing");
         add("fluid_type.maxtech_farms.basic_medium", "Basic Medium");
         add("gui.maxtech_farms.mixer.inventory", "Inventory");
+        add("gui.maxtech_farms.sampler_screen.analysing", "analysing...");
+        add("gui.maxtech_farms.sampler_screen.distance", "%s m");
+        add("gui.maxtech_farms.sampler_screen.error.no_charge", "NO CHARGE");
+        add("gui.maxtech_farms.sampler_screen.error.no_charge.detail",
+                "Charge the sampler in a lab hub or an FE charger.");
+        add("gui.maxtech_farms.sampler_screen.error.not_samplable", "NOT SAMPLABLE");
+        add("gui.maxtech_farms.sampler_screen.error.out_of_range", "OUT OF RANGE");
+        add("gui.maxtech_farms.sampler_screen.error.out_of_range.detail", "Target is %s m away, range is %s m.");
+        add("gui.maxtech_farms.sampler_screen.gain", "Gain");
+        add("gui.maxtech_farms.sampler_screen.generation", "Generation");
+        add("gui.maxtech_farms.sampler_screen.growth", "Growth");
+        add("gui.maxtech_farms.sampler_screen.health", "%s / %s");
+        add("gui.maxtech_farms.sampler_screen.hint", "HOLD %s TO SAMPLE");
+        add("gui.maxtech_farms.sampler_screen.hp", "HP");
+        add("gui.maxtech_farms.sampler_screen.in_range", "IN RANGE");
+        add("gui.maxtech_farms.sampler_screen.keep_holding", "Keep holding");
+        add("gui.maxtech_farms.sampler_screen.no_traits", "None");
+        add("gui.maxtech_farms.sampler_screen.nothing_sampled", "Nothing was sampled.");
+        add("gui.maxtech_farms.sampler_screen.of", "%s / %s");
+        add("gui.maxtech_farms.sampler_screen.percent", "%s%%");
+        add("gui.maxtech_farms.sampler_screen.sample_taken", "SAMPLE TAKEN");
+        add("gui.maxtech_farms.sampler_screen.scanning", "SCANNING");
+        add("gui.maxtech_farms.sampler_screen.species", "Species: %s");
+        add("gui.maxtech_farms.sampler_screen.stored", "Specimen stored");
+        add("gui.maxtech_farms.sampler_screen.strength", "Strength");
+        add("gui.maxtech_farms.sampler_screen.summary", "Species: %s   Generation %s / %s");
+        add("gui.maxtech_farms.sampler_screen.traits", "Traits");
         add("item.maxtech_farms.basic_medium_bucket", "Basic Medium Bucket");
         add("item.maxtech_farms.canister_large", "Large Canister");
         add("item.maxtech_farms.canister_medium", "Medium Canister");
@@ -66,6 +93,9 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.sampler", "Sampler");
         add("maxtech_farms.configuration.sampler.capacityMu", "Capacity (MU)");
         add("maxtech_farms.configuration.sampler.capacityMu.tooltip", "MU a fully charged sampler holds.");
+        add("maxtech_farms.configuration.sampler.screenOverlay", "Screen overlay");
+        add("maxtech_farms.configuration.sampler.screenOverlay.tooltip",
+                "Show scan information on the sampler's screen while it targets a mob.");
         add("maxtech_farms.configuration.sampler.muPerSample", "Cost per sample (MU)");
         add("maxtech_farms.configuration.sampler.muPerSample.tooltip", "MU the sampler spends on one sample.");
         add("message.maxtech_farms.fluid_port.feeds", "Feeds the lab hub");
