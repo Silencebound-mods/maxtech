@@ -4,8 +4,8 @@ package dev.silencebound.maxtech.farms.mixer;
  * The mixer's balance numbers, from Farms' server config: what one run uses and makes, how long it takes and what it
  * costs. The recipe says what is mixed; these say how much. Immutable.
  *
- * @param boneMeal
- *            the first item input's count
+ * @param items
+ *            the first item input's count (bone meal, magma cream or nether wart, chorus fruit)
  * @param waterMb
  *            the first tank input's amount in mB
  * @param mediumMb
@@ -15,5 +15,5 @@ package dev.silencebound.maxtech.farms.mixer;
  * @param muPerTick
  *            MU drawn each tick of a run
  */
-public record MixerNumbers(int boneMeal, int waterMb, int mediumMb, int durationTicks, int muPerTick) {
+public record MixerNumbers(int items, int waterMb, int mediumMb, int durationTicks, int muPerTick) {
 }

@@ -141,7 +141,7 @@ public final class MixerGameTests {
     private static void configNumbers(GameTestHelper helper) {
         MixerBlockEntity mixer = mixer(helper);
         MixerNumbers[] numbers = {new MixerNumbers(2, 500, 250, 40, 20)};
-        mixer.useNumbers(() -> numbers[0]);
+        mixer.useNumbers(tier -> numbers[0]);
         power(helper, mixer);
         mixer.water().set(FluidKey.of(Fluids.WATER), WATER);
         mixer.slots().set(MixerBlockEntity.INPUT, new ItemStack(Items.BONE_MEAL, 3));

@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.hub;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
@@ -143,6 +144,14 @@ public final class HubStorage {
      */
     public FluidTank tank() {
         return tank;
+    }
+
+    /**
+     * The tier of the medium in the tank, or empty while the tank is empty (or holds an unknown fluid). The tank holds
+     * one medium at a time, so this is the tier that sets the allowed danger class of the hub's lab.
+     */
+    public Optional<MediumTier> mediumTier() {
+        return tank.resource().flatMap(key -> MediumTier.of(key.fluid()));
     }
 
     /** The fuel slot, output buffer and sampler slot; see the slot constants. */

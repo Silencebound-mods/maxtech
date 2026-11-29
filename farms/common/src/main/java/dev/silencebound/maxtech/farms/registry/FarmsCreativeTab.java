@@ -33,6 +33,8 @@ public final class FarmsCreativeTab {
                         output.accept(FarmsContent.CANISTER_MEDIUM.get());
                         output.accept(FarmsContent.CANISTER_LARGE.get());
                         output.accept(NutrientFluids.BASIC_BUCKET.get());
+                        output.accept(NutrientFluids.ENRICHED_BUCKET.get());
+                        output.accept(NutrientFluids.ADVANCED_BUCKET.get());
                         output.accept(FarmsContent.SAMPLER.get());
                     }).build());
 

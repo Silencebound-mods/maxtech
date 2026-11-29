@@ -53,7 +53,8 @@ public final class CreativeTabGameTests {
         List<Item> expected = List.of(FarmsContent.LAB_HUB_ITEM.get(), FarmsContent.FLUID_PORT_ITEM.get(),
                 LabTubes.TUBE.item().get(), FarmsContent.GEL_VAT_ITEM.get(), FarmsContent.MIXER_ITEM.get(),
                 FarmsContent.CANISTER_SMALL.get(), FarmsContent.CANISTER_MEDIUM.get(),
-                FarmsContent.CANISTER_LARGE.get(), NutrientFluids.BASIC_BUCKET.get(), FarmsContent.SAMPLER.get());
+                FarmsContent.CANISTER_LARGE.get(), NutrientFluids.BASIC_BUCKET.get(),
+                NutrientFluids.ENRICHED_BUCKET.get(), NutrientFluids.ADVANCED_BUCKET.get(), FarmsContent.SAMPLER.get());
         helper.assertValueEqual(farms, expected, "Farms tab");
         for (ResourceKey<CreativeModeTab> key : List.of(CreativeModeTabs.FUNCTIONAL_BLOCKS,
                 CreativeModeTabs.TOOLS_AND_UTILITIES)) {
