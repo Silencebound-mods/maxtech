@@ -236,12 +236,16 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         return minecraft != null && minecraft.level != null && minecraft.level.getGameTime() < confirmUntil;
     }
 
-    /** The template editor, filled with a template showing what the settings show now. */
+    /** The template editor, filled with the custom template or one showing what the settings show now. */
     private void editAsText() {
         if (minecraft == null) {
             return;
         }
         DisplaySettings settings = current();
+        if (settings.custom()) {
+            minecraft.setScreen(new DisplayTemplateScreen(menu, this, settings.template()));
+            return;
+        }
         String template = Templates.of(settings, Component.translatable(settings.source().translationKey()).getString(),
                 new Templates.Words() {
                     @Override
