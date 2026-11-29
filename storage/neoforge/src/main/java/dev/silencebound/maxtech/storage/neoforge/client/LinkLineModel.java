@@ -2,23 +2,24 @@ package dev.silencebound.maxtech.storage.neoforge.client;
 
 import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
 import dev.silencebound.maxtech.storage.network.LinkLook;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
+import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.PortLevels;
+import dev.silencebound.maxtech.storage.shim.model.QuadCollection;
+import dev.silencebound.maxtech.storage.shim.model.QuadCopies;
+import dev.silencebound.maxtech.storage.shim.model.SimpleModelWrapper;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import dev.silencebound.maxtech.storage.shim.model.QuadCopies;
-import net.minecraft.world.level.BlockAndTintGetter;
-import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
-import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import dev.silencebound.maxtech.storage.shim.model.SimpleModelWrapper;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import dev.silencebound.maxtech.storage.shim.model.QuadCollection;
-import dev.silencebound.maxtech.storage.shim.render.Material;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -58,8 +59,7 @@ final class LinkLineModel implements DynamicBlockStateModel {
             return base;
         }
         List<BlockStateModelPart> parts = new ArrayList<>();
-        base.collectParts(dev.silencebound.maxtech.storage.shim.model.PortLevels.EMPTY, BlockPos.ZERO, state,
-                RandomSource.create(42L), parts);
+        base.collectParts(PortLevels.EMPTY, BlockPos.ZERO, state, RandomSource.create(42L), parts);
         BlockStateModelPart overlay = overlay(parts, line);
         return overlay == null ? base : new LinkLineModel(base, overlay, look);
     }

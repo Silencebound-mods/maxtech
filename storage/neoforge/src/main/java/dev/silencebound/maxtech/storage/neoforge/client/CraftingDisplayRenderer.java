@@ -6,14 +6,14 @@ import dev.silencebound.maxtech.storage.config.StorageClientConfig;
 import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.assembler.CraftingDisplay;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
-import net.minecraft.client.Minecraft;
-import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
-import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderState;
-import dev.silencebound.maxtech.storage.shim.render.ModelFeatureRenderer;
-import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
 import dev.silencebound.maxtech.storage.shim.render.CameraRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ModelFeatureRenderer;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -120,9 +120,9 @@ final class CraftingDisplayRenderer<T extends BlockEntity & CraftingDisplay>
         @SubscribeEvent
         static void renderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerBlockEntityRenderer(AssemblerContent.BLOCK_ENTITY.get(),
-                    dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer.of(CraftingDisplayRenderer::new));
+                    BlockEntityRenderer.of(CraftingDisplayRenderer::new));
             event.registerBlockEntityRenderer(CrafterContent.BLOCK_ENTITY.get(),
-                    dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer.of(CraftingDisplayRenderer::new));
+                    BlockEntityRenderer.of(CraftingDisplayRenderer::new));
         }
     }
 }

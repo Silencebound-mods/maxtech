@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceKey;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitLook;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitQuad;
@@ -11,6 +10,8 @@ import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.conduit.ConduitRenderData;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.facade.FacadeView;
+import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.storage.cable.CableGeometry;
 import dev.silencebound.maxtech.storage.cable.CableLane;
 import dev.silencebound.maxtech.storage.cable.CableLook;
@@ -23,22 +24,21 @@ import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.part.PartLook;
 import dev.silencebound.maxtech.storage.part.PartType;
 import dev.silencebound.maxtech.storage.part.PartTypes;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
+import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.world.level.BlockAndTintGetter;
-import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
-import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
-import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
 import org.jspecify.annotations.Nullable;
 
 /**

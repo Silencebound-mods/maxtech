@@ -1,9 +1,12 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
 import dev.silencebound.maxtech.storage.crafting.order.client.OrderScreen;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
@@ -15,18 +18,15 @@ import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalSubScreen;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 

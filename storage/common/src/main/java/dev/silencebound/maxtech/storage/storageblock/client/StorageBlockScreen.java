@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.storageblock.client;
 
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockMenu;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockTexts;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 

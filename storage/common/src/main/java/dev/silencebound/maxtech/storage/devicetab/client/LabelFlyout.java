@@ -1,12 +1,13 @@
 package dev.silencebound.maxtech.storage.devicetab.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
 import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.label.LabelContent;
 import dev.silencebound.maxtech.storage.label.LabelCopy;
 import dev.silencebound.maxtech.storage.label.LabelPayloads;
@@ -14,7 +15,6 @@ import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;

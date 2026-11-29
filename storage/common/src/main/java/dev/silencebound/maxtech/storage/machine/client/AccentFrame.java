@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.machine.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
-import net.minecraft.client.gui.Font;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
 /**

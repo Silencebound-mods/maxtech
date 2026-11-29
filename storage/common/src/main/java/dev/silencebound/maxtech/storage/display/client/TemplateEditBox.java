@@ -1,4 +1,3 @@
-// port-override: base=395a19bd24479a1d
 package dev.silencebound.maxtech.storage.display.client;
 
 import java.util.function.Consumer;
@@ -21,9 +20,8 @@ import net.minecraft.util.StringUtil;
  * field private). The visible lines, the cursor and the selection are measured again only after input, never per frame.
  * Client only.
  * <p>
- * 1.21.1 port: built on 1.21.1's {@code AbstractScrollWidget} and drawn as 1.21.1's {@code MultiLineEditBox} draws
- * (26.1's {@code AbstractTextAreaWidget}, cursor shapes, IME pre-edit and I-beam pointer do not exist); a double click
- * places the cursor instead of selecting the word, as 1.21.1's field has no word selection.
+ * Built on {@code AbstractScrollWidget} and drawn as {@code MultiLineEditBox} draws; a double click places the cursor
+ * instead of selecting the word, as vanilla's field has no word selection.
  */
 final class TemplateEditBox extends AbstractScrollWidget {
     private static final int LINE = 9;

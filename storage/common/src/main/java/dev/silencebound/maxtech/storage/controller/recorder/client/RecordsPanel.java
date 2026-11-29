@@ -1,12 +1,13 @@
 package dev.silencebound.maxtech.storage.controller.recorder.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
-import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerTexts;
 import dev.silencebound.maxtech.storage.controller.module.AlarmSettings;
 import dev.silencebound.maxtech.storage.controller.module.LedgerBook;
@@ -20,7 +21,6 @@ import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;

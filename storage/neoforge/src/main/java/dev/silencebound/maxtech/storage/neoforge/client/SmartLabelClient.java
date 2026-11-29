@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelContent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -16,6 +17,6 @@ final class SmartLabelClient {
     @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(SmartLabelContent.BLOCK_ENTITY.get(),
-                dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer.of(SmartLabelRenderer::new));
+                BlockEntityRenderer.of(SmartLabelRenderer::new));
     }
 }

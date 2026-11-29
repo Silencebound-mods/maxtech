@@ -1,22 +1,22 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
-import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
-import java.util.List;
-import net.minecraft.client.resources.model.BlockModelRotation;
-import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
-import net.minecraft.client.renderer.block.model.BlockElementFace;
-import dev.silencebound.maxtech.storage.shim.model.SimpleModelWrapper;
 import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
-import net.minecraft.client.renderer.block.model.FaceBakery;
-import net.minecraft.client.renderer.block.model.BakedQuad;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
 import dev.silencebound.maxtech.storage.shim.model.QuadCollection;
+import dev.silencebound.maxtech.storage.shim.model.SimpleModelWrapper;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import java.util.List;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockElementFace;
+import net.minecraft.client.renderer.block.model.FaceBakery;
+import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.ExtraFaceData;
-import org.joml.Vector3f;
 import org.apache.commons.lang3.mutable.MutableObject;
+import org.joml.Vector3f;
 
 /**
  * Bakes the faces of Storage's code-built model parts (cable bodies, drive cells) into quads, the way Lib's conduit
@@ -61,7 +61,7 @@ final class QuadBaking {
         AABB box = face.box();
         Vector3f from = new Vector3f((float) box.minX, (float) box.minY, (float) box.minZ);
         Vector3f to = new Vector3f((float) box.maxX, (float) box.maxY, (float) box.maxZ);
-        // 1.21.1: colour and light as NeoForge face data, block and sky light alike (as Lib's conduit model).
+        // Colour and light as NeoForge face data, block and sky light alike (as Lib's conduit model).
         BlockElementFace element = new BlockElementFace(null, -1, "", face.uvs().toBlockFaceUV(face.rotation()),
                 new ExtraFaceData(face.argb(), face.emission(), face.emission(), true), new MutableObject<>());
         return FACE_BAKERY.bakeQuad(from, to, element, face.sprite().sprite(), face.facing(), BlockModelRotation.X0_Y0,

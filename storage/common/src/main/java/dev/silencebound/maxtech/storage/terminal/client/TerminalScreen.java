@@ -1,62 +1,68 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
-import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
-import dev.silencebound.maxtech.storage.crafting.client.JobToastPanel;
-import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
-import dev.silencebound.maxtech.storage.label.client.LabelTab;
+import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.VirtualGrid;
+import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import dev.silencebound.maxtech.lib.sync.ListSort;
 import dev.silencebound.maxtech.lib.sync.SyncedListIndex;
-import dev.silencebound.maxtech.lib.api.text.TextFit;
+import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.config.StorageClientConfig;
+import dev.silencebound.maxtech.storage.crafting.client.CraftRequestScreen;
+import dev.silencebound.maxtech.storage.crafting.client.JobToastPanel;
+import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
+import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.crafting.terminal.client.PatternPanelView;
+import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
+import dev.silencebound.maxtech.storage.terminal.TerminalKind;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
-import dev.silencebound.maxtech.storage.terminal.crafting.CraftingPanel;
-import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
-import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.TerminalOrder;
 import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
+import dev.silencebound.maxtech.storage.terminal.TerminalSize;
 import dev.silencebound.maxtech.storage.terminal.TerminalStatus;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
-import dev.silencebound.maxtech.storage.terminal.TerminalKind;
-import dev.silencebound.maxtech.storage.terminal.TerminalSize;
-import dev.silencebound.maxtech.storage.cell.CellFilter;
+import dev.silencebound.maxtech.storage.terminal.crafting.CraftingPanel;
+import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterItem;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilters;
-import java.util.Objects;
-import java.util.function.Predicate;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.inventory.Slot;
+import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntIterator;
-import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import dev.silencebound.maxtech.storage.crafting.client.CraftRequestScreen;
-import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
-import net.minecraft.client.renderer.Rect2i;
-import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import java.util.function.Predicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -65,13 +71,11 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
@@ -99,11 +103,7 @@ import org.jspecify.annotations.Nullable;
  * strip left of the panel, under the saved search tabs ({@link ViewFilters}): the grid lists only what their filters
  * show. Client only.
  */
-public final class TerminalScreen
-        extends
-            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<TerminalMenu>
-        implements
-            JobToasts.Host {
+public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> implements JobToasts.Host {
     public static final int WIDTH = 186;
     /** The hotbar ends 8 above the bottom edge, like vanilla's, so the base layout fits a 240 high window. */
     public static final int HEIGHT = 240;
@@ -902,9 +902,8 @@ public final class TerminalScreen
     }
 
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         jobToast.draw(graphics, font, leftPos, topPos, imageWidth, imageHeight);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         PatternPanelView pattern = patternView;
@@ -1003,7 +1002,7 @@ public final class TerminalScreen
     }
 
     /** Cycles the sort key: count, name, mod. */
-    private final class SortButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
+    private final class SortButton extends ExtractButton {
         SortButton(int x, int y, int width) {
             super(x, y, width, 14, Component.empty());
         }
@@ -1056,7 +1055,7 @@ public final class TerminalScreen
     }
 
     /** Cycles which kinds the grid lists: all, items, fluids; saved in the terminal prefs. */
-    private final class ViewButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
+    private final class ViewButton extends ExtractButton {
         private @Nullable TerminalView shown;
 
         ViewButton(int x, int y) {
@@ -1092,7 +1091,7 @@ public final class TerminalScreen
     }
 
     /** Flips the sort direction; draws its arrow as pixels, so it needs no glyph or texture. */
-    private final class DirectionButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
+    private final class DirectionButton extends ExtractButton {
         DirectionButton(int x, int y) {
             super(x, y, SMALL_BUTTON, SMALL_BUTTON, Component.empty());
         }
@@ -1127,7 +1126,7 @@ public final class TerminalScreen
      * The saved searches as tabs down the left of the panel, with a "+" under them that saves the current search. A
      * click on a tab searches for it, a right-click removes it; the tab whose search is showing is lit.
      */
-    private final class TabStrip extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
+    private final class TabStrip extends ExtractWidget {
         TabStrip(int x, int y) {
             super(x, y, TAB_WIDTH, TAB_STEP * (TerminalPrefs.MAX_TABS + 1),
                     Component.translatable(TerminalContent.TAB_ADD_KEY));
@@ -1203,7 +1202,7 @@ public final class TerminalScreen
      * The buttons down the right of the panel: the craftable filter, then the registered {@link TerminalTab}s that show
      * for this menu. Only network terminals offer them.
      */
-    private final class SideStrip extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
+    private final class SideStrip extends ExtractWidget {
         SideStrip(int x, int y) {
             super(x, y, SIDE_BUTTON, SIDE_BUTTON * 8, Component.translatable(RequestContent.FILTER_CRAFTABLE_KEY));
         }

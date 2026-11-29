@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.shim.client.gui.PictureInPictureRenderers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.display.client.DisplayPreviewRenderer;
 import dev.silencebound.maxtech.storage.display.client.DisplayPreviewState;
-import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,8 +21,7 @@ public final class DisplayPreviewClient {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        DisplayPreviewRenderer renderer = new DisplayPreviewRenderer(
-                Minecraft.getInstance().renderBuffers().bufferSource());
+        DisplayPreviewRenderer renderer = new DisplayPreviewRenderer();
         PictureInPictureRenderers.register(DisplayPreviewState.class, renderer::draw);
     }
 }

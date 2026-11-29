@@ -1,8 +1,11 @@
 package dev.silencebound.maxtech.storage.crafting.overview.client;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.crafting.overview.CrafterManager;
 import dev.silencebound.maxtech.storage.crafting.overview.CrafterManagerMenu;
@@ -12,10 +15,8 @@ import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -28,9 +29,7 @@ import org.jspecify.annotations.Nullable;
  * pattern slots and the player's inventory. A click on a provider the player may change picks it; patterns then move
  * the vanilla way, and one held on the cursor can be put into another provider after picking that one. Client only.
  */
-public final class CrafterManagerScreen
-        extends
-            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<CrafterManagerMenu> {
+public final class CrafterManagerScreen extends ExtractContainerScreen<CrafterManagerMenu> {
     private static final int SEARCH_Y = 20;
     private static final int LIST_TOP = 36;
     private static final int ROW = 18;

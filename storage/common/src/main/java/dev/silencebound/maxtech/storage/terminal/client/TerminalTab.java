@@ -1,14 +1,14 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
+import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
-import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.Nullable;
 import net.minecraft.resources.ResourceLocation;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A button on the terminal screen's right edge that opens another screen over the same menu, such as the crafting jobs

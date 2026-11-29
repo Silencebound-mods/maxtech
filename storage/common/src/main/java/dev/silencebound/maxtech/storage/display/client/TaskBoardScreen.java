@@ -2,6 +2,10 @@ package dev.silencebound.maxtech.storage.display.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.display.task.Task;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardData;
@@ -13,12 +17,9 @@ import dev.silencebound.maxtech.storage.display.task.TaskTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.List;
 import java.util.function.Supplier;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
@@ -29,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * checks it and answers with the board ({@link TaskBoardSync}), which the menu keeps. Escape goes back to the settings.
  * Client only.
  */
-public final class TaskBoardScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public final class TaskBoardScreen extends ExtractScreen {
     public static final int WIDTH = 248;
     public static final int HEIGHT = 196;
     private static final int PAD = 8;

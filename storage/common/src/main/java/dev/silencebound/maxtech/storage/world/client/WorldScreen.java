@@ -1,18 +1,19 @@
 package dev.silencebound.maxtech.storage.world.client;
 
-import net.minecraft.network.chat.CommonComponents;
-import dev.silencebound.maxtech.storage.devicetab.DeviceTabTexts;
-import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
-import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.storage.devicetab.DeviceTabTexts;
+import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.world.WorldContent;
 import dev.silencebound.maxtech.storage.world.WorldFilter;
 import dev.silencebound.maxtech.storage.world.WorldKind;
 import dev.silencebound.maxtech.storage.world.WorldMenu;
 import java.util.List;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
@@ -126,9 +127,8 @@ public final class WorldScreen extends DeviceScreen<WorldMenu> {
 
     /** Over a named filter slot: the tag it matches and how to change it; over a blank chest filter: what it does. */
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         if (!menu.getCarried().isEmpty()) {
             return;

@@ -1,14 +1,15 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
-import dev.silencebound.maxtech.lib.client.gui.RightAngleWire;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
+import dev.silencebound.maxtech.lib.client.gui.RightAngleWire;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.LogicNode;
 import dev.silencebound.maxtech.storage.logic.NodeSentence;
 import dev.silencebound.maxtech.storage.logic.Port;
-import dev.silencebound.maxtech.storage.logic.Sequences;
 import dev.silencebound.maxtech.storage.logic.PortType;
+import dev.silencebound.maxtech.storage.logic.Sequences;
 import dev.silencebound.maxtech.storage.logic.Wire;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
 import dev.silencebound.maxtech.storage.logic.controller.EditorPayloads;
@@ -24,7 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;

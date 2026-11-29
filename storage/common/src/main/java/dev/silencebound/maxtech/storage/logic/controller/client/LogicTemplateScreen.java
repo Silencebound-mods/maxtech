@@ -1,9 +1,12 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
-import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.Parameters;
 import dev.silencebound.maxtech.storage.logic.SettingSpec;
@@ -12,14 +15,13 @@ import dev.silencebound.maxtech.storage.logic.controller.SharePayloads;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -35,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  * shows a small form in place of the list, filled with the defaults, and a second Add sends them; Back leaves the form.
  * Client only.
  */
-public final class LogicTemplateScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public final class LogicTemplateScreen extends ExtractScreen {
     public static final int WIDTH = 260;
     public static final int HEIGHT = 204;
     private static final int PAD = 8;
@@ -167,7 +169,7 @@ public final class LogicTemplateScreen extends dev.silencebound.maxtech.lib.shim
     /** The server answered the add: back to the controller on success, else the line here. */
     void answered(boolean added, String message, List<String> args) {
         if (added) {
-            net.minecraft.client.Minecraft.getInstance().setScreen(parent);
+            Minecraft.getInstance().setScreen(parent);
         } else {
             status = Component.translatable(message, args.toArray());
         }
@@ -271,10 +273,9 @@ public final class LogicTemplateScreen extends dev.silencebound.maxtech.lib.shim
     @Override
     public void tick() {
         super.tick();
-        if (net.minecraft.client.Minecraft.getInstance().player == null
-                || net.minecraft.client.Minecraft.getInstance().player.containerMenu.containerId != parent
-                        .getMenu().containerId) {
-            net.minecraft.client.Minecraft.getInstance().setScreen(null);
+        if (Minecraft.getInstance().player == null
+                || Minecraft.getInstance().player.containerMenu.containerId != parent.getMenu().containerId) {
+            Minecraft.getInstance().setScreen(null);
             return;
         }
         // The server leaves a list asked too soon after the last unanswered (its rate limit): ask again.
@@ -286,7 +287,7 @@ public final class LogicTemplateScreen extends dev.silencebound.maxtech.lib.shim
     /** Escape and Back return to the controller screen. */
     @Override
     public void onClose() {
-        net.minecraft.client.Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().setScreen(parent);
     }
 
     @Override

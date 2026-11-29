@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.logic.remote.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import com.mojang.blaze3d.platform.Window;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
@@ -11,9 +10,13 @@ import dev.silencebound.maxtech.lib.api.client.gui.AccentStatus;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentTabRow;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentTag;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.api.text.TextFit;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.logic.controller.client.ControllerLayout;
@@ -26,13 +29,11 @@ import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem.Reach;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-import net.minecraft.Util;
 import net.minecraft.world.entity.player.Inventory;
 import org.jspecify.annotations.Nullable;
 
@@ -45,9 +46,7 @@ import org.jspecify.annotations.Nullable;
  * tag with Pause or Resume. Everything comes from the server ({@link RemotePayloads.View}); a pause or resume is asked
  * for and answered with a toast. Client only.
  */
-public final class LogicRemoteScreen
-        extends
-            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<LogicRemoteMenu> {
+public final class LogicRemoteScreen extends ExtractContainerScreen<LogicRemoteMenu> {
     private static final int PREFERRED_WIDTH = 280;
     private static final int PREFERRED_HEIGHT = 210;
     private static final int MIN_WIDTH = 220;
@@ -202,10 +201,10 @@ public final class LogicRemoteScreen
     }
 
     private String ago(long time) {
-        if (net.minecraft.client.Minecraft.getInstance().level == null) {
+        if (Minecraft.getInstance().level == null) {
             return "";
         }
-        long ticks = Math.max(0, net.minecraft.client.Minecraft.getInstance().level.getGameTime() - time);
+        long ticks = Math.max(0, Minecraft.getInstance().level.getGameTime() - time);
         return I18n.get(RemoteContent.AGO, InfoFormat.number(ticks / 20));
     }
 

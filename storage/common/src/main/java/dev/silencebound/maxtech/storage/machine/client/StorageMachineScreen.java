@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.machine.client;
 
-import net.minecraft.network.chat.CommonComponents;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabTexts;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
@@ -11,7 +11,8 @@ import dev.silencebound.maxtech.storage.machine.MachineTexts;
 import dev.silencebound.maxtech.storage.machine.ModuleContent;
 import dev.silencebound.maxtech.storage.machine.StorageMachineMenu;
 import java.util.List;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -94,9 +95,8 @@ public final class StorageMachineScreen extends DeviceScreen<StorageMachineMenu>
     }
 
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         Slot hovered = hoveredSlot;
         if (hovered != null && !hovered.hasItem() && menu.getCarried().isEmpty() && menu.isModuleSlot(hovered)) {
