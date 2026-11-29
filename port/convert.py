@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Generates the 1.21.1 sources of MaxTech Lib (and Storage) from main's 26.1.2 sources (port/README.md).
 
-    python3 -I port/convert.py [--main <checkout>] [--check] [--mod lib|storage|all]
+    python3 -I port/convert.py [--main <checkout>] [--check] [--mod lib|storage]
 
-1. Copies <main>/<mod>/{common,neoforge}/src/** to port/out/<mod>/... (port/out is wiped first). --mod storage adds
-   Storage to Lib (only measured so far, port/storage-errors.md; the default lib keeps Lib's loop at seconds).
+1. Copies <main>/<mod>/{common,neoforge}/src/** to port/out/<mod>/... Incremental: port/out/.port/manifest.json
+   records each file's source hash, rule hits and warnings; a file is converted again only when its source changed (or
+   an override or shim touched it last run). Any change to convert.py, the rules, exclude.txt, ownership.txt, --main
+   or --mod wipes port/out and converts everything, as does --full. Outputs without a source are deleted.
+   --mod storage adds Storage to Lib (only measured so far, port/storage-errors.md; the default lib keeps Lib's loop at seconds).
 2. Applies the rules: port/rules/core.py first, then every other port/rules/<package>.py in name order.
 3. Overlays port/shim/** (new, Lib-owned files; a shim may not replace a generated file).
    Files matching a pattern in port/exclude.txt are not copied (code left out of the 1.21.1 build, e.g. Storage's
@@ -24,6 +27,7 @@ import argparse
 import fnmatch
 import hashlib
 import importlib.util
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -34,6 +38,8 @@ MODS = {"lib": ("lib/common/src", "lib/neoforge/src"), "storage": ("storage/comm
 REMOVE = ".port-remove"
 EXCLUDE = PORT / "exclude.txt"
 HEADER = "// port-override: base="
+MANIFEST = "manifest.json"
+MANIFEST_VERSION = 1
 
 sys.path.insert(0, str(PORT / "rules"))
 import framework  # noqa: E402  (our own module, loaded from port/rules explicitly)
@@ -41,6 +47,10 @@ import framework  # noqa: E402  (our own module, loaded from port/rules explicit
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def sha_full(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load_rules() -> list[tuple[str, list[framework.Rule]]]:
@@ -62,8 +72,9 @@ def load_excludes() -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
-def copy_main(main: Path, pieces: tuple[str, ...], excludes: dict[str, int]) -> list[Path]:
-    copied = []
+def list_main(main: Path, pieces: tuple[str, ...], excludes: dict[str, int]) -> list[tuple[str, Path]]:
+    """Main's files to convert as (path relative to port/out, source), in a stable order; counts exclude hits."""
+    found = []
     for piece in pieces:
         src = main / piece
         if not src.is_dir():
@@ -75,11 +86,8 @@ def copy_main(main: Path, pieces: tuple[str, ...], excludes: dict[str, int]) -> 
                 if hit is not None:
                     excludes[hit] += 1
                     continue
-                dest = OUT / piece / f.relative_to(src)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(f, dest)
-                copied.append(dest)
-    return copied
+                found.append((rel, f))
+    return found
 
 
 def load_ownership() -> dict[str, str]:
@@ -94,35 +102,45 @@ def load_ownership() -> dict[str, str]:
     return owners
 
 
-def apply_rules(files: list[Path], rules: list[tuple[str, list[framework.Rule]]], warnings: list[str]) -> None:
-    flat = [(name, r) for name, rs in rules for r in rs]
-    owners = load_ownership()
-    for f in files:
-        rel = f.relative_to(OUT).as_posix()
-        todo = [(name, r) for name, r in flat if r.matches(rel)]
-        if not todo:
-            continue
-        text = original = f.read_text(encoding="utf-8")
-        for name, rule in todo:
-            before = text
-            text = rule.apply(text, rel)
-            owner = owners.get(rel)
-            if text != before and name != "core" and owner is not None and owner != name:
-                warnings.append(f"rules/{name}.py ({rule.describe()}) changed {rel}, owned by {owner}; "
-                                f"scope the rule with files=")
-        if text != original:
-            f.write_text(text, encoding="utf-8")
+def convert_file(rel: str, src: Path, dest: Path, flat: list[tuple[str, framework.Rule]], owners: dict[str, str]
+                 ) -> tuple[dict[str, int], list[str]]:
+    """Copies one file and applies the rules matching it; returns the hits per rule index and the warnings."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dest)
+    hits: dict[str, int] = {}
+    warnings: list[str] = []
+    todo = [(i, name, r) for i, (name, r) in enumerate(flat) if r.matches(rel)]
+    if not todo:
+        return hits, warnings
+    text = original = dest.read_text(encoding="utf-8")
+    for i, name, rule in todo:
+        before, before_hits = text, rule.hits
+        text = rule.apply(text, rel)
+        if rule.hits != before_hits:
+            hits[str(i)] = rule.hits - before_hits
+        owner = owners.get(rel)
+        if text != before and name != "core" and owner is not None and owner != name:
+            warnings.append(f"rules/{name}.py ({rule.describe()}) changed {rel}, owned by {owner}; "
+                            f"scope the rule with files=")
+    if text != original:
+        dest.write_text(text, encoding="utf-8")
+    return hits, warnings
 
 
-def overlay(main: Path, warnings: list[str], report: list[str]) -> None:
+def overlay(main: Path, generated: set[str], warnings: list[str], report: list[str]) -> tuple[set[str], set[str]]:
+    """Copies shims and overrides over the generated tree. Returns (paths overwritten or removed, paths added)."""
+    touched: set[str] = set()
+    added: set[str] = set()
     shim = PORT / "shim"
     for f in sorted(shim.rglob("*")) if shim.is_dir() else []:
         if not f.is_file() or f.name == ".gitkeep":
             continue
         rel = f.relative_to(shim)
         dest = OUT / rel
-        if dest.exists():
+        if rel.as_posix() in generated:
             warnings.append(f"shim {rel} shadows a generated file; move it to port/override")
+            touched.add(rel.as_posix())
+        added.add(rel.as_posix())
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, dest)
         report.append(f"shim      {rel}")
@@ -147,53 +165,120 @@ def overlay(main: Path, warnings: list[str], report: list[str]) -> None:
                 warnings.append(f"override {rel}: main's file changed since the override was written "
                                 f"(base {recorded}, now {sha(base)}); re-check it, then update the header")
         dest = OUT / rel
+        touched.add(rel.as_posix())
         if remove:
             dest.unlink(missing_ok=True)
+            added.discard(rel.as_posix())
             report.append(f"removed   {rel}")
         else:
+            added.add(rel.as_posix())
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(f, dest)
             report.append(f"override  {rel}")
+    return touched, added
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--main", type=Path, default=PORT.parent, help="main checkout to convert (default: this one)")
-    parser.add_argument("--check", action="store_true", help="exit 1 on warnings")
-    parser.add_argument("--mod", choices=("lib", "storage"), default="lib",
-                        help="lib, or storage for Lib and Storage (Storage needs Lib)")
-    args = parser.parse_args()
-    main_dir = args.main.resolve()
+def tool_key(main: Path, pieces: tuple[str, ...]) -> str:
+    """Hash of everything that is not a single source file: this script, the rules, their data files, the target."""
+    h = hashlib.sha256()
+    inputs = [Path(__file__).resolve(), Path(framework.__file__).resolve(), EXCLUDE, PORT / "ownership.txt"]
+    inputs += sorted((PORT / "rules").glob("*.py"))
+    for f in inputs:
+        h.update(f.name.encode() + b"\0" + (f.read_bytes() if f.is_file() else b"-") + b"\0")
+    h.update(f"{MANIFEST_VERSION}|{main}|{','.join(pieces)}".encode())
+    return h.hexdigest()
 
-    if OUT.exists():
+
+def load_manifest(key: str) -> dict[str, dict]:
+    try:
+        data = json.loads((OUT / ".port" / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data.get("files", {}) if data.get("key") == key else {}
+
+
+def prune(expected: set[str]) -> int:
+    """Deletes files of port/out that no source, shim or override produces; returns how many."""
+    removed = 0
+    for f in sorted(OUT.rglob("*")):
+        if f.is_file() and ".port" not in f.relative_to(OUT).parts and f.relative_to(OUT).as_posix() not in expected:
+            f.unlink()
+            removed += 1
+    for d in sorted((d for d in OUT.rglob("*") if d.is_dir()), key=lambda d: len(d.parts), reverse=True):
+        if not any(d.iterdir()):
+            d.rmdir()
+    return removed
+
+
+def run(main_dir: Path, mod: str = "lib", full: bool = False, check: bool = False) -> int:
+    pieces = MODS["lib"] + (MODS["storage"] if mod == "storage" else ())
+    key = tool_key(main_dir, pieces)
+    previous = {} if full else load_manifest(key)
+    if not previous and OUT.exists():
         shutil.rmtree(OUT)
-    pieces = MODS["lib"] + (MODS["storage"] if args.mod == "storage" else ())
     excludes = {p: 0 for p in load_excludes()}
-    files = copy_main(main_dir, pieces, excludes)
+    sources = list_main(main_dir, pieces, excludes)
     rules = load_rules()
+    flat = [(name, r) for name, rs in rules for r in rs]
+    owners = load_ownership()
     warnings: list[str] = []
     for pattern, hits in excludes.items():
         if hits == 0 and any(pattern.startswith(piece.split("/")[0] + "/") for piece in pieces):
             warnings.append(f"exclude.txt: {pattern} matches no file of main any more")
-    apply_rules(files, rules, warnings)
 
-    report = [f"main: {main_dir}", f"files: {len(files)}", "", "excluded (files):"]
+    entries: dict[str, dict] = {}
+    converted = 0
+    for rel, src in sources:
+        digest = sha_full(src)
+        dest = OUT / rel
+        old = previous.get(rel)
+        if old is not None and old["src"] == digest and not old["overlaid"] and dest.is_file():
+            entries[rel] = old
+        else:
+            hits, warns = convert_file(rel, src, dest, flat, owners)
+            entries[rel] = {"src": digest, "hits": hits, "warnings": warns, "overlaid": False}
+            converted += 1
+    generated = set(entries)
+    for _, r in flat:
+        r.hits = 0
+    for rel in sorted(entries):
+        warnings += entries[rel]["warnings"]
+        for i, n in entries[rel]["hits"].items():
+            flat[int(i)][1].hits += n
+
+    report = [f"main: {main_dir}", f"files: {len(sources)}", "", "excluded (files):"]
     report += [f"  {hits:6d}  {pattern}" for pattern, hits in excludes.items()]
     report += ["", "rules (hits):"]
     for name, rs in rules:
         for r in rs:
             report.append(f"  {name:10s} {r.hits:6d}  {r.describe()}")
     report.append("")
-    overlay(main_dir, warnings, report)
+    touched, added = overlay(main_dir, generated, warnings, report)
+    for rel in touched & generated:
+        entries[rel]["overlaid"] = True
+    removed = prune(generated | added)
     report += ["", "warnings:"] + [f"  {w}" for w in warnings]
 
     (OUT / ".port").mkdir(parents=True, exist_ok=True)
     (OUT / ".port" / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
+    (OUT / ".port" / MANIFEST).write_text(json.dumps({"key": key, "files": entries}, sort_keys=True), encoding="utf-8")
     for w in warnings:
         print("convert: warning:", w, file=sys.stderr)
-    print(f"convert: {len(files)} files -> {OUT.relative_to(PORT.parent)}, {len(warnings)} warnings "
+    print(f"convert: {len(sources)} files ({converted} converted, {len(sources) - converted} unchanged, "
+          f"{removed} stale removed) -> {OUT.relative_to(PORT.parent)}, {len(warnings)} warnings "
           f"(report: port/out/.port/report.txt)")
-    return 1 if args.check and warnings else 0
+    return 1 if check and warnings else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--main", type=Path, default=PORT.parent, help="main checkout to convert (default: this one)")
+    parser.add_argument("--check", action="store_true", help="exit 1 on warnings")
+    parser.add_argument("--full", action="store_true", help="ignore the manifest and convert everything")
+    parser.add_argument("--mod", choices=("lib", "storage"), default="lib",
+                        help="lib, or storage for Lib and Storage (Storage needs Lib)")
+    args = parser.parse_args()
+    return run(args.main.resolve(), args.mod, args.full, args.check)
 
 
 if __name__ == "__main__":
