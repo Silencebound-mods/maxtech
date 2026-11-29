@@ -58,4 +58,14 @@ tasks.matching { it.name == "errorMapInputs" }.configureEach {
     dependsOn(":lib:common:classes", ":lib:common:apiClasses")
 }
 
+// Common's tests in plain JUnit, as Lib's common tests (port/README.md). The texture tests check main's texture
+// generators against main's committed textures, from the repository root; the port has neither at its root, and the
+// textures are version-neutral, so they run on main only.
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    filter {
+        excludeTestsMatching("dev.silencebound.maxtech.storage.textures.*")
+    }
+}
+
 apply(from = rootProject.file("projects/error-map.gradle.kts"))

@@ -4,6 +4,73 @@ State of 2026-11-28, branch `port/1.21.1` with Lib compiling (#93) and main merg
 Storage (`port/tools/errormap.sh --mod storage --symbols`) to size the Storage port before any Storage work is
 planned (owner decision 2026-11-28). Nothing in Storage is fixed yet; Lib's rules, shims and overrides are untouched.
 
+## After step 2: the compile gate (2026-11-29)
+
+All seven of Storage's source sets compile on 1.21.1 (`errormap.sh --mod storage`: 0 errors), the unit tests run
+(`:storage:common:test`: 864, 1 skipped, the texture tests excluded, README "Differences from 26.1"), and the GameTest
+server runs (`:storage:neoforge:runGameTestServer`). No override was added; everything is rules plus small shims:
+
+- `rules/storage_api.py`, Storage-wide: `Item.use` (body moved to `portUse`, wrapped in a holder),
+  `inventoryTick` (`shim/TickSlots`), `ServerPlayer.level()` → `serverLevel()` (a name declared only as a
+  `ServerPlayer` in its file, else a cast), cooldowns by item, permissions, click and hover events, the selected
+  slot, `Registry.get(TagKey)` → `getTag`, height accessors, update flags (`SKIP_ALL_SIDEEFFECTS` without 26.1's bits,
+  `SKIP_BLOCK_ENTITY_SIDEEFFECTS` through Lib's `PortSaving.withoutSideEffects`, `SKIP_ON_PLACE` dropped),
+  `affectNeighborsAfterRemoval` → a guarded `onRemove`, recipe ids, remainders (`shim/Remainders`), burn time, recipe
+  datagen builders, `CompoundTag.store`, `StringTag(String)` patterns, a few stream codecs.
+- Per area: `storage_network` (cable part results through `shim/ItemResults`, pick block, update tag hooks, the
+  profile cache), `storage_crafting` (assemble, stonecutter list, smithing slots through `shim/SmithingParts`, shaped
+  patterns), `storage_logic` (day time, NBT numbers, codec json listeners through `shim/CodecJsonReloadListener`),
+  `storage_tools` (the goggles as `Equipable`), `storage_other` (machine recipes, loot modifiers, NeoForge events,
+  tag/codec/recipe providers), `storage_gametest`.
+
+| area | step 1 | step 2 |
+|---|---:|---:|
+| gametest | 300 | **0** |
+| network | 54 | **0** |
+| crafting | 56 | **0** |
+| logic | 36 | **0** |
+| tools | 50 | **0** |
+| other | 89 | **0** |
+| storage | 3 | **0** |
+| unit tests | 4 | **0** |
+| gui | 105 | 0 (stand-ins) |
+| rendering | 351 | 0 (left out) |
+| datagen | 287 | 0 (models left out) |
+
+Stand-ins for step 3 (gui, rendering, datagen models), so the source sets compile:
+
+- `exclude.txt` leaves out `neoforge/client` (12 rendering files, the client glue and screen registration) and the
+  model datagen (16 files); `rules/storage_gui.py` drops `.models(StorageModelProvider::new)`.
+- `rules/storage_gui.py` ports common's screens call by call (key categories, `EditBox`/`KeyMapping` key events,
+  tooltips through `renderTooltip`, `hasClickedOutside`, `MultiLineEditBox`, `nextStratum` as a z offset, the
+  device screen's contents pass); none of it has been seen in a client.
+- `ScreenPainter`/`RichLayout` compile against `shim/render` (`SubmitNodeCollector`, `ItemStackRenderState`): an
+  interface nothing implements and a state whose drawing throws; only the left-out renderers would call them.
+
+GameTests (`:storage:neoforge:runGameTestServer`, Storage's namespace, fresh world): 1,166 ran, 1,099 passed, 67
+failed, by cause (not chased here, for step 3 and later):
+
+- Data in 26.1's formats (about 50): Storage's resources are still main's 26.1 datagen output, so most crafting,
+  smelting and machine recipes and the loot modifiers do not load (`*_recipes*`, `machine_*`, `machine_export_*`,
+  `material_*`, the part and device round trips that craft their item, `research_*` machine runs,
+  `research_token_in_chest_loot`, `source_notes_in_chest_loot`, `cable_glass_retired`, `guide_item`,
+  `config_modules_on_recipes_load`, `showcase_steps_happen_without_a_player`, `crafting_terminal_worn_tool_stays`,
+  `sensor_reader_furnace`). Needs the port's own Storage data run (step 3, with the models), as Lib's.
+- Guide scenes (11, `guide_scene_build_*`): the committed structure files are 26.1's (DataVersion, block entity data).
+- Smithing and table patterns (4, `pattern_smithing_*`, `crafter_smithing_job`, `pattern_table_recipe_changed`): not
+  looked into; `SmithingParts` or data.
+- Port energy (2, `port_import_mixed_kinds`, `port_export_mixed_kinds`: 952/964 FE left, 988 expected): step 1's
+  one-resource-per-call moves on 1.21.1 handlers pay per resource (README, "Differences from 26.1").
+- `source_librarian_trade`: on purpose (below).
+
+Owner decision open: the librarian's research notes trade. 26.1 has it as `villager_trade` data; 1.21.1 has no such
+registry, so the datagen leaves it out and `research_source_trade` fails on purpose. Possible: a `VillagerTradesEvent`
+listing in code (same price, uses and xp, but no longer overridable by a datapack), or no trade on 1.21.1.
+
+Main-seam candidates (version-neutral changes that would retire a rule): `CompoundTag.store` → `put` of the
+encoded value, `ByteBufCodecs.LONG` → `VAR_LONG`, `getPossibleValues().indexOf` on a list copy, and
+`GraphSlotCodecTest` comparing field sets instead of field order.
+
 ## After step 1: saving and transfer (2026-11-28)
 
 Saving and transfer compile; the rest of this page is the measurement before. What step 1 added:

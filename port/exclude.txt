@@ -12,3 +12,16 @@ storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gam
 storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/KubeJSSchemaGameTests.java
 storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/RecipeViewerGameTests.java
 storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/CuriosSlotDatagen.java
+
+# The client screenshot harness (main's runScreenshots), not ported, as Lib's (README, "Differences from 26.1").
+storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/dev/ShootClient.java
+storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/StorageScreenshotScenes.java
+
+# Compile-gate stand-in (port/storage-errors.md, step 2), until the rendering step: Storage's client glue, models and
+# block entity renderers (26.1's block state model parts, Material.Baked, SubmitNodeCollector), and the model datagen
+# (26.1's client.data.models). The 1.21.1 client so runs without Storage's models, renderers, key mappings and menu
+# screens; servers and GameTests do not load any of it. rules/storage_gui.py drops the datagen's model provider.
+storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/client/*
+storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/*Models.java
+storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/ModelBoxes.java
+storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/StorageModelProvider.java
