@@ -20,6 +20,7 @@ Run from the repository root (needs Python 3.9+, `-I` keeps the interpreter isol
 ```
 python3 -I port/convert.py                 # regenerate port/out from this checkout's lib/
 python3 -I port/convert.py --main ../other # ... from another main checkout
+python3 -I port/convert.py --full          # ignore the manifest, convert everything
 python3 -I port/convert.py --check         # exit 1 on warnings (stale overrides, rule ownership, shadowing shims)
 (cd port && ./gradlew compileJava --continue)          # normal 1.21.1 build of the generated tree
 (cd port && ./gradlew test)                            # unit tests: common's in plain JUnit, neoforge's inside FML
@@ -33,6 +34,15 @@ port/tools/errormap.sh --single            # ... or ONE javac over everything (f
 port/tools/errormap.sh --symbols           # ... plus the most common missing symbols per area
 port/tools/errormap.sh --mod storage --symbols  # Storage against the generated Lib, per area (storage-errors.md)
 ```
+
+`convert.py` is incremental: `port/out/.port/manifest.json` records each file's source hash, so a rerun converts only
+files whose main source changed (or that a shim or override touched) and deletes outputs whose source is gone. Any
+change to `convert.py`, `rules/framework.py`, `rules/core.py`, `exclude.txt`, `ownership.txt`, `--main` or `--mod` converts everything
+again. Another rules module is hashed on its own (with the modules it loads by name: `storage_shared` loads `gui` and
+`saving`); a change converts only the files that module's `files=` globs match, before or after the edit, so keep rules
+scoped.
+The result is byte-identical to `--full` (`python3 -I port/tests/test_incremental.py`). Timings: Storage (Lib plus
+Storage) 163 s full, 1.3 s unchanged or one source file changed; Lib 22 s full, 0.8 s.
 
 Storage is ported area by area (`storage-errors.md`; saving and transfer compile since step 1): `convert.py --mod
 storage` adds `port/out/storage` (about two minutes instead of twenty seconds, so Lib's default stays `--mod lib`), and
