@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.serialization.Codec;
+import com.sun.management.ThreadMXBean;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
 import dev.silencebound.maxtech.lib.api.menu.EnergyValue;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
@@ -23,7 +25,6 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import io.netty.buffer.Unpooled;
 import java.lang.management.ManagementFactory;
 import java.util.Optional;
-import com.mojang.serialization.Codec;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -497,7 +498,7 @@ class MenuValueTableTest {
     }
 
     private static <H> void assertIdleAllocatesNothing(MenuValueTable<H> server, H host) {
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         server.collect(host);
         server.clearMarks();
         for (int i = 0; i < 20_000; i++) {

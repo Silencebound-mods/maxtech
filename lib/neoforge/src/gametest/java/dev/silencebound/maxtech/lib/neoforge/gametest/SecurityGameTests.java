@@ -2,28 +2,31 @@ package dev.silencebound.maxtech.lib.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
-import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +36,6 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Owner and team security: the owner, trusted players and the owner's scoreboard team get in, strangers do not, team
@@ -45,7 +47,7 @@ public final class SecurityGameTests {
             "security_owner_record_round_trip", "security_ops_bypass_config"};
     private static final String OPTION = "security.opsBypassOwnership";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> SecurityGameTests::ownerTrustedAndStrangers);
@@ -63,9 +65,7 @@ public final class SecurityGameTests {
         for (String name : NAMES) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
@@ -131,7 +131,7 @@ public final class SecurityGameTests {
         ServerPlayer stranger = player(level, "sec_ops_stranger");
         ConfigFile config = ServerConfig.configFile();
         if (config == null || !config.isLoaded()) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("server config not loaded");
+            throw new GameTestAssertException("server config not loaded");
         }
         OwnerRecord record = OwnerRecord.of(owner);
         Object previous = config.get(OPTION);

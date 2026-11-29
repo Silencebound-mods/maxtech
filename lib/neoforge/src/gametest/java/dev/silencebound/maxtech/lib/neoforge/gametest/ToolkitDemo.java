@@ -4,16 +4,16 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
-import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneControl;
 import dev.silencebound.maxtech.lib.api.machine.RedstoneMode;
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.EnergyValue;
-import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
+import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
@@ -39,12 +39,21 @@ import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPorts;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,12 +73,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -367,8 +373,7 @@ public final class ToolkitDemo {
 
         @Override
         public void setRemoved() {
-            if (!portUnloading && !isRemoved()
-                    && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            if (!portUnloading && !isRemoved() && !PortSaving.skippingSideEffects()) {
                 preRemoveSideEffects(worldPosition, getBlockState());
             }
             port.stop();
@@ -395,10 +400,8 @@ public final class ToolkitDemo {
         }
 
         @Override
-        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-                net.minecraft.core.HolderLookup.Provider portRegistries) {
-            ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+            ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
             slots.save(out.child("slots"));
             tank.save(out.child("tank"));
@@ -412,17 +415,15 @@ public final class ToolkitDemo {
         }
 
         @Override
-        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
-                net.minecraft.core.HolderLookup.Provider portRegistries) {
-            ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
-                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+            ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
             in.child("slots").ifPresent(slots::load);
             in.child("tank").ifPresent(tank::load);
-            energy.setStored(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(in, "energy", 0));
-            progress = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "progress", 0);
-            burn = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "burn", 0);
-            cycles = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(in, "cycles", 0);
+            energy.setStored(Nbt.getLongOr(in, "energy", 0));
+            progress = Nbt.getIntOr(in, "progress", 0);
+            burn = Nbt.getIntOr(in, "burn", 0);
+            cycles = Nbt.getIntOr(in, "cycles", 0);
             in.child("redstone").ifPresent(redstone::load);
             in.child("port").ifPresent(port::load);
             filter = in.read("filter", FILTER_CODEC).orElseGet(() -> SlotFilter.items(FILTER_SLOTS, FILTER_TAGS));

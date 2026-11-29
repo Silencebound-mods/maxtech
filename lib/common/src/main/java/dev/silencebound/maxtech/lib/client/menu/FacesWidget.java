@@ -9,19 +9,22 @@ import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.RelativeFace;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -32,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * start), and a click on one of its faces works like that face's button. Every face's tooltip names it, its kind and
  * mode; the widget narrates the hovered face. Client thread.
  */
-final class FacesWidget extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
+final class FacesWidget extends ExtractWidget {
     /** The colour of a pushing face. */
     static final int PUSH = 0xFFE0802A;
     /** The colour of a pulling face. */
@@ -111,7 +114,7 @@ final class FacesWidget extends dev.silencebound.maxtech.lib.shim.client.gui.Ext
         graphics.fill(x, y, x + width, y + Layout.FACES_PREVIEW, Accent.SLOT_EDGE);
         graphics.fill(x + 1, y + 1, x + width - 1, y + Layout.FACES_PREVIEW - 1, Accent.SLOT);
         ResourceKind<?> kind = node.kinds().get(shownKind);
-        int blockId = port.blockState(values()).map(net.minecraft.world.level.block.Block::getId).orElse(-1);
+        int blockId = port.blockState(values()).map(Block::getId).orElse(-1);
         int hovered = hit != null && hit.kind() == shownKind ? hit.face().get3DDataValue() : -1;
         graphics.submitPictureInPictureRenderState(
                 new FacePreviewState(blockId, port.faces(values(), kind), hovered, yaw, pitch, x + 1, y + 1,
@@ -206,7 +209,7 @@ final class FacesWidget extends dev.silencebound.maxtech.lib.shim.client.gui.Ext
     }
 
     @Override
-    public void playDownSound(net.minecraft.client.sounds.SoundManager sounds) {
+    public void playDownSound(SoundManager sounds) {
         // Played on a face click instead: a press that turns the preview makes no sound.
     }
 

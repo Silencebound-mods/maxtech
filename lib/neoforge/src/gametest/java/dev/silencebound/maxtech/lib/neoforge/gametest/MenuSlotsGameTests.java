@@ -10,18 +10,25 @@ import dev.silencebound.maxtech.lib.menu.ToolkitMenu;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.ItemAccessFluidHandler;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
@@ -30,16 +37,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import dev.silencebound.maxtech.lib.shim.transfer.fluid.ItemAccessFluidHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -52,7 +54,7 @@ public final class MenuSlotsGameTests {
             "menu_slots_full_inventory", "menu_slots_client_mirror", "menu_tank_bucket_clicks",
             "menu_tank_partial_container", "menu_slots_shift_between_sections", "menu_slots_refuse_unknown"};
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.DATA_COMPONENT_TYPE);
     private static final RegistryEntry<DataComponentType<?>, DataComponentType<SimpleFluidContent>> FLASK_CONTENT = COMPONENTS
@@ -100,9 +102,7 @@ public final class MenuSlotsGameTests {
         for (String name : NAMES) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
@@ -430,10 +430,8 @@ public final class MenuSlotsGameTests {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
         saved.save(out);
         CompoundTag tag = out.buildResult();
-        dev.silencebound.maxtech.lib.shim.saving.Nbt
-                .getCompoundOrEmpty(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
-                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(tag, "items"), 0), "item")
-                .putString("id", "gone_mod:widget");
+        Nbt.getCompoundOrEmpty(Nbt.getCompoundOrEmpty(Nbt.getListOrEmpty(tag, "items"), 0), "item").putString("id",
+                "gone_mod:widget");
         host.slots.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
         helper.assertTrue(host.slots.unknown(3), "slot 3 not unknown");
         TestMenu menu = new TestMenu(player, host);

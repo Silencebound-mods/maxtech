@@ -1,4 +1,3 @@
-// port-override: base=e2fa1d6c1c1af1f1
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
@@ -44,7 +43,7 @@ final class FacadeClient {
     /**
      * The block renderer asks a conduit block's colour for the tinted quads of the facade model it draws; the answer is
      * the facade's own, so a grass or leaf-coloured facade keeps its colour. Conduit quads carry no tint index and
-     * never ask. (26.1 asks NeoForge's dynamic tint hook instead.)
+     * never ask.
      */
     @SubscribeEvent
     static void registerColors(RegisterColorHandlersEvent.Block event) {

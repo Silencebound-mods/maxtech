@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.menu;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -8,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import io.netty.buffer.Unpooled;
 
 /**
  * The values of a {@link ToolkitMenu} that changed since the last payload, for the open menu {@code containerId}.

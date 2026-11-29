@@ -1,4 +1,3 @@
-// port-override: base=4d54956de8e26c59
 package dev.silencebound.maxtech.lib.client.menu;
 
 import com.mojang.blaze3d.platform.Lighting;
@@ -18,11 +17,9 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 /**
  * Draws a faces node's block preview ({@link FacePreviewState}): the host's block model as block displays draw it (no
  * neighbours), or a plain grey block for a host without one, turned by the state's angles, with each face that pushes
- * or pulls covered in its mode's colour and the hovered face lightened. Only vanilla rendering. Client render thread.
- * <p>
- * 1.21.1 port: 26.1 draws into a picture-in-picture texture that the GUI blits; 1.21.1 has no such renderers, so
- * {@link #draw} draws straight into the screen inside the state's bounds, with the same turn and scale. Whoever draws
- * the GUI hands each state to {@link #draw}.
+ * or pulls covered in its mode's colour and the hovered face lightened. {@link #draw} draws straight into the screen
+ * inside the state's bounds; whoever draws the GUI hands each state to it. Only vanilla rendering. Client render
+ * thread.
  */
 public final class FacePreviewRenderer {
     private static final int FULL_BRIGHT = 15728880;
@@ -32,14 +29,6 @@ public final class FacePreviewRenderer {
     private static final int HOVER = 0x60FFFFFF;
     /** Depth of the block's centre: above the screen's background, below tooltips, as GUI items are drawn. */
     private static final float DEPTH = 150.0F;
-
-    /** {@code bufferSource} is unused on 1.21.1, kept so registrations written for 26.1 still compile. */
-    public FacePreviewRenderer(MultiBufferSource.BufferSource bufferSource) {
-    }
-
-    public Class<FacePreviewState> getRenderStateClass() {
-        return FacePreviewState.class;
-    }
 
     /** Draws {@code state} into {@code graphics} at its place on screen, clipped to its bounds. */
     public void draw(GuiGraphics graphics, FacePreviewState state) {
@@ -52,7 +41,7 @@ public final class FacePreviewRenderer {
         PoseStack pose = graphics.pose();
         pose.pushPose();
         pose.translate((state.x0() + state.x1()) / 2.0F, (state.y0() + state.y1()) / 2.0F, DEPTH);
-        // 26.1's picture scale, then y up and z towards the viewer, then the preview's turn about the block's centre.
+        // The preview's scale, then y up and z towards the viewer, then its turn about the block's centre.
         pose.scale(state.scale(), state.scale(), -state.scale());
         pose.scale(1.0F, -1.0F, -1.0F);
         pose.mulPose(Axis.XP.rotationDegrees(state.pitch()));

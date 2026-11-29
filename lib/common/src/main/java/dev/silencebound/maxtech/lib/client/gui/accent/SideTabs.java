@@ -3,6 +3,11 @@ package dev.silencebound.maxtech.lib.client.gui.accent;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.Icon;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -11,14 +16,10 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -443,7 +444,7 @@ public final class SideTabs {
     }
 
     /** A tab in the column. */
-    private final class TabButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
+    private final class TabButton extends ExtractButton {
         private final int index;
         /** The badge the tooltip was built for; the tooltip is built again only when it changes. */
         private @Nullable Badge shownBadge;

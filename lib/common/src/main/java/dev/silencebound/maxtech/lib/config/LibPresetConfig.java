@@ -1,12 +1,11 @@
 package dev.silencebound.maxtech.lib.config;
 
 import com.google.gson.JsonElement;
-import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
-
 import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
-import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.ConfigType;
+import dev.silencebound.maxtech.lib.api.config.PresetConfig;
+import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;

@@ -5,19 +5,20 @@ import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * {@link MachineRecipeViews}: a type is registered once with its machine, a second registration is refused, lookups
@@ -28,7 +29,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 public final class MachineRecipeViewsGameTests {
     private static final String NAME = "machine_recipe_views";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAME, () -> MachineRecipeViewsGameTests::views);
@@ -41,10 +42,8 @@ public final class MachineRecipeViewsGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("recipe_views"));
         ResourceLocation id = MaxtechLib.id(NAME);
-        event.registerTest(id,
-                new FunctionGameTestInstance(ResourceKey
-                        .create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
-                        new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+        event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
+                new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
     }
 
     private static void views(GameTestHelper helper) {

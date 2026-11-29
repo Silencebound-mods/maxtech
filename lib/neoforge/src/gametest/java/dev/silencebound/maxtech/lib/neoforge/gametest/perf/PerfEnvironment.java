@@ -6,9 +6,10 @@ import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Unit;
 
@@ -25,8 +26,7 @@ record PerfEnvironment() implements TestEnvironmentDefinition<Unit> {
 
     private static final ObjectArrayList<Runnable> CLEANUPS = new ObjectArrayList<>();
     private static final RegistryHelper.Registrar<MapCodec<? extends TestEnvironmentDefinition<?>>> TYPES = Platform
-            .get().registry().registrar(MaxtechLib.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE);
+            .get().registry().registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE);
 
     static {
         TYPES.register("perf", () -> CODEC);

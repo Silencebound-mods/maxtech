@@ -7,12 +7,14 @@ import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
 import dev.silencebound.maxtech.lib.api.text.TooltipStack;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
+import dev.silencebound.maxtech.lib.shim.client.gui.TooltipWidths;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -69,8 +71,8 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     @Override
     public int getHeight() {
         return switch (row) {
-            case TooltipLayout.Bar unused0 -> LINE + BAR + 1;
-            case TooltipLayout.FluidBar unused1 -> LINE + BAR + 1;
+            case TooltipLayout.Bar bar -> LINE + BAR + 1;
+            case TooltipLayout.FluidBar fluidBar -> LINE + BAR + 1;
             case TooltipLayout.Preview preview -> PreviewGrid.height(preview.stacks().size(), preview.more() != null);
             default -> LINE;
         };
@@ -131,8 +133,8 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void renderImage(Font font, int x, int y, net.minecraft.client.gui.GuiGraphics portGraphics) {
-        int width = dev.silencebound.maxtech.lib.shim.client.gui.TooltipWidths.atLeast(getWidth(font));
+    public void renderImage(Font font, int x, int y, GuiGraphics portGraphics) {
+        int width = TooltipWidths.atLeast(getWidth(font));
         GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         switch (row) {
             case TooltipLayout.Text text -> {

@@ -14,6 +14,12 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPorts;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -22,19 +28,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -46,7 +50,7 @@ public final class SideConfigFacingGameTests {
     private static final String[] NAMES = {"side_config_facing_six_ways", "side_config_facing_none",
             "side_config_facing_getter", "side_config_hidden_kind"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            GameTestRegistries.TEST_FUNCTION);
     private static final BlockPos POS = BlockPos.ZERO;
     private static @Nullable TransferPort port;
 
@@ -81,8 +85,7 @@ public final class SideConfigFacingGameTests {
             });
 
     static {
-        Registrar<net.minecraft.world.inventory.MenuType<?>> menus = Registrars.create(MaxtechLib.MOD_ID,
-                Registries.MENU);
+        Registrar<MenuType<?>> menus = Registrars.create(MaxtechLib.MOD_ID, Registries.MENU);
         DISPENSER.register(menus);
         PLAIN.register(menus);
         TURNED.register(menus);
@@ -114,9 +117,7 @@ public final class SideConfigFacingGameTests {
         for (String name : NAMES) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
@@ -124,8 +125,7 @@ public final class SideConfigFacingGameTests {
     @SuppressWarnings("removal") // the only way to a ServerPlayer with a connection
     private static <H> Optional<Direction> facingSeen(GameTestHelper helper, MenuDefinition<H> definition, H host,
             PortValue value) {
-        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         try (MenuTesting.Session<H> session = MenuTesting.open(definition, player, host)) {
             session.tick();
             return value.facing(session.clientValues());
@@ -137,8 +137,7 @@ public final class SideConfigFacingGameTests {
     /** A kind the port allows but no faces node shows takes no clicks; a shown kind does. */
     @SuppressWarnings("removal") // the only way to a ServerPlayer with a connection
     private static void hiddenKind(GameTestHelper helper) {
-        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         PortValue value = TURNED_PORT.get();
         try (MenuTesting.Session<Turned> session = MenuTesting.open(TURNED, player, new Turned(Optional.empty()))) {
             helper.assertFalse(session.pressFace(value, ResourceKinds.FLUID, Direction.UP, PortFaceMode.PULL),
@@ -161,7 +160,7 @@ public final class SideConfigFacingGameTests {
         for (Direction facing : Direction.values()) {
             helper.setBlock(POS, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, facing));
             if (!(helper.getLevel().getBlockEntity(helper.absolutePos(POS)) instanceof DispenserBlockEntity host)) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("No dispenser block entity");
+                throw new GameTestAssertException("No dispenser block entity");
             }
             helper.assertValueEqual(facingSeen(helper, DISPENSER, host, DISPENSER_PORT.get()), Optional.of(facing),
                     "facing of a dispenser facing " + facing);

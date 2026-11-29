@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.lib.neoforge.platform;
 
 import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
-import dev.silencebound.maxtech.lib.platform.ConfigHelper;
 import dev.silencebound.maxtech.lib.api.config.ConfigType;
+import dev.silencebound.maxtech.lib.platform.ConfigHelper;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;

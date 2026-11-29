@@ -14,8 +14,11 @@ import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.TestKindTable;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
@@ -44,7 +47,7 @@ class MenuDefinitionTest {
         abstract long burn();
     }
 
-    private static MenuDefinition<Hub> hub(java.util.function.BiFunction<MenuSlots[], Object[], Layout> layout) {
+    private static MenuDefinition<Hub> hub(BiFunction<MenuSlots[], Object[], Layout> layout) {
         return Menus.define("test", "hub", Hub.class, m -> {
             MenuItems<Hub> items = m.items(Hub::slots, SHAPE);
             MenuSlots fuel = m.slots(items, 0, 1);
@@ -148,8 +151,8 @@ class MenuDefinitionTest {
     /** A registrar register never reaches: the fake backend ignores it. */
     @SuppressWarnings("unchecked") // never called
     private static Registrar<MenuType<?>> unusedRegistrar() {
-        return (Registrar<MenuType<?>>) java.lang.reflect.Proxy.newProxyInstance(
-                MenuDefinitionTest.class.getClassLoader(), new Class<?>[]{Registrar.class}, (proxy, method, args) -> {
+        return (Registrar<MenuType<?>>) Proxy.newProxyInstance(MenuDefinitionTest.class.getClassLoader(),
+                new Class<?>[]{Registrar.class}, (proxy, method, args) -> {
                     throw new UnsupportedOperationException();
                 });
     }
@@ -384,7 +387,7 @@ class MenuDefinitionTest {
             int width = compact ? 242 : 162;
             Layout status = Layout.row(Layout.status(state, width / 2 - 2),
                     Layout.value(samples, "test.samples_left", width / 2 - 2));
-            List<Layout> parts = new java.util.ArrayList<>();
+            List<Layout> parts = new ArrayList<>();
             if (compact) {
                 parts.add(Layout.row(machine, grid));
             } else {

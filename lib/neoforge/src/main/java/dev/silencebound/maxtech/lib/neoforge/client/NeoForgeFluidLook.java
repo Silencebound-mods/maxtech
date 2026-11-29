@@ -1,4 +1,3 @@
-// port-override: base=8f28054f8a35add4
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.FluidLook;
@@ -17,11 +16,11 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@link FluidLook} from the fluid type's client extensions, which hold its sprites and tint in 1.21.1 (26.1 moved them
- * to the baked fluid model), and its fluid type's name and light. A fluid without textures gets the block atlas's
- * missing sprite. The tint is the fluid's stack tint, taken without a level or position, so it ignores the biome (water
- * is the same blue everywhere): conduit contents bake it into parts shared by every conduit that shows the same fluid.
- * The atlas is replaced on a resource reload, so a look is read again after one. Client thread only.
+ * {@link FluidLook} from the fluid type's client extensions (its sprites and tint), and its fluid type's name and
+ * light. A fluid without textures gets the block atlas's missing sprite. The tint is the fluid's stack tint, taken
+ * without a level or position, so it ignores the biome (water is the same blue everywhere): conduit contents bake it
+ * into parts shared by every conduit that shows the same fluid. The atlas is replaced on a resource reload, so a look
+ * is read again after one. Client thread only.
  */
 final class NeoForgeFluidLook implements FluidLook {
     @Override

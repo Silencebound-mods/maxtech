@@ -17,6 +17,6 @@ final class LibDataGenerators {
         event.createProvider(LibLanguageProvider::new);
         event.createProvider(LibItemTagsProvider::new);
         event.createProvider(LibModelProvider::new);
-        event.createProvider(LibRecipeProvider.Runner::new);
+        event.createProvider(LibRecipeProvider::new);
     }
 }

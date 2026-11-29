@@ -1,4 +1,3 @@
-// port-override: base=fc5ce6c0b5aef4b0
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import com.google.gson.JsonDeserializationContext;
@@ -32,8 +31,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The facade item drawn as the item of the block it mimics, so a stack of facades shows which block they are. A block
- * without an item falls back to the missing model. 1.21.1 port: the model itself draws nothing; its overrides hand the
- * item renderer the mimicked block item's model.
+ * without an item falls back to the missing model. The model itself draws nothing; its overrides hand the item renderer
+ * the mimicked block item's model.
  */
 public final class FacadeItemModel implements BakedModel {
     private final ItemOverrides overrides = new Overrides();

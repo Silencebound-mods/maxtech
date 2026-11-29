@@ -24,6 +24,18 @@ import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
 import dev.silencebound.maxtech.lib.api.schedule.TaskSchedulers;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -33,27 +45,24 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
-import java.util.Set;
-import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.repository.PackRepository;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -69,13 +78,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.LevelResource;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -99,7 +103,7 @@ public final class MachineProcessGameTests {
             "machine_process_input_taken", "machine_process_deferred_energy", "machine_process_deferred_energy_saved",
             "machine_process_deferred_energy_other_recipe"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            GameTestRegistries.TEST_FUNCTION);
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechLib.MOD_ID, Registries.BLOCK);
     static final RegistryEntry<Block, MachineBlock> BLOCK = BLOCKS.register("test_process_machine",
             id -> new MachineBlock(BlockBehaviour.Properties.of().strength(1.5F)));
@@ -149,15 +153,12 @@ public final class MachineProcessGameTests {
         for (String name : NAMES) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, STRUCTURE, 300, 0, true)));
         }
         ResourceLocation reload = MaxtechLib.id(RELOAD);
         event.registerTest(reload,
-                new FunctionGameTestInstance(ResourceKey
-                        .create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, reload),
+                new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, reload),
                         new TestData<>(event.registerEnvironment(reload), STRUCTURE, 600, 0, true)));
     }
 
@@ -168,7 +169,7 @@ public final class MachineProcessGameTests {
 
     private static MachineEntity machine(GameTestHelper helper) {
         if (!(helper.getLevel().getBlockEntity(helper.absolutePos(MACHINE)) instanceof MachineEntity machine)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine block entity");
+            throw new GameTestAssertException("No machine block entity");
         }
         return machine;
     }
@@ -402,7 +403,7 @@ public final class MachineProcessGameTests {
     private static MachineEntity loaded(@Nullable MachineEntity[] loaded) {
         MachineEntity machine = loaded[0];
         if (machine == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine loaded");
+            throw new GameTestAssertException("No machine loaded");
         }
         return machine;
     }
@@ -653,8 +654,7 @@ public final class MachineProcessGameTests {
 
     /** The MU paid and not yet used in a machine's saved tag. */
     private static long paid(CompoundTag machine) {
-        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(machine, "process"), "paid", 0);
+        return Nbt.getLongOr(Nbt.getCompoundOrEmpty(machine, "process"), "paid", 0);
     }
 
     /** Draining the output tank wakes a machine that slept because its tank output did not fit. */
@@ -856,10 +856,8 @@ public final class MachineProcessGameTests {
         }
 
         @Override
-        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-                net.minecraft.core.HolderLookup.Provider portRegistries) {
-            ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+            ValueOutput out = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
             slots.save(out.child("items"));
             water.save(out.child("water"));
@@ -869,10 +867,8 @@ public final class MachineProcessGameTests {
         }
 
         @Override
-        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
-                net.minecraft.core.HolderLookup.Provider portRegistries) {
-            ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
-                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+            ValueInput in = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
             in.child("items").ifPresent(slots::load);
             in.child("water").ifPresent(water::load);

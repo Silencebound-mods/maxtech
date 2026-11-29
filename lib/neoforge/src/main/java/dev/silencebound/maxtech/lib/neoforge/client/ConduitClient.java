@@ -1,4 +1,3 @@
-// port-override: base=c358e8b8562e13c4
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
@@ -32,9 +31,9 @@ import net.neoforged.neoforge.client.event.ModelEvent;
  * this never touches the models Storage wraps.
  * <p>
  * Contents paints ({@link ConduitLooks}) are resolved again after every resource reload, once the new models and
- * atlases are in place ({@code ModelEvent.BakingCompleted}, which 1.21.1 fires after the atlas upload) and before the
- * chunks re-mesh; the look indices themselves stay, since loaded conduits' render data still names them, and are
- * dropped on leaving a world.
+ * atlases are in place ({@code ModelEvent.BakingCompleted}, which fires after the atlas upload) and before the chunks
+ * re-mesh; the look indices themselves stay, since loaded conduits' render data still names them, and are dropped on
+ * leaving a world.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 final class ConduitClient {

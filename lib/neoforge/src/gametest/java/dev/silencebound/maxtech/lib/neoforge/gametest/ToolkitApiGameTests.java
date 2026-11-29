@@ -4,23 +4,27 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.menu.LayoutPlan;
 import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
-import dev.silencebound.maxtech.lib.menu.DefinedMenu;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.menu.DefinedMenu;
 import dev.silencebound.maxtech.lib.neoforge.gametest.ToolkitDemo.Handles;
 import dev.silencebound.maxtech.lib.neoforge.gametest.ToolkitDemo.MachineEntity;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
@@ -31,7 +35,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The toolkit through its public api, on the demo machine ({@link ToolkitDemo}): the definition opens for a server
@@ -46,7 +49,7 @@ public final class ToolkitApiGameTests {
             "toolkit_api_hotbar_shift_click", "toolkit_api_close", "toolkit_api_first_tick",
             "toolkit_api_value_shown_when"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            GameTestRegistries.TEST_FUNCTION);
 
     /** Menu index of the player's first main-inventory slot: after the machine's eleven slots. */
     private static final int MAIN = ToolkitDemo.SIZE;
@@ -74,9 +77,7 @@ public final class ToolkitApiGameTests {
         for (String name : NAMES) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
@@ -92,10 +93,9 @@ public final class ToolkitApiGameTests {
     private static void withOpenMenu(GameTestHelper helper, Body body) {
         helper.setBlock(POS, ToolkitDemo.BLOCK.get().defaultBlockState());
         if (!(helper.getLevel().getBlockEntity(helper.absolutePos(POS)) instanceof MachineEntity machine)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine block entity");
+            throw new GameTestAssertException("No machine block entity");
         }
-        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         try (MenuTesting.Session<MachineEntity> session = MenuTesting.open(ToolkitDemo.DEFINITION, player, machine)) {
             body.run(helper, player, machine, session);
         } finally {
@@ -153,7 +153,7 @@ public final class ToolkitApiGameTests {
         withOpenMenu(helper, (h, player, machine, session) -> {
             Layout.Value line = ToolkitDemo.DEFINITION.plan().boxes().stream().map(LayoutPlan.Box::node)
                     .filter(Layout.Value.class::isInstance).map(Layout.Value.class::cast).findFirst()
-                    .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("No value line"));
+                    .orElseThrow(() -> new GameTestAssertException("No value line"));
             machine.cycles = 0;
             session.tick();
             h.assertFalse(line.shownIn(session.clientValues()), "shown without cycles");
@@ -261,7 +261,7 @@ public final class ToolkitApiGameTests {
             } catch (IndexOutOfBoundsException expected) {
                 return;
             }
-            throw new net.minecraft.gametest.framework.GameTestAssertException("Player slot 36 was accepted");
+            throw new GameTestAssertException("Player slot 36 was accepted");
         });
     }
 

@@ -15,6 +15,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -223,7 +224,7 @@ class KeyRegistryTest {
                 "arrays of different lengths");
     }
 
-    private static java.util.Optional<KeyPalette<String>> encodeAndParse(Codec<KeyPalette<String>> codec,
+    private static Optional<KeyPalette<String>> encodeAndParse(Codec<KeyPalette<String>> codec,
             KeyPalette<String> palette) {
         return codec.encodeStart(JsonOps.INSTANCE, palette).flatMap(json -> codec.parse(JsonOps.INSTANCE, json))
                 .result();

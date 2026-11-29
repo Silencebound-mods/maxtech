@@ -3,10 +3,14 @@ package dev.silencebound.maxtech.lib.facade;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
+import dev.silencebound.maxtech.lib.shim.misc.IngredientStreamCodec;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -27,16 +31,15 @@ public final class FacadeRecipe extends CustomRecipe {
                             ItemStackTemplate.CODEC.fieldOf("result").forGetter(r -> r.result))
                     .apply(i, FacadeRecipe::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, FacadeRecipe> STREAM_CODEC = StreamCodec.composite(
-            dev.silencebound.maxtech.lib.shim.misc.IngredientStreamCodec.INSTANCE, r -> r.binder,
-            ItemStackTemplate.STREAM_CODEC, r -> r.result, FacadeRecipe::new);
-    public static final RecipeSerializer<FacadeRecipe> SERIALIZER = dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers
-            .of(MAP_CODEC, STREAM_CODEC);
+            IngredientStreamCodec.INSTANCE, r -> r.binder, ItemStackTemplate.STREAM_CODEC, r -> r.result,
+            FacadeRecipe::new);
+    public static final RecipeSerializer<FacadeRecipe> SERIALIZER = RecipeSerializers.of(MAP_CODEC, STREAM_CODEC);
 
     private final Ingredient binder;
     private final ItemStackTemplate result;
 
     public FacadeRecipe(Ingredient binder, ItemStackTemplate result) {
-        super(net.minecraft.world.item.crafting.CraftingBookCategory.MISC);
+        super(CraftingBookCategory.MISC);
         this.binder = binder;
         this.result = result;
     }
@@ -57,7 +60,7 @@ public final class FacadeRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, net.minecraft.core.HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
         BlockState block = block(input);
         if (block == null) {
             return ItemStack.EMPTY;

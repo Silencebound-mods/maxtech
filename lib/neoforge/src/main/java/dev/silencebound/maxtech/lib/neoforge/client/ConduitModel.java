@@ -1,4 +1,3 @@
-// port-override: base=857a87a6c4b68f4b
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import com.google.gson.JsonDeserializationContext;
@@ -64,11 +63,11 @@ import org.jspecify.annotations.Nullable;
  * rebuilds geometry per frame and needs no block entity renderer.
  *
  * <p>
- * 1.21.1 port: meshing asks a model for its render types and then for the quads of one side in one render type, so a
- * {@link Part} keeps its quads by chunk layer and side. A quad's layer is the one its sprite's pixels call for (solid,
- * or cutout for a cable's wire core overlay; {@link Transparency#of}), or the one the quad asks for (a shell's glass is
- * translucent). Colours and light are baked into the quads ({@link ExtraFaceData}) rather than supplied by a block
- * colour: the cache key already includes the dye colour.
+ * Meshing asks a model for its render types and then for the quads of one side in one render type, so a {@link Part}
+ * keeps its quads by chunk layer and side. A quad's layer is the one its sprite's pixels call for (solid, or cutout for
+ * a cable's wire core overlay; {@link Transparency#of}), or the one the quad asks for (a shell's glass is translucent).
+ * Colours and light are baked into the quads ({@link ExtraFaceData}) rather than supplied by a block colour: the cache
+ * key already includes the dye colour.
  *
  * <p>
  * A facaded conduit draws the facade block's baked model instead, or itself while {@link FacadeView#conduitsShown()};
@@ -308,8 +307,8 @@ public final class ConduitModel implements IDynamicBakedModel {
 
     /**
      * Whether the model has translucent quads: a shell's glass is translucent, the solid look has none, and a custom
-     * model has them when its builder says so. 26.1 hands this to block outlines and moving (piston) blocks; 1.21.1
-     * asks {@link #getRenderTypes} instead, so here it only backs the declared-translucency check.
+     * model has them when its builder says so. Meshing asks {@link #getRenderTypes}; this backs the
+     * declared-translucency check.
      */
     int materialFlags() {
         return materialFlags(custom != null ? custom.translucent() : translucent(look));
@@ -435,8 +434,7 @@ public final class ConduitModel implements IDynamicBakedModel {
     /**
      * The {@code maxtech_lib:conduit} model loader every conduit block's model names, with the block's
      * {@link ConduitLook} inline: {@code {"loader": "maxtech_lib:conduit", "look": "solid", "end": ...}} or
-     * {@code {"loader": "maxtech_lib:conduit", "look": "shell", "shell": ...}}. 26.1 names it in the block state file
-     * instead; 1.21.1 block states can only name model files.
+     * {@code {"loader": "maxtech_lib:conduit", "look": "shell", "shell": ...}}.
      */
     public record Unbaked(ConduitLook look) implements IUnbakedGeometry<Unbaked> {
         public static final ResourceLocation ID = MaxtechLib.id("conduit");

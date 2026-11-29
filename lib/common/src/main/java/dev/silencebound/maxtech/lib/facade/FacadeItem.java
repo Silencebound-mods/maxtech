@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.lib.facade;
 
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -61,8 +62,7 @@ public final class FacadeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> builder,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> builder, TooltipFlag flag) {
         BlockState facade = stack.get(ModDataComponents.FACADE.get());
         if (facade != null) {
             builder.add(

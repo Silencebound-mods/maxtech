@@ -1,4 +1,3 @@
-// port-override: base=f01f9aaa01d61be8
 package dev.silencebound.maxtech.lib.neoforge.datagen;
 
 import com.google.gson.JsonElement;
@@ -55,11 +54,10 @@ import net.neoforged.neoforgespi.language.IModFileInfo;
  * Block states and models for a mod's declared content. A subclass adding hand-written models calls
  * {@code super.registerStatesAndModels} first.
  * <p>
- * 1.21.1 port of 26.1's model generators: block states name model files, item models live under {@code models/item} (no
- * item model definitions), and baked tints are written into the models ({@code neoforge_data} colours), since 1.21.1
- * models cannot name a constant tint. A model's chunk layer is its {@code render_type}, picked from its textures'
- * pixels as 26.1 picks a quad's (cutout for transparent pixels, translucent for partly transparent ones). Like 26.1's
- * model provider it fails when a declared block has no block state or a declared item no model.
+ * Block states name model files, item models live under {@code models/item}, and baked tints are written into the
+ * models ({@code neoforge_data} colours), since a model cannot name a constant tint. A model's chunk layer is its
+ * {@code render_type}, picked from its textures' pixels (cutout for transparent pixels, translucent for partly
+ * transparent ones). It fails when a declared block has no block state or a declared item no model.
  */
 public class ContentModelProvider extends BlockStateProvider {
     /** The texture slots of a generated item model; vanilla's item model generator reads up to five. */
@@ -76,7 +74,7 @@ public class ContentModelProvider extends BlockStateProvider {
     private final Map<ResourceLocation, Transparency> transparencies = new HashMap<>();
 
     public ContentModelProvider(PackOutput output, Content content) {
-        // Validation of parents and textures off, as 26.1's model provider has none.
+        // Parents and textures are not validated.
         super(output, content.modId(), new ExistingFileHelper(List.of(), Set.of(), false, null, null));
         this.content = content;
     }
@@ -126,9 +124,8 @@ public class ContentModelProvider extends BlockStateProvider {
     }
 
     /**
-     * Port hook, where 26.1's subclasses override {@code registerModels}: a subclass writes the models the declarations
-     * cannot express here, after the declared ones and before the check for missing ones. An item model written here is
-     * reported with {@link #itemModelWritten}.
+     * Where a subclass writes the models the declarations cannot express, after the declared ones and before the check
+     * for missing ones. An item model written here is reported with {@link #itemModelWritten}.
      */
     protected void registerMoreModels() {
     }
@@ -138,7 +135,7 @@ public class ContentModelProvider extends BlockStateProvider {
         itemModelsWritten.add(item);
     }
 
-    /** Fails like 26.1's model provider when a declared block or item got nothing. */
+    /** Fails when a declared block or item got nothing. */
     private void validate() {
         List<ResourceLocation> blocks = new ArrayList<>();
         for (Holder<Block> block : ContentDatagen.knownBlocks(content)) {
@@ -154,7 +151,7 @@ public class ContentModelProvider extends BlockStateProvider {
             Item item = holder.value();
             if (!itemModelsWritten.contains(item)) {
                 if (item instanceof BlockItem blockItem) {
-                    // 26.1 draws a block item without a model of its own with its block's model.
+                    // A block item without a model of its own is drawn with its block's model.
                     ResourceLocation block = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
                     itemModel(item).parent(new ModelFile.UncheckedModelFile(block.withPrefix("block/")));
                 } else {
@@ -217,8 +214,7 @@ public class ContentModelProvider extends BlockStateProvider {
                 case ItemModel.Flat(ResourceLocation texture) ->
                     itemModel(item).parent(existing(GENERATED)).texture("layer0", texture);
                 case ItemModel.Existing(ResourceLocation existing) -> {
-                    // 26.1's item model definition names the model; here the item's own model file is a child of it,
-                    // unless it is that file.
+                    // The item's own model file is a child of the named model, unless it is that file.
                     if (!existing.equals(itemModelId(item))) {
                         itemModel(item).parent(new ModelFile.UncheckedModelFile(existing));
                     } else {
@@ -230,7 +226,7 @@ public class ContentModelProvider extends BlockStateProvider {
                             .customLoader(ItemLayerModelBuilder::begin).color(0xFF000000 | rgb, 0).end();
                 case ItemModel.Layered layered ->
                     layeredItem(sharedModels, item, layered, present(layered.layers(), textureExists));
-                // The fluid's tint needs DynamicFluidContainerModel.Colors registered for the item on 1.21.1.
+                // The fluid's tint needs DynamicFluidContainerModel.Colors registered for the item.
                 case ItemModel.FluidContainer container -> itemModel(item).parent(existing(GENERATED))
                         .texture("base", container.base()).texture("fluid", container.fluidMask())
                         .customLoader(DynamicFluidContainerModelBuilder::begin).fluid(container.fluid().get())
@@ -326,8 +322,8 @@ public class ContentModelProvider extends BlockStateProvider {
 
     /**
      * A flat item of several layers. A shared model is written the first time an item names it, and later items must
-     * name the same textures. 26.1 keeps the tints per item in its item model definition; here an item with tints gets
-     * its own model with the colours baked into its layers, and an untinted one a child of the shared model.
+     * name the same textures. An item with tints gets its own model with the colours baked into its layers, and an
+     * untinted one a child of the shared model.
      */
     private void layeredItem(Map<ResourceLocation, List<ResourceLocation>> written, Item item,
             ItemModel.Layered layered, List<ModelLayer> layers) {

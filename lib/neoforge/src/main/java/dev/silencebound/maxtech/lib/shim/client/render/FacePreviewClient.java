@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.client.menu.FacePreviewRenderer;
 import dev.silencebound.maxtech.lib.client.menu.FacePreviewState;
 import dev.silencebound.maxtech.lib.shim.client.gui.PictureInPictureRenderers;
-import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,7 +21,7 @@ public final class FacePreviewClient {
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        FacePreviewRenderer renderer = new FacePreviewRenderer(Minecraft.getInstance().renderBuffers().bufferSource());
+        FacePreviewRenderer renderer = new FacePreviewRenderer();
         PictureInPictureRenderers.register(FacePreviewState.class, renderer::draw);
     }
 }

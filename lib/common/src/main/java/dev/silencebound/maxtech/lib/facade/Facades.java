@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -26,8 +27,7 @@ public final class Facades {
      * entity. That excludes glass, slabs, leaves, chests and conduits themselves.
      */
     public static boolean canMimic(BlockState state) {
-        return state.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE,
-                net.minecraft.core.BlockPos.ZERO) && !state.hasBlockEntity()
+        return state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && !state.hasBlockEntity()
                 && state.getRenderShape() == RenderShape.MODEL && !(state.getBlock() instanceof ConduitBlock);
     }
 

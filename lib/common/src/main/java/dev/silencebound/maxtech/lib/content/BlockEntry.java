@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.lib.content;
 
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;

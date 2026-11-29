@@ -1,4 +1,3 @@
-// port-override: base=3ea7e2a4564f7583
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -11,8 +10,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Lib's overlay render types. Lines drawn over everything: vanilla's {@code lines} without a depth test, for highlights
  * that must show through walls; like vanilla's see-through text they write to the main target, so Fabulous graphics
- * does not composite them behind blocks. And the ghost faces: 26.1's {@code debugQuads} (translucent, depth-tested, no
- * depth write), which 1.21.1's {@code debugQuads} is not, since it writes depth. Built on first use. Client only.
+ * does not composite them behind blocks. And the ghost faces: translucent, depth-tested, without the depth write of
+ * vanilla's {@code debugQuads}. Built on first use. Client only.
  */
 final class HighlightRenderTypes {
     private static @Nullable RenderType seeThroughLines;

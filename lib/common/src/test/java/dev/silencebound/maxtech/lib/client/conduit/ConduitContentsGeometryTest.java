@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.common.base.Splitter;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitLook;
@@ -15,7 +16,6 @@ import dev.silencebound.maxtech.lib.api.conduit.model.ConduitLayer;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitQuad;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitTexture;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitUv;
-import com.google.common.base.Splitter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;

@@ -4,15 +4,16 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.MaxtechLib;
-import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
+import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -33,8 +34,7 @@ record EnergyConfigEnvironment(String option, String value) implements TestEnvir
 
     private static final ObjectArrayList<Runnable> CLEANUPS = new ObjectArrayList<>();
     private static final RegistryHelper.Registrar<MapCodec<? extends TestEnvironmentDefinition<?>>> TYPES = Platform
-            .get().registry().registrar(MaxtechLib.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE);
+            .get().registry().registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE);
 
     static {
         TYPES.register("energy_config", () -> CODEC);
@@ -72,9 +72,9 @@ record EnergyConfigEnvironment(String option, String value) implements TestEnvir
         for (int i = 0; i < paths.length; i++) {
             Object before = file.get(paths[i]);
             Object parsed = switch (before) {
-                case Integer unused0 -> Integer.parseInt(values[i]);
-                case Long unused1 -> Long.parseLong(values[i]);
-                case Boolean unused2 -> Boolean.parseBoolean(values[i]);
+                case Integer integer -> Integer.parseInt(values[i]);
+                case Long longValue -> Long.parseLong(values[i]);
+                case Boolean bool -> Boolean.parseBoolean(values[i]);
                 default -> throw new IllegalArgumentException("Unsupported option type for " + paths[i]);
             };
             previous.add(before);

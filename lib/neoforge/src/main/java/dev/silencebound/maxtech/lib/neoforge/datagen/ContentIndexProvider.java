@@ -37,8 +37,8 @@ import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.tags.TagsProvider;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
@@ -85,7 +85,7 @@ public final class ContentIndexProvider implements DataProvider {
         }
         Path file = output.getOutputFolder().resolve(ContentIndex.path(content.modId()));
         return CompletableFuture.allOf(reruns.toArray(CompletableFuture[]::new))
-                .thenCombine(registries, (unused0, lookup) -> index(lookup, recording))
+                .thenCombine(registries, (done, lookup) -> index(lookup, recording))
                 .thenCompose(json -> DataProvider.saveStable(cache, json, file));
     }
 
@@ -180,7 +180,7 @@ public final class ContentIndexProvider implements DataProvider {
             for (Map.Entry<String, String> folder : folders.entrySet()) {
                 if (rest.startsWith(folder.getKey())) {
                     String path = rest.substring(folder.getKey().length(), rest.length() - ".json".length());
-                    tags.computeIfAbsent(folder.getValue(), unused1 -> new TreeMap<>()).put(namespace + ":" + path,
+                    tags.computeIfAbsent(folder.getValue(), key -> new TreeMap<>()).put(namespace + ":" + path,
                             tagEntries(parse(file.getValue())));
                     break;
                 }
@@ -220,7 +220,7 @@ public final class ContentIndexProvider implements DataProvider {
                     + relative.substring(slash + 1 + folder.length(), relative.length() - ".json".length());
             JsonObject recipe = parse(file.getValue());
             String type = recipe.get("type").getAsString();
-            groups.computeIfAbsent(type, unused2 -> new TreeSet<>()).add(id);
+            groups.computeIfAbsent(type, key -> new TreeSet<>()).add(id);
         }
         JsonObject json = new JsonObject();
         groups.forEach((group, ids) -> json.add(group, array(ids)));
@@ -236,7 +236,7 @@ public final class ContentIndexProvider implements DataProvider {
             }
             lookup.lookupOrThrow(key).listElementIds().forEach(element -> {
                 if (element.location().getNamespace().equals(content.modId())) {
-                    entries.computeIfAbsent(key.location().toString(), unused3 -> new TreeSet<>())
+                    entries.computeIfAbsent(key.location().toString(), id -> new TreeSet<>())
                             .add(element.location().toString());
                 }
             });
