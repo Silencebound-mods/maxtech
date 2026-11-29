@@ -1,14 +1,17 @@
 package dev.silencebound.maxtech.lib.api.text;
 
+import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -31,12 +34,22 @@ public final class TooltipBuilder {
     public static final String TIER_KEY = "tooltip.maxtech_lib.tier";
     /** The label of a drawn {@link #tier tier} row: "Tier". */
     public static final String TIER_LABEL_KEY = "tooltip.maxtech_lib.tier.label";
+    /** The line under a {@link #preview preview} for the kinds it does not show: "+%s more". */
+    public static final String PREVIEW_MORE_KEY = "tooltip.maxtech_lib.preview.more";
+    /** The dim last line of a drawn tooltip that shows differences: "Compared with held: %s". */
+    public static final String COMPARED_KEY = "tooltip.maxtech_lib.compare.held";
+    /** The most cells a {@link #preview preview} shows. */
+    public static final int PREVIEW_MAX = 12;
+    /** Cells to a row of a drawn {@link #preview preview}. */
+    public static final int PREVIEW_COLUMNS = 6;
 
     private final @Nullable AccentTheme theme;
     private final List<TooltipLayout.Entry> entries = new ArrayList<>();
     private final Map<TooltipSection, Component> headers = new EnumMap<>(TooltipSection.class);
+    private final List<TooltipLayout.Comparison> comparisons = new ArrayList<>();
     private TooltipSection section = TooltipSection.STATS;
     private int level;
+    private @Nullable Identifier compareGroup;
 
     TooltipBuilder(@Nullable AccentTheme theme) {
         this.theme = theme;
@@ -106,6 +119,68 @@ public final class TooltipBuilder {
     }
 
     /**
+     * What the item holds as a grid, like a shulker box's preview: the first {@link #PREVIEW_MAX} of {@code stacks} in
+     * their order (put the biggest first), {@link #PREVIEW_COLUMNS} to a row, with "+N more" under them for the rest of
+     * {@code kinds}, the number of kinds held (fewer than {@code stacks} counts as {@code stacks.size()}). Text-only
+     * views get a "name: amount" line per shown cell and the "+N more" line. Without stacks only the "+N more" line,
+     * and nothing at all when {@code kinds} is 0 too. Read the contents from the stack's own data components; a tooltip
+     * is built every frame it shows.
+     */
+    public TooltipBuilder preview(List<TooltipStack> stacks, int kinds) {
+        int shown = Math.min(stacks.size(), PREVIEW_MAX);
+        int more = Math.max(kinds, stacks.size()) - shown;
+        @Nullable
+        Component moreLine = more > 0
+                ? Component.translatable(PREVIEW_MORE_KEY, more).withStyle(ChatFormatting.GRAY)
+                : null;
+        List<TooltipStack> cells = stacks.size() == shown ? stacks : stacks.subList(0, shown);
+        boolean first = true;
+        for (int i = 0; i < shown; i++) {
+            TooltipStack stack = cells.get(i);
+            Component amount = stack.isFluid()
+                    ? AmountUnit.MILLIBUCKETS.format(stack.amount())
+                    : Component.literal(String.format(Locale.ROOT, "%,d", stack.amount()));
+            add(first ? new TooltipLayout.Preview(List.copyOf(cells), moreLine) : null,
+                    Component.translatable(STAT_KEY, stack.name(), amount).withStyle(ChatFormatting.GRAY));
+            first = false;
+        }
+        if (moreLine != null) {
+            add(first ? new TooltipLayout.Text(moreLine) : null, moreLine);
+        }
+        return this;
+    }
+
+    /**
+     * Lets this tooltip compare with other items of {@code group}: while the player holds one on the cursor (or, with
+     * nothing on the cursor, in the main hand) and hovers this one, the drawn tooltip shows how the stats marked with
+     * {@link #compare} differ, green where this item is better and red where it is worse, and a dim "Compared with
+     * held" line naming the other item. Text-only views never show differences.
+     */
+    public TooltipBuilder comparesAs(Identifier group) {
+        this.compareGroup = group;
+        return this;
+    }
+
+    /** Marks the last row as stat {@code stat} with {@code value}, more being better; see {@link #comparesAs}. */
+    public TooltipBuilder compare(String stat, long value) {
+        return compare(stat, value, true);
+    }
+
+    /**
+     * Marks the last row as stat {@code stat} with {@code value}; the difference to the other item's stat of the same
+     * name is drawn after the row's value, green on the better side. Throws {@link IllegalStateException} before the
+     * first row or after a {@link #preview preview}.
+     */
+    public TooltipBuilder compare(String stat, long value, boolean higherIsBetter) {
+        TooltipLayout.@Nullable Row row = entries.isEmpty() ? null : entries.getLast().row();
+        if (row == null || row instanceof TooltipLayout.Preview) {
+            throw new IllegalStateException("compare needs a stat row before it: " + stat);
+        }
+        comparisons.add(new TooltipLayout.Comparison(stat, value, higherIsBetter, row));
+        return this;
+    }
+
+    /**
      * Adds the rows {@code rows} adds as rows a drawn tooltip shows only while {@code detail}'s key is held; text-only
      * views get them always. The current group and level are the same again afterwards.
      */
@@ -126,7 +201,7 @@ public final class TooltipBuilder {
     public TooltipLayout build() {
         List<TooltipLayout.Entry> sorted = new ArrayList<>(entries);
         sorted.sort(Comparator.comparing(TooltipLayout.Entry::section));
-        return new TooltipLayout(sorted, headers, theme);
+        return new TooltipLayout(sorted, headers, theme, compareGroup, comparisons);
     }
 
     /**
@@ -144,7 +219,7 @@ public final class TooltipBuilder {
         Tooltips.offer(layout);
     }
 
-    private TooltipBuilder add(TooltipLayout.Row row, Component text) {
+    private TooltipBuilder add(TooltipLayout.@Nullable Row row, Component text) {
         entries.add(new TooltipLayout.Entry(section, level, row, text));
         return this;
     }
