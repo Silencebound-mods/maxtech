@@ -58,6 +58,18 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.hub.tankCapacity.tooltip", "Nutrient the lab hub's tank holds, in mB.");
         add("maxtech_farms.configuration.mixer", "Mixer");
         add("maxtech_farms.configuration.mixer.tankCapacity", "Tank capacity (mB)");
+        add("maxtech_farms.configuration.mixer.boneMealPerRun", "Bone meal per run");
+        add("maxtech_farms.configuration.mixer.boneMealPerRun.tooltip", "Bone meal one mixer run uses.");
+        add("maxtech_farms.configuration.mixer.waterPerRun", "Water per run (mB)");
+        add("maxtech_farms.configuration.mixer.waterPerRun.tooltip",
+                "Water one mixer run uses, in mB; at most the tank capacity, or the mixer never runs.");
+        add("maxtech_farms.configuration.mixer.mediumPerRun", "Medium per run (mB)");
+        add("maxtech_farms.configuration.mixer.mediumPerRun.tooltip",
+                "Medium one mixer run makes, in mB; at most the tank capacity, or the mixer never runs.");
+        add("maxtech_farms.configuration.mixer.durationTicks", "Ticks per run");
+        add("maxtech_farms.configuration.mixer.durationTicks.tooltip", "Ticks one mixer run takes.");
+        add("maxtech_farms.configuration.mixer.muPerTick", "MU per tick");
+        add("maxtech_farms.configuration.mixer.muPerTick.tooltip", "MU the mixer draws each tick of a run.");
         add("maxtech_farms.configuration.mixer.tankCapacity.tooltip",
                 "Water and medium each of the mixer's two tanks hold, in mB.");
         add("maxtech_farms.configuration.preset", "Preset");

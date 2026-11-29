@@ -6,5 +6,10 @@
   "canister.smallMb": 1000,
   "canister.mediumMb": 4000,
   "canister.largeMb": 16000,
-  "mixer.tankCapacity": 4000
+  "mixer.tankCapacity": 4000,
+  "mixer.boneMealPerRun": 1,
+  "mixer.waterPerRun": 1000,
+  "mixer.mediumPerRun": 1000,
+  "mixer.durationTicks": 100,
+  "mixer.muPerTick": 10
 }

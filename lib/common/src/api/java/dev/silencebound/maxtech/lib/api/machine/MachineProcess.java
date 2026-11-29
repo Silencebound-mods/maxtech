@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -141,6 +142,7 @@ public interface MachineProcess {
         };
         private Runnable onChange = () -> {
         };
+        private @Nullable UnaryOperator<MachineRecipe> adjuster;
 
         private Builder(MachineRecipeType type) {
             this.type = Objects.requireNonNull(type, "type");
@@ -217,6 +219,21 @@ public interface MachineProcess {
         }
 
         /**
+         * Changes every recipe of the type before the process matches it, so a mod's config can set a recipe's amounts,
+         * duration or energy while the recipe data still says what is made from what. The adjuster returns a recipe of
+         * the same type (it must fit the shape) and gives the same result for the same recipe until the config it reads
+         * changes. It runs on the server thread on every lookup, which happens when inputs or the mode change (a
+         * finished run changes them), never per tick; a changed config applies from the next lookup. A run in progress
+         * goes on with its progress when that lookup adjusts the same recipe to new numbers, so it can end earlier or
+         * later than it started out to. Pass the same adjuster to {@code MachineRecipeViews.register} so recipe viewers
+         * show the adjusted numbers.
+         */
+        public Builder recipeAdjuster(UnaryOperator<MachineRecipe> adjuster) {
+            this.adjuster = Objects.requireNonNull(adjuster, "adjuster");
+            return this;
+        }
+
+        /**
          * The process. Throws {@link IllegalArgumentException} when the slots or tanks do not cover the type's shape:
          * missing slots for a shape with slots, a slot range outside the slots or overlapping inputs and outputs, or
          * tank counts other than the shape's.
@@ -246,7 +263,7 @@ public interface MachineProcess {
             return MachineProcessFactory.get()
                     .create(new MachineProcessFactory.Spec(type, items, firstInput, firstOutput,
                             List.copyOf(inputTanks), List.copyOf(outputTanks), energy, redstone, tasks, onStatus,
-                            onChange));
+                            onChange, adjuster));
         }
 
         private static void checkRange(String what, int from, int count, int size) {

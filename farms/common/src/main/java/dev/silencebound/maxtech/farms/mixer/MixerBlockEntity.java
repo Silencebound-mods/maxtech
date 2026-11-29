@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.lib.api.machine.MachineProcess;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -46,6 +47,7 @@ public final class MixerBlockEntity extends BlockEntity {
     private final MachineProcess process;
     private @Nullable MixerFluidHandler fluidHandler;
     private Function<ServerLevel, TaskGroup> groups = FarmsTasks::group;
+    private Supplier<MixerNumbers> numbers = FarmsServerConfig::mixerNumbers;
     /** The lab network whose lab tubes touch the mixer; it powers the mixer from the lab hub. */
     private @Nullable LabNetwork lab;
 
@@ -55,7 +57,9 @@ public final class MixerBlockEntity extends BlockEntity {
         water = FluidTank.create(capacity, key -> key.fluid().is(MixerRecipes.WATER), this::waterChanged);
         medium = FluidTank.create(capacity, key -> key.fluid().is(NutrientTags.MEDIA), this::mediumChanged);
         process = MachineProcess.builder(MixerRecipes.TYPE).items(slots, INPUT, 1).inputTank(water).outputTank(medium)
-                .energy(energy).tasks(level -> groups.apply(level)).onChange(this::setChanged).build();
+                .energy(energy).tasks(level -> groups.apply(level))
+                .recipeAdjuster(recipe -> MixerRecipes.adjust(recipe, numbers.get())).onChange(this::setChanged)
+                .build();
     }
 
     /**
@@ -69,6 +73,15 @@ public final class MixerBlockEntity extends BlockEntity {
             process.stop();
             process.start(server, worldPosition);
         }
+    }
+
+    /**
+     * Reads the mixer's numbers from {@code numbers} instead of the server config, from the next recipe lookup on: a
+     * test changes them without a config file.
+     */
+    @VisibleForTesting
+    public void useNumbers(Supplier<MixerNumbers> numbers) {
+        this.numbers = numbers;
     }
 
     /** The input slot. */

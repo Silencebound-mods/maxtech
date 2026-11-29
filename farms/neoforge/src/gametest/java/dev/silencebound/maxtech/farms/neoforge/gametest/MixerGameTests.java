@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.CanisterItem;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
@@ -77,6 +78,7 @@ public final class MixerGameTests {
             Map.entry("mixer_makes_medium", MixerGameTests::makesMedium),
             Map.entry("mixer_waits_for_power", MixerGameTests::waitsForPower),
             Map.entry("mixer_waits_for_room", MixerGameTests::waitsForRoom),
+            Map.entry("mixer_config_numbers", MixerGameTests::configNumbers),
             Map.entry("mixer_idle_sleeps", MixerGameTests::idleSleeps),
             Map.entry("mixer_lab_powers", MixerGameTests::labPowers),
             Map.entry("mixer_save_mid_run", MixerGameTests::saveMidRun),
@@ -129,6 +131,35 @@ public final class MixerGameTests {
                     helper.assertValueEqual(mixer.water().amount(), 0L, "all water used");
                     helper.assertValueEqual(mixer.slots().stack(MixerBlockEntity.INPUT).getCount(), 1,
                             "bone meal left");
+                }).thenSucceed();
+    }
+
+    /**
+     * The mixer's numbers come from config, not the recipe: 2 bone meal and 500 mB water make 250 mB medium in 40 ticks
+     * at 20 MU per tick, and the run does not end earlier; numbers changed afterwards apply to the next run.
+     */
+    private static void configNumbers(GameTestHelper helper) {
+        MixerBlockEntity mixer = mixer(helper);
+        MixerNumbers[] numbers = {new MixerNumbers(2, 500, 250, 40, 20)};
+        mixer.useNumbers(() -> numbers[0]);
+        power(helper, mixer);
+        mixer.water().set(FluidKey.of(Fluids.WATER), WATER);
+        mixer.slots().set(MixerBlockEntity.INPUT, new ItemStack(Items.BONE_MEAL, 3));
+        helper.startSequence().thenExecuteAfter(30, () -> {
+            helper.assertValueEqual(mixer.medium().amount(), 0L, "medium before the 40 ticks are over");
+        }).thenWaitUntil(() -> helper.assertValueEqual(mixer.medium().amount(), 250L, "medium after one run"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(mixer.water().amount(), 500L, "water used");
+                    helper.assertValueEqual(mixer.slots().stack(MixerBlockEntity.INPUT).getCount(), 1,
+                            "bone meal used");
+                    // Config change: the next run takes 1 bone meal and 100 mB water and makes 400 mB in 20 ticks.
+                    numbers[0] = new MixerNumbers(1, 100, 400, 20, 10);
+                    mixer.slots().set(MixerBlockEntity.INPUT, new ItemStack(Items.BONE_MEAL, 2));
+                }).thenWaitUntil(() -> helper.assertValueEqual(mixer.medium().amount(), 650L, "medium after run two"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(mixer.water().amount(), 400L, "water used by the new numbers");
+                    helper.assertValueEqual(mixer.slots().stack(MixerBlockEntity.INPUT).getCount(), 1,
+                            "bone meal used by the new numbers");
                 }).thenSucceed();
     }
 
