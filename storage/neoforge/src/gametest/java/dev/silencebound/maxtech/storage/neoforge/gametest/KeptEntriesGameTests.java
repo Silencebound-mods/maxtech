@@ -5,6 +5,16 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlockEntity;
 import dev.silencebound.maxtech.storage.bridge.BridgeContent;
@@ -29,6 +39,7 @@ import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.mail.MailData;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -39,28 +50,25 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Saved data naming an item of a removed mod: the unknown entry is kept as saved and written back unchanged, while
@@ -75,8 +83,7 @@ public final class KeptEntriesGameTests {
     static final long KEPT_COUNT = 640;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -104,9 +111,9 @@ public final class KeptEntriesGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -146,8 +153,7 @@ public final class KeptEntriesGameTests {
             CellInventory cell = loaded.mount(id, type, CellContent.SMALL_STORAGE_CELL.get().casing(), data, () -> {
             });
             if (cell == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(
-                        "a cell with a kept key did not mount");
+                throw new GameTestAssertException("a cell with a kept key did not mount");
             }
             long keptBytes = CellBytes.bytes(KEPT_COUNT, StorageServerConfig.CELL_KIND_BYTES.getAsLong(),
                     type.unitsPerByte(StackKey.Kind.ITEM));
@@ -163,8 +169,8 @@ public final class KeptEntriesGameTests {
 
             CompoundTag changed = (CompoundTag) CellStorage.CODEC.encodeStart(ops, loaded).getOrThrow();
             CompoundTag changedContents = contents(helper, changed, id);
-            helper.assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(changedContents, "keys")
-                    .contains(unknownKey()), "the unknown key is saved after a change");
+            helper.assertTrue(Nbt.getListOrEmpty(changedContents, "keys").contains(unknownKey()),
+                    "the unknown key is saved after a change");
             CellStorage reloaded = CellStorage.CODEC.parse(ops, changed).getOrThrow();
             helper.assertValueEqual(reloaded.amount(id, COBBLE), 0L, "cobblestone after the reload");
             helper.assertValueEqual(reloaded.keptKinds(id), 1, "kept kinds after the reload");
@@ -176,20 +182,18 @@ public final class KeptEntriesGameTests {
             CellInventory remount = last.mount(id, type, CellContent.SMALL_STORAGE_CELL.get().casing(), data, () -> {
             });
             if (remount == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the reloaded cell did not mount");
+                throw new GameTestAssertException("the reloaded cell did not mount");
             }
             CellGameTests.insert(remount, COBBLE, 1);
             CellGameTests.extract(remount, COBBLE, 1);
             CompoundTag reencoded = (CompoundTag) CellStorage.CODEC.encodeStart(ops, last).getOrThrow();
             helper.assertTrue(last.lastEncodedCells() > 0, "the cell was not encoded again");
             CompoundTag reencodedContents = contents(helper, reencoded, id);
-            ListTag keys = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(reencodedContents, "keys");
+            ListTag keys = Nbt.getListOrEmpty(reencodedContents, "keys");
             int index = keys.indexOf(unknownKey());
             helper.assertTrue(index >= 0, "the unknown key after a re-encode");
-            int[] indices = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(reencodedContents, "indices")
-                    .orElseThrow();
-            long[] counts = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongArray(reencodedContents, "counts")
-                    .orElseThrow();
+            int[] indices = Nbt.getIntArray(reencodedContents, "indices").orElseThrow();
+            long[] counts = Nbt.getLongArray(reencodedContents, "counts").orElseThrow();
             for (int i = 0; i < indices.length; i++) {
                 if (indices[i] == index) {
                     count += counts[i];
@@ -235,7 +239,7 @@ public final class KeptEntriesGameTests {
                     () -> {
                     });
             if (cell == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the cell did not mount");
+                throw new GameTestAssertException("the cell did not mount");
             }
             loaded.unmount(cell);
             helper.assertTrue(loaded.contains(id), "a cell holding only a kept key was forgotten on unmount");
@@ -279,8 +283,7 @@ public final class KeptEntriesGameTests {
     private static void bulkDrive(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, BulkContent.BULK_DRIVE.get());
-        BulkDriveBlockEntity drive = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pos, BulkDriveBlockEntity.class);
+        BulkDriveBlockEntity drive = GameTestHelpers.getBlockEntity(helper, pos, BulkDriveBlockEntity.class);
         CompoundTag tag = drive.saveWithoutMetadata(helper.getLevel().registryAccess());
         CompoundTag contents = new CompoundTag();
         CompoundTag key = new CompoundTag();
@@ -292,30 +295,24 @@ public final class KeptEntriesGameTests {
         helper.assertValueEqual(drive.store().count(), 0L, "count of a drive with unknown contents");
         helper.assertValueEqual(CellGameTests.insert(drive.store(), COBBLE, 5), 0L, "inserted into a kept drive");
         CompoundTag again = drive.saveWithoutMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(again, "contents"),
-                contents, "contents saved back");
+        helper.assertValueEqual(Nbt.getCompoundOrEmpty(again, "contents"), contents, "contents saved back");
         ItemStack item = drive.toItemStack();
-        net.minecraft.world.item.component.CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
+        CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "the drive item carries no block entity data");
+            throw new GameTestAssertException("the drive item carries no block entity data");
         }
-        helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
-                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data), "contents"),
-                contents, "contents on the item");
+        helper.assertValueEqual(Nbt.getCompoundOrEmpty(TypedEntityData.copyTagWithoutId(data), "contents"), contents,
+                "contents on the item");
 
         // Placed again from that item, as vanilla's BlockItem does: block entity data, then the item's components.
         BlockPos other = new BlockPos(3, 1, 1);
         helper.setBlock(other, BulkContent.BULK_DRIVE.get());
-        BulkDriveBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                other, BulkDriveBlockEntity.class);
+        BulkDriveBlockEntity placed = GameTestHelpers.getBlockEntity(helper, other, BulkDriveBlockEntity.class);
         data.loadInto(placed, helper.getLevel().registryAccess());
         placed.applyComponentsFromItemStack(item);
         helper.assertValueEqual(CellGameTests.insert(placed.store(), COBBLE, 5), 0L, "inserted into a placed drive");
         helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt
-                        .getCompoundOrEmpty(placed.saveWithoutMetadata(helper.getLevel().registryAccess()), "contents"),
+                Nbt.getCompoundOrEmpty(placed.saveWithoutMetadata(helper.getLevel().registryAccess()), "contents"),
                 contents, "contents of the placed drive");
         helper.succeed();
     }
@@ -367,7 +364,7 @@ public final class KeptEntriesGameTests {
         unknownStack.putString("id", MISSING);
         UUID player = UUID.randomUUID();
         CompoundTag inbox = new CompoundTag();
-        inbox.put("player", UUIDUtil.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, player).getOrThrow());
+        inbox.put("player", UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, player).getOrThrow());
         inbox.putString("name", "kept");
         ListTag stacks = new ListTag();
         stacks.add(ItemStack.CODEC.encodeStart(ops, cobble).getOrThrow());
@@ -388,14 +385,13 @@ public final class KeptEntriesGameTests {
         rows.add(unknownRow);
         BlockPos controllerPos = new BlockPos(1, 1, 1);
         helper.setBlock(controllerPos, ControllerContent.CONTROLLER.get());
-        ControllerBlockEntity controller = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, controllerPos, ControllerBlockEntity.class);
+        ControllerBlockEntity controller = GameTestHelpers.getBlockEntity(helper, controllerPos,
+                ControllerBlockEntity.class);
         CompoundTag controllerTag = controller.saveWithoutMetadata(helper.getLevel().registryAccess());
         controllerTag.put("recovery", rows);
         load(helper, controller, controllerTag);
         helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt
-                        .getListOrEmpty(controller.saveWithoutMetadata(helper.getLevel().registryAccess()), "recovery"),
+                Nbt.getListOrEmpty(controller.saveWithoutMetadata(helper.getLevel().registryAccess()), "recovery"),
                 rows, "recovery rows saved back");
 
         CompoundTag held = new CompoundTag();
@@ -405,23 +401,21 @@ public final class KeptEntriesGameTests {
         heldList.add(held);
         BlockPos bridgePos = new BlockPos(3, 1, 1);
         helper.setBlock(bridgePos, BridgeContent.BRIDGE_TIER_1.get());
-        BridgeBlockEntity bridge = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                bridgePos, BridgeBlockEntity.class);
+        BridgeBlockEntity bridge = GameTestHelpers.getBlockEntity(helper, bridgePos, BridgeBlockEntity.class);
         CompoundTag bridgeTag = bridge.saveWithoutMetadata(helper.getLevel().registryAccess());
         bridgeTag.put("held", heldList);
         load(helper, bridge, bridgeTag);
         helper.assertTrue(bridge.holdsAnything(), "a bridge with kept held entries holds nothing");
         helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt
-                        .getListOrEmpty(bridge.saveWithoutMetadata(helper.getLevel().registryAccess()), "held"),
-                heldList, "held entries saved back");
+                Nbt.getListOrEmpty(bridge.saveWithoutMetadata(helper.getLevel().registryAccess()), "held"), heldList,
+                "held entries saved back");
         ItemStack bridgeItem = new ItemStack(BridgeContent.BRIDGE_TIER_1.get());
         bridge.writeHeld(bridgeItem, helper.getLevel().registryAccess());
-        net.minecraft.world.item.component.CustomData bridgeData = bridgeItem.get(DataComponents.BLOCK_ENTITY_DATA);
-        helper.assertValueEqual(bridgeData == null
-                ? new ListTag()
-                : dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
-                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(bridgeData), "held"),
+        CustomData bridgeData = bridgeItem.get(DataComponents.BLOCK_ENTITY_DATA);
+        helper.assertValueEqual(
+                bridgeData == null
+                        ? new ListTag()
+                        : Nbt.getListOrEmpty(TypedEntityData.copyTagWithoutId(bridgeData), "held"),
                 heldList, "held entries on the bridge item");
 
         CompoundTag expected = new CompoundTag();
@@ -431,14 +425,13 @@ public final class KeptEntriesGameTests {
         expectedList.add(expected);
         BlockPos providerPos = new BlockPos(5, 1, 1);
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get());
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
+                PatternProviderBlockEntity.class);
         CompoundTag providerTag = provider.saveWithoutMetadata(helper.getLevel().registryAccess());
         providerTag.put("expected", expectedList);
         load(helper, provider, providerTag);
         helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt
-                        .getListOrEmpty(provider.saveWithoutMetadata(helper.getLevel().registryAccess()), "expected"),
+                Nbt.getListOrEmpty(provider.saveWithoutMetadata(helper.getLevel().registryAccess()), "expected"),
                 expectedList, "expected outputs saved back");
         helper.succeed();
     }
@@ -461,7 +454,7 @@ public final class KeptEntriesGameTests {
                 CellData.of(CellContent.ITEM_TYPE.id(), List.of(CellContent.MEMORY_MODULE_1.get())).withId(id), () -> {
                 });
         if (filling == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("could not fill the scratch cell");
+            throw new GameTestAssertException("could not fill the scratch cell");
         }
         CellGameTests.insert(filling, COBBLE, Math.max(cobble, 1));
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
@@ -477,14 +470,13 @@ public final class KeptEntriesGameTests {
             contents.putLongArray("counts", new long[]{KEPT_COUNT});
         }
         Tag entry = null;
-        for (Tag cell : dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "cells")) {
-            if (cell instanceof CompoundTag tag
-                    && dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, "id", 0) == id) {
+        for (Tag cell : Nbt.getListOrEmpty(saved, "cells")) {
+            if (cell instanceof CompoundTag tag && Nbt.getLongOr(tag, "id", 0) == id) {
                 entry = tag;
             }
         }
         if (entry == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("No saved scratch cell " + id));
+            throw new GameTestAssertException(("No saved scratch cell " + id));
         }
         // Into the live storage, not a replacement of it: other tests have cells mounted there.
         server.loadSavedCellForTests(ops, entry);
@@ -503,13 +495,13 @@ public final class KeptEntriesGameTests {
 
     /** Adds the unknown key with {@link #KEPT_COUNT} to a saved palette. */
     static void addUnknown(CompoundTag contents) {
-        ListTag keys = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(contents, "keys");
+        ListTag keys = Nbt.getListOrEmpty(contents, "keys");
         keys.add(unknownKey());
         contents.put("keys", keys);
-        int[] indices = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(contents, "indices").orElseThrow();
-        long[] counts = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongArray(contents, "counts").orElseThrow();
-        int[] moreIndices = java.util.Arrays.copyOf(indices, indices.length + 1);
-        long[] moreCounts = java.util.Arrays.copyOf(counts, counts.length + 1);
+        int[] indices = Nbt.getIntArray(contents, "indices").orElseThrow();
+        long[] counts = Nbt.getLongArray(contents, "counts").orElseThrow();
+        int[] moreIndices = Arrays.copyOf(indices, indices.length + 1);
+        long[] moreCounts = Arrays.copyOf(counts, counts.length + 1);
         moreIndices[indices.length] = keys.size() - 1;
         moreCounts[counts.length] = KEPT_COUNT;
         contents.putIntArray("indices", moreIndices);
@@ -518,12 +510,11 @@ public final class KeptEntriesGameTests {
 
     /** The saved contents of cell {@code id} in a saved cell storage; the live tag, so changes go into the save. */
     static CompoundTag contents(GameTestHelper helper, CompoundTag storage, long id) {
-        for (Tag entry : dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(storage, "cells")) {
-            if (entry instanceof CompoundTag cell
-                    && dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(cell, "id", 0) == id) {
+        for (Tag entry : Nbt.getListOrEmpty(storage, "cells")) {
+            if (entry instanceof CompoundTag cell && Nbt.getLongOr(cell, "id", 0) == id) {
                 return cell.getCompound("contents");
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(("No saved cell " + id));
+        throw new GameTestAssertException(("No saved cell " + id));
     }
 }

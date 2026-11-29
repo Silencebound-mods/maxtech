@@ -3,6 +3,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -34,8 +38,8 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -45,8 +49,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The pattern overview and pattern priorities (M7C items 1 and 2): the terminal tab lists both providers' patterns with
@@ -103,8 +105,8 @@ public final class PatternOverviewGameTests {
         helper.setBlock(pos.north(), Blocks.STONE);
         helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
                 Direction.NORTH));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, pos,
+                PatternProviderBlockEntity.class);
         for (int i = 0; i < patterns.size(); i++) {
             provider.logic().slots().setItem(i, PatternItem.encode(patterns.get(i)));
         }
@@ -114,7 +116,7 @@ public final class PatternOverviewGameTests {
     private static NetworkState network(PatternProviderBlockEntity provider) {
         NetworkState network = provider.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the provider is in no network");
+            throw new GameTestAssertException("the provider is in no network");
         }
         return network;
     }
@@ -122,9 +124,7 @@ public final class PatternOverviewGameTests {
     private static CraftingSession session(GameTestHelper helper, ServerPlayer player, List<CustomPacketPayload> sent,
             int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                        NetworkGameTests.at(4), TerminalBlockEntity.class),
-                update -> {
+                GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), TerminalBlockEntity.class), update -> {
                 }, sent::add);
         player.containerMenu = menu;
         return Objects.requireNonNull(menu.crafting());
@@ -136,7 +136,7 @@ public final class PatternOverviewGameTests {
                 return patterns;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("no pattern list sent");
+        throw new GameTestAssertException("no pattern list sent");
     }
 
     /** Owner and crafter on a secured network with two providers and a terminal. */
@@ -284,8 +284,8 @@ public final class PatternOverviewGameTests {
             helper.assertTrue(PatternOverview.find(network, pos, Direction.SOUTH) == null, "wrong facing");
             helper.assertFalse(PatternOverview.open(mine, new PatternOverview.Open(61, pos.above(), Direction.NORTH)),
                     "no provider there");
-            TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, NetworkGameTests.at(4), TerminalBlockEntity.class);
+            TerminalBlockEntity terminal = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                    TerminalBlockEntity.class);
             Predicate<Player> valid = PatternOverview.remoteValid(provider.logic(), network, terminal);
             BlockPos at = helper.absolutePos(NetworkGameTests.at(4)).above();
             players[0].setPos(at.getX(), at.getY(), at.getZ());

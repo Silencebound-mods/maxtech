@@ -6,6 +6,9 @@ import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -26,8 +29,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.tags.ItemTags;
@@ -35,7 +38,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -109,8 +111,7 @@ public final class PlannerGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(patterns);
         return host;
     }
@@ -118,7 +119,7 @@ public final class PlannerGameTests {
     private static NetworkState network(CraftingTestContent.Host host) {
         NetworkState network = host.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern host is in no network");
+            throw new GameTestAssertException("the pattern host is in no network");
         }
         return network;
     }

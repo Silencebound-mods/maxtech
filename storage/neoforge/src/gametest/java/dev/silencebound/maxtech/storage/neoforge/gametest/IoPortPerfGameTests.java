@@ -3,8 +3,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
+import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
@@ -15,13 +17,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -79,8 +81,7 @@ public final class IoPortPerfGameTests {
         for (int i = 0; i < PORTS; i++) {
             BlockPos pos = NetworkGameTests.at(2 + STORES + i);
             helper.setBlock(pos, IoPortContent.IO_PORT.get());
-            ports.add(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                    IoPortBlockEntity.class));
+            ports.add(GameTestHelpers.getBlockEntity(helper, pos, IoPortBlockEntity.class));
         }
         long total = PORTS * PER_KIND * KINDS.size();
         long[] movedAtStart = new long[1];
@@ -122,7 +123,7 @@ public final class IoPortPerfGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             for (IoPortBlockEntity port : ports) {
                 if (port.network() == null) {
-                    throw new net.minecraft.gametest.framework.GameTestAssertException("an IO port is in no network");
+                    throw new GameTestAssertException("an IO port is in no network");
                 }
             }
         }).thenExecute(() -> {
@@ -135,7 +136,7 @@ public final class IoPortPerfGameTests {
                         "the cell did not go in");
                 CellInventory cell = port.cell(0);
                 if (cell == null) {
-                    throw new net.minecraft.gametest.framework.GameTestAssertException("no cell mounted in an IO port");
+                    throw new GameTestAssertException("no cell mounted in an IO port");
                 }
                 for (StackKey kind : KINDS) {
                     helper.assertValueEqual(CellGameTests.insert(cell, kind, PER_KIND), PER_KIND, "filled " + kind);

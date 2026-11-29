@@ -2,11 +2,17 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterBlock;
@@ -29,7 +35,6 @@ import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
@@ -42,21 +47,19 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Pattern provider lock modes (B09 item 26) with real jobs: locked by a signal and without one (the job waits, names
@@ -128,8 +131,7 @@ public final class ProviderLockGameTests {
     }
 
     /** Controller, power, storage device, CPU core and the provider at {@link #PROVIDER} facing {@code machine}. */
-    private static PatternProviderBlockEntity setUp(GameTestHelper helper, CraftingPattern pattern,
-            net.minecraft.world.level.block.Block machine) {
+    private static PatternProviderBlockEntity setUp(GameTestHelper helper, CraftingPattern pattern, Block machine) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
@@ -137,8 +139,8 @@ public final class ProviderLockGameTests {
         helper.setBlock(MACHINE, machine);
         helper.setBlock(PROVIDER, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.SOUTH));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, PROVIDER, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, PROVIDER,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(pattern));
         return provider;
     }
@@ -150,8 +152,7 @@ public final class ProviderLockGameTests {
     private static NetworkState network(PatternProviderBlockEntity provider, StackKey output) {
         NetworkState network = provider.network();
         if (network == null || !network.patterns().isCraftable(output)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "the provider's pattern is not on the network");
+            throw new GameTestAssertException("the provider's pattern is not on the network");
         }
         return network;
     }
@@ -163,15 +164,15 @@ public final class ProviderLockGameTests {
         helper.assertTrue(plan.tree().complete(), "the plan is complete");
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
-        return submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                ("refused: " + submission.refusal()))).id();
+        return submission.job().orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal())))
+                .id();
     }
 
     /** Crafts of the job's root step handed to providers so far. */
     private static long sent(GameTestHelper helper, UUID id) {
         JobRun run = JobQueue.progress(helper.getLevel(), id);
         if (run == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the job has no progress");
+            throw new GameTestAssertException("the job has no progress");
         }
         return run.sent(0);
     }
@@ -180,7 +181,7 @@ public final class ProviderLockGameTests {
     private static void held(GameTestHelper helper, NetworkState network, UUID id, StuckReason reason) {
         CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id);
         if (job == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the job ended");
+            throw new GameTestAssertException("the job ended");
         }
         helper.assertValueEqual(job.state(), JobState.RUNNING, "the job waits, still running");
         List<StuckReason> reasons = new ArrayList<>();
@@ -270,9 +271,8 @@ public final class ProviderLockGameTests {
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, smelting(), 1, held, DispatchStrategy.FASTEST),
                     0, "no second batch before the result");
             helper.assertValueEqual(held.getLong(RAW_IRON), 1L, "the input stays with the caller");
-            dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, MACHINE, BarrelBlockEntity.class)
-                    .setItem(20, new ItemStack(Items.IRON_INGOT));
+            GameTestHelpers.getBlockEntity(helper, MACHINE, BarrelBlockEntity.class).setItem(20,
+                    new ItemStack(Items.IRON_INGOT));
         }).thenWaitUntil(() -> helper.assertValueEqual(network(provider, IRON).contents().amount(IRON), 1L,
                 "the ingot pulled into the network")).thenExecute(() -> {
                     helper.assertTrue(provider.logic().locked() == null, "unlocked by the result");
@@ -311,7 +311,7 @@ public final class ProviderLockGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             if (!(PartGameTests.part(helper, PartGameTests.parts(helper, 3),
                     Direction.NORTH) instanceof PatternProviderPart found)) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no provider part");
+                throw new GameTestAssertException("no provider part");
             }
             part[0] = found;
         }).thenExecute(() -> {
@@ -354,8 +354,8 @@ public final class ProviderLockGameTests {
                     "the mode in the item");
             BlockPos other = NetworkGameTests.at(4);
             helper.setBlock(other, ProviderContent.PROVIDER.get());
-            PatternProviderBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, other, PatternProviderBlockEntity.class);
+            PatternProviderBlockEntity placed = GameTestHelpers.getBlockEntity(helper, other,
+                    PatternProviderBlockEntity.class);
             placed.applyComponents(drop.getComponents(), DataComponentPatch.EMPTY);
             helper.assertValueEqual(placed.logic().lockMode(), LockMode.UNTIL_RESULT, "the mode when placed");
             helper.assertTrue(placed.logic().locked() == null, "a placed provider is not locked");
@@ -384,8 +384,8 @@ public final class ProviderLockGameTests {
         helper.setBlock(busyBarrel, Blocks.BARREL);
         helper.setBlock(busyPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity busy = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, busyPos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity busy = GameTestHelpers.getBlockEntity(helper, busyPos,
+                PatternProviderBlockEntity.class);
         busy.logic().slots().setItem(0, PatternItem.encode(smelting()));
         busy.logic().slots().setItem(1, PatternItem.encode(gold));
         UUID[] id = new UUID[1];
@@ -403,22 +403,20 @@ public final class ProviderLockGameTests {
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, IRON, 1);
             JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(UUID.randomUUID()));
-            id[0] = submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("refused: " + submission.refusal()))).id();
+            id[0] = submission.job()
+                    .orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal()))).id();
         }).thenIdle(HOLD_TICKS).thenExecute(() -> {
             helper.assertValueEqual(sent(helper, id[0]), 0L, "nothing sent while one is locked and one busy");
             held(helper, network(locked, IRON), id[0], StuckReason.LOCKED_SIGNAL);
-            BarrelBlockEntity barrel = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    busyBarrel, BarrelBlockEntity.class);
+            BarrelBlockEntity barrel = GameTestHelpers.getBlockEntity(helper, busyBarrel, BarrelBlockEntity.class);
             barrel.setItem(0, ItemStack.EMPTY);
             barrel.setItem(5, new ItemStack(Items.GOLD_INGOT));
         }).thenWaitUntil(() -> helper.assertValueEqual(sent(helper, id[0]), 1L, "the job woke and sent its batch"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(locked.logic().lastDispatch(), 0L, "the locked provider got nothing");
                     helper.assertTrue(locked.logic().locked() == StuckReason.LOCKED_SIGNAL, "and stays locked");
-                    helper.assertTrue(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, busyBarrel, BarrelBlockEntity.class).getItem(0).is(Items.RAW_IRON),
-                            "the batch went to the freed provider");
+                    helper.assertTrue(GameTestHelpers.getBlockEntity(helper, busyBarrel, BarrelBlockEntity.class)
+                            .getItem(0).is(Items.RAW_IRON), "the batch went to the freed provider");
                 }).thenSucceed();
     }
 
@@ -434,8 +432,7 @@ public final class ProviderLockGameTests {
         BlockPos at = NetworkGameTests.at(3);
         helper.setBlock(at,
                 CrafterContent.CRAFTER.get().defaultBlockState().setValue(CrafterBlock.FACING, Direction.SOUTH));
-        CrafterBlockEntity crafter = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                at, CrafterBlockEntity.class);
+        CrafterBlockEntity crafter = GameTestHelpers.getBlockEntity(helper, at, CrafterBlockEntity.class);
         crafter.logic().slots().setItem(0, PatternItem.encode(planks()));
         crafter.logic().setLockMode(LockMode.WITH_SIGNAL);
         // South of the crafter.
@@ -449,8 +446,7 @@ public final class ProviderLockGameTests {
             held(helper, crafterNetwork(crafter), id[0], StuckReason.LOCKED_SIGNAL);
             BlockPos otherPos = NetworkGameTests.at(6);
             helper.setBlock(otherPos, CrafterContent.CRAFTER.get());
-            CrafterBlockEntity other = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    otherPos, CrafterBlockEntity.class);
+            CrafterBlockEntity other = GameTestHelpers.getBlockEntity(helper, otherPos, CrafterBlockEntity.class);
             var copied = crafter.copyableSettings().copy().get();
             helper.assertTrue(!copied.has(DataComponents.CONTAINER), "the patterns are not copied");
             helper.assertTrue(!copied.has(ModDataComponents.CRAFTER_BUFFER.get()), "the results are not copied");
@@ -468,8 +464,7 @@ public final class ProviderLockGameTests {
     private static NetworkState crafterNetwork(CrafterBlockEntity crafter) {
         NetworkState network = crafter.network();
         if (network == null || !network.patterns().isCraftable(PLANKS)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "the crafter's pattern is not on the network");
+            throw new GameTestAssertException("the crafter's pattern is not on the network");
         }
         return network;
     }

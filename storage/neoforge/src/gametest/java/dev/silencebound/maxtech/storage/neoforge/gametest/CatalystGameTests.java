@@ -2,6 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -31,17 +36,14 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Catalysts and byproducts (M7C item 3) through real providers and a test machine: a byproduct that comes out after the
@@ -119,8 +121,8 @@ public final class CatalystGameTests {
         BlockPos pos = NetworkGameTests.at(3);
         helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
                 Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, pos,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(pattern));
         return provider;
     }
@@ -128,14 +130,13 @@ public final class CatalystGameTests {
     private static NetworkState network(PatternProviderBlockEntity provider) {
         NetworkState network = provider.network();
         if (network == null || network.patterns().providerCount() == 0) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the provider is in no network");
+            throw new GameTestAssertException("the provider is in no network");
         }
         return network;
     }
 
     private static CatalystTestContent.ItemMachine machine(GameTestHelper helper) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
-                CatalystTestContent.ItemMachine.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), CatalystTestContent.ItemMachine.class);
     }
 
     private static JobState state(GameTestHelper helper, UUID id) {
@@ -148,8 +149,8 @@ public final class CatalystGameTests {
         helper.assertTrue(plan.tree().complete(), "complete plan: " + plan.tree().missing());
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
-        return submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                ("refused: " + submission.refusal()))).id();
+        return submission.job().orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal())))
+                .id();
     }
 
     /**

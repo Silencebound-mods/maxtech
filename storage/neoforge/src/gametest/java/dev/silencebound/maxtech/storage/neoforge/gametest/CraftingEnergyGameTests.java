@@ -3,6 +3,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -25,8 +29,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -35,7 +39,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * A job start whose inputs cost more FE than the network holds (M7E item B): the CPU takes them in several runs as FE
@@ -86,7 +89,7 @@ public final class CraftingEnergyGameTests {
     private static NetworkState network(CraftingTestContent.Host host) {
         NetworkState network = host.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern host is in no network");
+            throw new GameTestAssertException("the pattern host is in no network");
         }
         return network;
     }
@@ -94,7 +97,7 @@ public final class CraftingEnergyGameTests {
     private static JobRun run(GameTestHelper helper, UUID id) {
         JobRun run = JobQueue.progress(helper.getLevel(), id);
         if (run == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no progress for the job");
+            throw new GameTestAssertException("no progress for the job");
         }
         return run;
     }
@@ -127,8 +130,7 @@ public final class CraftingEnergyGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(PATTERN));
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         boolean[] slow = new boolean[1];
@@ -151,8 +153,8 @@ public final class CraftingEnergyGameTests {
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, TORCH, 1);
             JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(UUID.randomUUID()));
-            id[0] = submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("refused: " + submission.refusal()))).id();
+            id[0] = submission.job()
+                    .orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal()))).id();
         }).thenWaitUntil(() -> helper.assertValueEqual(run(helper, id[0]).need().size(), 3, "two kinds taken"))
                 .thenExecute(() -> {
                     NetworkState network = network(host);
@@ -199,7 +201,6 @@ public final class CraftingEnergyGameTests {
         RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, helper.getLevel().registryAccess());
         Tag saved = CraftingRuns.CODEC.encodeStart(ops, CraftingRuns.get(helper.getLevel())).getOrThrow();
         CraftingRuns loaded = CraftingRuns.CODEC.parse(ops, saved).getOrThrow();
-        dev.silencebound.maxtech.lib.shim.saving.SavedDataType.set(helper.getLevel().getDataStorage(),
-                CraftingRuns.TYPE, loaded);
+        SavedDataType.set(helper.getLevel().getDataStorage(), CraftingRuns.TYPE, loaded);
     }
 }

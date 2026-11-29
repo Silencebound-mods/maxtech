@@ -1,37 +1,38 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.logic.GraphText;
-import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
+import dev.silencebound.maxtech.storage.logic.GraphText;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSharing;
 import dev.silencebound.maxtech.storage.logic.controller.LogicCard;
 import dev.silencebound.maxtech.storage.logic.controller.LogicCardItem;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
+import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.logic.controller.SharePayloads;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Logic cards and the in-game clipboard (M7L2 sharing): a rule written to a card from one controller and loaded on
@@ -192,7 +193,7 @@ public final class LogicCardGameTests {
                     .orElseThrow();
             // Random letters hardly compress: well over the import length as text, ignored by the graph codec.
             StringBuilder padding = new StringBuilder();
-            java.util.Random random = new java.util.Random(7);
+            Random random = new Random(7);
             for (int i = 0; i < 2 * StorageServerConfig.LOGIC_MAX_IMPORT_LENGTH.getAsInt(); i++) {
                 padding.append((char) ('!' + random.nextInt(90)));
             }

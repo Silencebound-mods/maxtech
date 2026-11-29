@@ -1,8 +1,13 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,16 +16,12 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.locale.Language;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Every item, block and entity type the mod registers, and every line its content declares under a key of its own, has
@@ -33,8 +34,7 @@ public final class StorageLangGameTests {
     private static final String NAME = "lang_keys_resolve";
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_7x2x3");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAME, () -> StorageLangGameTests::resolve);
@@ -48,8 +48,7 @@ public final class StorageLangGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("lang"));
         event.registerTest(MaxtechStorage.id(NAME),
                 new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                MaxtechStorage.id(NAME)),
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(NAME)),
                         new TestData<>(environment, STRUCTURE, 20, 0, true)));
     }
 

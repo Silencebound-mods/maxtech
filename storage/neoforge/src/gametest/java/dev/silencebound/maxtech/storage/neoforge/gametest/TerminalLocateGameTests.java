@@ -4,6 +4,13 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
@@ -22,22 +29,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The terminal's locate action (M7C item 4): it names every block holding an item with the amount and, for a drive, the
@@ -71,9 +74,9 @@ public final class TerminalLocateGameTests {
                 .registerEnvironment(MaxtechStorage.id("terminal_locate"), StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -89,14 +92,13 @@ public final class TerminalLocateGameTests {
         BlockState state = TerminalContent.TERMINAL.get().defaultBlockState().setValue(TerminalBlock.FACING,
                 Direction.SOUTH);
         helper.setBlock(terminal, state);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, terminal,
-                TerminalBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, terminal, TerminalBlockEntity.class);
     }
 
     private static NetworkState net(TerminalBlockEntity terminal) {
         NetworkState network = terminal.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("Terminal has no network");
+            throw new GameTestAssertException("Terminal has no network");
         }
         return network;
     }
@@ -113,8 +115,8 @@ public final class TerminalLocateGameTests {
             CellGameTests.mounted(helper, drive, 1).insert(COBBLE, 30, transaction);
             transaction.commit();
         }
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                TestStorage.TestDevice.class).provider.setDirect(COBBLE, 50);
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), TestStorage.TestDevice.class).provider
+                .setDirect(COBBLE, 50);
     }
 
     private static boolean outlined(GameTestHelper helper, HighlightRequest request, BlockPos relative) {

@@ -7,6 +7,9 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.info.InfoLookups;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
 import dev.silencebound.maxtech.storage.cable.CableContent;
@@ -22,17 +25,16 @@ import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Hubs (M7N item 2, PRD 7.2 Channels with hubs): the devices behind a hub count against the hub and use one channel
@@ -205,15 +207,13 @@ public final class HubGameTests {
                 }).thenWaitUntil(() -> {
                     NetworkState network = NetworkGameTests.state(helper, controller);
                     for (BlockPos pos : late) {
-                        TestStorage.TestDevice device = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                                .getBlockEntity(helper, pos, TestStorage.TestDevice.class);
+                        TestStorage.TestDevice device = GameTestHelpers.getBlockEntity(helper, pos,
+                                TestStorage.TestDevice.class);
                         helper.assertTrue(device.deviceLink().offlineBy() == network, "a late device is online");
                     }
                     for (BlockPos pos : old) {
-                        helper.assertTrue(
-                                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                                        .getBlockEntity(helper, pos, TestStorage.TestDevice.class).network() == network,
-                                "an old device lost its channel");
+                        helper.assertTrue(GameTestHelpers.getBlockEntity(helper, pos, TestStorage.TestDevice.class)
+                                .network() == network, "an old device lost its channel");
                     }
                 }).thenExecute(() -> {
                     TranslatableContents line = offlineLine(helper, late.get(0));
@@ -274,10 +274,8 @@ public final class HubGameTests {
             for (TestStorage.TestDevice device : inner) {
                 helper.assertTrue(device.network() == network, "a device behind both hubs is elsewhere");
             }
-            helper.assertTrue(
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, new BlockPos(9, 1, 1), HubBlockEntity.class).network() == network,
-                    "the inner hub is elsewhere");
+            helper.assertTrue(GameTestHelpers.getBlockEntity(helper, new BlockPos(9, 1, 1), HubBlockEntity.class)
+                    .network() == network, "the inner hub is elsewhere");
             helper.assertValueEqual(network.hubChannels(outerHub), 2, "the outer hub counts a device and a hub");
             helper.assertValueEqual(network.hubChannels(innerHub), 3, "the inner hub counts its devices");
             helper.assertValueEqual(network.segmentChannels(helper.absolutePos(new BlockPos(2, 1, 1)).asLong()), 1,
@@ -348,13 +346,11 @@ public final class HubGameTests {
         helper.assertValueEqual(network.hubChannels(hub), 16, "devices counting against the hub");
         for (BlockPos pos : old) {
             helper.assertTrue(
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, pos, TestStorage.TestDevice.class).network() == network,
+                    GameTestHelpers.getBlockEntity(helper, pos, TestStorage.TestDevice.class).network() == network,
                     "an old device is offline");
         }
         for (BlockPos pos : late) {
-            TestStorage.TestDevice device = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, pos, TestStorage.TestDevice.class);
+            TestStorage.TestDevice device = GameTestHelpers.getBlockEntity(helper, pos, TestStorage.TestDevice.class);
             helper.assertTrue(device.deviceLink().offlineBy() == network, "a late device is not offline");
             helper.assertValueEqual(device.deviceLink().channelShortage().orElseThrow().kind(),
                     ChannelShortage.Kind.HUB, "what a late device waits for");
@@ -440,8 +436,7 @@ public final class HubGameTests {
         BlockPos abs = helper.absolutePos(pos);
         BlockEntity entity = helper.getLevel().getBlockEntity(abs);
         if (entity == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("Nothing to unload at " + pos.toShortString()));
+            throw new GameTestAssertException(("Nothing to unload at " + pos.toShortString()));
         }
         CompoundTag tag = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
         entity.onChunkUnloaded();
@@ -455,8 +450,7 @@ public final class HubGameTests {
         BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
                 helper.getLevel().registryAccess());
         if (loaded == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("Nothing loaded at " + pos.toShortString()));
+            throw new GameTestAssertException(("Nothing loaded at " + pos.toShortString()));
         }
         helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(loaded);
     }
@@ -497,8 +491,7 @@ public final class HubGameTests {
         BlockPos absolute = helper.absolutePos(pos);
         BlockInfoProvider provider = InfoLookups.BLOCK.find(helper.getLevel(), absolute, null);
         if (provider == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("No block info at " + pos.toShortString()));
+            throw new GameTestAssertException(("No block info at " + pos.toShortString()));
         }
         List<Component> lines = new ArrayList<>();
         provider.addInfo(new BlockInfoRequest(helper.getLevel(), absolute, null, null, BlockInfoRequest.Detail.FULL),
@@ -509,7 +502,6 @@ public final class HubGameTests {
                 return translatable;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                ("No hub-full line at " + pos.toShortString()));
+        throw new GameTestAssertException(("No hub-full line at " + pos.toShortString()));
     }
 }

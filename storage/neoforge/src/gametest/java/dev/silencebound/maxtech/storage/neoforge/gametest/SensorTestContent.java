@@ -1,17 +1,27 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.serialization.MapCodec;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
-import dev.silencebound.maxtech.storage.MaxtechStorage;
-import java.util.Set;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
+import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.platform.RegistryEntry;
+import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -19,14 +29,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidStacksResourceHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -122,10 +128,8 @@ final class SensorTestContent {
         }
 
         @Override
-        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-                net.minecraft.core.HolderLookup.Provider portRegistries) {
-            ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+            ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
             saves++;
             output.putInt("Level", fill);
@@ -136,14 +140,12 @@ final class SensorTestContent {
         }
 
         @Override
-        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
-                net.minecraft.core.HolderLookup.Provider portRegistries) {
-            ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
-                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+            ValueInput input = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
-            fill = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, "Level", 0);
-            active = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, "Active", false);
-            mode = dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, "Mode", "idle");
+            fill = Nbt.getIntOr(input, "Level", 0);
+            active = Nbt.getBooleanOr(input, "Active", false);
+            mode = Nbt.getStringOr(input, "Mode", "idle");
         }
     }
 }

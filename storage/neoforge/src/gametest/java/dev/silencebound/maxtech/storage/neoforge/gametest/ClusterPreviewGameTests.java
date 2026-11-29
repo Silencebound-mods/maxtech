@@ -2,6 +2,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
@@ -23,13 +27,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The cluster ghost preview (M7C item 22): the cells where a held block would join the nearest cluster, without cells
@@ -38,8 +40,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ClusterPreviewGameTests {
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final String CONTROLLER = "cluster_preview_controller";
     private static final String CPU = "cluster_preview_cpu";
 
@@ -126,8 +127,7 @@ public final class ClusterPreviewGameTests {
         helper.setBlock(storage, CpuContent.STORAGE.get());
         helper.setBlock(otherCore, CpuContent.CORE_1.get());
         helper.startSequence().thenWaitUntil(() -> {
-            CpuCoreBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, core, CpuCoreBlockEntity.class);
+            CpuCoreBlockEntity entity = GameTestHelpers.getBlockEntity(helper, core, CpuCoreBlockEntity.class);
             helper.assertValueEqual(entity.count(CpuPart.STORAGE), 1, "one storage block");
             // A placed core's onLoad, which registers it, runs on a later tick than the placement.
             helper.assertTrue(JobQueue.cpusIn(helper.getLevel()).contains(entity), "core registered");

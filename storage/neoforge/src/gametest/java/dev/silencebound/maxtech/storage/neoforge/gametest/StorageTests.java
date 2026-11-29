@@ -2,6 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.HashSet;
 import java.util.Map;
@@ -10,20 +15,15 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import net.minecraft.resources.ResourceLocation;
 
 /** Registration shorthand for Storage's GameTests: a function in the static initialiser, a test per environment. */
 final class StorageTests {
     static final ResourceLocation SMALL = MaxtechStorage.id("empty_7x2x3");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     /**
      * Storage's recipe serializers that make no recipe type of their own, so they need no JEI category and no KubeJS
@@ -60,8 +60,7 @@ final class StorageTests {
             ResourceLocation structure, int maxTicks) {
         event.registerTest(MaxtechStorage.id(name),
                 new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                MaxtechStorage.id(name)),
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
                         new TestData<>(environment, structure, maxTicks, 0, true)));
     }
 }

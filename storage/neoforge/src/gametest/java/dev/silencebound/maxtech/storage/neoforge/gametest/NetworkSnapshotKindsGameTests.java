@@ -4,6 +4,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -42,8 +45,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -54,7 +57,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Network snapshots of the device kinds added after M7C item 27's first round: sensors, stock keepers, P2P ends,
@@ -128,21 +130,17 @@ public final class NetworkSnapshotKindsGameTests {
         helper.setBlock(generator, GeneratorContent.GENERATOR.get().defaultBlockState()
                 .setValue(GeneratorProviderBlock.FACING, Direction.SOUTH));
         return new Layout(NetworkGameTests.controllerEntity(helper, core),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, sensor,
-                        SensorBlockEntity.class),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, keeper,
-                        StockKeeperBlockEntity.class),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, p2p,
-                        P2PBlockEntity.class),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, generator,
-                        GeneratorProviderBlockEntity.class));
+                GameTestHelpers.getBlockEntity(helper, sensor, SensorBlockEntity.class),
+                GameTestHelpers.getBlockEntity(helper, keeper, StockKeeperBlockEntity.class),
+                GameTestHelpers.getBlockEntity(helper, p2p, P2PBlockEntity.class),
+                GameTestHelpers.getBlockEntity(helper, generator, GeneratorProviderBlockEntity.class));
     }
 
     /** The network every device of {@code layout} is in; fails (to be retried) until they all joined it. */
     private static NetworkState joined(GameTestHelper helper, Layout layout) {
         NetworkState network = layout.core().network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
+            throw new GameTestAssertException("the controller is in no network");
         }
         for (NetworkDevice device : layout.devices()) {
             helper.assertTrue(device.deviceLink().network() == network, "devices joined");
@@ -347,7 +345,7 @@ public final class NetworkSnapshotKindsGameTests {
             for (NetworkDevice device : layout.devices()) {
                 NetworkSnapshot.Device entry = SnapshotDevices.capture(device);
                 if (entry == null) {
-                    throw new net.minecraft.gametest.framework.GameTestAssertException(("not captured: " + device));
+                    throw new GameTestAssertException(("not captured: " + device));
                 }
                 DataComponentPatch label = device.label().isEmpty()
                         ? DataComponentPatch.EMPTY

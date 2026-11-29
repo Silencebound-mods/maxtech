@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.lang.management.ManagementFactory;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -210,8 +212,8 @@ class ReadNodesTest {
 
     @Test
     void sentencesNameTheirSettings() {
-        java.util.Map<String, String> english = LogicLang.english();
-        java.util.function.UnaryOperator<String> lang = key -> english.getOrDefault(key, key);
+        Map<String, String> english = LogicLang.english();
+        UnaryOperator<String> lang = key -> english.getOrDefault(key, key);
         assertEquals("the amount of water in tanks",
                 NodeSentence.of(NodeTypes.FLUID_AMOUNT,
                         NodeSettings.<String>empty().withItem("fluid", "water").withText("label", "tanks"), lang,

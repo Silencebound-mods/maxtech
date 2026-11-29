@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
 /** The extra node types of batch 1: events, reads, math and checks, memory and cooldown. */
@@ -28,7 +31,7 @@ class ExtraNodesTest {
     }
 
     private static CompiledGraph<String> countInto(NodeType type, String input,
-            java.util.function.UnaryOperator<NodeSettings<String>> settings) {
+            UnaryOperator<NodeSettings<String>> settings) {
         return new TestGraph().node(1, NodeTypes.ITEM_COUNT, s -> s.withItem("item", "a")).node(2, type, settings)
                 .wire(1, "count", 2, input).compiled();
     }
@@ -158,7 +161,7 @@ class ExtraNodesTest {
 
     @Test
     void mathOperations() {
-        List<String> why = new java.util.ArrayList<>();
+        List<String> why = new ArrayList<>();
         assertEquals(12, math("add", 7, 5, why));
         assertEquals(2, math("subtract", 7, 5, why));
         assertEquals(35, math("multiply", 7, 5, why));
@@ -176,7 +179,7 @@ class ExtraNodesTest {
     @Test
     void divideByZeroGivesZeroAndAWarning() {
         for (String operation : List.of("divide", "modulo")) {
-            List<String> why = new java.util.ArrayList<>();
+            List<String> why = new ArrayList<>();
             assertEquals(0, math(operation, 9, 0, why), operation);
             assertEquals(List.of(LogicLang.WHY_DIVIDE_ZERO), why, operation);
         }
@@ -448,8 +451,7 @@ class ExtraNodesTest {
     void oldSavesLoadUnchanged() {
         // Memory as a save before batch 1 wrote it: entries of at most 16 longs keyed by node and type.
         String json = "[{\"node\":4,\"type\":\"counter\",\"values\":[3]},{\"node\":5,\"type\":\"delay\",\"values\":[60]}]";
-        LogicMemory memory = LogicMemory.CODEC.parse(JsonOps.INSTANCE, com.google.gson.JsonParser.parseString(json))
-                .getOrThrow();
+        LogicMemory memory = LogicMemory.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
         CompiledGraph<String> graph = new TestGraph().node(3, NodeTypes.JOB_FINISHED).node(4, NodeTypes.COUNTER)
                 .node(5, NodeTypes.DELAY, s -> s.withNumber("ticks", 50)).wire(3, "finished", 4, "up")
                 .wire(3, "finished", 5, "start").compiled();

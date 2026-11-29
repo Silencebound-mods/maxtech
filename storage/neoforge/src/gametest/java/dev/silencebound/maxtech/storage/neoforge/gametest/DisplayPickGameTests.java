@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
@@ -22,8 +25,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -39,7 +42,6 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The display copier's pick mode: the target saves and travels, the click flow picks the fitting source for a chest, a
@@ -79,8 +81,7 @@ public final class DisplayPickGameTests {
     private static DisplayPanelBlockEntity panel(GameTestHelper helper, BlockPos pos, Player owner) {
         helper.setBlock(pos,
                 DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, Direction.SOUTH));
-        DisplayPanelBlockEntity panel = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, DisplayPanelBlockEntity.class);
+        DisplayPanelBlockEntity panel = GameTestHelpers.getBlockEntity(helper, pos, DisplayPanelBlockEntity.class);
         panel.setOwner(OwnerRecord.of(owner));
         return panel;
     }
@@ -170,8 +171,7 @@ public final class DisplayPickGameTests {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         BlockPos chestPos = new BlockPos(9, 1, 3);
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.IRON_INGOT, 12));
         DisplayPanelBlockEntity display = panel(helper, new BlockPos(3, 1, 3), player);
         display.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ATTACHED_ITEMS)
@@ -196,7 +196,7 @@ public final class DisplayPickGameTests {
             }
         }
         if (last == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no item list sent");
+            throw new GameTestAssertException("no item list sent");
         }
         helper.assertTrue(!last.top().entries().isEmpty(), "empty list");
         helper.assertValueEqual(last.top().entries().get(0).item(), Items.IRON_INGOT, "item");

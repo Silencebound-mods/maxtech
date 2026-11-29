@@ -3,18 +3,16 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
-import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.ControllerMenu;
@@ -23,6 +21,13 @@ import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmKind;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmTabPayload;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmTexts;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
+import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
+import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
+import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
@@ -40,26 +45,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The alarm panel (M7C item 16): low power raised, acknowledged on the controller's Alarms tab (who and when, deposit
@@ -123,7 +125,7 @@ public final class AlarmPanelGameTests {
     private static NetworkState network(ControllerBlockEntity core) {
         NetworkState network = core.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
+            throw new GameTestAssertException("the controller is in no network");
         }
         return network;
     }
@@ -142,8 +144,7 @@ public final class AlarmPanelGameTests {
     }
 
     private static Alarm present(ControllerBlockEntity core, AlarmKind kind) {
-        return alarm(core, kind).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException(("no " + kind + " alarm")));
+        return alarm(core, kind).orElseThrow(() -> new GameTestAssertException(("no " + kind + " alarm")));
     }
 
     private static int alarmNotices(NetworkState network) {
@@ -241,8 +242,7 @@ public final class AlarmPanelGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(alarm(core, AlarmKind.LOW_POWER).isPresent(), "raised"))
                 .thenExecute(() -> {
                     if (!(panel.worker().feed() instanceof AlarmFeed feed)) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                "the panel has no alarm feed");
+                        throw new GameTestAssertException("the panel has no alarm feed");
                     }
                     helper.assertTrue(feed.center() == core.alarms(), "the feed shows the core's");
                     ScreenRows rows = feed.rows(network(core), 0);
@@ -288,8 +288,8 @@ public final class AlarmPanelGameTests {
     private static void storageFull(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "alarm_filler");
         ControllerBlockEntity core = setUp(helper, owner);
-        TestStorage.TestDevice device = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(2), TestStorage.TestDevice.class);
+        TestStorage.TestDevice device = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                TestStorage.TestDevice.class);
         device.provider.countBytes();
         int[] looks = new int[1];
         helper.startSequence().thenWaitUntil(() -> owned(helper, core, owner))
@@ -382,15 +382,14 @@ public final class AlarmPanelGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "alarm_crafter");
         ControllerBlockEntity core = setUp(helper, owner);
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(4), ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), ChestBlockEntity.class);
         for (int i = 0; i < chest.getContainerSize(); i++) {
             chest.setItem(i, new ItemStack(Items.STONE, 64));
         }
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0,
                 PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                         List.of(new PatternInput(new PatternIngredient.Exact(RAW_IRON), 1, Optional.empty(), false)),

@@ -4,23 +4,19 @@ import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
-import dev.silencebound.maxtech.storage.part.CablePart;
-import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalBlock;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
+import dev.silencebound.maxtech.storage.part.CablePart;
+import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.PartType;
-import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalBlock;
-import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
-import io.netty.buffer.Unpooled;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlock;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
@@ -28,11 +24,14 @@ import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.TerminalSource;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
+import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalBlock;
+import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterItem;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterMenu;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilters;
+import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,23 +40,26 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -256,7 +258,7 @@ public final class ViewFilterGameTests {
 
     private static ViewFilterSlots slotsOf(TerminalSource source) {
         if (!(source.viewFilters() instanceof ViewFilterSlots slots)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal has no view filter slots");
+            throw new GameTestAssertException("the terminal has no view filter slots");
         }
         return slots;
     }
@@ -269,8 +271,7 @@ public final class ViewFilterGameTests {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos,
                 TerminalContent.TERMINAL.get().defaultBlockState().setValue(TerminalBlock.FACING, Direction.SOUTH));
-        TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pos, TerminalBlockEntity.class);
+        TerminalBlockEntity terminal = GameTestHelpers.getBlockEntity(helper, pos, TerminalBlockEntity.class);
         ViewFilterSlots slots = slotsOf(terminal);
         ServerPlayer player = player(helper, "slots");
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
@@ -302,10 +303,9 @@ public final class ViewFilterGameTests {
      * {@code partType} on a cable keeps one and drops it when the cable is broken.
      */
     private static void persistAndDrop(GameTestHelper helper, BlockPos pos, PartType partType, Item partItem) {
-        BlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                BlockEntity.class);
+        BlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos, BlockEntity.class);
         if (!(entity instanceof TerminalSource terminal)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("not a terminal at " + pos));
+            throw new GameTestAssertException(("not a terminal at " + pos));
         }
         ViewFilterSlots slots = slotsOf(terminal);
         CellFilter cobble = filter(false, false, CellFilter.Entry.of(COBBLE));
@@ -315,7 +315,7 @@ public final class ViewFilterGameTests {
         BlockEntity copy = BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), saved,
                 helper.getLevel().registryAccess());
         if (!(copy instanceof TerminalSource copied)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the reloaded terminal is no terminal");
+            throw new GameTestAssertException("the reloaded terminal is no terminal");
         }
         ViewFilterSlots loaded = slotsOf(copied);
         helper.assertValueEqual(filters(loaded), 2, "both filters after a reload");
@@ -331,7 +331,7 @@ public final class ViewFilterGameTests {
         helper.assertTrue(parts.place(Direction.UP, partType, null, new ItemStack(partItem)), "part placed");
         CablePart part = PartGameTests.part(helper, parts, Direction.UP);
         if (!(part instanceof TerminalSource partTerminal)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("not a terminal part");
+            throw new GameTestAssertException("not a terminal part");
         }
         slotsOf(partTerminal).setItem(TerminalLayout.FILTER_SLOTS - 1, viewFilter(cobble));
         helper.getLevel().destroyBlock(helper.absolutePos(NetworkGameTests.at(6)), true);

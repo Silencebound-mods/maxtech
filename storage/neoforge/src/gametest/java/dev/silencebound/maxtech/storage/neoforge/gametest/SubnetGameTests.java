@@ -6,6 +6,8 @@ import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -64,8 +66,7 @@ public final class SubnetGameTests {
     private static final String ANTENNA = "subnet_antenna_link_stays_inside";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -104,16 +105,14 @@ public final class SubnetGameTests {
     private static void test(RegisterGameTestsEvent event, String name, Holder<TestEnvironmentDefinition<?>> env) {
         event.registerTest(MaxtechStorage.id(name),
                 new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                MaxtechStorage.id(name)),
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
                         new TestData<>(env, STRUCTURE, 200, 0, true)));
     }
 
     /** Places the subnet controller at {@code pos} facing {@code front}. */
     static SubnetBlockEntity subnet(GameTestHelper helper, BlockPos pos, Direction front) {
         helper.setBlock(pos, SubnetContent.SUBNET.get().defaultBlockState().setValue(SubnetBlock.FACING, front));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                SubnetBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, SubnetBlockEntity.class);
     }
 
     /**

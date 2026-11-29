@@ -8,6 +8,14 @@ import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -15,13 +23,6 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.player.Player;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
-import net.neoforged.neoforge.common.CommonHooks;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
-import org.jspecify.annotations.Nullable;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
@@ -34,28 +35,30 @@ import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalConten
 import dev.silencebound.maxtech.storage.terminal.crafting.TerminalGrid;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The crafting terminal (B09 item 13): taking the result crafts one and refills the grid from the network, shift-click
@@ -155,14 +158,13 @@ public final class CraftingTerminalGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(TERMINAL_X));
         helper.setBlock(terminalPos(), CraftingTerminalContent.TERMINAL.get().defaultBlockState()
                 .setValue(CraftingTerminalBlock.FACING, Direction.SOUTH));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, terminalPos(),
-                CraftingTerminalBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, terminalPos(), CraftingTerminalBlockEntity.class);
     }
 
     private static NetworkState net(CraftingTerminal terminal) {
         NetworkState network = terminal.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the crafting terminal has no network");
+            throw new GameTestAssertException("the crafting terminal has no network");
         }
         return network;
     }
@@ -186,7 +188,7 @@ public final class CraftingTerminalGameTests {
     private static CraftingPanel panel(TerminalMenu menu) {
         CraftingPanel panel = menu.craftingPanel();
         if (panel == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the menu has no crafting panel");
+            throw new GameTestAssertException("the menu has no crafting panel");
         }
         return panel;
     }
@@ -390,7 +392,7 @@ public final class CraftingTerminalGameTests {
                     new ItemStack(CraftingTerminalContent.TERMINAL_PART_ITEM.get())), "part placed");
             CablePart part = PartGameTests.part(helper, parts, Direction.UP);
             if (!(part instanceof CraftingTerminal partTerminal)) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("not a crafting terminal part");
+                throw new GameTestAssertException("not a crafting terminal part");
             }
             partTerminal.grid().setItem(0, new ItemStack(Items.OAK_PLANKS, 5));
             TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
@@ -576,8 +578,7 @@ public final class CraftingTerminalGameTests {
             WornTool.lastCrafter = null;
             menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertValueEqual(menu.getCarried().getCount(), 2, "two sticks");
-            helper.assertTrue(java.util.Objects.equals(WornTool.lastCrafter, player),
-                    "the remainder saw the crafting player");
+            helper.assertTrue(Objects.equals(WornTool.lastCrafter, player), "the remainder saw the crafting player");
             ItemStack kept = terminal.grid().getItem(0);
             helper.assertTrue(kept.is(tool) && kept.getDamageValue() == 1, "the worn tool stays in its cell");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_LOG), 1, "the log refilled");

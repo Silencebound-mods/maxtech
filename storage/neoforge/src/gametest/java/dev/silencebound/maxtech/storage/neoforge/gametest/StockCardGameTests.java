@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -44,8 +47,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -57,7 +60,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The follow-up of M7c area D: the crafting card's retry after a refusal (port and interface), the interface's crafting
@@ -118,7 +120,7 @@ public final class StockCardGameTests {
 
     private static NetworkState network(@org.jspecify.annotations.Nullable NetworkState state, String what) {
         if (state == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((what + " is in no network"));
+            throw new GameTestAssertException((what + " is in no network"));
         }
         return state;
     }
@@ -139,8 +141,7 @@ public final class StockCardGameTests {
         helper.setBlock(NetworkGameTests.at(3), PortContent.PORT.get().defaultBlockState()
                 .setValue(PortBlock.FACING, Direction.EAST).setValue(PortBlock.MODE, PortMode.EXPORT));
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(3), PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), PortBlockEntity.class);
         port.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         helper.startSequence().thenWaitUntil(() -> network(port.network(), "the port")).thenExecute(() -> {
             StockKeepingGameTests.QUEUE.refuse(Objects.requireNonNull(port.network()), true);
@@ -169,8 +170,8 @@ public final class StockCardGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         NetworkGameTests.power(helper, controller, 1_000_000);
         helper.setBlock(NetworkGameTests.at(3), InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(3), InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                InterfaceBlockEntity.class);
         iface.worker().config().setItem(0, new ItemStack(Items.COBBLESTONE, 16));
         return iface;
     }
@@ -234,8 +235,8 @@ public final class StockCardGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), StockKeeperContent.KEEPER.get());
         NetworkGameTests.power(helper, controller, 1_000_000);
-        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                StockKeeperBlockEntity.class);
         helper.startSequence().thenWaitUntil(() -> network(keeper.network(), "the keeper"))
                 .thenExecute(() -> keeper.worker().setRule(0, rule(COBBLE, 10, 0, 0))).thenIdle(40).thenExecute(() -> {
                     helper.assertValueEqual(calls(Objects.requireNonNull(keeper.network())).size(), 0,
@@ -263,13 +264,13 @@ public final class StockCardGameTests {
         BlockPos providerPos = NetworkGameTests.at(3);
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(smelt));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(3).above(), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3).above(), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3).above(),
+                StockKeeperBlockEntity.class);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
                         keeper.network() != null && keeper.network() == provider.network()
@@ -301,9 +302,7 @@ public final class StockCardGameTests {
     private static CraftingSession session(GameTestHelper helper, BlockPos pos, ServerPlayer player,
             List<CustomPacketPayload> sent, int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                        TerminalBlockEntity.class),
-                update -> {
+                GameTestHelpers.getBlockEntity(helper, pos, TerminalBlockEntity.class), update -> {
                 }, sent::add);
         player.containerMenu = menu;
         return Objects.requireNonNull(menu.crafting());
@@ -315,7 +314,7 @@ public final class StockCardGameTests {
                 return keepers;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("no keeper list sent");
+        throw new GameTestAssertException("no keeper list sent");
     }
 
     /**
@@ -335,8 +334,8 @@ public final class StockCardGameTests {
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
                 .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT));
-        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                StockKeeperBlockEntity.class);
         List<CustomPacketPayload> toOwner = new ArrayList<>();
         List<CustomPacketPayload> toCrafter = new ArrayList<>();
         StockRule edited = rule(COBBLE, 128, 32, 16).withPriority(2);

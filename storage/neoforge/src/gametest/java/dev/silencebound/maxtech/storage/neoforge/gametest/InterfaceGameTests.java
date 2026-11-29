@@ -6,6 +6,18 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
@@ -17,9 +29,9 @@ import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
-import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -28,13 +40,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -47,13 +57,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
-import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -76,8 +79,7 @@ public final class InterfaceGameTests {
     private static final long POWER = 10_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -109,9 +111,9 @@ public final class InterfaceGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -535,8 +537,7 @@ public final class InterfaceGameTests {
     /** Places a fresh interface block at {@link #INTERFACE}. */
     private static InterfaceBlockEntity interfaceBlock(GameTestHelper helper) {
         helper.setBlock(INTERFACE, InterfaceContent.INTERFACE.get());
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, INTERFACE,
-                InterfaceBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, INTERFACE, InterfaceBlockEntity.class);
     }
 
     private static void inNetwork(GameTestHelper helper, TestStorage.TestDevice drive, InterfaceBlockEntity iface) {
@@ -553,8 +554,7 @@ public final class InterfaceGameTests {
     private static ResourceHandler<ItemResource> items(GameTestHelper helper, BlockPos pos, Direction side) {
         ResourceHandler<ItemResource> handler = capability(helper, pos, side);
         if (handler == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("No item handler at " + pos + " " + side));
+            throw new GameTestAssertException(("No item handler at " + pos + " " + side));
         }
         return handler;
     }
@@ -563,7 +563,7 @@ public final class InterfaceGameTests {
         ResourceHandler<FluidResource> handler = helper.getLevel().getCapability(Capabilities.Fluid.BLOCK,
                 helper.absolutePos(INTERFACE), Direction.UP);
         if (handler == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No fluid handler");
+            throw new GameTestAssertException("No fluid handler");
         }
         return handler;
     }

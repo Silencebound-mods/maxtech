@@ -4,6 +4,12 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.BulkContents;
@@ -12,9 +18,9 @@ import dev.silencebound.maxtech.storage.bulk.BulkStore;
 import dev.silencebound.maxtech.storage.bulk.BulkTexts;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.save.KeptValue;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
-import dev.silencebound.maxtech.storage.save.KeptValue;
 import dev.silencebound.maxtech.storage.tool.wrench.StorageWrenchItem;
 import dev.silencebound.maxtech.storage.tool.wrench.WrenchContent;
 import java.io.ByteArrayOutputStream;
@@ -27,14 +33,13 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -48,14 +53,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -108,15 +110,14 @@ public final class BulkDriveGameTests {
 
     static BulkDriveBlockEntity drive(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, BulkContent.BULK_DRIVE.get());
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                BulkDriveBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, BulkDriveBlockEntity.class);
     }
 
     /** The drive's network once it has indexed the drive's store. */
     private static NetworkState joined(BulkDriveBlockEntity drive) {
         NetworkState network = drive.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the bulk drive is in no network");
+            throw new GameTestAssertException("the bulk drive is in no network");
         }
         return network;
     }
@@ -259,13 +260,11 @@ public final class BulkDriveGameTests {
                     new BlockHitResult(Vec3.atCenterOf(below), Direction.UP, below, false)));
             helper.assertTrue(player.getMainHandItem().isEmpty(), "the drive item stayed in the hand");
         }).thenWaitUntil(() -> {
-            BulkDriveBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, pos, BulkDriveBlockEntity.class);
+            BulkDriveBlockEntity placed = GameTestHelpers.getBlockEntity(helper, pos, BulkDriveBlockEntity.class);
             NetworkState network = joined(placed);
             helper.assertValueEqual(network.contents().amount(COBBLE), 5_000L, "indexed after placing again");
         }).thenExecute(() -> {
-            BulkDriveBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, pos, BulkDriveBlockEntity.class);
+            BulkDriveBlockEntity placed = GameTestHelpers.getBlockEntity(helper, pos, BulkDriveBlockEntity.class);
             helper.assertValueEqual(placed.priority(), 7, "priority after placing again");
             Player creative = helper.makeMockPlayer(GameType.CREATIVE);
             // The mock player's abilities do not follow its game mode.
@@ -358,8 +357,7 @@ public final class BulkDriveGameTests {
 
     private static void same(@Nullable Object actual, Object expected, String what) {
         if (!expected.equals(actual)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    (what + ": expected " + expected + ", got " + actual));
+            throw new GameTestAssertException((what + ": expected " + expected + ", got " + actual));
         }
     }
 
@@ -410,6 +408,6 @@ public final class BulkDriveGameTests {
                 return List.of(contents.getArgs());
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(("No tooltip line " + key + " in " + lines));
+        throw new GameTestAssertException(("No tooltip line " + key + " in " + lines));
     }
 }

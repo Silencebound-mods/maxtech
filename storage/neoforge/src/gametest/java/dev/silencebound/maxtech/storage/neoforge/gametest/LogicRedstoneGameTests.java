@@ -1,6 +1,10 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.condition.ConditionSettings;
@@ -9,6 +13,7 @@ import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
+import dev.silencebound.maxtech.storage.logic.NodeSettings;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
@@ -18,11 +23,13 @@ import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,7 +39,6 @@ import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Analog redstone (M7L2 chunk 6): a strength 0 to 15 out through condition switches in logic mode, to dust and
@@ -91,8 +97,8 @@ public final class LogicRedstoneGameTests {
         Research.addPoints(helper.getLevel().getServer(), team, 1000);
         Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
         helper.setBlock(SWITCH, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity lamp = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, SWITCH, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity lamp = GameTestHelpers.getBlockEntity(helper, SWITCH,
+                ConditionSwitchBlockEntity.class);
         lamp.setOwner(OwnerRecord.of(owner));
         lamp.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
         lamp.setLabel(DeviceLabel.of("lamp", null));
@@ -124,10 +130,9 @@ public final class LogicRedstoneGameTests {
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         if (entity.worker().size() == 0) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no graph yet");
+            throw new GameTestAssertException("no graph yet");
         }
-        return entity.worker().evaluator(0)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
+        return entity.worker().evaluator(0).orElseThrow(() -> new GameTestAssertException("graph 0 is paused"));
     }
 
     private static long output(LogicControllerBlockEntity entity, int node, String output) {
@@ -155,18 +160,16 @@ public final class LogicRedstoneGameTests {
                 .thenWaitUntil(() -> strengthIs(helper, setup, 7))
                 .thenWaitUntil(() -> helper.assertValueEqual(
                         helper.getBlockState(DUST).getValue(RedStoneWireBlock.POWER), 7, "dust power"))
-                .thenWaitUntil(() -> helper.assertValueEqual(
-                        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                                .getBlockEntity(helper, COMPARATOR, ComparatorBlockEntity.class).getOutputSignal(),
-                        7, "comparator output"))
+                .thenWaitUntil(() -> helper.assertValueEqual(GameTestHelpers
+                        .getBlockEntity(helper, COMPARATOR, ComparatorBlockEntity.class).getOutputSignal(), 7,
+                        "comparator output"))
                 .thenExecute(() -> entity.worker().setGraph(0, "Lamp", strength(3)))
                 .thenWaitUntil(() -> strengthIs(helper, setup, 3))
                 .thenWaitUntil(() -> helper.assertValueEqual(
                         helper.getBlockState(DUST).getValue(RedStoneWireBlock.POWER), 3, "dust power"))
-                .thenWaitUntil(() -> helper.assertValueEqual(
-                        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                                .getBlockEntity(helper, COMPARATOR, ComparatorBlockEntity.class).getOutputSignal(),
-                        3, "comparator output"))
+                .thenWaitUntil(() -> helper.assertValueEqual(GameTestHelpers
+                        .getBlockEntity(helper, COMPARATOR, ComparatorBlockEntity.class).getOutputSignal(), 3,
+                        "comparator output"))
                 .thenSucceed();
     }
 
@@ -181,10 +184,8 @@ public final class LogicRedstoneGameTests {
                 .thenWaitUntil(() -> strengthIs(helper, setup, 5)).thenExecute(() -> {
                     // The strength is saved with the switch, like its on/off state.
                     ConditionSwitchBlockEntity lamp = setup.lamp();
-                    net.minecraft.nbt.CompoundTag saved = lamp.saveWithoutMetadata(helper.getLevel().registryAccess());
-                    helper.assertValueEqual(
-                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(saved, "logic_strength", -1), 5,
-                            "saved strength");
+                    CompoundTag saved = lamp.saveWithoutMetadata(helper.getLevel().registryAccess());
+                    helper.assertValueEqual(Nbt.getIntOr(saved, "logic_strength", -1), 5, "saved strength");
                     entity.worker().setGraph(0, "Lamp", strength(-3));
                 }).thenWaitUntil(() -> strengthIs(helper, setup, 0)).thenSucceed();
     }
@@ -206,8 +207,7 @@ public final class LogicRedstoneGameTests {
                 .thenWaitUntil(() -> strengthIs(helper, setup, 4)).thenSucceed();
     }
 
-    private static LogicGraph<LogicKey> yesNoGraph(boolean yes,
-            java.util.function.UnaryOperator<dev.silencebound.maxtech.storage.logic.NodeSettings<LogicKey>> extra) {
+    private static LogicGraph<LogicKey> yesNoGraph(boolean yes, UnaryOperator<NodeSettings<LogicKey>> extra) {
         return new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", yes))
                 .node(2, NodeTypes.REDSTONE_OUT, s -> extra.apply(s.withText("label", "lamp")))

@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplayPreset;
@@ -17,19 +18,20 @@ import dev.silencebound.maxtech.storage.display.template.TemplateReader;
 import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
@@ -410,8 +412,7 @@ final class DisplayTemplateGameTests {
         DisplayTemplateSave.STREAM_CODEC.encode(save, new DisplayTemplateSave(7, "{bytes used}"));
         helper.assertValueEqual(DisplayTemplateSave.STREAM_CODEC.decode(save),
                 new DisplayTemplateSave(7, "{bytes used}"), "a decoded save");
-        DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3),
-                net.minecraft.core.Direction.NORTH);
+        DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
         panel.applyToWall(custom);
         CompoundTag update = panel.getUpdateTag(helper.getLevel().registryAccess());
         helper.assertValueEqual(DisplaySettings.CODEC.parse(ops, update.get("display")).getOrThrow().template(),
@@ -441,7 +442,7 @@ final class DisplayTemplateGameTests {
         String sign = Templates.of(base.withSource(DisplaySourceKind.TEXT)
                 .withText("<center><gold>Stock</gold>\n<right>Cobble {count:minecraft:cobblestone}"), "", WORDS);
         helper.assertValueEqual(sign, "Stock\n{right}Cobble {count minecraft:cobblestone}", "the text sign");
-        Item item = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("minecraft:air"));
+        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("minecraft:air"));
         helper.assertTrue(Items.AIR.equals(item) && !Templates.isItem("minecraft:air"), "air counts as an item");
         helper.succeed();
     }

@@ -3,6 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -35,14 +41,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -59,7 +63,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -72,8 +75,7 @@ import org.jspecify.annotations.Nullable;
 public final class DeviceToolGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -101,9 +103,9 @@ public final class DeviceToolGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -125,10 +127,8 @@ public final class DeviceToolGameTests {
         wrench(helper, owner, pos, true);
         helper.assertBlockPresent(Blocks.AIR, pos);
         ItemStack item = find(owner, PortContent.PORT.get().asItem());
-        helper.assertTrue(
-                item.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream()
-                        .map(net.minecraft.world.item.ItemStack::copy).anyMatch(stack -> stack.is(Items.COBBLESTONE)),
-                "the filter in the item");
+        helper.assertTrue(item.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream()
+                .map(ItemStack::copy).anyMatch(stack -> stack.is(Items.COBBLESTONE)), "the filter in the item");
         helper.assertTrue(item.get(ModDataComponents.PORT_MODE.get()) == PortMode.EXPORT, "the mode in the item");
         List<Component> lines = new ArrayList<>();
         item.getItem().appendHoverText(item, Item.TooltipContext.EMPTY, lines, TooltipFlag.NORMAL);
@@ -141,8 +141,7 @@ public final class DeviceToolGameTests {
     private static void wrenchKeepsDriveCells(GameTestHelper helper) {
         BlockPos pos = new BlockPos(3, 1, 4);
         helper.setBlock(pos, DriveContent.DRIVE.get());
-        DriveBlockEntity drive = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                DriveBlockEntity.class);
+        DriveBlockEntity drive = GameTestHelpers.getBlockEntity(helper, pos, DriveBlockEntity.class);
         helper.assertTrue(drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1)), "the cell went in");
         Player owner = mockPlayer(helper);
         drive.setOwner(OwnerRecord.of(owner));
@@ -154,8 +153,7 @@ public final class DeviceToolGameTests {
         BlockPos below = helper.absolutePos(pos.below());
         item.useOn(new UseOnContext(owner, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(below).relative(Direction.UP, 0.5), Direction.UP, below, false)));
-        DriveBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                DriveBlockEntity.class);
+        DriveBlockEntity placed = GameTestHelpers.getBlockEntity(helper, pos, DriveBlockEntity.class);
         helper.assertValueEqual(placed.cellCount(), 1, "cells in the placed drive");
         helper.succeed();
     }
@@ -193,8 +191,7 @@ public final class DeviceToolGameTests {
         Player stranger = mockPlayer(helper);
         target.setOwner(OwnerRecord.of(owner));
         helper.setBlock(interfacePos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                interfacePos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, interfacePos, InterfaceBlockEntity.class);
 
         ItemStack card = new ItemStack(BlueprintContent.CARD.get());
         card(helper, stranger, card, sourcePos, false);
@@ -295,8 +292,7 @@ public final class DeviceToolGameTests {
     private static PortBlockEntity port(GameTestHelper helper, BlockPos pos, PortMode mode) {
         helper.setBlock(pos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                PortBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, PortBlockEntity.class);
     }
 
     private static BlockPos breakerPos(int x) {
@@ -306,8 +302,8 @@ public final class DeviceToolGameTests {
     private static WorldDeviceBlockEntity breaker(GameTestHelper helper, int x, ItemStack tool) {
         helper.setBlock(breakerPos(x),
                 WorldContent.BREAKER.get().defaultBlockState().setValue(WorldDeviceBlock.FACING, Direction.NORTH));
-        WorldDeviceBlockEntity device = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, breakerPos(x), WorldDeviceBlockEntity.class);
+        WorldDeviceBlockEntity device = GameTestHelpers.getBlockEntity(helper, breakerPos(x),
+                WorldDeviceBlockEntity.class);
         Container slot = device.worker().tool();
         if (slot != null) {
             slot.setItem(0, tool);
@@ -327,7 +323,7 @@ public final class DeviceToolGameTests {
         if (PartGameTests.part(helper, parts, Direction.NORTH) instanceof PortPart port) {
             return port;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(("Not a port part at x " + x));
+        throw new GameTestAssertException(("Not a port part at x " + x));
     }
 
     /** A hit on the outer face of the port part on the north face of the cable at {@code x}. */

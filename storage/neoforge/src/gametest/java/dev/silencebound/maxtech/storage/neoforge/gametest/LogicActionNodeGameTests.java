@@ -3,6 +3,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -17,12 +22,13 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
-import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.storage.logic.NodeSettings;
 import dev.silencebound.maxtech.storage.logic.NodeType;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.RunTrace;
@@ -47,23 +53,21 @@ import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The action node types of batch 3 in a real controller: cancelling crafts gives back what the job held and frees the
@@ -119,10 +123,9 @@ public final class LogicActionNodeGameTests {
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         if (entity.worker().size() == 0) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no graph yet");
+            throw new GameTestAssertException("no graph yet");
         }
-        return entity.worker().evaluator(0)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
+        return entity.worker().evaluator(0).orElseThrow(() -> new GameTestAssertException("graph 0 is paused"));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity) {
@@ -143,8 +146,7 @@ public final class LogicActionNodeGameTests {
     }
 
     /** "Redstone into the controller changes" does {@code action} (node 2). */
-    private static LogicGraph<LogicKey> onRedstone(NodeType action,
-            UnaryOperator<dev.silencebound.maxtech.storage.logic.NodeSettings<LogicKey>> settings) {
+    private static LogicGraph<LogicKey> onRedstone(NodeType action, UnaryOperator<NodeSettings<LogicKey>> settings) {
         return new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, action, settings).wire(1, "changed", 2, "do").build();
     }
@@ -162,8 +164,8 @@ public final class LogicActionNodeGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                CraftingTestContent.Host.class);
         host.setPatterns(List.of(sticks()));
         return host;
     }
@@ -180,8 +182,7 @@ public final class LogicActionNodeGameTests {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, amount);
         Optional<CraftingJob> submitted = JobQueue
                 .submit(network, network.nodes().iterator().nextLong(), plan, JobQueue.Request.player(requester)).job();
-        return submitted.orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("job refused"))
-                .id();
+        return submitted.orElseThrow(() -> new GameTestAssertException("job refused")).id();
     }
 
     private static List<CraftingJob> stickJobs(NetworkState network) {
@@ -197,8 +198,8 @@ public final class LogicActionNodeGameTests {
     private static ConditionSwitchBlockEntity lamp(GameTestHelper helper, BlockPos pos, ServerPlayer owner,
             String label) {
         helper.setBlock(pos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos,
+                ConditionSwitchBlockEntity.class);
         entity.setOwner(OwnerRecord.of(owner));
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
         entity.setLabel(DeviceLabel.of(label, null));
@@ -221,8 +222,7 @@ public final class LogicActionNodeGameTests {
             String label) {
         helper.setBlock(pos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, facing)
                 .setValue(PortBlock.MODE, mode));
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, pos, PortBlockEntity.class);
         port.setLabel(DeviceLabel.of(label, null));
         return port;
     }
@@ -532,8 +532,7 @@ public final class LogicActionNodeGameTests {
         BlockPos at = NetworkGameTests.at(4);
         PortBlockEntity port = port(helper, at, PortMode.EXPORT, "out");
         helper.setBlock(NetworkGameTests.at(5), Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(5), ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(5), ChestBlockEntity.class);
         BlockPos logic = NetworkGameTests.at(3);
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 100);
@@ -549,8 +548,7 @@ public final class LogicActionNodeGameTests {
                     CompoundTag saved = port.saveWithoutMetadata(helper.getLevel().registryAccess());
                     List<ItemStack> drops = Block.getDrops(helper.getBlockState(at), helper.getLevel(),
                             helper.absolutePos(at), port);
-                    helper.assertTrue(drops.getFirst().has(net.minecraft.core.component.DataComponents.CONTAINER),
-                            "the filter in the dropped item");
+                    helper.assertTrue(drops.getFirst().has(DataComponents.CONTAINER), "the filter in the dropped item");
                     BlockPos other = NetworkGameTests.at(7);
                     PortBlockEntity loaded = port(helper, other, PortMode.EXPORT, "copy");
                     loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
@@ -610,8 +608,8 @@ public final class LogicActionNodeGameTests {
         PortBlockEntity intake = port(helper, NetworkGameTests.at(4), PortMode.IMPORT, "intake");
         PortBlockEntity box = port(helper, NetworkGameTests.at(3).north(), Direction.NORTH, PortMode.EXPORT, "box");
         helper.setBlock(NetworkGameTests.at(3).north().north(), Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(3).north().north(), ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3).north().north(),
+                ChestBlockEntity.class);
         ConditionSwitchBlockEntity lamp = lamp(helper, NetworkGameTests.at(3).south(), stranger, "lamp");
         intake.setOwner(OwnerRecord.of(stranger));
         box.setOwner(OwnerRecord.of(stranger));

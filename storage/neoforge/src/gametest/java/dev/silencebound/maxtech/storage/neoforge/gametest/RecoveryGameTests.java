@@ -5,6 +5,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
@@ -26,6 +27,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
@@ -115,15 +117,14 @@ public final class RecoveryGameTests {
     }
 
     private static DriveBlockEntity drive(GameTestHelper helper) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
-                DriveBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2), DriveBlockEntity.class);
     }
 
     /** The core's network, owned and with the drive's cell mounted; fails (to be retried) until then. */
     private static NetworkState ready(GameTestHelper helper, ControllerBlockEntity core, ServerPlayer owner) {
         NetworkState network = core.network();
         if (network == null || !network.owner().isOwner(owner.getUUID())) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the network is not owned yet");
+            throw new GameTestAssertException("the network is not owned yet");
         }
         CellGameTests.mounted(helper, drive(helper), 0);
         helper.assertTrue(network.nativeAmount(COBBLE) >= 0 && drive(helper).network() == network, "drive not joined");
@@ -318,7 +319,7 @@ public final class RecoveryGameTests {
                         "maxtech network recovery " + pos.getX() + " " + pos.getY() + " " + pos.getZ(), source);
                 helper.assertValueEqual(listed, 2, "two rows listed");
             } catch (CommandSyntaxException e) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(String.valueOf(e.getMessage()));
+                throw new GameTestAssertException(String.valueOf(e.getMessage()));
             }
         }).thenSucceed();
     }

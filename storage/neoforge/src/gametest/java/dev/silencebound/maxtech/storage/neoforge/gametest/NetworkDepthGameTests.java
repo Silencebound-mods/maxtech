@@ -13,6 +13,8 @@ import dev.silencebound.maxtech.lib.info.InfoLookups;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.cable.CableContent;
@@ -34,6 +36,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -75,8 +78,7 @@ public final class NetworkDepthGameTests {
     private static final String OFFLINE = "network_offline_cells";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -121,8 +123,7 @@ public final class NetworkDepthGameTests {
     private static void test(RegisterGameTestsEvent event, String name, Holder<TestEnvironmentDefinition<?>> env) {
         event.registerTest(MaxtechStorage.id(name),
                 new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                MaxtechStorage.id(name)),
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
                         new TestData<>(env, STRUCTURE, 300, 0, true)));
     }
 
@@ -199,7 +200,7 @@ public final class NetworkDepthGameTests {
             }
             node = network.routeParent(node);
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("x = 5 not on the device's route");
+        throw new GameTestAssertException("x = 5 not on the device's route");
     }
 
     /**
@@ -265,8 +266,7 @@ public final class NetworkDepthGameTests {
     private static ServerPlayer owned(GameTestHelper helper, String name, BlockPos... positions) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), name);
         for (BlockPos pos : positions) {
-            BlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                    BlockEntity.class);
+            BlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos, BlockEntity.class);
             if (entity instanceof StorageDeviceBlockEntity device) {
                 device.setOwner(OwnerRecord.of(owner));
             }
@@ -491,7 +491,7 @@ public final class NetworkDepthGameTests {
                     BlockEntity loaded = BlockEntity.loadStatic(helper.absolutePos(drivePos), state, saved[0],
                             helper.getLevel().registryAccess());
                     if (loaded == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("drive did not load");
+                        throw new GameTestAssertException("drive did not load");
                     }
                     helper.getLevel().setBlockEntity(loaded);
                 }).thenWaitUntil(() -> {

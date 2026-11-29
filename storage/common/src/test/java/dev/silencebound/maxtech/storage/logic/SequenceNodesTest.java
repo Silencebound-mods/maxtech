@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.storage.logic.editor.SettingRules;
+import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
@@ -363,9 +365,7 @@ class SequenceNodesTest {
 
     @Test
     void theBatchTemplateReadsAsSteps() {
-        LogicGraph<String> graph = java.util.Objects.requireNonNull(
-                dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates.all(id -> id).get("batch_process"))
-                .graph();
+        LogicGraph<String> graph = Objects.requireNonNull(BuiltInTemplates.all(id -> id).get("batch_process")).graph();
         assertFalse(LogicCompiler.compile(graph, 64).paused());
         RuleCard card = RuleCards.build(graph, LANG, item -> item);
         assertFalse(card.custom(), RuleCardsTest.text(card).toString());

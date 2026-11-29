@@ -17,9 +17,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * Port only (1.21.1): a display's picked {@code target} (#146) survives the block entity's save and load, which on
- * 1.21.1 go through the saving shims ({@code CompoundTag} instead of 26.1's value input and output); a display without
- * a target loads without one. Main's {@code display_pick_target_round_trip} checks the codecs alone.
+ * A display's picked {@code target} (#146) survives the block entity's save and load, which go through the saving shims
+ * over {@code CompoundTag}; a display without a target loads without one. {@code display_pick_target_round_trip} checks
+ * the codecs alone.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class PortDisplayTargetGameTests {

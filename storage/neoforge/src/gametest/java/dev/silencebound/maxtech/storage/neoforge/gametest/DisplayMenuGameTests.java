@@ -1,16 +1,23 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayControls;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
-import dev.silencebound.maxtech.storage.display.DisplayPreset;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
+import dev.silencebound.maxtech.storage.display.DisplayPreset;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayTargetSave;
@@ -20,12 +27,11 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
@@ -33,7 +39,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The display settings GUI's server side: every button changes the whole wall, the ghost slot sets the counted item and
@@ -50,8 +55,7 @@ public final class DisplayMenuGameTests {
     private static final String PICKER = "display_menu_source_picker";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -77,11 +81,10 @@ public final class DisplayMenuGameTests {
     }
 
     private static void test(RegisterGameTestsEvent event, String name,
-            net.minecraft.core.Holder<dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition<?>> environment) {
+            Holder<TestEnvironmentDefinition<?>> environment) {
         event.registerTest(MaxtechStorage.id(name),
                 new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                MaxtechStorage.id(name)),
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
                         new TestData<>(environment, STRUCTURE, 200, 0, true)));
     }
 
@@ -99,8 +102,7 @@ public final class DisplayMenuGameTests {
     }
 
     private static DisplayPanelBlockEntity second(GameTestHelper helper) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, new BlockPos(3, 1, 1),
-                DisplayPanelBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, new BlockPos(3, 1, 1), DisplayPanelBlockEntity.class);
     }
 
     private static void settings(GameTestHelper helper) {
@@ -195,7 +197,7 @@ public final class DisplayMenuGameTests {
     private static void presetsRun(GameTestHelper helper, ServerPlayer owner, DisplayPanelBlockEntity panel,
             DisplayMenu menu) {
         panel.applySettings(DisplaySettings.DEFAULT.withAccent(2).withText("hello")
-                .withItem(dev.silencebound.maxtech.lib.api.resource.ItemKey.of(new ItemStack(Items.IRON_INGOT))));
+                .withItem(ItemKey.of(new ItemStack(Items.IRON_INGOT))));
         DisplayPreset[] all = DisplayPreset.values();
         helper.assertValueEqual(all.length, 10, "the grid has ten presets");
         for (int i = 0; i < all.length; i++) {

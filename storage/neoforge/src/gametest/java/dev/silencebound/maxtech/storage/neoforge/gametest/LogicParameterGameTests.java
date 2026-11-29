@@ -3,6 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
@@ -10,6 +16,7 @@ import dev.silencebound.maxtech.storage.logic.ForEach;
 import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.storage.logic.LogicMemory;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.Parameters;
 import dev.silencebound.maxtech.storage.logic.SettingValue;
@@ -29,26 +36,23 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Rules with parameters (M7L2 row 19) in a real controller against the stand-in job queue: one "keep X above N"
@@ -196,7 +200,7 @@ public final class LogicParameterGameTests {
     private static CardPayloads.Edited edit(ServerPlayer player, CardPayloads.Edit edit) {
         CardPayloads.Edited answer = LogicEditing.cardEdit(player, edit);
         if (answer == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected an answer to " + edit));
+            throw new GameTestAssertException(("expected an answer to " + edit));
         }
         return answer;
     }
@@ -269,8 +273,7 @@ public final class LogicParameterGameTests {
                         call.done().accept(BackgroundCrafting.Outcome.DONE);
                     }
                     LogicGraph<LogicKey> edited = Parameters
-                            .apply(BuiltInTemplates.keepAbove(LogicKey.of(STICK)), java.util.Map.of("batch", number(5)))
-                            .graph();
+                            .apply(BuiltInTemplates.keepAbove(LogicKey.of(STICK)), Map.of("batch", number(5))).graph();
                     worker.setGraph(0, "Keep", edited);
                     helper.assertValueEqual(value(worker.graph(1), "batch"), Optional.of(number(5)),
                             "the copy without a batch follows the template");
@@ -322,10 +325,9 @@ public final class LogicParameterGameTests {
             helper.assertValueEqual(requested(helper, first).size(), 0, "all above their amounts");
             before[0] = first.worker().graph(1);
             saved[0] = first.saveWithoutMetadata(helper.getLevel().registryAccess());
-            ListTag graphs = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved[0], "graphs");
-            CompoundTag copy = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(graphs, 1);
-            helper.assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
-                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(copy, "graph"), "nodes").isEmpty(),
+            ListTag graphs = Nbt.getListOrEmpty(saved[0], "graphs");
+            CompoundTag copy = Nbt.getCompoundOrEmpty(graphs, 1);
+            helper.assertTrue(Nbt.getListOrEmpty(Nbt.getCompoundOrEmpty(copy, "graph"), "nodes").isEmpty(),
                     "a copy saves no graph of its own: " + copy);
             helper.assertTrue(copy.contains("instance"), "but its link and values");
             helper.setBlock(pos, Blocks.AIR);
@@ -378,8 +380,7 @@ public final class LogicParameterGameTests {
             List<GraphSlot> slots = worker.slots();
             helper.assertTrue(slots.get(0).id() != 0 && slots.get(0).id() != slots.get(1).id(), "rules have ids");
             LogicGraph<LogicKey> made = worker.graph(1);
-            GraphSlot other = new GraphSlot("Other", false, callable("amount"),
-                    dev.silencebound.maxtech.storage.logic.LogicMemory.EMPTY);
+            GraphSlot other = new GraphSlot("Other", false, callable("amount"), LogicMemory.EMPTY);
 
             // Another rule on row 0, the template moved to row 3.
             worker.load(List.of(other, slots.get(1), slots.get(2), slots.get(0)));
@@ -412,10 +413,8 @@ public final class LogicParameterGameTests {
             EditorPayloads.Graph opened = LogicEditing.open(owner, 6, 1);
             helper.assertTrue(opened != null && !opened.readOnly(), "the copy opens in the editor");
             LogicGraph<LogicKey> shown = worker.graph(1);
-            worker.setGraph(0, "Keep",
-                    Parameters
-                            .apply(BuiltInTemplates.keepAbove(LogicKey.of(STICK)), java.util.Map.of("batch", number(5)))
-                            .graph());
+            worker.setGraph(0, "Keep", Parameters
+                    .apply(BuiltInTemplates.keepAbove(LogicKey.of(STICK)), Map.of("batch", number(5))).graph());
             EditorPayloads.Saved refused = LogicEditing.save(owner, new EditorPayloads.Save(6, 1, "Renamed",
                     LogicEditing.encode(helper.getLevel().registryAccess(), shown)));
             helper.assertTrue(

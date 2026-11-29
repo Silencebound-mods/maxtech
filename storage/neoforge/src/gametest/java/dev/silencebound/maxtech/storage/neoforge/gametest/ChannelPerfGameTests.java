@@ -1,12 +1,14 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
+import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
-import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
-import dev.silencebound.maxtech.lib.api.network.NetworkManager;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
@@ -19,14 +21,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.slf4j.Logger;
 
 /**
@@ -223,7 +224,7 @@ public final class ChannelPerfGameTests {
             PerfBudget.measureUnder(helper, TRANSFER, TRANSFER_BUDGET_NANOS, () -> {
                 StorageTransfer transfer = device.deviceLink().transfer();
                 if (transfer == null) {
-                    throw new net.minecraft.gametest.framework.GameTestAssertException("no transfer");
+                    throw new GameTestAssertException("no transfer");
                 }
                 int moved = 0;
                 long started = System.nanoTime();

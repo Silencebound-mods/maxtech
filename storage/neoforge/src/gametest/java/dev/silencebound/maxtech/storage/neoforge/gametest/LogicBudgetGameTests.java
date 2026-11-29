@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
@@ -22,8 +25,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
@@ -31,7 +34,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The team's two logic budgets (M7L2 chunk 5): with its action points used up, a rule that moves items waits (status
@@ -88,8 +90,7 @@ public final class LogicBudgetGameTests {
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int index) {
         return entity.worker().evaluator(index)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                        ("graph " + index + " is not running")));
+                .orElseThrow(() -> new GameTestAssertException(("graph " + index + " is not running")));
     }
 
     private static int cobble(ChestBlockEntity chest) {
@@ -116,12 +117,10 @@ public final class LogicBudgetGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, owner);
         helper.setBlock(NetworkGameTests.at(4), PortContent.PORT.get().defaultBlockState()
                 .setValue(PortBlock.FACING, Direction.EAST).setValue(PortBlock.MODE, PortMode.EXPORT));
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(4), PortBlockEntity.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), PortBlockEntity.class)
                 .setLabel(DeviceLabel.of("box", null));
         helper.setBlock(NetworkGameTests.at(5), Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(5), ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(5), ChestBlockEntity.class);
         long[] spentIn = new long[1];
         long[] countRuns = new long[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {

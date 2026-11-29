@@ -9,6 +9,9 @@ import dev.silencebound.maxtech.lib.info.EnergyInfo;
 import dev.silencebound.maxtech.lib.info.InfoEntries;
 import dev.silencebound.maxtech.lib.info.InfoEntry;
 import dev.silencebound.maxtech.lib.neoforge.compat.jade.BlockInfoLines;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -31,8 +34,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
@@ -42,7 +45,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -95,10 +97,9 @@ public final class InfoGlanceGameTests {
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
         EnergyCellGameTests.cell(helper, CELL, EnergyContent.TIER_1.get());
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.NORTH));
-        if (!(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, PART_CABLE, ConduitBlockEntity.class).conduit()
+        if (!(GameTestHelpers.getBlockEntity(helper, PART_CABLE, ConduitBlockEntity.class).conduit()
                 .state() instanceof CableParts parts)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("Storage cable without parts state");
+            throw new GameTestAssertException("Storage cable without parts state");
         }
         helper.assertTrue(parts.place(Direction.UP, TerminalContent.TERMINAL_PART, null,
                 new ItemStack(TerminalContent.TERMINAL_PART_ITEM.get())), "terminal part not placed");

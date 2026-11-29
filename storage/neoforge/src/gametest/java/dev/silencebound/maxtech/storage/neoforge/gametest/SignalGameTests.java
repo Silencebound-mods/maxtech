@@ -1,7 +1,16 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.content.ContentToggle;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.config.StorageModules;
@@ -9,6 +18,8 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.material.DataCrystalContent;
+import dev.silencebound.maxtech.storage.network.NetworkService;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.p2p.P2PContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
@@ -25,10 +36,6 @@ import dev.silencebound.maxtech.storage.signal.WirelessTerminalSource;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.TerminalStatus;
 import dev.silencebound.maxtech.storage.worldgen.WorldgenContent;
-import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.storage.network.NetworkService;
-import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -37,14 +44,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -54,11 +61,6 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
-import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * M6d signal: antennas paired with the linking tool join two parts of a network over one route segment with the lower
@@ -272,8 +274,7 @@ public final class SignalGameTests {
     }
 
     private static AntennaMountBlockEntity mountEntity(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                AntennaMountBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, AntennaMountBlockEntity.class);
     }
 
     /**
@@ -531,8 +532,7 @@ public final class SignalGameTests {
             EnergyHandler battery = ItemAccess.forPlayerSlot(player, player.getInventory().selected)
                     .getCapability(Capabilities.Energy.ITEM);
             if (battery == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(
-                        "no item energy capability on the terminal");
+                throw new GameTestAssertException("no item energy capability on the terminal");
             }
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(battery.insert(2_000, transaction), 1_000, "one transfer's max input");
@@ -547,7 +547,7 @@ public final class SignalGameTests {
             helper.assertValueEqual(WirelessTerminalItem.reach(player, player.getMainHandItem()), Reach.OK, "charged");
             WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
             if (source == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("charged terminal did not open");
+                throw new GameTestAssertException("charged terminal did not open");
             }
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(source.insert(cobble, 10, transaction), 10L, "stored");
@@ -618,13 +618,11 @@ public final class SignalGameTests {
     }
 
     private static AntennaBlockEntity antenna(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                AntennaBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, AntennaBlockEntity.class);
     }
 
     private static ControllerBlockEntity coreEntity(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ControllerBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ControllerBlockEntity.class);
     }
 
     private static void cable(GameTestHelper helper, BlockPos pos) {

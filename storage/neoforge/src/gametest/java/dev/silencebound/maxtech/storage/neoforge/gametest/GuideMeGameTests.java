@@ -1,15 +1,21 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import dev.silencebound.maxtech.lib.neoforge.guide.GuideConfigText;
 import dev.silencebound.maxtech.lib.neoforge.guide.LibGuides;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.dev.GuideScenes;
 import dev.silencebound.maxtech.storage.guide.GuideContent;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonObject;
 import guideme.compiler.MdAstNodeAdapter;
 import guideme.compiler.PageCompiler;
 import guideme.compiler.ParsedGuidePage;
@@ -40,16 +46,13 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
@@ -59,7 +62,6 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.resource.ResourcePackLoader;
 import net.neoforged.neoforgespi.language.IModFileInfo;
 
@@ -80,8 +82,7 @@ public final class GuideMeGameTests {
     /** The facings whose front the default scene camera sees ({@code Page#facing}). */
     private static final Set<String> SCENE_FACINGS = Set.of("north", "east", "up");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> GuideMeGameTests::tags);
@@ -103,9 +104,9 @@ public final class GuideMeGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("guideme"));
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 20, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -229,25 +230,19 @@ public final class GuideMeGameTests {
             }
             try {
                 CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(bytes), NbtAccounter.unlimitedHeap());
-                if (dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "blocks").isEmpty()) {
+                if (Nbt.getListOrEmpty(root, "blocks").isEmpty()) {
                     problems.add(id + ": " + src + " holds no blocks");
                 }
-                for (int i = 0; i < dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "palette")
-                        .size(); i++) {
-                    String name = dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(
-                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
-                                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "palette"), i),
+                for (int i = 0; i < Nbt.getListOrEmpty(root, "palette").size(); i++) {
+                    String name = Nbt.getStringOr(Nbt.getCompoundOrEmpty(Nbt.getListOrEmpty(root, "palette"), i),
                             "Name", "");
                     ResourceLocation blockId = ResourceLocation.tryParse(name);
                     if (blockId == null || BuiltInRegistries.BLOCK.getOptional(blockId).isEmpty()) {
                         problems.add(id + ": " + src + " names the unknown block " + name);
                     }
-                    CompoundTag properties = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
-                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
-                                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "palette"), i),
-                            "Properties");
-                    facing(src + " " + name, "facing",
-                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(properties, "facing", "north"));
+                    CompoundTag properties = Nbt.getCompoundOrEmpty(
+                            Nbt.getCompoundOrEmpty(Nbt.getListOrEmpty(root, "palette"), i), "Properties");
+                    facing(src + " " + name, "facing", Nbt.getStringOr(properties, "facing", "north"));
                 }
             } catch (IOException e) {
                 problems.add(id + ": " + src + " cannot be read (" + e.getMessage() + ")");

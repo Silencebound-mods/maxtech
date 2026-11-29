@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.content.ItemDeclaration;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -8,12 +10,12 @@ import dev.silencebound.maxtech.storage.material.TierTwoMaterialContent;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
@@ -32,7 +34,7 @@ import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * Storage's materials: every item carries the tags it declares, and the steps a crafting table or furnace makes (the
@@ -180,9 +182,7 @@ public final class MaterialGameTests {
         helper.assertTrue(recipe.isPresent(), "a furnace smelts " + input);
         helper.assertTrue(recipe.orElseThrow().value()
                 .assemble(new SingleRecipeInput(new ItemStack(input)),
-                        java.util.Objects
-                                .requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                                .registryAccess())
+                        Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess())
                 .is(output), input + " smelts to " + output);
     }
 
@@ -193,8 +193,7 @@ public final class MaterialGameTests {
         Optional<RecipeHolder<CraftingRecipe>> recipe = CrafterBlock.getPotentialResults(level, input);
         helper.assertTrue(recipe.isPresent(), "a crafting recipe makes " + output + " from " + grid);
         ItemStack result = recipe.orElseThrow().value().assemble(input,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess());
+                Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess());
         helper.assertTrue(result.is(output), "crafted " + result + ", wanted " + output);
         helper.assertValueEqual(result.getCount(), count, output + " count");
     }

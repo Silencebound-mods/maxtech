@@ -1,21 +1,20 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import io.netty.buffer.Unpooled;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerSynchronizer;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.phys.BlockHitResult;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.KeyMatch;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.tags.ItemTags;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.port.MatchMode;
 import dev.silencebound.maxtech.storage.port.PortBlock;
@@ -28,6 +27,7 @@ import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortOrder;
 import dev.silencebound.maxtech.storage.port.PortPayloads;
 import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,30 +35,33 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerSynchronizer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Port filter entries beyond exact (B09 item 18): fuzzy, tag and mod entries on import, export and storage bus ports,
@@ -88,8 +91,7 @@ public final class PortMatchGameTests {
     private static final int OVERFLOW_KINDS = 1100;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -127,16 +129,15 @@ public final class PortMatchGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 800, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 800, 0, true)));
         }
         Holder<TestEnvironmentDefinition<?>> capped = event.registerEnvironment(MaxtechStorage.id(CAP),
                 new StorageTestEnvironment("ports.filter.exportKeysPerOperation", "2", false));
         event.registerTest(MaxtechStorage.id(CAP),
                 new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                MaxtechStorage.id(CAP)),
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(CAP)),
                         new TestData<>(capped, STRUCTURE, 400, 0, true)));
     }
 
@@ -492,13 +493,11 @@ public final class PortMatchGameTests {
                 item.useOn(new UseOnContext(helper.getLevel(), placer, InteractionHand.MAIN_HAND, item,
                         new BlockHitResult(target.getCenter(), Direction.UP, target, false))).consumesAction(),
                 "placing the item");
-        same(helper, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT.south(4),
-                PortBlockEntity.class), "placed");
+        same(helper, GameTestHelpers.getBlockEntity(helper, PORT.south(4), PortBlockEntity.class), "placed");
 
         // The blueprint card onto a fresh port.
         helper.setBlock(PORT.south(2), PortContent.PORT.get().defaultBlockState());
-        PortBlockEntity pasted = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                PORT.south(2), PortBlockEntity.class);
+        PortBlockEntity pasted = GameTestHelpers.getBlockEntity(helper, PORT.south(2), PortBlockEntity.class);
         DeviceSettings copied = port.copyableSettings();
         pasted.copyableSettings().paste().accept(() -> copied.copy().get());
         same(helper, pasted, "pasted");
@@ -541,8 +540,7 @@ public final class PortMatchGameTests {
     @SuppressWarnings("removal") // makeMockServerPlayerInLevel is the way to put a player on the player list
     private static void menu(GameTestHelper helper) {
         PortBlockEntity port = port(helper, PortMode.EXPORT);
-        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         BlockPos near = helper.absolutePos(PORT.west());
         player.moveTo(near.getX() + 0.5, near.getY(), near.getZ() + 0.5);
         PortMenu menu = PortMenu.forPort(1, player.getInventory(), port);
@@ -574,8 +572,8 @@ public final class PortMatchGameTests {
         int[][] sent = new int[1][];
         menu.setSynchronizer(new ContainerSynchronizer() {
             @Override
-            public void sendInitialData(AbstractContainerMenu container,
-                    net.minecraft.core.NonNullList<ItemStack> slotItems, ItemStack carried, int[] dataSlots) {
+            public void sendInitialData(AbstractContainerMenu container, NonNullList<ItemStack> slotItems,
+                    ItemStack carried, int[] dataSlots) {
                 sent[0] = dataSlots.clone();
             }
 
@@ -620,14 +618,12 @@ public final class PortMatchGameTests {
     private static PortBlockEntity port(GameTestHelper helper, PortMode mode) {
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
-                PortBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper, ItemStack... stacks) {
         helper.setBlock(INVENTORY, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                INVENTORY, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, INVENTORY, ChestBlockEntity.class);
         for (int i = 0; i < stacks.length; i++) {
             chest.setItem(i, stacks[i]);
         }

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerBlock;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -15,6 +16,7 @@ import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +25,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -82,13 +83,13 @@ public final class SceneGameTests {
     private static void check(GameTestHelper helper, ShowcaseScene scene, BlockPos origin) {
         BlockPos controller = controller(helper, origin);
         if (controller == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((scene.id() + ": no controller"));
+            throw new GameTestAssertException((scene.id() + ": no controller"));
         }
         helper.assertValueEqual(helper.getLevel().getBlockState(controller).getValue(ControllerBlock.STATUS),
                 ControllerStatus.ONLINE, scene.id() + " controller");
         NetworkState network = StorageNetworks.network(helper.getLevel(), StorageNetworks.ID, controller);
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((scene.id() + ": no network"));
+            throw new GameTestAssertException((scene.id() + ": no network"));
         }
         helper.assertTrue(network.isPowered(), scene.id() + ": network not powered");
         helper.assertTrue(network.offlineDevices().isEmpty(),

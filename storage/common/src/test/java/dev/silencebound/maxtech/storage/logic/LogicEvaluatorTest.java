@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.mojang.serialization.JsonOps;
 import java.lang.management.ManagementFactory;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -284,8 +285,7 @@ class LogicEvaluatorTest {
         first.run(context, 10);
         assertEquals(60, first.nextWake());
         LogicMemory saved = LogicMemory.CODEC
-                .parse(com.mojang.serialization.JsonOps.INSTANCE, LogicMemory.CODEC
-                        .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, first.memory()).getOrThrow())
+                .parse(JsonOps.INSTANCE, LogicMemory.CODEC.encodeStart(JsonOps.INSTANCE, first.memory()).getOrThrow())
                 .getOrThrow();
 
         LogicEvaluator<String> loaded = new LogicEvaluator<>(graph);
@@ -336,8 +336,7 @@ class LogicEvaluatorTest {
         assertEquals(List.of("switch b true", "switch c true", "switch d true"), before.stream().sorted().toList());
         LogicEvaluator<String> loaded = new LogicEvaluator<>(graph);
         loaded.load(LogicMemory.CODEC
-                .parse(com.mojang.serialization.JsonOps.INSTANCE, LogicMemory.CODEC
-                        .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, first.memory()).getOrThrow())
+                .parse(JsonOps.INSTANCE, LogicMemory.CODEC.encodeStart(JsonOps.INSTANCE, first.memory()).getOrThrow())
                 .getOrThrow());
         loaded.run(context, 1);
         assertEquals(before, context.take(), "remembered states drive the outputs after a load");

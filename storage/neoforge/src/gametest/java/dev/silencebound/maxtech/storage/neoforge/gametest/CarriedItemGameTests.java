@@ -8,6 +8,9 @@ import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -54,7 +57,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -68,7 +70,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Lib's carried-item finder ({@link CarriedItems}) and Storage's gadgets on it: with a fake extra slot standing in for
@@ -283,8 +284,7 @@ public final class CarriedItemGameTests {
         TestStorage.TestDevice drive = network(helper);
         // Powered, so no low power alarm (M7C item 16) pings the holder first.
         NetworkGameTests.power(helper, CORE, 1_000_000);
-        ServerPlayer holder = researched(helper,
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper));
+        ServerPlayer holder = researched(helper, GameTestHelpers.makeMockServerPlayerInLevel(helper));
         UUID id = holder.getUUID();
         PINGS.remove(id);
         ItemStack remote = charged(bound(helper, new ItemStack(RemoteContent.REMOTE.get())));

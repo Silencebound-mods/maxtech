@@ -1,16 +1,19 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.network.Network;
+import dev.silencebound.maxtech.lib.api.network.NetworkManager;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
-import dev.silencebound.maxtech.lib.api.network.Network;
-import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
-import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.CablePart;
+import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.PartLook;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import java.util.ArrayList;
@@ -18,8 +21,8 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -27,7 +30,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The accent line on a device's front shows its network state (MTX, owner 2026-10-17; {@link LinkLook}): online with a
@@ -208,15 +210,14 @@ public final class LinkLookGameTests {
         helper.startSequence().thenWaitUntil(() -> assertLooks(helper, LinkLook.ONLINE)).thenExecute(() -> {
             setPaused(helper, true);
             BlockPos abs = helper.absolutePos(TERMINAL);
-            BlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    TERMINAL, BlockEntity.class);
+            BlockEntity terminal = GameTestHelpers.getBlockEntity(helper, TERMINAL, BlockEntity.class);
             CompoundTag tag = terminal.saveWithFullMetadata(helper.getLevel().registryAccess());
             terminal.onChunkUnloaded();
             helper.getLevel().getChunkAt(abs).removeBlockEntity(abs);
             BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
                     helper.getLevel().registryAccess());
             if (loaded == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal did not load");
+                throw new GameTestAssertException("the terminal did not load");
             }
             helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(loaded);
         }).thenIdle(3)
@@ -247,7 +248,7 @@ public final class LinkLookGameTests {
         Network network = NetworkManager.get(helper.getLevel()).network(StorageNetworks.TYPE,
                 helper.absolutePos(PART_CABLE));
         if (logic == null || network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no storage network");
+            throw new GameTestAssertException("no storage network");
         }
         logic.onPausedChanged(network, paused);
     }
@@ -258,11 +259,11 @@ public final class LinkLookGameTests {
         CableParts parts = parts(helper);
         CablePart part = parts.part(Direction.SOUTH);
         if (part == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no terminal part");
+            throw new GameTestAssertException("no terminal part");
         }
         helper.assertValueEqual(look, part.deviceLink().linkLook(), "terminal part");
         if (!(parts.renderKey() instanceof PartLook render) || render.faces().size() != 1) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no part look");
+            throw new GameTestAssertException("no part look");
         }
         helper.assertValueEqual(look, render.faces().get(0).link(), "terminal part's render key");
     }
@@ -270,7 +271,7 @@ public final class LinkLookGameTests {
     private static CableParts parts(GameTestHelper helper) {
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), helper.absolutePos(PART_CABLE));
         if (parts == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable parts");
+            throw new GameTestAssertException("no cable parts");
         }
         return parts;
     }

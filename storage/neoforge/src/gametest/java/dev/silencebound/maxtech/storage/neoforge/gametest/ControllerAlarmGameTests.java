@@ -4,6 +4,10 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -24,8 +28,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -37,8 +41,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The controller's redstone alarm rules (M7R item 3; the alarm module of M6c2 area G before): a rule makes the
@@ -128,8 +130,7 @@ public final class ControllerAlarmGameTests {
     static AlarmWorker alarm(GameTestHelper helper, BlockPos core, int index) {
         List<AlarmWorker> rules = NetworkGameTests.controllerEntity(helper, core).recorders().rules();
         if (index >= rules.size()) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("no rule " + index + " at " + core.toShortString()));
+            throw new GameTestAssertException(("no rule " + index + " at " + core.toShortString()));
         }
         return rules.get(index);
     }
@@ -338,13 +339,10 @@ public final class ControllerAlarmGameTests {
             helper.assertValueEqual(controller.members().size(), 0, "the terminals do not attach");
             helper.assertTrue(!controller.overCapacity(), "not over the size cap");
             helper.assertTrue(
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, top, ResearchTerminalBlockEntity.class).network() == network,
+                    GameTestHelpers.getBlockEntity(helper, top, ResearchTerminalBlockEntity.class).network() == network,
                     "the terminal on top joined");
-            helper.assertTrue(
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, side, ResearchTerminalBlockEntity.class).network() == network,
-                    "the terminal beside joined");
+            helper.assertTrue(GameTestHelpers.getBlockEntity(helper, side, ResearchTerminalBlockEntity.class)
+                    .network() == network, "the terminal beside joined");
             helper.assertValueEqual(network.channelsHeld(), 1, "only the device's channel");
             helper.assertTrue(device.network() == network, "network formed");
         }).thenSucceed();

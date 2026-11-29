@@ -2,12 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import java.util.Optional;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.item.ItemEntity;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
@@ -26,22 +25,27 @@ import dev.silencebound.maxtech.storage.smartlabel.SmartLabelContent;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -51,7 +55,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Smart labels (M7C item 19): a network item count pushed only to viewers, a plain chest's fill (per slot against each
@@ -98,8 +101,7 @@ public final class SmartLabelGameTests {
             LabelSettings settings) {
         helper.setBlock(pos,
                 SmartLabelContent.LABEL.get().defaultBlockState().setValue(SmartLabelBlock.FACING, facing));
-        SmartLabelBlockEntity label = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pos, SmartLabelBlockEntity.class);
+        SmartLabelBlockEntity label = GameTestHelpers.getBlockEntity(helper, pos, SmartLabelBlockEntity.class);
         label.setSettings(settings);
         return label;
     }
@@ -117,7 +119,7 @@ public final class SmartLabelGameTests {
     private static LabelUpdate sent(SmartLabelBlockEntity label) {
         LabelUpdate update = label.worker().lastSent();
         if (update == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the label sent nothing");
+            throw new GameTestAssertException("the label sent nothing");
         }
         return update;
     }
@@ -138,8 +140,7 @@ public final class SmartLabelGameTests {
 
     private static ChestBlockEntity chest(GameTestHelper helper, BlockPos pos, int cobble) {
         helper.setBlock(pos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, pos, ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, cobble));
         chest.setChanged();
         return chest;
@@ -271,10 +272,9 @@ public final class SmartLabelGameTests {
         helper.assertValueEqual(label.settings().mode(), LabelMode.FILL, "mode after a click");
         helper.assertValueEqual(label.settings().item(), Optional.of(Items.IRON_INGOT), "item kept");
 
-        net.minecraft.world.ItemInteractionResult passed = state.useItemOn(new ItemStack(SmartLabelContent.LABEL.get()),
-                helper.getLevel(), owner, InteractionHand.MAIN_HAND, hit);
-        helper.assertValueEqual(passed, net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION,
-                "another label in hand");
+        ItemInteractionResult passed = state.useItemOn(new ItemStack(SmartLabelContent.LABEL.get()), helper.getLevel(),
+                owner, InteractionHand.MAIN_HAND, hit);
+        helper.assertValueEqual(passed, ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION, "another label in hand");
 
         Player stranger = helper.makeMockPlayer(GameType.SURVIVAL);
         state.useWithoutItem(helper.getLevel(), stranger, hit);
@@ -301,8 +301,7 @@ public final class SmartLabelGameTests {
         helper.setBlock(NetworkGameTests.at(7), Blocks.STONE);
         helper.setBlock(second,
                 SmartLabelContent.LABEL.get().defaultBlockState().setValue(SmartLabelBlock.FACING, Direction.EAST));
-        SmartLabelBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                second, SmartLabelBlockEntity.class);
+        SmartLabelBlockEntity placed = GameTestHelpers.getBlockEntity(helper, second, SmartLabelBlockEntity.class);
         placed.applyComponentsFromItemStack(drops.getFirst());
         helper.assertValueEqual(placed.settings(), settings, "settings of a placed label");
 

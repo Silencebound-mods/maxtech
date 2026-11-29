@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.machine.MachineStatus;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.display.DisplayTopUpdate;
-import dev.silencebound.maxtech.storage.display.top.TopItems;
-import net.minecraft.world.item.Item;
 import dev.silencebound.maxtech.storage.display.AttachedBlock;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
@@ -12,8 +12,10 @@ import dev.silencebound.maxtech.storage.display.DisplayPanelBlock;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.display.DisplayTopUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
+import dev.silencebound.maxtech.storage.display.top.TopItems;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -21,9 +23,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -32,7 +34,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Smart defaults of displays: a fresh panel placed against a chest, a machine or a plain block takes the face that fits
@@ -75,8 +76,7 @@ public final class DisplayAttachedGameTests {
                 Direction.SOUTH);
         helper.setBlock(pos, state);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, null, ItemStack.EMPTY);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                DisplayPanelBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, DisplayPanelBlockEntity.class);
     }
 
     private static List<DisplayUpdate> updates(List<DisplayGameTests.Sent> sent, DisplayPanelBlockEntity panel) {
@@ -122,8 +122,7 @@ public final class DisplayAttachedGameTests {
     private static void chestItems(GameTestHelper helper) {
         BlockPos chestPos = new BlockPos(3, 1, 3);
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         chest.setItem(1, new ItemStack(Items.COBBLESTONE, 10));
         chest.setItem(2, new ItemStack(Items.IRON_INGOT, 5));
@@ -149,8 +148,7 @@ public final class DisplayAttachedGameTests {
     private static void chestFill(GameTestHelper helper) {
         BlockPos chestPos = new BlockPos(3, 1, 3);
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class);
         for (int i = 0; i < chest.getContainerSize(); i++) {
             chest.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         }

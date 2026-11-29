@@ -4,9 +4,12 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.part.CablePart;
+import dev.silencebound.maxtech.storage.part.PartType;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortPart;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
@@ -14,6 +17,7 @@ import dev.silencebound.maxtech.storage.sensor.SensorPart;
 import dev.silencebound.maxtech.storage.sensor.SensorWorker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -23,7 +27,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Parts under a facade (B09 item 19): a facade hides a cable's parts from clicks and info, but they still hear their
@@ -57,20 +60,19 @@ public final class FacadePartGameTests {
 
     /** Puts a stone facade over the cable at {@code x}. */
     private static void facade(GameTestHelper helper, int x) {
-        helper.assertTrue(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(x), ConduitBlockEntity.class)
+        helper.assertTrue(GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(x), ConduitBlockEntity.class)
                 .setFacade(Blocks.STONE.defaultBlockState()), "no facade set");
     }
 
-    private static <T extends CablePart> T place(GameTestHelper helper, int x, Direction face,
-            dev.silencebound.maxtech.storage.part.PartType type, Class<T> kind) {
+    private static <T extends CablePart> T place(GameTestHelper helper, int x, Direction face, PartType type,
+            Class<T> kind) {
         helper.assertTrue(PartGameTests.parts(helper, x).place(face, type, null, new ItemStack(type.item())),
                 "part not placed");
         CablePart part = PartGameTests.part(helper, PartGameTests.parts(helper, x), face);
         if (kind.isInstance(part)) {
             return kind.cast(part);
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(("Wrong part: " + part));
+        throw new GameTestAssertException(("Wrong part: " + part));
     }
 
     /**
@@ -84,8 +86,7 @@ public final class FacadePartGameTests {
         TestStorage.TestDevice drive = NetworkGameTests.device(helper, NetworkGameTests.at(3));
         BlockPos chestPos = NetworkGameTests.at(2).north();
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class);
         place(helper, 2, Direction.NORTH, PortContent.PORT_PART, PortPart.class);
         facade(helper, 2);
         helper.startSequence().thenIdle(250).thenExecute(() -> {
@@ -108,8 +109,7 @@ public final class FacadePartGameTests {
         NetworkGameTests.cables(helper, 2, 3, CableContent.STORAGE_CABLE_TIER_1.type().get());
         BlockPos chestPos = NetworkGameTests.at(4);
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, chestPos, ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 1));
         chest.setChanged();
         SensorWorker sensor = place(helper, 3, Direction.EAST, SensorContent.SENSOR_PART, SensorPart.class).sensor();

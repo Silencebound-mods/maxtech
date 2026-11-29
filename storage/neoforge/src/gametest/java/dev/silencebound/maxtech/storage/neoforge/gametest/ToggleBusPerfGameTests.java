@@ -2,7 +2,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
+import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -10,7 +13,6 @@ import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
-import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.togglebus.ToggleBusPart;
 import java.util.ArrayList;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -27,7 +30,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -88,15 +90,15 @@ public final class ToggleBusPerfGameTests {
         for (int i = 0; i < DEVICES; i++) {
             far.add(NetworkGameTests.device(helper, new BlockPos(5 + 4 * i, 0, SIDE - 2)));
         }
-        if (!(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, BUS, ConduitBlockEntity.class).conduit().state() instanceof CableParts parts)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("A storage cable without parts");
+        if (!(GameTestHelpers.getBlockEntity(helper, BUS, ConduitBlockEntity.class).conduit()
+                .state() instanceof CableParts parts)) {
+            throw new GameTestAssertException("A storage cable without parts");
         }
         helper.assertTrue(parts.place(Direction.SOUTH, ToggleBusContent.TOGGLE_BUS, null,
                 new ItemStack(ToggleBusContent.TOGGLE_BUS_ITEM.get())), "the bus was not placed");
         CablePart placed = parts.part(Direction.SOUTH);
         if (!(placed instanceof ToggleBusPart bus)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No toggle bus");
+            throw new GameTestAssertException("No toggle bus");
         }
         BlockPos signal = BUS.below();
         MinecraftServer server = helper.getLevel().getServer();

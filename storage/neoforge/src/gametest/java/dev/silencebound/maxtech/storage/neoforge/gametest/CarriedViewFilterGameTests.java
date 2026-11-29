@@ -2,11 +2,14 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellAssembly;
 import dev.silencebound.maxtech.storage.cell.CellContent;
-import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
+import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.PortableCellSource;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
@@ -24,8 +27,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -38,11 +41,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -113,7 +116,7 @@ public final class CarriedViewFilterGameTests {
     private static TerminalMenu menu(GameTestHelper helper, ServerPlayer player, Kind kind) {
         TerminalSource source = kind.open(player);
         if (source == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((kind + " does not open"));
+            throw new GameTestAssertException((kind + " does not open"));
         }
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), source, update -> {
         });
@@ -212,8 +215,7 @@ public final class CarriedViewFilterGameTests {
     private static void chestDrop(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, StorageChestContent.STORAGE_CHEST.get());
-        StorageChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, StorageChestBlockEntity.class);
+        StorageChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, pos, StorageChestBlockEntity.class);
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "view_filter_chest");
         player.setPos(helper.absoluteVec(pos.above().getCenter()));
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), chest, update -> {
@@ -226,7 +228,7 @@ public final class CarriedViewFilterGameTests {
         CompoundTag saved = chest.saveWithFullMetadata(helper.getLevel().registryAccess());
         if (!(BlockEntity.loadStatic(chest.getBlockPos(), chest.getBlockState(), saved,
                 helper.getLevel().registryAccess()) instanceof StorageChestBlockEntity copy)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the reloaded chest is no chest");
+            throw new GameTestAssertException("the reloaded chest is no chest");
         }
         helper.assertValueEqual(ViewFilterItem.filter(copy.viewFilters().getItem(0)), COBBLE, "after a reload");
 
@@ -238,9 +240,9 @@ public final class CarriedViewFilterGameTests {
                 dropped = entity.getItem();
             }
         }
-        net.minecraft.world.item.component.CustomData data = dropped.get(DataComponents.BLOCK_ENTITY_DATA);
+        CustomData data = dropped.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the dropped chest carries no data");
+            throw new GameTestAssertException("the dropped chest carries no data");
         }
         StorageChestBlockEntity placed = new StorageChestBlockEntity(BlockPos.ZERO,
                 StorageChestContent.STORAGE_CHEST.get().defaultBlockState());

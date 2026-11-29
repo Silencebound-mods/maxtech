@@ -1,6 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
@@ -27,21 +32,18 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Bundled redstone channels (M7L2 row 22): a condition switch in "redstone to channel" mode writes the redstone coming
@@ -116,8 +118,8 @@ public final class RedstoneChannelGameTests {
     private static ConditionSwitchBlockEntity channelSwitch(GameTestHelper helper, BlockPos pos, ServerPlayer owner,
             ConditionType type, int channel) {
         helper.setBlock(pos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos,
+                ConditionSwitchBlockEntity.class);
         entity.setOwner(OwnerRecord.of(owner));
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(type).withChannel(channel));
         return entity;
@@ -136,8 +138,8 @@ public final class RedstoneChannelGameTests {
 
     /** The switch's strength, the signal its block gives and its powered state all say {@code strength}. */
     private static void gives(GameTestHelper helper, BlockPos pos, int strength) {
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos,
+                ConditionSwitchBlockEntity.class);
         helper.assertValueEqual(entity.worker().strength(), strength, "switch strength at " + pos.toShortString());
         BlockPos absolute = helper.absolutePos(pos);
         helper.assertValueEqual(
@@ -250,7 +252,7 @@ public final class RedstoneChannelGameTests {
             gives(helper, subnetReader, 0);
             NetworkState inner = child.network();
             if (inner == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("subnet reader left its network");
+                throw new GameTestAssertException("subnet reader left its network");
             }
             helper.assertValueEqual(inner.channels().value(RED), 0, "the subnet's red channel");
         }).thenSucceed();
@@ -277,8 +279,8 @@ public final class RedstoneChannelGameTests {
                     helper.assertValueEqual(
                             helper.getLevel().getBestNeighborSignal(helper.absolutePos(NetworkGameTests.at(3))), 0,
                             "redstone into the controller");
-                    LogicEvaluator<LogicKey> evaluator = entity.worker().evaluator(0).orElseThrow(
-                            () -> new net.minecraft.gametest.framework.GameTestAssertException("graph paused"));
+                    LogicEvaluator<LogicKey> evaluator = entity.worker().evaluator(0)
+                            .orElseThrow(() -> new GameTestAssertException("graph paused"));
                     helper.assertValueEqual(evaluator.value(evaluator.graph().slot(1, "strength")), 15L, "red read");
                     helper.assertValueEqual(entity.worker().channelShares()[BLUE], 15, "the controller's blue share");
                     helper.setBlock(LEVER, Blocks.AIR);
@@ -327,8 +329,7 @@ public final class RedstoneChannelGameTests {
                 .thenExecute(() -> helper.destroyBlock(writer)).thenWaitUntil(() -> gives(helper, READER, 0))
                 .thenExecute(() -> {
                     helper.assertTrue(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                                    .getBlockEntity(helper, READER, ConditionSwitchBlockEntity.class)
+                            GameTestHelpers.getBlockEntity(helper, READER, ConditionSwitchBlockEntity.class)
                                     .network() == network(helper, setup.controller()),
                             "the reader is still on the network");
                     helper.assertValueEqual(network(helper, setup.controller()).channels().value(RED), 0, "red");

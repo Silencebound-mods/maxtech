@@ -5,17 +5,29 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.storage.logic.NodeSettings;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.RunTrace;
 import dev.silencebound.maxtech.storage.logic.controller.LogicAction;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
+import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -23,6 +35,7 @@ import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
+import dev.silencebound.maxtech.storage.sensor.MachineReader;
 import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
@@ -33,29 +46,20 @@ import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
-import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
-import dev.silencebound.maxtech.storage.sensor.MachineReader;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Machine pools (M7L2 row 17) with real furnaces: each furnace has an export port labelled "furnaces" on top (empty
@@ -131,8 +135,7 @@ public final class LogicPoolGameTests {
             int x = 5 + SPACING * k;
             BlockPos furnace = NetworkGameTests.at(x).south();
             helper.setBlock(furnace, Blocks.FURNACE);
-            furnaces.add(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, furnace,
-                    FurnaceBlockEntity.class));
+            furnaces.add(GameTestHelpers.getBlockEntity(helper, furnace, FurnaceBlockEntity.class));
             // The port sits on top, facing down into the furnace's input; it links only through its back (up), so
             // cables run up from the line and over it.
             BlockPos line = NetworkGameTests.at(x);
@@ -141,16 +144,15 @@ public final class LogicPoolGameTests {
             }
             helper.setBlock(furnace.above(), PortContent.PORT.get().defaultBlockState()
                     .setValue(PortBlock.FACING, Direction.DOWN).setValue(PortBlock.MODE, PortMode.EXPORT));
-            PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    furnace.above(), PortBlockEntity.class);
+            PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, furnace.above(), PortBlockEntity.class);
             port.setLabel(DeviceLabel.of(POOL, null));
             ports.add(port);
             if ((sensorMask & 1 << k) != 0) {
                 BlockPos sensor = furnace.east();
                 helper.setBlock(sensor,
                         SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.WEST));
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, sensor, SensorBlockEntity.class).setLabel(DeviceLabel.of(POOL, null));
+                GameTestHelpers.getBlockEntity(helper, sensor, SensorBlockEntity.class)
+                        .setLabel(DeviceLabel.of(POOL, null));
             }
         }
         return new Setup(entity, furnaces, ports);
@@ -180,7 +182,7 @@ public final class LogicPoolGameTests {
     }
 
     private static boolean lit(FurnaceBlockEntity furnace) {
-        return furnace.getBlockState().getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT);
+        return furnace.getBlockState().getValue(AbstractFurnaceBlock.LIT);
     }
 
     /** "Redstone into the controller changes" sends {@code amount} raw iron to the pool by {@code strategy}. */
@@ -191,8 +193,7 @@ public final class LogicPoolGameTests {
                 .wire(1, "changed", 2, "do").build();
     }
 
-    private static UnaryOperator<dev.silencebound.maxtech.storage.logic.NodeSettings<LogicKey>> pool(
-            UnaryOperator<dev.silencebound.maxtech.storage.logic.NodeSettings<LogicKey>> more) {
+    private static UnaryOperator<NodeSettings<LogicKey>> pool(UnaryOperator<NodeSettings<LogicKey>> more) {
         return s -> more.apply(s.withText("label", POOL).withText("idle_value", "state.lit"));
     }
 
@@ -207,10 +208,9 @@ public final class LogicPoolGameTests {
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         if (entity.worker().size() == 0) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no graph yet");
+            throw new GameTestAssertException("no graph yet");
         }
-        return entity.worker().evaluator(0)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
+        return entity.worker().evaluator(0).orElseThrow(() -> new GameTestAssertException("graph 0 is paused"));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity) {
@@ -553,8 +553,8 @@ public final class LogicPoolGameTests {
         LogicControllerBlockEntity entity = setup.controller();
         BlockPos chest = NetworkGameTests.at(5).south();
         helper.setBlock(chest, Blocks.CHEST);
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, chest, ChestBlockEntity.class)
-                .setItem(0, new ItemStack(Items.COBBLESTONE, 10));
+        GameTestHelpers.getBlockEntity(helper, chest, ChestBlockEntity.class).setItem(0,
+                new ItemStack(Items.COBBLESTONE, 10));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.POOL_STATUS, s -> s.withText("label", POOL).withText("idle_value", "items.total"))
                 .build();
@@ -605,7 +605,7 @@ public final class LogicPoolGameTests {
         ResourceHandler<ItemResource> handler = helper.getLevel().getCapability(Capabilities.Item.BLOCK,
                 helper.absolutePos(pos), Direction.EAST);
         if (handler == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("no item handler at " + pos));
+            throw new GameTestAssertException(("no item handler at " + pos));
         }
         try (Transaction transaction = Transaction.openRoot()) {
             int moved = ResourceHandlerUtil.insertStacking(handler, ItemResource.of(Items.COBBLESTONE), 10,

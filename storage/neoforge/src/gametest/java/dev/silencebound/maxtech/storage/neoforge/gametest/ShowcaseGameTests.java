@@ -1,24 +1,24 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import static dev.silencebound.maxtech.storage.dev.ShowcaseSteps.stores;
+
+import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
-import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.conduit.ConduitData;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.bulk.BulkContents;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
 import dev.silencebound.maxtech.storage.cable.CableContent;
-import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
-import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
-import static dev.silencebound.maxtech.storage.dev.ShowcaseSteps.stores;
-import dev.silencebound.maxtech.storage.hub.HubContent;
-import dev.silencebound.maxtech.storage.network.ChannelShortage;
-import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerBlock;
+import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.ControllerStatus;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
@@ -32,20 +32,24 @@ import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.dev.LogicExamples;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBoards;
+import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
 import dev.silencebound.maxtech.storage.dev.ShowcaseStation;
 import dev.silencebound.maxtech.storage.dev.ShowcaseSteps;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
-import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayText;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
+import dev.silencebound.maxtech.storage.energy.EnergyContent;
+import dev.silencebound.maxtech.storage.hub.HubContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.StorageMachineBlockEntity;
+import dev.silencebound.maxtech.storage.network.ChannelShortage;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
@@ -64,11 +68,13 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -76,12 +82,8 @@ import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The dev showcase builder: every station is built on a fresh floor, its key blocks are where the builder put them,
@@ -493,8 +495,7 @@ public final class ShowcaseGameTests {
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
         return submission.job().map(CraftingJob::id)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                        (key + " refused: " + submission.refusal())));
+                .orElseThrow(() -> new GameTestAssertException((key + " refused: " + submission.refusal())));
     }
 
     private static Object state(GameTestHelper helper, UUID id) {
@@ -701,8 +702,7 @@ public final class ShowcaseGameTests {
     private static <T> T entity(GameTestHelper helper, BlockPos pos, Class<T> type) {
         Object entity = helper.getLevel().getBlockEntity(pos);
         if (!type.isInstance(entity)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("no " + type.getSimpleName() + " at " + pos));
+            throw new GameTestAssertException(("no " + type.getSimpleName() + " at " + pos));
         }
         return type.cast(entity);
     }
@@ -710,7 +710,7 @@ public final class ShowcaseGameTests {
     private static NetworkState network(GameTestHelper helper, BlockPos pos) {
         NetworkState network = StorageNetworks.network(helper.getLevel(), StorageNetworks.ID, pos);
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("no network at " + pos));
+            throw new GameTestAssertException(("no network at " + pos));
         }
         return network;
     }

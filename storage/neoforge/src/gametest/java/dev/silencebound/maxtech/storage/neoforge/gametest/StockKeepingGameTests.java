@@ -3,7 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
@@ -17,24 +22,23 @@ import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
+import dev.silencebound.maxtech.storage.research.ResearchOption;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import dev.silencebound.maxtech.storage.research.ResearchTree;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
-import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -42,10 +46,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Stock keeping and the crafting card (M7c area D) against a stand-in job queue: the keeper's restart threshold,
@@ -114,8 +118,7 @@ public final class StockKeepingGameTests {
         }
 
         @Override
-        public boolean submit(NetworkState network, Request request, Consumer<Outcome> done,
-                Consumer<java.util.UUID> queued) {
+        public boolean submit(NetworkState network, Request request, Consumer<Outcome> done, Consumer<UUID> queued) {
             boolean taken = (real.contains(network) || inRealArea(network))
                     ? QueueBackgroundCrafting.INSTANCE.submit(network, request, done, queued)
                     : !refusing.contains(network);
@@ -182,14 +185,13 @@ public final class StockKeepingGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), StockKeeperContent.KEEPER.get());
         NetworkGameTests.power(helper, controller, 1_000_000);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                StockKeeperBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), StockKeeperBlockEntity.class);
     }
 
     private static NetworkState network(StockKeeperBlockEntity keeper) {
         NetworkState network = keeper.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the keeper is in no network");
+            throw new GameTestAssertException("the keeper is in no network");
         }
         return network;
     }
@@ -369,8 +371,7 @@ public final class StockKeepingGameTests {
                 List.of(StockRule.EMPTY, kept), "rules in the item");
         BlockPos other = NetworkGameTests.at(6);
         helper.setBlock(other, StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, other, StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity placed = GameTestHelpers.getBlockEntity(helper, other, StockKeeperBlockEntity.class);
         placed.applyComponentsFromItemStack(item);
         helper.assertValueEqual(placed.worker().rule(1), kept, "rule after placing");
         helper.succeed();
@@ -393,10 +394,11 @@ public final class StockKeepingGameTests {
             helper.assertValueEqual(granting.size(), 1, "nodes granting " + gate);
             ResearchTree.Entry entry = granting.get(0);
             helper.assertValueEqual(entry.node().branch(), "crafting", "branch of " + entry.id());
-            helper.assertTrue(entry.node().anyOf().stream().anyMatch(
-                    option -> option instanceof dev.silencebound.maxtech.storage.research.ResearchOption.Puzzle puzzle
-                            && (puzzle.puzzle().getPath().equals("mask_alignment")
-                                    || puzzle.puzzle().getPath().equals("byte_packing"))),
+            helper.assertTrue(
+                    entry.node().anyOf().stream()
+                            .anyMatch(option -> option instanceof ResearchOption.Puzzle puzzle
+                                    && (puzzle.puzzle().getPath().equals("mask_alignment")
+                                            || puzzle.puzzle().getPath().equals("byte_packing"))),
                     entry.id() + " offers a mask or byte puzzle");
         }
         helper.succeed();
@@ -410,8 +412,7 @@ public final class StockKeepingGameTests {
         helper.setBlock(NetworkGameTests.at(3), PortContent.PORT.get().defaultBlockState()
                 .setValue(PortBlock.FACING, Direction.EAST).setValue(PortBlock.MODE, PortMode.EXPORT));
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(3), PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), PortBlockEntity.class);
         port.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         if (card) {
             port.worker().cards().setItem(0, new ItemStack(PortContent.CRAFTING_CARD.get()));
@@ -422,7 +423,7 @@ public final class StockKeepingGameTests {
     private static NetworkState network(PortBlockEntity port) {
         NetworkState network = port.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the port is in no network");
+            throw new GameTestAssertException("the port is in no network");
         }
         return network;
     }

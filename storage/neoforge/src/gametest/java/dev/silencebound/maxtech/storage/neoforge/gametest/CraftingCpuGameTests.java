@@ -4,18 +4,22 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
-import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.AlarmSettings;
-import dev.silencebound.maxtech.storage.controller.recorder.AlarmWorker;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
+import dev.silencebound.maxtech.storage.controller.recorder.AlarmWorker;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuPart;
@@ -46,8 +50,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -56,8 +60,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -152,8 +154,7 @@ public final class CraftingCpuGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(patterns);
         BlockPos cpu = NetworkGameTests.at(4);
         helper.setBlock(cpu, CpuContent.CORE_1.get());
@@ -163,7 +164,7 @@ public final class CraftingCpuGameTests {
     private static NetworkState network(Setup setup) {
         NetworkState network = setup.host().network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern host is in no network");
+            throw new GameTestAssertException("the pattern host is in no network");
         }
         return network;
     }
@@ -173,16 +174,14 @@ public final class CraftingCpuGameTests {
     }
 
     private static CpuCoreBlockEntity cpu(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                CpuCoreBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, CpuCoreBlockEntity.class);
     }
 
     /** Plans {@code amount} of {@code key} now and queues it for a player; fails the test on a refusal. */
     private static CraftingJob submit(NetworkState network, StackKey key, long amount, JobQueue.Request request) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan, request);
-        return submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                ("refused: " + submission.refusal())));
+        return submission.job().orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal())));
     }
 
     private static @Nullable CraftingJob job(GameTestHelper helper, UUID id) {
@@ -439,8 +438,7 @@ public final class CraftingCpuGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(STICKS));
         // The big core sits next to the host, the small one beyond it.
         BlockPos big = NetworkGameTests.at(4);
@@ -476,15 +474,15 @@ public final class CraftingCpuGameTests {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         BlockPos parentHostPos = NetworkGameTests.at(2);
         helper.setBlock(parentHostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host parentHost = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, parentHostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host parentHost = GameTestHelpers.getBlockEntity(helper, parentHostPos,
+                CraftingTestContent.Host.class);
         parentHost.setPatterns(List.of(TORCHES));
         NetworkGameTests.device(helper, new BlockPos(2, 1, 2));
         SubnetBlockEntity subnet = SubnetGameTests.subnet(helper, NetworkGameTests.at(3), Direction.WEST);
         BlockPos childHostPos = NetworkGameTests.at(4);
         helper.setBlock(childHostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host childHost = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, childHostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host childHost = GameTestHelpers.getBlockEntity(helper, childHostPos,
+                CraftingTestContent.Host.class);
         childHost.setPatterns(List.of(STICKS));
         BlockPos cpu = NetworkGameTests.at(5);
         helper.setBlock(cpu, CpuContent.CORE_1.get());
@@ -570,8 +568,8 @@ public final class CraftingCpuGameTests {
         BlockPos providerPos = NetworkGameTests.at(3);
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(smelt));
         BlockPos cpu = NetworkGameTests.at(2).above();
         helper.setBlock(cpu, CpuContent.CORE_1.get());

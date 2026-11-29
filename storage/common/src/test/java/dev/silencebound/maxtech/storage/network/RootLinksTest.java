@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.silencebound.maxtech.lib.api.network.RouteTree;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,7 +50,7 @@ class RootLinksTest {
         nodeWidth.defaultReturnValue(32);
     }
 
-    private void links(long pos, it.unimi.dsi.fastutil.longs.LongList out) {
+    private void links(long pos, LongList out) {
         for (Direction side : Direction.values()) {
             long next = BlockPos.offset(pos, side);
             if (nodes.contains(next)) {

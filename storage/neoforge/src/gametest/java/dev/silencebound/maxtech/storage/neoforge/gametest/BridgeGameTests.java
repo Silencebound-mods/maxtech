@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlock;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlockEntity;
@@ -23,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
@@ -34,6 +36,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -152,8 +155,7 @@ public final class BridgeGameTests {
             case TIER_3 -> BridgeContent.BRIDGE_TIER_3.get();
         };
         helper.setBlock(pos, block.defaultBlockState().setValue(BridgeBlock.FACING, facing));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                BridgeBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, BridgeBlockEntity.class);
     }
 
     private static BridgeBlockEntity bridge(GameTestHelper helper, PortTier tier, FakeForeignNetwork fake) {
@@ -479,8 +481,7 @@ public final class BridgeGameTests {
                     new BlockHitResult(Vec3.atCenterOf(front), Direction.WEST, front, false)));
             helper.assertTrue(player.getMainHandItem().isEmpty(), "the bridge item stayed in the hand");
         }).thenWaitUntil(() -> {
-            BridgeBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    pos, BridgeBlockEntity.class);
+            BridgeBlockEntity placed = GameTestHelpers.getBlockEntity(helper, pos, BridgeBlockEntity.class);
             helper.assertValueEqual(placed.facing(), Direction.EAST, "placed facing the foreign block");
             mounted(helper, controller, placed);
             helper.assertValueEqual(placed.storage().heldTotal(), 6L, "held after placing again");
@@ -554,10 +555,10 @@ public final class BridgeGameTests {
     private static void moves(BridgeStorage storage, int takes, int stores, Transaction transaction) {
         for (int i = 0; i < Math.max(takes, stores); i++) {
             if (i < takes && storage.extract(WATER, 1, transaction) != 1) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(("take " + i + " fell short"));
+                throw new GameTestAssertException(("take " + i + " fell short"));
             }
             if (i < stores && storage.insert(LAVA, 1, transaction) != 1) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(("store " + i + " fell short"));
+                throw new GameTestAssertException(("store " + i + " fell short"));
             }
         }
     }
@@ -610,13 +611,11 @@ public final class BridgeGameTests {
             helper.assertValueEqual(dropped(helper, pos, Items.IRON_INGOT), 0L, "no loose iron");
             helper.assertValueEqual(storage.heldTotal(), 0L, "nothing left in the removed bridge");
             helper.assertValueEqual(heldIn(helper, drop(helper, pos), IRON), 3L, "the bridge item holds the refusal");
-        }).thenExecute(() -> bridge(helper, PortTier.TIER_3, fake))
-                .thenWaitUntil(
-                        () -> mounted(helper, controller, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                                .getBlockEntity(helper, pos, BridgeBlockEntity.class)))
+        }).thenExecute(() -> bridge(helper, PortTier.TIER_3, fake)).thenWaitUntil(
+                () -> mounted(helper, controller, GameTestHelpers.getBlockEntity(helper, pos, BridgeBlockEntity.class)))
                 .thenExecute(() -> {
-                    BridgeStorage storage = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, pos, BridgeBlockEntity.class).storage();
+                    BridgeStorage storage = GameTestHelpers.getBlockEntity(helper, pos, BridgeBlockEntity.class)
+                            .storage();
                     try (Transaction transaction = Transaction.openRoot()) {
                         helper.assertValueEqual(storage.insert(IRON, 4, transaction), 4L, "store to roll back");
                         helper.assertValueEqual(storage.extract(COBBLE, 3, transaction), 3L, "take to roll back");
@@ -674,13 +673,10 @@ public final class BridgeGameTests {
             helper.assertValueEqual(dropped(helper, pos, Items.IRON_INGOT), 0L, "no loose iron");
             helper.assertValueEqual(heldIn(helper, drop(helper, pos), IRON), 3L,
                     "one fresh bridge item holds the rest");
-        }).thenExecute(() -> bridge(helper, PortTier.TIER_3, fake))
-                .thenWaitUntil(
-                        () -> mounted(helper, controller, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                                .getBlockEntity(helper, pos, BridgeBlockEntity.class)))
+        }).thenExecute(() -> bridge(helper, PortTier.TIER_3, fake)).thenWaitUntil(
+                () -> mounted(helper, controller, GameTestHelpers.getBlockEntity(helper, pos, BridgeBlockEntity.class)))
                 .thenExecute(() -> {
-                    BridgeBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, pos, BridgeBlockEntity.class);
+                    BridgeBlockEntity second = GameTestHelpers.getBlockEntity(helper, pos, BridgeBlockEntity.class);
                     Player creative = helper.makeMockPlayer(GameType.CREATIVE);
                     creative.getAbilities().instabuild = true;
                     BlockPos absolute = helper.absolutePos(pos);
@@ -704,7 +700,7 @@ public final class BridgeGameTests {
 
     /** How much of {@code key} the bridge item {@code stack} carries in its held store, read as placing would. */
     private static long heldIn(GameTestHelper helper, ItemStack stack, StackKey key) {
-        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
             return 0;
         }
@@ -741,8 +737,7 @@ public final class BridgeGameTests {
             item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(front), Direction.WEST, front, false)));
         }).thenWaitUntil(() -> {
-            BridgeBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    pos, BridgeBlockEntity.class);
+            BridgeBlockEntity placed = GameTestHelpers.getBlockEntity(helper, pos, BridgeBlockEntity.class);
             mounted(helper, controller, placed);
             helper.assertValueEqual(fake.own.getLong(LAVA), 1234L, "offered again once placed");
             helper.assertValueEqual(placed.storage().heldTotal(), 0L, "held handed over");

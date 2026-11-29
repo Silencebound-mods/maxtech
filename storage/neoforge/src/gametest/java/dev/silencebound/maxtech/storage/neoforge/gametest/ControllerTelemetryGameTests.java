@@ -2,27 +2,28 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.TelemetryDisplayHistory;
 import dev.silencebound.maxtech.storage.controller.module.TelemetryRecorder;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
 import dev.silencebound.maxtech.storage.network.NetworkHistory;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -150,7 +151,7 @@ public final class ControllerTelemetryGameTests {
         @Nullable
         NetworkHistory history = controller.history();
         if (history == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no telemetry history");
+            throw new GameTestAssertException("no telemetry history");
         }
         return history;
     }

@@ -4,9 +4,18 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.logic.ForEach;
@@ -18,6 +27,7 @@ import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.RunTrace;
 import dev.silencebound.maxtech.storage.logic.controller.GraphSharing;
 import dev.silencebound.maxtech.storage.logic.controller.LogicAction;
+import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
@@ -41,23 +51,18 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Rules across networks (M7L2 row 13): a rule on network A reads and acts on network B by its name ({@code @name},
@@ -116,32 +121,30 @@ public final class LogicNetworkGameTests {
 
     /** Network B, powered, named {@code name}, its controller owned by {@code owner}; returns its controller. */
     private static ControllerBlockEntity networkB(GameTestHelper helper, String name, ServerPlayer owner) {
-        helper.setBlock(atB(1), dev.silencebound.maxtech.storage.controller.ControllerContent.CONTROLLER.get());
+        helper.setBlock(atB(1), ControllerContent.CONTROLLER.get());
         NetworkGameTests.device(helper, atB(2));
         helper.setBlock(atB(3), PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, PortMode.IMPORT));
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, atB(3), PortBlockEntity.class)
-                .setLabel(DeviceLabel.of("lamps", null));
+        GameTestHelpers.getBlockEntity(helper, atB(3), PortBlockEntity.class).setLabel(DeviceLabel.of("lamps", null));
         helper.setBlock(atB(4), Blocks.CHEST);
         ControllerBlockEntity core = NetworkGameTests.controllerEntity(helper, atB(1));
         core.setOwner(OwnerRecord.of(owner));
         core.buffer().receive(1_000_000);
         NetworkNames.Renamed renamed = core.rename(name);
         if (renamed != NetworkNames.Renamed.DONE) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("network B not renamed: " + renamed));
+            throw new GameTestAssertException(("network B not renamed: " + renamed));
         }
         return core;
     }
 
     private static PortBlockEntity lamps(GameTestHelper helper) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, atB(3),
-                PortBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, atB(3), PortBlockEntity.class);
     }
 
     private static NetworkState network(ControllerBlockEntity core) {
         NetworkState network = core.network();
-        if (network == null || network.status() != dev.silencebound.maxtech.storage.api.StorageNetwork.Status.ONLINE) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("network B is not online yet");
+        if (network == null || network.status() != StorageNetwork.Status.ONLINE) {
+            throw new GameTestAssertException("network B is not online yet");
         }
         return network;
     }
@@ -175,8 +178,7 @@ public final class LogicNetworkGameTests {
     }
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
-        return entity.worker().evaluator(0)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
+        return entity.worker().evaluator(0).orElseThrow(() -> new GameTestAssertException("graph 0 is paused"));
     }
 
     private static long count(LogicControllerBlockEntity entity) {
@@ -478,8 +480,7 @@ public final class LogicNetworkGameTests {
     private static void names(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "ln_names");
         ControllerBlockEntity core = networkB(helper, "ln names B", owner);
-        helper.setBlock(new BlockPos(1, 1, 9),
-                dev.silencebound.maxtech.storage.controller.ControllerContent.CONTROLLER.get());
+        helper.setBlock(new BlockPos(1, 1, 9), ControllerContent.CONTROLLER.get());
         ControllerBlockEntity other = NetworkGameTests.controllerEntity(helper, new BlockPos(1, 1, 9));
         BlockPos again = new BlockPos(1, 1, 13);
         ItemStack[] dropped = {ItemStack.EMPTY};
@@ -492,8 +493,7 @@ public final class LogicNetworkGameTests {
             helper.assertValueEqual(other.rename("ln@names"), NetworkNames.Renamed.DONE, "cleaned");
             helper.assertValueEqual(other.networkName(), "lnnames", "the @ is dropped");
             helper.assertValueEqual(
-                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(
-                            other.saveWithoutMetadata(helper.getLevel().registryAccess()), "network_name", ""),
+                    Nbt.getStringOr(other.saveWithoutMetadata(helper.getLevel().registryAccess()), "network_name", ""),
                     "lnnames", "saved with the core");
             List<ItemStack> drops = Block.getDrops(helper.getBlockState(new BlockPos(1, 1, 9)), helper.getLevel(),
                     helper.absolutePos(new BlockPos(1, 1, 9)), other);
@@ -507,7 +507,7 @@ public final class LogicNetworkGameTests {
             // Broken and placed again from its item ("lnnames"): the fresh name it loads with is not left behind.
             helper.setBlock(new BlockPos(1, 1, 9), Blocks.AIR);
             dropped[0] = drops.getFirst();
-            helper.setBlock(again, dev.silencebound.maxtech.storage.controller.ControllerContent.CONTROLLER.get());
+            helper.setBlock(again, ControllerContent.CONTROLLER.get());
         }).thenWaitUntil(() -> helper.assertTrue(
                 NetworkGameTests.controllerEntity(helper, again).networkName().startsWith("Network "),
                 "loads with a fresh name")).thenExecute(() -> {

@@ -6,6 +6,8 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.content.ContentToggle;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.config.MovedKeys;
@@ -20,22 +22,22 @@ import dev.silencebound.maxtech.storage.world.WorldContent;
 import dev.silencebound.maxtech.storage.world.WorldKind;
 import dev.silencebound.maxtech.storage.worldgen.WorldgenContent;
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.Objects;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.item.CreativeModeTab;
@@ -48,7 +50,6 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.conditions.ICondition;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The config step: module switches drop their recipes and hide their items (and leave placed devices inert), puzzle
@@ -306,7 +307,7 @@ public final class ConfigGameTests {
         try (Reader reader = resource.orElseThrow().openAsReader()) {
             json = JsonParser.parseReader(reader).getAsJsonObject();
         } catch (IOException e) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(file + " unreadable: " + e);
+            throw new GameTestAssertException(file + " unreadable: " + e);
         }
         JsonElement conditions = json.get("neoforge:conditions");
         helper.assertTrue(conditions != null, file + " has no conditions");

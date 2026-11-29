@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -25,14 +28,14 @@ import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternEncoder;
+import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
+import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel.Action;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
-import dev.silencebound.maxtech.storage.terminal.TerminalAction;
-import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel.Action;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.terminal.TerminalAction;
+import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -42,8 +45,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +57,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Pattern amounts and table patterns (B09 item 16): x2 / /2 (x8 / /8 with shift) on a processing draft and the refused
@@ -133,8 +135,8 @@ public final class PatternTableGameTests {
     private static TerminalMenu menu(GameTestHelper helper, ServerPlayer player) {
         BlockPos pos = NetworkGameTests.at(2);
         helper.setBlock(pos, PatternTerminalContent.TERMINAL.get());
-        return TerminalMenu.server(1, player.getInventory(), dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, PatternTerminalBlockEntity.class), update -> {
+        return TerminalMenu.server(1, player.getInventory(),
+                GameTestHelpers.getBlockEntity(helper, pos, PatternTerminalBlockEntity.class), update -> {
                 });
     }
 
@@ -177,7 +179,7 @@ public final class PatternTableGameTests {
                 return pattern;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("no encoded pattern");
+        throw new GameTestAssertException("no encoded pattern");
     }
 
     /**
@@ -336,8 +338,8 @@ public final class PatternTableGameTests {
         helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(pattern));
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> network(provider, output)).thenExecute(() -> {
@@ -349,8 +351,8 @@ public final class PatternTableGameTests {
             helper.assertTrue(plan.tree().complete(), "the plan is complete");
             JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(UUID.randomUUID()));
-            id[0] = submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("refused: " + submission.refusal()))).id();
+            id[0] = submission.job()
+                    .orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal()))).id();
         }).thenWaitUntil(() -> {
             NetworkState network = network(provider, output);
             CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[0]);
@@ -374,8 +376,8 @@ public final class PatternTableGameTests {
         helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                PatternProviderBlockEntity.class);
         CraftingPattern smithing = smithingPattern();
         CraftingPattern wrongItem = new CraftingPattern(CraftingPattern.Kind.CRAFTING, smithing.inputs(),
                 List.of(new PatternOutput(ItemKey.of(Items.NETHERITE_AXE), 1, 1f)), smithing.recipeType(),
@@ -387,8 +389,8 @@ public final class PatternTableGameTests {
         provider.logic().slots().setItem(2, PatternItem.encode(stonecuttingPattern()));
         helper.startSequence().thenWaitUntil(() -> network(provider, SLAB)).thenExecute(() -> {
             NetworkState network = network(provider, SLAB);
-            CraftingAssemblerBlockEntity assembler = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, NetworkGameTests.at(4), CraftingAssemblerBlockEntity.class);
+            CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                    CraftingAssemblerBlockEntity.class);
             Object2LongOpenHashMap<StackKey> swordInputs = new Object2LongOpenHashMap<>();
             swordInputs.put(TEMPLATE, 1);
             swordInputs.put(DIAMOND_SWORD, 1);
@@ -412,7 +414,7 @@ public final class PatternTableGameTests {
     private static NetworkState network(PatternProviderBlockEntity provider, StackKey output) {
         NetworkState network = provider.network();
         if (network == null || !network.patterns().isCraftable(output)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern is not on the network");
+            throw new GameTestAssertException("the pattern is not on the network");
         }
         return network;
     }

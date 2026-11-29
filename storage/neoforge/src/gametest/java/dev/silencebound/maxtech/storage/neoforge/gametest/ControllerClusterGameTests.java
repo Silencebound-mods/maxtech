@@ -11,6 +11,16 @@ import dev.silencebound.maxtech.lib.info.InfoLookups;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.cable.CableContent;
@@ -36,18 +46,15 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -55,12 +62,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -76,8 +80,7 @@ public final class ControllerClusterGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -113,9 +116,9 @@ public final class ControllerClusterGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(plain, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(plain, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -330,8 +333,7 @@ public final class ControllerClusterGameTests {
             }
         }
         if (!found) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("no controller item at " + pos.toShortString()));
+            throw new GameTestAssertException(("no controller item at " + pos.toShortString()));
         }
         return carries;
     }
@@ -570,7 +572,7 @@ public final class ControllerClusterGameTests {
                 return stack;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("No controller drop");
+        throw new GameTestAssertException("No controller drop");
     }
 
     /**
@@ -631,11 +633,10 @@ public final class ControllerClusterGameTests {
                     CompoundTag old = oldCoreTag(helper, controller, bank, amplifier);
                     controller.loadWithComponents(old, helper.getLevel().registryAccess());
                     CompoundTag saved = controller.saveWithoutMetadata(helper.getLevel().registryAccess());
-                    helper.assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(saved,
-                            ControllerBlockEntity.REDETECT, false), "asks for a fill");
+                    helper.assertTrue(Nbt.getBooleanOr(saved, ControllerBlockEntity.REDETECT, false),
+                            "asks for a fill");
                     helper.assertFalse(saved.contains("idle"), "the idle flag is gone");
-                    helper.assertValueEqual(
-                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0),
+                    helper.assertValueEqual(Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0),
                             StorageSaveFormats.BLOCK_ENTITIES.currentVersion(), "saved in the new version");
                     helper.assertValueEqual(controller.buffer().stored(), 30_000L, "FE kept");
                     helper.assertValueEqual(controller.networkName(), "Old Cluster", "name kept");
@@ -654,13 +655,14 @@ public final class ControllerClusterGameTests {
                     helper.assertValueEqual(controller.stats().batchPercent(), 125, "and works");
                     helper.assertValueEqual(ControllerCardGameTests.droppedCards(helper, amplifier), 0,
                             "nothing dropped");
-                    EnergyCellBlockEntity cell = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, bank, EnergyCellBlockEntity.class);
+                    EnergyCellBlockEntity cell = GameTestHelpers.getBlockEntity(helper, bank,
+                            EnergyCellBlockEntity.class);
                     helper.assertValueEqual(controller.buffer().stored(), 10_000L, "the controller full");
                     helper.assertValueEqual(cell.cellStore().stored(), 20_000L, "the rest in the bank's cell");
-                    helper.assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(
-                            controller.saveWithoutMetadata(helper.getLevel().registryAccess()),
-                            ControllerBlockEntity.REDETECT, false), "fill done");
+                    helper.assertFalse(
+                            Nbt.getBooleanOr(controller.saveWithoutMetadata(helper.getLevel().registryAccess()),
+                                    ControllerBlockEntity.REDETECT, false),
+                            "fill done");
                     // A newer version than this build knows: loaded unchanged, the step does not run.
                     CompoundTag newer = oldCoreTag(helper, controller, bank, amplifier);
                     newer.putInt(SaveFormat.VERSION_KEY, StorageSaveFormats.BLOCK_ENTITIES.currentVersion() + 1);
@@ -668,10 +670,9 @@ public final class ControllerClusterGameTests {
                             helper.getBlockState(core));
                     copy.loadCustomOnly(newer, helper.getLevel().registryAccess());
                     CompoundTag again = copy.saveWithoutMetadata(helper.getLevel().registryAccess());
-                    helper.assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(again,
-                            ControllerBlockEntity.REDETECT, false), "no migration of newer data");
-                    helper.assertValueEqual(
-                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(again, SaveFormat.VERSION_KEY, 0),
+                    helper.assertFalse(Nbt.getBooleanOr(again, ControllerBlockEntity.REDETECT, false),
+                            "no migration of newer data");
+                    helper.assertValueEqual(Nbt.getIntOr(again, SaveFormat.VERSION_KEY, 0),
                             StorageSaveFormats.BLOCK_ENTITIES.currentVersion() + 1, "newer stamp kept");
                     helper.assertValueEqual(copy.buffer().stored(), 30_000L, "newer data's FE");
                 }).thenSucceed();
@@ -724,8 +725,7 @@ public final class ControllerClusterGameTests {
                 transaction.commit();
             }
             helper.assertValueEqual(
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, cell, EnergyCellBlockEntity.class).cellStore().stored(),
+                    GameTestHelpers.getBlockEntity(helper, cell, EnergyCellBlockEntity.class).cellStore().stored(),
                     700L, "both in the cell");
             helper.assertValueEqual(NetworkGameTests.state(helper, core).storedEnergy(), 20_700L, "network total");
             NetworkGameTests.controllerEntity(helper, core).buffer().tryConsume(20_000);
@@ -758,8 +758,7 @@ public final class ControllerClusterGameTests {
 
     /** The controller block at {@code pos} itself, member or primary. */
     private static ControllerBlockEntity block(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ControllerBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ControllerBlockEntity.class);
     }
 
     private static void placeAll(GameTestHelper helper, List<BlockPos> positions) {
@@ -779,8 +778,7 @@ public final class ControllerClusterGameTests {
     }
 
     static ExpansionBlockEntity expansionEntity(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ExpansionBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ExpansionBlockEntity.class);
     }
 
     static int load(GameTestHelper helper, BlockPos pos) {
@@ -792,8 +790,7 @@ public final class ControllerClusterGameTests {
         @Nullable
         BlockInfoProvider provider = InfoLookups.BLOCK.find(helper.getLevel(), absolute, null);
         if (provider == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("No block info at " + pos.toShortString()));
+            throw new GameTestAssertException(("No block info at " + pos.toShortString()));
         }
         List<String> keys = new ArrayList<>();
         provider.addInfo(new BlockInfoRequest(helper.getLevel(), absolute, null, null, detail),

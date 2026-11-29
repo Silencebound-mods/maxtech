@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 class PlanLayoutTest {
@@ -63,14 +64,14 @@ class PlanLayoutTest {
         IntOpenHashSet collapsed = new IntOpenHashSet();
         collapsed.add(1);
         layout.layout(collapsed);
-        assertEquals(java.util.Arrays.toString(new int[]{0, 1, 5, 6}), java.util.Arrays.toString(rows(layout)));
+        assertEquals(Arrays.toString(new int[]{0, 1, 5, 6}), Arrays.toString(rows(layout)));
         collapsed.add(0);
         layout.layout(collapsed);
         assertEquals(1, layout.rowCount(), "a collapsed root hides everything below it");
         collapsed.clear();
         collapsed.add(3);
         layout.layout(collapsed);
-        assertEquals(java.util.Arrays.toString(new int[]{0, 1, 2, 3, 5, 6}), java.util.Arrays.toString(rows(layout)));
+        assertEquals(Arrays.toString(new int[]{0, 1, 2, 3, 5, 6}), Arrays.toString(rows(layout)));
     }
 
     @Test

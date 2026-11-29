@@ -7,6 +7,12 @@ import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.NodeSettings;
@@ -23,29 +29,27 @@ import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.Item;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.slf4j.Logger;
 
 /**
@@ -71,8 +75,7 @@ public final class LogicControllerPerfGameTests {
     private static final long PASS_BUDGET_NANOS = 2_000_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -99,11 +102,8 @@ public final class LogicControllerPerfGameTests {
     private static void register(RegisterGameTestsEvent event, String name, int maxTicks,
             StorageTestEnvironment environment) {
         ResourceLocation id = MaxtechStorage.id(name);
-        event.registerTest(id,
-                new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                id),
-                        new TestData<>(event.registerEnvironment(id, environment), STRUCTURE, maxTicks, 0, true)));
+        event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
+                new TestData<>(event.registerEnvironment(id, environment), STRUCTURE, maxTicks, 0, true)));
     }
 
     /** Eight graphs: six item crossings, power changes and redstone changes into the controller. */
@@ -227,25 +227,21 @@ public final class LogicControllerPerfGameTests {
     private static void idleTwenty(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lp_idle_20");
         // The test device at x 2 is storage: "bank" for the labelled count.
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(2), TestStorage.TestDevice.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2), TestStorage.TestDevice.class)
                 .setLabel(DeviceLabel.of("bank", null));
         BlockPos sensorPos = NetworkGameTests.at(4);
         helper.setBlock(sensorPos,
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.SOUTH));
-        SensorBlockEntity sensor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                sensorPos, SensorBlockEntity.class);
+        SensorBlockEntity sensor = GameTestHelpers.getBlockEntity(helper, sensorPos, SensorBlockEntity.class);
         sensor.setLabel(DeviceLabel.of("eye", null));
         helper.setBlock(sensorPos.south(), Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                sensorPos.south(), ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, sensorPos.south(), ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
         chest.setChanged();
         BlockPos lampPos = NetworkGameTests.at(5);
         helper.setBlock(lampPos,
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.SOUTH));
-        SensorBlockEntity lamp = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                lampPos, SensorBlockEntity.class);
+        SensorBlockEntity lamp = GameTestHelpers.getBlockEntity(helper, lampPos, SensorBlockEntity.class);
         lamp.setLabel(DeviceLabel.of("lamp", null));
         List<LogicGraph<LogicKey>> graphs = new ArrayList<>(eightGraphs());
         graphs.addAll(twelveMoreGraphs());
@@ -313,7 +309,7 @@ public final class LogicControllerPerfGameTests {
         long[] passes = new long[2];
         long[] waited = new long[1];
         int[] tick = new int[1];
-        java.util.Set<Long> secondsWithRuns = new java.util.HashSet<>();
+        Set<Long> secondsWithRuns = new HashSet<>();
         long[] lastRuns = new long[1];
         helper.startSequence().thenWaitUntil(() -> {
             for (LogicControllerBlockEntity entity : controllers) {

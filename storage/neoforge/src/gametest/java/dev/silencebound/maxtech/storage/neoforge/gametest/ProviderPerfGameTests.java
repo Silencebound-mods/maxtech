@@ -1,12 +1,17 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
-import dev.silencebound.maxtech.lib.schedule.LevelTasks;
-import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
+import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.schedule.LevelTasks;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -24,16 +29,13 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -66,9 +68,7 @@ public final class ProviderPerfGameTests {
     static void register(RegisterGameTestsEvent event) {
         ResourceLocation id = MaxtechStorage.id(IDLE);
         event.registerTest(id,
-                new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                id),
+                new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                         new TestData<>(event.registerEnvironment(id, StorageTestEnvironment.roomy("", "", true)),
                                 STRUCTURE, WARMUP_TICKS + 2 * (MEASURED_TICKS + 1) + 300, 0, true)));
     }
@@ -89,8 +89,7 @@ public final class ProviderPerfGameTests {
                 helper.setBlock(floor.above(), ProviderContent.PROVIDER.get().defaultBlockState()
                         .setValue(PatternProviderBlock.FACING, Direction.UP));
                 helper.setBlock(floor.above(2), Blocks.FURNACE);
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, floor.above(), PatternProviderBlockEntity.class).logic().slots()
+                GameTestHelpers.getBlockEntity(helper, floor.above(), PatternProviderBlockEntity.class).logic().slots()
                         .setItem(0, PatternItem.encode(pattern));
             }
         }

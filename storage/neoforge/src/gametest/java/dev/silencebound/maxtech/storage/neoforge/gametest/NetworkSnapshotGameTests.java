@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -35,6 +36,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
@@ -114,16 +116,15 @@ public final class NetworkSnapshotGameTests {
                 List.of(CellContent.MEMORY_MODULE_1.get()), List.of(), CellFilter.EMPTY));
         helper.setBlock(NetworkGameTests.at(5).south(), LogicContent.CONTROLLER.get());
         return new Layout(NetworkGameTests.controllerEntity(helper, core), part,
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, portPos,
-                        PortBlockEntity.class),
-                drive, LogicControllerGameTests.entity(helper, NetworkGameTests.at(5).south()));
+                GameTestHelpers.getBlockEntity(helper, portPos, PortBlockEntity.class), drive,
+                LogicControllerGameTests.entity(helper, NetworkGameTests.at(5).south()));
     }
 
     /** The network every device of {@code layout} is in; fails (to be retried) until they all joined it. */
     private static NetworkState joined(GameTestHelper helper, Layout layout) {
         NetworkState network = layout.core().network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
+            throw new GameTestAssertException("the controller is in no network");
         }
         helper.assertTrue(
                 layout.part().deviceLink().network() == network && layout.port().network() == network
@@ -181,7 +182,7 @@ public final class NetworkSnapshotGameTests {
         try {
             return dispatcher().execute(command, source);
         } catch (CommandSyntaxException e) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((command + ": " + e.getMessage()));
+            throw new GameTestAssertException((command + ": " + e.getMessage()));
         }
     }
 

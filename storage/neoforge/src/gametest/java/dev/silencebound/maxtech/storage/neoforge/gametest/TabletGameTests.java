@@ -5,6 +5,9 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -39,8 +42,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +57,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -109,8 +111,7 @@ public final class TabletGameTests {
     }
 
     private static ControllerBlockEntity core(GameTestHelper helper) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, CORE,
-                ControllerBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, CORE, ControllerBlockEntity.class);
     }
 
     /**
@@ -124,8 +125,7 @@ public final class TabletGameTests {
         NetworkGameTests.device(helper, new BlockPos(5, 1, 4));
         BlockPos hostPos = new BlockPos(5, 1, 5);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(patterns);
         NetworkGameTests.power(helper, CORE, 1_000_000);
         return host;
@@ -135,7 +135,7 @@ public final class TabletGameTests {
         helper.assertValueEqual(core(helper).services(NetworkService.WIRELESS_ACCESS), 1, "mount active");
         NetworkState network = host.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern host is in no network");
+            throw new GameTestAssertException("the pattern host is in no network");
         }
         return network;
     }
@@ -172,7 +172,7 @@ public final class TabletGameTests {
     private static TabletAccess access(ServerPlayer player) {
         TabletAccess access = CraftingTabletItem.access(player, InteractionHand.MAIN_HAND);
         if (access == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the tablet reaches no network");
+            throw new GameTestAssertException("the tablet reaches no network");
         }
         return access;
     }
@@ -434,7 +434,7 @@ public final class TabletGameTests {
         }).thenWaitUntil(() -> {
             CraftingJob job = job(helper, player);
             if (job == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no planned job yet");
+                throw new GameTestAssertException("no planned job yet");
             }
             helper.assertValueEqual(job.key(), PLANKS, "the job crafts planks");
             helper.assertValueEqual(job.amount(), 4L, "four planks");

@@ -2,43 +2,46 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
+import dev.silencebound.maxtech.storage.display.DisplayDevice;
 import dev.silencebound.maxtech.storage.display.DisplayHeldUpdate;
-import dev.silencebound.maxtech.storage.display.DisplayRowsUpdate;
-import dev.silencebound.maxtech.storage.display.DisplayTemplateUpdate;
-import dev.silencebound.maxtech.storage.display.DisplayTopUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayHistory;
 import dev.silencebound.maxtech.storage.display.DisplayHistoryUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
+import dev.silencebound.maxtech.storage.display.DisplayNoticesUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlock;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplayPart;
+import dev.silencebound.maxtech.storage.display.DisplayRowsUpdate;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplaySync;
-import dev.silencebound.maxtech.storage.display.DisplayUpdate;
-import dev.silencebound.maxtech.storage.display.DisplayViewers;
-import dev.silencebound.maxtech.storage.display.DisplayNoticesUpdate;
-import dev.silencebound.maxtech.storage.display.DisplayDevice;
-import dev.silencebound.maxtech.storage.display.DisplayMenu;
+import dev.silencebound.maxtech.storage.display.DisplayTemplateUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayTextSave;
+import dev.silencebound.maxtech.storage.display.DisplayTopUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayValuesUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.display.WallLayout;
-import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import net.minecraft.nbt.CompoundTag;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.chat.Style;
-import net.minecraft.world.phys.Vec3;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
@@ -46,13 +49,14 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEnt
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import net.minecraft.world.level.block.Blocks;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,19 +66,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -87,16 +91,17 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * Display panels (M6c area D): walls merging and splitting, settings through the item and both forms, updates only to
@@ -111,8 +116,7 @@ public final class DisplayGameTests {
     private static final int HISTORY_ACCENT = 4;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     /** One payload a screen sent, and to whom. */
@@ -163,9 +167,9 @@ public final class DisplayGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -191,13 +195,11 @@ public final class DisplayGameTests {
 
     static DisplayPanelBlockEntity panel(GameTestHelper helper, BlockPos pos, Direction facing) {
         helper.setBlock(pos, DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, facing));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                DisplayPanelBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, DisplayPanelBlockEntity.class);
     }
 
     private static DisplayPanelBlockEntity at(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                DisplayPanelBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, DisplayPanelBlockEntity.class);
     }
 
     private static void assertWall(GameTestHelper helper, BlockPos pos, BlockPos anchor, int width, int height) {
@@ -324,11 +326,10 @@ public final class DisplayGameTests {
 
     private static ItemStack craft(GameTestHelper helper, ItemStack input) {
         CraftingInput grid = CraftingInput.of(3, 3, PartGameTests.grid(input.copy()));
-        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess()))
-                .orElseThrow(
-                        () -> new net.minecraft.gametest.framework.GameTestAssertException(("No recipe for " + input)));
+        return CrafterBlock.getPotentialResults(helper.getLevel(), grid)
+                .map(recipe -> recipe.value().assemble(grid,
+                        Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess()))
+                .orElseThrow(() -> new GameTestAssertException(("No recipe for " + input)));
     }
 
     private static void assertSettings(GameTestHelper helper, ItemStack stack, String step) {
@@ -351,8 +352,7 @@ public final class DisplayGameTests {
         ItemEntity dropped = helper.getLevel()
                 .getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(panelPos)).inflate(2),
                         entity -> entity.getItem().is(DisplayContent.PANEL.item().get()))
-                .stream().findFirst().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                        "the panel dropped nothing"));
+                .stream().findFirst().orElseThrow(() -> new GameTestAssertException("the panel dropped nothing"));
         ItemStack blockItem = dropped.getItem().copy();
         dropped.discard();
         assertSettings(helper, blockItem, "after breaking");
@@ -375,7 +375,7 @@ public final class DisplayGameTests {
                 "the part was not placed");
         if (!(PartGameTests.part(helper, PartGameTests.parts(helper, 2),
                 Direction.NORTH) instanceof DisplayPart part)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("Not a display part");
+            throw new GameTestAssertException("Not a display part");
         }
         helper.assertValueEqual(part.settings(), CONFIGURED, "the part's settings");
         CablePart removed = PartGameTests.parts(helper, 2).remove(Direction.NORTH);
@@ -947,8 +947,7 @@ public final class DisplayGameTests {
             }
         }
         if (found == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("Nothing sent for " + panel.getBlockPos()));
+            throw new GameTestAssertException(("Nothing sent for " + panel.getBlockPos()));
         }
         return found;
     }
@@ -974,8 +973,7 @@ public final class DisplayGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(updates(sent).size(), 1, "updates")).thenExecute(() -> {
 
                     if (!(sent.get(0).payload() instanceof DisplayHistoryUpdate history)) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                ("No history first: " + sent));
+                        throw new GameTestAssertException(("No history first: " + sent));
                     }
                     helper.assertValueEqual(history.samples(), LongArrayList.of(1, 2, 3), "history samples");
                     helper.assertValueEqual(history.ticksPerSample(), 20, "ticks per sample of a 60 s window");
@@ -992,7 +990,7 @@ public final class DisplayGameTests {
                 DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE));
         ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         if (nether == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No Nether");
+            throw new GameTestAssertException("No Nether");
         }
         // The player is already in the Nether, as when the event fires; the overworld still lists them.
         ServerPlayer viewer = NetworkGameTests.player(nether, "traveller");
@@ -1027,7 +1025,7 @@ public final class DisplayGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             if (!(PartGameTests.part(helper, PartGameTests.parts(helper, 2), Direction.NORTH) instanceof DisplayPart p)
                     || p.deviceLink().network() == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the part is in no network");
+                throw new GameTestAssertException("the part is in no network");
             }
         }).thenExecute(() -> {
             NetworkGameTests.insert(NetworkGameTests.net(helper, device), COBBLE, 9);

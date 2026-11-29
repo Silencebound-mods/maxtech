@@ -1,20 +1,26 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
-import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
-import dev.silencebound.maxtech.storage.cell.CellContent;
-import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
+import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
 import dev.silencebound.maxtech.storage.condition.ConditionSwitchPart;
+import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.label.LabelPayloads;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -36,26 +42,23 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Device labels (M7L area C): the network's label index follows labels as devices join, leave and are relabelled;
@@ -189,8 +192,7 @@ public final class LabelGameTests {
 
         BlockPos terminalPos = NetworkGameTests.at(4);
         helper.setBlock(terminalPos, TerminalContent.TERMINAL.get());
-        TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                terminalPos, TerminalBlockEntity.class);
+        TerminalBlockEntity terminal = GameTestHelpers.getBlockEntity(helper, terminalPos, TerminalBlockEntity.class);
         List<ItemStack> unlabelled = Block.getDrops(helper.getBlockState(terminalPos), helper.getLevel(),
                 helper.absolutePos(terminalPos), terminal);
         helper.assertValueEqual(unlabelled.size(), 1, "terminal drops");
@@ -203,8 +205,8 @@ public final class LabelGameTests {
 
         BlockPos switchPos = NetworkGameTests.at(6);
         helper.setBlock(switchPos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, switchPos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, switchPos,
+                ConditionSwitchBlockEntity.class);
         entity.setLabel(SMELTERS);
         ItemStack drop = Block
                 .getDrops(helper.getBlockState(switchPos), helper.getLevel(), helper.absolutePos(switchPos), entity)
@@ -213,8 +215,7 @@ public final class LabelGameTests {
 
         BlockPos placed = NetworkGameTests.at(8);
         helper.setBlock(placed, TerminalContent.TERMINAL.get());
-        TerminalBlockEntity fresh = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                placed, TerminalBlockEntity.class);
+        TerminalBlockEntity fresh = GameTestHelpers.getBlockEntity(helper, placed, TerminalBlockEntity.class);
         fresh.applyComponentsFromItemStack(drops.get(0));
         helper.assertValueEqual(fresh.label(), SMELTERS, "label from the placed item");
         helper.succeed();
@@ -231,14 +232,14 @@ public final class LabelGameTests {
         NetworkGameTests.cables(helper, 2, 3, CableContent.STORAGE_CABLE_TIER_1.type().get());
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), helper.absolutePos(NetworkGameTests.at(3)));
         if (parts == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable parts");
+            throw new GameTestAssertException("no cable parts");
         }
         ItemStack stack = new ItemStack(ConditionContent.SWITCH_PART_ITEM.get());
         stack.set(ModDataComponents.DEVICE_LABEL.get(), SMELTERS);
         helper.assertTrue(parts.place(Direction.EAST, ConditionContent.SWITCH_PART, null, stack), "not placed");
         CablePart part = parts.part(Direction.EAST);
         if (part == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no switch part");
+            throw new GameTestAssertException("no switch part");
         }
         helper.assertValueEqual(part.label(), SMELTERS, "label from the item");
         helper.assertTrue(SMELTERS.equals(part.toItem().get(ModDataComponents.DEVICE_LABEL.get())),
@@ -246,14 +247,14 @@ public final class LabelGameTests {
 
         BlockPos switchPos = NetworkGameTests.at(5);
         helper.setBlock(switchPos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity target = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, switchPos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity target = GameTestHelpers.getBlockEntity(helper, switchPos,
+                ConditionSwitchBlockEntity.class);
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, controller);
             assertDevices(helper, network.labels(), "smelters", List.of(part));
         }).thenExecute(() -> {
             if (!(part instanceof ConditionSwitchPart source)) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("not a switch part");
+                throw new GameTestAssertException("not a switch part");
             }
             Blueprint card = Blueprints.copy(source);
             helper.assertTrue(Blueprints.paste(target, card), "pasted");
@@ -332,7 +333,7 @@ public final class LabelGameTests {
      * Applies {@code item} to a placed block entity the way {@code BlockItem.place} does: its data, then components.
      */
     private static void place(GameTestHelper helper, BlockEntity entity, ItemStack item) {
-        net.minecraft.world.item.component.CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
+        CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data != null) {
             data.loadInto(entity, helper.getLevel().registryAccess());
         }
@@ -346,8 +347,8 @@ public final class LabelGameTests {
     private static void packet(GameTestHelper helper) {
         BlockPos switchPos = NetworkGameTests.at(3);
         helper.setBlock(switchPos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, switchPos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, switchPos,
+                ConditionSwitchBlockEntity.class);
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "label_owner");
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "label_stranger");
         Vec3 near = Vec3.atCenterOf(helper.absolutePos(switchPos.above()));

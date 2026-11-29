@@ -2,26 +2,31 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
-import dev.silencebound.maxtech.storage.controller.ControllerContent;
-import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
-import dev.silencebound.maxtech.storage.crafting.job.CraftingDemand;
-import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.condition.ConditionSettings;
 import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
+import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorContent;
+import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorProviderBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorSettings;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingDemand;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
-import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
+import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
+import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
@@ -32,20 +37,17 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Emit to craft (B09 item 14): the condition switch's crafting modes. A controller at x = 1, a test storage device at x
@@ -111,8 +113,8 @@ public final class ConditionCraftingGameTests {
             ItemKey item) {
         helper.setBlock(pos, ConditionContent.SWITCH.get());
         helper.setBlock(pos.above(), Blocks.REDSTONE_LAMP);
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos,
+                ConditionSwitchBlockEntity.class);
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(type).withItem(Optional.of(item)));
         return entity;
     }
@@ -120,7 +122,7 @@ public final class ConditionCraftingGameTests {
     private static NetworkState network(ConditionSwitchBlockEntity entity) {
         NetworkState network = entity.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the switch is in no network");
+            throw new GameTestAssertException("the switch is in no network");
         }
         return network;
     }
@@ -167,8 +169,8 @@ public final class ConditionCraftingGameTests {
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
         helper.setBlock(FIRST, GeneratorContent.GENERATOR.get().defaultBlockState()
                 .setValue(GeneratorProviderBlock.FACING, Direction.EAST));
-        GeneratorProviderBlockEntity generator = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, FIRST, GeneratorProviderBlockEntity.class);
+        GeneratorProviderBlockEntity generator = GameTestHelpers.getBlockEntity(helper, FIRST,
+                GeneratorProviderBlockEntity.class);
         generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(ANDESITE)));
         ConditionSwitchBlockEntity entity = placeSwitch(helper, SECOND, ConditionType.WHILE_CRAFTING, ANDESITE);
         UUID[] id = new UUID[1];
@@ -181,8 +183,8 @@ public final class ConditionCraftingGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(entity.worker().evaluations(), evaluations[0], "no polling while waiting");
                     helper.assertTrue(powered(helper, SECOND), "still on");
-                    ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, NetworkGameTests.at(4), ChestBlockEntity.class);
+                    ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                            ChestBlockEntity.class);
                     chest.setItem(0, new ItemStack(Items.ANDESITE, 64));
                     generator.logic().targetChanged();
                 }).thenWaitUntil(() -> helper.assertTrue(ended(helper, id[0]), "the job finished"))
@@ -432,6 +434,6 @@ public final class ConditionCraftingGameTests {
         if (entity.patternProvider() instanceof GeneratorSource source) {
             return source;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("the switch is no generator source");
+        throw new GameTestAssertException("the switch is no generator source");
     }
 }

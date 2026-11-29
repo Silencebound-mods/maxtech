@@ -2,6 +2,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
@@ -33,8 +37,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -56,7 +60,6 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Research (M6b area C): tasks counted from real network, machine and port events; kind targets scaling with the pack;
@@ -192,8 +195,8 @@ public final class ResearchGameTests {
         helper.setBlock(pos, MachineContent.block(MachineKind.LITHOGRAPH));
         BlockState state = helper.getBlockState(pos);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, owner, ItemStack.EMPTY);
-        StorageMachineBlockEntity machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, StorageMachineBlockEntity.class);
+        StorageMachineBlockEntity machine = GameTestHelpers.getBlockEntity(helper, pos,
+                StorageMachineBlockEntity.class);
         ResearchTeam team = Research.team(owner, true);
         MachineGameTests.insert(machine, new ItemStack(MaterialContent.SILICON.get()));
         MachineGameTests.charge(machine, 5_000);
@@ -258,8 +261,8 @@ public final class ResearchGameTests {
         helper.setBlock(pos, MachineContent.block(MachineKind.LITHOGRAPH));
         BlockState state = helper.getBlockState(pos);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, owner, ItemStack.EMPTY);
-        StorageMachineBlockEntity machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, StorageMachineBlockEntity.class);
+        StorageMachineBlockEntity machine = GameTestHelpers.getBlockEntity(helper, pos,
+                StorageMachineBlockEntity.class);
         machine.cycleMode();
         machine.cycleMode();
         MachineGameTests.insert(machine, new ItemStack(TierTwoMaterialContent.MEMORY_MASK.get()));
@@ -351,7 +354,7 @@ public final class ResearchGameTests {
         ResearchData loaded = ResearchData.CODEC.parse(ops, saved).getOrThrow();
         ResearchTeam back = loaded.anchoredOn(player.getUUID());
         if (back == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("team not saved");
+            throw new GameTestAssertException("team not saved");
         }
         helper.assertValueEqual(back.members(), team.members(), "members");
         helper.assertTrue(back.completed(MEMORY_2), "completed node");
@@ -471,13 +474,13 @@ public final class ResearchGameTests {
     private static boolean complete(GameTestHelper helper, ResearchTeam team, ResourceLocation node) {
         ResearchTree.Entry entry = Research.tree(helper.getLevel().getServer()).node(node);
         if (entry == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("no research node " + node));
+            throw new GameTestAssertException(("no research node " + node));
         }
         return Research.isComplete(team, entry);
     }
 
     private static void extract(NetworkState network, ItemKey key, long amount) {
-        try (var transaction = dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction.openRoot()) {
+        try (var transaction = Transaction.openRoot()) {
             network.extract(key, amount, transaction);
             transaction.commit();
         }

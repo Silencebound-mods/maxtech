@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.serialization.JsonOps;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.IntTag;
@@ -97,9 +98,9 @@ class ReaderPathTest {
     void codecKeepsTheText() {
         ReaderPath path = path("Tanks[0].Amount");
         assertEquals("Tanks[0].Amount", path.text());
-        assertEquals(path, ReaderPath.CODEC
-                .parse(com.mojang.serialization.JsonOps.INSTANCE,
-                        ReaderPath.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, path).getOrThrow())
-                .getOrThrow());
+        assertEquals(path,
+                ReaderPath.CODEC
+                        .parse(JsonOps.INSTANCE, ReaderPath.CODEC.encodeStart(JsonOps.INSTANCE, path).getOrThrow())
+                        .getOrThrow());
     }
 }

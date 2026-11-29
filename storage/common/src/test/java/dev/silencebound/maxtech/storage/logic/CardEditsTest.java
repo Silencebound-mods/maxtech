@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +44,7 @@ class CardEditsTest {
     }
 
     private static LogicNode<String> node(LogicGraph<String> graph, int id) {
-        return java.util.Objects.requireNonNull(graph.node(id), "node " + id);
+        return Objects.requireNonNull(graph.node(id), "node " + id);
     }
 
     /** The id of the only node of {@code type}. */
@@ -129,7 +131,7 @@ class CardEditsTest {
         // Numbers stay in bounds; the craft amount is at least 1.
         LogicGraph<String> least = set(sticks, 2, "amount", new SettingValue.Num<>(-5));
         assertEquals("THEN craft 1 Stick", text(least).get(1));
-        assertEquals(java.util.OptionalLong.of(1), node(least, 2).settings().number("amount"));
+        assertEquals(OptionalLong.of(1), node(least, 2).settings().number("amount"));
         // A click on a choice takes the next one, after the last the first.
         LogicNode<String> crossing = node(sticks, 1);
         SettingValue<String> next = CardEdits.next(crossing, "mode").orElseThrow();

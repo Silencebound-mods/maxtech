@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
@@ -15,7 +17,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * 80 idle sensors on one network, each on a filled chest with polling off (PRD 8.1): once each has read its chest, they
@@ -67,11 +68,9 @@ public final class SensorPerfGameTests {
                 BlockPos pos = new BlockPos(2 + column, 1 + row, 1);
                 helper.setBlock(pos,
                         SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.SOUTH));
-                sensors.add(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                        SensorBlockEntity.class));
+                sensors.add(GameTestHelpers.getBlockEntity(helper, pos, SensorBlockEntity.class));
                 helper.setBlock(pos.south(), Blocks.CHEST);
-                ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, pos.south(), ChestBlockEntity.class);
+                ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, pos.south(), ChestBlockEntity.class);
                 chest.setItem(0, new ItemStack(Items.COBBLESTONE, 1 + column));
                 chest.setChanged();
                 chests.add(chest);

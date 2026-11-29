@@ -3,10 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
-import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
@@ -26,8 +28,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -36,7 +38,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -104,7 +105,7 @@ public final class LogicEditorGameTests {
 
     private static <T> T present(@Nullable T value, String what) {
         if (value == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected " + what));
+            throw new GameTestAssertException(("expected " + what));
         }
         return value;
     }
@@ -362,8 +363,7 @@ public final class LogicEditorGameTests {
                 .thenExecute(() -> {
                     CustomPacketPayload update = menu[0].editorUpdate(helper.getLevel().getGameTime() + 100);
                     if (!(update instanceof EditorPayloads.Live live)) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                ("expected live values, got " + update));
+                        throw new GameTestAssertException(("expected live values, got " + update));
                     }
                     helper.assertTrue(live.values().contains(new EditorPayloads.LiveValue(1, "count", 20)),
                             "the count on the wire: " + live.values());
@@ -416,7 +416,7 @@ public final class LogicEditorGameTests {
 
     private static void watched(GameTestHelper helper, @Nullable CustomPacketPayload update, long count) {
         if (!(update instanceof EditorPayloads.Live live)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected live values, got " + update));
+            throw new GameTestAssertException(("expected live values, got " + update));
         }
         helper.assertTrue(live.values().contains(new EditorPayloads.LiveValue(1, LiveLine.WATCHED, count)),
                 "the watched count " + count + " in the live values: " + live.values());

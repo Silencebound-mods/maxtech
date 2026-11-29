@@ -2,6 +2,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
@@ -39,8 +43,8 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
@@ -56,8 +60,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 
 /**
  * Pack readers and the new automatic values (M7L2): slots on a chest, tanks on a two-tank block, the furnace's lit
@@ -115,15 +117,13 @@ public final class SensorReaderGameTests {
         SensorGameTests.ownNetwork(helper, controller);
         helper.setBlock(NetworkGameTests.at(2),
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
-                SensorBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2), SensorBlockEntity.class);
     }
 
     /** The test tank at x 3. */
     private static SensorTestContent.Tank tank(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(3), SensorTestContent.TANK.get());
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
-                SensorTestContent.Tank.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), SensorTestContent.Tank.class);
     }
 
     private static void assertValue(GameTestHelper helper, SensorWorker sensor, String id, long expected) {
@@ -136,7 +136,7 @@ public final class SensorReaderGameTests {
                 return value;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException((id + " is not listed"));
+        throw new GameTestAssertException((id + " is not listed"));
     }
 
     private static List<String> ids(List<SensorValue> values) {
@@ -152,8 +152,7 @@ public final class SensorReaderGameTests {
         SensorWorker sensor = sensor(helper).sensor();
         BlockPos pos = NetworkGameTests.at(3);
         helper.setBlock(pos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, pos, ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.DIRT, 5));
         chest.setItem(4, new ItemStack(Items.COBBLESTONE, 64));
         chest.setItem(9, new ItemStack(Items.COBBLESTONE, 1));
@@ -197,8 +196,7 @@ public final class SensorReaderGameTests {
         SensorWorker sensor = sensor(helper).sensor();
         BlockPos pos = NetworkGameTests.at(3);
         helper.setBlock(pos, Blocks.FURNACE);
-        FurnaceBlockEntity furnace = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pos, FurnaceBlockEntity.class);
+        FurnaceBlockEntity furnace = GameTestHelpers.getBlockEntity(helper, pos, FurnaceBlockEntity.class);
         furnace.setItem(0, new ItemStack(Items.RAW_IRON, 4));
         furnace.setItem(1, new ItemStack(Items.COAL, 2));
         furnace.setChanged();
@@ -338,8 +336,8 @@ public final class SensorReaderGameTests {
         SensorGameTests.ownNetwork(helper, core);
         helper.setBlock(NetworkGameTests.at(2),
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        SensorBlockEntity sensor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(2), SensorBlockEntity.class);
+        SensorBlockEntity sensor = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                SensorBlockEntity.class);
         sensor.setLabel(DeviceLabel.of("tank", null));
         SensorTestContent.Tank tank = tank(helper);
         tank.fill = 3;
@@ -358,8 +356,8 @@ public final class SensorReaderGameTests {
             LogicControllerGameTests.network(helper, entity);
             assertValue(helper, sensor.sensor(), "data.level", 3);
         }).thenExecute(() -> entity.worker().setGraph(0, "Tank", graph)).thenWaitUntil(() -> {
-            LogicEvaluator<LogicKey> evaluator = entity.worker().evaluator(0).orElseThrow(
-                    () -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
+            LogicEvaluator<LogicKey> evaluator = entity.worker().evaluator(0)
+                    .orElseThrow(() -> new GameTestAssertException("graph 0 is paused"));
             helper.assertTrue(evaluator.runs() > 0, "not run");
             RunTrace trace = evaluator.trace();
             int missing = trace.find(1);
