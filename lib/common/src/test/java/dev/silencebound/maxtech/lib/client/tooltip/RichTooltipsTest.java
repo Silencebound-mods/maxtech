@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.lib.client.tooltip;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.mojang.datafixers.util.Either;
@@ -69,6 +71,40 @@ class RichTooltipsTest {
         RichTooltips.gather(copied, 0, true);
         assertEquals(3, copied.size());
         assertInstanceOf(FormattedText.class, copied.get(1).left().orElseThrow());
+    }
+
+    @Test
+    void manyTooltipsKeepTheCacheBounded() {
+        Component oldest = Component.literal("oldest");
+        RichTooltips.offer(Tooltips.builder().stat(TooltipIcon.BYTES, oldest).build());
+        Component newest = null;
+        for (int i = 0; i < 10 * RichTooltips.CAPACITY; i++) {
+            newest = Component.literal("line " + i);
+            RichTooltips.offer(Tooltips.builder().stat(TooltipIcon.BYTES, newest).build());
+        }
+        assertEquals(RichTooltips.CAPACITY, RichTooltips.size());
+        assertNull(RichTooltips.find(oldest), "pushed out");
+        assertNotNull(RichTooltips.find(java.util.Objects.requireNonNull(newest)), "the newest is kept");
+    }
+
+    @Test
+    void droppedLayoutsCanBeCollected() throws InterruptedException {
+        java.lang.ref.WeakReference<Component> line = offerAndDrop();
+        // Push the layout out of the ring, then nothing reaches its line any more.
+        for (int i = 0; i < RichTooltips.CAPACITY; i++) {
+            RichTooltips.offer(Tooltips.builder().line(Component.literal("filler " + i)).build());
+        }
+        for (int attempt = 0; attempt < 50 && line.get() != null; attempt++) {
+            System.gc();
+            Thread.sleep(10);
+        }
+        assertNull(line.get(), "the dropped tooltip's line was collected");
+    }
+
+    private static java.lang.ref.WeakReference<Component> offerAndDrop() {
+        Component line = Component.literal("dropped");
+        RichTooltips.offer(Tooltips.builder().stat(TooltipIcon.BYTES, line).build());
+        return new java.lang.ref.WeakReference<>(line);
     }
 
     @Test
