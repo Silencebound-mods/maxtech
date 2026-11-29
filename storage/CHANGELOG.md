@@ -62,6 +62,9 @@ Api changes are marked **Api**.
   a controller that still lists one as a module drops it.
 
 ### Changed
+- Dev showcase: pads are 15 x 15 instead of 9 x 9, each station shows one idea (23 stations, up from 12: terminals,
+  chests, P2P, display, world devices, hubs, controllers, antennas, CPU clusters, stock keeper and crafting card are
+  new) and every part has a small display label naming what it does. `showcase` builds all stations in rows of five.
 - Needs MaxTech Lib 0.15 (the Accent widgets moved to Lib's api); screens look and work as before.
 - GuideME is no longer bundled in Storage's jar: Lib 0.15 bundles it and draws Storage's guide, with the same pages,
   tags, scenes and website. A `<Config>` key may now name another MaxTech mod's value (`maxtech_lib:energy.feRate`).
@@ -85,6 +88,8 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- Storage's saved data (cells, crafting jobs, networks, mail, research and the rest) from a world played on 1.21.1
+  loads after the upgrade to 26.1 instead of starting empty.
 - Guide scenes no longer crash when no server config is loaded (the guide's web export, a client outside a world):
   server config values read as their defaults until the file loads.
 - An item or fluid of a removed mod no longer makes a whole storage cell unreadable. The unknown entry is kept as

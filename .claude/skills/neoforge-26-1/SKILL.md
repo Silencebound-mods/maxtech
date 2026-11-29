@@ -321,6 +321,16 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
   to load a decoded copy); only dirty data is encoded on save. `PlayerList.remove` fires `PlayerLoggedOutEvent` first;
   `MinecraftServer.stopServer` runs `playerList.saveAll()`, `removeAll()`, then `saveAllChunks`, which writes saved
   data, so state kept in statics is still there when its saved data is encoded at shutdown.
+- Saved data files (26.1.2 and NeoForge 21.1.268 sources): 26.1 reads `id.withSuffix(".dat").resolveAgainst(folder)`,
+  i.e. `<folder>/<namespace>/<path>.dat`, in `{data: <codec result>, DataVersion}`; a level's folder is
+  `dimensions/<ns>/<path>/data` (`DimensionType.getStorageFolder(dim, root)`), the server's own storage
+  (`MinecraftServer.getDataStorage`) is `<world>/data`. 1.21.1's `DimensionDataStorage` writes `<folder>/<name>.dat` with
+  no subfolders, and its level folders are `<world>/data` (overworld), `DIM-1/data`, `DIM1/data`, else
+  `dimensions/<ns>/<path>/data`. 26.1's world upgrade (`DimensionStorageFileFix`) moves only vanilla's files (raids,
+  chunks, world border, scoreboard, maps...) and deletes `DIM-1/data`/`DIM1/data` only when empty, so a mod's 1.21.1 file
+  stays where it was. `SavedDataStorage.get` returns null both for a missing and an unparsable file;
+  `readTagFromDisk(path, type.dataFixType(), version)` is public and reads gzip or plain NBT. MaxTech's lookup that takes
+  over 1.21.1 files: `lib.save.LegacySavedData`.
 - Interaction (`ServerPlayerGameMode.useItemOn`): block use is skipped only when the player sneaks **and** holds something in either hand; with both hands empty a sneaking player still reaches `useItemOn` and then `useWithoutItem`, which only runs for `MAIN_HAND` after a `TRY_WITH_EMPTY_HAND` result. `player.isSecondaryUseActive()` is `isShiftKeyDown()` for players. NeoForge's patch (server and `MultiPlayerGameMode`) lets a sneaking player still use the block when both hands' stacks answer `true` to `IItemExtension.doesSneakBypassUse(stack, level, pos, player)` (default `false`; an empty stack counts as `true`), so an item that should work on a block while sneaking overrides that.
 - `ItemStack.consume(int, @Nullable LivingEntity)` shrinks unless the entity `hasInfiniteMaterials()` (creative). `Player.sendOverlayMessage(Component)` writes to the action bar (a no-op on a plain `Player`, sent by `ServerPlayer`); there is no `displayClientMessage`.
 - `new BlockPlaceContext(UseOnContext)`: `getClickedPos()` is the clicked position itself when that block is replaceable (air counts), otherwise the neighbour in front of the clicked face; `canPlace()` checks that position. `CollisionContext.placementContext(@Nullable Player)` is what `BlockItem` uses with `level.isUnobstructed(state, pos, context)`.

@@ -277,11 +277,11 @@ public final class Ae2BridgeGameTests {
                 if (network == null) {
                     throw helper.assertionException(Component.literal("no Storage network"));
                 }
-                helper.assertTrue(level.getBlockEntity(pad.offset(3, 0, 5)) instanceof BridgeBlockEntity bridge
+                helper.assertTrue(level.getBlockEntity(pad.offset(3, 0, 8)) instanceof BridgeBlockEntity bridge
                         && bridge.isMounted(), "the AE2 bridge is not mounted");
                 helper.assertValueEqual(network.contents().amount(ShowcaseBridges.Foreign.AE2.marker()), 256L,
                         "AE2's shards in the Storage network");
-                IGrid grid = gridAt(helper, pad.offset(3, 0, 6).subtract(helper.absolutePos(BlockPos.ZERO)));
+                IGrid grid = gridAt(helper, pad.offset(3, 0, 9).subtract(helper.absolutePos(BlockPos.ZERO)));
                 helper.assertTrue(amount(grid.getStorageService().getInventory(), COBBLE) >= 500,
                         "the station's cobblestone in AE2");
             }).thenExecute(() -> Showcase.clear(level, build.bounds())).thenSucceed();

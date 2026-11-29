@@ -137,15 +137,26 @@ public final class ShowcaseSteps {
     public static List<Step> steps(ShowcaseStation station) {
         return switch (station) {
             case CORE -> core();
+            case ACCESS -> access();
+            case CHESTS -> chests();
             case PRIORITY -> priority();
             case PORTS -> ports();
+            case P2P -> p2p();
+            case DISPLAY -> display();
+            case WORLD -> world();
             case CABLES -> cables();
             case CHANNELS -> channels();
+            case HUBS -> hubs();
+            case CONTROLLERS -> controllers();
             case SUBNET -> subnet();
+            case ANTENNAS -> antennas();
             case BRIDGES -> bridges();
             case MACHINES -> machines();
             case ENERGY -> energy();
+            case CPUS -> cpus();
             case CRAFTING -> crafting();
+            case KEEPER -> keeper();
+            case CARD -> card();
             case TOOLS -> tools();
             case LOGIC -> logic();
         };
@@ -156,11 +167,9 @@ public final class ShowcaseSteps {
                 auto("Open the " + icon(TerminalContent.TERMINAL.get()) + " terminal, take out "
                         + icon(Items.COBBLESTONE) + " cobblestone", "the count drops below 2,000",
                         drops(ItemKey.of(Items.COBBLESTONE), 2_000)),
-                auto("Put " + icon(Items.DIRT) + " dirt into the " + icon(WorldContent.NETWORK_CHEST.get())
-                        + " network chest", "dirt shows up in the terminal", rises(ItemKey.of(Items.DIRT), 0)),
                 auto("Pull a cell from the west " + icon(DriveContent.DRIVE.get()) + " drive",
                         "its items leave the terminal",
-                        spot -> spot.entity(3, 0, 5) instanceof DriveBlockEntity drive && drive.cellCount() < 4
+                        spot -> spot.entity(3, 0, 6) instanceof DriveBlockEntity drive && drive.cellCount() < 4
                                 ? Check.DONE
                                 : Check.OPEN),
                 manual("Look at the drives", "cells light by fill; the fluid cell is in the east drive"),
@@ -171,35 +180,94 @@ public final class ShowcaseSteps {
                         "two batch amplifiers, an efficiency core, a surge regulator"));
     }
 
+    private static List<Step> access() {
+        return List.of(online(),
+                manual("Open the " + icon(TerminalContent.TERMINAL.get()) + " terminal",
+                        "every item and fluid of the network"),
+                manual("Open the " + icon(PatternTerminalContent.TERMINAL.get()) + " pattern terminal",
+                        "encode a pattern"),
+                manual("Open the crafting terminal", "a crafting grid fed from the network"));
+    }
+
+    private static List<Step> chests() {
+        return List.of(online(),
+                auto("Put " + icon(Items.DIRT) + " dirt into the " + icon(WorldContent.NETWORK_CHEST.get())
+                        + " network chest", "dirt shows up in the terminal", rises(ItemKey.of(Items.DIRT), 0)),
+                manual("Put dirt into the storage chest", "it stays in the chest; the terminal does not list it"));
+    }
+
     private static List<Step> priority() {
         return List.of(online(),
                 auto("Watch the " + icon(PortContent.PORT.get()) + " import port",
                         "the chest's items all go to the west " + icon(DriveContent.DRIVE.get()) + " drive (max)",
-                        spot -> spot.entity(3, 0, 2) instanceof Container chest && chest.isEmpty()
-                                && spot.entity(3, 0, 5) instanceof DriveBlockEntity first && stores(first)
-                                && spot.entity(5, 0, 5) instanceof DriveBlockEntity last && !stores(last)
+                        spot -> spot.entity(12, 0, 5) instanceof Container chest && chest.isEmpty()
+                                && spot.entity(3, 0, 6) instanceof DriveBlockEntity first && stores(first)
+                                && spot.entity(9, 0, 6) instanceof DriveBlockEntity last && !stores(last)
                                         ? Check.DONE
                                         : Check.OPEN),
                 manual("Open a drive's priority tab", "type any whole number, negative too"),
                 auto("Pull the west drive's cell, drop " + icon(Items.COBBLESTONE) + " cobblestone in the "
                         + icon(Items.HOPPER) + " hopper",
                         "the " + icon(BulkContent.BULK_DRIVE.get()) + " bulk drive (0) takes it, not the drive at -100",
-                        spot -> spot.entity(4, 0, 5) instanceof BulkDriveBlockEntity bulk && bulk.contents() != null
+                        spot -> spot.entity(6, 0, 6) instanceof BulkDriveBlockEntity bulk && bulk.contents() != null
                                 ? Check.DONE
                                 : Check.OPEN),
                 auto("Then drop " + icon(Items.DIRT) + " dirt in the hopper",
                         "the bulk drive keeps one kind: dirt goes to the drive at -100",
-                        spot -> spot.entity(5, 0, 5) instanceof DriveBlockEntity last && stores(last)
+                        spot -> spot.entity(9, 0, 6) instanceof DriveBlockEntity last && stores(last)
                                 ? Check.DONE
                                 : Check.OPEN));
+    }
+
+    private static List<Step> ports() {
+        return List.of(online(),
+                auto("Watch the " + icon(PortContent.PORT.get()) + " block port", "the chest in front of it empties",
+                        empty(3, 0, 5)),
+                auto("Watch the port part on the cable", "the " + icon(Items.IRON_INGOT) + " iron chest empties",
+                        empty(6, 0, 6)),
+                manual("Open the interface", "16 cobblestone stocked"));
+    }
+
+    private static List<Step> p2p() {
+        return List.of(online(), auto("Watch the " + icon(Items.HOPPER) + " hopper feeding the P2P",
+                "logs arrive at the output's chest", holds(9, 0, 5, Items.OAK_LOG)));
+    }
+
+    private static List<Step> display() {
+        return List.of(online(),
+                auto("Watch the " + icon(ConditionContent.SWITCH.get()) + " condition switch",
+                        "its " + icon(Items.REDSTONE_LAMP) + " lamp lights (over 64 cobblestone)", lit(9, 0, 5)),
+                manual("Look at the " + icon(DisplayContent.PANEL.get()) + " display wall",
+                        "a line graph of cobblestone"));
+    }
+
+    private static List<Step> world() {
+        return List
+                .of(online(),
+                        auto("Watch the placer, breaker and collector",
+                                "cobblestone placed, the " + icon(Items.STONE) + " stone broken and collected",
+                                spot -> spot.level.getBlockState(spot.pos(6, 0, 5)).is(Blocks.COBBLESTONE)
+                                        && spot.level.getBlockState(spot.pos(9, 0, 5)).isAir()
+                                                ? Check.DONE
+                                                : Check.OPEN));
+    }
+
+    private static List<Step> cables() {
+        return List.of(online(),
+                manual("Rows north to south", "plain, covered, smart, fiber; tiers 1 to 4 west to east"),
+                manual("Look along a row", "the lane gets brighter with the tier; covered joints show 1 to 4 pips"),
+                manual("The red cable and the stone brick facade", "dyed red; the facade hides its cable"),
+                auto("Break the " + icon(CableContent.STORAGE_CABLE_TIER_4.item().get()) + " cable east of the "
+                        + "controller", "the rows go offline",
+                        spot -> spot.level.getBlockState(spot.pos(2, 0, 6)).isAir() ? Check.DONE : Check.OPEN),
+                auto("Put it back", "the rows come back online", backOnline()));
     }
 
     private static List<Step> channels() {
         int[] offline = {0};
         return List.of(online(),
-                manual("Point Jade at the east terminals on the front cable",
-                        "offline: the tier-1 cable is full, 8 of 8"),
-                auto("Break a " + icon(TerminalContent.TERMINAL.get()) + " terminal on the front cable",
+                manual("Point Jade at the east terminals on the cable", "offline: the tier-1 cable is full, 8 of 8"),
+                auto("Break a " + icon(TerminalContent.TERMINAL.get()) + " terminal on the cable",
                         "an offline one comes online", spot -> {
                             NetworkState network = spot.network();
                             int now = network == null ? 0 : network.offlineDevices().size();
@@ -207,16 +275,38 @@ public final class ShowcaseSteps {
                                 offline[0] = now;
                             }
                             return offline[0] >= 2 && now < offline[0] ? Check.DONE : Check.OPEN;
-                        }),
-                manual("Point Jade at each " + icon(HubContent.TIER_3.get()) + " hub",
-                        "64, 32 and 16 channels; the terminals on it count there"),
-                manual("Point Jade at the " + icon(ControllerContent.CONTROLLER.get()) + " controller by the entrance",
+                        }));
+    }
+
+    private static List<Step> hubs() {
+        return List.of(online(), manual("Point Jade at each " + icon(HubContent.TIER_3.get()) + " hub",
+                "64, 32 and 16 channels; the terminals on it count there"));
+    }
+
+    private static List<Step> controllers() {
+        return List.of(online(),
+                manual("Point Jade at the east " + icon(ControllerContent.CONTROLLER.get()) + " controller",
                         "on standby; the one placed first is in charge"),
                 auto("Break the west controller", "the standby one takes over", spot -> {
-                    NetworkState network = StorageNetworks.network(spot.level, StorageNetworks.ID, spot.pos(2, 0, 3));
-                    return spot.level.getBlockState(spot.pos(1, 0, 4)).isAir() && network != null && !network.isAdHoc()
+                    NetworkState network = StorageNetworks.network(spot.level, StorageNetworks.ID, spot.pos(2, 0, 5));
+                    return spot.level.getBlockState(spot.pos(1, 0, 6)).isAir() && network != null && !network.isAdHoc()
                             && network.status() == StorageNetwork.Status.ONLINE ? Check.DONE : Check.OPEN;
                 }), manual("Point Jade at the back row", "no controller: 8 channels in all, two terminals offline"));
+    }
+
+    private static List<Step> subnet() {
+        return List.of(online(), manual("Open the subnet terminal", "the merged subnet lists the main network's items"),
+                manual("Point Jade at the subnet controller", "its own network, merged with the main one"));
+    }
+
+    private static List<Step> antennas() {
+        return List.of(online(),
+                manual("Open the terminal by the far " + icon(SignalContent.ANTENNA_TIER_1.get()) + " antenna",
+                        "it reaches the main network over the pair"),
+                auto("Take the " + icon(SignalContent.WIRELESS_TERMINAL.get()) + " wireless terminal from the chest",
+                        "the chest is empty", empty(6, 0, 5)),
+                manual("Use it off the pad", "it opens the main network in range"),
+                manual("Point Jade at an antenna", "its pair and range"));
     }
 
     private static List<Step> bridges() {
@@ -241,59 +331,19 @@ public final class ShowcaseSteps {
         return steps;
     }
 
-    private static List<Step> ports() {
-        return List.of(online(),
-                auto("Watch the " + icon(PortContent.PORT.get()) + " block port", "the chest south of it empties",
-                        empty(2, 0, 6)),
-                auto("Watch the port part on the cable", "the " + icon(Items.IRON_INGOT) + " iron chest empties",
-                        empty(3, 0, 3)),
-                auto("Watch the " + icon(Items.HOPPER) + " hopper feeding the P2P",
-                        "logs arrive at the far P2P's chest", holds(6, 0, 2, Items.OAK_LOG)),
-                auto("Watch the " + icon(ConditionContent.SWITCH.get()) + " condition switch",
-                        "its " + icon(Items.REDSTONE_LAMP) + " lamp lights (over 64 cobblestone)", lit(7, 0, 2)),
-                auto("Watch the placer, breaker and collector",
-                        "cobblestone placed, the " + icon(Items.STONE) + " stone broken and collected",
-                        spot -> spot.level.getBlockState(spot.pos(2, 1, 3)).is(Blocks.COBBLESTONE)
-                                && spot.level.getBlockState(spot.pos(3, 1, 3)).isAir() ? Check.DONE : Check.OPEN),
-                manual("Look at the " + icon(DisplayContent.PANEL.get()) + " display wall",
-                        "a line graph of cobblestone"),
-                manual("Open the interface", "16 cobblestone stocked"));
-    }
-
-    private static List<Step> cables() {
-        return List.of(online(),
-                manual("Rows north to south", "plain, covered, smart, fiber; tiers 1 to 4 west to east"),
-                manual("Look along a row", "the lane gets brighter with the tier; covered joints show 1 to 4 pips"),
-                manual("The red cable and the stone brick facade", "dyed red; the facade hides its cable"),
-                auto("Break the " + icon(CableContent.STORAGE_CABLE_TIER_4.item().get()) + " cable east of the "
-                        + "controller", "the rows go offline",
-                        spot -> spot.level.getBlockState(spot.pos(2, 0, 4)).isAir() ? Check.DONE : Check.OPEN),
-                auto("Put it back", "the rows come back online", backOnline()));
-    }
-
-    private static List<Step> subnet() {
-        return List.of(online(), manual("Open the east terminal", "the merged subnet lists the main network's items"),
-                manual("Open the terminal by the far " + icon(SignalContent.ANTENNA_TIER_1.get()) + " antenna",
-                        "it reaches the main network over the pair"),
-                auto("Take the " + icon(SignalContent.WIRELESS_TERMINAL.get()) + " wireless terminal from the chest",
-                        "the chest is empty", empty(3, 0, 2)),
-                manual("Use it off the pad", "it opens the main network in range"),
-                manual("Point Jade at an antenna", "its pair and range"));
-    }
-
     private static List<Step> machines() {
         return List.of(
                 auto("Watch the " + icon(MachineContent.FUEL_GENERATOR.get()) + " fuel generator", "it burns coal",
-                        spot -> spot.entity(4, 0, 4) instanceof StorageMachineBlockEntity generator
+                        spot -> spot.entity(2, 0, 8) instanceof StorageMachineBlockEntity generator
                                 && (generator.duration() > 0 || generator.inputs().stack(0).getCount() < 64)
                                         ? Check.DONE
                                         : Check.OPEN),
                 auto("Watch the " + icon(MachineContent.LITHOGRAPH.get()) + " lithograph", "it makes wafers",
-                        made(3, 0, 4)),
+                        made(3, 0, 8)),
                 auto("Watch the " + icon(MachineContent.FABRICATOR.get()) + " fabricator", "it makes wire",
-                        made(5, 0, 4)),
+                        made(7, 0, 8)),
                 auto("Watch the " + icon(MachineContent.ASSEMBLER.get()) + " assembler", "it makes a processor",
-                        made(4, 0, 5)),
+                        made(11, 0, 8)),
                 manual("Open a machine", "progress, energy and slots"));
     }
 
@@ -301,13 +351,13 @@ public final class ShowcaseSteps {
         return List.of(online(),
                 auto("Watch the " + icon(MachineContent.FUEL_GENERATOR.get()) + " fuel generator",
                         "it burns coal and fills the controller's buffer",
-                        spot -> spot.entity(3, 0, 3) instanceof StorageMachineBlockEntity generator
+                        spot -> spot.entity(3, 0, 6) instanceof StorageMachineBlockEntity generator
                                 && (generator.duration() > 0 || generator.inputs().stack(0).getCount() < 64)
                                         ? Check.DONE
                                         : Check.OPEN),
                 auto("Watch the " + icon(EnergyContent.TIER_1.get()) + " energy cells",
                         "they charge once the controller is full",
-                        spot -> spot.entity(3, 0, 5) instanceof EnergyCellBlockEntity cell
+                        spot -> spot.entity(6, 0, 6) instanceof EnergyCellBlockEntity cell
                                 && cell.energyEndpoint().stored() > 0 ? Check.DONE : Check.OPEN),
                 manual("Point Jade at the generator", "MU/t it makes; the network's supply and demand"),
                 manual("Use the " + icon(ProbeContent.SIGNAL_PROBE.get()) + " signal probe on the cable",
@@ -317,24 +367,37 @@ public final class ShowcaseSteps {
                 manual("Take the coal out", "the controller and cells keep the network running"));
     }
 
+    private static List<Step> cpus() {
+        return List.of(online(), manual("Open each " + icon(CpuContent.CORE_1.get()) + " CPU core",
+                "tier, parts and the running job; the second has a cache"));
+    }
+
     private static List<Step> crafting() {
+        return List.of(online(),
+                manual("Request 64 sticks in the " + icon(TerminalContent.TERMINAL.get()) + " terminal",
+                        "the planner shows the steps, the CPU runs them"),
+                manual("Open the " + icon(CpuContent.CORE_1.get()) + " CPU core", "tier, parts and the running job"));
+    }
+
+    private static List<Step> keeper() {
         return List.of(online(),
                 auto("Watch the " + icon(StockKeeperContent.KEEPER.get()) + " stock keeper",
                         icon(Items.STICK) + " sticks reach 32", reaches(ItemKey.of(Items.STICK), 32)),
+                manual("Open the stock keeper", "the rule: keep 32 sticks, batches of 16"));
+    }
+
+    private static List<Step> card() {
+        return List.of(online(),
                 auto("Watch the export port with its crafting card",
-                        icon(Items.IRON_INGOT) + " iron ingots arrive in its chest", holds(7, 0, 2, Items.IRON_INGOT)),
-                manual("Request 64 sticks in the " + icon(TerminalContent.TERMINAL.get()) + " terminal",
-                        "the planner shows the steps, a CPU runs them"),
-                manual("Open a " + icon(CpuContent.CORE_1.get()) + " CPU core", "tier, parts and the running job"),
-                manual("Open the " + icon(PatternTerminalContent.TERMINAL.get()) + " pattern terminal",
-                        "encode a pattern"));
+                        icon(Items.IRON_INGOT) + " iron ingots arrive in its chest", holds(12, 0, 5, Items.IRON_INGOT)),
+                manual("Open the export port", "the crafting card in its card slot"));
     }
 
     private static List<Step> tools() {
         return List.of(
                 online(),
                 auto("Take the " + icon(WrenchContent.WRENCH.get()) + " wrench from the west chest", "it is in hand",
-                        spot -> spot.entity(3, 0, 2) instanceof Container chest
+                        spot -> spot.entity(3, 0, 4) instanceof Container chest
                                 && chest.countItem(WrenchContent.WRENCH.get()) == 0 ? Check.DONE : Check.OPEN),
                 manual("Wear the " + icon(GogglesContent.NETWORK_GOGGLES.get()) + " goggles",
                         "cables and devices show the network"),
@@ -344,7 +407,7 @@ public final class ShowcaseSteps {
                 manual("Try the " + icon(TracePenContent.TRACE_PEN.get()) + " trace pen and zone painter",
                         "a traced path, a painted zone"),
                 auto("Put a stack into the " + icon(BulkContent.BULK_DRIVE.get()) + " bulk drive", "it holds the stack",
-                        spot -> spot.entity(3, 0, 5) instanceof BulkDriveBlockEntity bulk && bulk.contents() != null
+                        spot -> spot.entity(6, 0, 6) instanceof BulkDriveBlockEntity bulk && bulk.contents() != null
                                 ? Check.DONE
                                 : Check.OPEN));
     }
@@ -353,17 +416,17 @@ public final class ShowcaseSteps {
         return List.of(
                 auto("Flip the " + icon(Items.LEVER) + " lever on the controller",
                         "port \"intake\" turns on, \"bank\" gets priority 15",
-                        spot -> spot.entity(3, 0, 3) instanceof PortBlockEntity intake && !intake.switchedOff()
+                        spot -> spot.entity(6, 0, 4) instanceof PortBlockEntity intake && !intake.switchedOff()
                                 ? Check.DONE
                                 : Check.OPEN),
                 auto("Then wait", "over 100 cobblestone lights the " + icon(Items.REDSTONE_LAMP) + " lamp",
-                        lit(5, 2, 4)),
+                        lit(5, 2, 5)),
                 auto("Press the " + icon(Items.STONE_BUTTON) + " button on \"outbox\"", "16 cobblestone in its chest",
-                        spot -> spot.entity(2, 0, 2) instanceof Container chest
+                        spot -> spot.entity(3, 0, 3) instanceof Container chest
                                 && chest.countItem(Items.COBBLESTONE) >= 16 ? Check.DONE : Check.OPEN),
                 auto("Put 13 items into the sensed " + icon(Items.CHEST) + " chest",
                         "a notice on the wall, in the log and chat", notice(LogicExamples.CHEST_FULL)),
-                auto("Flip the lever over the cable three times", "the latch lamp lights", lit(6, 2, 4)),
+                auto("Flip the lever over the cable three times", "the latch lamp lights", lit(8, 2, 5)),
                 auto("Watch the " + icon(DisplayContent.PANEL.get()) + " notice wall",
                         "\"Sticks are ready\", with a toast", notice(LogicExamples.STICKS_READY)),
                 manual("Open the " + icon(LogicContent.CONTROLLER.get()) + " editor",
@@ -412,12 +475,12 @@ public final class ShowcaseSteps {
     private static Detector backOnline() {
         boolean[] broken = {false};
         return spot -> {
-            if (spot.level.getBlockState(spot.pos(2, 0, 4)).isAir()) {
+            if (spot.level.getBlockState(spot.pos(2, 0, 6)).isAir()) {
                 broken[0] = true;
                 return Check.OPEN;
             }
             // The tier-4 cable of the last row (fiber; the retired glass row is gone).
-            NetworkState network = StorageNetworks.network(spot.level, StorageNetworks.ID, spot.pos(6, 0, 5));
+            NetworkState network = StorageNetworks.network(spot.level, StorageNetworks.ID, spot.pos(6, 0, 9));
             return broken[0] && network != null && network.status() == StorageNetwork.Status.ONLINE
                     ? Check.DONE
                     : Check.OPEN;

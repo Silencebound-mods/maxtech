@@ -71,8 +71,7 @@ same reviewer.
   It merges only on an up-to-date base (owner decision 2026-10-18): when the PR branch does not contain the current
   `origin/main` (the PR's base), it merges it in through a temporary worktree, pushes and waits for CI on the new head;
   on a conflict it stops and names the files, to be merged by hand (`scripts/merge-main.sh`).
-- Milestone items: the `milestone-item` skill (`.claude/skills/milestone-item/SKILL.md`) lists what every item PR
-  needs, on top of `docs/IMPLEMENTER_CHECKLIST.md`.
+- Milestone items: `docs/IMPLEMENTER_CHECKLIST.md` (section "Milestone item") lists what every item PR needs.
 - Versions: Storage imports internal Lib packages (`docs/api/lib-1.0.md`), so each Storage release pins exactly one Lib
   minor in `lib_version_range` (e.g. `[0.9,0.10)`), and a Lib minor bump moves the range in the same PR. Third-party
   addons use only the api jar and may declare a wider range. An api change bumps the mod's version (minor before 1.0).
@@ -111,6 +110,8 @@ Worlds must survive updates within a major version (PRD §8.2), and beta worlds 
   GameTest that loads old data. Block entities, cable parts, saved data and the cell item save `data_version`; data
   without one is version 1. Storage block entities extend `VersionedBlockEntity` and override `loadSaved`, never
   `loadAdditional`.
+- **Saved data lookups** go through `LegacySavedData.computeIfAbsent(server or level, TYPE)` (`lib.save`), never the
+  storage's own `computeIfAbsent`, so a world from the 1.21.1 port keeps its data (owner decision 2026-11-28).
 - Never drop data on load: a newer or unmigratable save loads unchanged, and steps are never removed or reordered.
 - A stamp never goes down: data loaded from a newer version is saved again with that version, so a step never runs
   twice. Such data may lack the newer format's fields after an older build saved it; a step may only assume the data is

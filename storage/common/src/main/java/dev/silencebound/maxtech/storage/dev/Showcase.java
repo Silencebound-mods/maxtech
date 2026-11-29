@@ -151,16 +151,19 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Builds the dev showcase: one fenced 9 x 9 pad per {@link ShowcaseStation} on a floor it lays itself, each wired,
- * powered by a creative energy source and stocked. Dev tooling only; the NeoForge glue registers the command outside
- * production. Everything is placed with plain {@code setBlock} calls and configured through the same block-entity
- * methods the GameTests use, so a station works without a player touching it.
+ * Builds the dev showcase: one fenced 15 x 15 pad per {@link ShowcaseStation} on a floor it lays itself, each wired,
+ * powered by a creative energy source and stocked, with small display labels naming what each part does. Dev tooling
+ * only; the NeoForge glue registers the command outside production. Everything is placed with plain {@code setBlock}
+ * calls and configured through the same block-entity methods the GameTests use, so a station works without a player
+ * touching it.
  */
 public final class Showcase {
     /** Pad size along x and z. */
-    public static final int PAD = 9;
-    /** Distance between the pads of a full row. */
+    public static final int PAD = 15;
+    /** Distance between neighbouring pads. */
     public static final int STEP = PAD + 2;
+    /** Pads in a row; the next one starts a new row to the south, so a full build stays a walkable block. */
+    public static final int ROW = 5;
     /** Air cleared above the floor. */
     private static final int HEIGHT = 6;
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
@@ -443,8 +446,9 @@ public final class Showcase {
     }
 
     /**
-     * Builds {@code stations} in a row along +x, the first pad's north-west corner at {@code origin} (the floor is one
-     * below). Completes all research for {@code player}'s team and makes the controllers theirs. Server thread only.
+     * Builds {@code stations} in rows of {@link #ROW} along +x, the next row {@link #STEP} blocks south, the first
+     * pad's north-west corner at {@code origin} (the floor is one below). Completes all research for {@code player}'s
+     * team and makes the controllers theirs. Server thread only.
      */
     public static Build build(ServerLevel level, BlockPos origin, List<ShowcaseStation> stations,
             @Nullable ServerPlayer player) {
@@ -452,8 +456,11 @@ public final class Showcase {
         if (player != null) {
             completeResearch(player);
         }
+        int columns = Math.min(stations.size(), ROW);
+        int rows = (stations.size() + ROW - 1) / ROW;
         AABB bounds = new AABB(origin.getX(), origin.getY() - 1, origin.getZ(),
-                origin.getX() + (stations.size() - 1) * STEP + PAD, origin.getY() + HEIGHT, origin.getZ() + PAD);
+                origin.getX() + (columns - 1) * STEP + PAD, origin.getY() + HEIGHT,
+                origin.getZ() + (rows - 1) * STEP + PAD);
         // Boards and tasks of an older build here would write over the new stations.
         ShowcaseBoards.remove(level, bounds);
         PENDING_TASKS.removeIf(pending -> pending.level.equals(level) && bounds.contains(pending.pos.getCenter()));
@@ -462,19 +469,30 @@ public final class Showcase {
         List<String> warnings = new ArrayList<>();
         for (int i = 0; i < stations.size(); i++) {
             ShowcaseStation station = stations.get(i);
-            Pad pad = new Pad(level, origin.offset(i * STEP, 0, 0), owner, warnings);
+            Pad pad = new Pad(level, origin.offset(i % ROW * STEP, 0, i / ROW * STEP), owner, warnings);
             pad.prepare(station);
             BlockPos hub = switch (station) {
                 case CORE -> core(pad);
+                case ACCESS -> access(pad);
+                case CHESTS -> chests(pad);
                 case PRIORITY -> priority(pad);
                 case PORTS -> ports(pad);
+                case P2P -> p2p(pad);
+                case DISPLAY -> display(pad);
+                case WORLD -> world(pad);
                 case CABLES -> cables(pad);
                 case CHANNELS -> channels(pad);
+                case HUBS -> hubs(pad);
+                case CONTROLLERS -> controllers(pad);
                 case SUBNET -> subnet(pad);
+                case ANTENNAS -> antennas(pad);
                 case BRIDGES -> bridges(pad);
                 case MACHINES -> machines(pad);
                 case ENERGY -> energy(pad);
+                case CPUS -> cpus(pad);
                 case CRAFTING -> crafting(pad);
+                case KEEPER -> keeper(pad);
+                case CARD -> card(pad);
                 case TOOLS -> tools(pad);
                 case LOGIC -> logic(pad);
             };
@@ -585,25 +603,39 @@ public final class Showcase {
         }
     }
 
+    /*
+     * The stations share one layout rule so a player can tell the parts apart: the cable spine runs along x at z =
+     * SPINE, the devices stand north of it in a row at z = DEVICES with their screens to the north (so a player walking
+     * in from the gap sees every front) at x = 3, 6, 9, 12, and each one's label is a small display on top of the cable
+     * right behind it. A label is two blocks wide and the slots are three apart, so labels never touch and merge into
+     * one wall. Whatever a device serves (chest, furnace, lamp) stands in front of it, further north.
+     */
+
+    /** The cable spine's z, the devices' z and the label height of a station on the common layout. */
+    private static final int SPINE = 7;
+    private static final int DEVICES = SPINE - 1;
+
+    /**
+     * The core station: the multiblock controller, two drives, a terminal and a security module, each with its label.
+     */
     private static BlockPos core(Pad pad) {
-        BlockPos controller = pad.hub(1, 5, 1, 3, 1, 4, 7);
+        BlockPos controller = pad.hub(13);
         // The multiblock controller (M7R): a second block on top, and upgrade cards once its fill opened the slots.
-        pad.owned(pad.place(1, 1, 5, ControllerContent.CONTROLLER.get(), null));
+        pad.owned(pad.place(1, 1, SPINE + 1, ControllerContent.CONTROLLER.get(), null));
         installCards(pad.level, controller);
-        // A network device on the spine, away from the controller (M7R item 4).
-        pad.device(2, 1, 4, ExpansionContent.SECURITY_MODULE.get());
-        // The capacitor bank folded into the energy cells (M7R item 5).
-        pad.place(1, 0, 6, EnergyContent.TIER_1.get(), null);
-        pad.drive(3, 5, cell(CellCasing.SMALL, CellContent.ITEM_TYPE.id()),
+        pad.labelAt(1, 2, SPINE + 1, 2, "Controller", "two blocks, cards");
+        pad.drive(3, DEVICES, cell(CellCasing.SMALL, CellContent.ITEM_TYPE.id()),
                 cell(CellCasing.MEDIUM, CellContent.ITEM_TYPE.id()), cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()),
                 cell(CellCasing.BULK, CellContent.ITEM_TYPE.id()));
-        pad.drive(4, 5, cell(CellCasing.MEDIUM, CellContent.FLUID_TYPE.id()),
+        pad.label(3, 2, "Drive", "four cell tiers");
+        pad.drive(6, DEVICES, cell(CellCasing.MEDIUM, CellContent.FLUID_TYPE.id()),
                 cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
-        pad.place(5, 0, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.place(6, 0, 5, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.place(7, 0, 5, CraftingTerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.place(5, 0, 3, WorldContent.NETWORK_CHEST.get(), Direction.NORTH);
-        pad.place(3, 0, 2, StorageChestContent.STORAGE_CHEST.get(), Direction.NORTH);
+        pad.label(6, 2, "Drive", "fluid and item cell");
+        pad.place(9, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(9, 2, "Terminal", "all items and fluids");
+        // A network device (M7R item 4), away from the controller.
+        pad.place(12, 0, DEVICES, ExpansionContent.SECURITY_MODULE.get(), Direction.NORTH);
+        pad.label(12, 2, "Security module", "guards the network");
         pad.stock(controller, COBBLE, 2_000);
         pad.stock(controller, ItemKey.of(Items.IRON_INGOT), 256);
         pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 512);
@@ -614,417 +646,238 @@ public final class Showcase {
         return controller;
     }
 
-    private static BlockPos ports(Pad pad) {
-        BlockPos controller = pad.hub(1, 5, 1, 3, 1, 4, 7);
-        pad.drive(1, 6, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+    /** The three terminals, with a drive to hold what they show. */
+    private static BlockPos access(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the items");
+        pad.place(6, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(6, 2, "Terminal", "browse and take");
+        pad.place(9, 0, DEVICES, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(9, 2, "Pattern terminal", "encode patterns");
+        pad.place(12, 0, DEVICES, CraftingTerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(12, 2, "Crafting terminal", "craft from the net");
         pad.stock(controller, COBBLE, 500);
-        // Block port importing from the chest behind it.
-        PortBlockEntity port = pad.entity(pad.place(2, 0, 5, PortContent.PORT.get(), Direction.SOUTH),
+        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 128);
+        return controller;
+    }
+
+    /** The network chest, which feeds the network, and the storage chest, which keeps its own items. */
+    private static BlockPos chests(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the items");
+        pad.place(6, 0, DEVICES, WorldContent.NETWORK_CHEST.get(), Direction.NORTH);
+        pad.label(6, 2, "Network chest", "items go to the net");
+        pad.place(9, 0, DEVICES, StorageChestContent.STORAGE_CHEST.get(), Direction.NORTH);
+        pad.label(9, 2, "Storage chest", "keeps its own items");
+        pad.place(12, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(12, 2, "Terminal", "lists the network");
+        pad.stock(controller, COBBLE, 500);
+        return controller;
+    }
+
+    /** Block port, port part and interface, each with the chest it works on in front of it. */
+    private static BlockPos ports(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.stock(controller, COBBLE, 500);
+        // Block port importing from the chest in front of it.
+        PortBlockEntity port = pad.entity(pad.place(3, 0, DEVICES, PortContent.PORT.get(), Direction.NORTH),
                 PortBlockEntity.class);
         if (port != null) {
             port.setMode(PortMode.IMPORT);
         }
-        pad.chest(2, 0, 6, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.ANDESITE, 64));
-        // Port part on the cable, importing from the chest in front.
-        pad.part(3, 0, 4, Direction.NORTH, PortContent.PORT_PART, new ItemStack(PortContent.PORT_PART_ITEM.get()));
-        pad.chest(3, 0, 3, new ItemStack(Items.IRON_INGOT, 32));
-        InterfaceBlockEntity iface = pad.entity(pad.place(4, 0, 5, InterfaceContent.INTERFACE.get(), Direction.NORTH),
+        pad.chest(3, 0, DEVICES - 1, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.ANDESITE, 64));
+        pad.label(3, 2, "Import port", "block, pulls from chest");
+        // Port part on the cable's north face, importing from the chest in front of it.
+        pad.part(6, 0, SPINE, Direction.NORTH, PortContent.PORT_PART, new ItemStack(PortContent.PORT_PART_ITEM.get()));
+        pad.chest(6, 0, DEVICES, new ItemStack(Items.IRON_INGOT, 32));
+        pad.label(6, 2, "Port part", "on the cable, same job");
+        // The interface faces the cable; the chest on its other side takes what it stocks.
+        InterfaceBlockEntity iface = pad.entity(
+                pad.place(9, 0, DEVICES, InterfaceContent.INTERFACE.get(), Direction.SOUTH),
                 InterfaceBlockEntity.class);
         if (iface != null) {
             iface.worker().config().setItem(0, new ItemStack(Items.COBBLESTONE, 16));
         }
-        pad.chest(4, 0, 6);
-        // Item P2P: a hopper under a chest feeds the input through its front (the only side that takes items), the
-        // output fills the chest in front of it.
-        P2PBlockEntity in = pad.entity(pad.place(5, 0, 3, P2PContent.block(P2PKind.ITEM).get(), Direction.NORTH),
+        pad.chest(9, 0, DEVICES - 1);
+        pad.label(9, 2, "Interface", "keeps 16 cobblestone");
+        pad.drive(12, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(12, 2, "Drive", "holds the items");
+        return controller;
+    }
+
+    /**
+     * The P2P station: an item P2P pair. A hopper under a chest feeds the input through its front (the only side that
+     * takes items), the output fills the chest in front of it.
+     */
+    private static BlockPos p2p(Pad pad) {
+        BlockPos controller = pad.hub(10);
+        P2PBlockEntity in = pad.entity(pad.place(3, 0, DEVICES, P2PContent.block(P2PKind.ITEM).get(), Direction.NORTH),
                 P2PBlockEntity.class);
-        P2PBlockEntity out = pad.entity(pad.place(6, 0, 3, P2PContent.block(P2PKind.ITEM).get(), Direction.NORTH),
+        P2PBlockEntity out = pad.entity(pad.place(9, 0, DEVICES, P2PContent.block(P2PKind.ITEM).get(), Direction.NORTH),
                 P2PBlockEntity.class);
         if (in != null && out != null) {
             in.endpoint().link(new P2PSettings(P2PRole.INPUT, 4242));
             out.endpoint().link(new P2PSettings(P2PRole.OUTPUT, 4242));
         }
-        pad.set(5, 0, 2,
+        pad.set(3, 0, DEVICES - 1,
                 Blocks.HOPPER.defaultBlockState().setValue(BlockStateProperties.FACING_HOPPER, Direction.SOUTH));
-        pad.chest(5, 1, 2, new ItemStack(Items.OAK_LOG, 64));
-        pad.chest(6, 0, 2);
-        ConditionSwitchBlockEntity condition = pad.entity(pad.place(7, 0, 3, ConditionContent.SWITCH.get(), null),
+        pad.chest(3, 1, DEVICES - 1, new ItemStack(Items.OAK_LOG, 64));
+        pad.chest(9, 0, DEVICES - 1);
+        pad.label(3, 2, "P2P input", "a hopper feeds it");
+        pad.label(9, 2, "P2P output", "items arrive here");
+        return controller;
+    }
+
+    /** A display wall graphing cobblestone, and a condition switch that lights a lamp over 64 of it. */
+    private static BlockPos display(Pad pad) {
+        BlockPos controller = pad.hub(10);
+        pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the cobblestone");
+        pad.stock(controller, COBBLE, 500);
+        for (int x = 6; x <= 7; x++) {
+            pad.place(x, 0, DEVICES, DisplayContent.PANEL.get(), Direction.NORTH);
+        }
+        DisplayPanelBlockEntity panel = pad.entity(pad.pos(6, 0, DEVICES), DisplayPanelBlockEntity.class);
+        if (panel != null) {
+            panel.applyToWall(DisplaySettings.DEFAULT.withMode(DisplayMode.LINE)
+                    .withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE).withWindow(60));
+        }
+        pad.label(6, 2, "Display wall", "graphs the cobblestone");
+        ConditionSwitchBlockEntity condition = pad.entity(pad.place(9, 0, DEVICES, ConditionContent.SWITCH.get(), null),
                 ConditionSwitchBlockEntity.class);
         if (condition != null) {
             condition.worker().setSettings(ConditionSettings.DEFAULT
                     .withItem(Optional.of(ItemKey.of(Items.COBBLESTONE))).withAbove(true).withThreshold(64));
         }
-        pad.set(7, 0, 2, Blocks.REDSTONE_LAMP.defaultBlockState());
-        for (int x = 5; x <= 6; x++) {
-            for (int y = 0; y <= 1; y++) {
-                pad.place(x, y, 5, DisplayContent.PANEL.get(), Direction.NORTH);
-            }
-        }
-        DisplayPanelBlockEntity panel = pad.entity(pad.pos(5, 0, 5), DisplayPanelBlockEntity.class);
-        if (panel != null) {
-            panel.applyToWall(DisplaySettings.DEFAULT.withMode(DisplayMode.LINE)
-                    .withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE).withWindow(60));
-        }
-        // Placer and breaker in continuous mode (1): in pulse mode (0) they wait for a redstone edge nothing here
-        // gives.
-        WorldDeviceBlockEntity placer = pad.entity(pad.place(2, 1, 4, WorldContent.PLACER.get(), Direction.NORTH),
+        pad.set(9, 0, DEVICES - 1, Blocks.REDSTONE_LAMP.defaultBlockState());
+        pad.label(9, 2, "Condition switch", "lamp over 64 cobble");
+        return controller;
+    }
+
+    /**
+     * Placer and breaker in continuous mode (1; in pulse mode (0) they wait for a redstone edge nothing here gives),
+     * each acting on the block in front of it, and a collector next to the breaker.
+     */
+    private static BlockPos world(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the cobblestone");
+        pad.stock(controller, COBBLE, 200);
+        WorldDeviceBlockEntity placer = pad.entity(pad.place(6, 0, DEVICES, WorldContent.PLACER.get(), Direction.NORTH),
                 WorldDeviceBlockEntity.class);
         if (placer != null) {
             placer.worker().filter().setItem(0, new ItemStack(Items.COBBLESTONE));
             placer.worker().setMode(1);
         }
-        WorldDeviceBlockEntity breaker = pad.entity(pad.place(3, 1, 4, WorldContent.BREAKER.get(), Direction.NORTH),
-                WorldDeviceBlockEntity.class);
+        pad.label(6, 2, "Placer", "places cobblestone");
+        WorldDeviceBlockEntity breaker = pad.entity(
+                pad.place(9, 0, DEVICES, WorldContent.BREAKER.get(), Direction.NORTH), WorldDeviceBlockEntity.class);
         if (breaker != null) {
             breaker.worker().setMode(1);
         }
-        pad.set(3, 1, 3, Blocks.STONE.defaultBlockState());
-        pad.place(4, 1, 4, WorldContent.COLLECTOR.get(), Direction.NORTH);
+        pad.set(9, 0, DEVICES - 1, Blocks.STONE.defaultBlockState());
+        pad.place(10, 0, DEVICES, WorldContent.COLLECTOR.get(), Direction.NORTH);
+        pad.label(9, 3, "Breaker and collector", "break stone, take drops");
         return controller;
     }
 
+    /** Every cable look in tiers 1 to 4, one row per look, a red cable and a cable under a stone brick facade. */
     private static BlockPos cables(Pad pad) {
-        BlockPos controller = pad.place(1, 0, 4, ControllerContent.CONTROLLER.get(), null);
+        BlockPos controller = pad.place(1, 0, 6, ControllerContent.CONTROLLER.get(), null);
         pad.owned(controller);
-        pad.place(1, 0, 3, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
-        for (int z = 2; z <= 6; z++) {
+        pad.place(1, 0, 5, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
+        // The spine joins the rows; a row's label sits at its end, on the same cable.
+        for (int z = 3; z <= 13; z++) {
             pad.cable(2, 0, z, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
         }
-        // One row per listed look; the retired glass look draws like plain.
         int row = 0;
         for (CableLook look : CableLook.values()) {
             if (!look.listed()) {
                 continue;
             }
+            int z = 3 + 2 * row;
             for (int tier = 1; tier <= 4; tier++) {
-                pad.cable(2 + tier, 0, 2 + row, CableContent.cable(look, tier).type().get(), null);
+                pad.cable(2 + tier, 0, z, CableContent.cable(look, tier).type().get(), null);
             }
+            pad.labelAt(7, 0, z, 2, switch (look) {
+                case PLAIN -> "Plain cable";
+                case COVERED -> "Covered cable";
+                case SMART -> "Smart cable";
+                case FIBER -> "Fiber cable";
+                default -> look.name();
+            }, "tiers 1 to 4");
             row++;
         }
-        pad.cable(7, 0, 2, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
-        pad.facade(7, 0, 2, Blocks.STONE_BRICKS.defaultBlockState());
-        pad.cable(7, 0, 3, CableContent.STORAGE_CABLE_TIER_1.type().get(), DyeColor.RED);
-        return controller;
-    }
-
-    private static BlockPos subnet(Pad pad) {
-        BlockPos controller = pad.hub(1, 5, 1, 3, 1, 4, 4);
-        pad.device(2, 1, 4, ExpansionContent.WIRELESS_ACCESS_MOUNT.get());
-        pad.device(3, 1, 4, ExpansionContent.ANTENNA_MOUNT.get());
-        pad.drive(2, 5, cell(CellCasing.MEDIUM, CellContent.ITEM_TYPE.id()));
-        pad.place(3, 0, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.stock(controller, COBBLE, 300);
-        SubnetBlockEntity subnet = pad.entity(pad.place(5, 0, 4, SubnetContent.SUBNET.get(), Direction.WEST),
-                SubnetBlockEntity.class);
-        if (subnet != null) {
-            subnet.setMode(SubnetMode.MERGED);
-            subnet.setOwner(pad.owner);
-        }
-        pad.cable(6, 0, 4, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
-        pad.cable(7, 0, 4, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
-        pad.drive(6, 5, cell(CellCasing.SMALL, CellContent.ITEM_TYPE.id()));
-        pad.place(7, 0, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        BlockPos near = pad.place(2, 0, 3, SignalContent.ANTENNA_TIER_1.get(), null);
-        BlockPos far = pad.place(7, 0, 7, SignalContent.ANTENNA_TIER_1.get(), null);
-        pad.place(6, 0, 7, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        String refused = AntennaLinking.pair(pad.level, near, far);
-        if (refused != null) {
-            pad.warnings.add("antennas not paired: " + refused);
-        }
-        ItemStack terminal = new ItemStack(SignalContent.WIRELESS_TERMINAL.get());
-        terminal.set(ModDataComponents.WIRELESS_LINK.get(), GlobalPos.of(pad.level.dimension(), controller));
-        ItemEnergy.setInt(terminal, ModDataComponents.WIRELESS_ENERGY.get(), WirelessTerminalItem.capacity());
-        pad.chest(3, 0, 2, terminal);
+        pad.cable(3, 0, 11, CableContent.STORAGE_CABLE_TIER_1.type().get(), DyeColor.RED);
+        pad.labelAt(4, 0, 11, 2, "Red cable", "any dye colour");
+        pad.cable(3, 0, 13, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+        pad.facade(3, 0, 13, Blocks.STONE_BRICKS.defaultBlockState());
+        pad.labelAt(4, 0, 13, 2, "Facade", "hides the cable");
         return controller;
     }
 
     /**
-     * MaxTech energy (MLE): a network with no creative source, run by a fuel generator on the spine, which like the
-     * cells uses no channel. The pass fills the controller's buffer first; the energy cells take leftovers once it is
-     * full.
-     */
-    private static BlockPos energy(Pad pad) {
-        for (int x = 1; x <= 7; x++) {
-            pad.cable(x, 0, 4, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
-        }
-        BlockPos controller = pad.place(1, 0, 5, ControllerContent.CONTROLLER.get(), null);
-        pad.owned(controller);
-        // North of the spine, touching only the cable: its MU reaches the buffers through the network's pass.
-        pad.machine(3, 0, 3, MachineContent.FUEL_GENERATOR.get(), new ItemStack(Items.COAL, 64));
-        pad.place(3, 0, 5, EnergyContent.TIER_1.get(), null);
-        pad.place(4, 0, 5, EnergyContent.TIER_2.get(), null);
-        pad.place(5, 0, 5, EnergyContent.TIER_3.get(), null);
-        pad.place(6, 0, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.drive(7, 5, cell(CellCasing.MEDIUM, CellContent.ITEM_TYPE.id()));
-        pad.chest(1, 0, 2, new ItemStack(ProbeContent.SIGNAL_PROBE.get()),
-                new ItemStack(NetworkContent.NETWORK_ANALYZER.get()), new ItemStack(Items.COAL, 64));
-        pad.stock(controller, COBBLE, 256);
-        return controller;
-    }
-
-    private static BlockPos machines(Pad pad) {
-        // Storage's machines take MU pushed into them, and the creative source only gives energy to whoever pulls:
-        // the generator in the middle feeds the three around it, and each starts with a full buffer.
-        BlockPos generator = pad.machine(4, 0, 4, MachineContent.FUEL_GENERATOR.get(), new ItemStack(Items.COAL, 64));
-        pad.machine(3, 0, 4, MachineContent.LITHOGRAPH.get(), new ItemStack(MaterialContent.SILICON.get(), 16));
-        pad.machine(5, 0, 4, MachineContent.FABRICATOR.get(), new ItemStack(Items.COPPER_INGOT, 16));
-        pad.machine(4, 0, 5, MachineContent.ASSEMBLER.get(), new ItemStack(MaterialContent.LOGIC_DIE.get(), 4),
-                new ItemStack(MaterialContent.INSULATED_COPPER_WIRE.get(), 8),
-                new ItemStack(MaterialContent.OSCILLATOR.get(), 4),
-                new ItemStack(MaterialContent.CIRCUIT_BOARD.get(), 4));
-        pad.chest(2, 0, 2, new ItemStack(Items.COAL, 64), new ItemStack(MaterialContent.SILICON.get(), 64),
-                new ItemStack(Items.COPPER_INGOT, 64));
-        return generator;
-    }
-
-    private static BlockPos crafting(Pad pad) {
-        BlockPos controller = pad.hub(1, 5, 1, 3, 1, 4, 7);
-        pad.place(1, 1, 4, PatternTerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.place(2, 1, 4, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.drive(4, 5, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
-        pad.place(3, 0, 5, CpuContent.CORE_1.get(), null);
-        pad.place(3, 0, 6, CpuContent.STORAGE.get(), null);
-        pad.place(3, 1, 5, CpuContent.LANE.get(), null);
-        pad.place(5, 0, 5, CpuContent.CORE_2.get(), null);
-        pad.place(5, 0, 6, CpuContent.STORAGE.get(), null);
-        pad.place(5, 1, 5, CpuContent.LANE.get(), null);
-        pad.place(5, 0, 7, CpuContent.CACHE.get(), null);
-        pad.place(7, 0, 5, CpuContent.CORE_3.get(), null);
-        pad.place(7, 0, 6, CpuContent.STORAGE.get(), null);
-        pad.place(7, 1, 5, CpuContent.LANE.get(), null);
-        pad.provider(2, 3, PatternItem
-                .encode(pattern(CraftingPattern.Kind.PROCESSING, Items.RAW_IRON, 1, Items.IRON_INGOT, 1, null)));
-        pad.set(2, 0, 2,
-                Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
-        if (pad.level.getBlockEntity(pad.pos(2, 0, 2)) instanceof Container furnace) {
-            furnace.setItem(1, new ItemStack(Items.COAL, 64));
-        }
-        pad.provider(4, 3, PatternItem
-                .encode(pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
-        pad.place(4, 0, 2, AssemblerContent.ASSEMBLER.get(), null);
-        StockKeeperBlockEntity keeper = pad.entity(pad.place(5, 0, 3, StockKeeperContent.KEEPER.get(), null),
-                StockKeeperBlockEntity.class);
-        if (keeper != null) {
-            keeper.worker().setRule(0,
-                    StockRule.EMPTY.withKey(Optional.of(ItemKey.of(Items.STICK))).withKeep(32).withBatch(16));
-        }
-        PortBlockEntity export = pad.entity(pad.place(7, 0, 3, PortContent.PORT.get(), Direction.NORTH),
-                PortBlockEntity.class);
-        if (export != null) {
-            export.setMode(PortMode.EXPORT);
-            // Not sticks: the port exports all it sees, so the stock keeper's sticks would leave as fast as they come
-            // and both would craft until the planks ran out. The furnace is slow enough to keep the raw iron.
-            export.filter().setItem(0, new ItemStack(Items.IRON_INGOT));
-            export.worker().cards().setItem(0, new ItemStack(PortContent.CRAFTING_CARD.get()));
-        }
-        pad.chest(7, 0, 2);
-        // The card asks for crafting.cardMaxRequest (64) ingots at once, and a job hands its ingots over only when it
-        // ends: at ten seconds an ingot the chest would stay empty for over ten minutes. Automated jobs of 4 fill it
-        // within a minute; the stock keeper's sticks come in jobs of 4 too.
-        ControllerBlockEntity core = pad.entity(controller, ControllerBlockEntity.class);
-        if (core != null) {
-            core.setCraftLimits(new CraftLimits(4, CraftLimits.FOLLOW_CONFIG));
-        }
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
-        pad.stock(controller, ItemKey.of(Items.RAW_IRON), 256);
-        pad.stock(controller, ItemKey.of(Items.COAL), 64);
-        return controller;
-    }
-
-    private static BlockPos tools(Pad pad) {
-        BlockPos controller = pad.hub(1, 5, 1, 3, 1, 4, 5);
-        pad.device(2, 1, 4, ExpansionContent.WIRELESS_ACCESS_MOUNT.get());
-        pad.drive(2, 5, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
-        pad.place(3, 0, 5, BulkContent.BULK_DRIVE.get(), Direction.NORTH);
-        pad.place(4, 0, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.stock(controller, COBBLE, 1_000);
-        GlobalPos link = GlobalPos.of(pad.level.dimension(), controller);
-        ItemStack uplink = bound(UplinkContent.POCKET_UPLINK.get(), link);
-        ItemStack belt = bound(BeltContent.RESTOCK_BELT.get(), link);
-        ItemStack layer = bound(LayerContent.CABLE_LAYER.get(), link);
-        ItemEnergy.setInt(layer, LayerContent.ENERGY.get(), CableLayerItem.capacity());
-        ItemStack tablet = bound(CraftingTabletContent.TABLET.get(), link);
-        ItemEnergy.setInt(tablet, ModDataComponents.WIRELESS_ENERGY.get(), CraftingTabletItem.capacity());
-        ItemStack terminal = bound(SignalContent.WIRELESS_TERMINAL.get(), link);
-        ItemEnergy.setInt(terminal, ModDataComponents.WIRELESS_ENERGY.get(), WirelessTerminalItem.capacity());
-        ItemStack goggles = new ItemStack(GogglesContent.NETWORK_GOGGLES.get());
-        ItemEnergy.setInt(goggles, ModDataComponents.GOGGLES_ENERGY.get(), NetworkGogglesItem.capacity());
-        pad.chest(3, 0, 2, new ItemStack(WrenchContent.WRENCH.get()), new ItemStack(BlueprintContent.CARD.get()),
-                goggles, new ItemStack(TracePenContent.TRACE_PEN.get()),
-                new ItemStack(ZonePainterContent.ZONE_PAINTER.get()), uplink, belt,
-                new ItemStack(ProbeContent.SIGNAL_PROBE.get()), new ItemStack(CartridgeContent.PUZZLE_CARTRIDGE.get()),
-                new ItemStack(UsageContent.USAGE_REPORT_BOOK.get()),
-                new ItemStack(QuarantineContent.QUARANTINE_TAG.get(), 8), layer,
-                new ItemStack(CableContent.STORAGE_CABLE_TIER_1.item().get(), 64), tablet, terminal,
-                new ItemStack(NetworkContent.NETWORK_ANALYZER.get()));
-        pad.chest(5, 0, 2, new ItemStack(BulkContent.BULK_DRIVE.get(), 2),
-                cell(CellCasing.BULK, CellContent.ITEM_TYPE.id()),
-                new ItemStack(VoidCrystalContent.VOID_CRYSTAL.get(), 32),
-                new ItemStack(VoidCrystalContent.VOID_LATTICE.get(), 16),
-                new ItemStack(ModuleContent.VOID_MODULE.get()),
-                new ItemStack(CellContent.VOID_OVERFLOW_ADDON.get(), 2));
-        return controller;
-    }
-
-    /**
-     * The logic station. Spine along z 4; south of it the controller, the Logic Controller (lever on top), the drive
-     * "bank", a terminal and a CPU; north of it the ports "outbox" (button on top) and "intake", the sensor "chest
-     * sensor" on a chest, a 2 x 2 display wall on logic notices and a pattern provider for sticks; above it the
-     * condition switches "lamp" and "latch lamp" with their lamps, and a lever hanging over the sensor part "lever
-     * sensor". The graphs are saved once the network has stock (see {@link Graphs}).
-     */
-    private static BlockPos logic(Pad pad) {
-        BlockPos controller = pad.hub(1, 5, 1, 3, 1, 4, 7);
-        LogicControllerBlockEntity logic = pad.entity(
-                pad.place(2, 0, 5, LogicContent.CONTROLLER.get(), Direction.NORTH), LogicControllerBlockEntity.class);
-        if (logic != null) {
-            logic.setOwner(pad.owner);
-        }
-        pad.attached(2, 1, 5, Blocks.LEVER, AttachFace.FLOOR);
-        DriveBlockEntity bank = pad.drive(3, 5, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
-        if (bank != null) {
-            bank.setLabel(DeviceLabel.of("bank", DyeColor.PURPLE));
-        }
-        pad.place(4, 0, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        pad.place(7, 0, 5, CpuContent.CORE_1.get(), null);
-        pad.place(7, 0, 6, CpuContent.STORAGE.get(), null);
-        pad.place(7, 1, 5, CpuContent.LANE.get(), null);
-        // An export port with an empty filter moves nothing on its own: only the move graph uses it.
-        PortBlockEntity outbox = pad.entity(pad.place(2, 0, 3, PortContent.PORT.get(), Direction.NORTH),
-                PortBlockEntity.class);
-        if (outbox != null) {
-            outbox.setMode(PortMode.EXPORT);
-            outbox.setLabel(DeviceLabel.of("outbox", DyeColor.ORANGE));
-        }
-        pad.chest(2, 0, 2);
-        pad.attached(2, 1, 3, Blocks.STONE_BUTTON, AttachFace.FLOOR);
-        PortBlockEntity intake = pad.entity(pad.place(3, 0, 3, PortContent.PORT.get(), Direction.NORTH),
-                PortBlockEntity.class);
-        if (intake != null) {
-            intake.setMode(PortMode.IMPORT);
-            intake.setLabel(DeviceLabel.of("intake", DyeColor.LIME));
-            // Off from the start, as its graph keeps it while the lever is off, so the chest stays full until then.
-            intake.setSwitchedOff(true);
-        }
-        pad.chest(3, 0, 2, new ItemStack(Items.COBBLESTONE, 64));
-        BlockEntity sensor = pad.level.getBlockEntity(pad.place(4, 0, 3, SensorContent.SENSOR.get(), Direction.NORTH));
-        if (sensor instanceof NetworkDevice device) {
-            device.setLabel(DeviceLabel.of("chest sensor", DyeColor.LIGHT_BLUE));
-        } else {
-            pad.warnings.add("no sensor at " + pad.pos(4, 0, 3).toShortString());
-        }
-        pad.chest(4, 0, 2, new ItemStack(Items.COBBLESTONE, 20));
-        for (int x = 5; x <= 6; x++) {
-            for (int y = 0; y <= 1; y++) {
-                pad.place(x, y, 3, DisplayContent.PANEL.get(), Direction.NORTH);
-            }
-        }
-        DisplayPanelBlockEntity panel = pad.entity(pad.pos(5, 0, 3), DisplayPanelBlockEntity.class);
-        if (panel != null) {
-            panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.LOGIC_NOTICES));
-        }
-        pad.provider(7, 3, PatternItem
-                .encode(pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
-        pad.place(7, 0, 2, AssemblerContent.ASSEMBLER.get(), null);
-        pad.logicSwitch(5, 1, 4, "lamp", DyeColor.YELLOW);
-        pad.logicSwitch(6, 1, 4, "latch lamp", DyeColor.RED);
-        // A lever hanging from a block over the cable; the sensor part on the cable's top face reads it.
-        pad.set(1, 2, 4, Blocks.POLISHED_ANDESITE.defaultBlockState());
-        pad.attached(1, 1, 4, Blocks.LEVER, AttachFace.CEILING);
-        pad.part(1, 0, 4, Direction.UP, SensorContent.SENSOR_PART, new ItemStack(SensorContent.SENSOR_PART_ITEM.get()));
-        CableParts parts = StorageCableBlock.parts(pad.level, pad.pos(1, 0, 4));
-        CablePart part = parts == null ? null : parts.part(Direction.UP);
-        if (part != null) {
-            part.setLabel(DeviceLabel.of("lever sensor", DyeColor.CYAN));
-        }
-        pad.stock(controller, COBBLE, 50);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
-        if (logic != null) {
-            PENDING_GRAPHS.add(new Graphs(pad.level, logic.getBlockPos(), LogicExamples.NAMES, LogicExamples.graphs()));
-        }
-        return controller;
-    }
-
-    /**
-     * The priority station. Spine along z 4; south of it the controller, a drive at the highest priority (x 3), a bulk
-     * drive at 0 (x 4), a drive at -100 (x 5) and a terminal; north of it an import port fed by a chest with a hopper
-     * on top.
-     */
-    private static BlockPos priority(Pad pad) {
-        BlockPos controller = pad.hub(1, 5, 1, 3, 1, 4, 7);
-        DriveBlockEntity first = pad.drive(3, 5, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
-        if (first != null) {
-            first.setPriority(Integer.MAX_VALUE);
-            first.setLabel(DeviceLabel.of("priority max", DyeColor.LIME));
-        }
-        BulkDriveBlockEntity bulk = pad.entity(pad.place(4, 0, 5, BulkContent.BULK_DRIVE.get(), Direction.NORTH),
-                BulkDriveBlockEntity.class);
-        if (bulk != null) {
-            bulk.setPriority(0);
-            bulk.setLabel(DeviceLabel.of("priority 0", DyeColor.YELLOW));
-        }
-        DriveBlockEntity last = pad.drive(5, 5, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
-        if (last != null) {
-            last.setPriority(-100);
-            last.setLabel(DeviceLabel.of("priority -100", DyeColor.RED));
-        }
-        pad.place(6, 0, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
-        PortBlockEntity port = pad.entity(pad.place(3, 0, 3, PortContent.PORT.get(), Direction.NORTH),
-                PortBlockEntity.class);
-        if (port != null) {
-            port.setMode(PortMode.IMPORT);
-        }
-        pad.chest(3, 0, 2, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.ANDESITE, 64));
-        pad.set(3, 1, 2,
-                Blocks.HOPPER.defaultBlockState().setValue(BlockStateProperties.FACING_HOPPER, Direction.DOWN));
-        return controller;
-    }
-
-    /**
-     * The channels station, three rows east of a tier-4 spine along x 2 (z 3 to 5) with the controller at its west:
-     * <ul>
-     * <li>z 3, the full cable: a tier-1 cable from x 3 to 7 with two terminals on each block, ten in all, so the two
-     * that joined last (the highest positions) are offline;</li>
-     * <li>z 5, the hubs: a tier-3, a tier-2 and a tier-1 hub at x 3, 5 and 7 joined by tier-4 cable, so each hub sits
-     * behind the one before it, with three terminals stacked on each hub;</li>
-     * <li>z 7, a network without a controller: a creative source (no channel) and a tier-2 cable with ten terminals for
-     * its 8 channels.</li>
-     * </ul>
-     * A second controller at (2, 2) touches the spine; it is placed a tick after the first, so the first stays in
-     * charge and it goes on standby.
+     * A tier-1 cable (8 channels) from the controller with a terminal on each of its ten blocks: the two that joined
+     * last are offline and name the full cable.
      */
     private static BlockPos channels(Pad pad) {
-        for (int z = 3; z <= 5; z++) {
-            pad.cable(2, 0, z, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
-        }
-        BlockPos controller = pad.place(1, 0, 4, ControllerContent.CONTROLLER.get(), null);
+        BlockPos controller = pad.place(1, 0, SPINE, ControllerContent.CONTROLLER.get(), null);
         pad.owned(controller);
-        pad.place(1, 0, 5, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
-        for (int x = 3; x <= 7; x++) {
-            pad.cable(x, 0, 3, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
-            for (int y = 1; y <= 2; y++) {
-                pad.place(x, y, 3, TerminalContent.TERMINAL.get(), Direction.NORTH);
-            }
+        pad.place(2, 0, SPINE + 1, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
+        pad.cable(2, 0, SPINE, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
+        for (int x = 3; x <= 12; x++) {
+            pad.cable(x, 0, SPINE, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+            pad.place(x, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
         }
-        pad.place(3, 0, 5, HubContent.TIER_3.get(), null);
-        pad.cable(4, 0, 5, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
-        pad.place(5, 0, 5, HubContent.TIER_2.get(), null);
-        pad.cable(6, 0, 5, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
-        pad.place(7, 0, 5, HubContent.TIER_1.get(), null);
-        for (int x = 3; x <= 7; x += 2) {
-            for (int y = 1; y <= 3; y++) {
-                pad.place(x, y, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
-            }
+        pad.label(3, 7, "Tier-1 cable: 8 channels", "these terminals are online");
+        pad.label(11, 2, "Offline", "the cable is full");
+        return controller;
+    }
+
+    /**
+     * A tier-3, a tier-2 and a tier-1 hub (64, 32 and 16 channels) on one branch joined by tier-4 cable, so each hub
+     * sits behind the one before it, with three terminals around each.
+     */
+    private static BlockPos hubs(Pad pad) {
+        BlockPos controller = pad.place(1, 0, SPINE + 1, ControllerContent.CONTROLLER.get(), null);
+        pad.owned(controller);
+        pad.place(1, 0, SPINE - 1, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
+        for (int x : new int[]{1, 2, 4, 5, 6, 8, 9, 10}) {
+            pad.cable(x, 0, SPINE, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
         }
-        pad.place(2, 0, 7, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
-        for (int x = 3; x <= 7; x++) {
-            pad.cable(x, 0, 7, CableContent.STORAGE_CABLE_TIER_2.type().get(), null);
-            for (int y = 1; y <= 2; y++) {
-                pad.place(x, y, 7, TerminalContent.TERMINAL.get(), Direction.NORTH);
-            }
+        pad.place(3, 0, SPINE, HubContent.TIER_3.get(), null);
+        pad.place(7, 0, SPINE, HubContent.TIER_2.get(), null);
+        pad.place(11, 0, SPINE, HubContent.TIER_1.get(), null);
+        String[] details = {"64 channels", "32 channels", "16 channels"};
+        for (int i = 0; i < 3; i++) {
+            int x = 3 + 4 * i;
+            pad.place(x, 0, SPINE - 1, TerminalContent.TERMINAL.get(), Direction.NORTH);
+            pad.place(x, 0, SPINE + 1, TerminalContent.TERMINAL.get(), Direction.SOUTH);
+            pad.place(x, 1, SPINE, TerminalContent.TERMINAL.get(), Direction.NORTH);
+            pad.labelAt(x, 2, SPINE, 2, "Hub tier " + (3 - i), details[i]);
         }
+        return controller;
+    }
+
+    /**
+     * Two controllers on one network (the one placed a tick later goes on standby and takes over when the first is
+     * broken), and a network without a controller that holds 8 channels in all.
+     */
+    private static BlockPos controllers(Pad pad) {
+        for (int x = 1; x <= 9; x++) {
+            pad.cable(x, 0, 5, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
+        }
+        BlockPos controller = pad.place(1, 0, 6, ControllerContent.CONTROLLER.get(), null);
+        pad.owned(controller);
+        pad.place(1, 0, 4, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
+        pad.place(5, 0, 4, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.labelAt(1, 1, 5, 2, "Controller", "placed first, in charge");
+        pad.labelAt(4, 1, 5, 2, "Terminal", "online");
+        pad.labelAt(8, 1, 5, 2, "Standby controller", "takes over");
         // Controllers placed in the same tick tie on their placing time; a tick later this one is the newer.
-        BlockPos standby = pad.pos(2, 0, 2);
+        BlockPos standby = pad.pos(9, 0, 6);
         ServerLevel level = pad.level;
         OwnerRecord owner = pad.owner;
         PENDING_TASKS.add(new Pending(level, standby, () -> {
@@ -1038,33 +891,418 @@ public final class Showcase {
             }
             return true;
         }));
+        // No controller: a creative source (no channel) and a tier-2 cable with ten terminals for its 8 channels.
+        pad.place(1, 0, 11, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
+        for (int x = 2; x <= 12; x++) {
+            pad.cable(x, 0, 11, CableContent.STORAGE_CABLE_TIER_2.type().get(), null);
+        }
+        for (int x = 3; x <= 12; x++) {
+            pad.place(x, 0, 10, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        }
+        pad.labelAt(3, 1, 11, 7, "No controller: 8 channels in all", "these terminals are online");
+        pad.labelAt(11, 1, 11, 2, "Turned away", "no room");
         return controller;
     }
 
     /**
-     * The bridges station: the Storage network along a spine at z 4 (controller, drive, terminal) and, south of it, a
-     * bridge spot for each foreign mod facing south (AE2 at x 3, Refined Storage at x 6). A mod's compat builds its
-     * network in the three by two blocks in front ({@link ShowcaseBridges.Site}) and places the bridge once that
-     * network is up and stocked; a mod that is not loaded gets a sign there instead.
+     * A subnet controller in merged mode at the end of the main network's cable, with its own drive and terminal.
+     */
+    private static BlockPos subnet(Pad pad) {
+        BlockPos controller = pad.hub(6);
+        pad.drive(2, DEVICES, cell(CellCasing.MEDIUM, CellContent.ITEM_TYPE.id()));
+        pad.label(2, 2, "Main drive", "the main network");
+        pad.stock(controller, COBBLE, 300);
+        pad.label(5, 2, "Subnet controller", "merged, east of here");
+        SubnetBlockEntity subnet = pad.entity(pad.place(7, 0, SPINE, SubnetContent.SUBNET.get(), Direction.WEST),
+                SubnetBlockEntity.class);
+        if (subnet != null) {
+            subnet.setMode(SubnetMode.MERGED);
+            subnet.setOwner(pad.owner);
+        }
+        for (int x = 8; x <= 13; x++) {
+            pad.cable(x, 0, SPINE, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+        }
+        pad.drive(9, DEVICES, cell(CellCasing.SMALL, CellContent.ITEM_TYPE.id()));
+        pad.label(9, 2, "Subnet drive", "only the subnet");
+        pad.place(12, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(12, 2, "Subnet terminal", "lists both networks");
+        return controller;
+    }
+
+    /**
+     * Two service devices (wireless access and antenna mount), an antenna pair with a terminal on the far end, and a
+     * bound, charged wireless terminal in a chest.
+     */
+    private static BlockPos antennas(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.drive(3, DEVICES, cell(CellCasing.MEDIUM, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the items");
+        pad.stock(controller, COBBLE, 300);
+        pad.place(6, 0, DEVICES, ExpansionContent.WIRELESS_ACCESS_MOUNT.get(), Direction.NORTH);
+        pad.label(6, 2, "Wireless access", "for wireless terminals");
+        pad.place(9, 0, DEVICES, ExpansionContent.ANTENNA_MOUNT.get(), Direction.NORTH);
+        pad.label(9, 2, "Antenna mount", "joins an antenna");
+        BlockPos near = pad.place(12, 0, DEVICES, SignalContent.ANTENNA_TIER_1.get(), null);
+        pad.label(12, 2, "Antenna", "paired with the far one");
+        BlockPos far = pad.place(12, 0, 12, SignalContent.ANTENNA_TIER_1.get(), null);
+        pad.place(11, 0, 12, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.labelAt(11, 1, 12, 2, "Far antenna", "terminal over the pair");
+        String refused = AntennaLinking.pair(pad.level, near, far);
+        if (refused != null) {
+            pad.warnings.add("antennas not paired: " + refused);
+        }
+        ItemStack terminal = new ItemStack(SignalContent.WIRELESS_TERMINAL.get());
+        terminal.set(ModDataComponents.WIRELESS_LINK.get(), GlobalPos.of(pad.level.dimension(), controller));
+        ItemEnergy.setInt(terminal, ModDataComponents.WIRELESS_ENERGY.get(), WirelessTerminalItem.capacity());
+        pad.chest(6, 0, DEVICES - 1, terminal);
+        pad.labelOwn(6, 1, DEVICES - 1, 2, "Wireless terminal", "bound and charged");
+        return controller;
+    }
+
+    /**
+     * The bridges station: the Storage network along the spine and, south of it, a bridge spot for each foreign mod
+     * facing south (AE2 at x 3, Refined Storage at x 9). A mod's compat builds its network in the three by two blocks
+     * in front ({@link ShowcaseBridges.Site}) and places the bridge once that network is up and stocked; a mod that is
+     * not loaded gets a sign there instead.
      */
     private static BlockPos bridges(Pad pad) {
-        BlockPos controller = pad.hub(1, 5, 1, 3, 1, 4, 7);
-        pad.drive(2, 5, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
-        pad.place(4, 0, 5, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        BlockPos controller = pad.hub(13);
+        pad.drive(6, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(6, 2, "Drive", "holds the items");
+        pad.place(12, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(12, 2, "Terminal", "lists all three");
         pad.stock(controller, COBBLE, 500);
         pad.stock(controller, ItemKey.of(Items.IRON_INGOT), 64);
         for (Foreign foreign : Foreign.values()) {
-            int x = foreign == Foreign.AE2 ? 3 : 6;
+            int x = foreign == Foreign.AE2 ? 3 : 9;
+            pad.label(x, 2, foreign.english() + " bridge", "joins the net south");
             Optional<ShowcaseBridges.Builder> builder = ShowcaseBridges.builder(foreign);
             if (builder.isPresent()) {
-                ShowcaseBridges.Site site = new ShowcaseBridges.Site(pad.level, pad.pos(x, 0, 5), Direction.SOUTH,
-                        Direction.EAST, pad.warnings);
-                PENDING_TASKS.add(new Pending(pad.level, pad.pos(x, 0, 5), builder.get().build(site)));
+                ShowcaseBridges.Site site = new ShowcaseBridges.Site(pad.level, pad.pos(x, 0, SPINE + 1),
+                        Direction.SOUTH, Direction.EAST, pad.warnings);
+                PENDING_TASKS.add(new Pending(pad.level, pad.pos(x, 0, SPINE + 1), builder.get().build(site)));
             } else {
-                pad.sign(x, 6, Component.literal(foreign.english()), Component.translatable(BRIDGE_MISSING),
+                pad.sign(x, SPINE + 2, Component.literal(foreign.english()), Component.translatable(BRIDGE_MISSING),
                         Component.translatable(BRIDGE_RUN_WITH), Component.literal(foreign.flag()));
             }
         }
+        return controller;
+    }
+
+    /**
+     * Storage's machines take MU pushed into them, and the creative source only gives energy to whoever pulls: each
+     * machine stands next to its own fuel generator, which starts with coal, and each starts with a full buffer. They
+     * touch no cable, so their labels are not on a network: each has a controller and a creative source on top.
+     */
+    private static BlockPos machines(Pad pad) {
+        BlockPos generator = pad.machine(2, 0, 8, MachineContent.FUEL_GENERATOR.get(), new ItemStack(Items.COAL, 64));
+        pad.machine(3, 0, 8, MachineContent.LITHOGRAPH.get(), new ItemStack(MaterialContent.SILICON.get(), 16));
+        pad.labelOwn(2, 1, 8, 2, "Lithograph", "generator on its left");
+        pad.machine(6, 0, 8, MachineContent.FUEL_GENERATOR.get(), new ItemStack(Items.COAL, 64));
+        pad.machine(7, 0, 8, MachineContent.FABRICATOR.get(), new ItemStack(Items.COPPER_INGOT, 16));
+        pad.labelOwn(6, 1, 8, 2, "Fabricator", "generator on its left");
+        pad.machine(10, 0, 8, MachineContent.FUEL_GENERATOR.get(), new ItemStack(Items.COAL, 64));
+        pad.machine(11, 0, 8, MachineContent.ASSEMBLER.get(), new ItemStack(MaterialContent.LOGIC_DIE.get(), 4),
+                new ItemStack(MaterialContent.INSULATED_COPPER_WIRE.get(), 8),
+                new ItemStack(MaterialContent.OSCILLATOR.get(), 4),
+                new ItemStack(MaterialContent.CIRCUIT_BOARD.get(), 4));
+        pad.labelOwn(10, 1, 8, 2, "Assembler", "generator on its left");
+        pad.chest(7, 0, 4, new ItemStack(Items.COAL, 64), new ItemStack(MaterialContent.SILICON.get(), 64),
+                new ItemStack(Items.COPPER_INGOT, 64));
+        pad.labelOwn(7, 1, 4, 2, "Spare inputs", "coal, silicon, copper");
+        return generator;
+    }
+
+    /**
+     * MaxTech energy (MLE): a network with no creative source, run by a fuel generator that touches the cable and which
+     * like the cells uses no channel. The pass fills the controller's buffer first; the energy cells take leftovers
+     * once it is full.
+     */
+    private static BlockPos energy(Pad pad) {
+        for (int x = 1; x <= 13; x++) {
+            pad.cable(x, 0, SPINE, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
+        }
+        BlockPos controller = pad.place(1, 0, SPINE + 1, ControllerContent.CONTROLLER.get(), null);
+        pad.owned(controller);
+        // Touching only the cable: its MU reaches the buffers through the network's pass.
+        pad.machine(3, 0, DEVICES, MachineContent.FUEL_GENERATOR.get(), new ItemStack(Items.COAL, 64));
+        pad.label(3, 2, "Fuel generator", "feeds the controller first");
+        pad.place(6, 0, DEVICES, EnergyContent.TIER_1.get(), null);
+        pad.label(6, 2, "Energy cell 1", "takes what is left");
+        pad.place(9, 0, DEVICES, EnergyContent.TIER_2.get(), null);
+        pad.label(9, 2, "Energy cell 2", "takes what is left");
+        pad.place(12, 0, DEVICES, EnergyContent.TIER_3.get(), null);
+        pad.label(12, 2, "Energy cell 3", "takes what is left");
+        pad.chest(9, 0, SPINE + 2, new ItemStack(ProbeContent.SIGNAL_PROBE.get()),
+                new ItemStack(NetworkContent.NETWORK_ANALYZER.get()), new ItemStack(Items.COAL, 64));
+        pad.labelOwn(9, 1, SPINE + 2, 2, "Probe and analyzer", "read the supply");
+        return controller;
+    }
+
+    /** CPU clusters of tiers 1 to 3, each core with its storage behind it and a lane beside it. */
+    private static BlockPos cpus(Pad pad) {
+        BlockPos controller = pad.hub(10);
+        for (int i = 0; i < 3; i++) {
+            int x = 3 + 3 * i;
+            pad.place(x, 0, DEVICES,
+                    i == 0 ? CpuContent.CORE_1.get() : i == 1 ? CpuContent.CORE_2.get() : CpuContent.CORE_3.get(),
+                    null);
+            pad.place(x, 0, DEVICES - 1, CpuContent.STORAGE.get(), null);
+            pad.place(x + 1, 0, DEVICES, CpuContent.LANE.get(), null);
+            pad.label(x, 2, "CPU tier " + (i + 1), i == 1 ? "storage, lane and cache" : "storage and a lane");
+        }
+        pad.place(6, 0, DEVICES - 2, CpuContent.CACHE.get(), null);
+        return controller;
+    }
+
+    /** A terminal to ask for sticks, a CPU, and a pattern provider that feeds a crafting assembler. */
+    private static BlockPos crafting(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the planks");
+        pad.cpu(6);
+        pad.label(6, 2, "CPU", "runs the jobs");
+        pad.place(9, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(9, 2, "Terminal", "request sticks here");
+        pad.provider(12, DEVICES, Direction.NORTH, PatternItem
+                .encode(pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
+        pad.place(12, 0, DEVICES - 1, AssemblerContent.ASSEMBLER.get(), null);
+        pad.label(12, 2, "Pattern provider", "planks to sticks");
+        pad.limitJobs(controller);
+        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
+        return controller;
+    }
+
+    /** A stock keeper that keeps 32 sticks, crafted through a provider and an assembler. */
+    private static BlockPos keeper(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the planks");
+        pad.cpu(6);
+        pad.label(6, 2, "CPU", "runs the jobs");
+        pad.provider(9, DEVICES, Direction.NORTH, PatternItem
+                .encode(pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
+        pad.place(9, 0, DEVICES - 1, AssemblerContent.ASSEMBLER.get(), null);
+        pad.label(9, 2, "Pattern provider", "planks to sticks");
+        StockKeeperBlockEntity keeper = pad.entity(pad.place(12, 0, DEVICES, StockKeeperContent.KEEPER.get(), null),
+                StockKeeperBlockEntity.class);
+        if (keeper != null) {
+            keeper.worker().setRule(0,
+                    StockRule.EMPTY.withKey(Optional.of(ItemKey.of(Items.STICK))).withKeep(32).withBatch(16));
+        }
+        pad.label(12, 2, "Stock keeper", "keeps 32 sticks");
+        pad.limitJobs(controller);
+        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
+        return controller;
+    }
+
+    /** An export port with a crafting card: it smelts iron ingots into its chest through a provider and a furnace. */
+    private static BlockPos card(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the raw iron");
+        pad.cpu(6);
+        pad.label(6, 2, "CPU", "runs the jobs");
+        pad.provider(9, DEVICES, Direction.NORTH, PatternItem
+                .encode(pattern(CraftingPattern.Kind.PROCESSING, Items.RAW_IRON, 1, Items.IRON_INGOT, 1, null)));
+        pad.set(9, 0, DEVICES - 1,
+                Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+        if (pad.level.getBlockEntity(pad.pos(9, 0, DEVICES - 1)) instanceof Container furnace) {
+            furnace.setItem(1, new ItemStack(Items.COAL, 64));
+        }
+        pad.label(9, 2, "Pattern provider", "raw iron to ingots");
+        PortBlockEntity export = pad.entity(pad.place(12, 0, DEVICES, PortContent.PORT.get(), Direction.NORTH),
+                PortBlockEntity.class);
+        if (export != null) {
+            export.setMode(PortMode.EXPORT);
+            // The port exports all it sees, so a filter keeps the raw iron in the network; the furnace is slow enough
+            // to keep it.
+            export.filter().setItem(0, new ItemStack(Items.IRON_INGOT));
+            export.worker().cards().setItem(0, new ItemStack(PortContent.CRAFTING_CARD.get()));
+        }
+        pad.chest(12, 0, DEVICES - 1);
+        pad.label(12, 2, "Export port", "crafting card: ingots");
+        pad.limitJobs(controller);
+        pad.stock(controller, ItemKey.of(Items.RAW_IRON), 256);
+        pad.stock(controller, ItemKey.of(Items.COAL), 64);
+        return controller;
+    }
+
+    private static BlockPos tools(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        pad.label(3, 2, "Drive", "holds the items");
+        pad.place(6, 0, DEVICES, BulkContent.BULK_DRIVE.get(), Direction.NORTH);
+        pad.label(6, 2, "Bulk drive", "one kind, huge");
+        pad.place(9, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.label(9, 2, "Terminal", "lists the network");
+        pad.place(12, 0, DEVICES, ExpansionContent.WIRELESS_ACCESS_MOUNT.get(), Direction.NORTH);
+        pad.label(12, 2, "Wireless access", "for the wireless tools");
+        pad.stock(controller, COBBLE, 1_000);
+        GlobalPos link = GlobalPos.of(pad.level.dimension(), controller);
+        ItemStack uplink = bound(UplinkContent.POCKET_UPLINK.get(), link);
+        ItemStack belt = bound(BeltContent.RESTOCK_BELT.get(), link);
+        ItemStack layer = bound(LayerContent.CABLE_LAYER.get(), link);
+        ItemEnergy.setInt(layer, LayerContent.ENERGY.get(), CableLayerItem.capacity());
+        ItemStack tablet = bound(CraftingTabletContent.TABLET.get(), link);
+        ItemEnergy.setInt(tablet, ModDataComponents.WIRELESS_ENERGY.get(), CraftingTabletItem.capacity());
+        ItemStack terminal = bound(SignalContent.WIRELESS_TERMINAL.get(), link);
+        ItemEnergy.setInt(terminal, ModDataComponents.WIRELESS_ENERGY.get(), WirelessTerminalItem.capacity());
+        ItemStack goggles = new ItemStack(GogglesContent.NETWORK_GOGGLES.get());
+        ItemEnergy.setInt(goggles, ModDataComponents.GOGGLES_ENERGY.get(), NetworkGogglesItem.capacity());
+        pad.chest(3, 0, 4, new ItemStack(WrenchContent.WRENCH.get()), new ItemStack(BlueprintContent.CARD.get()),
+                goggles, new ItemStack(TracePenContent.TRACE_PEN.get()),
+                new ItemStack(ZonePainterContent.ZONE_PAINTER.get()), uplink, belt,
+                new ItemStack(ProbeContent.SIGNAL_PROBE.get()), new ItemStack(CartridgeContent.PUZZLE_CARTRIDGE.get()),
+                new ItemStack(UsageContent.USAGE_REPORT_BOOK.get()),
+                new ItemStack(QuarantineContent.QUARANTINE_TAG.get(), 8), layer,
+                new ItemStack(CableContent.STORAGE_CABLE_TIER_1.item().get(), 64), tablet, terminal,
+                new ItemStack(NetworkContent.NETWORK_ANALYZER.get()));
+        pad.labelOwn(3, 1, 4, 2, "Tools", "bound to this network");
+        pad.chest(9, 0, 4, new ItemStack(BulkContent.BULK_DRIVE.get(), 2),
+                cell(CellCasing.BULK, CellContent.ITEM_TYPE.id()),
+                new ItemStack(VoidCrystalContent.VOID_CRYSTAL.get(), 32),
+                new ItemStack(VoidCrystalContent.VOID_LATTICE.get(), 16),
+                new ItemStack(ModuleContent.VOID_MODULE.get()),
+                new ItemStack(CellContent.VOID_OVERFLOW_ADDON.get(), 2));
+        pad.labelOwn(9, 1, 4, 2, "Bulk and void items", "cells, crystals, modules");
+        return controller;
+    }
+
+    /**
+     * The logic station on two spines joined by a cable up the east side: spine one at z 5 (controller south of its
+     * west end) has north of it the ports "outbox" (button in front) and "intake", the sensor "chest sensor" on a
+     * chest, and a display wall on logic notices, with the condition switches "lamp" and "latch lamp" and their lamps
+     * on top and a lever hanging over the sensor part "lever sensor"; spine two at z 10 has the Logic Controller (lever
+     * on top), the drive "bank", a CPU and the provider for sticks. The graphs are saved once the network has stock
+     * (see {@link Graphs}).
+     */
+    private static BlockPos logic(Pad pad) {
+        for (int x = 1; x <= 13; x++) {
+            pad.cable(x, 0, 5, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
+            pad.cable(x, 0, 10, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
+        }
+        for (int z = 6; z <= 9; z++) {
+            pad.cable(13, 0, z, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
+        }
+        BlockPos controller = pad.place(1, 0, 6, ControllerContent.CONTROLLER.get(), null);
+        pad.owned(controller);
+        pad.place(1, 0, 4, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
+        // An export port with an empty filter moves nothing on its own: only the move graph uses it.
+        PortBlockEntity outbox = pad.entity(pad.place(3, 0, 4, PortContent.PORT.get(), Direction.NORTH),
+                PortBlockEntity.class);
+        if (outbox != null) {
+            outbox.setMode(PortMode.EXPORT);
+            outbox.setLabel(DeviceLabel.of("outbox", DyeColor.ORANGE));
+        }
+        pad.chest(3, 0, 3);
+        pad.attached(3, 1, 4, Blocks.STONE_BUTTON, AttachFace.FLOOR);
+        pad.labelAt(3, 1, 5, 2, "Outbox port", "button moves 16 out");
+        PortBlockEntity intake = pad.entity(pad.place(6, 0, 4, PortContent.PORT.get(), Direction.NORTH),
+                PortBlockEntity.class);
+        if (intake != null) {
+            intake.setMode(PortMode.IMPORT);
+            intake.setLabel(DeviceLabel.of("intake", DyeColor.LIME));
+            // Off from the start, as its graph keeps it while the lever is off, so the chest stays full until then.
+            intake.setSwitchedOff(true);
+        }
+        pad.chest(6, 0, 3, new ItemStack(Items.COBBLESTONE, 64));
+        pad.labelAt(6, 1, 5, 2, "Intake port", "on while the lever is");
+        BlockEntity sensor = pad.level.getBlockEntity(pad.place(9, 0, 4, SensorContent.SENSOR.get(), Direction.NORTH));
+        if (sensor instanceof NetworkDevice device) {
+            device.setLabel(DeviceLabel.of("chest sensor", DyeColor.LIGHT_BLUE));
+        } else {
+            pad.warnings.add("no sensor at " + pad.pos(9, 0, 4).toShortString());
+        }
+        pad.chest(9, 0, 3, new ItemStack(Items.COBBLESTONE, 20));
+        pad.labelAt(9, 1, 5, 2, "Chest sensor", "reads the chest");
+        for (int x = 12; x <= 13; x++) {
+            pad.place(x, 0, 4, DisplayContent.PANEL.get(), Direction.NORTH);
+        }
+        DisplayPanelBlockEntity panel = pad.entity(pad.pos(12, 0, 4), DisplayPanelBlockEntity.class);
+        if (panel != null) {
+            panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.LOGIC_NOTICES));
+        }
+        pad.labelAt(12, 1, 5, 2, "Notice wall", "logic notices");
+        pad.logicSwitch(5, 1, 5, "lamp", DyeColor.YELLOW);
+        pad.logicSwitch(8, 1, 5, "latch lamp", DyeColor.RED);
+        pad.labelOwn(4, 3, 5, 2, "Lamp", "over 100 cobblestone");
+        pad.labelOwn(8, 3, 5, 2, "Latch lamp", "after three flips");
+        // A lever hanging from a block over the cable; the sensor part on the cable's top face reads it.
+        pad.set(2, 2, 5, Blocks.POLISHED_ANDESITE.defaultBlockState());
+        pad.attached(2, 1, 5, Blocks.LEVER, AttachFace.CEILING);
+        pad.part(2, 0, 5, Direction.UP, SensorContent.SENSOR_PART, new ItemStack(SensorContent.SENSOR_PART_ITEM.get()));
+        CableParts parts = StorageCableBlock.parts(pad.level, pad.pos(2, 0, 5));
+        CablePart part = parts == null ? null : parts.part(Direction.UP);
+        if (part != null) {
+            part.setLabel(DeviceLabel.of("lever sensor", DyeColor.CYAN));
+        }
+        pad.labelOwn(1, 4, 5, 2, "Lever sensor", "counts the flips");
+        // The terminal sits on the east cable.
+        pad.place(12, 0, 7, TerminalContent.TERMINAL.get(), Direction.NORTH);
+        pad.labelAt(11, 1, 7, 2, "Terminal", "lists the network");
+        // Spine two.
+        LogicControllerBlockEntity logic = pad.entity(
+                pad.place(3, 0, 9, LogicContent.CONTROLLER.get(), Direction.NORTH), LogicControllerBlockEntity.class);
+        if (logic != null) {
+            logic.setOwner(pad.owner);
+        }
+        pad.attached(3, 1, 9, Blocks.LEVER, AttachFace.FLOOR);
+        pad.labelAt(3, 1, 10, 2, "Logic controller", "the lever drives it");
+        DriveBlockEntity bank = pad.drive(6, 9, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        if (bank != null) {
+            bank.setLabel(DeviceLabel.of("bank", DyeColor.PURPLE));
+        }
+        pad.labelAt(6, 1, 10, 2, "Drive", "priority follows lever");
+        pad.cpu(9, 9);
+        pad.labelAt(9, 1, 10, 2, "CPU", "runs the sticks job");
+        pad.provider(12, 9, Direction.NORTH, PatternItem
+                .encode(pattern(CraftingPattern.Kind.CRAFTING, Items.OAK_PLANKS, 2, Items.STICK, 4, "stick")));
+        pad.place(12, 0, 8, AssemblerContent.ASSEMBLER.get(), null);
+        pad.labelAt(12, 1, 10, 2, "Pattern provider", "planks to sticks");
+        pad.stock(controller, COBBLE, 50);
+        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
+        if (logic != null) {
+            PENDING_GRAPHS.add(new Graphs(pad.level, logic.getBlockPos(), LogicExamples.NAMES, LogicExamples.graphs()));
+        }
+        return controller;
+    }
+
+    /**
+     * The priority station: three drives (the highest priority, a bulk drive at 0 and -100) and an import port fed by a
+     * chest with a hopper on top: new items go to the highest priority with room, and a kind already stored goes where
+     * it is first.
+     */
+    private static BlockPos priority(Pad pad) {
+        BlockPos controller = pad.hub(13);
+        DriveBlockEntity first = pad.drive(3, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        if (first != null) {
+            first.setPriority(Integer.MAX_VALUE);
+            first.setLabel(DeviceLabel.of("priority max", DyeColor.LIME));
+        }
+        pad.label(3, 2, "Drive", "priority max");
+        BulkDriveBlockEntity bulk = pad.entity(pad.place(6, 0, DEVICES, BulkContent.BULK_DRIVE.get(), Direction.NORTH),
+                BulkDriveBlockEntity.class);
+        if (bulk != null) {
+            bulk.setPriority(0);
+            bulk.setLabel(DeviceLabel.of("priority 0", DyeColor.YELLOW));
+        }
+        pad.label(6, 2, "Bulk drive", "priority 0");
+        DriveBlockEntity last = pad.drive(9, DEVICES, cell(CellCasing.LARGE, CellContent.ITEM_TYPE.id()));
+        if (last != null) {
+            last.setPriority(-100);
+            last.setLabel(DeviceLabel.of("priority -100", DyeColor.RED));
+        }
+        pad.label(9, 2, "Drive", "priority -100");
+        PortBlockEntity port = pad.entity(pad.place(12, 0, DEVICES, PortContent.PORT.get(), Direction.NORTH),
+                PortBlockEntity.class);
+        if (port != null) {
+            port.setMode(PortMode.IMPORT);
+        }
+        pad.chest(12, 0, DEVICES - 1, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.ANDESITE, 64));
+        pad.set(12, 1, DEVICES - 1,
+                Blocks.HOPPER.defaultBlockState().setValue(BlockStateProperties.FACING_HOPPER, Direction.DOWN));
+        pad.label(12, 2, "Import port", "chest, drop into the hopper");
         return controller;
     }
 
@@ -1209,18 +1447,74 @@ public final class Showcase {
         }
 
         /**
-         * Controller at ({@code cx}, {@code cz}), creative source at ({@code sx}, {@code sz}) and a tier-4 cable spine
-         * along x at z = {@code spineZ} from x = 1 to {@code spineEnd}, whose 64 channels carry every device of a
-         * station (M7N). Returns the controller.
+         * A tier-4 cable spine along x at z = {@link Showcase#SPINE} from x = 1 to {@code end}, whose 64 channels carry
+         * every device of a station (M7N), with the controller south of its first block and a creative source north of
+         * it. Returns the controller.
          */
-        BlockPos hub(int cx, int cz, int sx, int sz, int spineFrom, int spineZ, int spineEnd) {
-            for (int x = spineFrom; x <= spineEnd; x++) {
-                cable(x, 0, spineZ, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
+        BlockPos hub(int end) {
+            for (int x = 1; x <= end; x++) {
+                cable(x, 0, SPINE, CableContent.STORAGE_CABLE_TIER_4.type().get(), null);
             }
-            BlockPos controller = place(cx, 0, cz, ControllerContent.CONTROLLER.get(), null);
+            BlockPos controller = place(1, 0, SPINE + 1, ControllerContent.CONTROLLER.get(), null);
             owned(controller);
-            place(sx, 0, sz, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
+            place(1, 0, SPINE - 1, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
             return controller;
+        }
+
+        /**
+         * A label on top of the spine, {@code width} blocks wide from {@code x}: a display on the cable, so it is on
+         * the station's network and powered with it.
+         */
+        void label(int x, int width, String title, String detail) {
+            labelAt(x, 1, SPINE, width, title, detail);
+        }
+
+        /**
+         * A label of {@code width} panels from ({@code x}, {@code y}, {@code z}) facing north, showing {@code title}
+         * and a line under it. It reads "offline" unless a network cable or device touches it; keep it a block clear of
+         * other labels, or the two merge into one wall.
+         */
+        void labelAt(int x, int y, int z, int width, String title, String detail) {
+            for (int i = 0; i < width; i++) {
+                place(x + i, y, z, DisplayContent.PANEL.get(), Direction.NORTH);
+            }
+            DisplayPanelBlockEntity panel = entity(pos(x, y, z), DisplayPanelBlockEntity.class);
+            if (panel != null) {
+                panel.showText("<center><small><aqua>" + title + "\n<center><small><white>" + detail);
+            }
+        }
+
+        /**
+         * A label for something that touches no network (a chest, a machine): its own network of a controller and a
+         * creative source sits on top of the first two panels. Keep it clear of network blocks.
+         */
+        void labelOwn(int x, int y, int z, int width, String title, String detail) {
+            labelAt(x, y, z, width, title, detail);
+            owned(place(x, y + 1, z, ControllerContent.CONTROLLER.get(), null));
+            place(x + 1, y + 1, z, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get(), null);
+        }
+
+        /** A tier-1 CPU core at ({@code x}, {@link Showcase#DEVICES}) with its storage behind and a lane beside it. */
+        void cpu(int x) {
+            cpu(x, DEVICES);
+        }
+
+        void cpu(int x, int z) {
+            place(x, 0, z, CpuContent.CORE_1.get(), null);
+            place(x, 0, z - 1, CpuContent.STORAGE.get(), null);
+            place(x + 1, 0, z, CpuContent.LANE.get(), null);
+        }
+
+        /**
+         * Background crafts of four at a time: the card asks for crafting.cardMaxRequest (64) ingots at once, and a job
+         * hands its ingots over only when it ends, so at ten seconds an ingot the chest would stay empty for over ten
+         * minutes. Automated jobs of 4 fill it within a minute; the stock keeper's sticks come in jobs of 4 too.
+         */
+        void limitJobs(BlockPos controller) {
+            ControllerBlockEntity core = entity(controller, ControllerBlockEntity.class);
+            if (core != null) {
+                core.setCraftLimits(new CraftLimits(4, CraftLimits.FOLLOW_CONFIG));
+            }
         }
 
         void owned(BlockPos controller) {
@@ -1228,11 +1522,6 @@ public final class Showcase {
             if (entity != null) {
                 entity.setOwner(owner);
             }
-        }
-
-        /** A network device (M7R item 4) on top of a cable of the station's network. */
-        void device(int x, int y, int z, Block block) {
-            place(x, y, z, block, null);
         }
 
         void cable(int x, int y, int z, ConduitType type, @Nullable DyeColor colour) {
@@ -1293,8 +1582,8 @@ public final class Showcase {
             set(x, y + 1, z, Blocks.REDSTONE_LAMP.defaultBlockState());
         }
 
-        void provider(int x, int z, ItemStack pattern) {
-            provider(x, 0, z, Direction.NORTH, pattern);
+        void provider(int x, int z, Direction facing, ItemStack pattern) {
+            provider(x, 0, z, facing, pattern);
         }
 
         /** A pattern provider facing the machine it feeds, holding {@code pattern}. */

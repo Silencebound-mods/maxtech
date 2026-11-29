@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -88,7 +89,7 @@ public final class NetworkNames extends SavedData {
 
     /** The server's registry. */
     public static NetworkNames get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /**

@@ -473,13 +473,13 @@ public final class RsGameTests {
                 if (network == null) {
                     throw helper.assertionException(Component.literal("no Storage network"));
                 }
-                helper.assertTrue(level.getBlockEntity(pad.offset(6, 0, 5)) instanceof BridgeBlockEntity bridge
+                helper.assertTrue(level.getBlockEntity(pad.offset(9, 0, 8)) instanceof BridgeBlockEntity bridge
                         && bridge.isMounted(), "the RS bridge is not mounted");
                 helper.assertValueEqual(network.contents().amount(ShowcaseBridges.Foreign.REFINED_STORAGE.marker()),
                         256L, "RS's shards in the Storage network");
                 NetworkNodeContainerProvider provider = level.getCapability(
                         RefinedStorageNeoForgeApi.INSTANCE.getNetworkNodeContainerProviderCapability(),
-                        pad.offset(6, 0, 6), Direction.NORTH);
+                        pad.offset(9, 0, 9), Direction.NORTH);
                 Network rs = provider == null
                         ? null
                         : provider.getContainers().iterator().next().getNode().getNetwork();

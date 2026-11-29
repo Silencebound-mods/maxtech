@@ -1548,6 +1548,10 @@ Parts, by topic. A new section goes at the end of the part it fits:
   null, version)` is public and throws `FileNotFoundException` for a missing file. `SavedData.save(File, Provider)` is
   public and overridable; it writes only when dirty, through `IOUtilities.withIOWorker` (tests wait with
   `IOUtilities.waitUntilIOWorkerComplete()`). The port's `CodecSavedData` copies an unloadable file aside there.
+- 1.21.1's `DimensionType.getStorageFolder(dimension, root)` (verified 2026-11-29 in neoforge-21.1.268-sources) is
+  `root` for the overworld, `DIM-1` and `DIM1` for the nether and the end, else `dimensions/<namespace>/<path>`; a
+  level's `DimensionDataStorage` reads its `data` subfolder, the same folders main's `LegacySavedData.legacyFolder`
+  names, so the port's `LegacySavedData` needs no take-over.
 - `ContainerHelper.saveAllItems(ValueOutput, items)` writes `Items` as `ItemStackWithSlot` (`Slot` unsigned byte plus
   the stack's map codec), skipping empty stacks; `loadAllItems(ValueInput, items)` drops slots outside the list.
 - `Player.preventsBlockDrops()` returns `abilities.instabuild`. `AbstractContainerMenu.addStandardInventorySlots(c,
@@ -1615,3 +1619,11 @@ Parts, by topic. A new section goes at the end of the part it fits:
   `RecipeProvider.getName()` is a final "Recipes", and a data run with two providers of one name fails with
   "Duplicate provider: Recipes". Every `GlobalLootModifierProvider` writes
   `data/neoforge/loot_modifiers/global_loot_modifiers.json`, so a second provider overwrites the first's list.
+
+## Showcase labels (2026-11-29; verified by `showcase_builds_every_station`, which checks every label is on a network)
+
+- A text display (`DisplayDevice.showText`) with no network shows "OFFLINE" under its text (`ScreenWorker.networkChanged` sends `DisplayUpdate.OFFLINE`), so a static label needs a network: the showcase puts its labels on top of the station's cable (a cable links to any device that links back on that side), or, for a chest or machine that touches no cable, gives the label a controller and a creative source on top (`Pad.labelOwn`).
+- Which sides a device links on (`StorageDeviceBlockEntity.linksOn`): display panels, terminals, P2P and pattern providers every side but their screen or front; ports only their back; world devices every side but the front (the collector all). A terminal facing the cable it sits on does not link to it, so devices stand north of the cable facing north.
+- Adjacent panels in one plane merge into one wall (up to `display.maxWallSize`), so labels need a gap of one block; a label panel touching two networks (above a cable end and a subnet controller) joins them, so keep labels off the subnet controller.
+- A channel shortage names `LINK` rather than `CABLE` when a device also touches a second network block (a creative source beside a terminal); keep sources off the terminals' rows.
+- `GameTestHelper.assertValueEqual(actual, expected, name)` prints "Expected name to be <actual>: was <expected>".

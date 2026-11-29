@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.network.snapshot;
 
+import dev.silencebound.maxtech.lib.save.LegacySavedData;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -44,7 +45,7 @@ public final class NetworkSnapshots extends SavedData {
     }
 
     public static NetworkSnapshots get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return LegacySavedData.computeIfAbsent(server, TYPE);
     }
 
     /**
