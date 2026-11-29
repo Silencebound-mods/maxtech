@@ -10,7 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** Budgets, priorities, backoff and wake-ups, on a fake clock and game time. */
@@ -305,7 +307,7 @@ class TaskSchedulerTest {
         long lo = Long.MAX_VALUE;
         long hi = Long.MIN_VALUE;
         long sum = 0;
-        java.util.Set<Long> distinct = new java.util.HashSet<>();
+        Set<Long> distinct = new HashSet<>();
         for (long wake : first) {
             lo = Math.min(lo, wake);
             hi = Math.max(hi, wake);

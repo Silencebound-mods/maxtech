@@ -1,45 +1,45 @@
 package dev.silencebound.maxtech.lib.client.gui.accent;
 
-import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentEnergyBar;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentInset;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentProgress;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentReadout;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentRow;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentStatus;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentTabRow;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentTag;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentTank;
-import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
+import dev.silencebound.maxtech.lib.api.client.gui.Icon;
+import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
+import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
-import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
-import dev.silencebound.maxtech.lib.api.client.gui.Icon;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentInset;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentRow;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentReadout;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentTag;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentStatus;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentTabRow;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentToast;
-import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
-import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.Util;
 import net.minecraft.world.level.material.Fluids;
 import org.jspecify.annotations.Nullable;
 
@@ -53,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  * Opened with the client command {@code /maxtech_lib accent_demo}, which the loader glue registers only outside
  * production. The texts are example data, not player-facing, so they are literals rather than lang keys. Client only.
  */
-public final class AccentDemoScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public final class AccentDemoScreen extends ExtractScreen {
     /** The width of the widget column on the left; the bars sit right of it. */
     static final int MAIN = 176;
     /** Tanks and the energy bar are this tall, outline included. */

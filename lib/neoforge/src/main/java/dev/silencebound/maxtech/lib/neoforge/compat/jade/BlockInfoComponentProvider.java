@@ -7,7 +7,6 @@ import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.info.InfoEntry;
 import java.util.ArrayList;
 import java.util.List;
-import snownee.jade.api.ui.IElement;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import snownee.jade.api.BlockAccessor;
@@ -15,6 +14,7 @@ import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.JadeIds;
 import snownee.jade.api.config.IPluginConfig;
+import snownee.jade.api.ui.IElement;
 
 /**
  * Client side: adds the entries {@link BlockInfoServerProvider} sent, if any, below the block's name, in the rows

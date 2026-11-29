@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.lib.platform;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 
 public interface RegistryHelper {
     /**

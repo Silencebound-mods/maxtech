@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitBodyKey;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitQuad;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.core.Direction;
@@ -167,7 +168,7 @@ class ConduitTierStripeTest {
     }
 
     private static Direction.Axis[] inPlane(Direction face) {
-        return java.util.Arrays.stream(Direction.Axis.values()).filter(axis -> axis != face.getAxis())
+        return Arrays.stream(Direction.Axis.values()).filter(axis -> axis != face.getAxis())
                 .toArray(Direction.Axis[]::new);
     }
 

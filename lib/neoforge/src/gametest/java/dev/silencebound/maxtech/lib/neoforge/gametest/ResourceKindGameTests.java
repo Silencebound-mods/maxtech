@@ -10,6 +10,12 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.Optional;
@@ -18,18 +24,15 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -37,7 +40,6 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /** The built-in resource kinds with registry access, which the JUnit tests of {@code KindKey} cannot build. */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
@@ -46,7 +48,7 @@ public final class ResourceKindGameTests {
     private static final String REGISTRY = "resource_kinds_registry";
     private static final String SAVED_SHAPE = "resource_kinds_saved_shape";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(ROUND_TRIP, () -> ResourceKindGameTests::roundTrip);
@@ -63,9 +65,7 @@ public final class ResourceKindGameTests {
         for (String name : List.of(ROUND_TRIP, REGISTRY, SAVED_SHAPE)) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
@@ -89,14 +89,13 @@ public final class ResourceKindGameTests {
         for (KindKey<?> key : List.of(item, fluid, energy)) {
             Tag saved = KindKey.CODEC.encodeStart(ops, key).getOrThrow();
             helper.assertTrue(
-                    saved instanceof CompoundTag compound && dev.silencebound.maxtech.lib.shim.saving.Nbt
-                            .getStringOr(compound, KindKey.KIND_FIELD, "").equals(key.kind().id().toString()),
+                    saved instanceof CompoundTag compound
+                            && Nbt.getStringOr(compound, KindKey.KIND_FIELD, "").equals(key.kind().id().toString()),
                     "saved kind of " + key);
             helper.assertValueEqual(KindKey.CODEC.parse(ops, saved).getOrThrow(), key, "loaded " + key.kind());
         }
         CompoundTag savedItem = (CompoundTag) KindKey.CODEC.encodeStart(ops, item).getOrThrow();
-        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(savedItem, "id", ""),
-                "minecraft:diamond_sword", "item id field");
+        helper.assertValueEqual(Nbt.getStringOr(savedItem, "id", ""), "minecraft:diamond_sword", "item id field");
         helper.assertTrue(savedItem.contains("components"), "item components field");
         CompoundTag savedEnergy = (CompoundTag) KindKey.CODEC.encodeStart(ops, energy).getOrThrow();
         helper.assertValueEqual(savedEnergy.size(), 1, "energy saves only its kind");

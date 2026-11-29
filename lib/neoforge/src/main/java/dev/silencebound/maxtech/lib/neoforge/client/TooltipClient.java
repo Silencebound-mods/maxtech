@@ -1,4 +1,3 @@
-// port-override: base=c0894e0b6f036656
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
@@ -32,10 +31,9 @@ import net.neoforged.neoforge.client.event.RenderTooltipEvent;
  * tooltip that asks for the accent frame gets its transparent style with the frame drawn under it. The item compared
  * with is the cursor stack in a container screen, else the main hand's.
  * <p>
- * 1.21.1 port: 1.21.1 has no tooltip styles ({@code RenderTooltipEvent.Texture}); its {@code RenderTooltipEvent.Color}
- * fires at the tooltip's final place right before vanilla draws the background, so a themed tooltip gets transparent
- * colours there and the frame is drawn at the tooltip's depth. The same event hands the rows the tooltip's width
- * ({@link TooltipWidths}), which 1.21.1's {@code renderImage} does not get.
+ * {@code RenderTooltipEvent.Color} fires at the tooltip's final place right before vanilla draws the background, so a
+ * themed tooltip gets transparent colours there and the frame is drawn at the tooltip's depth. The same event hands the
+ * rows the tooltip's width ({@link TooltipWidths}), which {@code renderImage} does not get.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 final class TooltipClient {

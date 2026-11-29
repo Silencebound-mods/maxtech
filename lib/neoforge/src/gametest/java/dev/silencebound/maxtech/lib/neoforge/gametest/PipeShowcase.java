@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.api.conduit.Conduits;
 import dev.silencebound.maxtech.lib.api.network.Network;
 import dev.silencebound.maxtech.lib.api.network.NetworkLogic;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -291,7 +292,7 @@ public final class PipeShowcase {
         for (BlockPos pos : BlockPos.betweenClosed(area.minX(), area.minY(), area.minZ(), area.maxX(), area.maxY(),
                 area.maxZ())) {
             if (isDemo(level.getBlockState(pos))) {
-                dev.silencebound.maxtech.lib.shim.saving.PortSaving.withoutSideEffects(
+                PortSaving.withoutSideEffects(
                         () -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
             }
         }

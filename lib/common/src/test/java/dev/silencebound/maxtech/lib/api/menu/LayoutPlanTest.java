@@ -8,17 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentEnergyBar;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentProgress;
+import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /** Measure and arrange passes of {@link Layout}, and the checks of {@link LayoutPlan}. */
 class LayoutPlanTest {
     private static final MenuValues.Builder<Object> VALUES = MenuValues.builder();
-    private static final TankValue TANK = VALUES.tank(host -> java.util.Optional.empty(), host -> 0, host -> 0);
+    private static final TankValue TANK = VALUES.tank(host -> Optional.empty(), host -> 0, host -> 0);
     private static final EnergyValue ENERGY = VALUES.energy(host -> 0, host -> 0);
     private static final ProgressValue BURN = VALUES.progress(host -> 0, host -> 0);
     private static final IntValue SAMPLES = VALUES.intValue(host -> 0);
@@ -95,8 +97,8 @@ class LayoutPlanTest {
 
     /** The screen-side check's minimum GUI, which a toolkit panel must fit. */
     private static final class LayoutCheckSizes {
-        static final int WIDTH = dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.MIN_GUI_WIDTH;
-        static final int HEIGHT = dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.MIN_GUI_HEIGHT;
+        static final int WIDTH = LayoutCheck.MIN_GUI_WIDTH;
+        static final int HEIGHT = LayoutCheck.MIN_GUI_HEIGHT;
     }
 
     @Test

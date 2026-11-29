@@ -10,10 +10,21 @@ import dev.silencebound.maxtech.lib.api.transfer.TransferPorts;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import java.util.Objects;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -25,15 +36,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -202,10 +207,8 @@ public final class TestPorts {
         }
 
         @Override
-        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
-                net.minecraft.core.HolderLookup.Provider portRegistries) {
-            ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        protected void saveAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+            ValueOutput output = TagValueOutput.wrap(PortSaving.reporter(this), portRegistries, portTag);
             super.saveAdditional(portTag, portRegistries);
             input.save(output.child("input"));
             this.output.save(output.child("output"));
@@ -213,10 +216,8 @@ public final class TestPorts {
         }
 
         @Override
-        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
-                net.minecraft.core.HolderLookup.Provider portRegistries) {
-            ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
-                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        protected void loadAdditional(CompoundTag portTag, HolderLookup.Provider portRegistries) {
+            ValueInput input = TagValueInput.create(PortSaving.reporter(this), portRegistries, portTag);
             super.loadAdditional(portTag, portRegistries);
             this.input.load(input.childOrEmpty("input"));
             output.load(input.childOrEmpty("output"));

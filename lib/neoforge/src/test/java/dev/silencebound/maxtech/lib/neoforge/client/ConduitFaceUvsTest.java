@@ -3,12 +3,12 @@ package dev.silencebound.maxtech.lib.neoforge.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitUv;
 import dev.silencebound.maxtech.lib.client.conduit.ConduitUvs;
+import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import java.util.OptionalInt;
 import net.minecraft.client.renderer.FaceInfo;
-import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import org.joml.Vector3f;

@@ -7,6 +7,10 @@ import dev.silencebound.maxtech.lib.api.menu.Layout;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,13 +18,11 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -38,7 +40,7 @@ import org.jspecify.annotations.Nullable;
  * checks (see {@code MenuDefinition.Builder.filter}); the tooltip names the item or tag and how to change it. Client
  * thread.
  */
-final class FilterWidget extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
+final class FilterWidget extends ExtractWidget {
     /** How long a tag slot shows each of its items. */
     private static final long TAG_ITEM_MILLIS = 1000;
     private static final int HOVER = 0x80FFFFFF;
@@ -173,7 +175,7 @@ final class FilterWidget extends dev.silencebound.maxtech.lib.shim.client.gui.Ex
     }
 
     @Override
-    public void playDownSound(net.minecraft.client.sounds.SoundManager sounds) {
+    public void playDownSound(SoundManager sounds) {
         // Played when a click sends an edit; a click between cells makes no sound.
     }
 

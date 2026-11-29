@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -13,9 +17,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.resources.ResourceLocation;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -39,8 +40,8 @@ class ConduitContentsTagTest {
     @Test
     void contentsWithoutAResourceRoundTrip() {
         ConduitContents flow = new ConduitContents(Optional.empty(), 0, Optional.of(Direction.DOWN), true);
-        CompoundTag saved = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(save(flow), "contents");
-        assertEquals("down", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(saved, "upstream", ""));
+        CompoundTag saved = Nbt.getCompoundOrEmpty(save(flow), "contents");
+        assertEquals("down", Nbt.getStringOr(saved, "upstream", ""));
         assertEquals(2, saved.size(), "no resource, kind or fill written");
         assertEquals(flow, load(save(flow)));
         assertEquals(List.of(), warnings);
@@ -62,7 +63,7 @@ class ConduitContentsTagTest {
         for (String name : new String[]{"removed_mod:chemical", "Not An Id!"}) {
             warnings.clear();
             CompoundTag tag = contents("kind", name);
-            CompoundTag inner = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(tag, "contents");
+            CompoundTag inner = Nbt.getCompoundOrEmpty(tag, "contents");
             inner.put("resource", IntTag.valueOf(7));
             // A fluid name next to a kind is not read: the kind decides.
             inner.putString("fluid", "minecraft:water");

@@ -8,25 +8,26 @@ import dev.silencebound.maxtech.lib.api.machine.MachineProcess;
 import dev.silencebound.maxtech.lib.api.machine.MachineStatus;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskSchedulers;
-import dev.silencebound.maxtech.lib.neoforge.gametest.MachineProcessGameTests;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.neoforge.gametest.MachineProcessGameTests;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -46,7 +47,7 @@ public final class MachinePerfGameTests {
     private static final long IDLE_BUDGET_NANOS = 20_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         PerfEnvironment.init();
@@ -60,9 +61,7 @@ public final class MachinePerfGameTests {
     static void register(RegisterGameTestsEvent event) {
         ResourceLocation id = MaxtechLib.id(IDLE);
         event.registerTest(id,
-                new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                id),
+                new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                         new TestData<>(event.registerEnvironment(id, new PerfEnvironment()), STRUCTURE,
                                 SETTLE_LIMIT_TICKS + 2 * MEASURED_TICKS + 100, 0, true)));
     }

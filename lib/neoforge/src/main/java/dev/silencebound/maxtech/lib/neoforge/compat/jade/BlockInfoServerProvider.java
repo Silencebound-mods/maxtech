@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.lib.neoforge.compat.jade;
 
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
-import dev.silencebound.maxtech.lib.info.InfoLookups;
 import dev.silencebound.maxtech.lib.info.InfoEntry;
+import dev.silencebound.maxtech.lib.info.InfoLookups;
 import java.util.List;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;

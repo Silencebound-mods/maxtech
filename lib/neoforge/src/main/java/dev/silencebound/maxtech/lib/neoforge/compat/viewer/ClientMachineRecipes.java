@@ -1,4 +1,3 @@
-// port-override: base=adc8082478c4d78c
 package dev.silencebound.maxtech.lib.neoforge.compat.viewer;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
@@ -17,11 +16,8 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
 
 /**
- * The machine recipes the server sent this client, per registered type. Replaced on each sync, cleared on logout.
- * Client thread.
- * <p>
- * 1.21.1 port: 1.21.1 sends every recipe to clients, so there is no {@code MachineRecipeSync}; the list is read from
- * the client's recipe manager when {@code RecipesUpdatedEvent} fires (26.1: {@code RecipesReceivedEvent}).
+ * The machine recipes the server sent this client, per registered type, read from the client's recipe manager when
+ * {@code RecipesUpdatedEvent} fires. Replaced on each sync, cleared on logout. Client thread.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 public final class ClientMachineRecipes {

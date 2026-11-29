@@ -14,11 +14,14 @@ import dev.silencebound.maxtech.lib.api.text.TooltipDetail;
 import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import org.junit.jupiter.api.Test;
@@ -87,7 +90,7 @@ class RichTooltipsTest {
         assertSame(kinds, elements.get(2).left().orElseThrow(), "an equal stat stays plain text");
         Component last = (Component) elements.get(3).left().orElseThrow();
         assertTrue(
-                last.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents contents
+                last.getContents() instanceof TranslatableContents contents
                         && contents.getArgs()[0] instanceof Component name && name.getString().equals("Big Cell"),
                 "" + last);
     }
@@ -154,12 +157,12 @@ class RichTooltipsTest {
         }
         assertEquals(RichTooltips.CAPACITY, RichTooltips.size());
         assertNull(RichTooltips.find(oldest), "pushed out");
-        assertNotNull(RichTooltips.find(java.util.Objects.requireNonNull(newest)), "the newest is kept");
+        assertNotNull(RichTooltips.find(Objects.requireNonNull(newest)), "the newest is kept");
     }
 
     @Test
     void droppedLayoutsCanBeCollected() throws InterruptedException {
-        java.lang.ref.WeakReference<Component> line = offerAndDrop();
+        WeakReference<Component> line = offerAndDrop();
         // Push the layout out of the ring, then nothing reaches its line any more.
         for (int i = 0; i < RichTooltips.CAPACITY; i++) {
             RichTooltips.offer(Tooltips.builder().line(Component.literal("filler " + i)).build());
@@ -171,10 +174,10 @@ class RichTooltipsTest {
         assertNull(line.get(), "the dropped tooltip's line was collected");
     }
 
-    private static java.lang.ref.WeakReference<Component> offerAndDrop() {
+    private static WeakReference<Component> offerAndDrop() {
         Component line = Component.literal("dropped");
         RichTooltips.offer(Tooltips.builder().stat(TooltipIcon.BYTES, line).build());
-        return new java.lang.ref.WeakReference<>(line);
+        return new WeakReference<>(line);
     }
 
     @Test

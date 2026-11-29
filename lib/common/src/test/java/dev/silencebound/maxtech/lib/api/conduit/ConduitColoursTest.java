@@ -3,10 +3,10 @@ package dev.silencebound.maxtech.lib.api.conduit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+import dev.silencebound.maxtech.lib.shim.misc.ARGB;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
-import dev.silencebound.maxtech.lib.shim.misc.ARGB;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;

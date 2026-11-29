@@ -22,20 +22,26 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
 import dev.silencebound.maxtech.lib.menu.ToolkitMenu;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
@@ -44,11 +50,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * A menu declared with {@link Menus#define} and registered through the api alone: it opens for a server player through
@@ -61,7 +64,7 @@ public final class MenuDefinitionGameTests {
             "menu_definition_shift_click", "menu_definition_tank_click", "menu_definition_still_valid",
             "menu_definition_kind_tanks"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            GameTestRegistries.TEST_FUNCTION);
 
     /** 0: coal input. 1-2: outputs. 3: open input, not a shift-click target. */
     private static final ItemSlots.Builder SLOTS = ItemSlots.builder(4).input(0, 1, stack -> stack.is(Items.COAL))
@@ -113,9 +116,7 @@ public final class MenuDefinitionGameTests {
         for (String name : NAMES) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
@@ -144,8 +145,7 @@ public final class MenuDefinitionGameTests {
     /** Opening through the api puts the definition's menu over the host on the player, titled from its lang key. */
     @SuppressWarnings({"removal", "unchecked"}) // the only way to a ServerPlayer with a connection; DefinedMenu<Host>
     private static void opens(GameTestHelper helper) {
-        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         try {
             Host host = new Host();
             host.slots.set(0, new ItemStack(Items.COAL, 5));
@@ -255,7 +255,7 @@ public final class MenuDefinitionGameTests {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
         saved.save(out);
         CompoundTag missing = out.buildResult();
-        CompoundTag resource = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(missing, "resource");
+        CompoundTag resource = Nbt.getCompoundOrEmpty(missing, "resource");
         resource.putString("id", "gone_mod:goo");
         missing.put("resource", resource);
         host.tank.load(TagValueInput.create(ProblemReporter.DISCARDING, registries, missing));

@@ -1,4 +1,3 @@
-// port-override: base=9cc5d731a964f14c
 package dev.silencebound.maxtech.lib.client.menu;
 
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -6,10 +5,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What one faces node's block preview draws this frame: the block, the face modes of the shown kind (packed like
- * {@code PortFaces}), the hovered face and the angles. Client thread.
- * <p>
- * 1.21.1 port: 26.1 hands this to a picture-in-picture renderer; 1.21.1 has none, so {@link FacePreviewRenderer#draw}
- * draws it straight into the screen. Same fields; {@code bounds} as 26.1's {@code PictureInPictureRenderState}.
+ * {@code PortFaces}), the hovered face and the angles; {@link FacePreviewRenderer#draw} draws it straight into the
+ * screen. {@code bounds} is the preview's rectangle clipped to the scissor area, or null when nothing of it shows.
+ * Client thread.
  *
  * @param blockId
  *            the block state id, or -1 for a plain block

@@ -73,8 +73,7 @@ public final class ScannerItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> builder,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> builder, TooltipFlag flag) {
         builder.add(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

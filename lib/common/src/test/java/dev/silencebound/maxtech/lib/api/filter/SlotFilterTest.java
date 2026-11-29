@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.silencebound.maxtech.lib.api.resource.KindTags;
 import dev.silencebound.maxtech.lib.api.resource.TestKinds;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter.Mode;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import io.netty.buffer.Unpooled;
 import java.util.Optional;
 import net.minecraft.core.RegistryAccess;
@@ -140,7 +141,7 @@ class SlotFilterTest {
 
         CompoundTag back = (CompoundTag) SlotFilter.codec(TestKinds.WORD, 3, 2).encodeStart(NbtOps.INSTANCE, filter)
                 .getOrThrow();
-        ListTag savedKeys = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(back, "keys");
+        ListTag savedKeys = Nbt.getListOrEmpty(back, "keys");
         assertEquals(2, savedKeys.size());
         assertEquals(entry(1, "key", IntTag.valueOf(7)), savedKeys.get(1));
         assertFalse(filter.withKey(1, "pear").isUnknown(1));

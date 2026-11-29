@@ -11,6 +11,12 @@ import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.menu.DefinedMenu;
 import dev.silencebound.maxtech.lib.menu.ToolkitMenu;
 import dev.silencebound.maxtech.lib.neoforge.gametest.ToolkitDemo.MachineEntity;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -18,18 +24,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The side config of the toolkit demo machine ({@link ToolkitDemo}): a face click sets the port's mode on the server
@@ -40,7 +43,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 public final class SideConfigGameTests {
     private static final String[] NAMES = {"side_config_cycles", "side_config_invalid", "side_config_facing"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            GameTestRegistries.TEST_FUNCTION);
     private static final BlockPos POS = BlockPos.ZERO;
 
     static {
@@ -58,9 +61,7 @@ public final class SideConfigGameTests {
         for (String name : NAMES) {
             ResourceLocation id = MaxtechLib.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
@@ -74,10 +75,9 @@ public final class SideConfigGameTests {
     private static void withOpenMenu(GameTestHelper helper, BlockState state, Body body) {
         helper.setBlock(POS, state);
         if (!(helper.getLevel().getBlockEntity(helper.absolutePos(POS)) instanceof MachineEntity machine)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine block entity");
+            throw new GameTestAssertException("No machine block entity");
         }
-        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         try (MenuTesting.Session<MachineEntity> session = MenuTesting.open(ToolkitDemo.DEFINITION, player, machine)) {
             body.run(helper, player, machine, session);
         } finally {
@@ -162,8 +162,7 @@ public final class SideConfigGameTests {
                     "item face after a valid id");
             try {
                 session.pressFace(port, ResourceKinds.ENERGY, Direction.NORTH, PortFaceMode.PUSH);
-                throw new net.minecraft.gametest.framework.GameTestAssertException(
-                        "A kind the value does not show was accepted");
+                throw new GameTestAssertException("A kind the value does not show was accepted");
             } catch (IllegalArgumentException expected) {
                 // the helper refuses it
             }

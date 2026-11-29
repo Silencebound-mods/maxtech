@@ -6,10 +6,12 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.content.ContentToggle;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.conditions.ICondition;
@@ -54,12 +56,12 @@ public record ContentEnabledCondition(ResourceLocation toggle) implements ICondi
     static void hideDisabled(BuildCreativeModeTabContentsEvent event) {
         Set<Item> hidden = ContentToggle.hiddenItems();
         if (!hidden.isEmpty()) {
-            for (net.minecraft.world.item.ItemStack stack : java.util.List.copyOf(event.getParentEntries())) {
+            for (ItemStack stack : List.copyOf(event.getParentEntries())) {
                 if (hidden.contains(stack.getItem())) {
                     event.remove(stack, CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
                 }
             }
-            for (net.minecraft.world.item.ItemStack stack : java.util.List.copyOf(event.getSearchEntries())) {
+            for (ItemStack stack : List.copyOf(event.getSearchEntries())) {
                 if (hidden.contains(stack.getItem())) {
                     event.remove(stack, CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
                 }

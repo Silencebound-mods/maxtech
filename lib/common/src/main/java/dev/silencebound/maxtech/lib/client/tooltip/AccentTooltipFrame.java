@@ -2,9 +2,9 @@ package dev.silencebound.maxtech.lib.client.tooltip;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;

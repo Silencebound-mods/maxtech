@@ -1,4 +1,3 @@
-// port-override: base=18ff8dc3adc984e2
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -101,8 +102,7 @@ class KindKeyTest {
         Tag again = receiverCodec.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
         assertArrayEquals(before, bytes(assertInstanceOf(CompoundTag.class, again)));
         saved.putString("id", "changed");
-        assertEquals("othermod:hydrogen",
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(unknown.raw(), "id", ""),
+        assertEquals("othermod:hydrogen", Nbt.getStringOr(unknown.raw(), "id", ""),
                 "the unknown resource keeps its own copy of the loaded tag");
     }
 

@@ -1,4 +1,3 @@
-// port-override: base=1684c270d4a8b994
 package dev.silencebound.maxtech.lib.neoforge.datagen;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
@@ -15,12 +14,11 @@ import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
 /**
  * The facade's custom item model, Lib's only item: {@code maxtech_lib:item/facade} naming the {@link FacadeItemModel}
- * loader (26.1 names the item model type in an item model definition instead). GameTest entries in Lib's namespace
- * never ship and have none.
+ * loader. GameTest entries in Lib's namespace never ship and have none.
  */
 final class LibModelProvider extends ItemModelProvider {
     LibModelProvider(PackOutput output) {
-        // Validation off, as 26.1's model provider has none.
+        // Parents and textures are not validated.
         super(output, MaxtechLib.MOD_ID, new ExistingFileHelper(List.of(), Set.of(), false, null, null));
     }
 

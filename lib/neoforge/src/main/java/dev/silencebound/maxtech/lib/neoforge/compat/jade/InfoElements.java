@@ -1,6 +1,3 @@
-// port-override: base=4a9818efecb5645c
-// Jade 15 (1.21.1) has no JadeUI or LayoutElement-based elements: the same elements through IElementHelper, with
-// IElement rows; alignSelfCenter becomes the Centred wrapper (Jade 15 draws a row's elements top aligned).
 package dev.silencebound.maxtech.lib.neoforge.compat.jade;
 
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
@@ -11,6 +8,7 @@ import dev.silencebound.maxtech.lib.info.InfoEntry;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec2;
@@ -98,7 +96,7 @@ final class InfoElements {
         return IElementHelper.get().spacer(GAP * 2, 0);
     }
 
-    /** Draws {@code inner} centred in the height of its row, as 26.1's {@code alignSelfCenter} does. */
+    /** Draws {@code inner} centred in the height of its row; Jade 15 draws a row's elements top aligned. */
     private static final class Centred extends Element {
         private final IElement inner;
 
@@ -119,7 +117,7 @@ final class InfoElements {
 
         @Override
         public String getMessage() {
-            return java.util.Objects.requireNonNullElse(inner.getMessage(), "");
+            return Objects.requireNonNullElse(inner.getMessage(), "");
         }
     }
 

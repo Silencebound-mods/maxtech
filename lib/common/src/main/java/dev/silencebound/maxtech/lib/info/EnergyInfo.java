@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.info;
 
+import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
 import dev.silencebound.maxtech.lib.api.energy.EnergyReadout;
@@ -7,7 +8,6 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyRole;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
-import dev.silencebound.maxtech.lib.MaxtechLib;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;

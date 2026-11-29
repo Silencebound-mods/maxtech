@@ -1,12 +1,12 @@
 package dev.silencebound.maxtech.lib.config;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
+import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
+import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.energy.EdgeSettings;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
-import dev.silencebound.maxtech.lib.api.network.UnloadedChunkMode;
-import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
-import dev.silencebound.maxtech.lib.api.config.ConfigFile;
+import dev.silencebound.maxtech.lib.api.network.UnloadedChunkMode;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;

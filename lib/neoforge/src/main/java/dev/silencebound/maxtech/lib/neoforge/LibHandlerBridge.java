@@ -9,12 +9,12 @@ import dev.silencebound.maxtech.lib.inventory.LibItemSlots;
 import dev.silencebound.maxtech.lib.inventory.LibResourceTank;
 import dev.silencebound.maxtech.lib.inventory.MachineMoves;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
-import java.util.List;
-import net.minecraft.world.item.ItemStack;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
+import java.util.List;
+import net.minecraft.world.item.ItemStack;
 
 /** {@link Handlers} over the handlers Lib's inventories already have in common. */
 final class LibHandlerBridge implements Handlers.Bridge {

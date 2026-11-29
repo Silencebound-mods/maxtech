@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.lib.neoforge.client;
 
-import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitUv;
 import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import org.jspecify.annotations.Nullable;
 
 /** Maps a quad's {@link ConduitUv} to the UVs and turn {@code FaceBakery} bakes it with. */

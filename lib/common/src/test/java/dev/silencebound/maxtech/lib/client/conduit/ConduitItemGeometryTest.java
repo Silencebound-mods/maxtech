@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.api.conduit.model.ConduitQuad;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -78,7 +79,7 @@ class ConduitItemGeometryTest {
     /** Thinner tubes and plain bars join at the centre too: no face ends there. */
     @Test
     void noFaceEndsAtTheCentre() {
-        for (ConduitLook.Shell look : List.of(LAB, LAB.withTierStripe(java.util.Optional.empty()))) {
+        for (ConduitLook.Shell look : List.of(LAB, LAB.withTierStripe(Optional.empty()))) {
             for (float thickness : new float[]{0.375F, 0.5F, 0.625F}) {
                 for (ConduitQuad quad : ConduitItemGeometry.shellPiece(look, type(thickness))) {
                     assertTrue(quad.facing().getAxis() == Direction.Axis.X || Math.abs(quad.box().maxX - 8) > EPS,

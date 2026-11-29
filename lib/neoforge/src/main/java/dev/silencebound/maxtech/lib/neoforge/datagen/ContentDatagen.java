@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.lib.neoforge.datagen;
 
 import dev.silencebound.maxtech.lib.content.BlockDeclaration;
 import dev.silencebound.maxtech.lib.content.Content;
+import dev.silencebound.maxtech.lib.content.ContentExtension;
 import dev.silencebound.maxtech.lib.content.FluidTagDeclaration;
 import dev.silencebound.maxtech.lib.content.ItemDeclaration;
 import dev.silencebound.maxtech.lib.content.ItemTagDeclaration;
 import dev.silencebound.maxtech.lib.content.RecipeContext;
-import dev.silencebound.maxtech.lib.content.ContentExtension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -222,7 +222,7 @@ public final class ContentDatagen {
             event.createProvider(blockTags);
             event.createProvider(itemTags);
             event.createProvider(fluidTags);
-            event.createProvider((output, registries) -> new ContentRecipeProvider.Runner(output, registries, content));
+            event.createProvider((output, registries) -> new ContentRecipeProvider(output, registries, content));
             List<LootTableProvider.SubProviderEntry> tables = List.copyOf(loot);
             event.createProvider((output, registries) -> new LootTableProvider(output, Set.of(), tables, registries));
         }

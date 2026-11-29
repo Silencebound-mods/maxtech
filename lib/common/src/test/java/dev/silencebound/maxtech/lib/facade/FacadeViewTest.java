@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
-
 import dev.silencebound.maxtech.lib.conduit.ConduitRenderData;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
