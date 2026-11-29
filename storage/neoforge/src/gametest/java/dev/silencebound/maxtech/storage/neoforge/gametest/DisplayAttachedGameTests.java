@@ -129,13 +129,13 @@ public final class DisplayAttachedGameTests {
         chest.setItem(4, new ItemStack(Items.DIAMOND, 64));
         DisplayPanelBlockEntity panel = place(helper, chestPos.south());
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_viewer");
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
         helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ATTACHED_ITEMS, "source");
         helper.assertValueEqual(panel.settings().mode(), DisplayMode.GRID, "mode");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted(), "not started"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(tops(sent, panel).size(), 0, "sent without a viewer");
-                    DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, chestPos));
+                    DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, chestPos.south()));
                 }).thenWaitUntil(() -> assertTop(helper, sent, panel, Items.DIAMOND, 128, 3)).thenExecute(() -> {
                     chest.setItem(3, ItemStack.EMPTY);
                     chest.setItem(4, ItemStack.EMPTY);
@@ -154,10 +154,10 @@ public final class DisplayAttachedGameTests {
         DisplayPanelBlockEntity panel = place(helper, chestPos.south());
         panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ATTACHED).withMode(DisplayMode.RING));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_fill_viewer");
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted(), "not started"))
-                .thenExecute(
-                        () -> DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, chestPos)))
+                .thenExecute(() -> DisplayViewers.watch(helper.getLevel(), viewer,
+                        DisplayGameTests.chunk(helper, chestPos.south())))
                 .thenWaitUntil(() -> assertLast(helper, sent, panel, 100)).thenExecute(() -> {
                     chest.clearContent();
                     chest.setChanged();
@@ -177,11 +177,11 @@ public final class DisplayAttachedGameTests {
         helper.setBlock(furnace, Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.LIT, true));
         DisplayPanelBlockEntity panel = place(helper, furnace.south());
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_machine_viewer");
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
         helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ATTACHED_STATUS, "source");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted(), "not started"))
-                .thenExecute(
-                        () -> DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, furnace)))
+                .thenExecute(() -> DisplayViewers.watch(helper.getLevel(), viewer,
+                        DisplayGameTests.chunk(helper, furnace.south())))
                 .thenWaitUntil(() -> assertStatus(helper, sent, panel, MachineStatus.RUNNING))
                 .thenExecute(() -> helper.setBlock(furnace,
                         Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.LIT, false)))

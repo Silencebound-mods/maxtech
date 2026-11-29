@@ -155,7 +155,7 @@ final class DisplayTemplateGameTests {
         DisplayPanelBlockEntity panel = DisplayGameTests.poweredPanel(helper, DisplaySettings.DEFAULT
                 .withTemplate("Cobble {count cobblestone}\nPlanks {count #planks}\nDirt {count dirt}"));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "template_viewer");
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
         long chunk = DisplayGameTests.chunk(helper, NetworkGameTests.at(3));
         helper.startSequence().thenWaitUntil(() -> helper
                 .assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running"))
@@ -207,7 +207,7 @@ final class DisplayTemplateGameTests {
                 DisplaySettings.DEFAULT.withTemplate("{bytes used} {bytes free} {power stored} {alarms count}\n"
                         + "{jobs running} {top 1} {job cobblestone progress} {rate cobblestone 10s} {count #logs}"));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "template_stats");
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
         long chunk = DisplayGameTests.chunk(helper, NetworkGameTests.at(3));
         helper.startSequence().thenWaitUntil(() -> helper
                 .assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running"))
@@ -245,7 +245,7 @@ final class DisplayTemplateGameTests {
         String template = "{bar {count cobblestone} 1k} {light {count cobblestone} 50 200}{right}{icon diamond}";
         DisplayPanelBlockEntity panel = DisplayGameTests.poweredPanel(helper, DisplaySettings.DEFAULT);
         ServerPlayer editor = DisplayGameTests.editor(helper, "template_widgets", NetworkGameTests.at(3), panel);
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(editor);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, editor);
         long chunk = DisplayGameTests.chunk(helper, NetworkGameTests.at(3));
         helper.startSequence().thenWaitUntil(() -> helper
                 .assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running"))
@@ -302,8 +302,8 @@ final class DisplayTemplateGameTests {
         panel.setOwner(OwnerRecord.of(owner));
         ServerPlayer stranger = DisplayGameTests.editor(helper, "template_refused_other", NetworkGameTests.at(3),
                 panel);
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(owner);
-        List<DisplayGameTests.Sent> strangers = DisplayGameTests.collect(stranger);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, owner);
+        List<DisplayGameTests.Sent> strangers = DisplayGameTests.collect(helper, stranger);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.network() != null, "no network"))
                 .thenExecute(() -> {
                     String bad = "ok\n{bar {count no_such_item} 10}";
@@ -353,7 +353,7 @@ final class DisplayTemplateGameTests {
         DisplayPanelBlockEntity panel = DisplayGameTests.poweredPanel(helper,
                 DisplaySettings.DEFAULT.withTemplate("{rate cobblestone 10s}"));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "template_rate_gap");
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
         long chunk = DisplayGameTests.chunk(helper, NetworkGameTests.at(3));
         int[] before = new int[1];
         helper.startSequence()
