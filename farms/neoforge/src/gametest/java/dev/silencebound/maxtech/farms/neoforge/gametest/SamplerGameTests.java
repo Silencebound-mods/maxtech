@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.farms.neoforge.SamplerEnergyHandler;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +25,9 @@ import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
@@ -75,6 +78,7 @@ public final class SamplerGameTests {
             Map.entry("sampler_uses_one_vial", SamplerGameTests::usesOneVial),
             Map.entry("sampler_refuses_without_vial", SamplerGameTests::refusesWithoutVial),
             Map.entry("sampler_upgrade_recipe", SamplerGameTests::upgradeRecipe),
+            Map.entry("recipes_sync_to_clients", SamplerGameTests::recipesSyncToClients),
             Map.entry("sampler_upgrade_effects", SamplerGameTests::upgradeEffects),
             Map.entry("sampler_fast_scan_payloads", SamplerGameTests::fastScanPayloads));
 
@@ -446,5 +450,23 @@ public final class SamplerGameTests {
         helper.assertTrue(result == InteractionResult.PASS, "a refusal passes to the entity's own interaction");
         helper.assertFalse(player.isUsingItem(), "not using the sampler");
         helper.assertValueEqual(SamplerItem.charge(sampler(player)), before, "charge unchanged");
+    }
+
+    /**
+     * Every loaded recipe goes into the packet a joining player gets; a recipe whose stream codec refuses its own
+     * recipes disconnects every player (the sampler upgrade recipe did on 1.21.1).
+     */
+    private static void recipesSyncToClients(GameTestHelper helper) {
+        ClientboundUpdateRecipesPacket packet = new ClientboundUpdateRecipesPacket(
+                helper.getLevel().getRecipeManager().getRecipes());
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                helper.getLevel().registryAccess());
+        try {
+            ClientboundUpdateRecipesPacket.STREAM_CODEC.encode(buf, packet);
+            ClientboundUpdateRecipesPacket.STREAM_CODEC.decode(buf);
+        } finally {
+            buf.release();
+        }
+        helper.succeed();
     }
 }

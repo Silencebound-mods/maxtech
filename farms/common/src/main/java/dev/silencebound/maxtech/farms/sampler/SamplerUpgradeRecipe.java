@@ -28,7 +28,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class SamplerUpgradeRecipe extends CustomRecipe {
     public static final RecipeSerializer<SamplerUpgradeRecipe> SERIALIZER = RecipeSerializers
-            .of(MapCodec.unit(SamplerUpgradeRecipe::new), StreamCodec.unit(new SamplerUpgradeRecipe()));
+            .of(MapCodec.unit(SamplerUpgradeRecipe::new), StreamCodec.of((buf, recipe) -> {
+            }, buf -> new SamplerUpgradeRecipe()));
 
     public SamplerUpgradeRecipe() {
         this(CraftingBookCategory.MISC);
