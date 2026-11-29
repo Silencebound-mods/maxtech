@@ -45,6 +45,14 @@ out=$(flags gradlew)
 expect "unknown path" "$out" all=true docs_only=false lib=true
 out=$(flags .github/workflows/x.yml)
 expect "workflow" "$out" all=true docs_only=false
+out=$(flags storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/compat/ae2/A.java)
+expect "ae2 compat" "$out" ae2=true rs=false storage=true
+out=$(flags storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/RsGameTests.java)
+expect "rs tests" "$out" ae2=false rs=true storage=true
+out=$(flags storage/common/src/main/java/dev/silencebound/maxtech/storage/bridge/B.java)
+expect "shared bridge" "$out" ae2=true rs=true
+out=$(flags lib/common/src/main/java/Foo.java)
+expect "lib alone runs no bridge tests" "$out" ae2=false rs=false all=true
 out=$(flags lib/port/x)
 expect "lib/port is lib" "$out" lib=true docs_only=false
 # A file moved from lib/ into docs/ must still count as a lib change (git diff detects renames by default).

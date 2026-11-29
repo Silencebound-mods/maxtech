@@ -38,5 +38,23 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
+# The network bridge's AE2 side (compat.ae2): reads and moves through an AE2 grid and mounts the Storage network into
+# it, installed only when AE2 is loaded. The minimum is the version the ae2_* GameTests run against.
+[[dependencies.maxtech_storage]]
+modId = "ae2"
+type = "optional"
+versionRange = "[19.2.20,)"
+ordering = "NONE"
+side = "BOTH"
+
+# Network bridges reach Refined Storage networks and mount Storage into them (compat.refinedstorage), installed only
+# when Refined Storage is loaded. The minimum is the version the rs_* GameTests run against.
+[[dependencies.maxtech_storage]]
+modId = "refinedstorage"
+type = "optional"
+versionRange = "[2.0.9,)"
+ordering = "NONE"
+side = "BOTH"
+
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"
