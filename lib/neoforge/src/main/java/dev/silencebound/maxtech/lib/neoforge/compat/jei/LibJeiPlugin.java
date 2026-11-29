@@ -53,8 +53,8 @@ public final class LibJeiPlugin implements IModPlugin {
             registration.addRecipeCategories(new MachineJeiCategory<MachineRecipe>(holderType,
                     Component.translatable(RecipeViewText.titleKey(type.id())),
                     registration.getJeiHelpers().getGuiHelper().createDrawableItemLike(machine),
-                    registration.getJeiHelpers().getPlatformFluidHelper(), type.shape(), false, MachineRecipeView::of,
-                    mode -> modeName(type, mode)));
+                    registration.getJeiHelpers().getPlatformFluidHelper(), type.shape(), false,
+                    recipe -> MachineRecipeView.of(view.adjuster().apply(recipe)), mode -> modeName(type, mode)));
             built.add(new Entry(type, holderType, machine, List.copyOf(recipes)));
         }
         entries = List.copyOf(built);

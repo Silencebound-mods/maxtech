@@ -87,6 +87,7 @@ public final class MachineRecipeGameTests {
     private static final String MATCHING = "machine_recipes_matching";
     private static final String DEMO_LOADS = "machine_recipes_demo_loads";
     private static final String TANK_ONLY = "machine_recipes_tank_only";
+    private static final String ADJUSTER = "machine_recipes_adjuster";
     /** A recipe in {@code src/gametest/resources} that takes only water and makes only lava. */
     static final Identifier TANK_ONLY_RECIPE = MaxtechLib.id("test_machine/tank_only");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
@@ -98,6 +99,7 @@ public final class MachineRecipeGameTests {
         FUNCTIONS.register(MATCHING, () -> MachineRecipeGameTests::matching);
         FUNCTIONS.register(DEMO_LOADS, () -> MachineRecipeGameTests::demoLoads);
         FUNCTIONS.register(TANK_ONLY, () -> MachineRecipeGameTests::tankOnly);
+        FUNCTIONS.register(ADJUSTER, () -> MachineRecipeGameTests::adjuster);
     }
 
     private MachineRecipeGameTests() {
@@ -106,7 +108,7 @@ public final class MachineRecipeGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("machine_recipes"));
-        for (String name : List.of(ROUND_TRIP, REFUSED, MATCHING, TANK_ONLY, DEMO_LOADS)) {
+        for (String name : List.of(ROUND_TRIP, REFUSED, MATCHING, TANK_ONLY, DEMO_LOADS, ADJUSTER)) {
             Identifier id = MaxtechLib.id(name);
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
                     new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
@@ -401,6 +403,35 @@ public final class MachineRecipeGameTests {
         }
         helper.assertTrue(refused, "a recipe without a duration is refused");
         helper.assertValueEqual(noDuration.duration(5).build().duration(), 5, "with a duration it builds");
+        helper.succeed();
+    }
+
+    /**
+     * A lookup with an adjuster returns the recipe adjusted, under the original's id, and adjusts the remembered recipe
+     * again on every lookup, so numbers that changed since (a config) apply from the next one; without one the recipe
+     * is as the file says.
+     */
+    private static void adjuster(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int[] duration = {40};
+        MachineRecipeLookup lookup = new MachineRecipeLookup(TEST_MACHINE,
+                recipe -> new MachineRecipe(recipe.type(), recipe.mode(), recipe.inputs(), recipe.tankInputs(),
+                        recipe.outputs(), recipe.tankOutputs(), 7, duration[0]));
+        TestInput input = full(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.WATER)));
+        Optional<RecipeHolder<MachineRecipe>> first = lookup.find(level, input);
+        helper.assertTrue(first.isPresent() && first.get().id().identifier().equals(DEMO), "found the demo");
+        helper.assertValueEqual(first.get().value().duration(), 40, "adjusted duration");
+        helper.assertValueEqual(first.get().value().energyPerTick(), 7, "adjusted energy");
+        duration[0] = 55;
+        Optional<RecipeHolder<MachineRecipe>> second = lookup.find(level, input);
+        helper.assertTrue(second.isPresent(), "found again");
+        helper.assertValueEqual(second.get().value().duration(), 55, "the remembered recipe is adjusted again");
+        helper.assertValueEqual(lookup.last().get().value().duration(), 55, "last is the adjusted recipe");
+        input.amounts[0] = 10;
+        helper.assertTrue(lookup.find(level, input).isEmpty(), "an input that no longer matches finds nothing");
+        input.amounts[0] = 1000;
+        MachineRecipeLookup plain = new MachineRecipeLookup(TEST_MACHINE);
+        helper.assertValueEqual(plain.find(level, input).get().value().duration(), 100, "without an adjuster");
         helper.succeed();
     }
 

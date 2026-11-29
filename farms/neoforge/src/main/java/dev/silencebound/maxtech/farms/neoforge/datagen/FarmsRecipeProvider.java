@@ -51,7 +51,7 @@ final class FarmsRecipeProvider extends RecipeProvider {
         canister(FarmsContent.CANISTER_MEDIUM.get(), Tags.Items.INGOTS_GOLD);
         canister(FarmsContent.CANISTER_LARGE.get(), Tags.Items.GEMS_DIAMOND);
         // Basic medium: a bucket of water and a bone meal make a bucket of medium in 5 seconds; the recipe says what
-        // is mixed; the amounts, the time and the MU shown here are the defaults and what recipe viewers show, while
+        // is mixed; the amounts, the time and the MU shown here are the defaults, while
         // the mixer's numbers come from Farms' server config (MixerNumbers), so keep them equal to the preset defaults.
         MachineRecipeBuilder.of(MixerRecipes.TYPE, registries.lookupOrThrow(Registries.ITEM)).input(Items.BONE_MEAL, 1)
                 .tankInput(MixerRecipes.WATER, 1000).tankOutput(NutrientFluids.BASIC_SOURCE.get(), 1000)

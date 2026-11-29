@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import net.minecraft.world.level.ItemLike;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -30,8 +31,12 @@ public final class MachineRecipeViews {
      *            the recipe type
      * @param machine
      *            the machine's item, read late (after items are registered)
+     * @param adjuster
+     *            the machine's recipe adjuster ({@code MachineProcess.Builder#recipeAdjuster}), applied to each recipe
+     *            the viewer page draws; identity for none
      */
-    public record Entry(MachineRecipeType type, Supplier<? extends ItemLike> machine) {
+    public record Entry(MachineRecipeType type, Supplier<? extends ItemLike> machine,
+            UnaryOperator<MachineRecipe> adjuster) {
     }
 
     /**
@@ -41,11 +46,25 @@ public final class MachineRecipeViews {
      * @throws IllegalStateException
      *             if {@code type} is already registered
      */
-    public static synchronized void register(MachineRecipeType type, Supplier<? extends ItemLike> machine) {
+    public static void register(MachineRecipeType type, Supplier<? extends ItemLike> machine) {
+        register(type, machine, UnaryOperator.identity());
+    }
+
+    /**
+     * {@link #register(MachineRecipeType, Supplier)} for a machine whose process uses a
+     * {@code MachineProcess.Builder#recipeAdjuster}: pass the same adjuster and the viewer page shows the adjusted
+     * numbers (the client's config values; before the server's config reaches the client, its defaults). The page reads
+     * them each time it is drawn, so a config change shows without a reload.
+     *
+     * @throws IllegalStateException
+     *             if {@code type} is already registered
+     */
+    public static synchronized void register(MachineRecipeType type, Supplier<? extends ItemLike> machine,
+            UnaryOperator<MachineRecipe> adjuster) {
         if (isRegistered(type)) {
             throw new IllegalStateException("Machine recipe type " + type.id() + " is already registered for viewers");
         }
-        ENTRIES.add(new Entry(type, machine));
+        ENTRIES.add(new Entry(type, machine, adjuster));
     }
 
     /** Whether {@code type} was registered with {@link #register}. */

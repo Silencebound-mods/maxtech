@@ -22,6 +22,8 @@ public final class MachineRecipeLookup {
     private @Nullable RecipeManager manager;
     private final @Nullable UnaryOperator<MachineRecipe> adjuster;
     private Optional<RecipeHolder<MachineRecipe>> last = Optional.empty();
+    /** With an adjuster: the unadjusted recipe behind {@link #last}, adjusted again on every lookup. */
+    private @Nullable RecipeHolder<MachineRecipe> lastRaw;
 
     /** A lookup of {@code type}'s recipes. */
     public MachineRecipeLookup(MachineRecipeType type) {
@@ -57,31 +59,43 @@ public final class MachineRecipeLookup {
     public Optional<RecipeHolder<MachineRecipe>> find(RecipeManager recipes, Level level, MachineRecipeInput input) {
         if (recipes != manager) {
             manager = recipes;
-            last = Optional.empty();
+            clear();
         }
-        if (last.isPresent() && last.get().value().matches(input, level)) {
-            return last;
-        }
-        Optional<RecipeHolder<MachineRecipe>> found = adjusted(recipes, input, level);
-        if (found.isPresent()) {
-            last = found;
-        }
-        return found;
-    }
-
-    private Optional<RecipeHolder<MachineRecipe>> adjusted(RecipeManager recipes, MachineRecipeInput input,
-            Level level) {
         UnaryOperator<MachineRecipe> adjuster = this.adjuster;
         if (adjuster == null) {
-            return recipes.getRecipeFor(type.recipeType(), input, level);
+            if (last.isPresent() && last.get().value().matches(input, level)) {
+                return last;
+            }
+            Optional<RecipeHolder<MachineRecipe>> found = recipes.getRecipeFor(type.recipeType(), input, level);
+            if (found.isPresent()) {
+                last = found;
+            }
+            return found;
+        }
+        // The adjuster may read config that changed since the last lookup, so the remembered recipe is adjusted again.
+        RecipeHolder<MachineRecipe> raw = lastRaw;
+        if (raw != null) {
+            Optional<RecipeHolder<MachineRecipe>> same = adjusted(raw, adjuster, input, level);
+            if (same.isPresent()) {
+                last = same;
+                return same;
+            }
         }
         for (RecipeHolder<MachineRecipe> holder : recipes.recipeMap().byType(type.recipeType())) {
-            MachineRecipe changed = adjuster.apply(holder.value());
-            if (changed.matches(input, level)) {
-                return Optional.of(new RecipeHolder<>(holder.id(), changed));
+            Optional<RecipeHolder<MachineRecipe>> found = adjusted(holder, adjuster, input, level);
+            if (found.isPresent()) {
+                lastRaw = holder;
+                last = found;
+                return found;
             }
         }
         return Optional.empty();
+    }
+
+    private static Optional<RecipeHolder<MachineRecipe>> adjusted(RecipeHolder<MachineRecipe> holder,
+            UnaryOperator<MachineRecipe> adjuster, MachineRecipeInput input, Level level) {
+        MachineRecipe changed = adjuster.apply(holder.value());
+        return changed.matches(input, level) ? Optional.of(new RecipeHolder<>(holder.id(), changed)) : Optional.empty();
     }
 
     /** The recipe the last successful {@link #find} returned; empty before one, and after a reload until the next. */
@@ -92,5 +106,6 @@ public final class MachineRecipeLookup {
     /** Forgets the remembered recipe, so the next {@link #find} asks the recipe manager. */
     public void clear() {
         last = Optional.empty();
+        lastRaw = null;
     }
 }

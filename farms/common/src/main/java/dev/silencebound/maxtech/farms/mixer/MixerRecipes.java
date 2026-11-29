@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.mixer;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
@@ -19,8 +20,8 @@ import net.minecraft.world.level.material.Fluid;
 /**
  * The mixer's recipe type: one item input and one water-type tank input make one tank output. The recipe says what is
  * mixed; how much, how long and at what MU cost come from Farms' server config ({@link MixerNumbers}), applied by
- * {@link #adjust}. The recipe's own amounts, duration and energy are the defaults the generated recipe carries and what
- * recipe viewers show.
+ * {@link #adjust}. The recipe's own amounts, duration and energy are the defaults the generated recipe carries; recipe
+ * viewers show the adjusted numbers (a client without the server's config yet shows the defaults).
  */
 public final class MixerRecipes {
     /** The type {@code maxtech_farms:mixer}. */
@@ -39,7 +40,8 @@ public final class MixerRecipes {
      * Also gives the type its recipe viewer page and KubeJS schema, with the mixer as the machine.
      */
     public static void init() {
-        MachineRecipeViews.register(TYPE, FarmsContent.MIXER_ITEM);
+        MachineRecipeViews.register(TYPE, FarmsContent.MIXER_ITEM,
+                recipe -> adjust(recipe, FarmsServerConfig.mixerNumbers()));
     }
 
     /**

@@ -136,11 +136,12 @@ public final class MixerGameTests {
 
     /**
      * The mixer's numbers come from config, not the recipe: 2 bone meal and 500 mB water make 250 mB medium in 40 ticks
-     * at 20 MU per tick, and the run does not end earlier.
+     * at 20 MU per tick, and the run does not end earlier; numbers changed afterwards apply to the next run.
      */
     private static void configNumbers(GameTestHelper helper) {
         MixerBlockEntity mixer = mixer(helper);
-        mixer.useNumbers(() -> new MixerNumbers(2, 500, 250, 40, 20));
+        MixerNumbers[] numbers = {new MixerNumbers(2, 500, 250, 40, 20)};
+        mixer.useNumbers(() -> numbers[0]);
         power(helper, mixer);
         mixer.water().set(FluidKey.of(Fluids.WATER), WATER);
         mixer.slots().set(MixerBlockEntity.INPUT, new ItemStack(Items.BONE_MEAL, 3));
@@ -151,6 +152,14 @@ public final class MixerGameTests {
                     helper.assertValueEqual(mixer.water().amount(), 500L, "water used");
                     helper.assertValueEqual(mixer.slots().stack(MixerBlockEntity.INPUT).getCount(), 1,
                             "bone meal used");
+                    // Config change: the next run takes 1 bone meal and 100 mB water and makes 400 mB in 20 ticks.
+                    numbers[0] = new MixerNumbers(1, 100, 400, 20, 10);
+                    mixer.slots().set(MixerBlockEntity.INPUT, new ItemStack(Items.BONE_MEAL, 2));
+                }).thenWaitUntil(() -> helper.assertValueEqual(mixer.medium().amount(), 650L, "medium after run two"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(mixer.water().amount(), 400L, "water used by the new numbers");
+                    helper.assertValueEqual(mixer.slots().stack(MixerBlockEntity.INPUT).getCount(), 1,
+                            "bone meal used by the new numbers");
                 }).thenSucceed();
     }
 
