@@ -39,11 +39,11 @@ import org.jspecify.annotations.Nullable;
  */
 public final class DisplayMenu extends AbstractContainerMenu implements LabelMenu {
     public static final int WIDTH = 176;
-    public static final int HEIGHT = 194;
+    public static final int HEIGHT = 210;
     public static final int SLOT_X = 8;
     public static final int SLOT_Y = 56;
     public static final int INVENTORY_X = 8;
-    public static final int INVENTORY_Y = 112;
+    public static final int INVENTORY_Y = 128;
 
     public static final int CYCLE_MODE = 0;
     public static final int CYCLE_SOURCE = 1;
@@ -52,6 +52,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     public static final int CYCLE_ACCENT = 4;
     /** A history chart's sample interval ({@link ChartSettings#INTERVALS}). */
     public static final int CYCLE_INTERVAL = 5;
+    /** The status light's thresholds ({@link StyleSettings#nextLight}). */
+    public static final int CYCLE_LIGHT = 6;
 
     private static final int MODE = 0;
     private static final int SOURCE = 1;
@@ -61,7 +63,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     private static final int LOCKED = 5;
     private static final int INTERVAL = 6;
     private static final int CHART_HOURS = 7;
-    private static final int SLOTS = 8;
+    private static final int STYLE = 8;
+    private static final int SLOTS = 9;
 
     private final @Nullable DisplayDevice device;
     private final Container ghost;
@@ -196,6 +199,21 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         return data[CHART_HOURS].get();
     }
 
+    /** The status light's warn percent (amber). */
+    public int lightWarn() {
+        return data[STYLE].get() & 0x7F;
+    }
+
+    /** The status light's bad percent (red). */
+    public int lightBad() {
+        return data[STYLE].get() >> 7 & 0x7F;
+    }
+
+    /** Whether a low value is the bad one for the status light. */
+    public boolean lightLowBad() {
+        return (data[STYLE].get() >> 14 & 1) != 0;
+    }
+
     /** Whether the graph modes wait for research. */
     public boolean graphsLocked() {
         return data[LOCKED].get() != 0;
@@ -235,6 +253,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
                     ? settings.withChart(settings.chart().nextWindow())
                     : settings.withWindow(nextWindow(settings.windowSeconds()));
             case CYCLE_INTERVAL -> settings.withChart(settings.chart().nextInterval());
+            case CYCLE_LIGHT -> settings.withStyle(settings.style().nextLight());
             case CYCLE_ACCENT -> settings.withAccent((settings.accent() + 1) % DisplaySettings.ACCENTS.size());
             default -> null;
         };
@@ -248,9 +267,12 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     /** The mode after {@code mode}, skipping the graphs while the player's team lacks their research. */
     static DisplayMode nextMode(DisplayMode mode, Player player) {
         DisplayMode next = mode.next();
-        return next.isGraph() && !ResearchUnlocks.isUnlocked(player, DisplayContent.HOLO_GRAPHS)
-                ? DisplayMode.VALUE
-                : next;
+        if (!ResearchUnlocks.isUnlocked(player, DisplayContent.HOLO_GRAPHS)) {
+            while (next.isGraph()) {
+                next = next.next();
+            }
+        }
+        return next;
     }
 
     /** The source after {@code source}, skipping the history chart while the player's team lacks graph research. */
@@ -358,6 +380,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
                 }
                 case INTERVAL -> settings.chart().intervalTicks();
                 case CHART_HOURS -> settings.chart().windowHours();
+                case STYLE -> settings.style().packLight();
                 default -> ResearchUnlocks.isUnlocked(player, DisplayContent.HOLO_GRAPHS) ? 0 : 1;
             };
         }

@@ -171,6 +171,12 @@ public final class DisplayContent {
                 case VALUE -> "Value";
                 case LINE -> "Line graph";
                 case BAR -> "Bar graph";
+                case BIG -> "Big number";
+                case PROGRESS -> "Progress";
+                case LIGHT -> "Status light";
+                case GAUGE -> "Gauge";
+                case RING -> "Ring";
+                case SPARK -> "Sparkline";
             });
         }
         for (DisplaySourceKind source : DisplaySourceKind.values()) {
@@ -292,6 +298,7 @@ public final class DisplayContent {
         DisplaySync.register();
         TaskTexts.init();
         ProductionTexts.init();
+        StyleTexts.init();
         CraftingTexts.init();
         CraftingFeed.init();
         MaterialTexts.init();
@@ -301,6 +308,7 @@ public final class DisplayContent {
             DisplayViewers.clear();
             DisplayTextSave.clear();
             DisplayChartSave.clear();
+            DisplayTargetSave.clear();
             DisplayListSave.clear();
         });
     }

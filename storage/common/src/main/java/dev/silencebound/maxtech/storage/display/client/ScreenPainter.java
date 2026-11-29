@@ -229,6 +229,13 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
+        if (settings.mode().styled()) {
+            StyleFaces.draw(pose, collector, font, quads, view, settings, margin, inner, w, label, top, accent, small,
+                    generation);
+            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            pose.popPose();
+            return;
+        }
         FormattedCharSequence shown = valueText(view, settings.source());
         if (settings.mode() == DisplayMode.VALUE) {
             float big = Math.min(0.32F * h, (w - 2 * margin) * 0.8F / Math.max(1, font.width(shown)) * font.lineHeight);
@@ -315,7 +322,7 @@ public final class ScreenPainter {
     private static final int GAP_PIXELS = 4;
 
     /** Row colours by tone ({@link ScreenRows#NORMAL} takes the accent). */
-    private static int toneColour(int tone, int accent) {
+    static int toneColour(int tone, int accent) {
         return switch (tone) {
             case ScreenRows.DIM -> StatusPalette.dim();
             case ScreenRows.GOOD -> StatusPalette.good();
@@ -326,7 +333,7 @@ public final class ScreenPainter {
     }
 
     /** The glyph that backs a row's tone colour, so colour is never the only signal; none for plain and dim rows. */
-    private static String toneMark(int tone) {
+    static String toneMark(int tone) {
         return switch (tone) {
             case ScreenRows.GOOD -> StatusPalette.mark(StatusPalette.Tone.GOOD);
             case ScreenRows.WARN -> StatusPalette.mark(StatusPalette.Tone.WARN);
@@ -746,7 +753,7 @@ public final class ScreenPainter {
     }
 
     /** The window's points as a line with a faint fill under it, or as bars, scaled to the peak or the maximum. */
-    private static void graph(Quads quads, DisplayView view, DisplayMode mode, float x0, float y0, float x1, float y1,
+    static void graph(Quads quads, DisplayView view, DisplayMode mode, float x0, float y0, float x1, float y1,
             int accent, float small, long max) {
         int count = view.samples();
         if (count == 0 || y1 <= y0) {
@@ -781,8 +788,8 @@ public final class ScreenPainter {
      * {@code y}, shrunk to fit {@code maxWidth} blocks when that is positive; right-aligned at {@code x} with a
      * negative {@code maxWidth}.
      */
-    private static void text(PoseStack pose, SubmitNodeCollector collector, Font font, FormattedCharSequence sequence,
-            float x, float y, float height, int colour, boolean centred, float maxWidth) {
+    static void text(PoseStack pose, SubmitNodeCollector collector, Font font, FormattedCharSequence sequence, float x,
+            float y, float height, int colour, boolean centred, float maxWidth) {
         int pixels = Math.max(1, font.width(sequence));
         float scale = height / font.lineHeight;
         if (maxWidth > 0 && pixels * scale > maxWidth * 0.85F) {
@@ -797,12 +804,12 @@ public final class ScreenPainter {
         pose.popPose();
     }
 
-    private static int alpha(int argb, int alpha) {
+    static int alpha(int argb, int alpha) {
         return (alpha << 24) | (argb & 0xFFFFFF);
     }
 
     /** The screen's quads, recorded on the render thread and written when the collector draws its batch. */
-    private static final class Quads implements SubmitNodeCollector.CustomGeometryRenderer {
+    static final class Quads implements SubmitNodeCollector.CustomGeometryRenderer {
         /** Four corners (x, y) per quad, counter-clockwise as the viewer sees them. */
         private final FloatArrayList corners = new FloatArrayList();
         private final IntArrayList colours = new IntArrayList();
@@ -814,6 +821,33 @@ public final class ScreenPainter {
 
         void rect(float x0, float y0, float x1, float y1, int colour) {
             quad(x0, y0, x1, y0, x1, y1, x0, y1, colour);
+        }
+
+        /** A triangle, its corners counter-clockwise as the viewer sees them. */
+        void tri(float ax, float ay, float bx, float by, float cx, float cy, int colour) {
+            quad(ax, ay, bx, by, cx, cy, cx, cy, colour);
+        }
+
+        /**
+         * A ring segment around (cx, cy) between radii {@code r0} and {@code r1}, from angle {@code from} to {@code to}
+         * in radians, 0 at the top and growing clockwise; a radius of 0 makes a pie slice.
+         */
+        void arc(float cx, float cy, float r0, float r1, float from, float to, int colour) {
+            if (to <= from) {
+                return;
+            }
+            int steps = Math.max(1, (int) Math.ceil((to - from) / (2 * Math.PI) * 64));
+            float step = (to - from) / steps;
+            for (int i = 0; i < steps; i++) {
+                float a = from + step * i;
+                float b = a + step;
+                float sa = (float) Math.sin(a);
+                float ca = (float) Math.cos(a);
+                float sb = (float) Math.sin(b);
+                float cb = (float) Math.cos(b);
+                quad(cx + r1 * sa, cy + r1 * ca, cx + r0 * sa, cy + r0 * ca, cx + r0 * sb, cy + r0 * cb, cx + r1 * sb,
+                        cy + r1 * cb, colour);
+            }
         }
 
         /** A line from (x0, y0) to (x1, y1) {@code thickness} wide. */
