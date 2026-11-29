@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.vat;
 
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
@@ -15,6 +16,7 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import com.mojang.serialization.Codec;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -36,10 +38,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The gel vat (Farms PRD 5.3): a specimen block with a screen ({@link VatMenu}) that holds one mob specimen, four
- * upgrade slots and a drop filter. It never ticks and does no work itself: beside a lab tube it joins that lab
- * ({@link LabNetwork}), whose rolls task rolls the specimen's mob loot table once per cycle and puts the drops the
- * filter passes into the lab hub's output; the drops it does not pass are discarded (PRD 9), and the cycle costs the
- * same either way. A vat beside two lab networks belongs to the first that took it. Server thread only.
+ * upgrade slots, a drop filter and a rate ({@link RateMode}). It never ticks and does no work itself: beside a lab tube
+ * it joins that lab ({@link LabNetwork}), whose rolls task rolls the specimen's mob loot table once per cycle and puts
+ * the drops the filter passes into the lab hub's output; the drops it does not pass are discarded (PRD 9), and the
+ * cycle costs the same either way. A vat beside two lab networks belongs to the first that took it. Server thread only.
  */
 public final class GelVatBlockEntity extends BlockEntity {
     /** The specimen slot. */
@@ -71,6 +73,8 @@ public final class GelVatBlockEntity extends BlockEntity {
     /** FM1's save of the specimen, before the vat had slots; read once and saved as a slot. */
     private static final String LEGACY_SPECIMEN = "specimen";
     private static final String NEXT_ROLL = "next_roll";
+    private static final String RATE_MODE = "rate_mode";
+    private static final String BOOSTING = "boosting";
 
     private final ItemSlots slots = SHAPE.build(this::slotChanged);
     private SlotFilter<ItemKey> filter = NO_FILTER;
@@ -89,6 +93,13 @@ public final class GelVatBlockEntity extends BlockEntity {
      * on mid-cycle, but never put on the vat's dropped item: a placed vat starts a fresh cycle.
      */
     private long nextRoll = -1;
+    /** The rate the player chose; {@link #rateMode()} is the one the vat runs at. */
+    private RateMode chosenRate = RateMode.NORMAL;
+    /**
+     * Whether the vat's current cycle runs boosted, as the lab decided when it started; saved with the cycle (and, like
+     * it, not put on the dropped item), so a reload pays the rate the cycle ran at.
+     */
+    private boolean boosting;
 
     public GelVatBlockEntity(BlockPos pos, BlockState state) {
         super(FarmsContent.GEL_VAT_ENTITY.get(), pos, state);
@@ -207,6 +218,16 @@ public final class GelVatBlockEntity extends BlockEntity {
         return data == null ? 0 : data.generation();
     }
 
+    /** The saved rate {@code name}; Normal for none or an unknown name. */
+    private static RateMode parseRate(String name) {
+        for (RateMode mode : RateMode.values()) {
+            if (mode.name().equalsIgnoreCase(name)) {
+                return mode;
+            }
+        }
+        return RateMode.NORMAL;
+    }
+
     private static Optional<EntityType<?>> mobType(ItemStack stack) {
         if (!(stack.getItem() instanceof SpecimenItem)) {
             return Optional.empty();
@@ -217,6 +238,51 @@ public final class GelVatBlockEntity extends BlockEntity {
         }
         return BuiltInRegistries.ENTITY_TYPE.getOptional(data.target())
                 .filter(type -> !type.builtInRegistryHolder().is(SamplerItem.BOSSES));
+    }
+
+    /**
+     * The rate the vat runs at: the pack's locked rate ({@code rates.lockedMode}) if one is set, else the player's
+     * choice.
+     */
+    public RateMode rateMode() {
+        RateMode locked = FarmsServerConfig.ratesLockedMode().mode();
+        return locked != null ? locked : chosenRate;
+    }
+
+    /** The rate the player chose, which a locked rate overrides. */
+    public RateMode chosenRate() {
+        return chosenRate;
+    }
+
+    /**
+     * Sets the player's rate, from the screen's switch; the lab takes it at its next pass. Ignored while a pack locks
+     * the rate (the switch is hidden then).
+     */
+    public void setRateMode(RateMode mode) {
+        if (mode == chosenRate || FarmsServerConfig.ratesLockedMode() != RateLock.OFF) {
+            return;
+        }
+        chosenRate = mode;
+        setChanged();
+        LabNetwork current = lab;
+        if (current != null && current.isAlive()) {
+            current.vatChanged();
+        }
+    }
+
+    /** Whether the vat's cycles run boosted, as the lab's last pass decided. */
+    public boolean isBoosting() {
+        return boosting;
+    }
+
+    /**
+     * Decides whether the next cycle runs boosted, from {@link #rateMode()} and the hub tank's fill in percent (Auto
+     * keeps its last rate between the thresholds); called by the lab's pass only, so the rate never changes between
+     * passes. Returns the decision.
+     */
+    public boolean updateBoost(int fillPercent, int boostAbove, int normalBelow) {
+        boosting = rateMode().boosts(boosting, fillPercent, boostAbove, normalBelow);
+        return boosting;
     }
 
     /** Game time of the specimen's next roll, or -1 before its first cycle; for the lab's rolls. */
@@ -267,7 +333,7 @@ public final class GelVatBlockEntity extends BlockEntity {
                 return false;
             }
         }
-        return slots.overflow().isEmpty() && filter.equals(NO_FILTER);
+        return slots.overflow().isEmpty() && filter.equals(NO_FILTER) && chosenRate == RateMode.NORMAL;
     }
 
     /** The vat's item with its contents and settings, for drops. */
@@ -283,6 +349,7 @@ public final class GelVatBlockEntity extends BlockEntity {
             CompoundTag data = saveCustomOnly(registries);
             // A placed vat starts a fresh cycle, so breaking and placing it never makes a roll due early.
             data.remove(NEXT_ROLL);
+            data.remove(BOOSTING);
             stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.<BlockEntityType<?>>of(getType(), data));
         }
     }
@@ -304,6 +371,12 @@ public final class GelVatBlockEntity extends BlockEntity {
         if (nextRoll >= 0) {
             out.putLong(NEXT_ROLL, nextRoll);
         }
+        if (boosting) {
+            out.putBoolean(BOOSTING, true);
+        }
+        if (chosenRate != RateMode.NORMAL) {
+            out.putString(RATE_MODE, chosenRate.name().toLowerCase(Locale.ROOT));
+        }
     }
 
     @Override
@@ -315,6 +388,8 @@ public final class GelVatBlockEntity extends BlockEntity {
         }
         filter = in.read(FILTER, FILTER_CODEC).orElse(NO_FILTER);
         nextRoll = in.getLongOr(NEXT_ROLL, -1);
+        chosenRate = parseRate(in.getStringOr(RATE_MODE, ""));
+        boosting = in.getBooleanOr(BOOSTING, false);
         rollEntity = null;
         rollEntityKnown = false;
     }

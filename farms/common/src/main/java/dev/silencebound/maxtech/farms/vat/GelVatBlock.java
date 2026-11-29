@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GelVatBlock extends Block implements EntityBlock {
     private static final MapCodec<GelVatBlock> CODEC = simpleCodec(GelVatBlock::new);
-    private static final BiConsumer<ServerPlayer, GelVatBlockEntity> OPEN_SCREEN = VatMenu.MENU::open;
+    private static final BiConsumer<ServerPlayer, GelVatBlockEntity> OPEN_SCREEN = VatMenu::open;
     private static volatile BiConsumer<ServerPlayer, GelVatBlockEntity> screenOpener = OPEN_SCREEN;
 
     public GelVatBlock(Properties properties) {

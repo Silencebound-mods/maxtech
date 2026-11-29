@@ -35,6 +35,6 @@ public final class MaxtechFarms {
         FarmsCreativeTab.init();
         HubMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
         MixerMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
-        VatMenu.MENU.register(Registrars.create(MOD_ID, Registries.MENU));
+        VatMenu.register(Registrars.create(MOD_ID, Registries.MENU));
     }
 }

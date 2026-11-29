@@ -268,6 +268,31 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.success.startV", "Start chance, class V (%)");
         add("maxtech_farms.configuration.success.startV.tooltip",
                 "Chance in percent of a generation 1 class V specimen; the curve shifts by its distance to the curve's first point.");
+        add("maxtech_farms.configuration.rates", "Rate modes");
+        add("maxtech_farms.configuration.rates.boostSpeedPercent", "Boost speed (%)");
+        add("maxtech_farms.configuration.rates.boostSpeedPercent.tooltip",
+                "How fast a boosted gel vat cycles, in percent of the normal rate; 200 halves the cycle time.");
+        add("maxtech_farms.configuration.rates.boostNutrientPercent", "Boost nutrient (%)");
+        add("maxtech_farms.configuration.rates.boostNutrientPercent.tooltip",
+                "Nutrient a boosted cycle takes, in percent of a normal cycle's; MU per cycle is unchanged.");
+        add("maxtech_farms.configuration.rates.autoBoostAbovePercent", "Auto boosts above (% tank)");
+        add("maxtech_farms.configuration.rates.autoBoostAbovePercent.tooltip",
+                "Hub tank fill in percent above which a gel vat on Auto boosts.");
+        add("maxtech_farms.configuration.rates.autoNormalBelowPercent", "Auto normal below (% tank)");
+        add("maxtech_farms.configuration.rates.autoNormalBelowPercent.tooltip",
+                "Hub tank fill in percent below which a gel vat on Auto runs at the normal rate; in between it keeps its last rate.");
+        add("maxtech_farms.configuration.rates.lockedMode", "Locked rate");
+        add("maxtech_farms.configuration.rates.lockedMode.tooltip",
+                "Runs every gel vat at one rate and hides the rate switch: off (players choose), normal, boost or auto.");
+        add("gui.maxtech_farms.gel_vat.rate", "Rate: %s");
+        add("gui.maxtech_farms.gel_vat.rate.normal", "Normal");
+        add("gui.maxtech_farms.gel_vat.rate.normal.hint", "Standard speed and nutrient per cycle");
+        add("gui.maxtech_farms.gel_vat.rate.boost", "Boost");
+        add("gui.maxtech_farms.gel_vat.rate.boost.hint", "Faster cycles for more nutrient per cycle");
+        add("gui.maxtech_farms.gel_vat.rate.auto", "Auto");
+        add("gui.maxtech_farms.gel_vat.rate.auto.hint",
+                "Boosts while the hub's tank is well filled, normal rate when it runs low");
+        add("gui.maxtech_farms.gel_vat.boosting", "Boosting");
         add("message.maxtech_farms.fluid_port.feeds", "Feeds the lab hub");
         add("message.maxtech_farms.gel_vat.refused", "Only mob specimens can be cultured in a gel vat");
         add("message.maxtech_farms.fluid_port.no_hub", "No lab hub on these lab tubes");

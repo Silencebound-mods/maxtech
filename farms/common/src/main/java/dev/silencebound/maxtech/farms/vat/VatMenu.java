@@ -1,10 +1,12 @@
 package dev.silencebound.maxtech.farms.vat;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.lib.api.menu.CycleAction;
 import dev.silencebound.maxtech.lib.api.menu.EnumValue;
 import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.IntValue;
@@ -13,11 +15,17 @@ import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuItems;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
 import dev.silencebound.maxtech.lib.api.menu.Menus;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.MenuType;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The gel vat's screen: the specimen slot, the four upgrade slots, the drop filter (items and tags, allow or deny), the
- * status line, the specimen's danger class, chance, cycle time and cost per cycle, and the player's inventory.
- * Shift-clicked stacks go to the specimen slot. The handles are public for tests.
+ * status line, the specimen's danger class, chance, cycle time and cost per cycle, the rate switch and the player's
+ * inventory. Shift-clicked stacks go to the specimen slot. A menu's layout cannot depend on config, so there are two
+ * definitions: {@link #SWITCH} with the rate switch and {@link #LOCKED} without it, for packs that lock the rate
+ * ({@code rates.lockedMode}); {@link #open} picks one. The handles are public for tests.
  */
 public final class VatMenu {
     public static final String SPECIMEN_KEY = "gui.maxtech_farms.gel_vat.specimen";
@@ -27,28 +35,42 @@ public final class VatMenu {
     public static final String CYCLE_KEY = "gui.maxtech_farms.gel_vat.cycle";
     public static final String NUTRIENT_KEY = "gui.maxtech_farms.gel_vat.nutrient";
     public static final String MU_KEY = "gui.maxtech_farms.gel_vat.mu";
+    public static final String RATE_KEY = "gui.maxtech_farms.gel_vat.rate";
+    public static final String BOOSTING_KEY = "gui.maxtech_farms.gel_vat.boosting";
     public static final String INVENTORY_KEY = "gui.maxtech_farms.gel_vat.inventory";
+    /** Both definitions' title. */
+    public static final String TITLE_KEY = "container.maxtech_farms.gel_vat";
 
     private static final int SLOT_COLUMN = GelVatBlockEntity.UPGRADES * Layout.SLOT;
     private static final int FILTER_COLUMNS = 4;
     private static final int INFO_WIDTH = 136;
 
-    public static final MenuSlots SPECIMEN;
-    public static final MenuSlots UPGRADES;
-    public static final FilterValue FILTER;
-    public static final EnumValue<VatStatus> STATUS;
-    public static final EnumValue<VatClassLine> CLASS;
-    /** 1 while the vat holds a specimen it can roll, else 0: the number lines show only then. */
-    public static final IntValue CULTURING;
-    public static final IntValue CHANCE_PERCENT;
-    public static final IntValue CYCLE_SECONDS;
-    public static final IntValue NUTRIENT;
-    public static final IntValue MU;
-    public static final MenuDefinition<GelVatBlockEntity> MENU;
+    /** The screen with the rate switch. */
+    public static final VatMenu SWITCH = new VatMenu("gel_vat", true);
+    /** The screen without it, while a pack locks the rate. */
+    public static final VatMenu LOCKED = new VatMenu("gel_vat_locked", false);
 
-    static {
+    public final MenuSlots specimen;
+    public final MenuSlots upgrades;
+    public final FilterValue filter;
+    public final EnumValue<VatStatus> status;
+    public final EnumValue<VatClassLine> dangerClass;
+    /** 1 while the vat holds a specimen it can roll, else 0: the number lines show only then. */
+    public final IntValue culturing;
+    public final IntValue chancePercent;
+    public final IntValue cycleSeconds;
+    public final IntValue nutrient;
+    public final IntValue mu;
+    public final EnumValue<RateMode> rate;
+    /** 1 while the vat's cycles run boosted, else 0: the "Boosting" line shows only then. */
+    public final IntValue boosting;
+    /** The rate switch; null in {@link #LOCKED}. */
+    public final @Nullable CycleAction<RateMode> rateSwitch;
+    public final MenuDefinition<GelVatBlockEntity> definition;
+
+    private VatMenu(String name, boolean withSwitch) {
         Handles h = new Handles();
-        MENU = Menus.define(MaxtechFarms.MOD_ID, "gel_vat", GelVatBlockEntity.class, m -> {
+        definition = Menus.define(MaxtechFarms.MOD_ID, name, GelVatBlockEntity.class, m -> {
             MenuItems<GelVatBlockEntity> items = m.items(GelVatBlockEntity::slots, GelVatBlockEntity.SHAPE);
             h.specimen = m.slots(items, GelVatBlockEntity.SPECIMEN, GelVatBlockEntity.SPECIMEN + 1);
             h.upgrades = m.slots(items, GelVatBlockEntity.UPGRADE_FIRST, GelVatBlockEntity.SIZE);
@@ -61,8 +83,16 @@ public final class VatMenu {
             h.cycle = m.intValue(VatMenu::cycleSeconds);
             h.nutrient = m.intValue(vat -> (int) Math.min(Integer.MAX_VALUE, nutrient(vat)));
             h.mu = m.intValue(vat -> (int) Math.min(Integer.MAX_VALUE, mu(vat)));
+            h.rate = m.enumValue(RateMode.class, GelVatBlockEntity::rateMode);
+            h.boosting = m.intValue(vat -> boosted(vat) ? 1 : 0);
+            h.rateSwitch = withSwitch ? m.cycle(h.rate, GelVatBlockEntity::setRateMode) : null;
+            CycleAction<RateMode> action = h.rateSwitch;
+            Layout rateNode = action == null
+                    ? Layout.spacer(INFO_WIDTH, Layout.BUTTON_HEIGHT)
+                    : Layout.cycleButton(action, RATE_KEY, INFO_WIDTH);
             m.shiftClick(h.specimen);
             m.theme(HubMenu.THEME);
+            m.title(TITLE_KEY);
             m.layout(Layout.column(
                     Layout.row(
                             Layout.column(Layout.SMALL_GAP, Layout.label(SPECIMEN_KEY, SLOT_COLUMN),
@@ -75,23 +105,51 @@ public final class VatMenu {
                                     Layout.value(h.chance, CHANCE_KEY, INFO_WIDTH, h.culturing),
                                     Layout.value(h.cycle, CYCLE_KEY, INFO_WIDTH, h.culturing),
                                     Layout.value(h.nutrient, NUTRIENT_KEY, INFO_WIDTH, h.culturing),
-                                    Layout.value(h.mu, MU_KEY, INFO_WIDTH, h.culturing))),
+                                    Layout.value(h.mu, MU_KEY, INFO_WIDTH, h.culturing), rateNode,
+                                    Layout.value(h.boosting, BOOSTING_KEY, INFO_WIDTH, h.boosting))),
                     Layout.column(Layout.SMALL_GAP, Layout.label(INVENTORY_KEY, Layout.PLAYER_INVENTORY_WIDTH),
                             Layout.playerInventory())));
         });
-        SPECIMEN = h.specimen;
-        UPGRADES = h.upgrades;
-        FILTER = h.filter;
-        STATUS = h.status;
-        CLASS = h.dangerClass;
-        CULTURING = h.culturing;
-        CHANCE_PERCENT = h.chance;
-        CYCLE_SECONDS = h.cycle;
-        NUTRIENT = h.nutrient;
-        MU = h.mu;
+        specimen = h.specimen;
+        upgrades = h.upgrades;
+        filter = h.filter;
+        status = h.status;
+        dangerClass = h.dangerClass;
+        culturing = h.culturing;
+        chancePercent = h.chance;
+        cycleSeconds = h.cycle;
+        nutrient = h.nutrient;
+        mu = h.mu;
+        rate = h.rate;
+        boosting = h.boosting;
+        rateSwitch = h.rateSwitch;
     }
 
-    private VatMenu() {
+    /** Registers both definitions' menu types; once, during mod construction. */
+    public static void register(Registrar<MenuType<?>> registrar) {
+        SWITCH.definition.register(registrar);
+        LOCKED.definition.register(registrar);
+    }
+
+    /** The screen for the current config: {@link #LOCKED} while a pack locks the rate, else {@link #SWITCH}. */
+    public static VatMenu current() {
+        return FarmsServerConfig.ratesLockedMode() == RateLock.OFF ? SWITCH : LOCKED;
+    }
+
+    /** Opens {@link #current()} over {@code vat} for {@code player}. Server thread. */
+    public static void open(ServerPlayer player, GelVatBlockEntity vat) {
+        current().definition.open(player, vat);
+    }
+
+    /**
+     * Whether the screen shows {@code vat}'s numbers boosted: on Boost always, on Auto while its cycles run boosted.
+     */
+    static boolean boosted(GelVatBlockEntity vat) {
+        return switch (vat.rateMode()) {
+            case NORMAL -> false;
+            case BOOST -> true;
+            case AUTO -> vat.isBoosting();
+        };
     }
 
     /** The chance a cycle of {@code vat}'s specimen succeeds, in whole percent rounded down; 0 for none. */
@@ -103,12 +161,12 @@ public final class VatMenu {
     /** One cycle of {@code vat}'s specimen in seconds, rounded to the nearest; 0 for none. */
     static int cycleSeconds(GelVatBlockEntity vat) {
         DangerClass danger = vat.dangerClass();
-        return danger == null ? 0 : (CycleNumbers.cycleTicks(danger) + 10) / 20;
+        return danger == null ? 0 : (CycleNumbers.cycleTicks(danger, boosted(vat)) + 10) / 20;
     }
 
     private static long nutrient(GelVatBlockEntity vat) {
         DangerClass danger = vat.dangerClass();
-        return danger == null ? 0 : CycleNumbers.nutrientPerCycle(danger);
+        return danger == null ? 0 : CycleNumbers.nutrientPerCycle(danger, boosted(vat));
     }
 
     private static long mu(GelVatBlockEntity vat) {
@@ -116,8 +174,8 @@ public final class VatMenu {
         return danger == null ? 0 : CycleNumbers.muPerCycle(danger);
     }
 
-    /** The handles the definition's body makes, carried out of the lambda into the static fields. */
-    @SuppressWarnings("NullAway.Init") // the body sets every field before the static initialiser reads them
+    /** The handles the definition's body makes, carried out of the lambda into the fields. */
+    @SuppressWarnings("NullAway.Init") // the body sets every field before the constructor reads them
     private static final class Handles {
         MenuSlots specimen;
         MenuSlots upgrades;
@@ -129,5 +187,9 @@ public final class VatMenu {
         IntValue cycle;
         IntValue nutrient;
         IntValue mu;
+        EnumValue<RateMode> rate;
+        IntValue boosting;
+        @Nullable
+        CycleAction<RateMode> rateSwitch;
     }
 }

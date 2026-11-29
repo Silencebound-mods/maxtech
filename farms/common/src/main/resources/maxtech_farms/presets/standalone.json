@@ -54,5 +54,10 @@
   "success.startII": 20,
   "success.startIII": 15,
   "success.startIV": 10,
-  "success.startV": 5
+  "success.startV": 5,
+  "rates.boostSpeedPercent": 200,
+  "rates.boostNutrientPercent": 250,
+  "rates.autoBoostAbovePercent": 60,
+  "rates.autoNormalBelowPercent": 40,
+  "rates.lockedMode": "off"
 }
