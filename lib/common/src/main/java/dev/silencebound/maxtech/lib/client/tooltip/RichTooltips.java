@@ -2,7 +2,9 @@ package dev.silencebound.maxtech.lib.client.tooltip;
 
 import com.mojang.datafixers.util.Either;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
+import dev.silencebound.maxtech.lib.info.InfoFormat;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;
@@ -17,8 +19,8 @@ import org.jspecify.annotations.Nullable;
  * are built (one per hovered frame, thousands for a search tree). Vanilla rebuilds the hovered tooltip every frame, so
  * a layout pushed out of the ring only costs the drawn look for the frame it was pushed out in. When the tooltip's
  * elements are gathered, a run of elements that is exactly a layout's lines is replaced by its rows at the held detail
- * level. Layouts come from any thread (search trees build tooltips off the render thread); gathering runs on the render
- * thread.
+ * level, with the differences to a compared item ({@link Comparing}) on its compared rows. Layouts come from any thread
+ * (search trees build tooltips off the render thread); gathering runs on the render thread.
  */
 public final class RichTooltips {
     /** How many layouts are kept: more than one frame builds for the hovered stack and its neighbours' searches. */
@@ -26,6 +28,11 @@ public final class RichTooltips {
     private static final @Nullable TooltipLayout[] RING = new TooltipLayout[CAPACITY];
     private static int next;
     private static int size;
+    /** Green and red for a compared difference, as vanilla's green and red text. */
+    static final int BETTER = 0x55FF55;
+    static final int WORSE = 0xFF5555;
+    static final int COMPARED_TEXT = 0x666666;
+    private static final Differences DIFFERENCES = new Differences();
 
     private RichTooltips() {
     }
@@ -69,6 +76,15 @@ public final class RichTooltips {
      * {@code accentFrame} a themed layout also marks the tooltip for its accent frame.
      */
     public static void gather(List<Either<FormattedText, TooltipComponent>> elements, int level, boolean accentFrame) {
+        gather(elements, level, accentFrame, Comparing.NONE);
+    }
+
+    /**
+     * As {@link #gather(List, int, boolean)}; a layout with a compare group that {@code comparing}'s item shares also
+     * shows the differences to it. Render thread.
+     */
+    public static void gather(List<Either<FormattedText, TooltipComponent>> elements, int level, boolean accentFrame,
+            Comparing comparing) {
         if (size() == 0) {
             return;
         }
@@ -78,7 +94,16 @@ public final class RichTooltips {
             if (layout == null || !matches(elements, i, layout.texts())) {
                 continue;
             }
-            List<Either<FormattedText, TooltipComponent>> rows = expand(layout, level, accentFrame);
+            @Nullable
+            Component[] diffs = null;
+            if (layout.compareGroup().isPresent()) {
+                TooltipLayout other = comparing.other();
+                if (other != null) {
+                    diffs = DIFFERENCES.of(layout, other, comparing.otherName());
+                }
+            }
+            List<Either<FormattedText, TooltipComponent>> rows = expand(layout, level, accentFrame, diffs,
+                    DIFFERENCES.footer);
             List<Either<FormattedText, TooltipComponent>> run = elements.subList(i, i + layout.texts().size());
             run.clear();
             run.addAll(rows);
@@ -88,21 +113,53 @@ public final class RichTooltips {
 
     /** The elements a layout is drawn as: text rows as text (vanilla wraps them), the rest as components. */
     static List<Either<FormattedText, TooltipComponent>> expand(TooltipLayout layout, int level, boolean accentFrame) {
+        return expand(layout, level, accentFrame, null, null);
+    }
+
+    /**
+     * As {@link #expand(TooltipLayout, int, boolean)}, with {@code diffs[i]} drawn on the row of the layout's
+     * comparison {@code i} (null for none) and, when any is shown, {@code footer} as the last line.
+     */
+    // Identity on purpose: a comparison names its row object; another row may be equal to it.
+    @SuppressWarnings("ReferenceEquality")
+    static List<Either<FormattedText, TooltipComponent>> expand(TooltipLayout layout, int level, boolean accentFrame,
+            @Nullable Component @Nullable [] diffs, @Nullable Component footer) {
         List<TooltipLayout.Row> rows = layout.rows(level);
-        List<Either<FormattedText, TooltipComponent>> out = new ArrayList<>(rows.size() + 1);
+        List<TooltipLayout.Comparison> comparisons = layout.comparisons();
+        List<Either<FormattedText, TooltipComponent>> out = new ArrayList<>(rows.size() + 2);
         @Nullable
         AccentTheme theme = layout.theme().orElse(null);
         if (theme != null && accentFrame) {
             out.add(Either.right(new FrameTooltip(theme)));
         }
+        boolean compared = false;
         for (TooltipLayout.Row row : rows) {
-            if (row instanceof TooltipLayout.Text line) {
+            @Nullable
+            Component diff = null;
+            if (diffs != null) {
+                for (int i = 0; i < comparisons.size() && i < diffs.length; i++) {
+                    if (comparisons.get(i).row() == row) {
+                        diff = diffs[i];
+                        break;
+                    }
+                }
+            }
+            compared |= diff != null;
+            if (row instanceof TooltipLayout.Text line && diff == null) {
                 out.add(Either.left(line.text()));
             } else {
-                out.add(Either.right(new RowTooltip(row, theme)));
+                out.add(Either.right(new RowTooltip(row, theme, diff)));
             }
         }
+        if (compared && footer != null) {
+            out.add(Either.left(footer));
+        }
         return out;
+    }
+
+    /** {@code delta} as a difference: "(+4k)" or "(-48)", short as {@link InfoFormat#compact}. */
+    static String differenceText(long delta) {
+        return "(" + (delta > 0 ? "+" : "") + InfoFormat.compact(delta) + ")";
     }
 
     // Identity on purpose: only the builder's own line objects mark its run; an equal line may be another mod's.
@@ -128,7 +185,96 @@ public final class RichTooltips {
      * @param theme
      *            the tooltip's accent, for progress bars and pips; null without one
      */
-    public record RowTooltip(TooltipLayout.Row row, @Nullable AccentTheme theme) implements TooltipComponent {
+    public record RowTooltip(TooltipLayout.Row row, @Nullable AccentTheme theme,
+            @Nullable Component diff) implements TooltipComponent {
+        public RowTooltip(TooltipLayout.Row row, @Nullable AccentTheme theme) {
+            this(row, theme, null);
+        }
+    }
+
+    /** The item a hovered tooltip compares with: what the player holds. Render thread. */
+    public interface Comparing {
+        /** Compares with nothing. */
+        Comparing NONE = new Comparing() {
+            @Override
+            public @Nullable TooltipLayout other() {
+                return null;
+            }
+
+            @Override
+            public Component otherName() {
+                return Component.empty();
+            }
+        };
+
+        /** The held item's layout; null when nothing is held or the held item is the hovered one. */
+        @Nullable
+        TooltipLayout other();
+
+        /** The held item's name, for the "Compared with held" line. */
+        Component otherName();
+    }
+
+    /**
+     * The last differences drawn, kept while the hovered stats and the other layout stay the same, so a tooltip shown
+     * for many frames builds its difference texts once. Render thread.
+     */
+    static final class Differences {
+        private @Nullable TooltipLayout other;
+        private @Nullable Component otherName;
+        private String[] stats = new String[0];
+        private long[] values = new long[0];
+        private @Nullable Component[] texts = new Component[0];
+        @Nullable
+        Component footer;
+
+        // Identity on purpose: the other layout and its name are kept as long as the held stack is unchanged.
+        @SuppressWarnings("ReferenceEquality")
+        @Nullable
+        Component[] of(TooltipLayout layout, TooltipLayout other, Component otherName) {
+            List<TooltipLayout.Comparison> comparisons = layout.comparisons();
+            if (other == this.other && otherName == this.otherName && same(comparisons)) {
+                return texts;
+            }
+            int count = comparisons.size();
+            String[] newStats = new String[count];
+            long[] newValues = new long[count];
+            @Nullable
+            Component[] newTexts = new Component[count];
+            for (int i = 0; i < count; i++) {
+                newStats[i] = comparisons.get(i).stat();
+                newValues[i] = comparisons.get(i).value();
+            }
+            for (TooltipLayout.Difference difference : layout.differences(other)) {
+                for (int i = 0; i < count; i++) {
+                    if (comparisons.get(i).row() == difference.row()) {
+                        newTexts[i] = Component.literal(differenceText(difference.delta()))
+                                .withColor(difference.better() ? BETTER : WORSE);
+                        break;
+                    }
+                }
+            }
+            this.other = other;
+            this.otherName = otherName;
+            this.stats = newStats;
+            this.values = newValues;
+            this.texts = newTexts;
+            this.footer = Component.translatable(TooltipBuilder.COMPARED_KEY, otherName).withColor(COMPARED_TEXT);
+            return newTexts;
+        }
+
+        private boolean same(List<TooltipLayout.Comparison> comparisons) {
+            if (comparisons.size() != stats.length) {
+                return false;
+            }
+            for (int i = 0; i < stats.length; i++) {
+                TooltipLayout.Comparison comparison = comparisons.get(i);
+                if (comparison.value() != values[i] || !comparison.stat().equals(stats[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.datafixers.util.Either;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
@@ -17,6 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +47,73 @@ class RichTooltipsTest {
         assertInstanceOf(TooltipLayout.Hint.class,
                 assertInstanceOf(RichTooltips.RowTooltip.class, elements.get(4).right().orElseThrow()).row());
         assertSame(OTHER, elements.get(5).left().orElseThrow());
+    }
+
+    private static final Identifier CELLS = Identifier.fromNamespaceAndPath("test", "cells");
+
+    private static RichTooltips.Comparing holding(TooltipLayout other, Component name) {
+        return new RichTooltips.Comparing() {
+            @Override
+            public TooltipLayout other() {
+                return other;
+            }
+
+            @Override
+            public Component otherName() {
+                return name;
+            }
+        };
+    }
+
+    @Test
+    void comparedRowsGetTheirDifferenceAndTheLastLineNamesTheHeldItem() {
+        Component used = Component.literal("used");
+        Component kinds = Component.literal("kinds");
+        TooltipLayout hovered = Tooltips.builder().comparesAs(CELLS).line(used).compare("bytes", 4096).line(kinds)
+                .compare("kinds", 5).build();
+        TooltipLayout held = Tooltips.builder().comparesAs(CELLS).line(Component.literal("held")).compare("bytes", 8192)
+                .line(Component.literal("held kinds")).compare("kinds", 5).build();
+        RichTooltips.offer(hovered);
+        List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, used, kinds);
+        RichTooltips.gather(elements, 0, false, holding(held, Component.literal("Big Cell")));
+        // name, bytes with its difference, kinds unchanged (equal), the compared line
+        assertEquals(4, elements.size());
+        RichTooltips.RowTooltip bytes = assertInstanceOf(RichTooltips.RowTooltip.class,
+                elements.get(1).right().orElseThrow());
+        Component diff = bytes.diff();
+        assertNotNull(diff);
+        assertEquals("(-4.1k)", diff.getString());
+        assertEquals(TextColor.fromRgb(RichTooltips.WORSE), diff.getStyle().getColor(), "fewer bytes is worse");
+        assertSame(kinds, elements.get(2).left().orElseThrow(), "an equal stat stays plain text");
+        Component last = (Component) elements.get(3).left().orElseThrow();
+        assertTrue(
+                last.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents contents
+                        && contents.getArgs()[0] instanceof Component name && name.getString().equals("Big Cell"),
+                "" + last);
+    }
+
+    @Test
+    void anotherGroupOrNothingHeldComparesNothing() {
+        Component used = Component.literal("used");
+        TooltipLayout hovered = Tooltips.builder().comparesAs(CELLS).line(used).compare("bytes", 1).build();
+        TooltipLayout energy = Tooltips.builder().comparesAs(Identifier.fromNamespaceAndPath("test", "energy"))
+                .line(Component.literal("e")).compare("bytes", 9).build();
+        RichTooltips.offer(hovered);
+        List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, used);
+        RichTooltips.gather(elements, 0, false, holding(energy, Component.literal("Energy Cell")));
+        assertEquals(2, elements.size());
+        assertSame(used, elements.get(1).left().orElseThrow());
+        RichTooltips.offer(hovered);
+        List<Either<FormattedText, TooltipComponent>> alone = elements(NAME, used);
+        RichTooltips.gather(alone, 0, false, RichTooltips.Comparing.NONE);
+        assertEquals(2, alone.size());
+    }
+
+    @Test
+    void differencesAreShortAndSigned() {
+        assertEquals("(+4k)", RichTooltips.differenceText(4000));
+        assertEquals("(-48)", RichTooltips.differenceText(-48));
+        assertEquals("(+1)", RichTooltips.differenceText(1));
     }
 
     @Test
