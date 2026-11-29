@@ -4,7 +4,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,6 +23,8 @@ public final class DisplayPickState {
         long expires;
         @Nullable
         BlockPos display;
+        @Nullable
+        ResourceKey<Level> dimension;
 
         Pick(int slot, long expires) {
             this.slot = slot;
@@ -56,19 +60,20 @@ public final class DisplayPickState {
         return true;
     }
 
-    /** Remembers the display {@code player} chose and keeps the mode running. */
-    public static void select(Player player, BlockPos display, long time) {
+    /** Remembers the display {@code player} chose, in {@code dimension}, and keeps the mode running. */
+    public static void select(Player player, BlockPos display, ResourceKey<Level> dimension, long time) {
         Pick pick = PICKS.get(player.getUUID());
         if (pick != null) {
             pick.display = display;
+            pick.dimension = dimension;
             pick.expires = time + TIMEOUT_TICKS;
         }
     }
 
-    /** The display {@code player} chose, or null. */
-    public static @Nullable BlockPos selected(Player player) {
+    /** The display {@code player} chose in {@code dimension}, or null (none chosen, or chosen in another dimension). */
+    public static @Nullable BlockPos selected(Player player, ResourceKey<Level> dimension) {
         Pick pick = PICKS.get(player.getUUID());
-        return pick == null ? null : pick.display;
+        return pick == null || !dimension.equals(pick.dimension) ? null : pick.display;
     }
 
     /** Ends the mode (the player picked or left). */

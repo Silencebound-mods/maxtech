@@ -6,9 +6,12 @@ import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.energy.EnergyCellBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.sensor.MachineReader;
+import dev.silencebound.maxtech.storage.world.WorldActors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -20,6 +23,17 @@ import org.jspecify.annotations.Nullable;
  */
 public final class DisplayPick {
     private DisplayPick() {
+    }
+
+    /**
+     * Whether {@code player} may use the block at {@code pos} as the claim and protection mods see it (the loader's
+     * right-click event, as a device's use of a block is checked); always with {@code claims.enabled} off.
+     */
+    public static boolean mayUse(ServerLevel level, Player player, BlockPos pos) {
+        if (!StorageServerConfig.CLAIMS_ENABLED.getAsBoolean() || !(player instanceof ServerPlayer actor)) {
+            return true;
+        }
+        return WorldActors.get().mayUse(level, pos, Direction.UP, actor);
     }
 
     /** Whether {@code clicked} is within {@code display.pickRange} blocks of {@code display}. */

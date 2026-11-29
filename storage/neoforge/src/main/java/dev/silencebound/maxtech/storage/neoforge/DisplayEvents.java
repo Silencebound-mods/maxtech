@@ -9,6 +9,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 /**
  * Hands chunk tracking to the display screens' viewer lists: a chunk counts as seen once it was sent to the player's
@@ -40,6 +41,12 @@ final class DisplayEvents {
             DisplayTerminal.forget(player.getUUID());
             DisplayPickState.forget(player.getUUID());
         }
+    }
+
+    /** Pick modes are in memory only; a stopped server leaves none behind for the next world. */
+    @SubscribeEvent
+    static void stopped(ServerStoppedEvent event) {
+        DisplayPickState.clear();
     }
 
     @SubscribeEvent

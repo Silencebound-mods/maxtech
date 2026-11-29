@@ -85,21 +85,22 @@ public final class DisplayCopierItem extends Item {
     private static InteractionResult pick(ServerLevel level, Player player, BlockPos pos) {
         long time = level.getGameTime();
         if (level.getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel) {
-            if (!NetworkAccess.canConfigure(player, panel)) {
+            if (!NetworkAccess.canConfigure(player, panel) || !DisplayPick.mayUse(level, player, pos)) {
                 player.sendOverlayMessage(Component.translatable(CopierContent.DENIED_KEY));
             } else {
-                DisplayPickState.select(player, pos, time);
+                DisplayPickState.select(player, pos, level.dimension(), time);
                 player.sendOverlayMessage(Component.translatable(CopierContent.PICK_DISPLAY_KEY));
             }
             return InteractionResult.SUCCESS;
         }
-        BlockPos chosen = DisplayPickState.selected(player);
+        BlockPos chosen = DisplayPickState.selected(player, level.dimension());
         if (chosen == null || !(level.getBlockEntity(chosen) instanceof DisplayPanelBlockEntity display)) {
             player.sendOverlayMessage(Component.translatable(CopierContent.PICK_FIRST_KEY));
             return InteractionResult.SUCCESS;
         }
         // The display is checked again: it may have changed hands or been broken since it was chosen.
-        if (!NetworkAccess.canConfigure(player, display)) {
+        if (!NetworkAccess.canConfigure(player, display) || !DisplayPick.mayUse(level, player, chosen)
+                || !DisplayPick.mayUse(level, player, pos)) {
             player.sendOverlayMessage(Component.translatable(CopierContent.DENIED_KEY));
         } else if (!DisplayPick.inRange(display, pos)) {
             player.sendOverlayMessage(Component.translatable(CopierContent.PICK_FAR_KEY));
