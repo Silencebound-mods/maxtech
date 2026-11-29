@@ -39,6 +39,14 @@ Api changes are marked **Api**.
 - Docs: `docs/api/gui-toolkit.md` shows how to build a screen with the toolkit; a dev-only demo machine (`/maxtech_lib_demo toolkit`, GameTest source set) and `toolkit_api_*` GameTests use it through the api.
 
 ### Changed
+- **Api** Lib 0.22.0 is built for Minecraft 1.21.1 and NeoForge 21.1 (Java 21) instead of 26.1.2. Lib's api types keep
+  their names and signatures, but the Minecraft and NeoForge types they name are 1.21.1's; where 1.21.1 lacks a 26.1
+  type, Lib's compatibility layer stands in with the 26.1 name under `dev.silencebound.maxtech.lib.shim` (transfer
+  api, saving's `ValueInput`/`ValueOutput`, GUI input events, GameTest registration, vanilla helpers). Those packages
+  are internal, not api, and may change in any release; addons that name them, as the api's signatures force for the
+  transfer types, recompile against each Lib minor. The vendored transfer api (`lib.shim.transfer`, LGPL-2.1-only)
+  ships as a nested jar in Lib's jar; the api and sources jars carry its licence and notice. Not on 1.21.1: Lib's JEI
+  plugin for machine recipes, the guide website export and the screenshot harness.
 - The Accent style's background is a bit darker (owner request): `Accent.GRAPHITE` 0xFF25292D to 0xFF1C2023, `BEVEL` 0xFF343A3F to 0xFF2C3135 and `SLOT` 0xFF15181B to 0xFF101215, so slots stay darker than the panel and the bevel still reads; TEXT and LABEL on the panel stay above 4.5:1.
 - **Api** `Layout.Value`'s canonical constructor gained a fourth component, `@Nullable IntValue shownWhenNonZero`
   (null: always shown); code that built `new Layout.Value(value, key, width)` directly passes `null` or uses

@@ -23,7 +23,9 @@ NeoForge 26.1.2.109 sources), because NeoForge 21.1 has no transfer api and Lib'
 Decided (owner 2026-11-28): the vendored api ships as its own nested jar (jar-in-jar) under LGPL-2.1, apart from
 Lib's classes. Lib's jar carries it as `META-INF/jarjar/dev.silencebound.maxtech.lib.maxtech_lib-transfer-<version>.jar`
 (built by `:lib:common:transferJar`), with this file and the LGPL-2.1 text (`LICENSE-transfer.txt`)
-in its META-INF. `bridge/legacy/` stays in Lib's jar.
+in its META-INF. `bridge/legacy/` stays in Lib's jar. The vendored classes are also in Lib's api jar
+(`maxtech_lib-api`, which addons compile against) and their sources in the sources jars; those jars carry this file
+and the LGPL-2.1 text in their META-INF as well.
 
 The nested jar uses Lib's classes at runtime and carries no copy of them: the `shim.saving` interfaces (`ValueInput`,
 `ValueOutput`, `ValueIOSerializable`) and, from `EnergyHandlerUtil`, `bridge.legacy.LegacyForeignLast`. Licence: the

@@ -1,6 +1,10 @@
 /**
- * Compatibility layer for Minecraft 1.21.1: Farms' client-side stand-ins (client payload handlers), with Minecraft
- * 26.1's names and shapes, so code written against 26.1 runs on 1.21.1 unchanged; a later move to 26.1 swaps these for
- * the real types. Internal, not api.
+ * Farms' client-side stand-ins (client payload handlers).
+ * <p>
+ * Internal: not api, and it may change or go away in any release. It exists so code written against Minecraft and
+ * NeoForge 26.1 keeps its names on 1.21.1: each type here stands in for a 26.1 type of the same name and shape, and a
+ * later move to 26.1 replaces it with the real one.
+ * <p>
+ * Licence: Farms', LGPL-3.0-only.
  */
 package dev.silencebound.maxtech.farms.neoforge.shim;

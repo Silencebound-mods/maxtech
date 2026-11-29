@@ -58,6 +58,12 @@ tasks.jar {
     from(common.files("NOTICE-transfer.md")) { into("META-INF") }
 }
 
+// The sources jar holds common's sources, the vendored transfer api's among them, so its licence travels with them.
+tasks.named<Jar>("sourcesJar") {
+    from(common.files("NOTICE-transfer.md", "LICENSE-transfer.txt")) { into("META-INF") }
+    from(rootProject.files("LICENSE", "COPYING", "COPYING.LESSER")) { into("META-INF") }
+}
+
 // FML loads Lib and the nested transfer jar into one module layer, which refuses a package that both jars hold.
 val checkTransferJar = tasks.register("checkTransferJar") {
     group = "verification"

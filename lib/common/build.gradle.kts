@@ -31,3 +31,13 @@ configurations.consumable("transferElements") {
     outgoing.artifact(transferJar)
     outgoing.capability("dev.silencebound.maxtech.lib:maxtech_lib-transfer:$transferVersion")
 }
+
+// The api jar and the sources jars hold the vendored transfer api's classes or sources too (lib.shim.transfer is in the
+// api source set, which addons compile against), so they carry its LGPL-2.1 text and notice next to Lib's own licence
+// texts.
+for (name in listOf("apiJar", "apiSourcesJar", "sourcesJar", "jar")) {
+    tasks.named<Jar>(name) {
+        from(files("NOTICE-transfer.md", "LICENSE-transfer.txt")) { into("META-INF") }
+        from(rootProject.files("LICENSE", "COPYING", "COPYING.LESSER")) { into("META-INF") }
+    }
+}
