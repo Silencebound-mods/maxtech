@@ -4,9 +4,17 @@ import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
+import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
+import com.mojang.serialization.Codec;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -27,16 +35,45 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The gel vat, FM1's minimal specimen block (Farms PRD 5.3; FM2 adds danger classes, rate modes and upgrades): it holds
- * one mob specimen and nothing else. It never ticks and does no work itself: beside a lab tube it joins that lab
- * ({@link LabNetwork}), whose rolls task rolls the specimen's mob loot table once per cycle and puts the drops into the
- * lab hub's output. A vat beside two lab networks belongs to the first that took it. Server thread only.
+ * The gel vat (Farms PRD 5.3): a specimen block with a screen ({@link VatMenu}) that holds one mob specimen, four
+ * upgrade slots and a drop filter. It never ticks and does no work itself: beside a lab tube it joins that lab
+ * ({@link LabNetwork}), whose rolls task rolls the specimen's mob loot table once per cycle and puts the drops the
+ * filter passes into the lab hub's output; the drops it does not pass are discarded (PRD 9), and the cycle costs the
+ * same either way. A vat beside two lab networks belongs to the first that took it. Server thread only.
  */
 public final class GelVatBlockEntity extends BlockEntity {
-    private static final String SPECIMEN = "specimen";
+    /** The specimen slot. */
+    public static final int SPECIMEN = 0;
+    /** The first of the upgrade slots. */
+    public static final int UPGRADE_FIRST = 1;
+    /** Upgrade slots per vat (FM2 decision, 2026-11-29). */
+    public static final int UPGRADES = 4;
+    /** All slots. */
+    public static final int SIZE = UPGRADE_FIRST + UPGRADES;
+    /** Ghost slots of the drop filter. */
+    public static final int FILTER_SLOTS = 8;
+    /** Tag slots of the drop filter. */
+    public static final int FILTER_TAGS = 4;
+    /**
+     * The slots' shape, from which a client menu builds its empty copy too: one specimen, and upgrade slots that take
+     * nothing until speed and batch upgrades exist.
+     */
+    public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE)
+            .input(SPECIMEN, SPECIMEN + 1, GelVatBlockEntity::accepts).limit(SPECIMEN, SPECIMEN + 1, 1)
+            .input(UPGRADE_FIRST, SIZE, stack -> false).limit(UPGRADE_FIRST, SIZE, 1);
+    /** A new vat's filter: an empty deny list, which passes every drop. */
+    public static final SlotFilter<ItemKey> NO_FILTER = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
+
+    private static final Codec<SlotFilter<ItemKey>> FILTER_CODEC = SlotFilter.codec(ResourceKinds.ITEM, FILTER_SLOTS,
+            FILTER_TAGS);
+    private static final String ITEMS = "items";
+    private static final String FILTER = "filter";
+    /** FM1's save of the specimen, before the vat had slots; read once and saved as a slot. */
+    private static final String LEGACY_SPECIMEN = "specimen";
     private static final String NEXT_ROLL = "next_roll";
 
-    private ItemStack specimen = ItemStack.EMPTY;
+    private final ItemSlots slots = SHAPE.build(this::slotChanged);
+    private SlotFilter<ItemKey> filter = NO_FILTER;
     private @Nullable LabNetwork lab;
     /**
      * The never-spawned mob the vat rolls loot as (the loot context's killed entity), made on the first roll and
@@ -57,9 +94,14 @@ public final class GelVatBlockEntity extends BlockEntity {
         super(FarmsContent.GEL_VAT_ENTITY.get(), pos, state);
     }
 
+    /** The vat's slots: the specimen ({@link #SPECIMEN}) and the upgrades. */
+    public ItemSlots slots() {
+        return slots;
+    }
+
     /** The specimen in the vat, possibly empty; live, read only. */
     public ItemStack specimen() {
-        return specimen;
+        return slots.stack(SPECIMEN);
     }
 
     /**
@@ -72,7 +114,7 @@ public final class GelVatBlockEntity extends BlockEntity {
 
     /** Puts one of {@code stack} in when the vat is empty and takes it; returns whether it went in. */
     public boolean insert(ItemStack stack) {
-        if (!specimen.isEmpty() || !accepts(stack)) {
+        if (!specimen().isEmpty() || slots.unknown(SPECIMEN) || !accepts(stack)) {
             return false;
         }
         setSpecimen(stack.copyWithCount(1));
@@ -81,7 +123,7 @@ public final class GelVatBlockEntity extends BlockEntity {
 
     /** Takes the specimen out; empty when there is none. */
     public ItemStack take() {
-        ItemStack taken = specimen;
+        ItemStack taken = specimen().copy();
         if (!taken.isEmpty()) {
             setSpecimen(ItemStack.EMPTY);
         }
@@ -90,15 +132,46 @@ public final class GelVatBlockEntity extends BlockEntity {
 
     /** Replaces the specimen (one item or empty) and tells the lab; for the block, loading and GameTests. */
     public void setSpecimen(ItemStack stack) {
-        specimen = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
+        if (slots.unknown(SPECIMEN)) {
+            slots.discardUnknown(SPECIMEN);
+        }
+        slots.set(SPECIMEN, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+    }
+
+    private void slotChanged(int slot) {
+        setChanged();
+        if (slot != SPECIMEN) {
+            return;
+        }
         rollEntity = null;
         rollEntityKnown = false;
         nextRoll = -1;
-        setChanged();
         LabNetwork current = lab;
         if (current != null && current.isAlive()) {
             current.vatChanged();
         }
+    }
+
+    /** The drop filter: drops it does not pass are discarded. */
+    public SlotFilter<ItemKey> filter() {
+        return filter;
+    }
+
+    /** Replaces the drop filter (one of {@link #FILTER_SLOTS} and {@link #FILTER_TAGS}); the screen's edits. */
+    public void setFilter(SlotFilter<ItemKey> value) {
+        if (!value.hasShape(FILTER_SLOTS, FILTER_TAGS)) {
+            throw new IllegalArgumentException(
+                    "A gel vat filter has " + FILTER_SLOTS + " slots and " + FILTER_TAGS + " tags, got " + value);
+        }
+        if (!value.equals(filter)) {
+            filter = value;
+            setChanged();
+        }
+    }
+
+    /** Whether the filter passes every drop (an empty deny list), so the lab need not test drops at all. */
+    public boolean keepsEveryDrop() {
+        return filter.mode() == PortFilter.Mode.DENY && filter.isBlank();
     }
 
     /**
@@ -110,13 +183,28 @@ public final class GelVatBlockEntity extends BlockEntity {
             return rollEntity;
         }
         rollEntityKnown = true;
-        EntityType<?> type = mobType(specimen).orElse(null);
+        EntityType<?> type = mobType(specimen()).orElse(null);
         Entity made = type == null ? null : type.create(level, EntitySpawnReason.LOAD);
         if (made != null) {
             made.setPos(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
         }
         rollEntity = made;
         return made;
+    }
+
+    /** The danger class of the specimen's mob; null for an empty vat or a mob that cannot be rolled. */
+    public @Nullable DangerClass dangerClass() {
+        if (!(level instanceof ServerLevel server)) {
+            return null;
+        }
+        Entity mob = rollEntity(server);
+        return mob == null ? null : DangerClasses.classOf(mob.getType());
+    }
+
+    /** The specimen's generation, 0 for an empty vat. */
+    public int generation() {
+        Specimen data = SpecimenItem.data(specimen());
+        return data == null ? 0 : data.generation();
     }
 
     private static Optional<EntityType<?>> mobType(ItemStack stack) {
@@ -172,19 +260,24 @@ public final class GelVatBlockEntity extends BlockEntity {
         }
     }
 
-    /** Whether the vat holds nothing worth keeping on its dropped item. */
+    /** Whether the vat holds nothing worth keeping on its dropped item: no item in a slot and the default filter. */
     public boolean isPristine() {
-        return specimen.isEmpty();
+        for (int slot = 0; slot < SIZE; slot++) {
+            if (!slots.stack(slot).isEmpty() || slots.unknown(slot)) {
+                return false;
+            }
+        }
+        return slots.overflow().isEmpty() && filter.equals(NO_FILTER);
     }
 
-    /** The vat's item with its specimen, for drops. */
+    /** The vat's item with its contents and settings, for drops. */
     public ItemStack toItemStack(HolderLookup.Provider registries) {
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         writeContents(stack, registries);
         return stack;
     }
 
-    /** Puts the specimen on {@code stack} (its block entity data); nothing for an empty vat. */
+    /** Puts the slots and the filter on {@code stack} (its block entity data); nothing for a pristine vat. */
     public void writeContents(ItemStack stack, HolderLookup.Provider registries) {
         if (!isPristine()) {
             CompoundTag data = saveCustomOnly(registries);
@@ -204,8 +297,9 @@ public final class GelVatBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
-        if (!specimen.isEmpty()) {
-            out.store(SPECIMEN, ItemStack.CODEC, specimen);
+        slots.save(out.child(ITEMS));
+        if (!filter.equals(NO_FILTER)) {
+            out.store(FILTER, FILTER_CODEC, filter);
         }
         if (nextRoll >= 0) {
             out.putLong(NEXT_ROLL, nextRoll);
@@ -215,7 +309,11 @@ public final class GelVatBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
-        specimen = in.read(SPECIMEN, ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        in.child(ITEMS).ifPresent(slots::load);
+        if (specimen().isEmpty() && !slots.unknown(SPECIMEN)) {
+            in.read(LEGACY_SPECIMEN, ItemStack.CODEC).ifPresent(stack -> slots.set(SPECIMEN, stack));
+        }
+        filter = in.read(FILTER, FILTER_CODEC).orElse(NO_FILTER);
         nextRoll = in.getLongOr(NEXT_ROLL, -1);
         rollEntity = null;
         rollEntityKnown = false;

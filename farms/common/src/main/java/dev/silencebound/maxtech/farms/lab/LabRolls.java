@@ -10,9 +10,11 @@ import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
@@ -41,12 +43,12 @@ import org.jspecify.annotations.Nullable;
  * ({@link ClassGate}) does not roll. Each rolled specimen pays {@link RollCost} from the hub's tank and MU store, then
  * succeeds with the chance of its generation and class ({@link SuccessCurve}); a failed cycle pays too and drops
  * nothing. A success rolls the mob's loot table once, as a kill by a generic damage source with no player (so no
- * player-kill drops, looting or XP), and every drop goes into the hub's output buffer as stacks. The success rolls use
- * a random seeded from the world seed, the hub's position and the pass's game time, so the same pass rolls the same.
- * The nutrient comes out in a transaction, the MU right after its commit from a store checked before; only then the
- * specimens roll and their drops go in. What does not fit waits in the hub's roll overflow (saved with the hub), so no
- * drop is lost. A lab short of nutrient or MU rolls the due specimens it can pay, in order, and the others wait for
- * their next cycle.
+ * player-kill drops, looting or XP), and every drop the vat's filter passes goes into the hub's output buffer as stacks
+ * (the others are discarded; the cost stays the same). The success rolls use a random seeded from the world seed, the
+ * hub's position and the pass's game time, so the same pass rolls the same. The nutrient comes out in a transaction,
+ * the MU right after its commit from a store checked before; only then the specimens roll and their drops go in. What
+ * does not fit waits in the hub's roll overflow (saved with the hub), so no drop is lost. A lab short of nutrient or MU
+ * rolls the due specimens it can pay, in order, and the others wait for their next cycle.
  * <p>
  * Nothing runs between passes: the task sleeps on a timer until the next specimen is due. Without a hub or without
  * specimens it waits for an event (a vat or the hub joining, a specimen put in) with no timer. A full output, or drops
@@ -76,6 +78,7 @@ public final class LabRolls extends ScheduledTask {
     private long runs;
     private long rolled;
     private long succeeded;
+    private long discarded;
 
     LabRolls(LabNetwork lab, ServerLevel level) {
         super(TaskPriority.BACKGROUND);
@@ -104,6 +107,12 @@ public final class LabRolls extends ScheduledTask {
     @VisibleForTesting
     public long succeeded() {
         return succeeded;
+    }
+
+    /** Items the vats' drop filters discarded so far, for tests. */
+    @VisibleForTesting
+    public long discarded() {
+        return discarded;
     }
 
     /**
@@ -361,7 +370,10 @@ public final class LabRolls extends ScheduledTask {
         }
     }
 
-    /** Rolls {@code vat}'s mob loot table once into {@link #loot}. */
+    /**
+     * Rolls {@code vat}'s mob loot table once into {@link #loot}, keeping only the drops its filter passes; the others
+     * are discarded, as the player chose (PRD 9).
+     */
     private void roll(GelVatBlockEntity vat) {
         Entity mob = vat.rollEntity(level);
         ResourceKey<LootTable> key = mob == null ? null : mob.getLootTable().orElse(null);
@@ -374,6 +386,26 @@ public final class LabRolls extends ScheduledTask {
                 .withParameter(LootContextParams.ORIGIN, mob.position())
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
                 .create(LootContextParamSets.ENTITY);
+        int first = loot.size();
         table.getRandomItems(params, collect);
+        if (vat.keepsEveryDrop()) {
+            return;
+        }
+        SlotFilter<ItemKey> filter = vat.filter();
+        int kept = first;
+        for (int i = first; i < loot.size(); i++) {
+            ItemStack drop = loot.get(i);
+            // Loot functions can leave a stack at 0 (a cow's leather); it is nothing, so it is neither kept nor
+            // counted.
+            if (drop.isEmpty()) {
+                continue;
+            }
+            if (filter.test(ItemKey.of(drop))) {
+                loot.set(kept++, drop);
+            } else {
+                discarded += drop.getCount();
+            }
+        }
+        loot.size(kept);
     }
 }
