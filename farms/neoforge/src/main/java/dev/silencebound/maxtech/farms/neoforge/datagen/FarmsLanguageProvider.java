@@ -89,6 +89,28 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.canister.mediumMb.tooltip", "Medium the medium canister holds, in mB.");
         add("maxtech_farms.configuration.canister.smallMb", "Small canister (mB)");
         add("maxtech_farms.configuration.canister.smallMb.tooltip", "Medium the small canister holds, in mB.");
+        add("maxtech_farms.configuration.danger", "Danger classes");
+        add("maxtech_farms.configuration.danger.classIIScore", "Class II from score");
+        add("maxtech_farms.configuration.danger.classIIScore.tooltip",
+                "Lowest danger score (health + 2 x attack + 3 x armour) of a class II mob; tags override it.");
+        add("maxtech_farms.configuration.danger.classIIIScore", "Class III from score");
+        add("maxtech_farms.configuration.danger.classIIIScore.tooltip",
+                "Lowest danger score (health + 2 x attack + 3 x armour) of a class III mob; tags override it.");
+        add("maxtech_farms.configuration.danger.classIVScore", "Class IV from score");
+        add("maxtech_farms.configuration.danger.classIVScore.tooltip",
+                "Lowest danger score (health + 2 x attack + 3 x armour) of a class IV mob; tags override it.");
+        add("maxtech_farms.configuration.danger.classVScore", "Class V from score");
+        add("maxtech_farms.configuration.danger.classVScore.tooltip",
+                "Lowest danger score (health + 2 x attack + 3 x armour) of a class V mob; tags override it.");
+        add("maxtech_farms.configuration.danger.basicMaxClass", "Basic medium: highest class");
+        add("maxtech_farms.configuration.danger.basicMaxClass.tooltip",
+                "Highest danger class (1 for I to 5 for V) a lab cultures with basic medium in its hub's tank.");
+        add("maxtech_farms.configuration.danger.enrichedMaxClass", "Enriched medium: highest class");
+        add("maxtech_farms.configuration.danger.enrichedMaxClass.tooltip",
+                "Highest danger class (1 for I to 5 for V) a lab cultures with enriched medium in its hub's tank.");
+        add("maxtech_farms.configuration.danger.advancedMaxClass", "Advanced medium: highest class");
+        add("maxtech_farms.configuration.danger.advancedMaxClass.tooltip",
+                "Highest danger class (1 for I to 5 for V) a lab cultures with advanced medium in its hub's tank.");
         add("maxtech_farms.configuration.hub", "Lab hub");
         add("maxtech_farms.configuration.hub.energyCapacity", "Energy capacity (MU)");
         add("maxtech_farms.configuration.hub.energyCapacity.tooltip", "MU the lab hub stores.");
@@ -172,15 +194,59 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.sampler.muPerSample", "Cost per sample (MU)");
         add("maxtech_farms.configuration.sampler.muPerSample.tooltip", "MU the sampler spends on one sample.");
         add("maxtech_farms.configuration.rolls", "Rolls");
-        add("maxtech_farms.configuration.rolls.cycleTicks", "Cycle (ticks)");
-        add("maxtech_farms.configuration.rolls.cycleTicks.tooltip",
-                "Ticks between a lab's batched rolls of its specimens.");
+        add("maxtech_farms.configuration.rolls.cycleTicksI", "Cycle, class I (ticks)");
+        add("maxtech_farms.configuration.rolls.cycleTicksI.tooltip", "Ticks between two rolls of a class I specimen.");
+        add("maxtech_farms.configuration.rolls.cycleTicksII", "Cycle, class II (ticks)");
+        add("maxtech_farms.configuration.rolls.cycleTicksII.tooltip",
+                "Ticks between two rolls of a class II specimen. Placeholder until the balance pass.");
+        add("maxtech_farms.configuration.rolls.cycleTicksIII", "Cycle, class III (ticks)");
+        add("maxtech_farms.configuration.rolls.cycleTicksIII.tooltip",
+                "Ticks between two rolls of a class III specimen. Placeholder until the balance pass.");
+        add("maxtech_farms.configuration.rolls.cycleTicksIV", "Cycle, class IV (ticks)");
+        add("maxtech_farms.configuration.rolls.cycleTicksIV.tooltip",
+                "Ticks between two rolls of a class IV specimen. Placeholder until the balance pass.");
+        add("maxtech_farms.configuration.rolls.cycleTicksV", "Cycle, class V (ticks)");
+        add("maxtech_farms.configuration.rolls.cycleTicksV.tooltip",
+                "Ticks between two rolls of a class V specimen. Placeholder until the balance pass.");
+        add("maxtech_farms.configuration.rolls.costPercentI", "Cost, class I (%)");
+        add("maxtech_farms.configuration.rolls.costPercentI.tooltip",
+                "Nutrient and MU per roll of a class I specimen, in percent of the base cost.");
+        add("maxtech_farms.configuration.rolls.costPercentII", "Cost, class II (%)");
+        add("maxtech_farms.configuration.rolls.costPercentII.tooltip",
+                "Nutrient and MU per roll of a class II specimen, in percent of the base cost. Placeholder until the balance pass.");
+        add("maxtech_farms.configuration.rolls.costPercentIII", "Cost, class III (%)");
+        add("maxtech_farms.configuration.rolls.costPercentIII.tooltip",
+                "Nutrient and MU per roll of a class III specimen, in percent of the base cost. Placeholder until the balance pass.");
+        add("maxtech_farms.configuration.rolls.costPercentIV", "Cost, class IV (%)");
+        add("maxtech_farms.configuration.rolls.costPercentIV.tooltip",
+                "Nutrient and MU per roll of a class IV specimen, in percent of the base cost. Placeholder until the balance pass.");
+        add("maxtech_farms.configuration.rolls.costPercentV", "Cost, class V (%)");
+        add("maxtech_farms.configuration.rolls.costPercentV.tooltip",
+                "Nutrient and MU per roll of a class V specimen, in percent of the base cost. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.muPerRoll", "Energy per roll (MU)");
         add("maxtech_farms.configuration.rolls.muPerRoll.tooltip",
                 "MU one roll of one specimen takes from the hub's store; scales with the output.");
         add("maxtech_farms.configuration.rolls.nutrientPerRoll", "Nutrient per roll (mB)");
         add("maxtech_farms.configuration.rolls.nutrientPerRoll.tooltip",
                 "Nutrient one roll of one specimen takes from the hub's tank, in mB; scales with the output.");
+        add("maxtech_farms.configuration.success", "Success chance");
+        add("maxtech_farms.configuration.success.curve", "Curve (generation=percent)");
+        add("maxtech_farms.configuration.success.curve.tooltip",
+                "Chance a class I specimen's cycle succeeds, by generation: generation=percent pairs, linear between.");
+        add("maxtech_farms.configuration.success.maxPercent", "Highest chance (%)");
+        add("maxtech_farms.configuration.success.maxPercent.tooltip", "Highest chance in percent a cycle can have.");
+        add("maxtech_farms.configuration.success.startII", "Start chance, class II (%)");
+        add("maxtech_farms.configuration.success.startII.tooltip",
+                "Chance in percent of a generation 1 class II specimen; the curve shifts by its distance to the curve's first point.");
+        add("maxtech_farms.configuration.success.startIII", "Start chance, class III (%)");
+        add("maxtech_farms.configuration.success.startIII.tooltip",
+                "Chance in percent of a generation 1 class III specimen; the curve shifts by its distance to the curve's first point.");
+        add("maxtech_farms.configuration.success.startIV", "Start chance, class IV (%)");
+        add("maxtech_farms.configuration.success.startIV.tooltip",
+                "Chance in percent of a generation 1 class IV specimen; the curve shifts by its distance to the curve's first point.");
+        add("maxtech_farms.configuration.success.startV", "Start chance, class V (%)");
+        add("maxtech_farms.configuration.success.startV.tooltip",
+                "Chance in percent of a generation 1 class V specimen; the curve shifts by its distance to the curve's first point.");
         add("message.maxtech_farms.fluid_port.feeds", "Feeds the lab hub");
         add("message.maxtech_farms.gel_vat.empty", "No specimen in the gel vat");
         add("message.maxtech_farms.gel_vat.no_lab", "Not connected to a lab hub");
@@ -192,6 +258,11 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("message.maxtech_farms.sampler.no_charge", "The sampler needs charge");
         add("message.maxtech_farms.sampler.no_vial", "The sampler needs a vial in your inventory");
         add("message.maxtech_farms.sampler.player", "Players can't be sampled");
+        add("specimen.maxtech_farms.danger_class.i", "Class I");
+        add("specimen.maxtech_farms.danger_class.ii", "Class II");
+        add("specimen.maxtech_farms.danger_class.iii", "Class III");
+        add("specimen.maxtech_farms.danger_class.iv", "Class IV");
+        add("specimen.maxtech_farms.danger_class.v", "Class V");
         add("specimen.maxtech_farms.kind.animal", "Animal");
         add("specimen.maxtech_farms.kind.crop", "Crop");
         add("specimen.maxtech_farms.kind.mineral", "Mineral");
@@ -210,6 +281,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.sampler.speed", "Scan speed");
         add("tooltip.maxtech_farms.sampler.speed_value", "x%s");
         add("tooltip.maxtech_farms.sampler.usage", "Hold use on a mob to take a specimen");
+        add("tooltip.maxtech_farms.specimen.danger_class", "Danger: %s");
         add("tooltip.maxtech_farms.sampler.vial", "Uses one vial from your inventory per sample");
         add("tooltip.maxtech_farms.upgrade.effect", "%s: %s");
         add("tooltip.maxtech_farms.upgrade.usage", "Craft with a sampler to upgrade it");

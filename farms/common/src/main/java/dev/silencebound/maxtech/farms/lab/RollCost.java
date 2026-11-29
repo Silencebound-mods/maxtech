@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.farms.lab;
 
 /**
- * What a lab's rolls cost (Farms PRD 9: cost scales with output). One roll of one specimen costs the configured
- * nutrient and MU per kill it rolls; in FM1 every specimen rolls one kill per cycle (batch upgrades multiply it later),
- * so twice the kills cost twice the nutrient and MU. A roll costs the same whatever the loot table gives. A lab short
- * of nutrient or MU rolls as many of its specimens as it can pay (brownout slows the lab instead of stopping it). Pure;
- * sums saturate at {@link Long#MAX_VALUE}.
+ * What a lab's rolls cost (Farms PRD 9: cost scales with output and danger class). One cycle of one specimen costs the
+ * configured nutrient and MU per kill it rolls, times its class's cost percent ({@code rolls.costPercentI} to
+ * {@code V}); in FM2 every specimen rolls one kill per cycle (batch upgrades multiply it later), so twice the kills
+ * cost twice the nutrient and MU. A cycle costs the same whether it succeeds or not and whatever the loot table gives.
+ * A lab short of nutrient or MU rolls the specimens it can pay, in order (brownout slows the lab instead of stopping
+ * it). Pure; results saturate at {@link Long#MAX_VALUE}.
  */
 final class RollCost {
     private RollCost() {
@@ -20,24 +21,22 @@ final class RollCost {
     }
 
     /**
-     * How many of {@code wanted} specimens, each rolling {@code killsEach} kills, the lab can pay from {@code nutrient}
-     * mB and {@code mu} MU; 0 to {@code wanted}.
+     * One specimen's cost per cycle: {@code kills} kills at {@code perKill} each, times {@code classPercent} / 100,
+     * rounded down; 0 for a free roll or a class percent of 0 or less.
      */
-    static int affordable(int wanted, int killsEach, long nutrientPerKill, long nutrient, long muPerKill, long mu) {
-        if (wanted <= 0) {
+    static long forSpecimen(long perKill, long kills, int classPercent) {
+        long base = scaled(perKill, kills);
+        if (base == 0 || classPercent <= 0) {
             return 0;
         }
-        long each = Math.max(1, killsEach);
-        long byNutrient = paid(scaled(nutrientPerKill, each), nutrient);
-        long byMu = paid(scaled(muPerKill, each), mu);
-        return (int) Math.min(wanted, Math.min(byNutrient, byMu));
+        if (base > Long.MAX_VALUE / classPercent) {
+            return base / 100 > Long.MAX_VALUE / classPercent ? Long.MAX_VALUE : base / 100 * classPercent;
+        }
+        return base * classPercent / 100;
     }
 
-    /** How many specimens at {@code each} fit in {@code available}; unbounded for a free roll. */
-    private static long paid(long each, long available) {
-        if (each <= 0) {
-            return Long.MAX_VALUE;
-        }
-        return Math.max(0, available) / each;
+    /** Whether {@code cost} more fits in {@code available} after {@code spent}; a free cost always fits. */
+    static boolean fits(long spent, long cost, long available) {
+        return cost <= 0 || (cost <= available && spent <= available - cost);
     }
 }
