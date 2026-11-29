@@ -4,6 +4,17 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
@@ -25,14 +36,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -45,12 +54,6 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The redstone mode of ports and interfaces (B09 item 9; the IO port's are in {@link IoPortGameTests}): with signal,
@@ -73,8 +76,7 @@ public final class RedstoneModeGameTests {
     private static final long POWER = 100_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -102,9 +104,9 @@ public final class RedstoneModeGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -224,8 +226,7 @@ public final class RedstoneModeGameTests {
         TestStorage.TestDevice drive = network(helper);
         drive.provider.setDirect(COBBLE, 100);
         helper.setBlock(DEVICE, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                DEVICE, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, DEVICE, InterfaceBlockEntity.class);
         iface.worker().redstone().setMode(RedstoneMode.WITH_SIGNAL);
         iface.worker().config().setItem(0, new ItemStack(Items.COBBLESTONE, 16));
         helper.startSequence().thenIdle(40).thenExecute(() -> {
@@ -233,7 +234,7 @@ public final class RedstoneModeGameTests {
             ResourceHandler<ItemResource> items = helper.getLevel().getCapability(Capabilities.Item.BLOCK,
                     helper.absolutePos(DEVICE), Direction.UP);
             if (items == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no item handler");
+                throw new GameTestAssertException("no item handler");
             }
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(
@@ -278,8 +279,7 @@ public final class RedstoneModeGameTests {
                 item.useOn(new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, item,
                         new BlockHitResult(target.getCenter(), Direction.UP, target, false))).consumesAction(),
                 "placing");
-        PortBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                other, PortBlockEntity.class);
+        PortBlockEntity placed = GameTestHelpers.getBlockEntity(helper, other, PortBlockEntity.class);
         helper.assertValueEqual(placed.redstone().mode(), RedstoneMode.PULSE, "placed mode");
         // A save and load.
         port.redstone().setMode(RedstoneMode.WITHOUT_SIGNAL);
@@ -298,10 +298,8 @@ public final class RedstoneModeGameTests {
         BlockPos secondPos = new BlockPos(8, 1, 6);
         helper.setBlock(firstPos, InterfaceContent.INTERFACE.get());
         helper.setBlock(secondPos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity first = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                firstPos, InterfaceBlockEntity.class);
-        InterfaceBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                secondPos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity first = GameTestHelpers.getBlockEntity(helper, firstPos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity second = GameTestHelpers.getBlockEntity(helper, secondPos, InterfaceBlockEntity.class);
         InterfaceMenu ifaceMenu = InterfaceMenu.forDevice(2, player.getInventory(), first);
         helper.assertTrue(ifaceMenu.clickMenuButton(player, InterfaceMenu.REDSTONE_BACK), "interface button");
         helper.assertValueEqual(first.redstone().mode(), RedstoneMode.WITHOUT_SIGNAL, "interface back from ignore");
@@ -342,14 +340,12 @@ public final class RedstoneModeGameTests {
     private static PortBlockEntity port(GameTestHelper helper, PortMode mode) {
         helper.setBlock(DEVICE, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, DEVICE,
-                PortBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, DEVICE, PortBlockEntity.class);
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper, ItemStack... stacks) {
         helper.setBlock(INVENTORY, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                INVENTORY, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, INVENTORY, ChestBlockEntity.class);
         for (int i = 0; i < stacks.length; i++) {
             chest.setItem(i, stacks[i]);
         }

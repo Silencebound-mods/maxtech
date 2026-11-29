@@ -4,6 +4,14 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ClusterStats;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -25,26 +33,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The controller's upgrade cards (M7R item 2): the slots grow and shrink with the multiblock and no card is lost or
@@ -56,8 +59,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 public final class ControllerCardGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -88,9 +90,9 @@ public final class ControllerCardGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(plain, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(plain, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -99,8 +101,7 @@ public final class ControllerCardGameTests {
         ControllerCards cards = NetworkGameTests.controllerEntity(helper, core).cards();
         for (int i = 0; i < count; i++) {
             if (!cards.insert(card(kind), ClusterStats.Cards.fromConfig()).isEmpty()) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(
-                        ("card " + i + " of " + kind + " refused"));
+                throw new GameTestAssertException(("card " + i + " of " + kind + " refused"));
             }
         }
     }
@@ -268,7 +269,7 @@ public final class ControllerCardGameTests {
     private static StorageTransfer transfer(TestStorage.TestDevice device) {
         StorageTransfer transfer = device.deviceLink().transfer();
         if (transfer == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("device in no network");
+            throw new GameTestAssertException("device in no network");
         }
         return transfer;
     }
@@ -291,13 +292,13 @@ public final class ControllerCardGameTests {
                     install(helper, core, CardKind.SURGE_REGULATOR, 1);
                     helper.getLevel().destroyBlock(helper.absolutePos(core), true);
                 }).thenWaitUntil(() -> {
-                    ControllerBlockEntity successor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, next, ControllerBlockEntity.class);
+                    ControllerBlockEntity successor = GameTestHelpers.getBlockEntity(helper, next,
+                            ControllerBlockEntity.class);
                     helper.assertTrue(successor.isPrimary(), "the next block took over");
                     helper.assertValueEqual(successor.cards().usable(), 5, "two blocks: 5 slots");
                 }).thenExecute(() -> {
-                    ControllerBlockEntity successor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, next, ControllerBlockEntity.class);
+                    ControllerBlockEntity successor = GameTestHelpers.getBlockEntity(helper, next,
+                            ControllerBlockEntity.class);
                     helper.assertValueEqual(held(successor.cards()), 4, "all four cards moved");
                     helper.assertValueEqual(successor.cards(CardKind.BATCH_AMPLIFIER), 2, "amplifiers");
                     helper.assertValueEqual(successor.stats().surgeReservePercent(), 10, "the regulator works");
@@ -335,9 +336,8 @@ public final class ControllerCardGameTests {
                     helper.assertValueEqual(controller.cards(CardKind.SURGE_REGULATOR), 1, "the regulator");
                     helper.assertValueEqual(held(controller.cards()), 5, "five held");
                     helper.assertValueEqual(
-                            held(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                                    .getBlockEntity(helper, b, ControllerBlockEntity.class).cards()),
-                            0, "B holds none");
+                            held(GameTestHelpers.getBlockEntity(helper, b, ControllerBlockEntity.class).cards()), 0,
+                            "B holds none");
                     helper.assertValueEqual(droppedCards(helper, b), 1, "one amplifier dropped at B");
                 }).thenSucceed();
     }

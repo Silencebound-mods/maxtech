@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -25,8 +28,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -43,7 +46,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * M6e area F: the usage report book, the security screen's trust marks and added players, and P2P links under the
@@ -214,8 +216,7 @@ public final class ServerSecurityGameTests {
         BlockPos endPos = NetworkGameTests.at(2);
         helper.setBlock(endPos,
                 P2PContent.block(P2PKind.ITEM).get().defaultBlockState().setValue(P2PBlock.FACING, Direction.SOUTH));
-        P2PBlockEntity end = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, endPos,
-                P2PBlockEntity.class);
+        P2PBlockEntity end = GameTestHelpers.getBlockEntity(helper, endPos, P2PBlockEntity.class);
         end.setOwner(OwnerRecord.of(owner));
         BlockPos module = core.above();
         helper.startSequence()
@@ -254,7 +255,7 @@ public final class ServerSecurityGameTests {
                 return i;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(("no row for " + player));
+        throw new GameTestAssertException(("no row for " + player));
     }
 
     private static FakePlayer fake(ServerLevel level, String name) {

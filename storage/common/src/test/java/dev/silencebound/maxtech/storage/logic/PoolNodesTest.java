@@ -7,9 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
+import java.lang.management.ManagementFactory;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -103,7 +107,7 @@ class PoolNodesTest {
     @Test
     void plannerGrowsForLargePools() {
         boolean[] idle = new boolean[40];
-        java.util.Arrays.fill(idle, true);
+        Arrays.fill(idle, true);
         long[] shares = plan(Pools.SPREAD_EVENLY, 80, idle, new long[40], 0);
         for (long share : shares) {
             assertEquals(2, share);
@@ -269,11 +273,10 @@ class PoolNodesTest {
 
     @Test
     void runsAllocateNothing() {
-        java.lang.management.ThreadMXBean bean = java.lang.management.ManagementFactory.getThreadMXBean();
-        org.junit.jupiter.api.Assumptions.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
+        java.lang.management.ThreadMXBean bean = ManagementFactory.getThreadMXBean();
+        Assumptions.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) bean;
-        org.junit.jupiter.api.Assumptions
-                .assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
+        Assumptions.assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
         CompiledGraph<String> graph = send("spread_evenly")
                 .node(3, NodeTypes.POOL_STATUS, s -> s.withText("label", "furnaces"))
                 .node(4, NodeTypes.POOL_MEMBER_IDLE,
@@ -372,7 +375,7 @@ class PoolNodesTest {
                 new SettingValue.Text<>("above"));
         CardEdits.Result<String> limit = CardEdits.set(when.graph().orElseThrow(), 2, "idle_limit",
                 new SettingValue.Num<>(3));
-        LogicNode<String> node = java.util.Objects.requireNonNull(limit.graph().orElseThrow().node(2));
+        LogicNode<String> node = Objects.requireNonNull(limit.graph().orElseThrow().node(2));
         assertEquals(Optional.of("spread_evenly"), node.settings().text("strategy"));
         assertEquals(1L, node.settings().number("amount").orElseThrow(), "clamped to at least one");
         assertEquals(Optional.of("above"), node.settings().text("idle_when"));
@@ -383,8 +386,8 @@ class PoolNodesTest {
 
     @Test
     void templateFeedsAFurnaceArray() {
-        LogicGraph<String> graph = java.util.Objects
-                .requireNonNull(BuiltInTemplates.all(id -> id).get("feed_furnace_array")).graph();
+        LogicGraph<String> graph = Objects.requireNonNull(BuiltInTemplates.all(id -> id).get("feed_furnace_array"))
+                .graph();
         CompileResult<String> result = LogicCompiler.compile(graph, 64);
         assertFalse(result.paused(), result.errors()::toString);
         List<String> lines = RuleCardsTest.text(RuleCards.build(graph, LANG, item -> item));

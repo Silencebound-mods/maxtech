@@ -4,6 +4,12 @@ import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.guide.GuideContent;
 import dev.silencebound.maxtech.storage.guide.StorageManualItem;
@@ -27,6 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -36,14 +43,12 @@ import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
@@ -64,8 +69,8 @@ import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.resource.ResourcePackLoader;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.neoforged.neoforgespi.language.IModFileInfo;
 import org.jspecify.annotations.Nullable;
 
@@ -119,8 +124,7 @@ public final class GuideGameTests {
             "usage_report_book", "quarantine_tag", "sensor", "sensor_part", "logic_controller", "logic_remote",
             "storage_block_tier_1");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> GuideGameTests::pages);
@@ -137,9 +141,9 @@ public final class GuideGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("guide"));
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 20, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -228,8 +232,7 @@ public final class GuideGameTests {
      */
     @SuppressWarnings("removal") // makeMockServerPlayerInLevel is the way to put a player on the player list
     private static void advancements(GameTestHelper helper) {
-        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         AdvancementHolder previous = null;
         int lastStep = 0;
         for (StorageAdvancements.Entry entry : StorageAdvancements.STEPS) {
@@ -237,8 +240,7 @@ public final class GuideGameTests {
             lastStep = entry.step();
             AdvancementHolder holder = helper.getLevel().getServer().getAdvancements().get(entry.id());
             if (holder == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(
-                        ("advancement " + entry.id() + " is not loaded"));
+                throw new GameTestAssertException(("advancement " + entry.id() + " is not loaded"));
             }
             helper.assertValueEqual(previous == null ? Optional.empty() : Optional.of(previous.id()),
                     holder.value().parent(), "parent of " + entry.id());
@@ -450,8 +452,7 @@ public final class GuideGameTests {
                 "GuideME's items are registered");
         ItemStack manual = new ItemStack(GuideContent.STORAGE_MANUAL.get());
         if (!(manual.getItem() instanceof StorageManualItem book)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "the manual should be a StorageManualItem");
+            throw new GameTestAssertException("the manual should be a StorageManualItem");
         }
         helper.assertValueEqual(MaxtechStorage.id("guide"), book.guide(), "the manual's guide");
         helper.assertTrue(
@@ -459,11 +460,10 @@ public final class GuideGameTests {
                 "the guide's start page ships in GuideME's folder for its id");
 
         ResourceKey<Recipe<?>> key = ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("storage_manual"));
-        RecipeHolder<?> recipe = helper.getLevel().getRecipeManager().byKey(key.location()).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException("the manual's recipe should load"));
+        RecipeHolder<?> recipe = helper.getLevel().getRecipeManager().byKey(key.location())
+                .orElseThrow(() -> new GameTestAssertException("the manual's recipe should load"));
         if (!(recipe.value() instanceof ShapelessRecipe shapeless)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("the manual's recipe is shapeless: " + recipe.value()));
+            throw new GameTestAssertException(("the manual's recipe is shapeless: " + recipe.value()));
         }
         // The c:gems/lumen_quartz ingredient holds Storage's lumen quartz.
         ItemStack quartz = new ItemStack(BuiltInRegistries.ITEM.get(MaxtechStorage.id("lumen_quartz")));
@@ -472,8 +472,8 @@ public final class GuideGameTests {
         helper.assertFalse(
                 shapeless.matches(CraftingInput.of(1, 1, List.of(new ItemStack(Items.BOOK))), helper.getLevel()),
                 "a book alone makes nothing");
-        helper.assertTrue(shapeless.assemble(input, java.util.Objects
-                .requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer()).registryAccess())
+        helper.assertTrue(shapeless
+                .assemble(input, Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess())
                 .is(GuideContent.STORAGE_MANUAL.get()), "the result");
 
         CreativeModeTab tab = ModCreativeTabs.STORAGE.get();

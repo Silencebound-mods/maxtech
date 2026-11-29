@@ -3,10 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.NetworkCommand;
 import dev.silencebound.maxtech.storage.network.NetworkProfiler;
-import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,8 +18,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
@@ -25,7 +27,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The network profiler (M7C item 26): of two networks, the one whose device works hard every tick comes first in the
@@ -79,7 +80,7 @@ public final class NetworkProfileGameTests {
         try {
             return dispatcher.execute(command, source);
         } catch (CommandSyntaxException e) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((command + ": " + e.getMessage()));
+            throw new GameTestAssertException((command + ": " + e.getMessage()));
         }
     }
 

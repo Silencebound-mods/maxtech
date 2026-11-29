@@ -4,6 +4,11 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
@@ -20,19 +25,18 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,7 +47,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
@@ -61,8 +64,7 @@ public final class DisplayTerminalGameTests {
     private static final int PAUSE = DisplayTerminal.COOLDOWN_TICKS + 1;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -93,10 +95,10 @@ public final class DisplayTerminalGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event
                 .registerEnvironment(MaxtechStorage.id("display_terminal"), StorageTestEnvironment.plain());
         for (String name : NAMES) {
-            event.registerTest(MaxtechStorage.id(name), new FunctionGameTestInstance(
-                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)),
-                    new TestData<>(environment, StorageTests.SMALL, 200, 0, true)));
+            event.registerTest(MaxtechStorage.id(name),
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, StorageTests.SMALL, 200, 0, true)));
         }
     }
 
@@ -144,9 +146,7 @@ public final class DisplayTerminalGameTests {
         setup.then(helper, () -> {
             setup.device.provider.setDirect(DIRT, TestStorage.DEVICE_CAPACITY);
             setup.owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COBBLESTONE, 10));
-            helper.assertTrue(
-                    use(helper,
-                            setup.owner) == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
+            helper.assertTrue(use(helper, setup.owner) == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
                     "a refused store did not fall through to the settings");
             helper.assertValueEqual(setup.owner.getMainHandItem().getCount(), 10, "held after storing into a full net");
             helper.assertValueEqual(stored(setup), 0L, "stored into a full network");
@@ -172,9 +172,7 @@ public final class DisplayTerminalGameTests {
             setup.device.provider.setDirect(COBBLE, 50);
             ServerPlayer stranger = near(helper, NetworkGameTests.player(helper.getLevel(), "display_stranger"));
             stranger.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COBBLESTONE, 10));
-            helper.assertTrue(
-                    use(helper,
-                            stranger) == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
+            helper.assertTrue(use(helper, stranger) == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
                     "the stranger's refused store did not fall through");
             attack(helper, stranger, true);
             helper.assertValueEqual(stranger.getMainHandItem().getCount(), 10, "the stranger's stack");
@@ -224,17 +222,14 @@ public final class DisplayTerminalGameTests {
                     continue;
                 }
                 setup.panel.applyToWall(SHOWS_COBBLE.withSource(source));
-                helper.assertTrue(use(helper,
-                        setup.owner) == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
+                helper.assertTrue(use(helper, setup.owner) == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
                         "a " + source.getSerializedName() + " screen took the item use");
                 attack(helper, setup.owner, false);
                 helper.assertValueEqual(carried(setup.owner), 10,
                         "cobblestone after a " + source.getSerializedName() + " screen");
             }
             setup.panel.applyToWall(SHOWS_COBBLE.withItem(DIRT));
-            helper.assertTrue(
-                    use(helper,
-                            setup.owner) == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
+            helper.assertTrue(use(helper, setup.owner) == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
                     "a dirt screen took cobblestone");
             helper.assertValueEqual(setup.owner.getMainHandItem().getCount(), 10, "the held stack");
             helper.assertValueEqual(stored(setup), 50L, "stored");
@@ -260,7 +255,7 @@ public final class DisplayTerminalGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             if (!(PartGameTests.part(helper, PartGameTests.parts(helper, 2), Direction.NORTH) instanceof DisplayPart p)
                     || p.deviceLink().network() == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the part is in no network");
+                throw new GameTestAssertException("the part is in no network");
             }
         }).thenExecute(() -> {
             NetworkGameTests.power(helper, controller, 10_000);
@@ -292,9 +287,7 @@ public final class DisplayTerminalGameTests {
         Setup setup = setup(helper, SHOWS_COBBLE.withItem(namedKey));
         setup.then(helper, () -> {
             setup.owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COBBLESTONE, 5));
-            helper.assertTrue(
-                    use(helper,
-                            setup.owner) == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
+            helper.assertTrue(use(helper, setup.owner) == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
                     "plain cobblestone was taken by a renamed screen");
             setup.owner.setItemInHand(InteractionHand.MAIN_HAND, named.copy());
             helper.assertTrue(use(helper, setup.owner).consumesAction(), "the renamed store");
@@ -354,7 +347,7 @@ public final class DisplayTerminalGameTests {
         }).thenSucceed();
     }
 
-    private static net.minecraft.world.ItemInteractionResult use(GameTestHelper helper, ServerPlayer player) {
+    private static ItemInteractionResult use(GameTestHelper helper, ServerPlayer player) {
         BlockPos abs = helper.absolutePos(NetworkGameTests.at(3));
         return helper.getLevel().getBlockState(abs).useItemOn(player.getMainHandItem(), helper.getLevel(), player,
                 InteractionHand.MAIN_HAND, new BlockHitResult(abs.getCenter(), Direction.NORTH, abs, false));

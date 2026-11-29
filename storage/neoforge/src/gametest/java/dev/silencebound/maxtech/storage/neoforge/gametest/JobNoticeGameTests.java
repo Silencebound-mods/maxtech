@@ -2,27 +2,27 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Blocks;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.JobNotice;
 import dev.silencebound.maxtech.storage.crafting.job.JobNotices;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
+import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
+import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
+import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
@@ -36,15 +36,17 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Who hears about crafting jobs (B09 item 21d): the requester gets each live state once (waiting for a CPU, running)
@@ -140,8 +142,7 @@ public final class JobNoticeGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(STICKS));
         helper.setBlock(TERMINAL, TerminalContent.TERMINAL.get());
         if (cpu) {
@@ -151,10 +152,9 @@ public final class JobNoticeGameTests {
     }
 
     private static NetworkState network(GameTestHelper helper) {
-        NetworkState network = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class).network();
+        NetworkState network = GameTestHelpers.getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class).network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal is in no network");
+            throw new GameTestAssertException("the terminal is in no network");
         }
         return network;
     }
@@ -186,8 +186,7 @@ public final class JobNoticeGameTests {
     private static JobToastPayload last(ServerPlayer player) {
         List<JobToastPayload> list = sent(player);
         if (list.isEmpty()) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("nothing sent to " + player.getGameProfile().getName()));
+            throw new GameTestAssertException(("nothing sent to " + player.getGameProfile().getName()));
         }
         return list.getLast();
     }
@@ -309,8 +308,8 @@ public final class JobNoticeGameTests {
         helper.setBlock(providerPos.south(), AssemblerContent.ASSEMBLER.get());
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.SOUTH));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0,
                 PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.CRAFTING,
                         List.of(new PatternInput(new PatternIngredient.Exact(LOG), 1, Optional.empty(), false)),

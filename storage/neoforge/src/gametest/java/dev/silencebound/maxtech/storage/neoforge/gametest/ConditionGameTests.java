@@ -3,6 +3,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
@@ -26,8 +30,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,8 +45,6 @@ import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The condition switch (M6c area C): each condition drives a lamp next to the block form, the part lights only the
@@ -93,8 +95,8 @@ public final class ConditionGameTests {
         helper.setBlock(NetworkGameTests.at(3), ConditionContent.SWITCH.get());
         helper.setBlock(NetworkGameTests.at(3).above(), Blocks.REDSTONE_LAMP);
         NetworkGameTests.power(helper, controller, 1_000_000);
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                ConditionSwitchBlockEntity.class);
         entity.worker().setSettings(settings);
         return entity;
     }
@@ -106,7 +108,7 @@ public final class ConditionGameTests {
     private static NetworkState network(ConditionSwitchBlockEntity entity) {
         NetworkState network = entity.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the switch is in no network");
+            throw new GameTestAssertException("the switch is in no network");
         }
         return network;
     }
@@ -180,8 +182,8 @@ public final class ConditionGameTests {
         helper.setBlock(NetworkGameTests.at(2).above(), Blocks.REDSTONE_LAMP);
         TestStorage.TestDevice device = NetworkGameTests.device(helper, NetworkGameTests.at(3));
         NetworkGameTests.power(helper, controller, 1_000_000);
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(2), ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                ConditionSwitchBlockEntity.class);
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.OVERLOAD).withThreshold(50));
         BlockPos lamp = NetworkGameTests.at(2).above();
         List<BlockPos> more = List.of(new BlockPos(3, 1, 0), new BlockPos(3, 1, 2), new BlockPos(3, 2, 1),
@@ -270,7 +272,7 @@ public final class ConditionGameTests {
         helper.setBlock(cable.above(), Blocks.REDSTONE_LAMP);
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), helper.absolutePos(cable));
         if (parts == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable parts");
+            throw new GameTestAssertException("no cable parts");
         }
         ItemStack stack = new ItemStack(ConditionContent.SWITCH_PART_ITEM.get());
         stack.set(ModDataComponents.CONDITION.get(), count(COBBLE, false, 5));
@@ -284,7 +286,7 @@ public final class ConditionGameTests {
                         helper.assertValueEqual(part.lookVariant(), 1, "look");
                         helper.assertValueEqual(part.worker().settings().threshold(), 5L, "settings from the item");
                     } else {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no switch part");
+                        throw new GameTestAssertException("no switch part");
                     }
                 }).thenSucceed();
     }

@@ -7,6 +7,16 @@ import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
@@ -20,20 +30,18 @@ import dev.silencebound.maxtech.storage.port.PortMenu;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
@@ -42,18 +50,15 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * Storage ports (M6a area 4): import and export through real handlers, the filter, the rate, the energy cap, and the
@@ -76,8 +81,7 @@ public final class PortGameTests {
     private static final long POWER = 1000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -118,17 +122,16 @@ public final class PortGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
         // A cost per item, which the presets leave at 0, so a low buffer shrinks an operation.
         Holder<TestEnvironmentDefinition<?>> perItem = event.registerEnvironment(MaxtechStorage.id(ENERGY_CAPS),
                 new StorageTestEnvironment("network.energy.perUnit", "1", false));
         event.registerTest(MaxtechStorage.id(ENERGY_CAPS),
                 new FunctionGameTestInstance(
-                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                                MaxtechStorage.id(ENERGY_CAPS)),
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(ENERGY_CAPS)),
                         new TestData<>(perItem, STRUCTURE, 400, 0, true)));
     }
 
@@ -182,8 +185,8 @@ public final class PortGameTests {
     private static void mixedOneSlotBreaks(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
         helper.setBlock(INVENTORY, PortTestContent.FLAKY.get());
-        PortTestContent.FlakyInventory inventory = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, INVENTORY, PortTestContent.FlakyInventory.class);
+        PortTestContent.FlakyInventory inventory = GameTestHelpers.getBlockEntity(helper, INVENTORY,
+                PortTestContent.FlakyInventory.class);
         inventory.handler.flakySlot = 1;
         inventory.handler.set(0, ItemResource.of(Items.COBBLESTONE), 4);
         inventory.handler.set(1, ItemResource.of(Items.DIRT), 4);
@@ -223,7 +226,7 @@ public final class PortGameTests {
                     FeBuffer buffer = NetworkGameTests.controllerEntity(helper, CONTROLLER).buffer();
                     StorageTransfer transfer = port.deviceLink().transfer();
                     if (transfer == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no transfer");
+                        throw new GameTestAssertException("no transfer");
                     }
                     long operations = network.operations();
                     // The energy runs out between the moves and the payment.
@@ -397,8 +400,8 @@ public final class PortGameTests {
     private static void rollbackOnShortExtract(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
         helper.setBlock(INVENTORY, PortTestContent.FLAKY.get());
-        PortTestContent.FlakyInventory inventory = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, INVENTORY, PortTestContent.FlakyInventory.class);
+        PortTestContent.FlakyInventory inventory = GameTestHelpers.getBlockEntity(helper, INVENTORY,
+                PortTestContent.FlakyInventory.class);
         inventory.handler.set(0, ItemResource.of(Items.COBBLESTONE), 64);
         PortBlockEntity port = port(helper, PortMode.IMPORT);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(port.network() != null, "port not in a network"))
@@ -422,11 +425,10 @@ public final class PortGameTests {
         NetworkGameTests.power(helper, CONTROLLER, POWER);
         helper.setBlock(DRIVE, PortTestContent.CHEST_DEVICE.get());
         helper.setBlock(source, Blocks.CHEST);
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, source, ChestBlockEntity.class)
-                .setItem(0, new ItemStack(Items.COBBLESTONE, 64));
-        PortTestContent.ChestDevice drive = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, DRIVE, PortTestContent.ChestDevice.class);
+        GameTestHelpers.getBlockEntity(helper, source, ChestBlockEntity.class).setItem(0,
+                new ItemStack(Items.COBBLESTONE, 64));
+        PortTestContent.ChestDevice drive = GameTestHelpers.getBlockEntity(helper, DRIVE,
+                PortTestContent.ChestDevice.class);
         NetworkGameTests.cables(helper, 2, 2, CableContent.STORAGE_CABLE_TIER_1.type().get());
         ChestBlockEntity target = chest(helper);
         PortBlockEntity[] port = new PortBlockEntity[1];
@@ -436,8 +438,7 @@ public final class PortGameTests {
             helper.assertTrue(drive.network() == network, "chest device not in the network");
         }).thenExecute(() -> {
             // Behind the network's back: the provider reports nothing about this.
-            dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, source, ChestBlockEntity.class).clearContent();
+            GameTestHelpers.getBlockEntity(helper, source, ChestBlockEntity.class).clearContent();
             port[0] = port(helper, PortMode.EXPORT);
             port[0].filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         }).thenWaitUntil(() -> helper.assertTrue(port[0].network() != null, "port not in a network")).thenIdle(60)
@@ -452,8 +453,8 @@ public final class PortGameTests {
                     }
                     helper.assertValueEqual(network.storedEnergy(), POWER, "FE");
                     helper.assertValueEqual(
-                            count(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                                    source, ChestBlockEntity.class), Items.COBBLESTONE),
+                            count(GameTestHelpers.getBlockEntity(helper, source, ChestBlockEntity.class),
+                                    Items.COBBLESTONE),
                             0, "cobblestone back in the source chest");
                 }).thenSucceed();
     }
@@ -490,8 +491,7 @@ public final class PortGameTests {
         NetworkGameTests.cables(helper, 2, 2, CableContent.STORAGE_CABLE_TIER_1.type().get());
         // Facing north, its back is south: the cable at x 2 touches its west side.
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.NORTH));
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
-                PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
         helper.startSequence().thenIdle(10)
                 .thenExecute(() -> helper.assertTrue(
                         port.network() == null || port.network() != NetworkGameTests.state(helper, CONTROLLER),
@@ -590,8 +590,7 @@ public final class PortGameTests {
         Optional<RecipeHolder<CraftingRecipe>> recipe = CrafterBlock.getPotentialResults(helper.getLevel(), input);
         helper.assertTrue(recipe.isPresent(), "a crafting recipe makes " + output);
         ItemStack result = recipe.orElseThrow().value().assemble(input,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess());
+                Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess());
         helper.assertTrue(result.is(output), "crafted " + result + ", wanted " + output);
         helper.assertValueEqual(result.getCount(), count, output + " count");
     }
@@ -659,14 +658,12 @@ public final class PortGameTests {
     private static PortBlockEntity port(GameTestHelper helper, PortMode mode) {
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
-                PortBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper, ItemStack... stacks) {
         helper.setBlock(INVENTORY, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                INVENTORY, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, INVENTORY, ChestBlockEntity.class);
         for (int i = 0; i < stacks.length; i++) {
             chest.setItem(i, stacks[i]);
         }

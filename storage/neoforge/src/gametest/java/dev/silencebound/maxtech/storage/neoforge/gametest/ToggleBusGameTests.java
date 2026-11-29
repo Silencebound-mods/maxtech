@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -14,6 +15,7 @@ import dev.silencebound.maxtech.storage.togglebus.ToggleBusPart;
 import dev.silencebound.maxtech.storage.togglebus.ToggleBusWaits;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -23,7 +25,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The toggle bus (B09 item 19): on a cable linked west to a controller, a bus on the cable's east face links the far
@@ -79,7 +80,7 @@ public final class ToggleBusGameTests {
         if (part instanceof ToggleBusPart bus) {
             return bus;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(("Not a toggle bus: " + part));
+        throw new GameTestAssertException(("Not a toggle bus: " + part));
     }
 
     /** Asserts the far drive is in the controller's network, online, and its 100 cobblestone counted once. */

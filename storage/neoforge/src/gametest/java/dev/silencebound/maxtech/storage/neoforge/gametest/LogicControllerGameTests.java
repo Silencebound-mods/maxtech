@@ -3,39 +3,43 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
+import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.LogicNode;
 import dev.silencebound.maxtech.storage.logic.NodeSettings;
 import dev.silencebound.maxtech.storage.logic.NodeType;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.Wire;
-import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.controller.CardPayloads;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerLog;
-import dev.silencebound.maxtech.storage.logic.controller.EditorPayloads;
-import dev.silencebound.maxtech.storage.logic.controller.LogicEditing;
 import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
+import dev.silencebound.maxtech.storage.logic.controller.EditorPayloads;
 import dev.silencebound.maxtech.storage.logic.controller.LogicAction;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlock;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerMenu;
+import dev.silencebound.maxtech.storage.logic.controller.LogicEditing;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
+import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -43,23 +47,21 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The Logic Controller (M7L area B): graphs and their memory survive saving, loading and the dropped item and act the
@@ -152,14 +154,13 @@ public final class LogicControllerGameTests {
     }
 
     static LogicControllerBlockEntity entity(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                LogicControllerBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, LogicControllerBlockEntity.class);
     }
 
     static NetworkState network(GameTestHelper helper, LogicControllerBlockEntity entity) {
         NetworkState network = entity.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the logic controller is in no network");
+            throw new GameTestAssertException("the logic controller is in no network");
         }
         return network;
     }
@@ -173,8 +174,8 @@ public final class LogicControllerGameTests {
     }
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int graph) {
-        return entity.worker().evaluator(graph).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
+        return entity.worker().evaluator(graph)
+                .orElseThrow(() -> new GameTestAssertException(("graph " + graph + " is paused")));
     }
 
     private static List<String> described(List<LogicAction> actions) {
@@ -481,12 +482,11 @@ public final class LogicControllerGameTests {
         SensorGameTests.ownNetwork(helper, core);
         helper.setBlock(NetworkGameTests.at(2),
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        SensorBlockEntity sensor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(2), SensorBlockEntity.class);
+        SensorBlockEntity sensor = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                SensorBlockEntity.class);
         sensor.setLabel(DeviceLabel.of("tank", null));
         helper.setBlock(NetworkGameTests.at(3), Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(3), ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
         chest.setChanged();
         helper.setBlock(NetworkGameTests.at(0), LogicContent.CONTROLLER.get());
@@ -530,8 +530,7 @@ public final class LogicControllerGameTests {
             long time = helper.getLevel().getGameTime();
             ControllerLog.Update log = menu[0].logUpdate(time);
             if (log == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(
-                        "expected the log once the screen opened");
+                throw new GameTestAssertException("expected the log once the screen opened");
             }
             helper.assertValueEqual(log.containerId(), 20, "container");
             ControllerLog.Rule rule = log.rules().getFirst();
@@ -555,7 +554,7 @@ public final class LogicControllerGameTests {
                     new Graph().node(1, NodeTypes.NOTIFY, s -> s.withText("text", "lonely")).build());
             ControllerLog.Update broken = menu[0].logUpdate(time + 2L * ControllerLog.INTERVAL);
             if (broken == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("expected the log after a save");
+                throw new GameTestAssertException("expected the log after a save");
             }
             ControllerLog.Rule paused = broken.rules().getFirst();
             helper.assertTrue(!paused.errors().isEmpty(), "the errors: " + paused);
@@ -588,8 +587,7 @@ public final class LogicControllerGameTests {
                     screen.selectCard(1);
                     CardPayloads.Card card = screen.cardUpdate(time);
                     if (card == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                "expected the card once a rule is picked");
+                        throw new GameTestAssertException("expected the card once a rule is picked");
                     }
                     helper.assertValueEqual(card.containerId(), 22, "container");
                     helper.assertValueEqual(card.index(), 1, "the picked rule");
@@ -606,8 +604,7 @@ public final class LogicControllerGameTests {
                     helper.assertTrue(screen.logUpdate(next) != null, "the save rebuilds the log");
                     CardPayloads.Card again = screen.cardUpdate(next);
                     if (again == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                "expected the card again after a save");
+                        throw new GameTestAssertException("expected the card again after a save");
                     }
                     helper.assertValueEqual(LogicEditing.decode(helper.getLevel().registryAccess(), again.graph())
                             .map(graph -> graph.nodes().size()).orElse(-1), 1, "the saved graph");

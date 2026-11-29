@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -36,12 +38,9 @@ class ResearchRenamesTest {
         ResearchTeam second = ResearchTeam.CODEC.parse(NbtOps.INSTANCE, again).getOrThrow();
         assertTrue(second.completed(MaxtechStorage.id("controller_size_3")));
         assertTrue(second.completed(MaxtechStorage.id("cluster_expansion_3")));
+        assertEquals(2, Nbt.getListOrEmpty(((CompoundTag) again), "completed").size(), "no id added twice");
         assertEquals(2,
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(((CompoundTag) again), "completed").size(),
-                "no id added twice");
-        assertEquals(2,
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
-                        ((CompoundTag) ResearchTeam.CODEC.encodeStart(NbtOps.INSTANCE, second).getOrThrow()),
+                Nbt.getListOrEmpty(((CompoundTag) ResearchTeam.CODEC.encodeStart(NbtOps.INSTANCE, second).getOrThrow()),
                         "completed").size(),
                 "the second load adds nothing");
     }
@@ -74,8 +73,7 @@ class ResearchRenamesTest {
 
     private static CompoundTag saved(String... completed) {
         CompoundTag tag = new CompoundTag();
-        tag.put("anchor", net.minecraft.core.UUIDUtil.CODEC
-                .encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, new UUID(1, 2)).getOrThrow());
+        tag.put("anchor", UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, new UUID(1, 2)).getOrThrow());
         ListTag nodes = new ListTag();
         for (String node : completed) {
             nodes.add(StringTag.valueOf(MaxtechStorage.id(node).toString()));

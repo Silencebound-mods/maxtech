@@ -5,6 +5,13 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.KeyListener;
@@ -22,18 +29,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The network's entry points for synchronous devices (M6c area B front-load): a device's own transfer used inside
@@ -51,8 +53,7 @@ public final class NetworkOpsGameTests {
     private static final StackKey DIRT = ItemKey.of(Items.DIRT);
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -81,9 +82,9 @@ public final class NetworkOpsGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -148,8 +149,8 @@ public final class NetworkOpsGameTests {
         }
         BlockPos relayPos = new BlockPos(4, 1, 1);
         helper.setBlock(relayPos, NetworkOpsTestContent.RELAY.get());
-        NetworkOpsTestContent.RelayDevice relay = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, relayPos, NetworkOpsTestContent.RelayDevice.class);
+        NetworkOpsTestContent.RelayDevice relay = GameTestHelpers.getBlockEntity(helper, relayPos,
+                NetworkOpsTestContent.RelayDevice.class);
         long power = 10_000;
         long[] start = new long[1];
         helper.startSequence().thenWaitUntil(() -> {
@@ -160,8 +161,7 @@ public final class NetworkOpsGameTests {
             drive.provider.setDirect(COBBLE, 100);
             helper.setBlock(new BlockPos(3, 1, 1), PortContent.PORT.get().defaultBlockState()
                     .setValue(PortBlock.FACING, Direction.EAST).setValue(PortBlock.MODE, PortMode.EXPORT));
-            PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    new BlockPos(3, 1, 1), PortBlockEntity.class);
+            PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, new BlockPos(3, 1, 1), PortBlockEntity.class);
             port.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         }).thenWaitUntil(() -> helper.assertTrue(relay.forwarded > 0, "the port never pushed into the relay"))
                 .thenExecute(() -> start[0] = NetworkGameTests.net(helper, drive).storedEnergy()).thenIdle(100)

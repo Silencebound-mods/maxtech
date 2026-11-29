@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.logic.CompileResult;
@@ -26,8 +28,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -36,7 +38,6 @@ import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Datapack rule templates (M7L2 sharing): the built-ins and the GameTest resources' template load (a broken file is
@@ -75,8 +76,8 @@ public final class LogicTemplateGameTests {
     }
 
     private static LogicTemplate<LogicKey> loaded(ResourceLocation id) {
-        return LogicTemplates.get(id).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException(("template " + id + " not loaded")));
+        return LogicTemplates.get(id)
+                .orElseThrow(() -> new GameTestAssertException(("template " + id + " not loaded")));
     }
 
     /**
@@ -102,8 +103,7 @@ public final class LogicTemplateGameTests {
                     "a list");
             helper.assertValueEqual(listed.templates().size(), LogicTemplates.all().size(), "every template");
             SharePayloads.TemplateInfo info = listed.templates().stream().filter(t -> t.id().equals(TEST)).findFirst()
-                    .orElseThrow(
-                            () -> new net.minecraft.gametest.framework.GameTestAssertException("test template listed"));
+                    .orElseThrow(() -> new GameTestAssertException("test template listed"));
             helper.assertValueEqual(info.category(), "testing", "category");
             helper.assertValueEqual(info.nodes(), 2, "nodes");
             helper.assertTrue(GraphSharing.templates(owner, 3) == null, "a second list right away gets no answer");

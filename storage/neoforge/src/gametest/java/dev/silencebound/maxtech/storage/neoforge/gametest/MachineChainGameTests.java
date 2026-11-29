@@ -1,7 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
@@ -11,11 +15,11 @@ import dev.silencebound.maxtech.storage.material.MaterialContent;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.RegistryOps;
@@ -33,7 +37,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * The first production line end to end, from lumen quartz and vanilla items to a basic logic processor, through the
@@ -157,15 +161,14 @@ public final class MachineChainGameTests {
         for (String bad : List.of("{\"mode\": \"bake\", \"inputs\": [" + input + "], " + output + "}",
                 "{\"inputs\": [" + input + "], " + output + "}",
                 "{\"mode\": \"dope\", \"inputs\": [" + input + ", " + input + ", " + input + "], " + output + "}")) {
-            JsonElement json = com.google.gson.JsonParser.parseString(bad);
+            JsonElement json = JsonParser.parseString(bad);
             helper.assertTrue(lithograph.parse(ops, json).isError(), "refused: " + bad);
         }
         helper.succeed();
     }
 
     static ProcessingMachineBlockEntity machine(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ProcessingMachineBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ProcessingMachineBlockEntity.class);
     }
 
     /** Selects {@code mode}, hands the machine {@code inputs} through its side handler and fills its buffer. */
@@ -213,8 +216,7 @@ public final class MachineChainGameTests {
         Optional<RecipeHolder<CraftingRecipe>> recipe = CrafterBlock.getPotentialResults(helper.getLevel(), input);
         helper.assertTrue(recipe.isPresent(), "a crafting recipe for " + List.of(grid));
         return recipe.orElseThrow().value().assemble(input,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess());
+                Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess());
     }
 
     static ItemStack smelt(GameTestHelper helper, ItemStack stack) {
@@ -223,8 +225,7 @@ public final class MachineChainGameTests {
                 new SingleRecipeInput(stack), level);
         helper.assertTrue(recipe.isPresent(), "a furnace smelts " + stack);
         return recipe.orElseThrow().value().assemble(new SingleRecipeInput(stack),
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess());
+                Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess());
     }
 
     private static ItemStack stack(Item item, int count) {

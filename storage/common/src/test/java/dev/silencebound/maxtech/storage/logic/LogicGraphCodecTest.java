@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 
 class LogicGraphCodecTest {
@@ -30,7 +31,7 @@ class LogicGraphCodecTest {
         LogicGraph<String> loaded = roundTrip(graph);
         assertEquals(graph, loaded);
         assertEquals("minecraft:cobblestone",
-                java.util.Objects.requireNonNull(loaded.node(1)).settings().item("item").orElseThrow());
+                Objects.requireNonNull(loaded.node(1)).settings().item("item").orElseThrow());
     }
 
     @Test

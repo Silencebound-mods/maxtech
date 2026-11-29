@@ -21,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
@@ -31,6 +32,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -200,14 +202,13 @@ public final class NetworkToolsGameTests {
         }).thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.net(helper, device).isZoneBorder(border.asLong())
                 && NetworkGameTests.net(helper, device).zoneCount() == 2, "border not built yet")).thenExecute(() -> {
                     ItemStack goggles = new ItemStack(GogglesContent.NETWORK_GOGGLES.get());
-                    helper.assertTrue(goggles.getItem() instanceof net.minecraft.world.item.Equipable equipable
+                    helper.assertTrue(goggles.getItem() instanceof Equipable equipable
                             && equipable.getEquipmentSlot() == EquipmentSlot.HEAD, "worn on the head");
                     player.setItemSlot(EquipmentSlot.HEAD, goggles);
                     EnergyHandler battery = ItemAccess.forPlayerSlot(player, 39)
                             .getCapability(Capabilities.Energy.ITEM);
                     if (battery == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                "no item energy capability on the goggles");
+                        throw new GameTestAssertException("no item energy capability on the goggles");
                     }
                     int cost = NetworkGogglesItem.energyPerSecond();
                     helper.assertTrue(cost > 0, "the goggles cost FE");

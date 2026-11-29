@@ -3,6 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -18,7 +24,6 @@ import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.RunTrace;
 import dev.silencebound.maxtech.storage.logic.SettingSpec;
-import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.logic.controller.LogicAction;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
@@ -28,6 +33,7 @@ import dev.silencebound.maxtech.storage.logic.controller.SharedVariable;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -38,24 +44,20 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.Tags;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The hook node types of batch 4 in a real controller: item moves fire once per committed transfer through the labelled
@@ -116,10 +118,10 @@ public final class LogicHookNodeGameTests {
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int graph) {
         if (entity.worker().size() <= graph) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("no graph " + graph + " yet"));
+            throw new GameTestAssertException(("no graph " + graph + " yet"));
         }
-        return entity.worker().evaluator(graph).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
+        return entity.worker().evaluator(graph)
+                .orElseThrow(() -> new GameTestAssertException(("graph " + graph + " is paused")));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity, int graph) {
@@ -154,7 +156,7 @@ public final class LogicHookNodeGameTests {
             boolean commit) {
         StorageTransfer transfer = device.deviceLink().transfer();
         if (transfer == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the device is in no network");
+            throw new GameTestAssertException("the device is in no network");
         }
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = insert
@@ -239,8 +241,7 @@ public final class LogicHookNodeGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
                 .setPatterns(List.of(sticks()));
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(5), LogicContent.CONTROLLER.get());
@@ -282,8 +283,7 @@ public final class LogicHookNodeGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
                 .setPatterns(List.of(new CraftingPattern(CraftingPattern.Kind.CRAFTING,
                         List.of(new PatternInput(new PatternIngredient.Exact(coal), 1, Optional.empty(), false),
                                 new PatternInput(new PatternIngredient.Exact(STICK), 1, Optional.empty(), false)),
@@ -332,8 +332,7 @@ public final class LogicHookNodeGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lh_near");
         TestStorage.TestDevice door = NetworkGameTests.device(helper, NetworkGameTests.at(4));
         door.setLabel(DeviceLabel.of("door", null));
-        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer player = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         Vec3 far = helper.absoluteVec(new Vec3(30.5, 1, 20.5));
         Vec3 near = helper.absoluteVec(Vec3.atBottomCenterOf(NetworkGameTests.at(4).south(2)));
         player.setPos(far);
@@ -376,10 +375,8 @@ public final class LogicHookNodeGameTests {
         BlockPos otherPos = NetworkGameTests.at(5);
         helper.setBlock(deskPos, TerminalContent.TERMINAL.get());
         helper.setBlock(otherPos, TerminalContent.TERMINAL.get());
-        TerminalBlockEntity desk = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                deskPos, TerminalBlockEntity.class);
-        TerminalBlockEntity other = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                otherPos, TerminalBlockEntity.class);
+        TerminalBlockEntity desk = GameTestHelpers.getBlockEntity(helper, deskPos, TerminalBlockEntity.class);
+        TerminalBlockEntity other = GameTestHelpers.getBlockEntity(helper, otherPos, TerminalBlockEntity.class);
         desk.setLabel(DeviceLabel.of("Desk", null));
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "lh_terminal_user");
         LogicGraph<LogicKey> graph = graph().node(1, NodeTypes.PLAYER_USES_TERMINAL, s -> s.withText("label", "desk"))

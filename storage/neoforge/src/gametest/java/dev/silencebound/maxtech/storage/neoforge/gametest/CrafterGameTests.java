@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -24,8 +27,8 @@ import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
 import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
+import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -39,8 +42,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -51,7 +54,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The crafter (B09 item 29): jobs whose crafting, stonecutting and smithing steps it crafts from its own patterns, the
@@ -131,8 +133,7 @@ public final class CrafterGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(CRAFTER,
                 CrafterContent.CRAFTER.get().defaultBlockState().setValue(CrafterBlock.FACING, Direction.SOUTH));
-        CrafterBlockEntity crafter = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                CRAFTER, CrafterBlockEntity.class);
+        CrafterBlockEntity crafter = GameTestHelpers.getBlockEntity(helper, CRAFTER, CrafterBlockEntity.class);
         for (int i = 0; i < patterns.size(); i++) {
             crafter.logic().slots().setItem(i, PatternItem.encode(patterns.get(i)));
         }
@@ -142,8 +143,7 @@ public final class CrafterGameTests {
     private static NetworkState network(CrafterBlockEntity crafter, StackKey output) {
         NetworkState network = crafter.network();
         if (network == null || !network.patterns().isCraftable(output)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "the crafter's pattern is not on the network");
+            throw new GameTestAssertException("the crafter's pattern is not on the network");
         }
         return network;
     }
@@ -185,8 +185,8 @@ public final class CrafterGameTests {
             energy[0] = network.storedEnergy();
             JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(UUID.randomUUID()));
-            id[0] = submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("refused: " + submission.refusal()))).id();
+            id[0] = submission.job()
+                    .orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal()))).id();
         }).thenWaitUntil(() -> {
             NetworkState network = network(crafter, output);
             helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(id[0]) == null, "the job finished");
@@ -254,24 +254,18 @@ public final class CrafterGameTests {
             ItemStack drop = drops.getFirst();
             helper.assertTrue(drop.is(CrafterContent.CRAFTER.get().asItem()), "the crafter itself");
             ItemContainerContents patterns = drop.get(DataComponents.CONTAINER);
-            helper.assertValueEqual(
-                    patterns == null
-                            ? 0L
-                            : patterns.nonEmptyStream().map(net.minecraft.world.item.ItemStack::copy).count(),
-                    2L, "both patterns in the item");
+            helper.assertValueEqual(patterns == null ? 0L : patterns.nonEmptyStream().map(ItemStack::copy).count(), 2L,
+                    "both patterns in the item");
             ItemContainerContents buffer = drop.get(ModDataComponents.CRAFTER_BUFFER.get());
-            helper.assertValueEqual(buffer == null
-                    ? 0
-                    : count(buffer.nonEmptyStream().map(net.minecraft.world.item.ItemStack::copy).toList(), PLANKS), 8,
+            helper.assertValueEqual(
+                    buffer == null ? 0 : count(buffer.nonEmptyStream().map(ItemStack::copy).toList(), PLANKS), 8,
                     "the planks in the item");
-            helper.assertValueEqual(buffer == null
-                    ? 0
-                    : count(buffer.nonEmptyStream().map(net.minecraft.world.item.ItemStack::copy).toList(), LOG), 0,
+            helper.assertValueEqual(
+                    buffer == null ? 0 : count(buffer.nonEmptyStream().map(ItemStack::copy).toList(), LOG), 0,
                     "no input kept");
             BlockPos again = NetworkGameTests.at(6);
             helper.setBlock(again, CrafterContent.CRAFTER.get());
-            CrafterBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, again, CrafterBlockEntity.class);
+            CrafterBlockEntity placed = GameTestHelpers.getBlockEntity(helper, again, CrafterBlockEntity.class);
             placed.applyComponentsFromItemStack(drop);
             helper.assertValueEqual(count(placed.core().contents(), PLANKS), 8, "the planks are back");
             helper.assertTrue(PatternItem.pattern(placed.logic().slots().getItem(0)) != null
@@ -288,8 +282,8 @@ public final class CrafterGameTests {
         helper.setBlock(PROVIDER, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.NORTH));
         helper.setBlock(ASSEMBLER, AssemblerContent.ASSEMBLER.get());
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, PROVIDER, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, PROVIDER,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(planks()));
         crafter.logic().setPriority(0, 5);
         helper.startSequence().thenWaitUntil(() -> {
@@ -297,8 +291,8 @@ public final class CrafterGameTests {
             helper.assertTrue(provider.network() == crafter.network(), "both on one network");
         }).thenExecute(() -> {
             NetworkState network = network(crafter, PLANKS);
-            CraftingAssemblerBlockEntity assembler = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, ASSEMBLER, CraftingAssemblerBlockEntity.class);
+            CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, ASSEMBLER,
+                    CraftingAssemblerBlockEntity.class);
             for (int i = 0; i < 3; i++) {
                 helper.assertValueEqual(
                         CraftingDispatcher.dispatch(network, planks(), 2, inputs(LOG, 2), DispatchStrategy.ROUND_ROBIN),
@@ -325,8 +319,8 @@ public final class CrafterGameTests {
         crafter.logic().setPriority(0, 5);
         helper.startSequence().thenWaitUntil(() -> bothOnNetwork(helper, crafter, provider)).thenExecute(() -> {
             NetworkState network = network(crafter, PLANKS);
-            CraftingAssemblerBlockEntity assembler = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, ASSEMBLER, CraftingAssemblerBlockEntity.class);
+            CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, ASSEMBLER,
+                    CraftingAssemblerBlockEntity.class);
             // 200 crafts are 800 planks; one nine-slot buffer holds 576, so the crafter takes 100 (halved) at most.
             Object2LongOpenHashMap<StackKey> logs = inputs(LOG, 200);
             helper.assertValueEqual(
@@ -346,8 +340,8 @@ public final class CrafterGameTests {
         PatternProviderBlockEntity provider = providerWithAssembler(helper);
         helper.startSequence().thenWaitUntil(() -> bothOnNetwork(helper, crafter, provider)).thenExecute(() -> {
             NetworkState network = network(crafter, PLANKS);
-            CraftingAssemblerBlockEntity assembler = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, ASSEMBLER, CraftingAssemblerBlockEntity.class);
+            CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, ASSEMBLER,
+                    CraftingAssemblerBlockEntity.class);
             helper.assertValueEqual(
                     CraftingDispatcher.dispatch(network, planks(), 4, inputs(LOG, 4), DispatchStrategy.ROUND_ROBIN), 4,
                     "the step is handed over");
@@ -386,8 +380,7 @@ public final class CrafterGameTests {
         BlockPos at = NetworkGameTests.at(2);
         helper.setBlock(at,
                 CrafterContent.CRAFTER.get().defaultBlockState().setValue(CrafterBlock.FACING, Direction.SOUTH));
-        CrafterBlockEntity crafter = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                at, CrafterBlockEntity.class);
+        CrafterBlockEntity crafter = GameTestHelpers.getBlockEntity(helper, at, CrafterBlockEntity.class);
         List<Integer> delays = new ArrayList<>();
         long[] joined = new long[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(crafter.network() != null, "on a network"))
@@ -426,8 +419,8 @@ public final class CrafterGameTests {
         helper.setBlock(PROVIDER, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.NORTH));
         helper.setBlock(ASSEMBLER, AssemblerContent.ASSEMBLER.get());
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, PROVIDER, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, PROVIDER,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(planks()));
         return provider;
     }
@@ -447,8 +440,8 @@ public final class CrafterGameTests {
         helper.setBlock(PROVIDER, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.NORTH));
         helper.setBlock(ASSEMBLER, AssemblerContent.ASSEMBLER.get());
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, PROVIDER, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, PROVIDER,
+                PatternProviderBlockEntity.class);
         CraftingPattern slab = PatternTableGameTests.stonecuttingPattern();
         provider.logic().slots().setItem(0, PatternItem.encode(slab));
         helper.startSequence().thenWaitUntil(() -> {
@@ -456,8 +449,8 @@ public final class CrafterGameTests {
             network(crafter, SLAB);
         }).thenExecute(() -> {
             NetworkState network = network(crafter, PLANKS);
-            CraftingAssemblerBlockEntity assembler = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, ASSEMBLER, CraftingAssemblerBlockEntity.class);
+            CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, ASSEMBLER,
+                    CraftingAssemblerBlockEntity.class);
             helper.assertTrue(crafter.craftingItem().isEmpty(), "the crafter shows nothing while idle");
             helper.assertTrue(
                     helper.getBlockState(CRAFTER).isRedstoneConductor(helper.getLevel(), helper.absolutePos(CRAFTER)),
@@ -472,8 +465,8 @@ public final class CrafterGameTests {
             helper.assertTrue(update(helper, crafter).contains("crafting"), "the crafter's update carries it");
             helper.assertTrue(update(helper, assembler).contains("crafting"), "the assembler's update carries it");
         }).thenIdle(AssemblerCore.DISPLAY_TICKS + 1).thenExecute(() -> {
-            CraftingAssemblerBlockEntity assembler = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, ASSEMBLER, CraftingAssemblerBlockEntity.class);
+            CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, ASSEMBLER,
+                    CraftingAssemblerBlockEntity.class);
             helper.assertTrue(crafter.craftingItem().isEmpty(), "the crafter clears once idle");
             helper.assertTrue(assembler.craftingItem().isEmpty(), "the assembler clears once idle");
             helper.assertFalse(update(helper, crafter).contains("crafting"), "the crafter's update clears it");
@@ -481,8 +474,7 @@ public final class CrafterGameTests {
         }).thenSucceed();
     }
 
-    private static CompoundTag update(GameTestHelper helper,
-            net.minecraft.world.level.block.entity.BlockEntity entity) {
+    private static CompoundTag update(GameTestHelper helper, BlockEntity entity) {
         return entity.getUpdateTag(helper.getLevel().registryAccess());
     }
 }

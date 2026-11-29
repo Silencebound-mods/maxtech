@@ -1,7 +1,20 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
+import dev.silencebound.maxtech.storage.condition.ConditionContent;
+import dev.silencebound.maxtech.storage.condition.ConditionSettings;
+import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
+import dev.silencebound.maxtech.storage.condition.ConditionType;
+import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
+import dev.silencebound.maxtech.storage.controller.module.ServiceDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplayPart;
@@ -12,17 +25,9 @@ import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.LinkLook;
-import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.condition.ConditionContent;
-import dev.silencebound.maxtech.storage.condition.ConditionSettings;
-import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
-import dev.silencebound.maxtech.storage.condition.ConditionType;
-import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
-import dev.silencebound.maxtech.storage.controller.module.ServiceDeviceBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.network.NetworkService;
+import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
@@ -31,25 +36,22 @@ import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
 import dev.silencebound.maxtech.storage.sensor.SensorPart;
-import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.core.Holder;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.RedstoneLampBlock;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Energy, display, sensing and support blocks use no channel (owner 2026-10-17, like AE2's energy cells). On a network
@@ -106,8 +108,8 @@ public final class ChannelFreeGameTests {
         NetworkGameTests.cables(helper, 2, 6, CableContent.STORAGE_CABLE_TIER_1.type().get());
         EnergyCellBlockEntity cell = EnergyCellGameTests.cell(helper, CELL, EnergyContent.TIER_1.get());
         helper.setBlock(GENERATOR, MachineContent.block(MachineKind.FUEL_GENERATOR));
-        FuelGeneratorBlockEntity generator = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, GENERATOR, FuelGeneratorBlockEntity.class);
+        FuelGeneratorBlockEntity generator = GameTestHelpers.getBlockEntity(helper, GENERATOR,
+                FuelGeneratorBlockEntity.class);
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, PANEL, Direction.NORTH);
         helper.assertTrue(
                 PartGameTests.parts(helper, 6).place(Direction.NORTH, DisplayContent.PANEL_PART, null, ItemStack.EMPTY),
@@ -164,15 +166,13 @@ public final class ChannelFreeGameTests {
         helper.setBlock(research, ResearchContent.TERMINAL.get());
         // Facing up at a chest of five dirt.
         helper.setBlock(sensor.above(), Blocks.CHEST);
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, sensor.above(), ChestBlockEntity.class)
-                .setItem(0, new ItemStack(Items.DIRT, 5));
+        GameTestHelpers.getBlockEntity(helper, sensor.above(), ChestBlockEntity.class).setItem(0,
+                new ItemStack(Items.DIRT, 5));
         helper.setBlock(sensor,
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.UP));
         helper.setBlock(condition, ConditionContent.SWITCH.get());
         helper.setBlock(lamp, Blocks.REDSTONE_LAMP);
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, condition, ConditionSwitchBlockEntity.class).worker()
+        GameTestHelpers.getBlockEntity(helper, condition, ConditionSwitchBlockEntity.class).worker()
                 .setSettings(ConditionSettings.DEFAULT.withType(ConditionType.POWER).withAbove(true).withThreshold(50));
         helper.setBlock(cpu, CpuContent.CORE_1.get());
         helper.setBlock(cpu.above(), CpuContent.STORAGE.get());
@@ -182,25 +182,19 @@ public final class ChannelFreeGameTests {
         // Facing south at a chest of three dirt.
         BlockPos partChest = NetworkGameTests.at(PART_CABLE).south();
         helper.setBlock(partChest, Blocks.CHEST);
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, partChest, ChestBlockEntity.class).setItem(0, new ItemStack(Items.DIRT, 3));
+        GameTestHelpers.getBlockEntity(helper, partChest, ChestBlockEntity.class).setItem(0,
+                new ItemStack(Items.DIRT, 3));
         helper.assertTrue(parts.place(Direction.SOUTH, SensorContent.SENSOR_PART, null,
                 new ItemStack(SensorContent.SENSOR_PART_ITEM.get())), "sensor part not placed");
         helper.assertTrue(parts.place(Direction.UP, ConditionContent.SWITCH_PART, null, ItemStack.EMPTY),
                 "switch part not placed");
         DeviceLink[] links = {
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, anchor, ServiceDeviceBlockEntity.class).deviceLink(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, security, ServiceDeviceBlockEntity.class).deviceLink(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, research, ResearchTerminalBlockEntity.class).deviceLink(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, sensor, SensorBlockEntity.class).deviceLink(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, condition, ConditionSwitchBlockEntity.class).deviceLink(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, cpu, CpuCoreBlockEntity.class).deviceLink(),
+                GameTestHelpers.getBlockEntity(helper, anchor, ServiceDeviceBlockEntity.class).deviceLink(),
+                GameTestHelpers.getBlockEntity(helper, security, ServiceDeviceBlockEntity.class).deviceLink(),
+                GameTestHelpers.getBlockEntity(helper, research, ResearchTerminalBlockEntity.class).deviceLink(),
+                GameTestHelpers.getBlockEntity(helper, sensor, SensorBlockEntity.class).deviceLink(),
+                GameTestHelpers.getBlockEntity(helper, condition, ConditionSwitchBlockEntity.class).deviceLink(),
+                GameTestHelpers.getBlockEntity(helper, cpu, CpuCoreBlockEntity.class).deviceLink(),
                 partOn(helper, Direction.NORTH).deviceLink(), partOn(helper, Direction.SOUTH).deviceLink(),
                 partOn(helper, Direction.UP).deviceLink()};
         TestStorage.TestDevice[] devices = new TestStorage.TestDevice[2];
@@ -221,11 +215,10 @@ public final class ChannelFreeGameTests {
                     NetworkState network = NetworkGameTests.state(helper, controller);
                     helper.assertTrue(NetworkGameTests.controllerEntity(helper, controller).anchored(), "anchored");
                     helper.assertValueEqual(network.serviceCount(NetworkService.SECURITY), 1, "security module");
-                    helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, sensor, SensorBlockEntity.class).sensor().value("items.total"), 5L,
-                            "the sensor block reads");
+                    helper.assertValueEqual(GameTestHelpers.getBlockEntity(helper, sensor, SensorBlockEntity.class)
+                            .sensor().value("items.total"), 5L, "the sensor block reads");
                     if (!(partOn(helper, Direction.SOUTH) instanceof SensorPart sensorPart)) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("Not a sensor part");
+                        throw new GameTestAssertException("Not a sensor part");
                     }
                     helper.assertValueEqual(sensorPart.sensor().value("items.total"), 3L, "the sensor part reads");
                     helper.assertValueEqual(helper.getBlockState(lamp).getValue(RedstoneLampBlock.LIT), true,
@@ -315,8 +308,7 @@ public final class ChannelFreeGameTests {
             helper.assertTrue(devices[1].deviceLink().refusedBy() == network, "the second device is refused");
             helper.assertTrue(cell[0].network() == network, "the cell joined past the limit");
             helper.assertTrue(
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, sensor, SensorBlockEntity.class).network() == network,
+                    GameTestHelpers.getBlockEntity(helper, sensor, SensorBlockEntity.class).network() == network,
                     "the sensor joined past the limit");
         }).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, controller);
@@ -333,8 +325,7 @@ public final class ChannelFreeGameTests {
 
     private static void own(GameTestHelper helper, BlockPos pos) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "channel_free_owner");
-        if (dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                BlockEntity.class) instanceof StorageDeviceBlockEntity device) {
+        if (GameTestHelpers.getBlockEntity(helper, pos, BlockEntity.class) instanceof StorageDeviceBlockEntity device) {
             device.setOwner(OwnerRecord.of(owner));
         }
     }
@@ -347,6 +338,6 @@ public final class ChannelFreeGameTests {
         if (PartGameTests.part(helper, PartGameTests.parts(helper, 6), Direction.NORTH) instanceof DisplayPart part) {
             return part;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("Not a display part");
+        throw new GameTestAssertException("Not a display part");
     }
 }

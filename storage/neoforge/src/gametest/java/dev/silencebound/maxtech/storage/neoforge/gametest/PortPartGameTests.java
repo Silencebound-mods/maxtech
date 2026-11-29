@@ -1,63 +1,68 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.level.block.CrafterBlock;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.network.chat.contents.TranslatableContents;
-import java.util.List;
-import java.util.ArrayList;
-import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.port.PortBlockEntity;
-import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.PartLook;
+import dev.silencebound.maxtech.storage.port.PortBlock;
+import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMenu;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortPart;
-import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
 import dev.silencebound.maxtech.storage.port.PortTier;
+import dev.silencebound.maxtech.storage.redstone.RedstoneMode;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
 import dev.silencebound.maxtech.storage.research.ResearchMenu;
 import dev.silencebound.maxtech.storage.research.ResearchTerminalPart;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * The port part and the research terminal part (M6b area P, PR 2): the port part moves items at the tier-1 rate like
@@ -74,8 +79,7 @@ public final class PortPartGameTests {
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final long POWER = 10_000;
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -102,9 +106,9 @@ public final class PortPartGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -177,8 +181,7 @@ public final class PortPartGameTests {
     private static ChestBlockEntity chest(GameTestHelper helper) {
         BlockPos pos = NetworkGameTests.at(2).north();
         helper.setBlock(pos, Blocks.CHEST);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ChestBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ChestBlockEntity.class);
     }
 
     private static PortPart portPart(GameTestHelper helper, Player player, ItemStack stack) {
@@ -187,7 +190,7 @@ public final class PortPartGameTests {
         if (PartGameTests.part(helper, PartGameTests.parts(helper, 2), Direction.NORTH) instanceof PortPart port) {
             return port;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("Not a port part");
+        throw new GameTestAssertException("Not a port part");
     }
 
     private static long count(ChestBlockEntity chest) {
@@ -261,7 +264,7 @@ public final class PortPartGameTests {
         helper.assertTrue(PartGameTests.usePart(helper, player, 2, Direction.UP, item).consumesAction(),
                 "the item went on again");
         if (!(PartGameTests.part(helper, parts, Direction.UP) instanceof PortPart again)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("Not a port part");
+            throw new GameTestAssertException("Not a port part");
         }
         helper.assertTrue(again.filter().getItem(4).is(Items.COBBLESTONE), "the filter was lost");
         helper.assertValueEqual(again.mode(), PortMode.EXPORT, "the mode was lost");
@@ -290,7 +293,7 @@ public final class PortPartGameTests {
                 .consumesAction(), "placed");
         CableParts parts = PartGameTests.parts(helper, 2);
         if (!(PartGameTests.part(helper, parts, Direction.UP) instanceof ResearchTerminalPart terminal)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("Not a research terminal part");
+            throw new GameTestAssertException("Not a research terminal part");
         }
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "research_part_user");
         player.setPos(helper.absoluteVec(NetworkGameTests.at(2).above().getCenter()));
@@ -301,8 +304,8 @@ public final class PortPartGameTests {
                     helper.assertTrue(menu.stillValid(player), "the screen would close at once");
                     parts.remove(Direction.UP);
                     helper.assertFalse(menu.stillValid(player), "the screen stays open without the part");
-                    ConduitBlockEntity cable = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, NetworkGameTests.at(2), ConduitBlockEntity.class);
+                    ConduitBlockEntity cable = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                            ConduitBlockEntity.class);
                     helper.assertTrue(cable.shape().bounds().maxY < 1.0, "the part's shape stayed");
                 }).thenSucceed();
     }
@@ -310,11 +313,10 @@ public final class PortPartGameTests {
     /** Crafts {@code input} alone in a grid and returns the result with what the recipe assembled. */
     private static ItemStack craft(GameTestHelper helper, ItemStack input) {
         CraftingInput grid = CraftingInput.of(3, 3, PartGameTests.grid(input.copy()));
-        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess()))
-                .orElseThrow(
-                        () -> new net.minecraft.gametest.framework.GameTestAssertException(("No recipe for " + input)));
+        return CrafterBlock.getPotentialResults(helper.getLevel(), grid)
+                .map(recipe -> recipe.value().assemble(grid,
+                        Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess()))
+                .orElseThrow(() -> new GameTestAssertException(("No recipe for " + input)));
     }
 
     private static void assertSettings(GameTestHelper helper, ItemStack stack, String step) {
@@ -331,16 +333,14 @@ public final class PortPartGameTests {
         network(helper);
         BlockPos portPos = NetworkGameTests.at(6);
         helper.setBlock(portPos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST));
-        PortBlockEntity block = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                portPos, PortBlockEntity.class);
+        PortBlockEntity block = GameTestHelpers.getBlockEntity(helper, portPos, PortBlockEntity.class);
         block.filter().setItem(2, new ItemStack(Items.DIRT));
         block.setMode(PortMode.EXPORT);
         helper.getLevel().destroyBlock(helper.absolutePos(portPos), true);
         ItemEntity dropped = helper.getLevel()
                 .getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(portPos)).inflate(2),
                         entity -> entity.getItem().is(PortContent.PORT.item().get()))
-                .stream().findFirst().orElseThrow(
-                        () -> new net.minecraft.gametest.framework.GameTestAssertException("the port dropped nothing"));
+                .stream().findFirst().orElseThrow(() -> new GameTestAssertException("the port dropped nothing"));
         ItemStack blockItem = dropped.getItem().copy();
         dropped.discard();
         assertSettings(helper, blockItem, "after breaking");
@@ -368,8 +368,7 @@ public final class PortPartGameTests {
                 back.useOn(new UseOnContext(helper.getLevel(), placer, InteractionHand.MAIN_HAND, back,
                         new BlockHitResult(target.getCenter(), Direction.UP, target, false))).consumesAction(),
                 "placing the block");
-        PortBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                portPos, PortBlockEntity.class);
+        PortBlockEntity placed = GameTestHelpers.getBlockEntity(helper, portPos, PortBlockEntity.class);
         helper.assertTrue(placed.filter().getItem(2).is(Items.DIRT), "the placed block lost the filter");
         helper.assertValueEqual(placed.mode(), PortMode.EXPORT, "the placed block's mode");
         placed.setMode(PortMode.IMPORT);

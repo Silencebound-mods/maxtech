@@ -4,6 +4,9 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -33,8 +36,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
@@ -44,7 +47,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The read node types of batch 2 in a real controller: each value follows the network when it changes (energy drawn,
@@ -91,8 +93,8 @@ public final class LogicReadNodeGameTests {
     }
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int graph) {
-        return entity.worker().evaluator(graph).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
+        return entity.worker().evaluator(graph)
+                .orElseThrow(() -> new GameTestAssertException(("graph " + graph + " is paused")));
     }
 
     /** Output {@code output} of node 1 of graph {@code graph}. */
@@ -236,8 +238,8 @@ public final class LogicReadNodeGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                CraftingTestContent.Host.class);
         host.setPatterns(List.of(crafting(Items.STICK, 4, Items.OAK_PLANKS, 2)));
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(5), LogicContent.CONTROLLER.get());
@@ -279,8 +281,7 @@ public final class LogicReadNodeGameTests {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 8);
         Optional<CraftingJob> submitted = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID())).job();
-        return submitted.orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("job refused"))
-                .id();
+        return submitted.orElseThrow(() -> new GameTestAssertException("job refused")).id();
     }
 
     /**

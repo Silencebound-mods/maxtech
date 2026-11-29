@@ -5,18 +5,23 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import dev.silencebound.maxtech.storage.analyzer.AnalyzerReport;
-import dev.silencebound.maxtech.storage.network.AnalyzerItem;
-import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.tool.probe.ProbeSampler;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
+import dev.silencebound.maxtech.storage.analyzer.AnalyzerReport;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.label.LabelPayloads;
+import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
+import dev.silencebound.maxtech.storage.network.AnalyzerItem;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -29,14 +34,15 @@ import dev.silencebound.maxtech.storage.sensor.SensorPoll;
 import dev.silencebound.maxtech.storage.sensor.SensorSettings;
 import dev.silencebound.maxtech.storage.sensor.SensorValue;
 import dev.silencebound.maxtech.storage.sensor.SensorWorker;
+import dev.silencebound.maxtech.storage.tool.probe.ProbeSampler;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -55,10 +61,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The sensor (M7L area D): each reader against vanilla blocks (chest, furnace, cauldron, lever and repeater, an energy
@@ -112,8 +114,7 @@ public final class SensorGameTests {
         ownNetwork(helper, controller);
         helper.setBlock(NetworkGameTests.at(2),
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
-                SensorBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2), SensorBlockEntity.class);
     }
 
     /** A powered controller at x 1, cables at x 2 and 3, and a sensor part on the cable at x 3 facing east (x 4). */
@@ -124,13 +125,13 @@ public final class SensorGameTests {
         NetworkGameTests.cables(helper, 2, 3, CableContent.STORAGE_CABLE_TIER_1.type().get());
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), helper.absolutePos(NetworkGameTests.at(3)));
         if (parts == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable parts");
+            throw new GameTestAssertException("no cable parts");
         }
         helper.assertTrue(parts.place(Direction.EAST, SensorContent.SENSOR_PART, null,
                 new ItemStack(SensorContent.SENSOR_PART_ITEM.get())), "part not placed");
         CablePart placed = parts.part(Direction.EAST);
         if (!(placed instanceof SensorPart sensor)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no sensor part");
+            throw new GameTestAssertException("no sensor part");
         }
         return sensor;
     }
@@ -150,8 +151,7 @@ public final class SensorGameTests {
 
     private static ChestBlockEntity chestWith(GameTestHelper helper, BlockPos pos, ItemStack... stacks) {
         helper.setBlock(pos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, pos, ChestBlockEntity.class);
         for (int i = 0; i < stacks.length; i++) {
             chest.setItem(i, stacks[i]);
         }
@@ -196,15 +196,14 @@ public final class SensorGameTests {
         BlockPos pos = NetworkGameTests.at(3);
         helper.setBlock(pos,
                 Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
-        FurnaceBlockEntity furnace = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pos, FurnaceBlockEntity.class);
+        FurnaceBlockEntity furnace = GameTestHelpers.getBlockEntity(helper, pos, FurnaceBlockEntity.class);
         furnace.setItem(1, new ItemStack(Items.COAL, 8));
         furnace.setChanged();
         helper.startSequence().thenWaitUntil(() -> assertValue(helper, sensor, "item.minecraft:coal", 8))
                 .thenExecute(() -> {
                     assertValue(helper, sensor, "state.lit", 0);
                     assertValue(helper, sensor, "state.facing",
-                            java.util.List.copyOf(BlockStateProperties.HORIZONTAL_FACING.getPossibleValues())
+                            List.copyOf(BlockStateProperties.HORIZONTAL_FACING.getPossibleValues())
                                     .indexOf(Direction.SOUTH));
                     String text = "";
                     for (SensorValue value : sensor.values()) {
@@ -264,7 +263,7 @@ public final class SensorGameTests {
                     EnergyHandler handler = helper.getLevel().getCapability(Capabilities.Energy.BLOCK,
                             helper.absolutePos(pos), Direction.WEST);
                     if (handler == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no FE");
+                        throw new GameTestAssertException("no FE");
                     }
                     try (Transaction transaction = Transaction.openRoot()) {
                         inserted[0] = handler.insert(500, transaction);
@@ -294,8 +293,7 @@ public final class SensorGameTests {
         EnergyEndpoint battery = EnergyEndpoint.buffer(10_000, 40, 40, EnergyPriority.LEFTOVERS);
         battery.setStored(5_000);
         network.add(battery);
-        EnergyEndpoint machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                SensorTestContent.Machine.class).endpoint;
+        EnergyEndpoint machine = GameTestHelpers.getBlockEntity(helper, pos, SensorTestContent.Machine.class).endpoint;
         machine.setDemand(160);
         network.add(machine);
         long[] passes = new long[1];
@@ -324,7 +322,7 @@ public final class SensorGameTests {
                     "a storage network shows its energy network's readout");
             NetworkState storage = AnalyzerItem.networkAt(helper.getLevel(), cable);
             if (storage == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no storage network");
+                throw new GameTestAssertException("no storage network");
             }
             helper.assertTrue(storage.energyNetwork().isPresent(), "the storage network hosts an energy network");
             helper.assertTrue(!AnalyzerReport.energyLines(storage).isEmpty(), "analyzer energy lines");
@@ -442,12 +440,12 @@ public final class SensorGameTests {
         NetworkGameTests.cables(helper, 6, 6, CableContent.STORAGE_CABLE_TIER_1.type().get());
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), helper.absolutePos(partCable));
         if (parts == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable parts");
+            throw new GameTestAssertException("no cable parts");
         }
         helper.assertTrue(parts.place(Direction.EAST, SensorContent.SENSOR_PART, null,
                 new ItemStack(SensorContent.SENSOR_PART_ITEM.get())), "part not placed");
         if (!(parts.part(Direction.EAST) instanceof SensorPart part)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no sensor part");
+            throw new GameTestAssertException("no sensor part");
         }
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "sensor_labels");
         owner.setPos(Vec3.atCenterOf(helper.absolutePos(NetworkGameTests.at(4).above())));

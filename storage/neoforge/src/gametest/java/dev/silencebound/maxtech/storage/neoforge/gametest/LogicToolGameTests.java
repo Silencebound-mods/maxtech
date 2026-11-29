@@ -1,10 +1,15 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
@@ -21,8 +26,8 @@ import dev.silencebound.maxtech.storage.tool.cartridge.CartridgeData;
 import dev.silencebound.maxtech.storage.tool.cartridge.PuzzleCartridgeItem;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeContent;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeMenu;
-import dev.silencebound.maxtech.storage.tool.probe.ProbeSampler;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeSamplePayload;
+import dev.silencebound.maxtech.storage.tool.probe.ProbeSampler;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeSeries;
 import dev.silencebound.maxtech.storage.tool.probe.SignalProbeItem;
 import io.netty.buffer.Unpooled;
@@ -37,15 +42,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -59,7 +61,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: the load comes from device operations in NeoForge transactions, as in the network.
 
 /**
@@ -81,8 +82,7 @@ public final class LogicToolGameTests {
     private static final String CARTRIDGE = "logic_cartridge_credit";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -102,9 +102,9 @@ public final class LogicToolGameTests {
                 StorageTestEnvironment.plain());
         for (String name : List.of(PROBE, PROBE_BINDING, PROBE_ACCESS, CARTRIDGE)) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(plain, STRUCTURE, 300, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(plain, STRUCTURE, 300, 0, true)));
         }
     }
 

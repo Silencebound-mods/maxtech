@@ -3,9 +3,13 @@ package dev.silencebound.maxtech.storage.logic;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -216,7 +220,7 @@ class StockNodesTest {
 
     @Test
     void sentencesReadPlainly() {
-        java.util.function.UnaryOperator<String> lang = key -> ENGLISH.getOrDefault(key, key);
+        UnaryOperator<String> lang = key -> ENGLISH.getOrDefault(key, key);
         NodeSettings<String> rule = NodeSettings.<String>empty().withItem("item", "cobble").withText("label", "keeper");
         assertEquals("the stock rule for cobble in keeper",
                 NodeSentence.of(NodeTypes.STOCK_STATUS, rule, lang, item -> item));
@@ -260,7 +264,7 @@ class StockNodesTest {
         assertEquals("", field.refusal());
         CardEdits.Result<String> amount = CardEdits.set(field.graph().orElseThrow(), 1, "amount",
                 new SettingValue.Num<>(-3));
-        LogicNode<String> node = java.util.Objects.requireNonNull(amount.graph().orElseThrow().node(1));
+        LogicNode<String> node = Objects.requireNonNull(amount.graph().orElseThrow().node(1));
         assertEquals(Optional.of("batch_size"), node.settings().text("field"));
         assertEquals(0L, node.settings().number("amount").orElseThrow(), "clamped to the setting's range");
         assertEquals(CardEdits.REFUSED_VALUE,
@@ -269,11 +273,10 @@ class StockNodesTest {
 
     @Test
     void runsAllocateNothing() {
-        java.lang.management.ThreadMXBean bean = java.lang.management.ManagementFactory.getThreadMXBean();
-        org.junit.jupiter.api.Assumptions.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
+        java.lang.management.ThreadMXBean bean = ManagementFactory.getThreadMXBean();
+        Assumptions.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) bean;
-        org.junit.jupiter.api.Assumptions
-                .assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
+        Assumptions.assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
         CompiledGraph<String> graph = status().node(2, NodeTypes.STOCK_SHORT, s -> s.withText("label", "keeper"))
                 .node(3, NodeTypes.STOCK_RULE_SWITCH, s -> s.withText("label", "keeper")).wire(1, "below", 3, "on")
                 .compiled();

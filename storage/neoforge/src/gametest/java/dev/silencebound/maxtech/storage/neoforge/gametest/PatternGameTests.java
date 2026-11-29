@@ -1,11 +1,19 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -21,42 +29,42 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternFaces;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternEncoder;
+import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
+import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel.Action;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminal;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
-import dev.silencebound.maxtech.storage.terminal.TerminalAction;
-import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel.Action;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.CablePart;
+import dev.silencebound.maxtech.storage.part.CableParts;
+import dev.silencebound.maxtech.storage.terminal.TerminalAction;
+import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
-import com.google.gson.JsonElement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Patterns and the pattern terminal (M7a): the pattern codec, encoding by hand and from a recipe viewer's crafting and
@@ -130,8 +138,7 @@ public final class PatternGameTests {
             ten.add(new PatternInput(new PatternIngredient.Exact(COAL), 1, Optional.empty(), false));
         }
         String crafting = json.toString().replace("\"processing\"", "\"crafting\"");
-        helper.assertTrue(
-                PatternCodecs.PATTERN.parse(ops, com.google.gson.JsonParser.parseString(crafting)).isSuccess(),
+        helper.assertTrue(PatternCodecs.PATTERN.parse(ops, JsonParser.parseString(crafting)).isSuccess(),
                 "three inputs are a valid crafting pattern");
         JsonElement tenJson = PatternCodecs.PATTERN
                 .encodeStart(ops,
@@ -139,26 +146,20 @@ public final class PatternGameTests {
                                 List.of(new PatternOutput(IRON, 1, 1f)), Optional.empty(), Optional.empty()))
                 .getOrThrow();
         String tenCrafting = tenJson.toString().replace("\"processing\"", "\"crafting\"");
-        DataResult<CraftingPattern> refused = PatternCodecs.PATTERN.parse(ops,
-                com.google.gson.JsonParser.parseString(tenCrafting));
+        DataResult<CraftingPattern> refused = PatternCodecs.PATTERN.parse(ops, JsonParser.parseString(tenCrafting));
         helper.assertTrue(refused.isError(), "ten crafting inputs decode");
-        helper.assertTrue(
-                PatternCodecs.PATTERN
-                        .parse(ops,
-                                com.google.gson.JsonParser
-                                        .parseString(json.toString().replace("\"amount\":2", "\"amount\":0")))
-                        .isError(),
+        helper.assertTrue(PatternCodecs.PATTERN
+                .parse(ops, JsonParser.parseString(json.toString().replace("\"amount\":2", "\"amount\":0"))).isError(),
                 "a zero amount decodes");
         helper.assertTrue(PatternCodecs.PATTERN
-                .parse(ops, com.google.gson.JsonParser.parseString(json.toString().replace("0.25", "1.5"))).isError(),
+                .parse(ops, JsonParser.parseString(json.toString().replace("0.25", "1.5"))).isError(),
                 "a chance above 1 decodes");
         helper.succeed();
     }
 
     private static PatternTerminalBlockEntity terminal(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, PatternTerminalContent.TERMINAL.get());
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                PatternTerminalBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, PatternTerminalBlockEntity.class);
     }
 
     private static TerminalMenu menu(PatternTerminal terminal, ServerPlayer player) {
@@ -179,7 +180,7 @@ public final class PatternGameTests {
         menu.clickMenuButton(player, action.button(slot));
     }
 
-    private static int count(ServerPlayer player, net.minecraft.world.item.Item item) {
+    private static int count(ServerPlayer player, Item item) {
         int total = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
@@ -193,7 +194,7 @@ public final class PatternGameTests {
     private static CraftingPattern decoded(ItemStack stack) {
         CraftingPattern pattern = PatternItem.pattern(stack);
         if (pattern == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("no pattern on " + stack));
+            throw new GameTestAssertException(("no pattern on " + stack));
         }
         return pattern;
     }
@@ -205,7 +206,7 @@ public final class PatternGameTests {
                 return stack;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("no encoded pattern");
+        throw new GameTestAssertException("no encoded pattern");
     }
 
     /**
@@ -273,7 +274,7 @@ public final class PatternGameTests {
 
     private static List<ItemStack> planks() {
         List<ItemStack> planks = new ArrayList<>();
-        net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(ItemTags.PLANKS)
+        BuiltInRegistries.ITEM.getTagOrEmpty(ItemTags.PLANKS)
                 .forEach(holder -> planks.add(new ItemStack(holder.value())));
         return planks;
     }
@@ -483,8 +484,7 @@ public final class PatternGameTests {
         NetworkGameTests.power(helper, core, 100_000);
         BlockPos hostPos = NetworkGameTests.at(2);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         CraftingPattern pattern = sample();
         host.setPatterns(List.of(pattern));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(host.network() != null, "joined"))
@@ -532,14 +532,12 @@ public final class PatternGameTests {
         click(menu, player, Action.ENCODE, 0);
         helper.assertValueEqual(decoded(encoded(player)), sample(), "a loaded pattern encodes to itself");
 
-        dev.silencebound.maxtech.lib.shim.saving.TagValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
-                .createWithContext(dev.silencebound.maxtech.lib.shim.saving.ProblemReporter.DISCARDING,
-                        helper.getLevel().registryAccess());
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
+                helper.getLevel().registryAccess());
         terminal.encoder().save(output);
         PatternEncoder copy = new PatternEncoder(() -> {
         });
-        copy.load(dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
-                dev.silencebound.maxtech.lib.shim.saving.ProblemReporter.DISCARDING, helper.getLevel().registryAccess(),
+        copy.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(),
                 output.buildResult()));
         helper.assertValueEqual(copy.draft(), terminal.encoder().draft(), "draft saved and loaded");
         helper.succeed();

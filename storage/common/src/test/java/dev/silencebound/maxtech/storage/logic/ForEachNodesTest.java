@@ -6,11 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 import net.minecraft.nbt.NbtOps;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -28,7 +31,7 @@ class ForEachNodesTest {
     }
 
     /** "When the graph starts, for each item of {@code source}: if its count is below 1,000, craft 64 of it." */
-    private static TestGraph keepStocked(java.util.function.UnaryOperator<NodeSettings<String>> source) {
+    private static TestGraph keepStocked(UnaryOperator<NodeSettings<String>> source) {
         return new TestGraph().node(1, NodeTypes.GRAPH_START).node(2, NodeTypes.FOR_EACH, source)
                 .node(3, NodeTypes.ITEM_COUNT)
                 .node(4, NodeTypes.COMPARE, s -> s.withText("mode", "below").withNumber("threshold", 1_000))
@@ -345,11 +348,10 @@ class ForEachNodesTest {
 
     @Test
     void aRunAllocatesNothing() {
-        java.lang.management.ThreadMXBean bean = java.lang.management.ManagementFactory.getThreadMXBean();
-        org.junit.jupiter.api.Assumptions.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
+        java.lang.management.ThreadMXBean bean = ManagementFactory.getThreadMXBean();
+        Assumptions.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) bean;
-        org.junit.jupiter.api.Assumptions
-                .assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
+        Assumptions.assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(keepStocked(
                 s -> s.withText("source", "list").withItem(ForEach.item(1), "gold").withItem(ForEach.item(2), "#ores"))
                 .compiled());

@@ -9,6 +9,7 @@ import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
@@ -38,10 +39,10 @@ class PackReaderTest {
         assertEquals(List.of(ResourceLocation.parse("examplemod:tank")), reader.blocks().ids());
         assertEquals("examplemod:machines", reader.blocks().tags().get(0).location().toString());
         assertEquals(List.of("stored", "working", "mode", "progress"), new ArrayList<>(reader.values().keySet()));
-        ReaderValue stored = java.util.Objects.requireNonNull(reader.values().get("stored"));
+        ReaderValue stored = Objects.requireNonNull(reader.values().get("stored"));
         assertEquals("mB", stored.unit());
         assertEquals(0.5, stored.scale());
-        assertEquals(ReaderType.YES_NO, java.util.Objects.requireNonNull(reader.values().get("working")).type());
+        assertEquals(ReaderType.YES_NO, Objects.requireNonNull(reader.values().get("working")).type());
         ReaderValue progress = reader.values().get("progress");
         assertEquals(ReaderValue.number(ReaderPath.parse("Progress").getOrThrow()), progress);
     }

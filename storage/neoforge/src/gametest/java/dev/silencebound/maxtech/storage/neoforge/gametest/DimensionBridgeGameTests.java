@@ -4,6 +4,10 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.board.BoardContent;
 import dev.silencebound.maxtech.storage.board.BoardData;
@@ -14,8 +18,8 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.DimensionBridge;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
-import dev.silencebound.maxtech.storage.controller.module.ServiceDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
+import dev.silencebound.maxtech.storage.controller.module.ServiceDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.mail.MailContent;
 import dev.silencebound.maxtech.storage.mail.MailData;
 import dev.silencebound.maxtech.storage.mail.MailService;
@@ -38,13 +42,13 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -57,8 +61,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * M6f area C, the dimension bridge: it drains FE from its network while active; a wireless terminal, pocket uplink and
@@ -137,8 +139,7 @@ public final class DimensionBridgeGameTests {
     }
 
     private static long drained(GameTestHelper helper, BlockPos bridge) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, bridge, ServiceDeviceBlockEntity.class).bridgeDrained();
+        return GameTestHelpers.getBlockEntity(helper, bridge, ServiceDeviceBlockEntity.class).bridgeDrained();
     }
 
     /**
@@ -149,7 +150,7 @@ public final class DimensionBridgeGameTests {
     private static void wireless(GameTestHelper helper) {
         ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         if (nether == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no nether");
+            throw new GameTestAssertException("no nether");
         }
         helper.setBlock(CORE, ControllerContent.CONTROLLER.get());
         helper.setBlock(CORE.east(), ExpansionContent.WIRELESS_ACCESS_MOUNT.get());
@@ -295,8 +296,7 @@ public final class DimensionBridgeGameTests {
     }
 
     private static ServiceBlockEntity service(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ServiceBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ServiceBlockEntity.class);
     }
 
     /** Puts a charged wireless terminal bound to {@code link} in the player's main hand. */
@@ -310,8 +310,7 @@ public final class DimensionBridgeGameTests {
     private static WirelessTerminalSource source(ServerPlayer player) {
         WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
         if (source == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("no terminal source for " + player.getGameProfile().getName()));
+            throw new GameTestAssertException(("no terminal source for " + player.getGameProfile().getName()));
         }
         return source;
     }

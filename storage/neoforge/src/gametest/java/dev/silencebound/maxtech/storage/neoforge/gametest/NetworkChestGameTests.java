@@ -5,6 +5,17 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -22,23 +33,21 @@ import dev.silencebound.maxtech.storage.world.WorldMenu;
 import dev.silencebound.maxtech.storage.world.WorldSettings;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
@@ -53,14 +62,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * The network chest (M6c area E): a filtered view of the network for hoppers, pipes and players, where every external
@@ -82,8 +87,7 @@ public final class NetworkChestGameTests {
     /** FE of a one-item operation at the default config: 4 per operation, nothing per item. */
     private static final long ONE_ITEM_FE = 4;
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -109,9 +113,9 @@ public final class NetworkChestGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -128,8 +132,7 @@ public final class NetworkChestGameTests {
     private static NetworkChestBlockEntity chest(GameTestHelper helper) {
         BlockPos pos = NetworkGameTests.at(4);
         helper.setBlock(pos, WorldContent.NETWORK_CHEST.get());
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                NetworkChestBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, NetworkChestBlockEntity.class);
     }
 
     private static long amount(GameTestHelper helper, StackKey key) {
@@ -264,7 +267,7 @@ public final class NetworkChestGameTests {
                         worker.join(5_000);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("interrupted");
+                        throw new GameTestAssertException("interrupted");
                     }
                     helper.assertValueEqual(seen[0] + seen[1] + seen[2] + seen[3], 0L,
                             "what another thread saw or moved");
@@ -291,16 +294,13 @@ public final class NetworkChestGameTests {
                     chest.view().filter().setItem(0, new ItemStack(Items.IRON_INGOT));
                     before[0] = network.storedEnergy();
                     helper.setBlock(above, Blocks.HOPPER);
-                    HopperBlockEntity top = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, above, HopperBlockEntity.class);
+                    HopperBlockEntity top = GameTestHelpers.getBlockEntity(helper, above, HopperBlockEntity.class);
                     top.setItem(0, new ItemStack(Items.IRON_INGOT, 10));
                     top.setItem(1, new ItemStack(Items.COBBLESTONE, 5));
                     helper.setBlock(below, Blocks.HOPPER);
                 }).thenIdle(200).thenExecute(() -> {
-                    HopperBlockEntity top = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, above, HopperBlockEntity.class);
-                    HopperBlockEntity bottom = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, below, HopperBlockEntity.class);
+                    HopperBlockEntity top = GameTestHelpers.getBlockEntity(helper, above, HopperBlockEntity.class);
+                    HopperBlockEntity bottom = GameTestHelpers.getBlockEntity(helper, below, HopperBlockEntity.class);
                     long topIron = count(top, Items.IRON_INGOT);
                     long bottomIron = count(bottom, Items.IRON_INGOT);
                     long stored = amount(helper, IRON);
@@ -328,11 +328,10 @@ public final class NetworkChestGameTests {
 
     private static ItemStack craft(GameTestHelper helper, ItemStack input) {
         CraftingInput grid = CraftingInput.of(3, 3, PartGameTests.grid(input.copy()));
-        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess()))
-                .orElseThrow(
-                        () -> new net.minecraft.gametest.framework.GameTestAssertException(("No recipe for " + input)));
+        return CrafterBlock.getPotentialResults(helper.getLevel(), grid)
+                .map(recipe -> recipe.value().assemble(grid,
+                        Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess()))
+                .orElseThrow(() -> new GameTestAssertException(("No recipe for " + input)));
     }
 
     /**
@@ -361,8 +360,7 @@ public final class NetworkChestGameTests {
                     part.view().setMode(1);
                     helper.setBlock(below, Blocks.HOPPER);
                 }).thenIdle(40).thenExecute(() -> {
-                    HopperBlockEntity hopper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, below, HopperBlockEntity.class);
+                    HopperBlockEntity hopper = GameTestHelpers.getBlockEntity(helper, below, HopperBlockEntity.class);
                     long taken = count(hopper, Items.IRON_INGOT);
                     helper.assertTrue(taken > 0, "the hopper under the part took nothing");
                     helper.assertValueEqual(amount(helper, IRON) + taken, 20L, "iron in the network and hopper");
@@ -378,8 +376,8 @@ public final class NetworkChestGameTests {
                             .useOn(new UseOnContext(helper.getLevel(), placer, InteractionHand.MAIN_HAND, block,
                                     new BlockHitResult(target.getCenter(), Direction.UP, target, false)))
                             .consumesAction(), "placing the block");
-                    NetworkChestBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, NetworkGameTests.at(6), NetworkChestBlockEntity.class);
+                    NetworkChestBlockEntity placed = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(6),
+                            NetworkChestBlockEntity.class);
                     helper.assertTrue(placed.view().filter().getItem(0).is(Items.IRON_INGOT), "placed filter");
                     helper.assertTrue(INGOTS.equals(placed.view().filter().tag(4)), "placed tag");
                     helper.assertValueEqual(placed.view().mode(), 1, "placed mode");
@@ -410,13 +408,13 @@ public final class NetworkChestGameTests {
         if (PartGameTests.part(helper, PartGameTests.parts(helper, 4), Direction.DOWN) instanceof NetworkChestPart p) {
             return p;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("Not a network chest part");
+        throw new GameTestAssertException("Not a network chest part");
     }
 
     private static void assertSettings(GameTestHelper helper, ItemStack stack, String step) {
         WorldSettings settings = stack.get(ModDataComponents.WORLD_SETTINGS.get());
         if (settings == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("no settings in the item " + step));
+            throw new GameTestAssertException(("no settings in the item " + step));
         }
         helper.assertTrue(settings.filter().getFirst().is(Items.IRON_INGOT), "the filter " + step);
         helper.assertValueEqual(settings.tags().get(4), "c:ingots", "the tag " + step);

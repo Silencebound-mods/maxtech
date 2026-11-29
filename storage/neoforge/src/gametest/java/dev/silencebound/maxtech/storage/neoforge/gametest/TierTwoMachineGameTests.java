@@ -1,6 +1,13 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
@@ -13,12 +20,13 @@ import dev.silencebound.maxtech.storage.material.TierTwoMaterialContent;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -32,10 +40,6 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -88,7 +92,7 @@ public final class TierTwoMachineGameTests {
             }
         }
         helper.assertTrue(refine != null, "the refine recipe loaded");
-        StorageMachineRecipe recipe = java.util.Objects.requireNonNull(refine);
+        StorageMachineRecipe recipe = Objects.requireNonNull(refine);
         helper.assertValueEqual(recipe.mode().orElse(""), "refine", "refine mode");
         ItemOutput tantalum = output(recipe, TierTwoMaterialContent.TANTALUM_DUST.get());
         ItemOutput niobium = output(recipe, TierTwoMaterialContent.NIOBIUM_DUST.get());
@@ -138,7 +142,7 @@ public final class TierTwoMachineGameTests {
                 return;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("no recipe " + id);
+        throw new GameTestAssertException("no recipe " + id);
     }
 
     private static ItemOutput output(StorageMachineRecipe recipe, Item item) {
@@ -147,8 +151,7 @@ public final class TierTwoMachineGameTests {
                 return output;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                "no " + item + " output in " + recipe.outputs());
+        throw new GameTestAssertException("no " + item + " output in " + recipe.outputs());
     }
 
     /**
@@ -255,20 +258,16 @@ public final class TierTwoMachineGameTests {
         helper.setBlock(INPUT_HOPPER, MachineGameTests.hopper(Direction.EAST));
         helper.setBlock(OUTPUT_HOPPER, MachineGameTests.hopper(Direction.EAST));
         helper.setBlock(CHEST, Blocks.CHEST);
-        StorageMachineBlockEntity machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, MACHINE, StorageMachineBlockEntity.class);
+        StorageMachineBlockEntity machine = GameTestHelpers.getBlockEntity(helper, MACHINE,
+                StorageMachineBlockEntity.class);
         Item module = ModuleContent.PRECISION_MODULE.get();
         helper.assertValueEqual(insert(machine.modules(), new ItemStack(module)), 1, "fitted by hand");
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, INPUT_HOPPER, HopperBlockEntity.class).setItem(0, new ItemStack(module));
+        GameTestHelpers.getBlockEntity(helper, INPUT_HOPPER, HopperBlockEntity.class).setItem(0, new ItemStack(module));
         helper.assertValueEqual(insert(machine.items(), new ItemStack(module)), 0, "the sides refuse a module");
         helper.startSequence().thenIdle(60).thenExecute(() -> {
-            Container feed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    INPUT_HOPPER, HopperBlockEntity.class);
-            Container below = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    OUTPUT_HOPPER, HopperBlockEntity.class);
-            Container chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, CHEST,
-                    ChestBlockEntity.class);
+            Container feed = GameTestHelpers.getBlockEntity(helper, INPUT_HOPPER, HopperBlockEntity.class);
+            Container below = GameTestHelpers.getBlockEntity(helper, OUTPUT_HOPPER, HopperBlockEntity.class);
+            Container chest = GameTestHelpers.getBlockEntity(helper, CHEST, ChestBlockEntity.class);
             helper.assertValueEqual(feed.countItem(module), 1, "the module stays in the feeding hopper");
             helper.assertTrue(machine.modules().stack(0).is(module), "the fitted module stays");
             helper.assertTrue(ResourceHandlerUtil.isEmpty(machine.inputs()), "no module in the inputs");
@@ -277,8 +276,7 @@ public final class TierTwoMachineGameTests {
         }).thenExecute(() -> MachineGameTests.clear(helper)).thenSucceed();
     }
 
-    static int insert(dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler<ItemResource> handler,
-            ItemStack stack) {
+    static int insert(ResourceHandler<ItemResource> handler, ItemStack stack) {
         try (Transaction transaction = Transaction.openRoot()) {
             int moved = ResourceHandlerUtil.insertStacking(handler, ItemResource.of(stack), stack.getCount(),
                     transaction);

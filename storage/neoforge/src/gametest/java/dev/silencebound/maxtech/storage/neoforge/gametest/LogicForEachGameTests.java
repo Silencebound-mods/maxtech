@@ -2,6 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
@@ -30,20 +35,17 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * For each (M7L2 row 18) in a real controller against the stand-in job queue: over a tag it asks for crafts of only the
@@ -127,8 +129,7 @@ public final class LogicForEachGameTests {
     }
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
-        return entity.worker().evaluator(0).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is not running"));
+        return entity.worker().evaluator(0).orElseThrow(() -> new GameTestAssertException("graph 0 is not running"));
     }
 
     private static long checked(LogicControllerBlockEntity entity) {
@@ -178,8 +179,8 @@ public final class LogicForEachGameTests {
     private static void stockKeeper(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "le_keeper");
         helper.setBlock(NetworkGameTests.at(4), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(4), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                StockKeeperBlockEntity.class);
         keeper.setLabel(DeviceLabel.of("keeper", null));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 2_000);
@@ -201,8 +202,8 @@ public final class LogicForEachGameTests {
     private static void stockStatus(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "le_status");
         helper.setBlock(NetworkGameTests.at(4), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(4), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                StockKeeperBlockEntity.class);
         keeper.setLabel(DeviceLabel.of("keeper", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.GRAPH_START, s -> s)
                 .node(2, NodeTypes.FOR_EACH, s -> s.withText("source", "stock_keeper").withText("label", "keeper"))

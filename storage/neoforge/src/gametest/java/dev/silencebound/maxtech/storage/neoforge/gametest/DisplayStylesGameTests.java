@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -21,11 +24,12 @@ import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.display.top.TopStored;
 import io.netty.buffer.Unpooled;
 import java.util.Collections;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,8 +40,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The second batch of display styles: the top items list that feeds the icon grid and the table (what it holds, that it
@@ -87,16 +89,15 @@ public final class DisplayStylesGameTests {
     private static TopItems sent(DisplayPanelBlockEntity panel) {
         TopItems top = panel.worker().sentTop();
         if (top == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no list has reached the viewer yet");
+            throw new GameTestAssertException("no list has reached the viewer yet");
         }
         return top;
     }
 
-    private static java.util.List<Item> heldOf(DisplayPanelBlockEntity panel) {
-        java.util.List<Item> held = panel.worker().sentHeld();
+    private static List<Item> heldOf(DisplayPanelBlockEntity panel) {
+        List<Item> held = panel.worker().sentHeld();
         if (held == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "no held list has reached the viewer yet");
+            throw new GameTestAssertException("no held list has reached the viewer yet");
         }
         return held;
     }
@@ -176,8 +177,8 @@ public final class DisplayStylesGameTests {
                     helper.assertValueEqual(panel.worker().heldSends(), 0, "sends without a viewer");
                     DisplayViewers.watch(helper.getLevel(), viewer, chunk);
                 }).thenWaitUntil(() -> {
-                    java.util.List<Item> held = heldOf(panel);
-                    helper.assertValueEqual(held, java.util.List.of(Items.OAK_PLANKS), "only the tag's held member");
+                    List<Item> held = heldOf(panel);
+                    helper.assertValueEqual(held, List.of(Items.OAK_PLANKS), "only the tag's held member");
                     RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                             helper.getLevel().registryAccess());
                     DisplayHeldUpdate update = new DisplayHeldUpdate(BlockPos.ZERO, -1, held);
@@ -237,7 +238,7 @@ public final class DisplayStylesGameTests {
                 () -> {
                 });
         if (fluid == null || items == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("cells not mounted");
+            throw new GameTestAssertException("cells not mounted");
         }
         helper.assertValueEqual(fluid.fluidBytes(), 0L, "empty fluid cell");
         try (Transaction transaction = Transaction.openRoot()) {

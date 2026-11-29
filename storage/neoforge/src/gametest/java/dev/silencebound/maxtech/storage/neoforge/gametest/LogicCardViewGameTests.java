@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
@@ -34,8 +36,8 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -43,7 +45,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -102,7 +103,7 @@ public final class LogicCardViewGameTests {
     private static CardPayloads.Edited edit(ServerPlayer player, CardPayloads.Edit edit) {
         CardPayloads.Edited answer = LogicEditing.cardEdit(player, edit);
         if (answer == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected an answer to " + edit));
+            throw new GameTestAssertException(("expected an answer to " + edit));
         }
         return answer;
     }
@@ -372,7 +373,7 @@ public final class LogicCardViewGameTests {
 
     private static <T> T present(@Nullable T value) {
         if (value == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("expected a value");
+            throw new GameTestAssertException("expected a value");
         }
         return value;
     }

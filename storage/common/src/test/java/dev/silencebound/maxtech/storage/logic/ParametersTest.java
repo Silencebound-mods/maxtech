@@ -5,10 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -242,10 +245,8 @@ class ParametersTest {
         }
         assertTrue(fields.containsAll(List.of("1 item", "2 value", "3 value")), fields.toString());
         assertEquals("the number parameter amount",
-                NodeSentence
-                        .of(NodeTypes.PARAMETER, NodeSettings.<String>empty().withText("name", "amount"),
-                                key -> ENGLISH.getOrDefault(key, key), item -> item)
-                        .toLowerCase(java.util.Locale.ROOT));
+                NodeSentence.of(NodeTypes.PARAMETER, NodeSettings.<String>empty().withText("name", "amount"),
+                        key -> ENGLISH.getOrDefault(key, key), item -> item).toLowerCase(Locale.ROOT));
     }
 
     @Test
@@ -269,11 +270,10 @@ class ParametersTest {
 
     @Test
     void callsAllocateNothingOnceWarm() {
-        java.lang.management.ThreadMXBean bean = java.lang.management.ManagementFactory.getThreadMXBean();
-        org.junit.jupiter.api.Assumptions.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
+        java.lang.management.ThreadMXBean bean = ManagementFactory.getThreadMXBean();
+        Assumptions.assumeTrue(bean instanceof com.sun.management.ThreadMXBean);
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) bean;
-        org.junit.jupiter.api.Assumptions
-                .assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
+        Assumptions.assumeTrue(threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
         CompiledGraph<String> graph = callable().compiled();
         LogicEvaluator<String> evaluator = new LogicEvaluator<>(graph);
         long[] crafts = new long[1];

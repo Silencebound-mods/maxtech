@@ -4,12 +4,17 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecurityMenu;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
+import dev.silencebound.maxtech.storage.display.DisplayMenu;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
@@ -20,8 +25,6 @@ import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
-import dev.silencebound.maxtech.storage.display.DisplayMenu;
-import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.world.NetworkChestBlockEntity;
 import dev.silencebound.maxtech.storage.world.NetworkChestMenu;
@@ -35,7 +38,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -48,7 +50,6 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The security module (M6c2 area G): with one in the cluster, the core's rules decide what each player may do with the
@@ -109,13 +110,11 @@ public final class ControllerSecurityGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         BlockPos terminalPos = NetworkGameTests.at(2);
         helper.setBlock(terminalPos, TerminalContent.TERMINAL.get());
-        TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                terminalPos, TerminalBlockEntity.class);
+        TerminalBlockEntity terminal = GameTestHelpers.getBlockEntity(helper, terminalPos, TerminalBlockEntity.class);
         terminal.setOwner(OwnerRecord.of(owner));
         BlockPos interfacePos = NetworkGameTests.at(3);
         helper.setBlock(interfacePos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                interfacePos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, interfacePos, InterfaceBlockEntity.class);
         iface.setOwner(OwnerRecord.of(owner));
         NetworkGameTests.cables(helper, 4, 4, CableContent.STORAGE_CABLE_TIER_1.type().get());
         CableParts parts = PartGameTests.parts(helper, 4);
@@ -272,13 +271,12 @@ public final class ControllerSecurityGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(3).south());
         BlockPos chestPos = NetworkGameTests.at(4).south();
         helper.setBlock(chestPos, WorldContent.NETWORK_CHEST.get());
-        NetworkChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, chestPos, NetworkChestBlockEntity.class);
+        NetworkChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, chestPos, NetworkChestBlockEntity.class);
         BlockPos collectorPos = NetworkGameTests.at(5).south();
         helper.setBlock(collectorPos,
                 WorldContent.COLLECTOR.get().defaultBlockState().setValue(WorldDeviceBlock.FACING, Direction.SOUTH));
-        WorldDeviceBlockEntity collector = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, collectorPos, WorldDeviceBlockEntity.class);
+        WorldDeviceBlockEntity collector = GameTestHelpers.getBlockEntity(helper, collectorPos,
+                WorldDeviceBlockEntity.class);
         collector.setOwner(OwnerRecord.of(owner));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(6).south(), Direction.SOUTH);
         panel.setOwner(OwnerRecord.of(owner));

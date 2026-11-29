@@ -2,12 +2,15 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
@@ -38,8 +41,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -49,7 +52,6 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Why a craft is stuck (M7C item 9): a provider names a full machine, an output storage will not take, a machine
@@ -113,8 +115,8 @@ public final class StuckCraftGameTests {
         }
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(pattern));
         return provider;
     }
@@ -122,7 +124,7 @@ public final class StuckCraftGameTests {
     private static NetworkState network(PatternProviderBlockEntity provider) {
         NetworkState network = provider.network();
         if (network == null || network.patterns().providerCount() == 0) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the provider is in no network");
+            throw new GameTestAssertException("the provider is in no network");
         }
         return network;
     }
@@ -140,8 +142,7 @@ public final class StuckCraftGameTests {
      */
     private static void machineFullInJobView(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(4), ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), ChestBlockEntity.class);
         for (int i = 0; i < chest.getContainerSize(); i++) {
             chest.setItem(i, new ItemStack(Items.STONE, 64));
         }
@@ -194,8 +195,8 @@ public final class StuckCraftGameTests {
             given.put(COAL, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 1, given, DispatchStrategy.FASTEST), 1, "one craft in");
-            FurnaceBlockEntity furnace = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, NetworkGameTests.at(4), FurnaceBlockEntity.class);
+            FurnaceBlockEntity furnace = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                    FurnaceBlockEntity.class);
             furnace.setItem(2, new ItemStack(Items.IRON_INGOT));
         }).thenWaitUntil(() -> helper.assertTrue(provider.logic().stuck() == StuckReason.OUTPUT_BLOCKED,
                 "the output is blocked" + ": " + provider.logic().stuck())).thenSucceed();

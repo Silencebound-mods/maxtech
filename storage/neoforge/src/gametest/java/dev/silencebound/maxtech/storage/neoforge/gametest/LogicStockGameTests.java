@@ -3,6 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
@@ -29,21 +35,17 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Logic controls the Stock Keeper (M7L2 row 15) against the stand-in job queue: a stock status node reads what the
@@ -95,8 +97,8 @@ public final class LogicStockGameTests {
     /** The logic controller's set-up (powered controller, drive, logic controller at x 3) and a keeper at x 4. */
     private static StockKeeperBlockEntity keeper(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(4), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                StockKeeperBlockEntity.class);
         keeper.setLabel(DeviceLabel.of(LABEL, null));
         return keeper;
     }
@@ -110,8 +112,7 @@ public final class LogicStockGameTests {
     }
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
-        return entity.worker().evaluator(0).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is not running"));
+        return entity.worker().evaluator(0).orElseThrow(() -> new GameTestAssertException("graph 0 is not running"));
     }
 
     private static long out(LogicControllerBlockEntity entity, int node, String output) {
@@ -248,8 +249,8 @@ public final class LogicStockGameTests {
                     helper.assertValueEqual(keeper.worker().rule(0).batch(), 32L, "batch untouched");
                     CompoundTag saved = keeper.saveWithoutMetadata(helper.getLevel().registryAccess());
                     helper.setBlock(NetworkGameTests.at(8), StockKeeperContent.KEEPER.get());
-                    StockKeeperBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, NetworkGameTests.at(8), StockKeeperBlockEntity.class);
+                    StockKeeperBlockEntity loaded = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(8),
+                            StockKeeperBlockEntity.class);
                     loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
                     helper.assertValueEqual(loaded.worker().rule(0), keeper.worker().rule(0), "rule after a load");
                     ItemStack item = new ItemStack(StockKeeperContent.KEEPER.item().get());
@@ -279,8 +280,8 @@ public final class LogicStockGameTests {
             helper.assertTrue(keeper.worker().isShort(0), "the keeper says short");
             CompoundTag saved = keeper.saveWithoutMetadata(helper.getLevel().registryAccess());
             helper.setBlock(NetworkGameTests.at(8), StockKeeperContent.KEEPER.get());
-            StockKeeperBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, NetworkGameTests.at(8), StockKeeperBlockEntity.class);
+            StockKeeperBlockEntity loaded = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(8),
+                    StockKeeperBlockEntity.class);
             loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
             helper.assertTrue(loaded.worker().isShort(0), "short after a load");
             helper.assertFalse(loaded.worker().isShort(1), "only the short rule");
@@ -362,7 +363,7 @@ public final class LogicStockGameTests {
             ControllerLog.Update log = LogicControllerMenu.forController(1, entity)
                     .logUpdate(helper.getLevel().getGameTime());
             if (log == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no log");
+                throw new GameTestAssertException("no log");
             }
             helper.assertTrue(
                     log.rules().getFirst().lines().stream().anyMatch(line -> line.key().endsWith("stock_keep.would")),
@@ -386,8 +387,8 @@ public final class LogicStockGameTests {
                     List.of(rule(100, 40, 32).withSwitchedOff(true)), "switched off in the item");
             CompoundTag saved = keeper.saveWithoutMetadata(helper.getLevel().registryAccess());
             helper.setBlock(NetworkGameTests.at(8), StockKeeperContent.KEEPER.get());
-            StockKeeperBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, NetworkGameTests.at(8), StockKeeperBlockEntity.class);
+            StockKeeperBlockEntity loaded = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(8),
+                    StockKeeperBlockEntity.class);
             loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
             helper.assertTrue(loaded.worker().rule(0).switchedOff(), "switched off after a load");
             helper.assertTrue(menu.clickMenuButton(player, StockKeeperMenu.TOGGLE_ON), "and back");

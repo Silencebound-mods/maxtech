@@ -3,6 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.condition.ConditionSettings;
@@ -26,20 +32,16 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Step sequences (M7L2 row 16) in a real controller: a sequence drives three labelled condition switches through fill,
@@ -98,8 +100,8 @@ public final class LogicSequenceGameTests {
         for (int i = 0; i < LABELS.length; i++) {
             BlockPos pos = NetworkGameTests.at(4 + i);
             helper.setBlock(pos, ConditionContent.SWITCH.get());
-            ConditionSwitchBlockEntity device = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
+            ConditionSwitchBlockEntity device = GameTestHelpers.getBlockEntity(helper, pos,
+                    ConditionSwitchBlockEntity.class);
             device.setOwner(OwnerRecord.of(owner));
             device.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
             device.setLabel(DeviceLabel.of(LABELS[i], null));
@@ -150,10 +152,9 @@ public final class LogicSequenceGameTests {
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         if (entity.worker().size() == 0) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no graph yet");
+            throw new GameTestAssertException("no graph yet");
         }
-        return entity.worker().evaluator(0)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
+        return entity.worker().evaluator(0).orElseThrow(() -> new GameTestAssertException("graph 0 is paused"));
     }
 
     private static long step(LogicControllerBlockEntity entity) {
@@ -271,7 +272,7 @@ public final class LogicSequenceGameTests {
                         }
                     }
                     if (notice == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no notice");
+                        throw new GameTestAssertException("no notice");
                     }
                     helper.assertValueEqual(notice.gameTime(), due[0], "at the due tick");
                     helper.assertTrue(entity.worker().taskRuns() - taskRuns[0] <= 2,

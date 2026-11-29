@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
 class NodeTypesTest {
@@ -95,7 +96,7 @@ class NodeTypesTest {
     @Test
     void everyTypeHasADescriptionAndASentenceThatFormats() {
         Map<String, String> english = LogicLang.english();
-        java.util.function.UnaryOperator<String> lang = key -> english.getOrDefault(key, key);
+        UnaryOperator<String> lang = key -> english.getOrDefault(key, key);
         for (NodeType type : NodeTypes.all()) {
             assertNotNull(english.get(type.descriptionKey()), type + " has no description");
             String template = english.get(type.sentenceKey());

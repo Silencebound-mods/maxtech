@@ -3,6 +3,15 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -15,21 +24,19 @@ import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -40,11 +47,10 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrafterBlock;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * The full-block display and the panel's back-only cable link: which blocks merge into a wall, which sides link to a
@@ -54,8 +60,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 public final class DisplayFullGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
     private static final DisplaySettings CONFIGURED = new DisplaySettings(DisplayMode.BIG,
             DisplaySourceKind.POWER_STORED, Optional.empty(), Optional.empty(), 60, 3);
@@ -84,21 +89,19 @@ public final class DisplayFullGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
     private static DisplayPanelBlockEntity full(GameTestHelper helper, BlockPos pos, Direction facing) {
         helper.setBlock(pos, DisplayContent.FULL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, facing));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                DisplayPanelBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, DisplayPanelBlockEntity.class);
     }
 
     private static DisplayPanelBlockEntity at(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                DisplayPanelBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, DisplayPanelBlockEntity.class);
     }
 
     /**
@@ -176,8 +179,7 @@ public final class DisplayFullGameTests {
                     "a stale side link kept the panel in the network");
             helper.assertValueEqual(panel.settings(), CONFIGURED, "the panel's settings");
             helper.assertValueEqual(
-                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(
-                            panel.saveWithoutMetadata(helper.getLevel().registryAccess()), "links", (byte) -1),
+                    Nbt.getByteOr(panel.saveWithoutMetadata(helper.getLevel().registryAccess()), "links", (byte) -1),
                     (byte) 0, "the saved link mask");
         }).thenSucceed();
     }
@@ -227,8 +229,7 @@ public final class DisplayFullGameTests {
         CraftingInput forward = CraftingInput.of(3, 3, grid(panel, casing));
         RecipeHolder<CraftingRecipe> toFull = recipe(helper, forward);
         ItemStack made = toFull.value().assemble(forward,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess());
+                Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess());
         helper.assertTrue(made.is(DisplayContent.FULL.item().get()), "the full-block display is crafted");
         helper.assertValueEqual(made.getOrDefault(ModDataComponents.DISPLAY_SETTINGS.get(), DisplaySettings.DEFAULT),
                 CONFIGURED, "the settings on the full-block display");
@@ -236,8 +237,7 @@ public final class DisplayFullGameTests {
         CraftingInput back = CraftingInput.of(3, 3, grid(made, ItemStack.EMPTY));
         RecipeHolder<CraftingRecipe> toPanel = recipe(helper, back);
         ItemStack result = toPanel.value().assemble(back,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess());
+                Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess());
         helper.assertTrue(result.is(DisplayContent.PANEL.item().get()), "the panel is crafted back");
         helper.assertValueEqual(result.getOrDefault(ModDataComponents.DISPLAY_SETTINGS.get(), DisplaySettings.DEFAULT),
                 CONFIGURED, "the settings on the panel");
@@ -257,7 +257,7 @@ public final class DisplayFullGameTests {
     }
 
     private static RecipeHolder<CraftingRecipe> recipe(GameTestHelper helper, CraftingInput input) {
-        return CrafterBlock.getPotentialResults(helper.getLevel(), input).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException("No crafting recipe for the grid"));
+        return CrafterBlock.getPotentialResults(helper.getLevel(), input)
+                .orElseThrow(() -> new GameTestAssertException("No crafting recipe for the grid"));
     }
 }

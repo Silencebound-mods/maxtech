@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.logic.GraphText;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import java.util.Objects;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -23,7 +25,7 @@ class LogicCardTest {
     private static final Codec<LogicGraph<String>> CODEC = LogicGraph.codec(Codec.STRING);
 
     private static LogicGraph<String> graph() {
-        return java.util.Objects.requireNonNull(BuiltInTemplates.all(item -> item).get("button_moves_out")).graph();
+        return Objects.requireNonNull(BuiltInTemplates.all(item -> item).get("button_moves_out")).graph();
     }
 
     private static LogicCard card(String name, LogicGraph<String> graph) {
@@ -72,8 +74,7 @@ class LogicCardTest {
         assertEquals(GraphText.TOO_MANY_NODES, tooMany.error());
 
         CompoundTag data = card("odd", graph()).graph();
-        ((CompoundTag) dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(data, "nodes").get(0)).put("type",
-                StringTag.valueOf("no_such_node"));
+        ((CompoundTag) Nbt.getListOrEmpty(data, "nodes").get(0)).put("type", StringTag.valueOf("no_such_node"));
         GraphText.Read<String> unknown = read(new LogicCard("odd", data), 64);
         assertEquals(GraphText.UNKNOWN_NODE, unknown.error());
 

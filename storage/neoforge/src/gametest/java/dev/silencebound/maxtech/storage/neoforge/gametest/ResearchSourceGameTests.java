@@ -1,6 +1,10 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
@@ -8,29 +12,34 @@ import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.machine.StorageMachineBlockEntity;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.neoforge.datagen.ResearchSourceDatagen;
+import dev.silencebound.maxtech.storage.neoforge.shim.ResearchTrades;
 import dev.silencebound.maxtech.storage.network.NetworkContent;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import dev.silencebound.maxtech.storage.research.source.ItemAnalysis;
 import dev.silencebound.maxtech.storage.research.source.MachineObserverBlock;
 import dev.silencebound.maxtech.storage.research.source.MachineObserverBlockEntity;
+import dev.silencebound.maxtech.storage.research.source.MachineObserverItem;
 import dev.silencebound.maxtech.storage.research.source.ResearchScannerItem;
 import dev.silencebound.maxtech.storage.research.source.SourceContent;
 import dev.silencebound.maxtech.storage.research.source.SourceData;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -39,19 +48,18 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.entity.player.Player;
-import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import dev.silencebound.maxtech.storage.research.source.MachineObserverItem;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
@@ -64,7 +72,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Research sources (M6b area E): the machine observer (points per watched runs, the daily cap, no ticker), the scanner
@@ -145,8 +152,8 @@ public final class ResearchSourceGameTests {
             watching.machineRan(level);
         }
         helper.assertValueEqual(team.points(), 0L, "no point before 20 runs");
-        StorageMachineBlockEntity machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, MACHINE, StorageMachineBlockEntity.class);
+        StorageMachineBlockEntity machine = GameTestHelpers.getBlockEntity(helper, MACHINE,
+                StorageMachineBlockEntity.class);
         MachineGameTests.insert(machine, new ItemStack(MaterialContent.SILICON.get()));
         MachineGameTests.charge(machine, 5_000);
         helper.startSequence().thenWaitUntil(() -> {
@@ -192,8 +199,8 @@ public final class ResearchSourceGameTests {
         BlockPos below = helper.absolutePos(MACHINE.east().below());
         dropped.useOn(new UseOnContext(level, placer, InteractionHand.MAIN_HAND, dropped,
                 new BlockHitResult(Vec3.atCenterOf(below).add(0, 0.5, 0), Direction.UP, below, false)));
-        MachineObserverBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, MACHINE.east(), MachineObserverBlockEntity.class);
+        MachineObserverBlockEntity placed = GameTestHelpers.getBlockEntity(helper, MACHINE.east(),
+                MachineObserverBlockEntity.class);
         helper.assertValueEqual(placed.pointsToday(), 200, "points today after placing again");
         placed.setOwner(OwnerRecord.of(owner));
         for (int i = 0; i < 40; i++) {
@@ -205,8 +212,8 @@ public final class ResearchSourceGameTests {
                 ItemStack.EMPTY).getFirst();
         helper.assertFalse(fresh.has(DataComponents.BLOCK_ENTITY_DATA), "a fresh observer drops a plain item");
         helper.setBlock(MACHINE.west(), SourceContent.MACHINE_OBSERVER.get());
-        MachineObserverBlockEntity unowned = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, MACHINE.west(), MachineObserverBlockEntity.class);
+        MachineObserverBlockEntity unowned = GameTestHelpers.getBlockEntity(helper, MACHINE.west(),
+                MachineObserverBlockEntity.class);
         for (int i = 0; i < 40; i++) {
             helper.assertValueEqual(unowned.machineRan(level), 0L, "an unowned observer gives nothing");
         }
@@ -287,20 +294,15 @@ public final class ResearchSourceGameTests {
      * trades, and offers one note for 5 emeralds.
      */
     private static void trade(GameTestHelper helper) {
-        java.util.List<net.minecraft.world.entity.npc.VillagerTrades.ItemListing> trades = java.util.List
-                .of(java.util.Objects
-                        .requireNonNull(net.minecraft.world.entity.npc.VillagerTrades.TRADES
-                                .get(net.minecraft.world.entity.npc.VillagerProfession.LIBRARIAN))
-                        .get(dev.silencebound.maxtech.storage.neoforge.shim.ResearchTrades.LEVEL));
-        helper.assertTrue(trades.contains(dev.silencebound.maxtech.storage.neoforge.shim.ResearchTrades.NOTES),
-                "notes trade in the librarian's level-3 set");
+        List<VillagerTrades.ItemListing> trades = List.of(Objects
+                .requireNonNull(VillagerTrades.TRADES.get(VillagerProfession.LIBRARIAN)).get(ResearchTrades.LEVEL));
+        helper.assertTrue(trades.contains(ResearchTrades.NOTES), "notes trade in the librarian's level-3 set");
         helper.assertTrue(trades.size() > 1, "vanilla's level-3 trades kept");
-        net.minecraft.world.entity.npc.Villager villager = helper.spawn(EntityType.VILLAGER, MACHINE);
+        Villager villager = helper.spawn(EntityType.VILLAGER, MACHINE);
         try {
-            MerchantOffer offer = dev.silencebound.maxtech.storage.neoforge.shim.ResearchTrades.NOTES.getOffer(villager,
-                    villager.getRandom());
+            MerchantOffer offer = ResearchTrades.NOTES.getOffer(villager, villager.getRandom());
             if (offer == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the notes trade made no offer");
+                throw new GameTestAssertException("the notes trade made no offer");
             }
             helper.assertTrue(offer.getResult().is(SourceContent.RESEARCH_NOTES.get()), "sells notes");
             helper.assertTrue(offer.getCostA().is(Items.EMERALD), "for emeralds");
@@ -353,7 +355,7 @@ public final class ResearchSourceGameTests {
     private static void diagnostics(GameTestHelper helper) {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         List<Component> lines = new ArrayList<>();
-        Player player = new Player(helper.getLevel(), net.minecraft.core.BlockPos.ZERO, 0.0F,
+        Player player = new Player(helper.getLevel(), BlockPos.ZERO, 0.0F,
                 new GameProfile(UUID.randomUUID(), "source_diagnostics")) {
             @Override
             public boolean isSpectator() {
@@ -461,8 +463,7 @@ public final class ResearchSourceGameTests {
                 .setValue(MachineObserverBlock.FACING, facing);
         helper.setBlock(pos, state);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, owner, ItemStack.EMPTY);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                MachineObserverBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, MachineObserverBlockEntity.class);
     }
 
     private static InteractionResult scan(GameTestHelper helper, Player player, BlockPos pos) {

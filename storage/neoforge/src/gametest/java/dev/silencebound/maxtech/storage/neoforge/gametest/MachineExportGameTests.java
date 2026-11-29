@@ -5,6 +5,10 @@ import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -36,23 +40,21 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The export button of Storage's machines (M7c): the pattern it writes equals what the pattern terminal encodes for the
@@ -92,14 +94,13 @@ public final class MachineExportGameTests {
 
     private static ProcessingMachineBlockEntity machine(GameTestHelper helper, MachineKind kind, BlockPos pos) {
         helper.setBlock(pos, MachineContent.block(kind));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ProcessingMachineBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ProcessingMachineBlockEntity.class);
     }
 
     private static CraftingPattern exported(RecipeHolder<StorageMachineRecipe> holder) {
         CraftingPattern pattern = MachineExport.pattern(holder);
         if (pattern == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((holder.id() + " does not export"));
+            throw new GameTestAssertException((holder.id() + " does not export"));
         }
         return pattern;
     }
@@ -107,7 +108,7 @@ public final class MachineExportGameTests {
     private static RecipeHolder<StorageMachineRecipe> recipe(ProcessingMachineBlockEntity machine) {
         RecipeHolder<StorageMachineRecipe> holder = machine.exportRecipe();
         if (holder == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the machine has no recipe to export");
+            throw new GameTestAssertException("the machine has no recipe to export");
         }
         return holder;
     }
@@ -115,7 +116,7 @@ public final class MachineExportGameTests {
     private static CraftingPattern patternOn(ItemStack stack) {
         CraftingPattern pattern = PatternItem.pattern(stack);
         if (pattern == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("no pattern on " + stack));
+            throw new GameTestAssertException(("no pattern on " + stack));
         }
         return pattern;
     }
@@ -142,8 +143,8 @@ public final class MachineExportGameTests {
         for (ItemInput input : recipe.inputs()) {
             Item first = input.ingredient().getItems()[0].getItem();
             Optional<ResourceLocation> tag = Optional.empty();
-            if (input.ingredient().getValues().length == 1 && input.ingredient()
-                    .getValues()[0] instanceof net.minecraft.world.item.crafting.Ingredient.TagValue(TagKey<Item> key)) {
+            if (input.ingredient().getValues().length == 1
+                    && input.ingredient().getValues()[0] instanceof Ingredient.TagValue(TagKey<Item> key)) {
                 tag = Optional.of(key.location());
             }
             inputs.add(new PatternTransfer.Entry(ItemKey.of(first), input.count(), tag, 1f));
@@ -233,7 +234,7 @@ public final class MachineExportGameTests {
             }
         }
         if (emptyTag == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no empty item tag is bound");
+            throw new GameTestAssertException("no empty item tag is bound");
         }
         StorageMachineRecipe empty = new StorageMachineRecipe(MachineKind.ASSEMBLER, Optional.empty(),
                 List.of(new ItemInput(Ingredient.of(emptyTag.key()), 1)),

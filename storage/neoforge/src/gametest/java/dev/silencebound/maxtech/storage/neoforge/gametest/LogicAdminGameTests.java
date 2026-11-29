@@ -5,6 +5,9 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
@@ -24,8 +27,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
@@ -34,8 +37,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The admin overview of logic rules (M7L2 chunk 23): the list puts the rule that paid the most checks recently first;
@@ -101,7 +102,7 @@ public final class LogicAdminGameTests {
         try {
             return dispatcher().execute(command, source);
         } catch (CommandSyntaxException e) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((command + ": " + e.getMessage()));
+            throw new GameTestAssertException((command + ": " + e.getMessage()));
         }
     }
 
@@ -207,7 +208,7 @@ public final class LogicAdminGameTests {
                     "maxtech logic screen", "maxtech logic info " + target(helper, 1))) {
                 try {
                     dispatcher().execute(command, source);
-                    throw new net.minecraft.gametest.framework.GameTestAssertException(("a player ran " + command));
+                    throw new GameTestAssertException(("a player ran " + command));
                 } catch (CommandSyntaxException expected) {
                     // Refused: the logic node is for game masters only.
                 }

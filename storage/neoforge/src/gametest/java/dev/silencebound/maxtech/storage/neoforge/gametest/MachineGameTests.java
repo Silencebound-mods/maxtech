@@ -1,6 +1,16 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.machine.FuelGeneratorBlockEntity;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
@@ -9,31 +19,25 @@ import dev.silencebound.maxtech.storage.machine.ProcessingMachineBlockEntity;
 import dev.silencebound.maxtech.storage.machine.StorageMachineBlock;
 import dev.silencebound.maxtech.storage.machine.StorageMachineBlockEntity;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
-import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Storage's machines: each runs its recipes from a hopper into a hopper below it, powered by a fuel generator beside
@@ -89,15 +93,13 @@ public final class MachineGameTests {
         helper.setBlock(INPUT_HOPPER, hopper(Direction.EAST));
         helper.setBlock(OUTPUT_HOPPER, hopper(Direction.EAST));
         helper.setBlock(CHEST, Blocks.CHEST);
-        Container feed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, INPUT_HOPPER,
-                HopperBlockEntity.class);
+        Container feed = GameTestHelpers.getBlockEntity(helper, INPUT_HOPPER, HopperBlockEntity.class);
         for (int i = 0; i < inputs.size(); i++) {
             feed.setItem(i, inputs.get(i).copy());
         }
         insert(machine(helper, GENERATOR), new ItemStack(Items.COAL));
         helper.startSequence().thenWaitUntil(() -> {
-            Container chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, CHEST,
-                    ChestBlockEntity.class);
+            Container chest = GameTestHelpers.getBlockEntity(helper, CHEST, ChestBlockEntity.class);
             helper.assertValueEqual(chest.countItem(output), count, "outputs in the chest");
         }).thenWaitUntil(() -> {
             StorageMachineBlockEntity machine = machine(helper, MACHINE);
@@ -196,10 +198,10 @@ public final class MachineGameTests {
         BlockPos other = new BlockPos(4, 1, 1);
         helper.setBlock(other, MachineContent.block(MachineKind.FABRICATOR));
         StorageMachineBlockEntity restored = machine(helper, other);
-        net.minecraft.world.item.component.CustomData data = full.get(DataComponents.BLOCK_ENTITY_DATA);
+        CustomData data = full.get(DataComponents.BLOCK_ENTITY_DATA);
         helper.assertTrue(data != null, "contents kept on the item");
-        restored.loadCustomOnly(dev.silencebound.maxtech.lib.shim.misc.TypedEntityData
-                .copyTagWithoutId(java.util.Objects.requireNonNull(data)), helper.getLevel().registryAccess());
+        restored.loadCustomOnly(TypedEntityData.copyTagWithoutId(Objects.requireNonNull(data)),
+                helper.getLevel().registryAccess());
         helper.assertValueEqual(restored.inputs().stack(0).getCount(), 5, "inputs restored");
         helper.assertValueEqual(restored.energy().stored(), 100L, "energy restored");
         clear(helper);
@@ -207,8 +209,7 @@ public final class MachineGameTests {
     }
 
     private static StorageMachineBlockEntity machine(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                StorageMachineBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, StorageMachineBlockEntity.class);
     }
 
     /** Inserts through the side handler, as a hopper or pipe does. */

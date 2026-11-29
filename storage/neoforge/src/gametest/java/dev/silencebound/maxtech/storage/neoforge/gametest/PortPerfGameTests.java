@@ -1,28 +1,33 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
+import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
-import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
-import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
-import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
+import dev.silencebound.maxtech.storage.port.MatchMode;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
-import dev.silencebound.maxtech.storage.port.MatchMode;
 import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.PortMode;
-import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -32,19 +37,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.slf4j.Logger;
 
 /**
@@ -88,8 +90,7 @@ public final class PortPerfGameTests {
     private static final long BURST_BUDGET_NANOS = 250_000_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -111,9 +112,7 @@ public final class PortPerfGameTests {
         for (String name : List.of(IDLE, BURST, IDLE_TIER_3, FILTERED)) {
             ResourceLocation id = MaxtechStorage.id(name);
             event.registerTest(id,
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(
-                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(event.registerEnvironment(id, StorageTestEnvironment.roomy("", "", true)),
                                     STRUCTURE, WARMUP_TICKS + 2 * (WINDOWS * MAX_WINDOW_TICKS + 1) + 200, 0, true)));
         }
@@ -159,8 +158,7 @@ public final class PortPerfGameTests {
                 PortBlock block = fast ? PortContent.PORT_TIER_3.get() : PortContent.PORT.get();
                 helper.setBlock(floor.above(), block.defaultBlockState().setValue(PortBlock.FACING, Direction.UP));
                 helper.setBlock(floor.above(2), Blocks.BARREL);
-                PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                        floor.above(), PortBlockEntity.class);
+                PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, floor.above(), PortBlockEntity.class);
                 if (filtered) {
                     filter(helper, port, floor.above(2), (row + column) % 2 == 0);
                 }
@@ -250,8 +248,7 @@ public final class PortPerfGameTests {
      * barrel full of cobblestone, so every run reads the barrel, finds no room and backs off.
      */
     private static void filter(GameTestHelper helper, PortBlockEntity port, BlockPos barrel, boolean importing) {
-        BarrelBlockEntity inventory = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                barrel, BarrelBlockEntity.class);
+        BarrelBlockEntity inventory = GameTestHelpers.getBlockEntity(helper, barrel, BarrelBlockEntity.class);
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             inventory.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         }

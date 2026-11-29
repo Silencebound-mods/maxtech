@@ -1,13 +1,26 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.Dynamic;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
-import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.lib.resource.KeyPalette;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellBytes;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -25,28 +38,25 @@ import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.Dynamic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -55,6 +65,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -65,11 +76,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -86,8 +93,7 @@ public final class CellGameTests {
     private static final long KB = 1024;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -124,9 +130,9 @@ public final class CellGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -342,7 +348,7 @@ public final class CellGameTests {
                     () -> {
                     });
             if (cell == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(("cell " + i + " not mounted"));
+                throw new GameTestAssertException(("cell " + i + " not mounted"));
             }
             ids[i] = cell.id();
             insert(cell, COBBLE, 10 + i);
@@ -360,12 +366,12 @@ public final class CellGameTests {
         CompoundTag saved = (CompoundTag) CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
         helper.assertValueEqual(storage.lastEncodedCells(), 4, "cells encoded");
         Codec<KeyPalette<Dynamic<?>>> raw = KeyPalette.codec(Codec.PASSTHROUGH);
-        ListTag entries = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "cells");
+        ListTag entries = Nbt.getListOrEmpty(saved, "cells");
         helper.assertValueEqual(entries.size(), 4, "saved cells");
         for (Tag entry : entries) {
             Tag contents = ((CompoundTag) entry).get("contents");
             if (contents == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("a saved cell without contents");
+                throw new GameTestAssertException("a saved cell without contents");
             }
             KeyPalette<Dynamic<?>> palette = raw.parse(ops, contents).getOrThrow();
             helper.assertValueEqual(raw.encodeStart(ops, palette).getOrThrow(), contents,
@@ -547,7 +553,7 @@ public final class CellGameTests {
             ResourceHandler<ItemResource> handler = helper.getLevel().getCapability(Capabilities.Item.BLOCK,
                     helper.absolutePos(new BlockPos(1, 1, 1)), null);
             if (handler == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no item handler on the drive");
+                throw new GameTestAssertException("no item handler on the drive");
             }
             ItemResource cell = ItemResource.of(cell(CellContent.ITEM_TYPE.id(), 1));
             try (Transaction transaction = Transaction.openRoot()) {
@@ -630,10 +636,9 @@ public final class CellGameTests {
             helper.assertTrue(!storage(helper).isMounted(id[0]), "mounted after the drive broke");
             List<Component> lines = tooltip(item);
             helper.assertValueEqual(args(lines, DriveItem.CELLS_KEY), List.<Object>of(1), "drive tooltip");
-            net.minecraft.world.item.component.CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
+            CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
             if (data == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(
-                        "no block entity data on the drive item");
+                throw new GameTestAssertException("no block entity data on the drive item");
             }
             DriveBlockEntity again = drive(helper, pos);
             placed[0] = again;
@@ -647,8 +652,7 @@ public final class CellGameTests {
 
     static DriveBlockEntity drive(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, DriveContent.DRIVE.get());
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                DriveBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, DriveBlockEntity.class);
     }
 
     /** A new small cell of {@code type} with {@code modules} memory modules I. */
@@ -663,7 +667,7 @@ public final class CellGameTests {
     static CellInventory mounted(GameTestHelper helper, @Nullable DriveBlockEntity drive, int slot) {
         CellInventory cell = drive == null ? null : drive.cell(slot);
         if (cell == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("No cell mounted in slot " + slot));
+            throw new GameTestAssertException(("No cell mounted in slot " + slot));
         }
         return cell;
     }
@@ -671,7 +675,7 @@ public final class CellGameTests {
     static CellData data(GameTestHelper helper, ItemStack stack) {
         CellData data = StorageCellItem.data(stack);
         if (data == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("No cell data on " + stack));
+            throw new GameTestAssertException(("No cell data on " + stack));
         }
         return data;
     }
@@ -719,17 +723,16 @@ public final class CellGameTests {
                 return List.of(contents.getArgs());
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(("No tooltip line " + key + " in " + lines));
+        throw new GameTestAssertException(("No tooltip line " + key + " in " + lines));
     }
 
     private static ItemStack craft(GameTestHelper helper, int width, int height, List<ItemStack> grid) {
         CraftingInput input = CraftingInput.of(width, height, new ArrayList<>(grid));
         Optional<RecipeHolder<CraftingRecipe>> recipe = CrafterBlock.getPotentialResults(helper.getLevel(), input);
         if (recipe.isEmpty()) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("No crafting recipe for " + grid));
+            throw new GameTestAssertException(("No crafting recipe for " + grid));
         }
         return recipe.get().value().assemble(input,
-                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
-                        .registryAccess());
+                Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess());
     }
 }

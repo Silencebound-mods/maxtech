@@ -5,6 +5,12 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
@@ -12,13 +18,12 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
-import dev.silencebound.maxtech.storage.part.CablePart;
-import dev.silencebound.maxtech.storage.part.CableParts;
-import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
+import dev.silencebound.maxtech.storage.part.CablePart;
+import dev.silencebound.maxtech.storage.part.CableParts;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,22 +32,20 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -86,8 +89,8 @@ public final class SaveCompatGameTests {
     /** A labelled condition switch saved the way the chunk saves it. */
     private static CompoundTag saved(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos,
+                ConditionSwitchBlockEntity.class);
         entity.setLabel(LABEL);
         return entity.saveWithFullMetadata(helper.getLevel().registryAccess());
     }
@@ -98,7 +101,7 @@ public final class SaveCompatGameTests {
         BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
                 helper.getLevel().registryAccess());
         if (!(loaded instanceof ConditionSwitchBlockEntity entity)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the switch did not load");
+            throw new GameTestAssertException("the switch did not load");
         }
         return entity;
     }
@@ -111,7 +114,7 @@ public final class SaveCompatGameTests {
         BlockPos pos = new BlockPos(1, 1, 1);
         CompoundTag tag = saved(helper, pos);
         helper.assertValueEqual(StorageSaveFormats.BLOCK_ENTITIES.currentVersion(),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, SaveFormat.VERSION_KEY, 0), "saved version");
+                Nbt.getIntOr(tag, SaveFormat.VERSION_KEY, 0), "saved version");
         CompoundTag old = tag.copy();
         old.remove(SaveFormat.VERSION_KEY);
 
@@ -132,8 +135,7 @@ public final class SaveCompatGameTests {
         helper.assertValueEqual(LABEL, loaded.label(), "label after loading newer data");
         CompoundTag again = loaded.saveWithFullMetadata(helper.getLevel().registryAccess());
         helper.assertValueEqual(StorageSaveFormats.BLOCK_ENTITIES.currentVersion() + 5,
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(again, SaveFormat.VERSION_KEY, 0),
-                "stamp after saving newer data again");
+                Nbt.getIntOr(again, SaveFormat.VERSION_KEY, 0), "stamp after saving newer data again");
         helper.succeed();
     }
 
@@ -187,7 +189,7 @@ public final class SaveCompatGameTests {
         CellInventory cell = storage.mount(id, CellContent.ITEM_TYPE.get(), CellCasing.SMALL, data, () -> {
         });
         if (cell == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("cell not mounted");
+            throw new GameTestAssertException("cell not mounted");
         }
         try (Transaction transaction = Transaction.openRoot()) {
             cell.insert(ItemKey.of(Items.COBBLESTONE), 42, transaction);
@@ -205,14 +207,14 @@ public final class SaveCompatGameTests {
         ConduitBlock.placeConduit(helper.getLevel(), abs, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), abs);
         if (parts == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable parts");
+            throw new GameTestAssertException("no cable parts");
         }
         ItemStack stack = new ItemStack(ConditionContent.SWITCH_PART_ITEM.get());
         stack.set(ModDataComponents.DEVICE_LABEL.get(), LABEL);
         helper.assertTrue(parts.place(Direction.EAST, ConditionContent.SWITCH_PART, null, stack), "not placed");
         BlockEntity cable = helper.getLevel().getBlockEntity(abs);
         if (cable == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable");
+            throw new GameTestAssertException("no cable");
         }
         CompoundTag tag = cable.saveWithFullMetadata(helper.getLevel().registryAccess());
         CompoundTag old = tag.copy();
@@ -221,7 +223,7 @@ public final class SaveCompatGameTests {
                 helper.getLevel().registryAccess());
         CablePart part = loaded == null ? null : eastPart(loaded);
         if (loaded == null || part == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no part after loading");
+            throw new GameTestAssertException("no part after loading");
         }
         helper.assertValueEqual(LABEL, part.label(), "part label after loading pre-1.0 data");
         helper.assertValueEqual(tag, loaded.saveWithFullMetadata(helper.getLevel().registryAccess()),
@@ -238,7 +240,7 @@ public final class SaveCompatGameTests {
         ConduitBlock.placeConduit(helper.getLevel(), abs, CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
         BlockEntity cable = helper.getLevel().getBlockEntity(abs);
         if (cable == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable");
+            throw new GameTestAssertException("no cable");
         }
         CompoundTag saved = cable.saveWithFullMetadata(helper.getLevel().registryAccess());
         CompoundTag update = cable.getUpdateTag(helper.getLevel().registryAccess());

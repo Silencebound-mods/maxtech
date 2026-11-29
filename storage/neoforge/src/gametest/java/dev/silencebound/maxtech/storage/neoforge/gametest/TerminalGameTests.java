@@ -6,16 +6,22 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.lib.sync.ServerSyncedList;
 import dev.silencebound.maxtech.lib.sync.SyncedListUpdate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlock;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
@@ -24,6 +30,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -31,14 +38,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.Slot;
@@ -51,11 +56,11 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * The item terminal (M6a area 3): a menu's synced list gets a full dump on request and merged, rate-limited deltas
@@ -78,8 +83,7 @@ public final class TerminalGameTests {
     private static final StackKey EMERALD = ItemKey.of(Items.EMERALD);
     private static final FluidKey WATER = FluidKey.of(Fluids.WATER);
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -106,9 +110,9 @@ public final class TerminalGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -127,19 +131,17 @@ public final class TerminalGameTests {
         BlockPos terminal = NetworkGameTests.at(3).south();
         helper.setBlock(terminal,
                 TerminalContent.TERMINAL.get().defaultBlockState().setValue(TerminalBlock.FACING, Direction.SOUTH));
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, terminal,
-                TerminalBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, terminal, TerminalBlockEntity.class);
     }
 
     private static TestStorage.TestDevice drive(GameTestHelper helper, int x) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(x),
-                TestStorage.TestDevice.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(x), TestStorage.TestDevice.class);
     }
 
     private static NetworkState net(TerminalBlockEntity terminal) {
         NetworkState network = terminal.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("Terminal has no network");
+            throw new GameTestAssertException("Terminal has no network");
         }
         return network;
     }
@@ -451,8 +453,8 @@ public final class TerminalGameTests {
         DriveBlockEntity drive = CellGameTests.drive(helper, NetworkGameTests.at(2));
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
         helper.setBlock(NetworkGameTests.at(3), behind());
-        TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(3), TerminalBlockEntity.class);
+        TerminalBlockEntity terminal = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                TerminalBlockEntity.class);
         ServerPlayer player = player(helper, "terminal_drive_user");
         List<SyncedListUpdate<StackKey>> sent = new ArrayList<>();
         TerminalMenu[] menu = new TerminalMenu[1];
@@ -489,8 +491,8 @@ public final class TerminalGameTests {
         // Facing north: the cable at x 2 touches its west side, the device at z 0 its screen.
         helper.setBlock(NetworkGameTests.at(3),
                 TerminalContent.TERMINAL.get().defaultBlockState().setValue(TerminalBlock.FACING, Direction.NORTH));
-        TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(3), TerminalBlockEntity.class);
+        TerminalBlockEntity terminal = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                TerminalBlockEntity.class);
         TestStorage.TestDevice front = NetworkGameTests.device(helper, NetworkGameTests.at(3).north());
         BlockPos abs = helper.absolutePos(NetworkGameTests.at(3));
         for (Direction facing : Direction.Plane.HORIZONTAL) {
@@ -529,8 +531,8 @@ public final class TerminalGameTests {
         CraftingInput input = CraftingInput.of(3, 3, copies);
         Optional<RecipeHolder<CraftingRecipe>> recipe = CrafterBlock.getPotentialResults(helper.getLevel(), input);
         helper.assertTrue(recipe.isPresent(), "a crafting recipe makes " + output);
-        helper.assertTrue(recipe.orElseThrow().value().assemble(input, java.util.Objects
-                .requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer()).registryAccess())
+        helper.assertTrue(recipe.orElseThrow().value()
+                .assemble(input, Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer()).registryAccess())
                 .is(output), "crafts " + output);
     }
 }

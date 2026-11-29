@@ -1,15 +1,13 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
-import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
-import io.netty.buffer.Unpooled;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerSynchronizer;
-import net.neoforged.neoforge.network.payload.AdvancedContainerSetDataPayload;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -29,13 +27,16 @@ import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
-import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
+import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.RunTrace;
+import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
+import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -43,20 +44,22 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.NonNullList;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerSynchronizer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import net.neoforged.neoforge.network.payload.AdvancedContainerSetDataPayload;
 
 /**
  * A network's limits for automated crafting (M7L2 chunk 20): CPUs kept free for players, player requests ahead of
@@ -112,8 +115,7 @@ public final class CraftLimitsGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
+        GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
         for (int i = 0; i < cpus; i++) {
             helper.setBlock(NetworkGameTests.at(4 + i), CpuContent.CORE_1.get());
         }
@@ -123,7 +125,7 @@ public final class CraftLimitsGameTests {
     private static NetworkState network(ControllerBlockEntity controller) {
         NetworkState network = controller.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
+            throw new GameTestAssertException("the controller is in no network");
         }
         return network;
     }
@@ -139,8 +141,8 @@ public final class CraftLimitsGameTests {
                 ? JobQueue.Request.player(UUID.randomUUID())
                 : new JobQueue.Request(Optional.empty(), 0, 0, null);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan, request);
-        return submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
-                ("refused: " + submission.refusal()))).id();
+        return submission.job().orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal())))
+                .id();
     }
 
     private static JobState state(GameTestHelper helper, UUID id) {
@@ -233,11 +235,10 @@ public final class CraftLimitsGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                StockKeeperBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(4), CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
                 .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(5), CpuContent.CORE_1.get());
         ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);
@@ -325,8 +326,7 @@ public final class CraftLimitsGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "limits_logic");
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(5), CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(5), CraftingTestContent.Host.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(5), CraftingTestContent.Host.class)
                 .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(6), CpuContent.CORE_1.get());
         ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1));
@@ -392,7 +392,7 @@ public final class CraftLimitsGameTests {
 
     private static long cpuOut(LogicControllerBlockEntity entity, String output) {
         LogicEvaluator<LogicKey> evaluator = entity.worker().evaluator(0)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
+                .orElseThrow(() -> new GameTestAssertException("graph 0 is paused"));
         return evaluator.value(evaluator.graph().slot(1, output));
     }
 
@@ -411,8 +411,8 @@ public final class CraftLimitsGameTests {
             int[][] sent = new int[1][];
             server.setSynchronizer(new ContainerSynchronizer() {
                 @Override
-                public void sendInitialData(AbstractContainerMenu container,
-                        net.minecraft.core.NonNullList<ItemStack> slotItems, ItemStack carried, int[] dataSlots) {
+                public void sendInitialData(AbstractContainerMenu container, NonNullList<ItemStack> slotItems,
+                        ItemStack carried, int[] dataSlots) {
                     sent[0] = dataSlots.clone();
                 }
 
@@ -430,7 +430,7 @@ public final class CraftLimitsGameTests {
             });
             int[] values = sent[0];
             if (values == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no initial data");
+                throw new GameTestAssertException("no initial data");
             }
             RegistryFriendlyByteBuf open = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());

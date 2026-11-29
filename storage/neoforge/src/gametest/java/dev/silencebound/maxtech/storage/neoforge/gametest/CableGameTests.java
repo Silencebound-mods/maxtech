@@ -12,6 +12,12 @@ import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.facade.Facades;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.CableLook;
@@ -26,24 +32,21 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
-import net.minecraft.network.chat.Component;
-import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * M6d's storage cables: every tier carries its configured channels in every look (M7N), a smart cable's load bucket
@@ -54,8 +57,7 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 final class CableGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -81,9 +83,9 @@ final class CableGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(env, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(env, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -238,8 +240,7 @@ final class CableGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(state(helper, controller).nodeCount(), 4, "nodes"))
                 .thenExecute(() -> {
-                    ConduitBlockEntity cable = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, at(2), ConduitBlockEntity.class);
+                    ConduitBlockEntity cable = GameTestHelpers.getBlockEntity(helper, at(2), ConduitBlockEntity.class);
                     BlockPos pos = helper.absolutePos(at(2));
                     helper.assertTrue(Facades.set(helper.getLevel(), pos, cable, Blocks.STONE.defaultBlockState()),
                             "facade refused");
@@ -250,8 +251,7 @@ final class CableGameTests {
                         () -> helper.assertValueEqual(state(helper, controller).nodeCount(), 4, "nodes with facade"))
                 .thenExecute(() -> {
                     helper.assertTrue(port.network() == state(helper, controller), "device cut off by the facade");
-                    ConduitBlockEntity cable = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, at(2), ConduitBlockEntity.class);
+                    ConduitBlockEntity cable = GameTestHelpers.getBlockEntity(helper, at(2), ConduitBlockEntity.class);
                     helper.assertTrue(Facades.remove(helper.getLevel(), helper.absolutePos(at(2)), cable) != null,
                             "facade not removed");
                 }).thenWaitUntil(() -> helper.assertTrue(port.network() == state(helper, controller), "device"))
@@ -263,10 +263,9 @@ final class CableGameTests {
     }
 
     private static CableParts parts(GameTestHelper helper, int x) {
-        ConduitBlockEntity cable = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                at(x), ConduitBlockEntity.class);
+        ConduitBlockEntity cable = GameTestHelpers.getBlockEntity(helper, at(x), ConduitBlockEntity.class);
         if (!(cable.conduit().state() instanceof CableParts parts)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No cable parts");
+            throw new GameTestAssertException("No cable parts");
         }
         return parts;
     }

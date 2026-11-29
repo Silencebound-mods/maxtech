@@ -2,6 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
 import dev.silencebound.maxtech.storage.cable.CableContent;
@@ -39,23 +44,20 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Load shedding (M7L2 row 21): once the network has been charged past the highest resume level (armed), devices of
@@ -125,18 +127,15 @@ public final class LoadSheddingGameTests {
         // Facing up, its back is the drive below it.
         helper.setBlock(DISPLAY,
                 DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, Direction.UP));
-        DisplayPanelBlockEntity display = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, DISPLAY, DisplayPanelBlockEntity.class);
+        DisplayPanelBlockEntity display = GameTestHelpers.getBlockEntity(helper, DISPLAY,
+                DisplayPanelBlockEntity.class);
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, PortMode.IMPORT));
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
-                PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
         helper.setBlock(CHEST, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                CHEST, ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, CHEST, ChestBlockEntity.class);
         helper.setBlock(TOP_PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.UP));
-        PortBlockEntity top = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                TOP_PORT, PortBlockEntity.class);
+        PortBlockEntity top = GameTestHelpers.getBlockEntity(helper, TOP_PORT, PortBlockEntity.class);
         return new Row(drive, display, port, chest, top);
     }
 
@@ -319,8 +318,7 @@ public final class LoadSheddingGameTests {
      */
     private static void savedAndDropped(GameTestHelper helper) {
         helper.setBlock(PORT, PortContent.PORT.get());
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
-                PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
         CompoundTag plain = port.saveWithoutMetadata(helper.getLevel().registryAccess());
         helper.assertTrue(!plain.contains("power_priority"), "a default priority should save nothing");
         port.setPowerPriority(PowerPriority.LOW);
@@ -336,15 +334,14 @@ public final class LoadSheddingGameTests {
                 "priority in the item");
         BlockPos again = NetworkGameTests.at(6);
         helper.setBlock(again, PortContent.PORT.get());
-        PortBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                again, PortBlockEntity.class);
+        PortBlockEntity placed = GameTestHelpers.getBlockEntity(helper, again, PortBlockEntity.class);
         placed.applyComponentsFromItemStack(drops.get(0));
         helper.assertValueEqual(PowerPriority.LOW, placed.powerPriority(), "priority from the placed item");
 
         NetworkGameTests.cables(helper, 9, 9, CableContent.STORAGE_CABLE_TIER_1.type().get());
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), helper.absolutePos(NetworkGameTests.at(9)));
         if (parts == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no cable parts");
+            throw new GameTestAssertException("no cable parts");
         }
         ItemStack stack = new ItemStack(DisplayContent.PANEL_PART_ITEM.get());
         stack.set(ModDataComponents.POWER_PRIORITY.get(), PowerPriority.HIGH);
@@ -352,7 +349,7 @@ public final class LoadSheddingGameTests {
                 "the display part should be placed");
         CablePart part = parts.part(Direction.EAST);
         if (part == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no display part");
+            throw new GameTestAssertException("no display part");
         }
         helper.assertValueEqual(PowerPriority.HIGH, part.powerPriority(), "part priority from the item");
         helper.assertValueEqual(PowerPriority.HIGH,
@@ -442,7 +439,7 @@ public final class LoadSheddingGameTests {
                     helper.assertValueEqual(ChartRecorder.RECORDING, chart.state(), "chart state");
                     ValueRing ring = chart.ring();
                     if (ring == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("nothing recorded");
+                        throw new GameTestAssertException("nothing recorded");
                     }
                     for (int i = 1; i < ring.size(); i++) {
                         helper.assertTrue(ring.fineAt(i) != ValueRing.NO_VALUE, "a gap in the chart at " + i);
@@ -461,13 +458,11 @@ public final class LoadSheddingGameTests {
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "shed_logic_stranger");
         BlockPos pumpPos = NetworkGameTests.at(4);
         helper.setBlock(pumpPos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST));
-        PortBlockEntity pump = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pumpPos, PortBlockEntity.class);
+        PortBlockEntity pump = GameTestHelpers.getBlockEntity(helper, pumpPos, PortBlockEntity.class);
         pump.setLabel(DeviceLabel.of("pumps", null));
         BlockPos otherPos = NetworkGameTests.at(3).above();
         helper.setBlock(otherPos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.UP));
-        PortBlockEntity other = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                otherPos, PortBlockEntity.class);
+        PortBlockEntity other = GameTestHelpers.getBlockEntity(helper, otherPos, PortBlockEntity.class);
         other.setLabel(DeviceLabel.of("pumps", null));
         other.setOwner(OwnerRecord.of(stranger));
         pump.setOwner(entity.ownerRecord());

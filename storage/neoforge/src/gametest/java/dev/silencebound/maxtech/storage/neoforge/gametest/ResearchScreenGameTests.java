@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.research.Research;
@@ -15,8 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -26,7 +29,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The research terminal and the server side of the research screen: the terminal works only on an online, powered
@@ -136,8 +138,7 @@ public final class ResearchScreenGameTests {
 
     private static ResearchTerminalBlockEntity terminal(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(2), ResearchContent.TERMINAL.get());
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
-                ResearchTerminalBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2), ResearchTerminalBlockEntity.class);
     }
 
     private static int index(ResearchTree tree, String path) {
@@ -147,7 +148,7 @@ public final class ResearchScreenGameTests {
                 return i;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException(("no research node " + path));
+        throw new GameTestAssertException(("no research node " + path));
     }
 
     private static ResearchView.State state(ResearchView view, ResearchTree tree, String path) {

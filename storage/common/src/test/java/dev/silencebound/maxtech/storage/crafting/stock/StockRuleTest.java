@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import org.junit.jupiter.api.Test;
 
 class StockRuleTest {
@@ -70,10 +73,10 @@ class StockRuleTest {
 
     @Test
     void aRuleSavedBeforeSwitchingExistedLoadsSwitchedOn() {
-        com.google.gson.JsonObject old = new com.google.gson.JsonObject();
+        JsonObject old = new JsonObject();
         old.addProperty("keep", 64);
         old.addProperty("restart", 16);
-        StockRule loaded = StockRule.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, old).getOrThrow();
+        StockRule loaded = StockRule.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
         assertFalse(loaded.switchedOff(), "no switched_off field: on");
         assertTrue(loaded.enabled(false));
         assertEquals(64, loaded.keep());
@@ -82,9 +85,8 @@ class StockRuleTest {
     @Test
     void switchedOffSurvivesTheCodecAndStopsRequests() {
         StockRule off = rule(100, 40, 8).withSwitchedOff(true);
-        com.google.gson.JsonElement saved = StockRule.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, off)
-                .getOrThrow();
-        assertEquals(off, StockRule.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, saved).getOrThrow());
+        JsonElement saved = StockRule.CODEC.encodeStart(JsonOps.INSTANCE, off).getOrThrow();
+        assertEquals(off, StockRule.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow());
         assertFalse(off.enabled(false), "switched off asks for nothing");
         assertFalse(off.enabled(true));
     }

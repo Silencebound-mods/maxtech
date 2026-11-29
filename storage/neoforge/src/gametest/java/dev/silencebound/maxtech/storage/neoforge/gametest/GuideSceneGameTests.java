@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.conduit.ConduitData;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.dev.GuideScenes;
 import dev.silencebound.maxtech.storage.dev.SceneSites;
@@ -19,6 +21,7 @@ import java.util.TreeMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
@@ -33,7 +36,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The guide's scene structures ({@link GuideScenes}) against the game.
@@ -124,7 +126,7 @@ final class GuideSceneGameTests {
             same[0] = now.equals(last[0]) ? same[0] + 1 : 0;
             last[0] = now;
             if (same[0] < SETTLED_TICKS) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException((scene.file() + " has not settled"));
+                throw new GameTestAssertException((scene.file() + " has not settled"));
             }
         }).thenExecute(() -> {
             CompoundTag built = last[0];
@@ -137,7 +139,7 @@ final class GuideSceneGameTests {
             }
             byte[] file = shipped(helper).get(scene.file());
             if (file == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                throw new GameTestAssertException(
                         (scene.file() + " is not shipped; run with MAXTECH_GUIDE_SCENES=write"));
             }
             helper.assertTrue(read(file).equals(built), scene.file() + " differs from what the game builds now: "
@@ -181,7 +183,7 @@ final class GuideSceneGameTests {
             }
             StructureTemplate template = new StructureTemplate();
             template.load(helper.getLevel().holderLookup(Registries.BLOCK), root);
-            int blocks = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "blocks").size();
+            int blocks = Nbt.getListOrEmpty(root, "blocks").size();
             if (blocks == 0 || template.getSize().getX() < 1) {
                 problems.add(name + " is empty");
             }
@@ -192,33 +194,31 @@ final class GuideSceneGameTests {
 
     /** A structure's size, block ids and block entity data: small, only Storage and vanilla, no UUIDs or owners. */
     private static void check(CompoundTag root, List<String> problems) {
-        ListTag size = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "size");
+        ListTag size = Nbt.getListOrEmpty(root, "size");
         for (int i = 0; i < 3; i++) {
-            int side = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(size, i, 0);
+            int side = Nbt.getIntOr(size, i, 0);
             if (side < 1 || side > MAX_SIDE) {
                 problems.add("size " + size + " is outside 1.." + MAX_SIDE);
                 break;
             }
         }
-        if (!dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "entities").isEmpty()) {
+        if (!Nbt.getListOrEmpty(root, "entities").isEmpty()) {
             problems.add("holds entities");
         }
-        ListTag palette = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "palette");
+        ListTag palette = Nbt.getListOrEmpty(root, "palette");
         for (int i = 0; i < palette.size(); i++) {
-            String name = dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(
-                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(palette, i), "Name", "");
+            String name = Nbt.getStringOr(Nbt.getCompoundOrEmpty(palette, i), "Name", "");
             ResourceLocation id = ResourceLocation.tryParse(name);
             if (id == null || !NAMESPACES.contains(id.getNamespace())
                     || BuiltInRegistries.BLOCK.getOptional(id).isEmpty()) {
                 problems.add("block " + name + " is no Storage or vanilla block");
             }
         }
-        ListTag blocks = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "blocks");
+        ListTag blocks = Nbt.getListOrEmpty(root, "blocks");
         for (int i = 0; i < blocks.size(); i++) {
             String path = "blocks[" + i + "].nbt";
-            java.util.Optional.of(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(blocks, i))
-                    .filter(portTag -> portTag.contains("nbt")).map(portTag -> portTag.getCompound("nbt"))
-                    .ifPresent(nbt -> noPlayers(nbt, path, problems));
+            Optional.of(Nbt.getCompoundOrEmpty(blocks, i)).filter(portTag -> portTag.contains("nbt"))
+                    .map(portTag -> portTag.getCompound("nbt")).ifPresent(nbt -> noPlayers(nbt, path, problems));
         }
     }
 
@@ -259,23 +259,21 @@ final class GuideSceneGameTests {
             BlockPos base = new BlockPos(slot % 2 * 8, 1 + slot / 8 * 5, slot / 2 % 4 * 4);
             slot++;
             CompoundTag root = read(entry.getValue());
-            ListTag palette = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "palette");
+            ListTag palette = Nbt.getListOrEmpty(root, "palette");
             List<BlockState> states = new ArrayList<>();
             for (int i = 0; i < palette.size(); i++) {
                 states.add(NbtUtils.readBlockState(helper.getLevel().holderLookup(Registries.BLOCK),
-                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(palette, i)));
+                        Nbt.getCompoundOrEmpty(palette, i)));
             }
-            ListTag blocks = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(root, "blocks");
+            ListTag blocks = Nbt.getListOrEmpty(root, "blocks");
             for (int i = 0; i < blocks.size(); i++) {
-                CompoundTag block = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(blocks, i);
-                ListTag list = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(block, "pos");
-                BlockPos pos = base.offset(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(list, 0, 0),
-                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(list, 1, 0),
-                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(list, 2, 0));
-                helper.setBlock(pos,
-                        states.get(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(block, "state", 0)));
+                CompoundTag block = Nbt.getCompoundOrEmpty(blocks, i);
+                ListTag list = Nbt.getListOrEmpty(block, "pos");
+                BlockPos pos = base.offset(Nbt.getIntOr(list, 0, 0), Nbt.getIntOr(list, 1, 0),
+                        Nbt.getIntOr(list, 2, 0));
+                helper.setBlock(pos, states.get(Nbt.getIntOr(block, "state", 0)));
                 names.put(pos, entry.getKey() + " " + pos.subtract(base).toShortString());
-                saved.put(pos, dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(block, "nbt"));
+                saved.put(pos, Nbt.getCompoundOrEmpty(block, "nbt"));
             }
         }
         helper.succeedWhen(() -> {
@@ -290,8 +288,7 @@ final class GuideSceneGameTests {
                 ConduitData conduit = be.conduit();
                 int[] live = {conduit.connections(), conduit.conduitFaces(), conduit.blockFaces()};
                 for (int m = 0; m < MASKS.length; m++) {
-                    int file = dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(entry.getValue(), MASKS[m],
-                            (byte) 0);
+                    int file = Nbt.getByteOr(entry.getValue(), MASKS[m], (byte) 0);
                     if (file != live[m]) {
                         wrong.add(names.get(entry.getKey()) + " " + MASKS[m] + " saved " + file + ", game " + live[m]);
                     }

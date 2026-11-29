@@ -4,6 +4,19 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -12,6 +25,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.BulkContents;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
+import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
@@ -27,9 +41,6 @@ import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
-import dev.silencebound.maxtech.storage.cell.StorageCellItem;
-import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.world.item.TooltipFlag;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -40,38 +51,33 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
-import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -91,8 +97,7 @@ public final class KeptComponentsGameTests {
     private static final StackKey GOLD = ItemKey.of(Items.GOLD_INGOT);
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID,
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -121,9 +126,9 @@ public final class KeptComponentsGameTests {
                 .registerEnvironment(MaxtechStorage.id("kept_components"), StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(
-                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -186,8 +191,7 @@ public final class KeptComponentsGameTests {
 
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, Blocks.CHEST);
-        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ChestBlockEntity.class);
+        ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, pos, ChestBlockEntity.class);
         chest.setItem(0, pattern);
         chest.setItem(1, bulk);
         chest.setItem(2, iface);
@@ -196,8 +200,7 @@ public final class KeptComponentsGameTests {
 
         BlockPos other = new BlockPos(3, 1, 1);
         helper.setBlock(other, Blocks.CHEST);
-        ChestBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                other, ChestBlockEntity.class);
+        ChestBlockEntity loaded = GameTestHelpers.getBlockEntity(helper, other, ChestBlockEntity.class);
         load(helper, loaded, saved);
         ItemStack patternBack = loaded.getItem(0);
         helper.assertTrue(patternBack.is(PatternContent.ENCODED_PATTERN.get()), "the kept pattern is in the chest");
@@ -209,15 +212,14 @@ public final class KeptComponentsGameTests {
         same(keptBulk == null ? null : keptBulk.kept(), unknownBulkTag(), "the bulk drive's kept contents");
         List<KeptValue<FluidStock>> tanks = loaded.getItem(2).get(ModDataComponents.INTERFACE_FLUIDS.get());
         if (tanks == null || tanks.size() != 3) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("the interface's tanks: " + tanks));
+            throw new GameTestAssertException(("the interface's tanks: " + tanks));
         }
         same(tanks.get(0).value(), new FluidStock(FluidResource.of(Fluids.WATER), 1000), "the readable tank");
         helper.assertTrue(tanks.get(1).isKept(), "the unknown tank is kept");
         same(PatternItem.pattern(loaded.getItem(3)), plain, "the plain pattern");
 
         CompoundTag again = loaded.saveWithoutMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(again, "Items"),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "Items"),
+        helper.assertValueEqual(Nbt.getListOrEmpty(again, "Items"), Nbt.getListOrEmpty(saved, "Items"),
                 "items saved back unchanged");
         helper.succeed();
     }
@@ -232,13 +234,11 @@ public final class KeptComponentsGameTests {
         bulk.set(BulkContent.CONTENTS.get(), BulkContents.KEPT_CODEC.parse(ops, unknownBulkTag()).getOrThrow());
         BlockPos drivePos = new BlockPos(1, 1, 1);
         helper.setBlock(drivePos, BulkContent.BULK_DRIVE.get());
-        BulkDriveBlockEntity drive = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                drivePos, BulkDriveBlockEntity.class);
+        BulkDriveBlockEntity drive = GameTestHelpers.getBlockEntity(helper, drivePos, BulkDriveBlockEntity.class);
         drive.applyComponentsFromItemStack(bulk);
         helper.assertValueEqual(CellGameTests.insert(drive.store(), RAW_IRON, 5), 0L, "inserted into a kept drive");
         helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt
-                        .getCompoundOrEmpty(drive.saveWithoutMetadata(helper.getLevel().registryAccess()), "contents"),
+                Nbt.getCompoundOrEmpty(drive.saveWithoutMetadata(helper.getLevel().registryAccess()), "contents"),
                 unknownBulkTag(), "the drive's saved contents");
 
         ItemStack item = new ItemStack(InterfaceContent.INTERFACE.get());
@@ -246,8 +246,7 @@ public final class KeptComponentsGameTests {
         item.set(ModDataComponents.INTERFACE_FLUIDS.get(), FluidStock.LIST_CODEC.parse(ops, tanksTag).getOrThrow());
         BlockPos pos = new BlockPos(3, 1, 1);
         helper.setBlock(pos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, pos, InterfaceBlockEntity.class);
         iface.applyComponentsFromItemStack(item);
         InterfaceWorker worker = iface.worker();
         helper.assertValueEqual(worker.fluidStock().getAmountAsLong(0), 1000L, "the readable tank");
@@ -264,13 +263,12 @@ public final class KeptComponentsGameTests {
         CompoundTag saved = iface.saveWithoutMetadata(helper.getLevel().registryAccess());
         BlockPos other = new BlockPos(5, 1, 1);
         helper.setBlock(other, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                other, InterfaceBlockEntity.class);
+        InterfaceBlockEntity loaded = GameTestHelpers.getBlockEntity(helper, other, InterfaceBlockEntity.class);
         load(helper, loaded, saved);
         helper.assertValueEqual(loaded.worker().fluidStock().getAmountAsLong(0), 1000L, "the readable tank, loaded");
         List<KeptValue<FluidStock>> written = loaded.collectComponents().get(ModDataComponents.INTERFACE_FLUIDS.get());
         if (written == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the loaded interface wrote no tanks");
+            throw new GameTestAssertException("the loaded interface wrote no tanks");
         }
         helper.assertValueEqual(FluidStock.LIST_CODEC.encodeStart(ops, written).getOrThrow(), tanksTag,
                 "the tanks written back onto the item");
@@ -292,8 +290,8 @@ public final class KeptComponentsGameTests {
         BlockPos pos = NetworkGameTests.at(3);
         helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
                 Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, pos,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(processing(RAW_IRON, IRON)));
         provider.logic().slots().setItem(1, kept);
         helper.startSequence().thenWaitUntil(() -> {
@@ -347,8 +345,7 @@ public final class KeptComponentsGameTests {
     private static InterfaceBlockEntity unknownStockInterface(GameTestHelper helper, BlockPos pos) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
         helper.setBlock(pos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, pos, InterfaceBlockEntity.class);
         iface.worker().config().setItem(0, new ItemStack(Items.IRON_INGOT, 16));
         iface.worker().config().setItem(1, new ItemStack(Items.RAW_GOLD, 16));
         CompoundTag saved = iface.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -382,25 +379,20 @@ public final class KeptComponentsGameTests {
         }
 
         CompoundTag saved = iface.saveWithoutMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
-                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, "items"), "stacks"),
+        helper.assertValueEqual(Nbt.getListOrEmpty(Nbt.getCompoundOrEmpty(saved, "items"), "stacks"),
                 stockItemsTag(ops), "saved slots");
-        helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
-                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, "fluids"), "stacks"),
+        helper.assertValueEqual(Nbt.getListOrEmpty(Nbt.getCompoundOrEmpty(saved, "fluids"), "stacks"),
                 stockFluidsTag(ops), "saved tanks");
         BlockPos other = new BlockPos(3, 1, 1);
         helper.setBlock(other, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                other, InterfaceBlockEntity.class);
+        InterfaceBlockEntity loaded = GameTestHelpers.getBlockEntity(helper, other, InterfaceBlockEntity.class);
         load(helper, loaded, saved);
         helper.assertValueEqual(loaded.worker().itemStock().getAmountAsLong(0), 5L, "the iron slot, loaded again");
         CompoundTag again = loaded.saveWithoutMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(again, "items"),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, "items"), "slots saved again");
-        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(again, "fluids"),
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, "fluids"), "tanks saved again");
+        helper.assertValueEqual(Nbt.getCompoundOrEmpty(again, "items"), Nbt.getCompoundOrEmpty(saved, "items"),
+                "slots saved again");
+        helper.assertValueEqual(Nbt.getCompoundOrEmpty(again, "fluids"), Nbt.getCompoundOrEmpty(saved, "fluids"),
+                "tanks saved again");
         helper.succeed();
     }
 
@@ -413,8 +405,7 @@ public final class KeptComponentsGameTests {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                pos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, pos, InterfaceBlockEntity.class);
         CompoundTag saved = iface.saveWithoutMetadata(helper.getLevel().registryAccess());
         ListTag readable = new ListTag();
         readable.add(FluidStack.OPTIONAL_CODEC.encodeStart(ops, new FluidStack(Fluids.WATER, 1000)).getOrThrow());
@@ -431,9 +422,7 @@ public final class KeptComponentsGameTests {
                     "water into the kept tank");
         }
         CompoundTag again = iface.saveWithoutMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(
-                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
-                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(again, "fluids"), "stacks"),
+        helper.assertValueEqual(Nbt.getListOrEmpty(Nbt.getCompoundOrEmpty(again, "fluids"), "stacks"),
                 stockFluidsTag(ops), "tanks saved in the current format");
         helper.assertTrue(!again.contains("kept_fluids"), "kept_fluids is written again");
         helper.succeed();
@@ -449,16 +438,12 @@ public final class KeptComponentsGameTests {
         bulk.set(BulkContent.CONTENTS.get(), BulkContents.KEPT_CODEC.parse(ops, unknownBulkTag()).getOrThrow());
         BlockPos drivePos = new BlockPos(1, 1, 1);
         helper.setBlock(drivePos, BulkContent.BULK_DRIVE.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, drivePos, BulkDriveBlockEntity.class).applyComponentsFromItemStack(bulk);
+        GameTestHelpers.getBlockEntity(helper, drivePos, BulkDriveBlockEntity.class).applyComponentsFromItemStack(bulk);
         helper.getLevel().destroyBlock(helper.absolutePos(drivePos), true);
         // A drive keeps unread contents in its block entity data on the item, as when it loaded them itself (#288).
         ItemStack droppedDrive = drop(helper, drivePos, BulkContent.BULK_DRIVE.item().get());
-        net.minecraft.world.item.component.CustomData data = droppedDrive.get(DataComponents.BLOCK_ENTITY_DATA);
-        same(data == null
-                ? null
-                : dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
-                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data), "contents"),
+        CustomData data = droppedDrive.get(DataComponents.BLOCK_ENTITY_DATA);
+        same(data == null ? null : Nbt.getCompoundOrEmpty(TypedEntityData.copyTagWithoutId(data), "contents"),
                 unknownBulkTag(), "the dropped drive's kept contents");
         // Its tooltip says so, as a drive item that carries them as a component does (#2).
         List<Component> lines = new ArrayList<>();
@@ -481,15 +466,13 @@ public final class KeptComponentsGameTests {
         helper.assertTrue(ItemStack.matches(stacks.get(0), new ItemStack(Items.IRON_INGOT, 5)), "the dropped iron");
         List<KeptValue<ItemStack>> keptItems = item.get(ModDataComponents.INTERFACE_KEPT_ITEMS.get());
         if (keptItems == null || keptItems.size() != InterfaceWorker.ITEM_SLOTS) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("the dropped interface's kept slots: " + keptItems));
+            throw new GameTestAssertException(("the dropped interface's kept slots: " + keptItems));
         }
         same(keptItems.get(1).kept(), stockItemsTag(ops).get(1), "the dropped kept slot");
         helper.assertTrue(!keptItems.get(0).isKept(), "a readable slot is kept");
         List<KeptValue<FluidStock>> tanks = item.get(ModDataComponents.INTERFACE_FLUIDS.get());
         if (tanks == null || tanks.size() != 3) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    ("the dropped interface's tanks: " + tanks));
+            throw new GameTestAssertException(("the dropped interface's tanks: " + tanks));
         }
         same(tanks.get(0).value(), new FluidStock(FluidResource.of(Fluids.WATER), 1000), "the dropped water");
         helper.assertTrue(tanks.get(1).isKept(), "the dropped unknown tank is kept");
@@ -506,8 +489,7 @@ public final class KeptComponentsGameTests {
         CompoundTag saved = (CompoundTag) back(iface.saveWithoutMetadata(helper.getLevel().registryAccess()));
         BlockPos other = new BlockPos(3, 1, 1);
         helper.setBlock(other, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                other, InterfaceBlockEntity.class);
+        InterfaceBlockEntity loaded = GameTestHelpers.getBlockEntity(helper, other, InterfaceBlockEntity.class);
         load(helper, loaded, saved);
         stockBack(helper, loaded.worker(), "from the block's save");
 
@@ -516,7 +498,7 @@ public final class KeptComponentsGameTests {
         List<KeptValue<ItemStack>> keptItems = item.get(ModDataComponents.INTERFACE_KEPT_ITEMS.get());
         List<KeptValue<FluidStock>> tanks = item.get(ModDataComponents.INTERFACE_FLUIDS.get());
         if (keptItems == null || tanks == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the interface wrote no kept stock");
+            throw new GameTestAssertException("the interface wrote no kept stock");
         }
         item.set(ModDataComponents.INTERFACE_KEPT_ITEMS.get(),
                 InterfaceItems.KEPT_ITEMS_CODEC
@@ -526,8 +508,7 @@ public final class KeptComponentsGameTests {
                 .parse(ops, back(FluidStock.LIST_CODEC.encodeStart(ops, tanks).getOrThrow())).getOrThrow());
         BlockPos placed = new BlockPos(5, 1, 1);
         helper.setBlock(placed, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity fromItem = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, placed, InterfaceBlockEntity.class);
+        InterfaceBlockEntity fromItem = GameTestHelpers.getBlockEntity(helper, placed, InterfaceBlockEntity.class);
         fromItem.applyComponentsFromItemStack(item);
         stockBack(helper, fromItem.worker(), "from the item");
         helper.succeed();
@@ -564,8 +545,7 @@ public final class KeptComponentsGameTests {
 
     private static void same(@Nullable Object actual, Object expected, String what) {
         if (!expected.equals(actual)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    (what + ": expected " + expected + ", got " + actual));
+            throw new GameTestAssertException((what + ": expected " + expected + ", got " + actual));
         }
     }
 

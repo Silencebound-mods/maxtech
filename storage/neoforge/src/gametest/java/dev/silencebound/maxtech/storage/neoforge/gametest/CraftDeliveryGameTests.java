@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -42,8 +45,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +57,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Delivering finished crafts (M7C item 5): a craft requested "to me" lands in the requester's inventory as far as it
@@ -119,8 +121,7 @@ public final class CraftDeliveryGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(STICKS));
         helper.setBlock(TERMINAL, TerminalContent.TERMINAL.get());
         if (cpu) {
@@ -130,10 +131,9 @@ public final class CraftDeliveryGameTests {
     }
 
     private static NetworkState network(GameTestHelper helper) {
-        NetworkState network = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class).network();
+        NetworkState network = GameTestHelpers.getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class).network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal is in no network");
+            throw new GameTestAssertException("the terminal is in no network");
         }
         return network;
     }
@@ -141,9 +141,7 @@ public final class CraftDeliveryGameTests {
     private static TerminalMenu open(GameTestHelper helper, ServerPlayer player, List<CustomPacketPayload> sent,
             int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, TERMINAL,
-                        TerminalBlockEntity.class),
-                update -> {
+                GameTestHelpers.getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class), update -> {
                 }, sent::add);
         player.containerMenu = menu;
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
@@ -154,7 +152,7 @@ public final class CraftDeliveryGameTests {
     private static CraftingSession session(TerminalMenu menu) {
         CraftingSession session = menu.crafting();
         if (session == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no crafting session");
+            throw new GameTestAssertException("no crafting session");
         }
         return session;
     }
@@ -280,8 +278,7 @@ public final class CraftDeliveryGameTests {
         helper.setBlock(CHEST, Blocks.CHEST);
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.SOUTH)
                 .setValue(PortBlock.MODE, PortMode.EXPORT));
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
-                PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
         port.setLabel(DeviceLabel.of("Out", null));
         ServerPlayer player = online(helper, "deliver_label");
         player.setPos(helper.absoluteVec(TERMINAL.above().getCenter()));
@@ -311,8 +308,7 @@ public final class CraftDeliveryGameTests {
                 .thenExecute(() -> offerSticks(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
                 .thenExecute(() -> {
-                    ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, CHEST, ChestBlockEntity.class);
+                    ChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, CHEST, ChestBlockEntity.class);
                     int inChest = 0;
                     for (int slot = 0; slot < chest.getContainerSize(); slot++) {
                         inChest += chest.getItem(slot).is(Items.STICK) ? chest.getItem(slot).getCount() : 0;

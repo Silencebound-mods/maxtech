@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -11,8 +14,8 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
+import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
@@ -33,14 +36,13 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Production stats (M7C item 18): the network's own move stream feeds the groups (a CPU, a stock keeper, a labelled
@@ -90,7 +92,7 @@ public final class ProductionStatsGameTests {
     private static NetworkState net(ControllerBlockEntity controller) {
         NetworkState network = controller.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
+            throw new GameTestAssertException("the controller is in no network");
         }
         return network;
     }
@@ -111,7 +113,7 @@ public final class ProductionStatsGameTests {
         if (panel.worker().feed() instanceof ProductionFeed feed) {
             return feed;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("the panel has no production feed");
+        throw new GameTestAssertException("the panel has no production feed");
     }
 
     /**
@@ -121,8 +123,7 @@ public final class ProductionStatsGameTests {
     private static void realCraft(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
                 .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         ProductionStats[] made = new ProductionStats[1];
@@ -167,20 +168,17 @@ public final class ProductionStatsGameTests {
     private static void groups(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);
         helper.setBlock(NetworkGameTests.at(3), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                StockKeeperBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
-        CpuCoreBlockEntity cpu = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(4), CpuCoreBlockEntity.class);
+        CpuCoreBlockEntity cpu = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                CpuCoreBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(5), PortContent.PORT.get().defaultBlockState());
-        PortBlockEntity first = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(5), PortBlockEntity.class);
+        PortBlockEntity first = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(5), PortBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(6), PortContent.PORT.get().defaultBlockState());
-        PortBlockEntity second = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(6), PortBlockEntity.class);
+        PortBlockEntity second = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(6), PortBlockEntity.class);
         helper.setBlock(NetworkGameTests.at(7), PortContent.PORT.get().defaultBlockState());
-        PortBlockEntity plain = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(7), PortBlockEntity.class);
+        PortBlockEntity plain = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(7), PortBlockEntity.class);
         first.setLabel(DeviceLabel.of("Smelters", null));
         second.setLabel(DeviceLabel.of("smelters", null));
         helper.startSequence().thenIdle(2).thenExecute(() -> {
@@ -215,8 +213,8 @@ public final class ProductionStatsGameTests {
     private static void displayRows(GameTestHelper helper) {
         ControllerBlockEntity controller = setUp(helper);
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
-        CpuCoreBlockEntity cpu = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(4), CpuCoreBlockEntity.class);
+        CpuCoreBlockEntity cpu = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                CpuCoreBlockEntity.class);
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
         panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.PRODUCTION));
         helper.startSequence().thenIdle(5).thenExecute(() -> {

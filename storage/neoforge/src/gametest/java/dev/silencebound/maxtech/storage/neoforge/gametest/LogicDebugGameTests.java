@@ -3,6 +3,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -22,6 +27,7 @@ import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.storage.logic.LogicNode;
 import dev.silencebound.maxtech.storage.logic.NodeSettings;
 import dev.silencebound.maxtech.storage.logic.NodeType;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
@@ -55,22 +61,19 @@ import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Debugging tools for logic rules (M7L2 chunk 8). Simulate mode: for every action type a simulating rule changes
@@ -149,10 +152,10 @@ public final class LogicDebugGameTests {
 
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int graph) {
         if (entity.worker().size() <= graph) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("no graph " + graph + " yet"));
+            throw new GameTestAssertException(("no graph " + graph + " yet"));
         }
-        return entity.worker().evaluator(graph).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
+        return entity.worker().evaluator(graph)
+                .orElseThrow(() -> new GameTestAssertException(("graph " + graph + " is paused")));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity) {
@@ -200,7 +203,7 @@ public final class LogicDebugGameTests {
                     ControllerLog.Update log = LogicControllerMenu.forController(1, entity)
                             .logUpdate(helper.getLevel().getGameTime());
                     if (log == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no log");
+                        throw new GameTestAssertException("no log");
                     }
                     helper.assertTrue(
                             log.rules().getFirst().lines().stream().anyMatch(line -> line.key().endsWith(".would")),
@@ -211,16 +214,14 @@ public final class LogicDebugGameTests {
     private static PortBlockEntity port(GameTestHelper helper, BlockPos pos, PortMode mode, String label) {
         helper.setBlock(pos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, pos, PortBlockEntity.class);
         port.setLabel(DeviceLabel.of(label, null));
         return port;
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper) {
         helper.setBlock(CHEST, Blocks.CHEST);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, CHEST,
-                ChestBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, CHEST, ChestBlockEntity.class);
     }
 
     private static int count(ChestBlockEntity chest, Item item) {
@@ -241,8 +242,8 @@ public final class LogicDebugGameTests {
         Research.addPoints(helper.getLevel().getServer(), team, 1000);
         Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
         helper.setBlock(pos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos,
+                ConditionSwitchBlockEntity.class);
         entity.setOwner(OwnerRecord.of(owner));
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
         entity.setLabel(DeviceLabel.of(label, null));
@@ -354,8 +355,7 @@ public final class LogicDebugGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
                 .setPatterns(List.of(sticks()));
         helper.setBlock(TARGET, LogicContent.CONTROLLER.get());
         LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, TARGET);
@@ -369,10 +369,7 @@ public final class LogicDebugGameTests {
                     CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 8);
                     Optional<CraftingJob> submitted = JobQueue.submit(network, network.nodes().iterator().nextLong(),
                             plan, JobQueue.Request.player(UUID.randomUUID())).job();
-                    job[0] = submitted
-                            .orElseThrow(
-                                    () -> new net.minecraft.gametest.framework.GameTestAssertException("job refused"))
-                            .id();
+                    job[0] = submitted.orElseThrow(() -> new GameTestAssertException("job refused")).id();
                 },
                 () -> helper.assertTrue(JobQueue.progress(helper.getLevel(), job[0]) != null, "the job was cancelled"));
     }
@@ -581,8 +578,7 @@ public final class LogicDebugGameTests {
             worker.setGraph(0, "Rule", broken());
             helper.assertValueEqual(worker.status(0), LogicWorker.Status.PAUSED, "the bad save is paused");
             helper.assertValueEqual(worker.previous(0), Optional.of(good), "kept after a bad save");
-            worker.setGraph(0, "Rule", broken().with(new dev.silencebound.maxtech.storage.logic.LogicNode<>(5,
-                    NodeTypes.DELAY, 0, 0, NodeSettings.empty())));
+            worker.setGraph(0, "Rule", broken().with(new LogicNode<>(5, NodeTypes.DELAY, 0, 0, NodeSettings.empty())));
             helper.assertValueEqual(worker.previous(0), Optional.of(good), "a second bad save keeps it");
 
             LogicControllerMenu menu = LogicControllerMenu.forController(3, entity);
@@ -654,7 +650,7 @@ public final class LogicDebugGameTests {
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(ControllerLog.INTERVAL).thenExecute(() -> {
             ControllerLog.Update log = menu.logUpdate(helper.getLevel().getGameTime());
             if (log == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no first log");
+                throw new GameTestAssertException("no first log");
             }
             List<ControllerLog.Pin> pins = log.rules().getFirst().pins();
             helper.assertValueEqual(pins.size(), 1, "pins");
@@ -667,7 +663,7 @@ public final class LogicDebugGameTests {
             helper.assertValueEqual(evaluator(entity, 0).runs(), runs[0], "a count under the limit ran it");
             ControllerLog.Update log = menu.logUpdate(helper.getLevel().getGameTime());
             if (log == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the new value was not sent");
+                throw new GameTestAssertException("the new value was not sent");
             }
             helper.assertValueEqual(log.rules().getFirst().pins().getFirst().value(), 5L, "new value");
             helper.assertTrue(menu.logUpdate(helper.getLevel().getGameTime() + ControllerLog.INTERVAL) == null,
@@ -675,11 +671,11 @@ public final class LogicDebugGameTests {
 
             owner.containerMenu = menu;
             if (LogicEditing.open(owner, 2, 0) == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the editor did not open");
+                throw new GameTestAssertException("the editor did not open");
             }
             // The editor sends the count node and the notice: a notice has no value to pin and is dropped.
-            LogicGraph<LogicKey> counted = graph.with(new dev.silencebound.maxtech.storage.logic.LogicNode<>(3,
-                    NodeTypes.ITEM_COUNT, 0, 40, NodeSettings.<LogicKey>empty().withItem("item", LogicKey.of(COBBLE))));
+            LogicGraph<LogicKey> counted = graph.with(new LogicNode<>(3, NodeTypes.ITEM_COUNT, 0, 40,
+                    NodeSettings.<LogicKey>empty().withItem("item", LogicKey.of(COBBLE))));
             EditorPayloads.Saved saved = LogicEditing.save(owner, new EditorPayloads.Save(2, 0, "Pins",
                     LogicEditing.encode(helper.getLevel().registryAccess(), counted), List.of(3, 2)));
             helper.assertTrue(saved != null && saved.saved(), "saved");

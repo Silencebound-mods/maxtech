@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.lib.sync.SyncedListType;
 import dev.silencebound.maxtech.lib.sync.SyncedListUpdate;
@@ -44,8 +47,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -56,7 +59,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Crafting requests from the storage terminal (M7c area C): who may plan, start and cancel (C17), the plan payload's
@@ -126,16 +128,14 @@ public final class CraftRequestGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(patterns);
         helper.setBlock(NetworkGameTests.at(4), TerminalContent.TERMINAL.get());
         return host;
     }
 
     private static TerminalBlockEntity terminal(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                TerminalBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, TerminalBlockEntity.class);
     }
 
     private static NetworkState network(GameTestHelper helper) {
@@ -145,7 +145,7 @@ public final class CraftRequestGameTests {
     private static NetworkState network(GameTestHelper helper, BlockPos terminal) {
         NetworkState network = terminal(helper, terminal).network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal is in no network");
+            throw new GameTestAssertException("the terminal is in no network");
         }
         return network;
     }
@@ -170,8 +170,7 @@ public final class CraftRequestGameTests {
     private static CraftingSession session(TerminalMenu menu) {
         CraftingSession session = menu.crafting();
         if (session == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "the server menu has no crafting session");
+            throw new GameTestAssertException("the server menu has no crafting session");
         }
         return session;
     }
@@ -398,8 +397,8 @@ public final class CraftRequestGameTests {
         BlockPos providerPos = NetworkGameTests.at(3);
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(smelt));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         BlockPos terminalPos = NetworkGameTests.at(0);

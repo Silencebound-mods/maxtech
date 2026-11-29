@@ -4,37 +4,52 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
+import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.condition.ConditionSettings;
 import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
-import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
+import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
+import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
+import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
+import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.storage.logic.NodeSettings;
+import dev.silencebound.maxtech.storage.logic.NodeType;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.RunTrace;
-import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
-import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
-import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
-import dev.silencebound.maxtech.storage.logic.controller.LogicNoticePayload;
-import dev.silencebound.maxtech.storage.logic.controller.NoticeDelivery;
-import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
-import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
-import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
-import dev.silencebound.maxtech.storage.logic.GraphError;
-import dev.silencebound.maxtech.storage.logic.NodeType;
 import dev.silencebound.maxtech.storage.logic.ScriptNodeSpec;
 import dev.silencebound.maxtech.storage.logic.ScriptNodes;
+import dev.silencebound.maxtech.storage.logic.controller.ControllerTexts;
+import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
+import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
+import dev.silencebound.maxtech.storage.logic.controller.LogicEvents;
+import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
+import dev.silencebound.maxtech.storage.logic.controller.LogicNoticePayload;
+import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
+import dev.silencebound.maxtech.storage.logic.controller.NoticeDelivery;
+import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.logic.controller.TeamSource;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
@@ -50,10 +65,6 @@ import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestBlockEntity;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestContent;
-import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
-import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
-import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
-import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.terminal.NetworkLogPayloads;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
@@ -63,35 +74,32 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Logic actions and the extra triggers (M7L area E), each end to end from a graph on a Logic Controller: on/off pauses
@@ -178,8 +186,7 @@ public final class LogicActionGameTests {
     }
 
     /** "Redstone into the controller changes" does {@code action} (node 2), configured by {@code settings}. */
-    private static LogicGraph<LogicKey> onPulse(dev.silencebound.maxtech.storage.logic.NodeType action,
-            java.util.function.UnaryOperator<dev.silencebound.maxtech.storage.logic.NodeSettings<LogicKey>> settings) {
+    private static LogicGraph<LogicKey> onPulse(NodeType action, UnaryOperator<NodeSettings<LogicKey>> settings) {
         return new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, action, settings).wire(1, "changed", 2, "do").build();
     }
@@ -187,10 +194,9 @@ public final class LogicActionGameTests {
     private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         if (entity.worker().size() == 0) {
             // An earlier step failed before the graph was set: fail the test, don't crash the server.
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no graph yet");
+            throw new GameTestAssertException("no graph yet");
         }
-        return entity.worker().evaluator(0)
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
+        return entity.worker().evaluator(0).orElseThrow(() -> new GameTestAssertException("graph 0 is paused"));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity) {
@@ -208,16 +214,14 @@ public final class LogicActionGameTests {
     private static PortBlockEntity port(GameTestHelper helper, PortMode mode, String label) {
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
-                PortBlockEntity.class);
+        PortBlockEntity port = GameTestHelpers.getBlockEntity(helper, PORT, PortBlockEntity.class);
         port.setLabel(DeviceLabel.of(label, null));
         return port;
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper) {
         helper.setBlock(CHEST, Blocks.CHEST);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, CHEST,
-                ChestBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, CHEST, ChestBlockEntity.class);
     }
 
     private static int count(ChestBlockEntity chest, Item item) {
@@ -296,8 +300,7 @@ public final class LogicActionGameTests {
         helper.assertValueEqual(loaded.switchedOffBy(), Optional.of(source), "source after a load");
         BlockPos other = NetworkGameTests.at(7);
         helper.setBlock(other, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST));
-        PortBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                other, PortBlockEntity.class);
+        PortBlockEntity placed = GameTestHelpers.getBlockEntity(helper, other, PortBlockEntity.class);
         placed.applyComponentsFromItemStack(drops.getFirst());
         helper.assertTrue(placed.switchedOff(), "off when placed from the item");
         loaded.setSwitchedOff(false);
@@ -309,8 +312,8 @@ public final class LogicActionGameTests {
     /** Turning off the test drive (storage) leaves it on and the why line says storage can't be turned off. */
     private static void storageRefusesOff(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "la_storage");
-        TestStorage.TestDevice drive = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(2), TestStorage.TestDevice.class);
+        TestStorage.TestDevice drive = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                TestStorage.TestDevice.class);
         drive.setLabel(DeviceLabel.of("bank", null));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.CONSTANT, s -> s.withText("kind", "yes_no").withFlag("yes", false))
@@ -368,8 +371,7 @@ public final class LogicActionGameTests {
                     BlockPos lamp = helper.absolutePos(PORT.above());
                     helper.assertValueEqual(helper.getLevel().getBlockState(helper.absolutePos(PORT)).getSignal(
                             helper.getLevel(), helper.absolutePos(PORT), Direction.DOWN), 7, "signal the block gives");
-                    helper.assertTrue(helper.getLevel().getBlockState(lamp)
-                            .getValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT), "lamp");
+                    helper.assertTrue(helper.getLevel().getBlockState(lamp).getValue(RedstoneLampBlock.LIT), "lamp");
                     helper.assertValueEqual(counting.worker().logicStrength(), 0, "switch not in logic mode");
                     helper.assertValueEqual(counting.worker().strength(), 0, "its output");
                 }).thenSucceed();
@@ -378,8 +380,8 @@ public final class LogicActionGameTests {
     private static ConditionSwitchBlockEntity switchAt(GameTestHelper helper, BlockPos pos, ServerPlayer owner,
             ConditionType type) {
         helper.setBlock(pos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = GameTestHelpers.getBlockEntity(helper, pos,
+                ConditionSwitchBlockEntity.class);
         entity.setOwner(OwnerRecord.of(owner));
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(type));
         entity.setLabel(DeviceLabel.of("lamp", null));
@@ -501,8 +503,7 @@ public final class LogicActionGameTests {
     private static void moveInterface(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "la_iface");
         helper.setBlock(PORT, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                PORT, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, PORT, InterfaceBlockEntity.class);
         iface.setLabel(DeviceLabel.of("stock", null));
         InterfaceWorker worker = iface.worker();
         StackKey dirt = ItemKey.of(Items.DIRT);
@@ -544,8 +545,8 @@ public final class LogicActionGameTests {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         TestStorage.TestDevice drive = NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(3), InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                InterfaceBlockEntity.class);
         InterfaceWorker worker = iface.worker();
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(iface.network() != null, "no network"))
                 .thenExecute(() -> {
@@ -579,8 +580,7 @@ public final class LogicActionGameTests {
     private static void interfaceOff(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "la_iface_off");
         helper.setBlock(PORT, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                PORT, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, PORT, InterfaceBlockEntity.class);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(iface.network() == network(helper, entity),
                 "the interface is not in the network")).thenExecute(() -> {
                     NetworkGameTests.insert(network(helper, entity), COBBLE, 50);
@@ -655,10 +655,8 @@ public final class LogicActionGameTests {
     @SuppressWarnings("removal") // makeMockServerPlayerInLevel is the way to put a player on the player list
     private static void notifyTeam(GameTestHelper helper, String channel) {
         NoticeDelivery.setSender(RECORDER);
-        ServerPlayer member = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
-        ServerPlayer outsider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer member = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        ServerPlayer outsider = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         LogicControllerBlockEntity entity = setUp(helper, "la_team_" + channel);
         entity.setOwner(OwnerRecord.of(member));
         boolean toast = channel.equals("toast");
@@ -703,14 +701,13 @@ public final class LogicActionGameTests {
         }
 
         @Override
-        public void ruleRan(net.minecraft.server.level.ServerLevel level, BlockPos pos, String rule, int index,
-                int cost, int actions, boolean simulated, long gameTime) {
+        public void ruleRan(ServerLevel level, BlockPos pos, String rule, int index, int cost, int actions,
+                boolean simulated, long gameTime) {
             HEARD.computeIfAbsent(pos, p -> new CopyOnWriteArrayList<>()).add("ran:" + rule);
         }
 
         @Override
-        public void notice(net.minecraft.server.level.ServerLevel level, BlockPos pos, String rule, String text,
-                int channels, UUID team) {
+        public void notice(ServerLevel level, BlockPos pos, String rule, String text, int channels, UUID team) {
             HEARD.computeIfAbsent(pos, p -> new CopyOnWriteArrayList<>()).add("notice:" + rule + ":" + text);
         }
     };
@@ -818,12 +815,9 @@ public final class LogicActionGameTests {
     private static void teamSource(GameTestHelper helper) {
         NoticeDelivery.setSender(RECORDER);
         installFakeTeams();
-        ServerPlayer owner = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
-        ServerPlayer teammate = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
-        ServerPlayer outsider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .makeMockServerPlayerInLevel(helper);
+        ServerPlayer owner = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        ServerPlayer teammate = GameTestHelpers.makeMockServerPlayerInLevel(helper);
+        ServerPlayer outsider = GameTestHelpers.makeMockServerPlayerInLevel(helper);
         UUID team = UUID.randomUUID();
         FAKE_TEAMS.put(owner.getUUID(), team);
         FAKE_TEAMS.put(teammate.getUUID(), team);
@@ -874,9 +868,12 @@ public final class LogicActionGameTests {
         List<CustomPacketPayload> toOwner = new ArrayList<>();
         List<CustomPacketPayload> toStranger = new ArrayList<>();
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                        .getBlockEntity(helper, PORT, TerminalBlockEntity.class).network() == network(helper, entity),
-                        "the terminal is not in the network"))
+                .thenWaitUntil(
+                        () -> helper
+                                .assertTrue(
+                                        GameTestHelpers.getBlockEntity(helper, PORT, TerminalBlockEntity.class)
+                                                .network() == network(helper, entity),
+                                        "the terminal is not in the network"))
                 .thenExecute(() -> {
                     network(helper, entity).notices().post(new NetworkNotices.Notice(1, "", "pump stopped", ""));
                     helper.assertTrue(NetworkLogPayloads.answer(terminalSession(helper, owner, toOwner, 51)),
@@ -895,9 +892,7 @@ public final class LogicActionGameTests {
     private static CraftingSession terminalSession(GameTestHelper helper, ServerPlayer player,
             List<CustomPacketPayload> sent, int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
-                        TerminalBlockEntity.class),
-                update -> {
+                GameTestHelpers.getBlockEntity(helper, PORT, TerminalBlockEntity.class), update -> {
                 }, sent::add);
         player.containerMenu = menu;
         return Objects.requireNonNull(menu.crafting());
@@ -906,8 +901,8 @@ public final class LogicActionGameTests {
     // ---- triggers
 
     /** A counter (node 2) counting events of node 1. */
-    private static LogicGraph<LogicKey> counting(dev.silencebound.maxtech.storage.logic.NodeType trigger, String output,
-            java.util.function.UnaryOperator<dev.silencebound.maxtech.storage.logic.NodeSettings<LogicKey>> settings) {
+    private static LogicGraph<LogicKey> counting(NodeType trigger, String output,
+            UnaryOperator<NodeSettings<LogicKey>> settings) {
         return new LogicControllerGameTests.Graph().node(1, trigger, settings).node(2, NodeTypes.COUNTER, s -> s)
                 .wire(1, output, 2, "up").build();
     }
@@ -923,8 +918,8 @@ public final class LogicActionGameTests {
      */
     private static void redstoneIntoLabel(GameTestHelper helper) {
         LogicControllerBlockEntity entity = setUp(helper, "lt_redstone");
-        TestStorage.TestDevice drive = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                NetworkGameTests.at(2), TestStorage.TestDevice.class);
+        TestStorage.TestDevice drive = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                TestStorage.TestDevice.class);
         drive.setLabel(DeviceLabel.of("door", null));
         long[] runs = new long[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
@@ -955,7 +950,7 @@ public final class LogicActionGameTests {
                     helper.assertValueEqual(counted(entity), 0L, "nothing at the start");
                     port(helper, PortMode.IMPORT, "pumps");
                 }).thenWaitUntil(() -> helper.assertValueEqual(counted(entity), 1L, "added"))
-                .thenExecute(() -> dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .thenExecute(() -> GameTestHelpers
                         .getBlockEntity(helper, NetworkGameTests.at(2), TestStorage.TestDevice.class)
                         .setLabel(DeviceLabel.of("Pumps", null)))
                 .thenWaitUntil(() -> helper.assertValueEqual(counted(entity), 2L, "relabelled"))
@@ -1049,8 +1044,7 @@ public final class LogicActionGameTests {
         PortBlockEntity port = port(helper, PortMode.IMPORT, "bank");
         port.setSwitchedOff(true);
         helper.setBlock(CHEST, StorageChestContent.STORAGE_CHEST.get());
-        StorageChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, CHEST, StorageChestBlockEntity.class);
+        StorageChestBlockEntity chest = GameTestHelpers.getBlockEntity(helper, CHEST, StorageChestBlockEntity.class);
         int stacks = StorageChestBlockEntity.SLOTS - 1;
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(port.network() == network(helper, entity),
@@ -1090,12 +1084,10 @@ public final class LogicActionGameTests {
      */
     private static void linkOverloaded(GameTestHelper helper) {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
-        NetworkGameTests.cables(helper, 2, 2,
-                dev.silencebound.maxtech.storage.cable.CableContent.STORAGE_CABLE_TIER_1.type().get());
+        NetworkGameTests.cables(helper, 2, 2, CableContent.STORAGE_CABLE_TIER_1.type().get());
         TestStorage.TestDevice busy = NetworkGameTests.device(helper, NetworkGameTests.at(3));
         busy.setLabel(DeviceLabel.of("busy", null));
-        helper.setBlock(NetworkGameTests.at(4),
-                dev.silencebound.maxtech.storage.logic.controller.LogicContent.CONTROLLER.get());
+        helper.setBlock(NetworkGameTests.at(4), LogicContent.CONTROLLER.get());
         NetworkGameTests.power(helper, controller, 1_000_000);
         LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, NetworkGameTests.at(4));
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "lt_load")));

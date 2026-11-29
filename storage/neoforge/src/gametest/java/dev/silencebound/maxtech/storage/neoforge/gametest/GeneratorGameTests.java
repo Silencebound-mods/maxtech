@@ -2,19 +2,17 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
-import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
-import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import net.minecraft.nbt.CompoundTag;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorContent;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorProviderBlockEntity;
@@ -23,8 +21,12 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
+import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
+import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
@@ -38,8 +40,9 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,7 +50,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Craft by redstone (M7C item 11): a generator provider set to cobblestone faces a chest that stands in for the machine
@@ -111,8 +113,8 @@ public final class GeneratorGameTests {
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
         helper.setBlock(NetworkGameTests.at(3), GeneratorContent.GENERATOR.get().defaultBlockState()
                 .setValue(GeneratorProviderBlock.FACING, Direction.EAST));
-        GeneratorProviderBlockEntity generator = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(3), GeneratorProviderBlockEntity.class);
+        GeneratorProviderBlockEntity generator = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                GeneratorProviderBlockEntity.class);
         generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(COBBLE)));
         return generator;
     }
@@ -120,19 +122,17 @@ public final class GeneratorGameTests {
     private static NetworkState network(GeneratorProviderBlockEntity generator) {
         NetworkState network = generator.network();
         if (network == null || !network.patterns().isCraftable(COBBLE)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the generator is in no network");
+            throw new GameTestAssertException("the generator is in no network");
         }
         return network;
     }
 
     private static TestStorage.TestDevice storage(GameTestHelper helper) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
-                TestStorage.TestDevice.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2), TestStorage.TestDevice.class);
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
-                ChestBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), ChestBlockEntity.class);
     }
 
     /** Whether the chest gets a redstone signal from any side; only the generator gives one. */
@@ -325,8 +325,8 @@ public final class GeneratorGameTests {
         helper.setBlock(providerAt.north(), Blocks.FURNACE);
         helper.setBlock(providerAt, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.NORTH));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, providerAt, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerAt,
+                PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0,
                 PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING, List.of(in(COBBLE), in(COAL)),
                         List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty())));
@@ -396,8 +396,8 @@ public final class GeneratorGameTests {
         helper.setBlock(providerAt.north(), Blocks.CHEST);
         helper.setBlock(providerAt, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.NORTH));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, providerAt, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerAt,
+                PatternProviderBlockEntity.class);
         ItemStack fromGravel = PatternItem.encode(cobbleFrom(ItemKey.of(Items.GRAVEL)));
         PatternItem.setPriority(fromGravel, patternPriority);
         provider.logic().slots().setItem(0, fromGravel);

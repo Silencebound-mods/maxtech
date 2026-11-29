@@ -1,13 +1,17 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.display.DisplayCopy;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.tool.copier.CopierContent;
+import dev.silencebound.maxtech.storage.tool.copier.DisplayCopierItem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -15,7 +19,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -26,7 +29,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The display copier: sneak-use copies a display's settings into the tool, use pastes them on the whole wall of the
@@ -67,7 +69,7 @@ public final class DisplayCopierGameTests {
             boolean sneak) {
         player.setShiftKeyDown(sneak);
         BlockPos absolute = helper.absolutePos(pos);
-        return ((dev.silencebound.maxtech.storage.tool.copier.DisplayCopierItem) tool.getItem()).onItemUseFirst(tool,
+        return ((DisplayCopierItem) tool.getItem()).onItemUseFirst(tool,
                 new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, tool,
                         new BlockHitResult(absolute.getCenter(), Direction.NORTH, absolute, false)));
     }
@@ -108,7 +110,7 @@ public final class DisplayCopierGameTests {
         DisplayPanelBlockEntity mine = panel(helper, 3, player);
         DisplayPanelBlockEntity theirs = panel(helper, 4, stranger);
         ItemStack tool = new ItemStack(CopierContent.COPIER.get());
-        tool.set(dev.silencebound.maxtech.storage.registry.ModDataComponents.DISPLAY_SETTINGS.get(), SOURCE);
+        tool.set(ModDataComponents.DISPLAY_SETTINGS.get(), SOURCE);
         DisplayCopy.Result result = DisplayCopy.paste(player, helper.getLevel(), mine, tool);
         helper.assertValueEqual(result.changed(), 1, "changed");
         helper.assertValueEqual(result.denied(), 1, "denied");

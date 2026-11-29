@@ -4,6 +4,9 @@ import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -14,12 +17,14 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.crafting.overview.CrafterManager;
 import dev.silencebound.maxtech.storage.crafting.overview.CrafterManagerMenu;
+import dev.silencebound.maxtech.storage.crafting.overview.PatternOverview;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
+import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkService;
@@ -30,8 +35,6 @@ import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalSource;
-import dev.silencebound.maxtech.storage.crafting.overview.PatternOverview;
-import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
@@ -53,8 +56,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -72,7 +75,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The crafter manager and the crafting status from wireless devices (B09 item 23): a provider's patterns edited from
@@ -128,8 +130,8 @@ public final class CrafterManagerGameTests {
         helper.setBlock(pos.north(), Blocks.STONE);
         helper.setBlock(pos, ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING,
                 Direction.NORTH));
-        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, pos,
+                PatternProviderBlockEntity.class);
         if (withPattern) {
             provider.logic().slots().setItem(0, PatternItem.encode(sticks()));
         }
@@ -139,7 +141,7 @@ public final class CrafterManagerGameTests {
     private static NetworkState network(PatternProviderBlockEntity provider) {
         NetworkState network = provider.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the provider is in no network");
+            throw new GameTestAssertException("the provider is in no network");
         }
         return network;
     }
@@ -168,8 +170,7 @@ public final class CrafterManagerGameTests {
 
     /** The terminal at x = 4, which opens the manager in these tests. */
     private static TerminalBlockEntity terminal(GameTestHelper helper) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
-                TerminalBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), TerminalBlockEntity.class);
     }
 
     private static CrafterManagerMenu menu(GameTestHelper helper, ServerPlayer player, NetworkState network,
@@ -191,7 +192,7 @@ public final class CrafterManagerGameTests {
                 return providers;
             }
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("no provider list sent");
+        throw new GameTestAssertException("no provider list sent");
     }
 
     private static BlockPos pos(GameTestHelper helper, int x) {
@@ -433,12 +434,12 @@ public final class CrafterManagerGameTests {
             BlockEntity loaded = BlockEntity.loadStatic(first.getBlockPos(), first.getBlockState(), tag,
                     helper.getLevel().registryAccess());
             if (loaded == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the provider did not load");
+                throw new GameTestAssertException("the provider did not load");
             }
             helper.getLevel().getChunkAt(first.getBlockPos()).addAndRegisterBlockEntity(loaded);
         }).thenWaitUntil(() -> {
-            PatternProviderBlockEntity again = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
+            PatternProviderBlockEntity again = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                    PatternProviderBlockEntity.class);
             helper.assertTrue(again.network() != null, "back on the network");
         }).thenExecute(() -> {
             helper.assertTrue(menu[0].select(players[0], pos(helper, 3), Direction.NORTH), "picked again");
@@ -518,8 +519,7 @@ public final class CrafterManagerGameTests {
                 .thenExecute(() -> {
                     WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
                     if (source == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                "the terminal reaches no network");
+                        throw new GameTestAssertException("the terminal reaches no network");
                     }
                     watchJobs(helper, player, source, new ArrayList<>(), 121, "wireless terminal");
                 }).thenSucceed();
@@ -545,8 +545,7 @@ public final class CrafterManagerGameTests {
                 .thenExecute(() -> {
                     TabletAccess access = CraftingTabletItem.access(player, InteractionHand.MAIN_HAND);
                     if (access == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                "the tablet reaches no network");
+                        throw new GameTestAssertException("the tablet reaches no network");
                     }
                     NetworkState network = Objects.requireNonNull(access.network());
                     NetworkGameTests.insert(network, STICK, 5);
@@ -616,19 +615,17 @@ public final class CrafterManagerGameTests {
             helper.assertValueEqual(
                     NetworkGameTests.controllerEntity(helper, CORE).services(NetworkService.WIRELESS_ACCESS), 1,
                     "mount active");
-            helper.assertTrue(
-                    dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class).network() != null,
-                    "provider joined");
+            helper.assertTrue(GameTestHelpers.getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class)
+                    .network() != null, "provider joined");
         }).thenExecute(() -> {
             WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
             if (source == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal reaches no network");
+                throw new GameTestAssertException("the terminal reaches no network");
             }
             NetworkState network = Objects.requireNonNull(source.network());
             CrafterManagerMenu menu = menu(player, network, source, new ArrayList<>(), 151);
-            PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                    .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
+            PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerPos,
+                    PatternProviderBlockEntity.class);
             Predicate<Player> screen = PatternOverview.remoteValid(provider.logic(), network, source);
             Vec3 in = player.position();
             helper.assertTrue(menu.stillValid(player) && screen.test(player), "valid in range");
@@ -664,8 +661,7 @@ public final class CrafterManagerGameTests {
                     helper.assertTrue(cost > 0, "the preset charges per operation");
                     WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
                     if (source == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                "the terminal reaches no network");
+                        throw new GameTestAssertException("the terminal reaches no network");
                     }
                     start[0] = WirelessTerminalItem.energy(player.getMainHandItem());
                     menu[0] = watchJobs(helper, player, source, new ArrayList<>(), 161, "wireless terminal");

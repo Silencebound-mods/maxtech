@@ -1,24 +1,22 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.storage.logic.LogicLang;
-
-import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
-
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import dev.silencebound.maxtech.lib.content.ContentToggle;
-import dev.silencebound.maxtech.storage.config.StorageModules;
-import java.io.IOException;
-import java.io.Reader;
-import net.minecraft.server.packs.resources.Resource;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.content.ContentToggle;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
+import dev.silencebound.maxtech.storage.logic.LogicLang;
+import dev.silencebound.maxtech.storage.logic.controller.HistoryEntry;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
@@ -36,6 +34,8 @@ import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem.Reach;
+import java.io.IOException;
+import java.io.Reader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -47,24 +47,24 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The logic remote (M7L2 chunk 12): binding through a network device, reach and power by the wireless terminal's rules
@@ -319,12 +319,9 @@ public final class LogicRemoteGameTests {
     private static void noticeInRange(GameTestHelper helper) {
         RemoteNotices.setSender(RECORDER);
         LogicControllerBlockEntity entity = setUp(helper, "lr_notice_owner");
-        ServerPlayer near = researched(helper,
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper));
-        ServerPlayer far = researched(helper,
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper));
-        ServerPlayer stray = researched(helper,
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper));
+        ServerPlayer near = researched(helper, GameTestHelpers.makeMockServerPlayerInLevel(helper));
+        ServerPlayer far = researched(helper, GameTestHelpers.makeMockServerPlayerInLevel(helper));
+        ServerPlayer stray = researched(helper, GameTestHelpers.makeMockServerPlayerInLevel(helper));
         PINGS.remove(near.getUUID());
         PINGS.remove(far.getUUID());
         PINGS.remove(stray.getUUID());
@@ -450,7 +447,7 @@ public final class LogicRemoteGameTests {
                 helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.DISABLED, "paused");
                 ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
                 if (nether == null) {
-                    throw new net.minecraft.gametest.framework.GameTestAssertException("the test server has no Nether");
+                    throw new GameTestAssertException("the test server has no Nether");
                 }
                 // The same player, standing in the Nether.
                 FakePlayer away = new FakePlayer(nether, player.getGameProfile());
@@ -479,14 +476,14 @@ public final class LogicRemoteGameTests {
         try (Reader reader = resource.orElseThrow().openAsReader()) {
             return JsonParser.parseReader(reader).toString();
         } catch (IOException e) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException((file + " unreadable: " + e));
+            throw new GameTestAssertException((file + " unreadable: " + e));
         }
     }
 
     private static RemotePayloads.View view(LogicRemoteMenu menu, long time) {
         RemotePayloads.View view = menu.update(time);
         if (view == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(("the remote sent no view at " + time));
+            throw new GameTestAssertException(("the remote sent no view at " + time));
         }
         return view;
     }

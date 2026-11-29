@@ -8,6 +8,16 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -33,26 +43,19 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
-import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Storage on MaxTech energy (MLE item 4): a storage network hosts an energy network whose pass charges the controller's
@@ -154,7 +157,7 @@ public final class MuEnergyGameTests {
                     NetworkState withCore = NetworkGameTests.controllerEntity(helper, core).network();
                     NetworkState withCell = cell.network();
                     if (withCore == null || withCell == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("a half has no network");
+                        throw new GameTestAssertException("a half has no network");
                     }
                     helper.assertValueEqual(withCore.storedEnergy() + withCell.storedEnergy(), total[0],
                             "both halves together");
@@ -173,7 +176,7 @@ public final class MuEnergyGameTests {
     private static NetworkState cellNet(EnergyCellBlockEntity cell) {
         NetworkState network = cell.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the cell has no network");
+            throw new GameTestAssertException("the cell has no network");
         }
         return network;
     }
@@ -193,8 +196,7 @@ public final class MuEnergyGameTests {
                 .thenExecute(() -> {
                     before[0] = NetworkGameTests.net(helper, drive).limitedDevices();
                     helper.setBlock(generatorPos, MachineContent.block(MachineKind.FUEL_GENERATOR));
-                    generator[0] = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                            generatorPos, FuelGeneratorBlockEntity.class);
+                    generator[0] = GameTestHelpers.getBlockEntity(helper, generatorPos, FuelGeneratorBlockEntity.class);
                     MachineGameTests.insert(generator[0], new ItemStack(Items.COAL));
                 }).thenWaitUntil(() -> {
                     helper.assertTrue(generator[0].device().deviceLink().network() == drive.network(), "joined");
@@ -222,8 +224,7 @@ public final class MuEnergyGameTests {
             helper.assertTrue(drive.deviceLink().holdsChannel(), "the drive holds the channel");
         }).thenExecute(() -> {
             helper.setBlock(generatorPos, MachineContent.block(MachineKind.FUEL_GENERATOR));
-            generator[0] = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    generatorPos, FuelGeneratorBlockEntity.class);
+            generator[0] = GameTestHelpers.getBlockEntity(helper, generatorPos, FuelGeneratorBlockEntity.class);
             MachineGameTests.insert(generator[0], new ItemStack(Items.COAL));
         }).thenWaitUntil(() -> {
             helper.assertTrue(generator[0].linkedNetwork() == drive.network(), "linked");
@@ -244,8 +245,7 @@ public final class MuEnergyGameTests {
     }
 
     private static EnergyNetwork energyNetwork(NetworkState network) {
-        return network.energyNetwork()
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("no energy net"));
+        return network.energyNetwork().orElseThrow(() -> new GameTestAssertException("no energy net"));
     }
 
     /**
@@ -340,8 +340,8 @@ public final class MuEnergyGameTests {
         // Facing up, its back is the drive below it.
         helper.setBlock(displayPos,
                 DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, Direction.UP));
-        DisplayPanelBlockEntity display = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, displayPos, DisplayPanelBlockEntity.class);
+        DisplayPanelBlockEntity display = GameTestHelpers.getBlockEntity(helper, displayPos,
+                DisplayPanelBlockEntity.class);
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(drive.network() != null && display.network() == drive.network(), "not joined");
             helper.assertTrue(NetworkGameTests.controllerEntity(helper, core).network() == drive.network(), "core");
@@ -375,8 +375,7 @@ public final class MuEnergyGameTests {
                 EnergyContent.TIER_1.get());
         BlockPos batteryPos = NetworkGameTests.at(2).above();
         helper.setBlock(batteryPos, P2PTestContent.SINK.get());
-        P2PTestContent.Sink battery = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                batteryPos, P2PTestContent.Sink.class);
+        P2PTestContent.Sink battery = GameTestHelpers.getBlockEntity(helper, batteryPos, P2PTestContent.Sink.class);
         battery.energy.set(50_000);
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(cell.network() != null, "no network");
@@ -387,7 +386,7 @@ public final class MuEnergyGameTests {
                 .thenExecute(() -> {
                     NetworkState network = cell.network();
                     if (network == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no network");
+                        throw new GameTestAssertException("no network");
                     }
                     long left = 50_000L - battery.energy.getAmountAsLong();
                     helper.assertValueEqual(left, network.storedEnergy() + cell.edges().heldMu(),
@@ -408,16 +407,15 @@ public final class MuEnergyGameTests {
                 EnergyContent.TIER_1.get());
         BlockPos sinkPos = NetworkGameTests.at(2).above();
         helper.setBlock(sinkPos, P2PTestContent.SINK.get());
-        P2PTestContent.Sink sink = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                sinkPos, P2PTestContent.Sink.class);
+        P2PTestContent.Sink sink = GameTestHelpers.getBlockEntity(helper, sinkPos, P2PTestContent.Sink.class);
         BlockPos generatorPos = NetworkGameTests.at(8);
         helper.setBlock(generatorPos, MachineContent.block(MachineKind.FUEL_GENERATOR));
         BlockPos generatorSinkPos = NetworkGameTests.at(9);
         helper.setBlock(generatorSinkPos, P2PTestContent.SINK.get());
-        P2PTestContent.Sink generatorSink = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, generatorSinkPos, P2PTestContent.Sink.class);
-        FuelGeneratorBlockEntity generator = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, generatorPos, FuelGeneratorBlockEntity.class);
+        P2PTestContent.Sink generatorSink = GameTestHelpers.getBlockEntity(helper, generatorSinkPos,
+                P2PTestContent.Sink.class);
+        FuelGeneratorBlockEntity generator = GameTestHelpers.getBlockEntity(helper, generatorPos,
+                FuelGeneratorBlockEntity.class);
         MachineGameTests.insert(generator, new ItemStack(Items.COAL));
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertTrue(cell.network() != null, "no network");
@@ -427,7 +425,7 @@ public final class MuEnergyGameTests {
             cell.cellStore().receive(cell.cellStore().capacity());
             NetworkState network = cell.network();
             if (network == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no network");
+                throw new GameTestAssertException("no network");
             }
             feed(network, 300);
         }).thenIdle(40).thenExecute(() -> {
@@ -442,7 +440,7 @@ public final class MuEnergyGameTests {
             EnergyHandler handler = helper.getLevel().getCapability(Capabilities.Energy.BLOCK,
                     helper.absolutePos(NetworkGameTests.at(2)), Direction.UP);
             if (handler == null) {
-                throw new net.minecraft.gametest.framework.GameTestAssertException("no FE on the cell");
+                throw new GameTestAssertException("no FE on the cell");
             }
             // Room in the cell, so taking in can be seen.
             cell.cellStore().tryConsume(1_000);
@@ -468,7 +466,7 @@ public final class MuEnergyGameTests {
                     NetworkGameTests.power(helper, core, 10_000);
                     NetworkState network = cell.network();
                     if (network == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no network");
+                        throw new GameTestAssertException("no network");
                     }
                     feed(network, 2_000);
                 }).thenWaitUntil(() -> helper.assertTrue(cell.cellStore().stored() > 0, "the cell charges"))
@@ -526,8 +524,8 @@ public final class MuEnergyGameTests {
         TestStorage.TestDevice drive = NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos generatorPos = NetworkGameTests.at(2).above();
         helper.setBlock(generatorPos, MachineContent.block(MachineKind.FUEL_GENERATOR));
-        FuelGeneratorBlockEntity generator = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, generatorPos, FuelGeneratorBlockEntity.class);
+        FuelGeneratorBlockEntity generator = GameTestHelpers.getBlockEntity(helper, generatorPos,
+                FuelGeneratorBlockEntity.class);
         MachineGameTests.insert(generator, new ItemStack(Items.COAL));
         ServerLevel level = helper.getLevel();
         helper.startSequence().thenWaitUntil(() -> {
@@ -579,9 +577,7 @@ public final class MuEnergyGameTests {
                         helper.assertValueEqual(stored(entity), 666L, "1,000 FE as MU in " + entity);
                         helper.assertValueEqual(held(entity), 2L, "two thirds of an MU kept in " + entity);
                         CompoundTag saved = entity.saveWithoutMetadata(level.registryAccess());
-                        helper.assertValueEqual(
-                                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0),
-                                8, "stamped");
+                        helper.assertValueEqual(Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0), 8, "stamped");
                         load(level, entity, saved);
                         helper.assertValueEqual(stored(entity), 666L, "converted once in " + entity);
                         helper.assertValueEqual(held(entity), 2L, "the remainder once in " + entity);
@@ -590,7 +586,7 @@ public final class MuEnergyGameTests {
                     EnergyHandler handler = helper.getLevel().getCapability(Capabilities.Energy.BLOCK,
                             helper.absolutePos(NetworkGameTests.at(3)), Direction.UP);
                     if (handler == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no FE on the cell");
+                        throw new GameTestAssertException("no FE on the cell");
                     }
                     try (Transaction transaction = Transaction.openRoot()) {
                         helper.assertValueEqual(handler.insert(1, transaction), 1, "one FE");
@@ -605,7 +601,7 @@ public final class MuEnergyGameTests {
                     player.getInventory().setItem(0, terminal);
                     EnergyHandler battery = ItemAccess.forPlayerSlot(player, 0).getCapability(Capabilities.Energy.ITEM);
                     if (battery == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no item FE");
+                        throw new GameTestAssertException("no item FE");
                     }
                     try (Transaction transaction = Transaction.openRoot()) {
                         helper.assertValueEqual(battery.insert(30, transaction), 30, "a charger's FE");

@@ -4,6 +4,9 @@ import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -35,9 +38,9 @@ import dev.silencebound.maxtech.storage.display.task.TaskFeed;
 import dev.silencebound.maxtech.storage.display.task.TaskGoal;
 import dev.silencebound.maxtech.storage.display.task.TaskTexts;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
-import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
+import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
@@ -51,8 +54,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,7 +67,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Task boards (M7C item 15): a right-click on a row ticks a hand task (deposit access, the row under the crosshair),
@@ -132,7 +134,7 @@ public final class TaskBoardGameTests {
     private static NetworkState network(DisplayPanelBlockEntity panel) {
         NetworkState network = panel.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the panel is in no network");
+            throw new GameTestAssertException("the panel is in no network");
         }
         return network;
     }
@@ -149,14 +151,14 @@ public final class TaskBoardGameTests {
     private static String key(DisplayPanelBlockEntity panel) {
         TaskBoardRef ref = panel.settings().board();
         return TaskBoards.key(network(panel), ref.name(), ref.network())
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("no board key"));
+                .orElseThrow(() -> new GameTestAssertException("no board key"));
     }
 
     /** The panel's board key, with the board emptied: boards are server-wide and may hold an earlier run's tasks. */
     private static String freshKey(GameTestHelper helper, DisplayPanelBlockEntity panel) {
         TaskBoardRef ref = panel.settings().board();
         String key = TaskBoards.key(network(panel), ref.name(), ref.network())
-                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("no board key"));
+                .orElseThrow(() -> new GameTestAssertException("no board key"));
         for (Task task : List.copyOf(data(helper).tasks(key))) {
             data(helper).remove(key, task.id());
         }
@@ -333,7 +335,7 @@ public final class TaskBoardGameTests {
         if (panel.worker().feed() instanceof TaskFeed feed) {
             return feed;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("the panel has no task feed");
+        throw new GameTestAssertException("the panel has no task feed");
     }
 
     /**
@@ -350,8 +352,7 @@ public final class TaskBoardGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2).south(dz));
         BlockPos hostPos = NetworkGameTests.at(3).south(dz);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(STICKS));
         BlockPos terminal = NetworkGameTests.at(4).south(dz);
         helper.setBlock(terminal, TerminalContent.TERMINAL.get());
@@ -369,9 +370,7 @@ public final class TaskBoardGameTests {
             List<CustomPacketPayload> sent) {
         NetworkGameTests.insert(network(crafter.panel()), PLANKS, 4);
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, crafter.terminal(),
-                        TerminalBlockEntity.class),
-                update -> {
+                GameTestHelpers.getBlockEntity(helper, crafter.terminal(), TerminalBlockEntity.class), update -> {
                 }, sent::add);
         player.containerMenu = menu;
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
@@ -382,7 +381,7 @@ public final class TaskBoardGameTests {
 
     private static void start(GameTestHelper helper, ServerPlayer player) {
         if (!(player.containerMenu instanceof TerminalMenu menu)) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no terminal menu");
+            throw new GameTestAssertException("no terminal menu");
         }
         helper.assertTrue(session(menu).handle(new RequestPayloads.Request(menu.containerId,
                 RequestPayloads.Action.START, 0, Optional.empty(), 0, Optional.empty())), "started");
@@ -473,8 +472,7 @@ public final class TaskBoardGameTests {
                     CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[1]);
                     JobRun run = JobQueue.progress(helper.getLevel(), id[1]);
                     if (job == null || run == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                "the second job does not run");
+                        throw new GameTestAssertException("the second job does not run");
                     }
                     JobQueue.ended(helper.getLevel(), job, run, JobState.PARTIAL, null);
                 }).thenIdle(2).thenExecute(() -> {
@@ -486,7 +484,7 @@ public final class TaskBoardGameTests {
     private static CraftingSession session(TerminalMenu menu) {
         CraftingSession session = menu.crafting();
         if (session == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("no crafting session");
+            throw new GameTestAssertException("no crafting session");
         }
         return session;
     }
@@ -601,8 +599,8 @@ public final class TaskBoardGameTests {
     }
 
     private static long value(LogicControllerBlockEntity entity, int graph, int node, String output) {
-        var evaluator = entity.worker().evaluator(graph).orElseThrow(
-                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
+        var evaluator = entity.worker().evaluator(graph)
+                .orElseThrow(() -> new GameTestAssertException(("graph " + graph + " is paused")));
         return evaluator.value(evaluator.graph().slot(node, output));
     }
 }

@@ -4,6 +4,10 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
@@ -42,8 +46,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -65,7 +69,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import org.jspecify.annotations.Nullable;
@@ -231,7 +234,7 @@ public final class SetupBuildGameTests {
     private static SetupBuild.Job job(ServerPlayer player) {
         SetupBuild.Job job = SetupBuild.job(player.getUUID());
         if (job == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("No build job");
+            throw new GameTestAssertException("No build job");
         }
         return job;
     }
@@ -249,8 +252,7 @@ public final class SetupBuildGameTests {
         BlockPos templatePort = new BlockPos(13, 1, 13);
         helper.setBlock(templatePort,
                 PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.SOUTH));
-        PortBlockEntity source = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                templatePort, PortBlockEntity.class);
+        PortBlockEntity source = GameTestHelpers.getBlockEntity(helper, templatePort, PortBlockEntity.class);
         source.setMode(PortMode.EXPORT);
         source.filter().setItem(0, new ItemStack(Items.COBBLESTONE));
         NetworkGameTests.cables(helper, 12, 12, CableContent.STORAGE_CABLE_TIER_1.type().get());
@@ -283,8 +285,7 @@ public final class SetupBuildGameTests {
                 .thenWaitUntil(() -> {
                     BlockPos portAt = pasted[0].posOf(blueprint.entries().get(0));
                     if (!(helper.getLevel().getBlockEntity(portAt) instanceof PortBlockEntity built)) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                                ("No port at " + portAt.toShortString()));
+                        throw new GameTestAssertException(("No port at " + portAt.toShortString()));
                     }
                     helper.assertValueEqual(built.facing(), Direction.WEST, "the turned port's facing");
                     helper.assertValueEqual(built.mode(), PortMode.EXPORT, "the built port's mode");
@@ -337,8 +338,7 @@ public final class SetupBuildGameTests {
     @SuppressWarnings("removal") // NeoForge answers a refused placement with a packet: the player needs a connection
     private static void refused(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
-        ServerPlayer player = builder(helper,
-                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper), true);
+        ServerPlayer player = builder(helper, GameTestHelpers.makeMockServerPlayerInLevel(helper), true);
         player.setGameMode(GameType.SURVIVAL);
         helper.setBlock(ORIGIN, Blocks.STONE);
         BlockPos claimed = helper.absolutePos(ORIGIN.east()).immutable();
@@ -463,8 +463,8 @@ public final class SetupBuildGameTests {
             Tag ghosts = SetupGhosts.CODEC.encodeStart(ops, SetupGhosts.get(server)).getOrThrow();
             SetupBuild.clear();
             helper.assertValueEqual(SetupBuild.running(), 0, "jobs after the stop");
-            dev.silencebound.maxtech.lib.shim.saving.SavedDataType.set(server.overworld().getDataStorage(),
-                    SetupGhosts.TYPE, SetupGhosts.CODEC.parse(ops, ghosts).getOrThrow());
+            SavedDataType.set(server.overworld().getDataStorage(), SetupGhosts.TYPE,
+                    SetupGhosts.CODEC.parse(ops, ghosts).getOrThrow());
             SetupBuild.restore(server, SetupBuild.Store.CODEC.parse(ops, builds).getOrThrow());
             helper.assertValueEqual(SetupBuild.store(server).waiting(), 1, "saved jobs");
             helper.assertTrue(SetupBuild.resume(player), "the job resumed");
@@ -549,8 +549,7 @@ public final class SetupBuildGameTests {
             helper.assertValueEqual(SetupBuild.start(player, ghost), SetupBuild.Start.STARTED, "started");
             job[0] = job(player);
         }).thenWaitUntil(() -> helper.assertTrue(job[0] != null && job[0].ended(), "the job ended")).thenExecute(() -> {
-            ConduitBlockEntity built = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    ORIGIN, ConduitBlockEntity.class);
+            ConduitBlockEntity built = GameTestHelpers.getBlockEntity(helper, ORIGIN, ConduitBlockEntity.class);
             helper.assertTrue(built.conduit().colour() == expected,
                     "the built cable's colour: " + built.conduit().colour());
             helper.assertValueEqual(job[0].placed(), 1, "placed");

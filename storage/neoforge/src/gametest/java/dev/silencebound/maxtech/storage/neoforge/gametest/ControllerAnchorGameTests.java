@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -10,25 +12,25 @@ import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.AnchorChunks;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.network.NetworkService;
+import dev.silencebound.maxtech.storage.research.Research;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.storage.research.Research;
+import net.minecraft.server.level.Ticket;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ForcedChunksSavedData;
+import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
-import net.minecraft.server.level.Ticket;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForgeMod;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The network anchor (M6c2 area G; a network device since M7R item 4, here placed against the controller): it keeps the
@@ -263,20 +265,18 @@ public final class ControllerAnchorGameTests {
 
     /** Whether NeoForge holds a block-owned forced ticket (any mod's) on {@code chunk}. */
     private static boolean blockTicket(ServerLevel level, long chunk) {
-        net.minecraft.world.level.storage.DimensionDataStorage storage = level.getDataStorage();
-        net.minecraft.world.level.ForcedChunksSavedData data = storage.get(
-                net.minecraft.world.level.ForcedChunksSavedData.factory(),
-                net.minecraft.world.level.ForcedChunksSavedData.FILE_ID);
+        DimensionDataStorage storage = level.getDataStorage();
+        ForcedChunksSavedData data = storage.get(ForcedChunksSavedData.factory(), ForcedChunksSavedData.FILE_ID);
         if (data == null) {
             return false;
         }
         var tracker = data.getBlockForcedChunks();
-        for (it.unimi.dsi.fastutil.longs.LongSet chunks : tracker.getChunks().values()) {
+        for (LongSet chunks : tracker.getChunks().values()) {
             if (chunks.contains(chunk)) {
                 return true;
             }
         }
-        for (it.unimi.dsi.fastutil.longs.LongSet chunks : tracker.getTickingChunks().values()) {
+        for (LongSet chunks : tracker.getTickingChunks().values()) {
             if (chunks.contains(chunk)) {
                 return true;
             }

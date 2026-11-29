@@ -3,6 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerStatus;
 import dev.silencebound.maxtech.storage.energy.EnergyCellBlock;
@@ -20,8 +26,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
@@ -41,10 +47,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Energy cells (M6c area C): they fill with a generator's surplus once the controller is full and drain once it is
@@ -86,8 +88,7 @@ public final class EnergyCellGameTests {
 
     static EnergyCellBlockEntity cell(GameTestHelper helper, BlockPos pos, Block block) {
         helper.setBlock(pos, block);
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                EnergyCellBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, EnergyCellBlockEntity.class);
     }
 
     private static int charge(GameTestHelper helper, BlockPos pos) {
@@ -108,8 +109,9 @@ public final class EnergyCellGameTests {
                 .thenExecute(() -> {
                     NetworkGameTests.power(helper, controller, 1_000_000);
                     helper.setBlock(generatorPos, MachineContent.block(MachineKind.FUEL_GENERATOR));
-                    MachineGameTests.insert(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(
-                            helper, generatorPos, FuelGeneratorBlockEntity.class), new ItemStack(Items.COAL));
+                    MachineGameTests.insert(
+                            GameTestHelpers.getBlockEntity(helper, generatorPos, FuelGeneratorBlockEntity.class),
+                            new ItemStack(Items.COAL));
                 }).thenWaitUntil(() -> helper.assertTrue(cell.cellStore().stored() >= 4000, "cell not filling"))
                 .thenExecute(() -> {
                     helper.setBlock(generatorPos, Blocks.AIR);
@@ -221,7 +223,7 @@ public final class EnergyCellGameTests {
                         EnergyHandler handler = helper.getLevel().getCapability(Capabilities.Energy.BLOCK,
                                 helper.absolutePos(NetworkGameTests.at(3)), side);
                         if (handler == null) {
-                            throw new net.minecraft.gametest.framework.GameTestAssertException(("no FE on " + side));
+                            throw new GameTestAssertException(("no FE on " + side));
                         }
                         try (Transaction transaction = Transaction.openRoot()) {
                             helper.assertValueEqual(handler.insert(limit * 3, transaction), limit, "in on " + side);
@@ -233,7 +235,7 @@ public final class EnergyCellGameTests {
                     EnergyHandler handler = helper.getLevel().getCapability(Capabilities.Energy.BLOCK,
                             helper.absolutePos(NetworkGameTests.at(3)), Direction.UP);
                     if (handler == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no FE");
+                        throw new GameTestAssertException("no FE");
                     }
                     try (Transaction transaction = Transaction.openRoot()) {
                         helper.assertValueEqual(handler.extract(limit * 3, transaction), limit, "out");

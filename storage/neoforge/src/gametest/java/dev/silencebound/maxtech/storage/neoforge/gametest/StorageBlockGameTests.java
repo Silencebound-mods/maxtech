@@ -3,6 +3,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellBytes;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -25,8 +29,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -49,8 +53,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The storage block (B09 item 27): many kinds in one block with a cell of its own, contents that leave only with the
@@ -103,16 +105,14 @@ public final class StorageBlockGameTests {
 
     static StorageBlockEntity block(GameTestHelper helper, BlockPos pos, StorageBlockTier tier) {
         helper.setBlock(pos, StorageBlockContent.block(tier).get());
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                StorageBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, StorageBlockEntity.class);
     }
 
     /** The block's network once its cell is mounted and indexed; fails (to be retried) until then. */
     static NetworkState joined(GameTestHelper helper, StorageBlockEntity block) {
         NetworkState network = block.network();
         if (network == null || block.cell() == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "the storage block is in no network yet");
+            throw new GameTestAssertException("the storage block is in no network yet");
         }
         return network;
     }
@@ -120,7 +120,7 @@ public final class StorageBlockGameTests {
     private static CellInventory cell(StorageBlockEntity block) {
         CellInventory cell = block.cell();
         if (cell == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the storage block has no cell mounted");
+            throw new GameTestAssertException("the storage block has no cell mounted");
         }
         return cell;
     }
@@ -230,10 +230,9 @@ public final class StorageBlockGameTests {
             helper.assertValueEqual(network.contents().amount(kinds.get(0)), 0L, "indexed after breaking");
             helper.assertTrue(CellGameTests.storage(helper).contains(id[0]), "the contents left the save data");
             place(helper, pos, item);
-        }).thenWaitUntil(() -> joined(helper, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, StorageBlockEntity.class))).thenExecute(() -> {
-                    StorageBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, pos, StorageBlockEntity.class);
+        }).thenWaitUntil(() -> joined(helper, GameTestHelpers.getBlockEntity(helper, pos, StorageBlockEntity.class)))
+                .thenExecute(() -> {
+                    StorageBlockEntity placed = GameTestHelpers.getBlockEntity(helper, pos, StorageBlockEntity.class);
                     NetworkState network = joined(helper, placed);
                     helper.assertValueEqual(placed.cellId(), id[0], "cell id after placing again");
                     helper.assertValueEqual(placed.priority(), 4, "priority after placing again");
@@ -297,8 +296,7 @@ public final class StorageBlockGameTests {
     private static StorageBlockData data(ItemStack item) {
         StorageBlockData data = item.get(StorageBlockContent.DATA.get());
         if (data == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException(
-                    "the storage block item carries no data");
+            throw new GameTestAssertException("the storage block item carries no data");
         }
         return data;
     }
@@ -370,10 +368,9 @@ public final class StorageBlockGameTests {
             helper.assertTrue(storage.restoreForTests(id[0], contents), "restoring the saved contents");
             helper.assertValueEqual(storage.keptKinds(id[0]), 1, "kept kinds in the save data");
             place(helper, pos, item);
-        }).thenWaitUntil(() -> joined(helper, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, pos, StorageBlockEntity.class))).thenExecute(() -> {
-                    StorageBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, pos, StorageBlockEntity.class);
+        }).thenWaitUntil(() -> joined(helper, GameTestHelpers.getBlockEntity(helper, pos, StorageBlockEntity.class)))
+                .thenExecute(() -> {
+                    StorageBlockEntity placed = GameTestHelpers.getBlockEntity(helper, pos, StorageBlockEntity.class);
                     NetworkState network = joined(helper, placed);
                     CellInventory cell = cell(placed);
                     helper.assertValueEqual(cell.keptKinds(), 1, "kept kinds after placing");
@@ -420,10 +417,8 @@ public final class StorageBlockGameTests {
             helper.assertValueEqual(network.contents().amount(COBBLE), 100L, "cobblestone with the copy placed");
         }).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
-            StorageBlockEntity a = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    first, StorageBlockEntity.class);
-            StorageBlockEntity b = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
-                    second, StorageBlockEntity.class);
+            StorageBlockEntity a = GameTestHelpers.getBlockEntity(helper, first, StorageBlockEntity.class);
+            StorageBlockEntity b = GameTestHelpers.getBlockEntity(helper, second, StorageBlockEntity.class);
             int active = (a.cell() != null ? 1 : 0) + (b.cell() != null ? 1 : 0);
             helper.assertValueEqual(active, 1, "blocks with the shared cell mounted");
             helper.assertValueEqual(network.contents().amount(WATER), 1_000L, "water with the copy placed");
@@ -437,10 +432,9 @@ public final class StorageBlockGameTests {
             helper.assertValueEqual(data(refused).id(), id[0], "id of the inactive block");
             // Placed again next to the controller: with both blocks gone, the second spot is cut off from it.
             place(helper, first, refused);
-        }).thenWaitUntil(() -> joined(helper, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, first, StorageBlockEntity.class))).thenExecute(() -> {
-                    StorageBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                            .getBlockEntity(helper, first, StorageBlockEntity.class);
+        }).thenWaitUntil(() -> joined(helper, GameTestHelpers.getBlockEntity(helper, first, StorageBlockEntity.class)))
+                .thenExecute(() -> {
+                    StorageBlockEntity placed = GameTestHelpers.getBlockEntity(helper, first, StorageBlockEntity.class);
                     helper.assertValueEqual(placed.cellId(), id[0], "cell id of the copy placed alone");
                     helper.assertValueEqual(CellGameTests.storage(helper).amount(id[0], COBBLE), 100L,
                             "cobblestone in the save data before");

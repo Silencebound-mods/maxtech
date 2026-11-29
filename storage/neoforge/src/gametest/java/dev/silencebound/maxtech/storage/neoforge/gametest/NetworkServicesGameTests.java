@@ -5,6 +5,10 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.board.BoardContent;
 import dev.silencebound.maxtech.storage.board.BoardData;
@@ -13,8 +17,8 @@ import dev.silencebound.maxtech.storage.board.BoardService;
 import dev.silencebound.maxtech.storage.board.BoardView;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.LedgerBook;
 import dev.silencebound.maxtech.storage.controller.recorder.LedgerRecorder;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordsView;
@@ -24,12 +28,13 @@ import dev.silencebound.maxtech.storage.mail.MailService;
 import dev.silencebound.maxtech.storage.mail.ServiceBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,8 +44,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
-import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The network services of M6e area G: the controller's ledger (built in since M7R item 3) records what went in and out
@@ -87,8 +90,7 @@ public final class NetworkServicesGameTests {
     }
 
     private static ServiceBlockEntity service(GameTestHelper helper, BlockPos pos) {
-        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
-                ServiceBlockEntity.class);
+        return GameTestHelpers.getBlockEntity(helper, pos, ServiceBlockEntity.class);
     }
 
     private static long extract(NetworkState network, StackKey key, long amount) {
@@ -236,15 +238,14 @@ public final class NetworkServicesGameTests {
                     NetworkState network = NetworkGameTests.state(helper, core);
                     FeBuffer buffer = network.energyBuffer();
                     if (buffer == null) {
-                        throw new net.minecraft.gametest.framework.GameTestAssertException("no energy buffer");
+                        throw new GameTestAssertException("no energy buffer");
                     }
                     long before = buffer.stored();
                     SimpleContainer outbox = new SimpleContainer(9);
                     outbox.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     outbox.setItem(4, new ItemStack(Items.DIRT, 3));
                     String name = recipient.getGameProfile().getName();
-                    helper.assertValueEqual(
-                            MailService.send(sender, network, name.toUpperCase(java.util.Locale.ROOT), outbox),
+                    helper.assertValueEqual(MailService.send(sender, network, name.toUpperCase(Locale.ROOT), outbox),
                             MailService.Result.SENT, "sent, any case");
                     helper.assertTrue(outbox.isEmpty(), "outbox emptied");
                     helper.assertValueEqual(before - buffer.stored(),

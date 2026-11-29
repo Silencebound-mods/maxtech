@@ -3,6 +3,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
@@ -11,8 +14,8 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
-import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
+import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.display.DisplayListSave;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
@@ -21,13 +24,13 @@ import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.material.MaterialFeed;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.List;
-import java.util.UUID;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -36,7 +39,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The build material list display (M7C item 17): rows count each listed entry from the network's cached counts and
@@ -101,7 +103,7 @@ public final class MaterialListGameTests {
     private static NetworkState network(DisplayPanelBlockEntity panel) {
         NetworkState network = panel.network();
         if (network == null) {
-            throw new net.minecraft.gametest.framework.GameTestAssertException("the panel is in no network");
+            throw new GameTestAssertException("the panel is in no network");
         }
         return network;
     }
@@ -110,7 +112,7 @@ public final class MaterialListGameTests {
         if (panel.worker().feed() instanceof MaterialFeed feed) {
             return feed;
         }
-        throw new net.minecraft.gametest.framework.GameTestAssertException("the panel has no material feed");
+        throw new GameTestAssertException("the panel has no material feed");
     }
 
     private static ScreenRows rows(GameTestHelper helper, DisplayPanelBlockEntity panel) {
@@ -160,8 +162,7 @@ public final class MaterialListGameTests {
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "material_stranger");
         DisplayPanelBlockEntity panel = setUp(helper, owner);
         helper.setBlock(NetworkGameTests.at(4), CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
                 .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(5), CpuContent.CORE_1.get());
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(network(panel).owner().isOwner(owner.getUUID()),
@@ -193,8 +194,7 @@ public final class MaterialListGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "material_twice");
         DisplayPanelBlockEntity panel = setUp(helper, owner);
         helper.setBlock(NetworkGameTests.at(4), CraftingTestContent.HOST.get());
-        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
-                .getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
                 .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(5), CpuContent.CORE_1.get());
         UUID[] first = new UUID[1];
