@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.menu;
 
 import dev.silencebound.maxtech.lib.api.menu.CycleAction;
+import dev.silencebound.maxtech.lib.api.menu.FilterValue;
 import dev.silencebound.maxtech.lib.api.menu.MenuChoice;
 import dev.silencebound.maxtech.lib.api.menu.MenuDefinition;
 import dev.silencebound.maxtech.lib.api.menu.MenuSlots;
@@ -8,12 +9,14 @@ import dev.silencebound.maxtech.lib.api.menu.MenuTesting;
 import dev.silencebound.maxtech.lib.api.menu.MenuValueView;
 import dev.silencebound.maxtech.lib.api.menu.PortValue;
 import dev.silencebound.maxtech.lib.api.menu.TankValue;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import io.netty.channel.Channel;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -119,6 +122,52 @@ final class MenuTestSession<H> implements MenuTesting.Session<H> {
         int button = server.faceButton(port, kind, face, mode);
         if (button < 0) {
             throw new IllegalArgumentException("Port value or kind of another definition than " + definition.name());
+        }
+        return server.clickMenuButton(player, button);
+    }
+
+    @Override
+    public boolean clickFilterSlot(FilterValue filter, int slot, boolean right) {
+        Objects.checkIndex(slot, filter.slots());
+        return pressFilter(server.filterSlotClick(filter, slot, right, server.getCarried()));
+    }
+
+    @Override
+    public boolean clickFilterTag(FilterValue filter, int slot, boolean right) {
+        Objects.checkIndex(slot, filter.tags());
+        // The screen reads the shown tag from the client menu; the session's client menu mirrors the payloads.
+        clientValues();
+        int button = client.filterTagClick(filter, slot, right, server.getCarried());
+        if (button < 0 && server.filterButton(filter, 0) < 0) {
+            throw new IllegalArgumentException("Filter of another definition than " + definition.name());
+        }
+        return button >= 0 && server.clickMenuButton(player, button);
+    }
+
+    @Override
+    public boolean pressFilterMode(FilterValue filter, boolean allow) {
+        return pressFilter(
+                server.filterButton(filter, allow ? MenuDefinition.Filter.ALLOW : MenuDefinition.Filter.DENY));
+    }
+
+    @Override
+    public boolean pressFilterComponents(FilterValue filter, boolean match) {
+        return pressFilter(server.filterButton(filter,
+                match ? MenuDefinition.Filter.COMPONENTS_ON : MenuDefinition.Filter.COMPONENTS_OFF));
+    }
+
+    @Override
+    public boolean dropOnFilter(FilterValue filter, int slot, ItemKey key) {
+        if (server.filterButton(filter, 0) < 0) {
+            throw new IllegalArgumentException("Filter of another definition than " + definition.name());
+        }
+        return FilterDropPayload.receive(new FilterDropPayload(server.containerId, filter.filterIndex(), slot, key),
+                player);
+    }
+
+    private boolean pressFilter(int button) {
+        if (button < 0) {
+            throw new IllegalArgumentException("Filter of another definition than " + definition.name());
         }
         return server.clickMenuButton(player, button);
     }

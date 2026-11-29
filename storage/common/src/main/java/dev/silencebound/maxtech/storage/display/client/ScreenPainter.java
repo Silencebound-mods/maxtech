@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.display.ChartRecorder;
+import dev.silencebound.maxtech.storage.display.AttachedBlock;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.history.ValueRing;
 import dev.silencebound.maxtech.storage.display.DisplayText;
@@ -149,8 +150,9 @@ public final class ScreenPainter {
         if (cached instanceof FormattedCharSequence text) {
             return text;
         }
-        FormattedCharSequence text = Component.translatable(source.unitKey(), AmountFormat.compact(view.value()))
-                .getVisualOrderText();
+        FormattedCharSequence text = (source == DisplaySourceKind.ATTACHED_STATUS
+                ? Component.translatable(AttachedBlock.statusKey(view.value()))
+                : Component.translatable(source.unitKey(), AmountFormat.compact(view.value()))).getVisualOrderText();
         view.cacheText(text, view.value(), source.id(), generation);
         return text;
     }
@@ -272,12 +274,12 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
-        if (settings.source() == DisplaySourceKind.TOP_ITEMS
+        if (settings.source().listsTop()
                 || (settings.mode() == DisplayMode.STACK && settings.mode().drawnFor(settings.source()))) {
             // Above the OFFLINE or NO POWER line, while there is one.
             float y0 = margin + label * (view.status() == DisplayUpdate.ONLINE ? 0.5F : 1.7F);
             float y1 = top - label * 0.4F;
-            if (settings.source() == DisplaySourceKind.TOP_ITEMS) {
+            if (settings.source().listsTop()) {
                 DataFaces.top(pose, collector, font, quads, view, settings.mode(), inner, y0, w - inner, y1, label, w,
                         h, accent, generation);
             } else {

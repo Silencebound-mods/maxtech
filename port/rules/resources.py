@@ -62,7 +62,27 @@ def _glass_item_model(text: str, rel: str) -> str:
     return json.dumps(model, indent=2) + "\n"
 
 
+# 1.21.1's pack.mcmeta has one pack_format (48 for data packs, 34 for resource packs); 26.1's min_format and
+# max_format are unknown to it, so it would not load the pack.
+_PACK_FORMATS = {"data": 48, "resource": 34}
+
+
+def _pack_meta(kind: str):
+    def transform(text: str, rel: str) -> str:
+        meta = json.loads(text)
+        pack = meta["pack"]
+        pack.pop("min_format", None)
+        pack.pop("max_format", None)
+        pack["pack_format"] = _PACK_FORMATS[kind]
+        return json.dumps(meta, indent=2) + "\n"
+    return transform
+
+
 RULES = [
+    Transform(_pack_meta("data"), "1.21.1 data pack format",
+              files=("farms/neoforge/src/gametest/resources/gametest_pack/pack.mcmeta",)),
+    Transform(_pack_meta("resource"), "1.21.1 resource pack format",
+              files=("storage/common/src/main/resources/resourcepacks/*/pack.mcmeta",)),
     Transform(_recipe, "26.1 ingredient strings -> 1.21.1 ingredient objects",
               files=(GAMETEST + "data/*/recipe/**.json", STORAGE_GAMETEST + "data/*/recipe/**.json")),
     Transform(_glass_item_model, "translucent render type for glass item models",

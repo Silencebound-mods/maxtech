@@ -62,6 +62,7 @@ final class SamplerScreenState {
     private int healthKey = -1;
     private int distanceKey = -1;
     private int percentKey = -1;
+    private int stockKey = -1;
     private SamplerScreen.@Nullable Problem linesProblem;
     private SamplerItem.@Nullable Refusal linesRefusal;
     private @Nullable SamplerScan linesScan;
@@ -75,6 +76,8 @@ final class SamplerScreenState {
     final Line distance = new Line();
     final Line errorDetail = new Line();
     final Line percent = new Line();
+    /** Charge and vials left. */
+    final Line stock = new Line();
     final Line generation = new Line();
     final Line doneSummary = new Line();
     final Line[] values = {new Line(), new Line(), new Line()};
@@ -142,6 +145,7 @@ final class SamplerScreenState {
         String selected = minecraft.getLanguageManager().getSelected();
         if (!selected.equals(language)) {
             language = selected;
+            stockKey = -1;
             fixedLines(minecraft.font);
             targetId = -1;
             scanLinesBuilt = false;
@@ -153,7 +157,7 @@ final class SamplerScreenState {
             return;
         }
         boolean inRange = player.isWithinEntityInteractionRange(target, 0);
-        SamplerItem.Refusal refusal = SamplerItem.refusal(sampler, target);
+        SamplerItem.Refusal refusal = SamplerItem.refusal(player, sampler, target);
         SamplerScreen.Problem found = SamplerScreen.problem(refusal, inRange);
         SamplerScan current = scan;
         boolean sameMob = current != null && current.entityId() == target.getId();
@@ -165,10 +169,12 @@ final class SamplerScreenState {
             return;
         }
         problem = found;
+        stockLines(minecraft.font, player, sampler);
         targetLines(minecraft.font, player, target, refusal);
         if (sampling) {
-            int ticks = Mth.clamp(player.getTicksUsingItem(), 0, SamplerItem.USE_TICKS);
-            int value = ticks * 100 / SamplerItem.USE_TICKS;
+            int total = Math.max(1, sampler.getUseDuration(player));
+            int ticks = Mth.clamp(player.getTicksUsingItem(), 0, total);
+            int value = ticks * 100 / total;
             if (value != percentKey) {
                 percentKey = value;
                 percent.set(minecraft.font, Component.translatable(KEY + "percent", value));
@@ -225,6 +231,17 @@ final class SamplerScreenState {
         return !entity.isSpectator() && entity.isPickable();
     }
 
+    /** The charge and vials line, rebuilt when either changes. */
+    private void stockLines(Font font, LocalPlayer player, ItemStack sampler) {
+        int percent = SamplerScreen.chargePercent(SamplerItem.charge(sampler), SamplerItem.capacity());
+        int vials = SamplerItem.vials(player);
+        int key = SamplerScreen.stockKey(percent, vials);
+        if (key != stockKey) {
+            stockKey = key;
+            stock.set(font, Component.translatable(KEY + "stock", percent, vials));
+        }
+    }
+
     private void targetLines(Font font, LocalPlayer player, Entity target, SamplerItem.@Nullable Refusal refusal) {
         if (target.getId() != targetId) {
             targetId = target.getId();
@@ -272,6 +289,10 @@ final class SamplerScreenState {
             case NO_CHARGE -> {
                 errorTitle.set(font, Component.translatable(KEY + "error.no_charge"));
                 errorDetail.set(font, Component.translatable(KEY + "error.no_charge.detail"));
+            }
+            case NO_VIAL -> {
+                errorTitle.set(font, Component.translatable(KEY + "error.no_vial"));
+                errorDetail.set(font, Component.translatable(KEY + "error.no_vial.detail"));
             }
             case NONE -> {
             }

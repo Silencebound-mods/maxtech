@@ -282,8 +282,13 @@ Where the 1.21.1 build intentionally differs from main:
   recipes; override `ComponentCopyingRecipe`), without the recipe's unlock advancement.
 - Farms' media are drawn through NeoForge 21.1's client fluid type extensions (override `NutrientClientSetup`); the
   sampler's item is the tablet with the flat icon in the GUI (`separate_transforms`), and its first-person screen
-  overlay (26.1's special item model) is not drawn on 1.21.1 yet (override `SamplerScreenRenderer`). Its scan payload
+  overlay (26.1's special item model) is drawn by the item's custom renderer, which the baked item model asks for
+  in the two first-person contexts only (override `SamplerScreenRenderer`). Its scan payload
   takes its client handler through `shim ClientPayloads`.
+- Farms' sampler upgrade recipe (override `SamplerUpgradeRecipe`) has no recipe displays: 1.21.1's custom recipes have
+  none, so recipe viewers show no upgrade recipes. Danger class tag overrides are dropped on 1.21.1's one
+  `TagsUpdatedEvent` (26.1 has one event per cause). Hand-written `pack.mcmeta` files (Farms' GameTest pack, Storage's
+  still-effects resource pack) get 1.21.1's single `pack_format` (`rules/resources.py`).
 - Farms: the lab hub's fuels come from NeoForge 21.1's burn time hook (`getBurnTime(RecipeType)`: item override and
   the furnace fuel data map), which all levels share; 26.1 asks the level's fuel table (`shim/farms/.../FuelValues`).
   A change of the sampler's charge alone does not replay the equip animation, through NeoForge's

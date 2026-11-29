@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "#c:dusts/redstone",
+    "M": "#c:ingots/iron"
+  },
+  "pattern": [
+    " M ",
+    "MCM",
+    " M "
+  ],
+  "result": {
+    "id": "maxtech_farms:sampler_speed_upgrade_2"
+  }
+}

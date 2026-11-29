@@ -5,12 +5,18 @@ import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.Configs;
 import dev.silencebound.maxtech.lib.api.config.PresetConfig;
+import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.vat.RateLock;
+import java.util.Locale;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -27,6 +33,8 @@ public final class FarmsServerConfig {
 
     private static final LongSupplier SAMPLER_MU_PER_SAMPLE;
     private static final LongSupplier SAMPLER_CAPACITY_MU;
+    private static final IntSupplier[] SAMPLER_RANGE_BONUS = new IntSupplier[3];
+    private static final IntSupplier[] SAMPLER_SCAN_SPEED = new IntSupplier[3];
     private static final IntSupplier HUB_TANK_CAPACITY;
     private static final LongSupplier HUB_ENERGY_CAPACITY;
     private static final LongSupplier HUB_FUEL_MU_PER_TICK;
@@ -44,11 +52,36 @@ public final class FarmsServerConfig {
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
     private static final IntSupplier[][] MIXER_TIERS = new IntSupplier[2][];
-    private static final IntSupplier ROLLS_CYCLE_TICKS;
     private static final LongSupplier ROLLS_NUTRIENT_PER_ROLL;
     private static final LongSupplier ROLLS_MU_PER_ROLL;
+    /** Per danger class, by {@link DangerClass#level()} - 1. */
+    private static final String[] CYCLE_PATHS = perClass("rolls.cycleTicks", "");
+    private static final String[] COST_PATHS = perClass("rolls.costPercent", "");
+    private static final String[] SCORE_PATHS = perClass("danger.class", "Score");
+    private static final String[] START_PATHS = perClass("success.start", "");
+    private static final IntSupplier[] ROLLS_CYCLE_TICKS = new IntSupplier[5];
+    private static final IntSupplier[] ROLLS_COST_PERCENT = new IntSupplier[5];
+    /** Classes II to V; class I has no cut or start of its own. */
+    private static final IntSupplier[] DANGER_SCORES = new IntSupplier[5];
+    private static final IntSupplier[] SUCCESS_START = new IntSupplier[5];
+    /** Per medium tier, by {@link #mediumIndex}: basic, enriched, advanced. */
+    private static final String[] MEDIUM_NAMES = {"basic", "enriched", "advanced"};
+    private static final String[] MEDIUM_PATHS = {"danger.basicMaxClass", "danger.enrichedMaxClass",
+            "danger.advancedMaxClass"};
+    private static final IntSupplier[] MEDIUM_MAX_CLASS = new IntSupplier[3];
+    private static final Supplier<String> SUCCESS_CURVE;
+    private static final IntSupplier SUCCESS_MAX_PERCENT;
+    private static final IntSupplier RATES_BOOST_SPEED;
+    private static final IntSupplier RATES_BOOST_NUTRIENT;
+    private static final IntSupplier RATES_AUTO_BOOST_ABOVE;
+    private static final IntSupplier RATES_AUTO_NORMAL_BELOW;
+    private static final Supplier<RateLock> RATES_LOCKED_MODE;
+    /** The last parsed {@code success.curve}, with the text it came from. */
+    private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
     private static volatile @Nullable ConfigFile file;
+    /** Values GameTests set for a batch, by config path; empty outside tests. */
+    private static volatile Map<String, Object> testOverrides = Map.of();
 
     static {
         BUILDER.push("sampler");
@@ -56,6 +89,16 @@ public final class FarmsServerConfig {
                 CONFIG.longDefault("sampler.muPerSample"), 0L, 1L << 40);
         SAMPLER_CAPACITY_MU = BUILDER.comment("MU a fully charged sampler holds.").defineInRange("capacityMu",
                 CONFIG.longDefault("sampler.capacityMu"), 1L, 1L << 40);
+        for (int tier = 1; tier <= 3; tier++) {
+            SAMPLER_RANGE_BONUS[tier - 1] = BUILDER
+                    .comment("Extra reach of range upgrade " + tier + ", in percent of the interaction range.")
+                    .defineInRange("rangeBonusTier" + tier, CONFIG.intDefault("sampler.rangeBonusTier" + tier), 1,
+                            1000);
+            SAMPLER_SCAN_SPEED[tier - 1] = BUILDER
+                    .comment("Scan speed of speed upgrade " + tier + ", in percent; 200 scans in half the time.")
+                    .defineInRange("scanSpeedTier" + tier, CONFIG.intDefault("sampler.scanSpeedTier" + tier), 100,
+                            1000);
+        }
         BUILDER.pop();
         BUILDER.push("hub");
         HUB_TANK_CAPACITY = BUILDER.comment("Nutrient the lab hub's tank holds, in mB.").defineInRange("tankCapacity",
@@ -95,14 +138,79 @@ public final class FarmsServerConfig {
         MIXER_TIERS[1] = mixerTier("advanced", "End ingredient");
         BUILDER.pop();
         BUILDER.push("rolls");
-        ROLLS_CYCLE_TICKS = BUILDER.comment("Ticks between a lab's batched rolls of its specimens.")
-                .defineInRange("cycleTicks", CONFIG.intDefault("rolls.cycleTicks"), 20, 72_000);
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
                 .comment("Nutrient one roll of one specimen takes from the hub's tank, in mB; scales with the output.")
                 .defineInRange("nutrientPerRoll", CONFIG.longDefault("rolls.nutrientPerRoll"), 0L, 1_000_000L);
         ROLLS_MU_PER_ROLL = BUILDER
                 .comment("MU one roll of one specimen takes from the hub's store; scales with the output.")
                 .defineInRange("muPerRoll", CONFIG.longDefault("rolls.muPerRoll"), 0L, 1L << 30);
+        for (DangerClass danger : DangerClass.values()) {
+            String name = danger.name();
+            ROLLS_CYCLE_TICKS[danger.level() - 1] = BUILDER
+                    .comment("Ticks between two rolls of a class " + name + " specimen." + placeholder(danger))
+                    .defineInRange("cycleTicks" + name, CONFIG.intDefault(CYCLE_PATHS[danger.level() - 1]), 20, 72_000);
+        }
+        for (DangerClass danger : DangerClass.values()) {
+            String name = danger.name();
+            ROLLS_COST_PERCENT[danger.level() - 1] = BUILDER
+                    .comment("Nutrient and MU per roll of a class " + name + " specimen, in percent of the base cost."
+                            + placeholder(danger))
+                    .defineInRange("costPercent" + name, CONFIG.intDefault(COST_PATHS[danger.level() - 1]), 0, 100_000);
+        }
+        BUILDER.pop();
+        BUILDER.push("danger");
+        for (DangerClass danger : DangerClass.values()) {
+            if (danger != DangerClass.I) {
+                String name = danger.name();
+                DANGER_SCORES[danger.level() - 1] = BUILDER
+                        .comment("Lowest danger score (health + 2 x attack + 3 x armour) of a class " + name
+                                + " mob; tags override it.")
+                        .defineInRange("class" + name + "Score", CONFIG.intDefault(SCORE_PATHS[danger.level() - 1]), 0,
+                                1_000_000);
+            }
+        }
+        for (MediumTier tier : MediumTier.values()) {
+            int index = mediumIndex(tier);
+            String name = MEDIUM_NAMES[index];
+            MEDIUM_MAX_CLASS[index] = BUILDER
+                    .comment("Highest danger class (1 for I to 5 for V) a lab cultures with " + name
+                            + " medium in its hub's tank.")
+                    .defineInRange(name + "MaxClass", CONFIG.intDefault("danger." + name + "MaxClass"), 1, 5);
+        }
+        BUILDER.pop();
+        BUILDER.push("success");
+        SUCCESS_CURVE = BUILDER.comment(
+                "Chance a class I specimen's cycle succeeds, by generation: generation=percent pairs, linear between.")
+                .define("curve", CONFIG.stringDefault("success.curve"), SuccessCurve::isValid);
+        SUCCESS_MAX_PERCENT = BUILDER.comment("Highest chance in percent a cycle can have.").defineInRange("maxPercent",
+                CONFIG.intDefault("success.maxPercent"), 0, 100);
+        for (DangerClass danger : DangerClass.values()) {
+            if (danger != DangerClass.I) {
+                String name = danger.name();
+                SUCCESS_START[danger.level() - 1] = BUILDER
+                        .comment("Chance in percent of a generation 1 class " + name
+                                + " specimen; the curve shifts by its distance to the curve's first point.")
+                        .defineInRange("start" + name, CONFIG.intDefault(START_PATHS[danger.level() - 1]), 0, 100);
+            }
+        }
+        BUILDER.pop();
+        BUILDER.push("rates");
+        RATES_BOOST_SPEED = BUILDER
+                .comment("How fast a boosted gel vat cycles, in percent of the normal rate; 200 halves the cycle time.")
+                .defineInRange("boostSpeedPercent", CONFIG.intDefault("rates.boostSpeedPercent"), 100, 10_000);
+        RATES_BOOST_NUTRIENT = BUILDER
+                .comment("Nutrient a boosted cycle takes, in percent of a normal cycle's; MU per cycle is unchanged.")
+                .defineInRange("boostNutrientPercent", CONFIG.intDefault("rates.boostNutrientPercent"), 0, 100_000);
+        RATES_AUTO_BOOST_ABOVE = BUILDER.comment("Hub tank fill in percent above which a gel vat on Auto boosts.")
+                .defineInRange("autoBoostAbovePercent", CONFIG.intDefault("rates.autoBoostAbovePercent"), 0, 100);
+        RATES_AUTO_NORMAL_BELOW = BUILDER
+                .comment("Hub tank fill in percent below which a gel vat on Auto runs at the normal rate; in between it"
+                        + " keeps its last rate.")
+                .defineInRange("autoNormalBelowPercent", CONFIG.intDefault("rates.autoNormalBelowPercent"), 0, 100);
+        RATES_LOCKED_MODE = BUILDER
+                .comment("Runs every gel vat at one rate and hides the rate switch: off (players choose), normal,"
+                        + " boost or auto.")
+                .defineEnum("lockedMode", CONFIG.enumDefault("rates.lockedMode", RateLock.class));
         BUILDER.pop();
     }
 
@@ -133,6 +241,16 @@ public final class FarmsServerConfig {
     /** The sampler's capacity in MU ({@code sampler.capacityMu}); the preset default while none is loaded. */
     public static long samplerCapacityMu() {
         return loadedOr(SAMPLER_CAPACITY_MU, "sampler.capacityMu");
+    }
+
+    /** Extra reach of range upgrade {@code tier} (1 to 3) in percent ({@code sampler.rangeBonusTier<n>}). */
+    public static int samplerRangeBonusPercent(int tier) {
+        return loadedInt(SAMPLER_RANGE_BONUS[tier - 1], "sampler.rangeBonusTier" + tier);
+    }
+
+    /** Scan speed of speed upgrade {@code tier} (1 to 3) in percent ({@code sampler.scanSpeedTier<n>}). */
+    public static int samplerScanSpeedPercent(int tier) {
+        return loadedInt(SAMPLER_SCAN_SPEED[tier - 1], "sampler.scanSpeedTier" + tier);
     }
 
     /** The lab hub's tank capacity in mB ({@code hub.tankCapacity}); the preset default while none is loaded. */
@@ -195,9 +313,186 @@ public final class FarmsServerConfig {
                 loadedInt(v[3], "mixer." + name + "DurationTicks"), loadedInt(v[4], "mixer." + name + "MuPerTick"));
     }
 
-    /** Ticks between a lab's rolls ({@code rolls.cycleTicks}); the preset default while none is loaded. */
-    public static int rollsCycleTicks() {
-        return loadedInt(ROLLS_CYCLE_TICKS, "rolls.cycleTicks");
+    /**
+     * Ticks between two rolls of a {@code danger} specimen ({@code rolls.cycleTicksI} to {@code V}); the preset default
+     * while none is loaded.
+     */
+    public static int rollsCycleTicks(DangerClass danger) {
+        return loadedInt(ROLLS_CYCLE_TICKS[danger.level() - 1], CYCLE_PATHS[danger.level() - 1]);
+    }
+
+    /**
+     * A {@code danger} specimen's cost per roll in percent of the base cost ({@code rolls.costPercentI} to {@code V});
+     * the preset default while none is loaded.
+     */
+    public static int rollsCostPercent(DangerClass danger) {
+        return loadedInt(ROLLS_COST_PERCENT[danger.level() - 1], COST_PATHS[danger.level() - 1]);
+    }
+
+    /** Lowest danger score of class II ({@code danger.classIIScore}); the preset default while none is loaded. */
+    public static int dangerClassIIScore() {
+        return dangerScore(DangerClass.II);
+    }
+
+    /** Lowest danger score of class III ({@code danger.classIIIScore}); the preset default while none is loaded. */
+    public static int dangerClassIIIScore() {
+        return dangerScore(DangerClass.III);
+    }
+
+    /** Lowest danger score of class IV ({@code danger.classIVScore}); the preset default while none is loaded. */
+    public static int dangerClassIVScore() {
+        return dangerScore(DangerClass.IV);
+    }
+
+    /** Lowest danger score of class V ({@code danger.classVScore}); the preset default while none is loaded. */
+    public static int dangerClassVScore() {
+        return dangerScore(DangerClass.V);
+    }
+
+    /**
+     * The class I success curve ({@code success.curve}), parsed once per change of the text; the preset default while
+     * none is loaded or the text is not a table.
+     */
+    public static SuccessCurve successCurve() {
+        String text = loadedString(SUCCESS_CURVE, "success.curve");
+        ParsedCurve last = curve;
+        if (last.text().equals(text) && last.curve() != null) {
+            return last.curve();
+        }
+        SuccessCurve parsed = SuccessCurve.parse(text)
+                .orElseGet(() -> SuccessCurve.parse(CONFIG.stringDefault("success.curve")).orElseThrow());
+        curve = new ParsedCurve(text, parsed);
+        return parsed;
+    }
+
+    /** The highest chance in percent ({@code success.maxPercent}); the preset default while none is loaded. */
+    public static int successMaxPercent() {
+        return loadedInt(SUCCESS_MAX_PERCENT, "success.maxPercent");
+    }
+
+    /**
+     * A generation 1 {@code danger} specimen's chance in percent ({@code success.startII} to {@code V}); for class I
+     * the curve's first point. The preset default while none is loaded.
+     */
+    public static int successStart(DangerClass danger) {
+        if (danger == DangerClass.I) {
+            return successCurve().basisPoints(1) / 100;
+        }
+        return loadedInt(SUCCESS_START[danger.level() - 1], START_PATHS[danger.level() - 1]);
+    }
+
+    /** A boosted cycle's speed in percent of the normal rate ({@code rates.boostSpeedPercent}). */
+    public static int ratesBoostSpeedPercent() {
+        return loadedInt(RATES_BOOST_SPEED, "rates.boostSpeedPercent");
+    }
+
+    /** A boosted cycle's nutrient in percent of a normal cycle's ({@code rates.boostNutrientPercent}). */
+    public static int ratesBoostNutrientPercent() {
+        return loadedInt(RATES_BOOST_NUTRIENT, "rates.boostNutrientPercent");
+    }
+
+    /** Tank fill in percent above which Auto boosts ({@code rates.autoBoostAbovePercent}). */
+    public static int ratesAutoBoostAbovePercent() {
+        return loadedInt(RATES_AUTO_BOOST_ABOVE, "rates.autoBoostAbovePercent");
+    }
+
+    /** Tank fill in percent below which Auto runs at the normal rate ({@code rates.autoNormalBelowPercent}). */
+    public static int ratesAutoNormalBelowPercent() {
+        return loadedInt(RATES_AUTO_NORMAL_BELOW, "rates.autoNormalBelowPercent");
+    }
+
+    /** The rate every vat runs at with the switch hidden ({@code rates.lockedMode}); {@link RateLock#OFF} for none. */
+    public static RateLock ratesLockedMode() {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty() && overrides.get("rates.lockedMode") instanceof String overridden) {
+            return RateLock.valueOf(overridden.toUpperCase(Locale.ROOT));
+        }
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return RATES_LOCKED_MODE.get();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.enumDefault("rates.lockedMode", RateLock.class);
+    }
+
+    /**
+     * Makes every read of the config paths in {@code values} return the given value (an {@code Integer}, {@code Long}
+     * or {@code String}, as the path declares) until {@link #clearTestOverrides()}, whatever the loaded file says; for
+     * GameTest batches, so a config reload in the middle of a batch cannot reset their values. Server thread only.
+     */
+    @VisibleForTesting
+    public static void setTestOverrides(Map<String, Object> values) {
+        ConfigFile current = file;
+        for (String path : values.keySet()) {
+            if (current != null && !current.paths().contains(path)) {
+                throw new IllegalArgumentException("No Farms config value " + path);
+            }
+        }
+        testOverrides = Map.copyOf(values);
+    }
+
+    /** Drops the values {@link #setTestOverrides} set; reads follow the loaded file again. */
+    @VisibleForTesting
+    public static void clearTestOverrides() {
+        testOverrides = Map.of();
+    }
+
+    /**
+     * The highest danger class level (1 to 5) a lab cultures with {@code tier} medium ({@code danger.basicMaxClass},
+     * {@code enrichedMaxClass}, {@code advancedMaxClass}); the preset default while none is loaded.
+     */
+    public static int mediumMaxClass(MediumTier tier) {
+        int index = mediumIndex(tier);
+        return loadedInt(MEDIUM_MAX_CLASS[index], MEDIUM_PATHS[index]);
+    }
+
+    /** The comment suffix of a class's number that is a placeholder until the balance pass (classes II to V). */
+    private static String placeholder(DangerClass danger) {
+        return danger == DangerClass.I ? "" : " Placeholder until the balance pass.";
+    }
+
+    private static int mediumIndex(MediumTier tier) {
+        return switch (tier) {
+            case BASIC -> 0;
+            case ENRICHED -> 1;
+            case ADVANCED -> 2;
+        };
+    }
+
+    private static int dangerScore(DangerClass danger) {
+        return loadedInt(DANGER_SCORES[danger.level() - 1], SCORE_PATHS[danger.level() - 1]);
+    }
+
+    /** {@code prefix + numeral + suffix} for each class, by {@link DangerClass#level()} - 1. */
+    private static String[] perClass(String prefix, String suffix) {
+        DangerClass[] classes = DangerClass.values();
+        String[] paths = new String[classes.length];
+        for (DangerClass danger : classes) {
+            paths[danger.level() - 1] = prefix + danger.name() + suffix;
+        }
+        return paths;
+    }
+
+    private static String loadedString(Supplier<String> value, String path) {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty() && overrides.get(path) instanceof String overridden) {
+            return overridden;
+        }
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return value.get();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.stringDefault(path);
+    }
+
+    private record ParsedCurve(String text, @Nullable SuccessCurve curve) {
     }
 
     /**
@@ -223,6 +518,10 @@ public final class FarmsServerConfig {
     }
 
     private static int loadedInt(IntSupplier value, String path) {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty() && overrides.get(path) instanceof Integer overridden) {
+            return overridden;
+        }
         ConfigFile current = file;
         if (current != null && current.isLoaded()) {
             try {
@@ -235,6 +534,10 @@ public final class FarmsServerConfig {
     }
 
     private static long loadedOr(LongSupplier value, String path) {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty() && overrides.get(path) instanceof Number overridden) {
+            return overridden.longValue();
+        }
         ConfigFile current = file;
         if (current != null && current.isLoaded()) {
             try {

@@ -1002,6 +1002,8 @@ public final class StorageServerConfig {
     public static final IntSupplier DISPLAY_UPDATE_TICKS;
     /** Most panels along each side of one wall screen ({@code display.maxWallSize}). */
     public static final IntSupplier DISPLAY_MAX_WALL_SIZE;
+    /** Farthest a picked block may be from its display, in blocks ({@code display.pickRange}). */
+    public static final IntSupplier DISPLAY_PICK_RANGE;
     /** Most lines of a custom display's template ({@code display.templateLines}). */
     public static final IntSupplier DISPLAY_TEMPLATE_LINES;
     /** Most placeholders of a custom display's template ({@code display.templatePlaceholders}). */
@@ -1017,6 +1019,10 @@ public final class StorageServerConfig {
         DISPLAY_MAX_WALL_SIZE = builder
                 .comment("Most display panels along each side of one wall screen; larger groups split into several.")
                 .defineInRange("maxWallSize", CONFIG.intDefault("display.maxWallSize"), 1, 16);
+        DISPLAY_PICK_RANGE = builder
+                .comment("Farthest a block picked with the display copier may be from its display, in blocks.",
+                        "The server checks this on every read; a screen whose block is farther shows nothing.")
+                .defineInRange("pickRange", CONFIG.intDefault("display.pickRange"), 1, 128);
         DISPLAY_TEMPLATE_LINES = builder.comment("Most lines a custom display's template may have.")
                 .defineInRange("templateLines", CONFIG.intDefault("display.templateLines"), 1, 64);
         DISPLAY_TEMPLATE_PLACEHOLDERS = builder

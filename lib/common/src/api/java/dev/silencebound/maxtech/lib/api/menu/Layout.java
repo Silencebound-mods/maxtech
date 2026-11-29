@@ -156,6 +156,18 @@ public sealed interface Layout {
         return new Faces(port, kinds.length == 0 ? port.kinds() : List.of(kinds));
     }
 
+    /**
+     * The editor of {@code value}'s item filter: its ghost slots in rows of {@code columns} {@link #SLOT} cells, below
+     * them its tag slots in rows of the same width, and below those two {@link #BUTTON_HEIGHT} square toggles: allow or
+     * deny, and whether ghost slots match components. Clicks follow {@link MenuDefinition.Builder#filter}; a tag slot
+     * shows the tag's items in turn with a {@code #} mark and names the tag in its tooltip. See {@link Filter} for the
+     * size. No slot of the menu sits in it, so it never takes shift-clicks.
+     */
+    @ApiStatus.Experimental
+    static Layout filter(FilterValue value, int columns) {
+        return new Filter(value, columns);
+    }
+
     /** Empty room, {@code width} by {@code height}. */
     static Layout spacer(int width, int height) {
         return new Spacer(width, height);
@@ -450,6 +462,73 @@ public sealed interface Layout {
         /** The top of the net of the kind at {@code index}, relative to the node. */
         public int netY(int index) {
             return FACES_PREVIEW + SMALL_GAP + index * (FACES_NET_HEIGHT + SMALL_GAP);
+        }
+    }
+
+    /**
+     * See {@link Layout#filter}. {@link #FILTER_BUTTONS} wide at least, else {@code columns} cells; as high as the
+     * ghost rows, a {@link #SMALL_GAP} and the tag rows (when the filter has both), then a {@link #SMALL_GAP} and the
+     * toggles.
+     *
+     * @param value
+     *            the filter edited
+     * @param columns
+     *            cells per row of ghost slots and of tag slots
+     */
+    @ApiStatus.Experimental
+    record Filter(FilterValue value, int columns) implements Leaf {
+        /** The width of the two toggles side by side, {@link #SMALL_GAP} apart. */
+        public static final int FILTER_BUTTONS = 2 * BUTTON_HEIGHT + SMALL_GAP;
+
+        /** Columns must be at least 1. */
+        public Filter {
+            positive(columns, "columns");
+        }
+
+        @Override
+        public int width() {
+            return Math.max(columns * SLOT, FILTER_BUTTONS);
+        }
+
+        @Override
+        public int height() {
+            return buttonsY() + BUTTON_HEIGHT;
+        }
+
+        private int rows(int cells) {
+            return (cells + columns - 1) / columns;
+        }
+
+        /** The left of ghost slot {@code slot}'s cell, relative to the node. */
+        public int slotX(int slot) {
+            return slot % columns * SLOT;
+        }
+
+        /** The top of ghost slot {@code slot}'s cell, relative to the node. */
+        public int slotY(int slot) {
+            return slot / columns * SLOT;
+        }
+
+        /** The top of the first row of tag slots, relative to the node. */
+        public int tagsY() {
+            return value.slots() > 0 ? rows(value.slots()) * SLOT + SMALL_GAP : 0;
+        }
+
+        /** The left of tag slot {@code slot}'s cell, relative to the node. */
+        public int tagX(int slot) {
+            return slot % columns * SLOT;
+        }
+
+        /** The top of tag slot {@code slot}'s cell, relative to the node. */
+        public int tagY(int slot) {
+            return tagsY() + slot / columns * SLOT;
+        }
+
+        /** The top of the toggles, relative to the node; the allow/deny toggle is at the left, components beside it. */
+        public int buttonsY() {
+            int tags = value.tags();
+            int above = tags > 0 ? tagsY() + rows(tags) * SLOT : rows(value.slots()) * SLOT;
+            return above + SMALL_GAP;
         }
     }
 

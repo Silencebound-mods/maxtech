@@ -8,6 +8,7 @@ item_ids:
   - maxtech_storage:display_panel_part
   - maxtech_storage:full_display
   - maxtech_storage:smart_label
+  - maxtech_storage:display_copier
 ---
 
 # Display panels
@@ -23,10 +24,22 @@ Touching panels merge into a wall, up to <Config key="display.maxWallSize" /> by
 usage, power, text sign, task board, alarms, production, crafting status, top items and stock target. One click sets
 the source, style and window, and the settings follow with a preview of the face. The settings show only what the
 source uses; the source button opens the sources by group (counts, rates, power, storage, text and lists), and the
-presets button goes back to the grid. Graphs need the Holographic Displays [research](research.md).
+presets button goes back to the grid. Graphs need the Holographic Displays [research](research.md). A new panel placed against a chest, tank, energy store or
+machine starts with that block, no setup: a chest shows its items as an icon grid, a machine what it does
+(running, idle, no energy), a tank or energy store its fill or charge ("Block behind").
 
 A panel links to a [cable](cables.md) only through its back, where the plate sits against the block behind it, so run
 the cable behind the screen.
+
+## Copying settings
+
+The <ItemLink id="maxtech_storage:display_copier" /> copies a display's settings: sneak-use on a display copies them,
+use on another display pastes them on its whole wall. Displays you have no full access to keep their settings.
+
+Sneak-use in the air starts the pick mode: use on a display, then on a drive, an energy cell, a chest, a tank or a
+machine, and the display shows it. A chest, tank or machine can be up to <Config key="display.pickRange" /> blocks away.
+
+<RecipeFor id="maxtech_storage:display_copier" />
 
 ## Full-block display
 

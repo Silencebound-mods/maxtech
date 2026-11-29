@@ -6,15 +6,21 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabRolls;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.RateMode;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -45,6 +51,7 @@ public final class RollPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Identifier STRUCTURE = MaxtechFarms.id("empty_42x4x27");
     private static final String BATCH = "perf_farms_rolls_batch";
+    private static final String MODES = "perf_farms_rolls_modes";
     private static final String IDLE = "perf_farms_rolls_idle";
     private static final BlockPos HUB = new BlockPos(0, 1, 0);
     /** Branches of tubes along x, at these z, each with a vat on both sides. */
@@ -68,16 +75,26 @@ public final class RollPerfGameTests {
                 () -> (Consumer<GameTestHelper>) RollPerfGameTests::batch);
         event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(IDLE),
                 () -> (Consumer<GameTestHelper>) RollPerfGameTests::idle);
+        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(MODES),
+                () -> (Consumer<GameTestHelper>) RollPerfGameTests::modes);
     }
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         register(event, BATCH, 400);
         register(event, IDLE, SETTLE_TICKS + 2 * (MEASURED_TICKS + 1) + 200);
+        // A cheaper roll, so one pass of 128 vats on mixed rates fits the hub's tank.
+        register(event, MODES, 400, new FarmsConfigEnvironment(MODES,
+                "success.curve;success.maxPercent;rolls.nutrientPerRoll", "1=100;100;40"));
     }
 
     private static void register(RegisterGameTestsEvent event, String name, int maxTicks) {
-        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(name));
+        register(event, name, maxTicks, FarmsConfigEnvironment.alwaysSucceeds(name));
+    }
+
+    private static void register(RegisterGameTestsEvent event, String name, int maxTicks,
+            FarmsConfigEnvironment config) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(name), config);
         event.registerTest(MaxtechFarms.id(name),
                 new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
                         new TestData<>(environment, STRUCTURE, maxTicks, 0, true)));
@@ -96,7 +113,7 @@ public final class RollPerfGameTests {
                 for (int round = 0; round < ROUNDS; round++) {
                     refill(hub);
                     long now = helper.getLevel().getGameTime();
-                    hub.setNextRoll(now);
+                    rolls.setNextRolls(now);
                     long before = rolls.rolled();
                     long start = System.nanoTime();
                     rolls.runNow(now);
@@ -113,6 +130,53 @@ public final class RollPerfGameTests {
                 return median;
             }, median -> "one pass over " + VATS + " specimens takes " + millis(median) + " ms, over the "
                     + millis(BATCH_BUDGET_NANOS) + " ms budget");
+            tearDown(helper);
+        }).thenSucceed();
+    }
+
+    /**
+     * One batched pass over 128 specimens on Normal, Boost and Auto in turn: each pays the nutrient of the rate its
+     * cycle ran at, within the batch budget.
+     */
+    private static void modes(GameTestHelper helper) {
+        List<GelVatBlockEntity> vats = new ArrayList<>();
+        LabHubBlockEntity hub = build(helper, vats);
+        RateMode[] modes = RateMode.values();
+        for (int i = 0; i < vats.size(); i++) {
+            vats.get(i).setRateMode(modes[i % modes.length]);
+        }
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
+            helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
+        }).thenExecute(() -> {
+            LabRolls rolls = lab(helper).rolls();
+            PerfBudget.measureUnder(helper, MODES, BATCH_BUDGET_NANOS, () -> {
+                long[] times = new long[ROUNDS];
+                for (int round = 0; round < ROUNDS; round++) {
+                    refill(hub);
+                    long expected = 0;
+                    int boosted = 0;
+                    for (GelVatBlockEntity vat : vats) {
+                        expected += CycleNumbers.nutrientPerCycle(DangerClass.I, vat.isBoosting());
+                        boosted += vat.isBoosting() ? 1 : 0;
+                    }
+                    helper.assertTrue(boosted > 0 && boosted < VATS, "mixed rates, " + boosted + " boosted");
+                    long now = helper.getLevel().getGameTime();
+                    rolls.setNextRolls(now);
+                    long before = rolls.rolled();
+                    long start = System.nanoTime();
+                    rolls.runNow(now);
+                    times[round] = System.nanoTime() - start;
+                    helper.assertValueEqual(rolls.rolled() - before, (long) VATS, "specimens rolled in one pass");
+                    helper.assertValueEqual(16_000L - hub.storage().tank().amount(), expected, "nutrient for one pass");
+                }
+                Arrays.sort(times);
+                long median = times[ROUNDS / 2];
+                LOGGER.info("{}: {} specimens on mixed rates, median pass {} ms (budget {} ms).", MODES, VATS,
+                        millis(median), millis(BATCH_BUDGET_NANOS));
+                return median;
+            }, median -> "one pass over " + VATS + " specimens on mixed rates takes " + millis(median)
+                    + " ms, over the " + millis(BATCH_BUDGET_NANOS) + " ms budget");
             tearDown(helper);
         }).thenSucceed();
     }
@@ -149,7 +213,7 @@ public final class RollPerfGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
             helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
-        }).thenExecute(() -> hub.setNextRoll(helper.getLevel().getGameTime() + 100_000))
+        }).thenExecute(() -> lab(helper).rolls().setNextRolls(helper.getLevel().getGameTime() + 100_000))
                 .thenExecute(() -> lab(helper).rolls().wake()).thenIdle(SETTLE_TICKS)
                 .thenWaitUntil(PerfBudget.measureTicks(helper, IDLE, MEASURED_TICKS, IDLE_BUDGET_NANOS, measurement,
                         mean -> VATS + " specimens between cycles take " + millis(mean) + " ms per tick, over the "
@@ -162,6 +226,11 @@ public final class RollPerfGameTests {
      * holding a cow specimen; the hub full of medium and MU.
      */
     private static LabHubBlockEntity build(GameTestHelper helper) {
+        return build(helper, new ArrayList<>());
+    }
+
+    /** {@link #build(GameTestHelper)}, adding the vats to {@code vats}. */
+    private static LabHubBlockEntity build(GameTestHelper helper, List<GelVatBlockEntity> vats) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
         LabHubBlockEntity hub = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
         refill(hub);
@@ -170,12 +239,16 @@ public final class RollPerfGameTests {
             helper.setBlock(new BlockPos(0, 1, z), LabTubes.TUBE.block().get());
         }
         ItemStack cow = RollGameTests.specimen("cow");
+        int first = vats.size();
         for (int z : BRANCHES) {
             for (int x = 1; x <= BRANCH_LENGTH; x++) {
                 helper.setBlock(new BlockPos(x, 1, z), LabTubes.TUBE.block().get());
-                RollGameTests.vatAt(helper, new BlockPos(x, 1, z - 1), null).setSpecimen(cow);
-                RollGameTests.vatAt(helper, new BlockPos(x, 1, z + 1), null).setSpecimen(cow);
+                vats.add(RollGameTests.vatAt(helper, new BlockPos(x, 1, z - 1), null));
+                vats.add(RollGameTests.vatAt(helper, new BlockPos(x, 1, z + 1), null));
             }
+        }
+        for (int i = first; i < vats.size(); i++) {
+            vats.get(i).setSpecimen(cow);
         }
         return hub;
     }

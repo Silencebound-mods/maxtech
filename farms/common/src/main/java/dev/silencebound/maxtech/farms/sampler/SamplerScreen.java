@@ -29,13 +29,14 @@ public final class SamplerScreen {
 
     /** Why the targeted mob can't be sampled right now, shown in {@link State#ERROR}. */
     public enum Problem {
-        NONE, NOT_SAMPLABLE, OUT_OF_RANGE, NO_CHARGE
+        NONE, NOT_SAMPLABLE, OUT_OF_RANGE, NO_CHARGE, NO_VIAL
     }
 
     /**
      * The problem with a target the sampler refuses with {@code refusal} (null for none) at the given range; null when
      * the target is not scannable at all (anything that is not a mob, or a dead one), so the glass stays clear. Players
-     * and bosses are scannable but not samplable; a target out of range comes before a missing charge.
+     * and bosses are scannable but not samplable; a target out of range comes before a missing charge, and a missing
+     * charge before a missing vial.
      */
     public static @Nullable Problem problem(SamplerItem.@Nullable Refusal refusal, boolean inRange) {
         if (refusal == SamplerItem.Refusal.NOT_A_MOB) {
@@ -47,7 +48,20 @@ public final class SamplerScreen {
         if (!inRange) {
             return Problem.OUT_OF_RANGE;
         }
-        return refusal == SamplerItem.Refusal.NO_CHARGE ? Problem.NO_CHARGE : Problem.NONE;
+        if (refusal == SamplerItem.Refusal.NO_CHARGE) {
+            return Problem.NO_CHARGE;
+        }
+        return refusal == SamplerItem.Refusal.NO_VIAL ? Problem.NO_VIAL : Problem.NONE;
+    }
+
+    /** The charge as a whole percent of {@code capacity}, 0 to 100. */
+    public static int chargePercent(long charge, long capacity) {
+        return capacity <= 0 ? 0 : (int) Math.max(0, Math.min(100, charge * 100 / capacity));
+    }
+
+    /** A key identifying the stock line's content, so it is rebuilt only when it changes. */
+    public static int stockKey(int percent, int vials) {
+        return percent * 100_000 + Math.min(vials, 99_999);
     }
 
     /**

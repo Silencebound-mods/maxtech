@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeViews;
+import dev.silencebound.maxtech.lib.client.menu.ToolkitScreen;
 import dev.silencebound.maxtech.lib.neoforge.compat.viewer.ClientMachineRecipes;
 import dev.silencebound.maxtech.lib.viewer.MachineRecipeView;
 import dev.silencebound.maxtech.lib.viewer.RecipeViewText;
@@ -13,6 +14,7 @@ import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.recipe.types.IRecipeHolderType;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
@@ -23,8 +25,9 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 
 /**
  * Lib's JEI plugin: one category for every type registered with {@link MachineRecipeViews}, with the type's machine as
- * icon and catalyst, so a mod defines a machine recipe type and gets its JEI page without JEI code of its own. JEI
- * finds it by its annotation and loads it only when JEI is installed.
+ * icon and catalyst, so a mod defines a machine recipe type and gets its JEI page without JEI code of its own. It also
+ * takes items dragged onto the ghost slots of toolkit filter nodes ({@link FilterGhostTargets}). JEI finds it by its
+ * annotation and loads it only when JEI is installed.
  */
 @JeiPlugin
 public final class LibJeiPlugin implements IModPlugin {
@@ -77,5 +80,11 @@ public final class LibJeiPlugin implements IModPlugin {
         for (Entry entry : entries) {
             registration.addCraftingStation(entry.holderType, entry.machine);
         }
+    }
+
+    /** Items dragged from JEI onto a toolkit screen's filter slots name themselves there. */
+    @Override
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGhostIngredientHandler(ToolkitScreen.class, new FilterGhostTargets());
     }
 }

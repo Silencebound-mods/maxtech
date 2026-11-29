@@ -15,8 +15,8 @@ import net.neoforged.neoforge.client.model.generators.loaders.SeparateTransforms
  * <p>
  * 1.21.1 port: 26.1's display-context select is NeoForge 21.1's {@code separate_transforms} loader ({@code item/sampler}:
  * the tablet as base, the icon for the GUI). The glass is translucent through its texture's alpha, as 1.21.1 draws
- * items that are not blocks on the translucent item sheet. 26.1's first-person screen overlay (a special model) is not
- * drawn on 1.21.1 yet.
+ * items that are not blocks on the translucent item sheet. 26.1's first-person screen overlay (a special model) is
+ * drawn by {@code SamplerScreenRenderer}, the item's custom renderer in first person.
  */
 final class SamplerModels {
     // Texture 0 is 32x32 and its regions are given in the 16-unit uv space, as the model came out of the mockup.

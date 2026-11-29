@@ -1,10 +1,11 @@
-// port-override: base=7e868329fb9c1a0d
+// port-override: base=100f89c9708a7cda
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitItemModels;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
@@ -78,6 +79,12 @@ final class FarmsModelProvider {
             basicItem(NutrientFluids.BASIC_BUCKET.get());
             basicItem(NutrientFluids.ENRICHED_BUCKET.get());
             basicItem(NutrientFluids.ADVANCED_BUCKET.get());
+            basicItem(FarmsContent.VIAL.get());
+            for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
+                for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+                    basicItem(FarmsContent.upgrade(kind, tier).get());
+                }
+            }
         }
     }
 }

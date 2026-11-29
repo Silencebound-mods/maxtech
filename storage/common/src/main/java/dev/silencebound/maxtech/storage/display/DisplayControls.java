@@ -19,8 +19,10 @@ public final class DisplayControls {
                 "rates", DisplaySourceKind.THROUGHPUT, DisplaySourceKind.PRODUCTION,
                 DisplaySourceKind.HISTORY), POWER("power", DisplaySourceKind.POWER_STORED, DisplaySourceKind.POWER_IN,
                         DisplaySourceKind.POWER_OUT), STORAGE("storage", DisplaySourceKind.BYTES_USED,
-                                DisplaySourceKind.BYTES_FREE, DisplaySourceKind.STORAGE_KINDS), LISTS("lists",
-                                        DisplaySourceKind.TEXT, DisplaySourceKind.TASK_BOARD, DisplaySourceKind.ALARMS,
+                                DisplaySourceKind.BYTES_FREE, DisplaySourceKind.STORAGE_KINDS,
+                                DisplaySourceKind.ATTACHED, DisplaySourceKind.ATTACHED_ITEMS,
+                                DisplaySourceKind.ATTACHED_STATUS), LISTS("lists", DisplaySourceKind.TEXT,
+                                        DisplaySourceKind.TASK_BOARD, DisplaySourceKind.ALARMS,
                                         DisplaySourceKind.CRAFTING_STATUS, DisplaySourceKind.MATERIAL_LIST,
                                         DisplaySourceKind.LOGIC_NOTICES);
 
@@ -57,7 +59,7 @@ public final class DisplayControls {
             List<DisplayMode> modes = new ArrayList<>();
             for (DisplayMode mode : DisplayMode.values()) {
                 // The plain value is every source's default style, except the top items, which always draw a list.
-                if (mode == DisplayMode.VALUE ? source != DisplaySourceKind.TOP_ITEMS : mode.drawnFor(source)) {
+                if (mode == DisplayMode.VALUE ? !source.listsTop() : mode.drawnFor(source)) {
                     modes.add(mode);
                 }
             }

@@ -76,6 +76,8 @@ other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/energy/Energ
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/energy/FeConverter.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/energy/FeRate.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/energy/package-info.java
+other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/filter/SlotFilter.java
+other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/filter/package-info.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/guide/GuideBook.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/guide/GuideConfigValues.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/guide/package-info.java
@@ -99,6 +101,7 @@ other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/machine/pack
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/menu/CycleAction.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/menu/EnergyValue.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/menu/EnumValue.java
+other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/menu/FilterValue.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/menu/IntValue.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/menu/Layout.java
 other      lib/common/src/api/java/dev/silencebound/maxtech/lib/api/menu/LayoutPlan.java
@@ -281,8 +284,16 @@ rendering  lib/common/src/main/java/dev/silencebound/maxtech/lib/client/menu/Fac
 rendering  lib/common/src/main/java/dev/silencebound/maxtech/lib/client/menu/FacePreviewState.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/client/menu/FaceTexts.java
 gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/menu/FacesWidget.java
+other      lib/common/src/main/java/dev/silencebound/maxtech/lib/client/menu/FilterTexts.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/menu/FilterWidget.java
 gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/menu/ToolkitScreen.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/client/menu/package-info.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/AccentTooltipFrame.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/ClientRowTooltip.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/HeldComparison.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/PreviewGrid.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/RichTooltips.java
+gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/package-info.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/concurrent/BackgroundJob.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/concurrent/CowSnapshot.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/concurrent/WorkerPool.java
@@ -387,6 +398,7 @@ other      lib/common/src/main/java/dev/silencebound/maxtech/lib/machine/LibMach
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/machine/MachineTasks.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/machine/package-info.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/menu/DefinedMenu.java
+other      lib/common/src/main/java/dev/silencebound/maxtech/lib/menu/FilterDropPayload.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/menu/LibMenus.java
 other      lib/common/src/main/java/dev/silencebound/maxtech/lib/menu/MenuLayout.java
 gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/menu/MenuTestSession.java
@@ -479,6 +491,7 @@ other      lib/common/src/test/java/dev/silencebound/maxtech/lib/api/energy/Ener
 other      lib/common/src/test/java/dev/silencebound/maxtech/lib/api/energy/EnergyNetworkTest.java
 other      lib/common/src/test/java/dev/silencebound/maxtech/lib/api/energy/EnergyReadoutTest.java
 other      lib/common/src/test/java/dev/silencebound/maxtech/lib/api/energy/FeConversionTest.java
+saving     lib/common/src/test/java/dev/silencebound/maxtech/lib/api/filter/SlotFilterTest.java
 other      lib/common/src/test/java/dev/silencebound/maxtech/lib/api/menu/LayoutPlanTest.java
 other      lib/common/src/test/java/dev/silencebound/maxtech/lib/api/menu/MenuDefinitionTest.java
 other      lib/common/src/test/java/dev/silencebound/maxtech/lib/api/menu/PortValueDefinitionTest.java
@@ -567,6 +580,7 @@ other      lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/g
 other      lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/guide/package-info.java
 transfer   lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/inventory/Handlers.java
 other      lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/inventory/package-info.java
+saving     lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/perf/PerfBudget.java
 other      lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/transfer/KindBridge.java
 other      lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/transfer/KindBridges.java
 transfer   lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/transfer/KindHandler.java
@@ -588,8 +602,10 @@ saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/
 saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MachineAccessGameTests.java
 saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MachineProcessGameTests.java
 saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MachineRecipeGameTests.java
+saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MachineRecipeViewsGameTests.java
 saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MenuActionGameTests.java
 saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MenuDefinitionGameTests.java
+saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MenuFilterGameTests.java
 saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MenuGameTests.java
 saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MenuSlotsGameTests.java
 saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MenuValuesGameTests.java
@@ -689,6 +705,7 @@ other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/data
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/datagen/lang/EnergyInfoLang.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/datagen/lang/FacadeLang.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/datagen/lang/FaceConfigLang.java
+other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/datagen/lang/FilterLang.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/datagen/lang/GuiLang.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/datagen/lang/GuideConfigLang.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/datagen/lang/LibLangSections.java
@@ -705,7 +722,6 @@ other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/guid
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/guide/LibGuides.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/guide/package-info.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/package-info.java
-saving     lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/perf/PerfBudget.java
 saving     lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/perf/package-info.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/platform/ConfigTranslations.java
 other      lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/platform/ModContainers.java
@@ -728,6 +744,7 @@ rendering  lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/shim/client/r
 saving     lib/neoforge/src/screenshots/java/dev/silencebound/maxtech/screenshots/ScreenshotHarness.java
 saving     lib/neoforge/src/screenshots/java/dev/silencebound/maxtech/screenshots/ScreenshotScene.java
 saving     lib/neoforge/src/screenshots/java/dev/silencebound/maxtech/screenshots/package-info.java
+other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/api/perf/PerfBudgetTest.java
 other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/client/ConduitAssetsPackTest.java
 rendering  lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/client/ConduitFaceUvsTest.java
 rendering  lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/client/ConduitLayersTest.java
@@ -735,11 +752,3 @@ rendering  lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/clie
 other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/compat/jade/BlockInfoLinesTest.java
 other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/compat/jade/OverlayLayoutTest.java
 other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/guide/GuideConfigTextTest.java
-other      lib/neoforge/src/test/java/dev/silencebound/maxtech/lib/neoforge/api/perf/PerfBudgetTest.java
-gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/AccentTooltipFrame.java
-gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/ClientRowTooltip.java
-gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/HeldComparison.java
-gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/PreviewGrid.java
-gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/RichTooltips.java
-gui        lib/common/src/main/java/dev/silencebound/maxtech/lib/client/tooltip/package-info.java
-saving     lib/neoforge/src/gametest/java/dev/silencebound/maxtech/lib/neoforge/gametest/MachineRecipeViewsGameTests.java

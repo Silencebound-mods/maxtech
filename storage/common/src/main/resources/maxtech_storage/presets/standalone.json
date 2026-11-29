@@ -87,6 +87,7 @@
   "energy.cells.tier3.maxTransfer": 16000,
   "display.updateTicks": 10,
   "display.maxWallSize": 8,
+  "display.pickRange": 32,
   "display.templateLines": 24,
   "display.templatePlaceholders": 32,
   "controller.size.base": 8,
