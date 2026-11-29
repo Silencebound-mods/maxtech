@@ -128,6 +128,17 @@ public final class InfoGlanceGameTests {
             BlockPos abs = helper.absolutePos(PART_CABLE);
             check(helper, PART_CABLE, abs.getCenter().add(0, 0.5, 0),
                     List.of(InfoEntry.Kind.STATUS, InfoEntry.Kind.TEXT), NetworkInfo.NETWORK_KEY);
+            // Devices and parts without an energy endpoint say "Idle" with the details only.
+            for (BlockPos idle : List.of(DRIVE, PORT)) {
+                helper.assertTrue(keys(collect(helper, idle, null, true)).contains(EnergyInfo.IDLE_KEY),
+                        "idle line at " + idle.toShortString());
+                helper.assertFalse(keys(compact(helper, idle, null)).contains(EnergyInfo.IDLE_KEY),
+                        "no idle line in compact at " + idle.toShortString());
+            }
+            helper.assertTrue(keys(collect(helper, PART_CABLE, abs.getCenter().add(0, 0.5, 0), true))
+                    .contains(EnergyInfo.IDLE_KEY), "idle line on the terminal part");
+            helper.assertFalse(keys(collect(helper, CELL, null, true)).contains(EnergyInfo.IDLE_KEY),
+                    "a block with an endpoint is not idle");
             // A creative source: the controller's bar says "∞" instead of a huge number.
             helper.setBlock(CREATIVE, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
         }).thenWaitUntil(() -> helper.assertValueEqual(key(compact(helper, CORE, null).get(2)),
