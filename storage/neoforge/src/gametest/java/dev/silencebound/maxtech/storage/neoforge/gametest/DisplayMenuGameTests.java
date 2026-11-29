@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.display.DisplayTargetSave;
+import dev.silencebound.maxtech.storage.display.DisplayTextSave;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -26,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -40,6 +43,7 @@ public final class DisplayMenuGameTests {
     private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String SETTINGS = "display_menu_settings";
     private static final String GRAPHS = "display_menu_graphs_without_research";
+    private static final String STYLES = "display_menu_styles";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
             .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
@@ -48,6 +52,7 @@ public final class DisplayMenuGameTests {
         TestStorage.init();
         StorageTestEnvironment.init();
         FUNCTIONS.register(SETTINGS, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::settings));
+        FUNCTIONS.register(STYLES, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::styles));
         FUNCTIONS.register(GRAPHS, () -> StorageTestEnvironment.clearing(DisplayMenuGameTests::graphs));
     }
 
@@ -57,6 +62,7 @@ public final class DisplayMenuGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         test(event, SETTINGS, event.registerEnvironment(MaxtechStorage.id(SETTINGS), StorageTestEnvironment.plain()));
+        test(event, STYLES, event.registerEnvironment(MaxtechStorage.id(STYLES), StorageTestEnvironment.plain()));
         test(event, GRAPHS, event.registerEnvironment(MaxtechStorage.id(GRAPHS),
                 new StorageTestEnvironment("research.preset", "off", false)));
     }
@@ -93,7 +99,8 @@ public final class DisplayMenuGameTests {
                             "a new team has the graphs");
                     DisplayMenu menu = DisplayMenu.forDevice(1, owner.getInventory(), panel);
                     helper.assertTrue(menu.clickMenuButton(owner, DisplayMenu.CYCLE_MODE), "mode click");
-                    helper.assertValueEqual(panel.settings().mode(), DisplayMode.VALUE, "mode without research");
+                    helper.assertValueEqual(panel.settings().mode(), DisplayMode.BIG, "mode without research");
+                    panel.applySettings(panel.settings().withMode(DisplayMode.VALUE));
                     menu.clickMenuButton(owner, DisplayMenu.CYCLE_SOURCE);
                     menu.clickMenuButton(owner, DisplayMenu.CYCLE_WINDOW);
                     menu.clickMenuButton(owner, DisplayMenu.CYCLE_ACCENT);
@@ -121,6 +128,42 @@ public final class DisplayMenuGameTests {
                 }).thenSucceed();
     }
 
+    /**
+     * The styled faces: the mode button reaches each of them while the graphs are locked and wraps to the value, the
+     * light button steps through its thresholds, and a typed target is parsed and saved.
+     */
+    private static void styles(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "display_owner");
+        DisplayPanelBlockEntity panel = wall(helper, owner);
+        DisplayMenu menu = DisplayMenu.forDevice(7, owner.getInventory(), panel);
+        owner.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 1, 1))));
+        owner.containerMenu = menu;
+        DisplayMode[] order = {DisplayMode.BIG, DisplayMode.PROGRESS, DisplayMode.LIGHT, DisplayMode.GAUGE,
+                DisplayMode.RING, DisplayMode.SPARK, DisplayMode.GRID, DisplayMode.TABLE, DisplayMode.STACK,
+                DisplayMode.ETA, DisplayMode.HIST, DisplayMode.TICKER, DisplayMode.VALUE};
+        for (DisplayMode expected : order) {
+            menu.clickMenuButton(owner, DisplayMenu.CYCLE_MODE);
+            helper.assertValueEqual(panel.settings().mode(), expected, "mode in the cycle");
+        }
+        menu.clickMenuButton(owner, DisplayMenu.CYCLE_LIGHT);
+        helper.assertValueEqual(panel.settings().style().warn(), 90, "light warn after one click");
+        menu.broadcastChanges();
+        helper.assertValueEqual(menu.lightWarn(), 90, "synced warn");
+        helper.assertValueEqual(menu.lightBad(), 98, "synced bad");
+        helper.assertFalse(menu.lightLowBad(), "synced direction");
+        menu.clickMenuButton(owner, DisplayMenu.CYCLE_LIGHT);
+        helper.assertTrue(panel.settings().style().lowBad(), "low-is-bad after two clicks");
+        helper.assertTrue(menu.lightLowBad(), "synced low-is-bad");
+        helper.assertValueEqual(DisplayTargetSave.apply(owner, 7, "2k"), DisplayTextSave.Result.SAVED, "a target");
+        helper.assertValueEqual(panel.settings().style().target(), 2000L, "saved target");
+        helper.assertTrue(panel.settings().style().lowBad(), "a target keeps the thresholds");
+        helper.startSequence().thenIdle(1).thenExecute(() -> {
+            helper.assertValueEqual(DisplayTargetSave.apply(owner, 7, "lots"), DisplayTextSave.Result.INVALID,
+                    "bad text");
+            helper.assertValueEqual(panel.settings().style().target(), 2000L, "target after a refused save");
+        }).thenSucceed();
+    }
+
     private static void graphs(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "display_owner");
         DisplayPanelBlockEntity panel = wall(helper, owner);
@@ -130,7 +173,7 @@ public final class DisplayMenuGameTests {
         menu.clickMenuButton(owner, DisplayMenu.CYCLE_MODE);
         helper.assertValueEqual(panel.settings().mode(), DisplayMode.BAR, "second graph mode");
         menu.clickMenuButton(owner, DisplayMenu.CYCLE_MODE);
-        helper.assertValueEqual(panel.settings().mode(), DisplayMode.VALUE, "back to the value");
+        helper.assertValueEqual(panel.settings().mode(), DisplayMode.BIG, "first styled mode");
         menu.broadcastChanges();
         helper.assertFalse(menu.graphsLocked(), "graphs locked with research off");
         helper.succeed();

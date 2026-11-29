@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
+import dev.silencebound.maxtech.storage.display.DisplayMode;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
@@ -96,7 +97,10 @@ public final class DisplayPerfGameTests {
                 DisplaySettings settings = switch (panels.size() % 4) {
                     case 0, 1 -> DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE);
                     case 2 -> DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TAG_COUNT).withTag(ItemTags.PLANKS);
-                    default -> DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_STORED);
+                    default -> panels.size() % 8 == 3
+                            ? DisplaySettings.DEFAULT.withSource(DisplaySourceKind.TOP_ITEMS)
+                                    .withMode(DisplayMode.TABLE)
+                            : DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_STORED);
                 };
                 panel.applyToWall(settings);
                 panels.add(panel);

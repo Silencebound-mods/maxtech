@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingTexts;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -169,6 +171,18 @@ public final class DisplayContent {
                 case VALUE -> "Value";
                 case LINE -> "Line graph";
                 case BAR -> "Bar graph";
+                case BIG -> "Big number";
+                case PROGRESS -> "Progress";
+                case LIGHT -> "Status light";
+                case GAUGE -> "Gauge";
+                case RING -> "Ring";
+                case SPARK -> "Sparkline";
+                case GRID -> "Icon grid";
+                case TABLE -> "Table";
+                case STACK -> "Stacked bar";
+                case ETA -> "Time left";
+                case HIST -> "Hourly bars";
+                case TICKER -> "Ticker";
             });
         }
         for (DisplaySourceKind source : DisplaySourceKind.values()) {
@@ -188,12 +202,16 @@ public final class DisplayContent {
                 case ALARMS -> "Alarm panel";
                 case MATERIAL_LIST -> "Build material list";
                 case PRODUCTION -> "Production stats";
+                case CRAFTING_STATUS -> "Crafting status";
+                case TOP_ITEMS -> "Top items";
+                case STORAGE_KINDS -> "Storage by kind";
             });
         }
         ModContent.CONTENT.translation(DisplaySourceKind.HISTORY.unitKey(), "%s");
         ModContent.CONTENT.translation(DisplaySourceKind.TASK_BOARD.unitKey(), "%s");
         ModContent.CONTENT.translation(DisplaySourceKind.ALARMS.unitKey(), "%s");
         ModContent.CONTENT.translation(DisplaySourceKind.PRODUCTION.unitKey(), "%s");
+        ModContent.CONTENT.translation(DisplaySourceKind.CRAFTING_STATUS.unitKey(), "%s");
         ModContent.CONTENT.translation(CHART_VALUE_HINT_KEY, "energy, count:iron_ingot, sensor:label:value ...");
         ModContent.CONTENT.translation(CHART_VALUE_TIP_KEY,
                 "What to record: energy, bytes, items, fluid, count:<item>, fluid:<fluid>,"
@@ -288,6 +306,9 @@ public final class DisplayContent {
         DisplaySync.register();
         TaskTexts.init();
         ProductionTexts.init();
+        StyleTexts.init();
+        CraftingTexts.init();
+        CraftingFeed.init();
         MaterialTexts.init();
         TaskBoards.init();
         TaskBoardSync.register();
@@ -295,6 +316,7 @@ public final class DisplayContent {
             DisplayViewers.clear();
             DisplayTextSave.clear();
             DisplayChartSave.clear();
+            DisplayTargetSave.clear();
             DisplayListSave.clear();
         });
     }

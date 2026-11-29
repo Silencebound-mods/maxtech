@@ -73,7 +73,7 @@ public final class TelemetryDisplayHistory implements DisplayHistory {
             case POWER_STORED -> count = history.read(NetworkHistory.Series.ENERGY_STORED, values);
             case POWER_IN -> count = history.read(NetworkHistory.Series.ENERGY_IN, values);
             case POWER_OUT -> count = history.read(NetworkHistory.Series.ENERGY_OUT, values);
-            case BYTES_USED -> count = history.read(NetworkHistory.Series.USED_BYTES, values);
+            case BYTES_USED, STORAGE_KINDS -> count = history.read(NetworkHistory.Series.USED_BYTES, values);
             case BYTES_FREE -> {
                 count = history.read(NetworkHistory.Series.USED_BYTES, values);
                 history.read(NetworkHistory.Series.TOTAL_BYTES, extra);

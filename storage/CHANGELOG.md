@@ -7,6 +7,10 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Display panels: big number with a trend arrow, progress, status light, gauge, ring and sparkline faces, with a target
+  amount and light thresholds in the settings screen. Old saves load unchanged.
+- Display panels: item icon grid and table (new Top items source), stacked bar by kind (new Storage by kind source),
+  time left, hourly bars and a scrolling ticker. Old saves load unchanged.
 - REI: entries can be dragged onto the pattern terminal's draft slots, the request board's request slot, port filter
   slots and the view filter, as with JEI.
 - Guide: 3D scenes on eleven pages (getting started, cables, drives, terminals, ports, pattern providers, crafting
