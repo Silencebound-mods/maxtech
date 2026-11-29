@@ -1,0 +1,21 @@
+package dev.silencebound.maxtech.farms.neoforge.datagen;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.data.PackOutput;
+import net.minecraft.data.tags.FluidTagsProvider;
+
+/** The nutrient media tag: the basic medium for now; later tiers join it. */
+final class FarmsFluidTagsProvider extends FluidTagsProvider {
+    FarmsFluidTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
+        super(output, registries, MaxtechFarms.MOD_ID);
+    }
+
+    @Override
+    protected void addTags(HolderLookup.Provider registries) {
+        tag(NutrientTags.MEDIA).add(NutrientFluids.BASIC_SOURCE.get());
+    }
+}
