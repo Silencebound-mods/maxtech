@@ -67,7 +67,7 @@ The mistakes that most often cost a fix round. Go through it before opening a PR
 
 ## Docs
 
-- **Update what your change makes stale:** the milestone's `state.md`, guide pages, Javadoc that describes old behaviour, and skill entries for every API fact you verified (`SKILL.md` or `storage-facts.md`).
+- **Update what your change makes stale:** the milestone's state file (`state.md`, or `<M>/item-NN.md` for itemised milestones), guide pages, Javadoc that describes old behaviour, and skill entries for every API fact you verified (`SKILL.md` or `storage-facts.md`).
 - **The PR description matches the final diff**, including anything added in fix rounds. One to three short sentences (`pr-flow`: "Writing commits and PRs"), ending with `Closes #<issue>` when there is one.
 - **Open the PR with its tier label** (`gh pr create --label normal` or `--label risky`); the `review-gate` check fails without one.
 - **Say in the report what was not seen in a dev client** (screens, textures, guide, Jade) so the owner can check it.
@@ -80,7 +80,7 @@ The mistakes that most often cost a fix round. Go through it before opening a PR
 
 ## Recurring findings (check each before opening the PR)
 
-- Docs made stale by the change: guide pages, JEI info text, config names in docs, the milestone's `state.md`.
+- Docs made stale by the change: guide pages, JEI info text, config names in docs, the milestone's state file (`state.md`, or `<M>/item-NN.md` for itemised milestones).
 - An edge path without a test: refusals, empty/zero cases, save-and-load, the "other addon absent" case.
 - Addon independence: every recipe input reachable with Lib plus Storage alone (the reachability GameTests), compat recipes gated on `mod_loaded`, fallbacks via `RecipeConditions.withoutMod`.
 - Payloads: container id, reach, ranges and list sizes checked on the server; decode inside the handler; rate limit.
