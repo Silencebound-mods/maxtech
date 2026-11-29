@@ -315,6 +315,14 @@ KUBEJS_RULES = [
           "RecipeComponentType.unit(MaxtechLib.id(\"item_input\"), ItemInputComponent::new).instance()"),
          ("new ItemOutputComponent(type(\"item_output\"))",
           "RecipeComponentType.unit(MaxtechLib.id(\"item_output\"), ItemOutputComponent::new).instance()"),
+         ("""new CodecComponent<>(type("kind_input"),
+            KindInput.CODEC, KindInput.class)""",
+          "RecipeComponentType.<KindInput>unit(MaxtechLib.id(\"kind_input\"),\n"
+          "            type -> new CodecComponent<>(type, KindInput.CODEC, KindInput.class)).instance()"),
+         ("""new CodecComponent<>(type("kind_output"),
+            KindOutput.CODEC, KindOutput.class)""",
+          "RecipeComponentType.<KindOutput>unit(MaxtechLib.id(\"kind_output\"),\n"
+          "            type -> new CodecComponent<>(type, KindOutput.CODEC, KindOutput.class)).instance()"),
          ("""    private static ResourceKey<RecipeComponentType<?>> type(String name) {
         return RecipeComponentType.key(MaxtechLib.id(name));
     }

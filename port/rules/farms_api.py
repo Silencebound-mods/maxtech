@@ -55,7 +55,11 @@ def _recipes(text: str, rel: str) -> str:
     out, m = _RUNNER.subn("", out)
     if n != 1 or m != 1:
         raise SystemExit(f"farms_api.py: recipe provider shape changed in {rel}")
-    out = out.replace("protected void buildRecipes() {", "protected void buildRecipes(RecipeOutput output) {")
+    out = out.replace("protected void buildRecipes() {",
+                      "protected void buildRecipes(RecipeOutput output, HolderLookup.Provider registries) {")
+    # 26.1's provider holds the output; 1.21.1's helpers get it passed
+    out = re.sub(r"private void canister\(Item canister,", "private void canister(RecipeOutput output, Item canister,", out)
+    out = re.sub(r"(?m)^(\s+)canister\(", r"\1canister(output, ", out)
     out = re.sub(r"(?<![\w.])shaped\(", "ShapedRecipeBuilder.shaped(", out)
     return out.replace("import net.minecraft.data.recipes.RecipeProvider;\n",
                        "import net.minecraft.data.recipes.RecipeProvider;\n"
@@ -89,6 +93,26 @@ RULES = [
     Regex(r"\bplayer\.getTicksUsingItem\(([^()]*\([^()]*\))\)",
           r"(player.isUsingItem() ? player.getTicksUsingItem() + \1 : 0.0F)",
           files=(_N + "client/SamplerProgressLayer.java",)),
+    # --- the gel vat and lab rolls (#129): 1.21.1's EntityType.create(Level) has no spawn reason; only a living
+    # entity has a loot table, as a key rather than 26.1's Optional
+    Regex(r"\.create\(level, EntitySpawnReason\.\w+\)", ".create(level)", files=(_C + "vat/GelVatBlockEntity.java",)),
+    Regex(r"^import net\.minecraft\.world\.entity\.EntitySpawnReason;\n", "", scope="all", flags=re.MULTILINE,
+          files=(_C + "vat/GelVatBlockEntity.java",)),
+    Regex(r"\bmob\.getLootTable\(\)\.orElse\(null\)",
+          "(mob instanceof net.minecraft.world.entity.LivingEntity living ? living.getLootTable() : null)",
+          files=(_C + "lab/LabRolls.java",)),
+    # --- client-bound payloads: NeoForge 21.1's playToClient takes the handler; the client sets it at setup ----------
+    Regex(r"\.playToClient\(SamplerScan\.TYPE, SamplerScan\.STREAM_CODEC\)",
+          ".playToClient(SamplerScan.TYPE, SamplerScan.STREAM_CODEC, "
+          "dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads::handle)",
+          files=(_N + "SamplerScanSync.java",)),
+    ImportMove("net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent",
+               "net.neoforged.fml.event.lifecycle.FMLClientSetupEvent", files=(_N + "client/SamplerScreenState.java",)),
+    Regex(r"static void registerHandler\(RegisterClientPayloadHandlersEvent event\) \{\n"
+          r"        event\.register\(SamplerScan\.TYPE, \(scan, context\) -> INSTANCE\.receive\(scan\)\);",
+          "static void registerHandler(FMLClientSetupEvent event) {\n"
+          "        dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads.register(SamplerScan.TYPE, "
+          "INSTANCE::receive);", scope="all", files=(_N + "client/SamplerScreenState.java",)),
     # --- datagen -----------------------------------------------------------------------------------------------------
     Transform(_recipes, name="FarmsRecipeProvider: 1.21.1 provider", files=(_D + "FarmsRecipeProvider.java",)),
     Regex(r"event\.createProvider\(FarmsRecipeProvider\.Runner::new\);", "event.createProvider(FarmsRecipeProvider::new);",
@@ -98,5 +122,5 @@ RULES = [
           files=(_D + "FarmsDataGenerators.java",)),
     # 1.21.1's tag providers take an ExistingFileHelper; none, so 26.1's unchecked references stay unchecked
     Regex(r"super\(output, registries, MaxtechFarms\.MOD_ID\);", "super(output, registries, MaxtechFarms.MOD_ID, null);",
-          files=(_D + "FarmsBlockTagsProvider.java",)),
+          files=(_D + "FarmsBlockTagsProvider.java", _D + "FarmsFluidTagsProvider.java")),
 ]

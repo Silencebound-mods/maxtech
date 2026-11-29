@@ -1,0 +1,13 @@
+{
+  "type": "maxtech_storage:component_copying",
+  "category": "redstone",
+  "ingredient": {
+    "tag": "maxtech_storage:display_panel"
+  },
+  "material": {
+    "tag": "maxtech_storage:small_cell_casing"
+  },
+  "result": {
+    "id": "maxtech_storage:full_display"
+  }
+}

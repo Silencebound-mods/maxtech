@@ -271,6 +271,19 @@ Where the 1.21.1 build intentionally differs from main:
 - The display settings screen's preview draws straight into the screen inside its bounds (overrides
   `DisplayPreviewRenderer`, `DisplayPreviewState`; registered by `shim/DisplayPreviewClient` with Lib's gui shim
   drawers), as Lib's faces preview: 1.21.1 has no picture-in-picture renderers.
+- Lib's rich tooltips: 1.21.1 has no tooltip styles, so a themed tooltip gets transparent colours in
+  `RenderTooltipEvent.Color` and the accent frame is drawn there at the tooltip's depth (override `TooltipClient`);
+  rows get the tooltip's width from `shim TooltipWidths`, as 1.21.1's `renderImage` gets none.
+- Lib's machine recipes reach recipe viewers from the client's recipe manager (`RecipesUpdatedEvent`): 1.21.1 sends
+  every recipe to clients, so `MachineRecipeSync` is removed. Lib's JEI plugin is left out (`exclude.txt`).
+- Storage's template editor box is built on 1.21.1's `AbstractScrollWidget` (override `TemplateEditBox`): no IME
+  pre-edit, no I-beam pointer, and a double click places the cursor instead of selecting the word.
+- The full-block display's recipe is Storage's component copying recipe with a material (1.21.1 has no transmute
+  recipes; override `ComponentCopyingRecipe`), without the recipe's unlock advancement.
+- Farms' media are drawn through NeoForge 21.1's client fluid type extensions (override `NutrientClientSetup`); the
+  sampler's item is the tablet with the flat icon in the GUI (`separate_transforms`), and its first-person screen
+  overlay (26.1's special item model) is not drawn on 1.21.1 yet (override `SamplerScreenRenderer`). Its scan payload
+  takes its client handler through `shim ClientPayloads`.
 - Farms: the lab hub's fuels come from NeoForge 21.1's burn time hook (`getBurnTime(RecipeType)`: item override and
   the furnace fuel data map), which all levels share; 26.1 asks the level's fuel table (`shim/farms/.../FuelValues`).
   A change of the sampler's charge alone does not replay the equip animation, through NeoForge's

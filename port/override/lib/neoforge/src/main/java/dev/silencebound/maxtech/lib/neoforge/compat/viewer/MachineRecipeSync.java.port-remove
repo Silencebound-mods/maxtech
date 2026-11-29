@@ -1,0 +1,2 @@
+// port-override: base=a16e078df81281b3
+// 1.21.1 sends every recipe to clients (no OnDatapackSyncEvent.sendRecipes); ClientMachineRecipes reads them there.

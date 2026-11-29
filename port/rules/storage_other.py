@@ -207,3 +207,52 @@ RULES += [
     Transform(_access_transformer, "mods.toml access transformer",
               files=("storage/neoforge/src/main/resources/META-INF/neoforge.mods.toml",)),
 ]
+
+# --- the full-block display (#120) and the template editor's tag list (#133) ----------------------------------------
+_DISPLAY = S + "display/"
+_TRANSMUTE = """.recipe((recipes, item) -> TransmuteRecipeBuilder
+                    .transmute(RecipeCategory.REDSTONE, recipes.ingredient(PANEL_TAG),
+                            recipes.ingredient(CellContent.casingTag(CellCasing.SMALL)), item)
+                    .unlockedBy("has_display_panel", recipes.has(PANEL_TAG)).save(recipes.output()))"""
+_COMPONENT_COPY = """.recipe((recipes, item) -> ComponentCopyingRecipe.save(recipes.output(),
+                    ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("full_display")), RecipeCategory.REDSTONE,
+                    new ItemStackTemplate(item), recipes.ingredient(PANEL_TAG),
+                    recipes.ingredient(CellContent.casingTag(CellCasing.SMALL))))"""
+_REMAINDER_26 = """        @Override
+        public @Nullable ItemStackTemplate getCraftingRemainder(ItemInstance instance) {
+            return new ItemStackTemplate(CellContent.SMALL_CELL_CASING.get());
+        }"""
+_REMAINDER_21 = """        @Override
+        public boolean hasCraftingRemainingItem(net.minecraft.world.item.ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack stack) {
+            return new net.minecraft.world.item.ItemStack(CellContent.SMALL_CELL_CASING.get());
+        }"""
+
+
+def _exact(old: str, new: str, rel: str):
+    def run(text: str, path: str) -> str:
+        if text.count(old) != 1:
+            raise SystemExit(f"storage_other.py: {rel} changed on main; re-check the 1.21.1 edit at:\n{old}")
+        return text.replace(old, new)
+
+    return Transform(run, name=f"exact edit in {rel.rsplit('/', 1)[-1]}", files=(rel,))
+
+
+RULES += [
+    # 1.21.1 has no transmute recipes: Storage's component copying recipe with a material (its override) does the same
+    _exact(_TRANSMUTE, _COMPONENT_COPY, _DISPLAY + "DisplayContent.java"),
+    Regex(r"^import net\.minecraft\.data\.recipes\.TransmuteRecipeBuilder;\n", "", scope="all", flags=re.MULTILINE,
+          files=(_DISPLAY + "DisplayContent.java",)),
+    # 26.1's Item.getCraftingRemainder(ItemInstance) is NeoForge 21.1's stack-aware remainder pair
+    _exact(_REMAINDER_26, _REMAINDER_21, _DISPLAY + "DisplayItems.java"),
+    Regex(r"^import net\.minecraft\.world\.item\.ItemInstance;\n", "", scope="all", flags=re.MULTILINE,
+          files=(_DISPLAY + "DisplayItems.java",)),
+    # 26.1's Registry.getTags() is named sets; 1.21.1's getTagNames() gives the keys
+    Regex(r"BuiltInRegistries\.ITEM\.getTags\(\)\.forEach\(tag -> made\.add\(\"#\" \+ tag\.key\(\)\.location\(\)\)\)",
+          'BuiltInRegistries.ITEM.getTagNames().forEach(tag -> made.add("#" + tag.location()))',
+          scope="all", files=(_DISPLAY + "client/DisplayTemplateScreen.java",)),
+]

@@ -1,4 +1,4 @@
-// port-override: base=a876cd6f832d3dab
+// port-override: base=7e868329fb9c1a0d
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
@@ -44,8 +44,14 @@ final class FarmsModelProvider {
             cube(FarmsContent.LAB_HUB.get());
             cube(FarmsContent.FLUID_PORT.get());
             cube(FarmsContent.MIXER.get());
-            // 26.1's particle-only block: the fluid block draws nothing of its own, its particle is water's.
-            Block fluid = NutrientFluids.BASIC_BLOCK.get();
+            cube(FarmsContent.GEL_VAT.get());
+            // 26.1's particle-only blocks: a fluid block draws nothing of its own, its particle is water's.
+            fluid(NutrientFluids.BASIC_BLOCK.get());
+            fluid(NutrientFluids.ENRICHED_BLOCK.get());
+            fluid(NutrientFluids.ADVANCED_BLOCK.get());
+        }
+
+        private void fluid(Block fluid) {
             simpleBlock(fluid, models().getBuilder(BuiltInRegistries.BLOCK.getKey(fluid).getPath())
                     .texture("particle", mcLoc("block/water_still")));
         }
@@ -70,6 +76,8 @@ final class FarmsModelProvider {
             basicItem(FarmsContent.CANISTER_MEDIUM.get());
             basicItem(FarmsContent.CANISTER_LARGE.get());
             basicItem(NutrientFluids.BASIC_BUCKET.get());
+            basicItem(NutrientFluids.ENRICHED_BUCKET.get());
+            basicItem(NutrientFluids.ADVANCED_BUCKET.get());
         }
     }
 }
