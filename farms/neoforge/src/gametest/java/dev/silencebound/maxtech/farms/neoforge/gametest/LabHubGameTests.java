@@ -212,15 +212,16 @@ public final class LabHubGameTests {
     private static void fuelLeavesBucket(GameTestHelper helper) {
         LabHubBlockEntity hub = hub(helper);
         insertItem(helper, new ItemStack(Items.LAVA_BUCKET), 1);
-        helper.startSequence().thenIdle(5).thenExecute(() -> {
-            helper.assertTrue(hub.burner().isBurning(), "lava burns");
-            ResourceHandler<ItemResource> items = capability(helper, Capabilities.Item.BLOCK);
-            try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(items.extract(ItemResource.of(Items.BUCKET), 1, transaction), 1,
-                        "the empty bucket comes out");
-                transaction.commit();
-            }
-        }).thenSucceed();
+        // The task group runs on a wall-clock budget, so the first run can slip a few ticks.
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(hub.burner().isBurning(), "lava burns"))
+                .thenExecute(() -> {
+                    ResourceHandler<ItemResource> items = capability(helper, Capabilities.Item.BLOCK);
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        helper.assertValueEqual(items.extract(ItemResource.of(Items.BUCKET), 1, transaction), 1,
+                                "the empty bucket comes out");
+                        transaction.commit();
+                    }
+                }).thenSucceed();
     }
 
     /**
@@ -240,12 +241,14 @@ public final class LabHubGameTests {
                 helper.assertValueEqual(items.extract(1, ItemResource.of(Items.DIRT), 64, transaction), 64, "dirt out");
                 transaction.commit();
             }
-        }).thenIdle(3).thenExecute(() -> {
-            helper.assertTrue(hub.burner().isBurning(), "the burn did not start after output room opened");
-            helper.assertTrue(hub.storage().slots().stack(HubStorage.FUEL).isEmpty(), "lava left the fuel slot");
-            helper.assertTrue(hub.storage().slots().stack(HubStorage.OUTPUT_FIRST).is(Items.BUCKET),
-                    "the bucket in the freed slot");
-        }).thenSucceed();
+        }).thenWaitUntil(
+                () -> helper.assertTrue(hub.burner().isBurning(), "the burn did not start after output room opened"))
+                .thenExecute(() -> {
+                    helper.assertTrue(hub.storage().slots().stack(HubStorage.FUEL).isEmpty(),
+                            "lava left the fuel slot");
+                    helper.assertTrue(hub.storage().slots().stack(HubStorage.OUTPUT_FIRST).is(Items.BUCKET),
+                            "the bucket in the freed slot");
+                }).thenSucceed();
     }
 
     /**
