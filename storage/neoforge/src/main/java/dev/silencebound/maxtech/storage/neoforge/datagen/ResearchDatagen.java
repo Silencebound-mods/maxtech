@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.neoforge.ResearchNotesLootModifier;
 import dev.silencebound.maxtech.storage.neoforge.SkipTokenLootModifier;
 import dev.silencebound.maxtech.storage.research.DraftTree;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
@@ -39,7 +40,7 @@ final class ResearchDatagen {
         @Override
         protected void start() {
             add("skip_token", SkipTokenLootModifier.create());
-            add("research_notes", dev.silencebound.maxtech.storage.neoforge.ResearchNotesLootModifier.create());
+            add("research_notes", ResearchNotesLootModifier.create());
         }
     }
 }

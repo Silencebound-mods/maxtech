@@ -1,12 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
-import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
-import dev.silencebound.maxtech.storage.condition.ConditionContent;
-import dev.silencebound.maxtech.storage.sensor.SensorContent;
-import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.condition.ConditionContent;
+import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
+import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.p2p.P2PContent;
@@ -17,21 +14,24 @@ import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortShapes;
 import dev.silencebound.maxtech.storage.port.PortTier;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
-import dev.silencebound.maxtech.storage.terminal.TerminalContent;
-import dev.silencebound.maxtech.storage.world.WorldContent;
+import dev.silencebound.maxtech.storage.sensor.SensorContent;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import dev.silencebound.maxtech.storage.shim.models.ItemModelGenerators;
 import dev.silencebound.maxtech.storage.shim.models.ItemModelUtils;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import dev.silencebound.maxtech.storage.terminal.TerminalContent;
+import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
+import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
+import dev.silencebound.maxtech.storage.world.WorldContent;
+import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import java.util.List;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * Item models of the cable parts: the part's own boxes (as {@link PartType#boxes()} gives them for the north face), the

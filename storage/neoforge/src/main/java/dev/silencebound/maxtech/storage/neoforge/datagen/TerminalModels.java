@@ -3,17 +3,17 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 import static dev.silencebound.maxtech.storage.neoforge.datagen.ModelBoxes.at;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
-import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import dev.silencebound.maxtech.storage.shim.models.ModelTemplate;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The item terminal's models. The block is a full cube with a full-bright screen on its north face and the bezel on the

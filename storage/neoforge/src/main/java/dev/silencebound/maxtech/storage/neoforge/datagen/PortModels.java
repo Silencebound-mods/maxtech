@@ -6,20 +6,20 @@ import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.port.PortShapes;
 import dev.silencebound.maxtech.storage.port.PortTier;
-import java.util.List;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
 import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
 import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
 import dev.silencebound.maxtech.storage.shim.models.PropertyDispatch;
-import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The ports' models, one per tier and {@link PortMode}: the block is a plain full cube (owner, 2026-10-17) with the

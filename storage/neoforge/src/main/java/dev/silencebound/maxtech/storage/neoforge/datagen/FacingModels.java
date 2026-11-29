@@ -8,17 +8,17 @@ import dev.silencebound.maxtech.storage.p2p.P2PContent;
 import dev.silencebound.maxtech.storage.p2p.P2PKind;
 import dev.silencebound.maxtech.storage.research.source.SourceContent;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
-import dev.silencebound.maxtech.storage.world.WorldContent;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
-import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import dev.silencebound.maxtech.storage.world.WorldContent;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * Models of the devices that act on the block in front of them (owner decision 2026-10-07): a full cube drawn facing

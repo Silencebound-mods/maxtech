@@ -4,14 +4,14 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
-import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * Models of the two blocks with glass windows (B09 item 29): the crafting assembler (glass on its four sides, the

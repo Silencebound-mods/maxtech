@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.worldgen.WorldgenContent;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -11,6 +13,7 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
 /**
  * Where Storage's ores, deep data geodes and void geodes may generate: the biome tags their biome modifiers name and
@@ -24,8 +27,7 @@ final class StorageWorldgenTags {
     static final class Biomes extends TagsProvider<Biome> {
         Biomes(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
             super(output, Registries.BIOME, registries, MaxtechStorage.MOD_ID,
-                    new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(), java.util.Set.of(),
-                            false, null, null));
+                    new ExistingFileHelper(List.of(), Set.of(), false, null, null));
         }
 
         @Override
@@ -46,8 +48,7 @@ final class StorageWorldgenTags {
     static final class DimensionTypes extends TagsProvider<DimensionType> {
         DimensionTypes(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
             super(output, Registries.DIMENSION_TYPE, registries, MaxtechStorage.MOD_ID,
-                    new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(), java.util.Set.of(),
-                            false, null, null));
+                    new ExistingFileHelper(List.of(), Set.of(), false, null, null));
         }
 
         @Override

@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
-import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
-import net.minecraft.core.Direction;
 import dev.silencebound.maxtech.storage.shim.models.ElementBuilder;
 import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import dev.silencebound.maxtech.storage.shim.models.FaceBuilder;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import net.minecraft.core.Direction;
 import org.jspecify.annotations.Nullable;
 
 /**

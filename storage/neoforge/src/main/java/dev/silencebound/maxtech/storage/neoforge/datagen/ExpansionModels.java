@@ -5,19 +5,19 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionBlock;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionItem;
-import java.util.Set;
 import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
 import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
 import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
 import dev.silencebound.maxtech.storage.shim.models.PropertyDispatch;
-import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
 import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
 import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
 import dev.silencebound.maxtech.storage.shim.render.Material;
+import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import org.jspecify.annotations.Nullable;
 
 /**
