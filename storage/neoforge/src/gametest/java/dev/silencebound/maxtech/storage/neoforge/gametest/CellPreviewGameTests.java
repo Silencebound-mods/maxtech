@@ -20,26 +20,25 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Content previews in item tooltips: a cell leaving its drive carries a summary of its biggest kinds (without their
@@ -48,13 +47,14 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CellPreviewGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final Item[] ITEMS = {Items.STONE, Items.COBBLESTONE, Items.DIRT, Items.SAND, Items.GRAVEL,
             Items.OAK_LOG, Items.OAK_PLANKS, Items.GLASS, Items.IRON_INGOT, Items.GOLD_INGOT, Items.COAL,
             Items.REDSTONE, Items.LAPIS_LAZULI};
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -80,8 +80,9 @@ public final class CellPreviewGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -99,7 +100,7 @@ public final class CellPreviewGameTests {
             }
             CellGameTests.insert(cell, CellGameTests.named("big"), 500);
             ItemStack out = drive.removeCell();
-            CellContents contents = contents(helper, out);
+            CellContents contents = contents(out);
             helper.assertValueEqual(contents.kinds(), 14, "kinds counted");
             helper.assertValueEqual(contents.top().size(), TooltipBuilder.PREVIEW_MAX, "kinds kept");
             StackKey first = contents.top().getFirst().key();
@@ -140,7 +141,7 @@ public final class CellPreviewGameTests {
             CellInventory cell = CellGameTests.mounted(helper, drive, 0);
             CellGameTests.insert(cell, cobble, 9);
             ItemStack out = drive.removeCell();
-            helper.assertValueEqual(contents(helper, out).top().getFirst().amount(), 9L, "first summary");
+            helper.assertValueEqual(contents(out).top().getFirst().amount(), 9L, "first summary");
             drive.insertCell(out);
         }).thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory cell = CellGameTests.mounted(helper, drive, 0);
@@ -150,7 +151,7 @@ public final class CellPreviewGameTests {
             CellGameTests.insert(cell, cobble, 1);
             helper.assertValueEqual(cell.usedBytes(), bytes, "the test needs a change within a byte");
             ItemStack out = drive.removeCell();
-            helper.assertValueEqual(contents(helper, out).top().getFirst().amount(), 10L, "summary after the change");
+            helper.assertValueEqual(contents(out).top().getFirst().amount(), 10L, "summary after the change");
             drive.insertCell(out);
         }).thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
             CellGameTests.extract(CellGameTests.mounted(helper, drive, 0), cobble, 10);
@@ -196,10 +197,10 @@ public final class CellPreviewGameTests {
         helper.succeed();
     }
 
-    private static CellContents contents(GameTestHelper helper, ItemStack stack) {
+    private static CellContents contents(ItemStack stack) {
         CellContents contents = stack.get(ModDataComponents.CELL_CONTENTS.get());
         if (contents == null) {
-            throw helper.assertionException(Component.literal("No content summary on " + stack));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("No content summary on " + stack));
         }
         return contents;
     }
@@ -207,8 +208,7 @@ public final class CellPreviewGameTests {
     @SuppressWarnings("deprecation") // the override hook is deprecated for callers; tests call it like the tooltip
     private static List<Component> tooltip(ItemStack stack) {
         List<Component> lines = new ArrayList<>();
-        stack.getItem().appendHoverText(stack, Item.TooltipContext.EMPTY, TooltipDisplay.DEFAULT, lines::add,
-                TooltipFlag.NORMAL);
+        stack.getItem().appendHoverText(stack, Item.TooltipContext.EMPTY, lines, TooltipFlag.NORMAL);
         return lines;
     }
 }

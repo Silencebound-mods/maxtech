@@ -26,7 +26,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -49,8 +49,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The storage block (B09 item 27): many kinds in one block with a cell of its own, contents that leave only with the
@@ -103,22 +103,24 @@ public final class StorageBlockGameTests {
 
     static StorageBlockEntity block(GameTestHelper helper, BlockPos pos, StorageBlockTier tier) {
         helper.setBlock(pos, StorageBlockContent.block(tier).get());
-        return helper.getBlockEntity(pos, StorageBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                StorageBlockEntity.class);
     }
 
     /** The block's network once its cell is mounted and indexed; fails (to be retried) until then. */
     static NetworkState joined(GameTestHelper helper, StorageBlockEntity block) {
         NetworkState network = block.network();
         if (network == null || block.cell() == null) {
-            throw helper.assertionException(Component.literal("the storage block is in no network yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "the storage block is in no network yet");
         }
         return network;
     }
 
-    private static CellInventory cell(GameTestHelper helper, StorageBlockEntity block) {
+    private static CellInventory cell(StorageBlockEntity block) {
         CellInventory cell = block.cell();
         if (cell == null) {
-            throw helper.assertionException(Component.literal("the storage block has no cell mounted"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the storage block has no cell mounted");
         }
         return cell;
     }
@@ -164,7 +166,7 @@ public final class StorageBlockGameTests {
         List<StackKey> kinds = kinds(KINDS);
         helper.startSequence().thenWaitUntil(() -> joined(helper, block)).thenExecute(() -> {
             NetworkState network = joined(helper, block);
-            CellInventory cell = cell(helper, block);
+            CellInventory cell = cell(block);
             helper.assertValueEqual(cell.totalBytes(), StorageServerConfig.STORAGE_BLOCK_2_BYTES.getAsLong(),
                     "capacity of a storage block II");
             long expected = 0;
@@ -220,7 +222,7 @@ public final class StorageBlockGameTests {
             id[0] = block.cellId();
             helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
             ItemStack item = drops(helper, pos);
-            StorageBlockData data = data(helper, item);
+            StorageBlockData data = data(item);
             helper.assertValueEqual(data.id(), id[0], "cell id of the dropped block");
             helper.assertValueEqual(data.priority(), 4, "priority of the dropped block");
             helper.assertValueEqual(data.kinds(), KINDS + 1, "kinds on the dropped block");
@@ -228,44 +230,47 @@ public final class StorageBlockGameTests {
             helper.assertValueEqual(network.contents().amount(kinds.get(0)), 0L, "indexed after breaking");
             helper.assertTrue(CellGameTests.storage(helper).contains(id[0]), "the contents left the save data");
             place(helper, pos, item);
-        }).thenWaitUntil(() -> joined(helper, helper.getBlockEntity(pos, StorageBlockEntity.class))).thenExecute(() -> {
-            StorageBlockEntity placed = helper.getBlockEntity(pos, StorageBlockEntity.class);
-            NetworkState network = joined(helper, placed);
-            helper.assertValueEqual(placed.cellId(), id[0], "cell id after placing again");
-            helper.assertValueEqual(placed.priority(), 4, "priority after placing again");
-            for (int i = 0; i < kinds.size(); i++) {
-                helper.assertValueEqual(network.contents().amount(kinds.get(i)), i + 1L,
-                        "indexed after placing again: " + kinds.get(i));
-            }
-            helper.assertValueEqual(network.contents().amount(WATER), 1_000L, "water after placing again");
+        }).thenWaitUntil(() -> joined(helper, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, StorageBlockEntity.class))).thenExecute(() -> {
+                    StorageBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, pos, StorageBlockEntity.class);
+                    NetworkState network = joined(helper, placed);
+                    helper.assertValueEqual(placed.cellId(), id[0], "cell id after placing again");
+                    helper.assertValueEqual(placed.priority(), 4, "priority after placing again");
+                    for (int i = 0; i < kinds.size(); i++) {
+                        helper.assertValueEqual(network.contents().amount(kinds.get(i)), i + 1L,
+                                "indexed after placing again: " + kinds.get(i));
+                    }
+                    helper.assertValueEqual(network.contents().amount(WATER), 1_000L, "water after placing again");
 
-            Player creative = helper.makeMockPlayer(GameType.CREATIVE);
-            // The mock player's abilities do not follow its game mode.
-            creative.getAbilities().instabuild = true;
-            BlockState state = helper.getBlockState(pos);
-            BlockPos absolute = helper.absolutePos(pos);
-            state.getBlock().playerWillDestroy(helper.getLevel(), absolute, state, creative);
-            helper.getLevel().removeBlock(absolute, false);
-            ItemStack item = drops(helper, pos);
-            helper.assertValueEqual(data(helper, item).id(), id[0], "cell id of the block broken in creative mode");
+                    Player creative = helper.makeMockPlayer(GameType.CREATIVE);
+                    // The mock player's abilities do not follow its game mode.
+                    creative.getAbilities().instabuild = true;
+                    BlockState state = helper.getBlockState(pos);
+                    BlockPos absolute = helper.absolutePos(pos);
+                    state.getBlock().playerWillDestroy(helper.getLevel(), absolute, state, creative);
+                    helper.getLevel().removeBlock(absolute, false);
+                    ItemStack item = drops(helper, pos);
+                    helper.assertValueEqual(data(item).id(), id[0], "cell id of the block broken in creative mode");
 
-            StorageBlockEntity empty = block(helper, pos, StorageBlockTier.ONE);
-            List<ItemStack> plain = Block.getDrops(empty.getBlockState(), helper.getLevel(), absolute, empty);
-            helper.assertValueEqual(plain.size(), 1, "drops of an empty block");
-            helper.assertTrue(plain.get(0).get(StorageBlockContent.DATA.get()) == null, "an empty block carried data");
+                    StorageBlockEntity empty = block(helper, pos, StorageBlockTier.ONE);
+                    List<ItemStack> plain = Block.getDrops(empty.getBlockState(), helper.getLevel(), absolute, empty);
+                    helper.assertValueEqual(plain.size(), 1, "drops of an empty block");
+                    helper.assertTrue(plain.get(0).get(StorageBlockContent.DATA.get()) == null,
+                            "an empty block carried data");
 
-            // Burnt: the contents go to the network's recovery bin, as a destroyed cell's do.
-            BlockPos at = helper.absolutePos(NetworkGameTests.at(6));
-            ItemEntity entity = new ItemEntity(helper.getLevel(), at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5,
-                    item);
-            helper.getLevel().addFreshEntity(entity);
-            entity.hurtServer(helper.getLevel(), helper.getLevel().damageSources().lava(), 100);
-            helper.assertTrue(entity.isRemoved(), "the item burnt");
-            ControllerBlockEntity core = NetworkGameTests.controllerEntity(helper, controller);
-            helper.assertValueEqual(binned(core, kinds.get(KINDS - 1), helper.getLevel().getGameTime()), (long) KINDS,
-                    "in the bin");
-            helper.assertTrue(!CellGameTests.storage(helper).contains(id[0]), "still in the save data");
-        }).thenSucceed();
+                    // Burnt: the contents go to the network's recovery bin, as a destroyed cell's do.
+                    BlockPos at = helper.absolutePos(NetworkGameTests.at(6));
+                    ItemEntity entity = new ItemEntity(helper.getLevel(), at.getX() + 0.5, at.getY() + 0.5,
+                            at.getZ() + 0.5, item);
+                    helper.getLevel().addFreshEntity(entity);
+                    entity.hurt(helper.getLevel().damageSources().lava(), 100);
+                    helper.assertTrue(entity.isRemoved(), "the item burnt");
+                    ControllerBlockEntity core = NetworkGameTests.controllerEntity(helper, controller);
+                    helper.assertValueEqual(binned(core, kinds.get(KINDS - 1), helper.getLevel().getGameTime()),
+                            (long) KINDS, "in the bin");
+                    helper.assertTrue(!CellGameTests.storage(helper).contains(id[0]), "still in the save data");
+                }).thenSucceed();
     }
 
     private static long binned(ControllerBlockEntity core, StackKey key, long now) {
@@ -289,10 +294,11 @@ public final class StorageBlockGameTests {
         helper.assertTrue(player.getMainHandItem().isEmpty(), "the storage block item stayed in the hand");
     }
 
-    private static StorageBlockData data(GameTestHelper helper, ItemStack item) {
+    private static StorageBlockData data(ItemStack item) {
         StorageBlockData data = item.get(StorageBlockContent.DATA.get());
         if (data == null) {
-            throw helper.assertionException(Component.literal("the storage block item carries no data"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "the storage block item carries no data");
         }
         return data;
     }
@@ -328,7 +334,7 @@ public final class StorageBlockGameTests {
         }).thenExecute(() -> {
             NetworkState network = joined(helper, block);
             CellInventory driveCell = CellGameTests.mounted(helper, drive, 0);
-            CellInventory blockCell = cell(helper, block);
+            CellInventory blockCell = cell(block);
             helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 7), 7L, "cobblestone stored");
             helper.assertValueEqual(blockCell.amount(COBBLE), 7L, "cobblestone in the storage block (priority 5)");
             helper.assertValueEqual(driveCell.amount(COBBLE), 0L, "cobblestone in the drive (priority 0)");
@@ -350,7 +356,7 @@ public final class StorageBlockGameTests {
         StorageBlockEntity block = block(helper, pos, StorageBlockTier.ONE);
         long[] id = new long[1];
         helper.startSequence().thenWaitUntil(() -> joined(helper, block)).thenExecute(() -> {
-            CellInventory cell = cell(helper, block);
+            CellInventory cell = cell(block);
             CellGameTests.insert(cell, COBBLE, 100);
             id[0] = block.cellId();
             helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
@@ -364,24 +370,27 @@ public final class StorageBlockGameTests {
             helper.assertTrue(storage.restoreForTests(id[0], contents), "restoring the saved contents");
             helper.assertValueEqual(storage.keptKinds(id[0]), 1, "kept kinds in the save data");
             place(helper, pos, item);
-        }).thenWaitUntil(() -> joined(helper, helper.getBlockEntity(pos, StorageBlockEntity.class))).thenExecute(() -> {
-            StorageBlockEntity placed = helper.getBlockEntity(pos, StorageBlockEntity.class);
-            NetworkState network = joined(helper, placed);
-            CellInventory cell = cell(helper, placed);
-            helper.assertValueEqual(cell.keptKinds(), 1, "kept kinds after placing");
-            helper.assertValueEqual(placed.kinds(), 2, "kinds after placing, kept included");
-            helper.assertValueEqual(cell.usedBytes(),
-                    bytes(COBBLE, 100) + bytes(COBBLE, KeptEntriesGameTests.KEPT_COUNT),
-                    "bytes after placing, kept included");
-            helper.assertValueEqual(network.contents().amount(COBBLE), 100L, "cobblestone after placing");
-            helper.assertValueEqual(extract(network, COBBLE, 100), 100L, "cobblestone extracted");
-            helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
-            ItemStack item = drops(helper, pos);
-            StorageBlockData data = data(helper, item);
-            helper.assertValueEqual(data.id(), id[0], "cell id of a block holding only a kept entry");
-            helper.assertValueEqual(data.kept(), 1, "kept kinds on the item");
-            helper.assertValueEqual(CellGameTests.storage(helper).keptKinds(id[0]), 1, "kept kinds after breaking");
-        }).thenSucceed();
+        }).thenWaitUntil(() -> joined(helper, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, StorageBlockEntity.class))).thenExecute(() -> {
+                    StorageBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, pos, StorageBlockEntity.class);
+                    NetworkState network = joined(helper, placed);
+                    CellInventory cell = cell(placed);
+                    helper.assertValueEqual(cell.keptKinds(), 1, "kept kinds after placing");
+                    helper.assertValueEqual(placed.kinds(), 2, "kinds after placing, kept included");
+                    helper.assertValueEqual(cell.usedBytes(),
+                            bytes(COBBLE, 100) + bytes(COBBLE, KeptEntriesGameTests.KEPT_COUNT),
+                            "bytes after placing, kept included");
+                    helper.assertValueEqual(network.contents().amount(COBBLE), 100L, "cobblestone after placing");
+                    helper.assertValueEqual(extract(network, COBBLE, 100), 100L, "cobblestone extracted");
+                    helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
+                    ItemStack item = drops(helper, pos);
+                    StorageBlockData data = data(item);
+                    helper.assertValueEqual(data.id(), id[0], "cell id of a block holding only a kept entry");
+                    helper.assertValueEqual(data.kept(), 1, "kept kinds on the item");
+                    helper.assertValueEqual(CellGameTests.storage(helper).keptKinds(id[0]), 1,
+                            "kept kinds after breaking");
+                }).thenSucceed();
     }
 
     /**
@@ -411,29 +420,31 @@ public final class StorageBlockGameTests {
             helper.assertValueEqual(network.contents().amount(COBBLE), 100L, "cobblestone with the copy placed");
         }).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
-            StorageBlockEntity a = helper.getBlockEntity(first, StorageBlockEntity.class);
-            StorageBlockEntity b = helper.getBlockEntity(second, StorageBlockEntity.class);
+            StorageBlockEntity a = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    first, StorageBlockEntity.class);
+            StorageBlockEntity b = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    second, StorageBlockEntity.class);
             int active = (a.cell() != null ? 1 : 0) + (b.cell() != null ? 1 : 0);
             helper.assertValueEqual(active, 1, "blocks with the shared cell mounted");
             helper.assertValueEqual(network.contents().amount(WATER), 1_000L, "water with the copy placed");
             BlockPos activePos = a.cell() != null ? first : second;
             inactive[0] = a.cell() != null ? second : first;
             helper.getLevel().destroyBlock(helper.absolutePos(activePos), true);
-            helper.assertValueEqual(data(helper, drops(helper, activePos)).id(), id[0], "id of the active block");
+            helper.assertValueEqual(data(drops(helper, activePos)).id(), id[0], "id of the active block");
             helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "cobblestone with the active one broken");
             helper.getLevel().destroyBlock(helper.absolutePos(inactive[0]), true);
             ItemStack refused = drops(helper, inactive[0]);
-            helper.assertValueEqual(data(helper, refused).id(), id[0], "id of the inactive block");
+            helper.assertValueEqual(data(refused).id(), id[0], "id of the inactive block");
             // Placed again next to the controller: with both blocks gone, the second spot is cut off from it.
             place(helper, first, refused);
-        }).thenWaitUntil(() -> joined(helper, helper.getBlockEntity(first, StorageBlockEntity.class)))
-                .thenExecute(() -> {
-                    StorageBlockEntity placed = helper.getBlockEntity(first, StorageBlockEntity.class);
+        }).thenWaitUntil(() -> joined(helper, dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, first, StorageBlockEntity.class))).thenExecute(() -> {
+                    StorageBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, first, StorageBlockEntity.class);
                     helper.assertValueEqual(placed.cellId(), id[0], "cell id of the copy placed alone");
                     helper.assertValueEqual(CellGameTests.storage(helper).amount(id[0], COBBLE), 100L,
                             "cobblestone in the save data before");
-                    helper.assertValueEqual(cell(helper, placed).amount(COBBLE), 100L,
-                            "cobblestone in the copy's cell");
+                    helper.assertValueEqual(cell(placed).amount(COBBLE), 100L, "cobblestone in the copy's cell");
                     NetworkState network = joined(helper, placed);
                     helper.assertValueEqual(network.contents().amount(COBBLE), 100L, "cobblestone in the copy");
                     helper.assertValueEqual(network.contents().amount(WATER), 1_000L, "water in the copy");
@@ -456,13 +467,13 @@ public final class StorageBlockGameTests {
             joined(helper, b);
         }).thenExecute(() -> {
             NetworkState network = joined(helper, a);
-            CellGameTests.insert(cell(helper, a), COBBLE, 10);
-            CellGameTests.insert(cell(helper, b), dirt, 20);
+            CellGameTests.insert(cell(a), COBBLE, 10);
+            CellGameTests.insert(cell(b), dirt, 20);
             b.setPriority(3);
             long own = a.cellId();
             a.applyComponentsFromItemStack(b.toItemStack());
             helper.assertValueEqual(a.cellId(), own, "cell id after applying another block's item");
-            helper.assertValueEqual(cell(helper, a).amount(COBBLE), 10L, "own contents kept");
+            helper.assertValueEqual(cell(a).amount(COBBLE), 10L, "own contents kept");
             helper.assertValueEqual(a.priority(), 3, "priority taken from the item");
             helper.assertValueEqual(network.contents().amount(COBBLE), 10L, "cobblestone in the network");
             helper.assertValueEqual(network.contents().amount(dirt), 20L, "dirt in the network");

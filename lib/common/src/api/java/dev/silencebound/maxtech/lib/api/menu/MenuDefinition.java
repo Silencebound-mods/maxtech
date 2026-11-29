@@ -33,7 +33,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
@@ -532,7 +532,7 @@ public final class MenuDefinition<H> {
             if (slot >= tags) {
                 return null;
             }
-            List<Identifier> choices = FilterValue.tagChoices(carried);
+            List<ResourceLocation> choices = FilterValue.tagChoices(carried);
             return choice < choices.size() ? current.withTag(slot, choices.get(choice)) : null;
         }
     }

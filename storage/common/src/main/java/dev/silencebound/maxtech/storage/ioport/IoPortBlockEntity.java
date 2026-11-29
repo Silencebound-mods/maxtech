@@ -32,21 +32,20 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the cell slots are NeoForge's item resource handler, exposed as the port's item capability.
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 // PLATFORM-LEAK: every move is one NeoForge transfer transaction (PRD 7.2, never dupe or lose).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -240,7 +239,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         if (hasContents()) {
             stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    TypedEntityData.<BlockEntityType<?>>of(getType(), saveCustomOnly(registries)));
+                    dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.of(getType(), saveCustomOnly(registries)));
         }
         stack.applyComponents(collectComponents());
         return stack;
@@ -294,8 +293,11 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         for (int i = 0; i < INPUTS; i++) {
             refreshStats(i);
         }
@@ -316,9 +318,11 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         slots.deserialize(input.childOrEmpty(CELLS));
-        mode = IoPortMode.byId(input.getIntOr(MODE, IoPortMode.UNLOAD.id()));
-        output = IoPortOutput.byId(input.getIntOr(OUTPUT, IoPortOutput.WORK_DONE.id()));
-        cards.fill(input.getIntOr(CARDS, 0));
+        mode = IoPortMode
+                .byId(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, MODE, IoPortMode.UNLOAD.id()));
+        output = IoPortOutput.byId(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, OUTPUT, IoPortOutput.WORK_DONE.id()));
+        cards.fill(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, CARDS, 0));
         redstone.load(input);
         for (Pass pass : passes) {
             pass.reset();

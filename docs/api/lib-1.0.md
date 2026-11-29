@@ -118,6 +118,17 @@ The owner decided the findings of the 1.0 inventory on 2026-10-15; Lib 0.9.0 car
 6. **Lib-internal hook in the api.** Unchanged: `OwnerSecurity.setOpsBypassSource` stays `@ApiStatus.Internal` until
    the next major bump; `CarriedItems.unregister` exists for tests, documented.
 
+## Minecraft 1.21.1 (Lib 0.22.0)
+
+Lib moved from Minecraft 26.1.2 to 1.21.1 (NeoForge 21.1). Lib's own api keeps its names and signatures; the
+Minecraft and NeoForge types it names are 1.21.1's. Where 1.21.1 has no type that 26.1 has, the api names a stand-in
+of the same simple name and shape from `dev.silencebound.maxtech.lib.shim.*`: NeoForge 26.1.2's transfer api
+(`ResourceHandler`, `ItemResource`, `Transaction`, ...; vendored under LGPL-2.1-only, `lib/common/NOTICE-transfer.md`),
+26.1's saving api (`ValueInput`, `ValueOutput`), GUI input events and GameTest registration. These packages are
+**internal**: they are in the api jar because api signatures name them, but they are no api of their own and may
+change in any minor version; a later move to 26.1 replaces them with the real types. `checkApiJavadoc` and doclint skip
+them (they keep upstream's Javadoc), and so do Error Prone and NullAway.
+
 ## Breaking changes in Lib 0.9.0
 
 - `ConduitType.createState()` returns `Optional<ConduitState>` instead of a nullable `ConduitState`.

@@ -18,7 +18,6 @@ final class CarriedKeyRegistration {
 
     @SubscribeEvent
     static void registerKeys(RegisterKeyMappingsEvent event) {
-        event.registerCategory(CarriedKeys.CATEGORY);
         CarriedKeys.OPEN.setKeyConflictContext(KeyConflictContext.IN_GAME);
         event.register(CarriedKeys.OPEN);
     }

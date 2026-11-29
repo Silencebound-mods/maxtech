@@ -135,7 +135,7 @@ public final class JobQueue {
         if (!plan.tree().complete() && !CraftingMode.current().extended()) {
             return new Submission(Optional.empty(), Optional.of(Refusal.INCOMPLETE));
         }
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         CraftingJob job = CraftingJob.planned(plan, request.requester(), level.getGameTime());
         JobRun run = new JobRun(job.id(), origin, job.steps().size(), request.priority(), request.cpuTier());
         run.onEnd = request.onEnd();
@@ -156,7 +156,7 @@ public final class JobQueue {
 
     /** The unfinished jobs whose storage is {@code network}'s, in submission order. */
     public static List<CraftingJob> jobsOn(NetworkState network) {
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
         List<CraftingJob> out = new ArrayList<>();
         for (CraftingJob job : CraftingJobs.get(level).all()) {

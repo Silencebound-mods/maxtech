@@ -9,15 +9,15 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * {@code standalone.json} gives every value of Lib's server config a default, and neither built-in preset names a value
@@ -27,9 +27,9 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 public final class PresetGameTests {
     private static final String NAME = "presets_complete";
     private static final String LANG = "config_lang_complete";
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_1x1x1");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_1x1x1");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAME, () -> PresetGameTests::complete);
@@ -43,10 +43,14 @@ public final class PresetGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("presets"));
         event.registerTest(MaxtechLib.id(NAME),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechLib.id(NAME)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechLib.id(NAME)),
                         new TestData<>(environment, STRUCTURE, 20, 0, true)));
         event.registerTest(MaxtechLib.id(LANG),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechLib.id(LANG)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechLib.id(LANG)),
                         new TestData<>(environment, STRUCTURE, 20, 0, true)));
     }
 

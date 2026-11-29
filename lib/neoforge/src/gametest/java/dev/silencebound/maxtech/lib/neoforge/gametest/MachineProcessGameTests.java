@@ -43,17 +43,17 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.repository.PackRepository;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -68,15 +68,14 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -100,20 +99,19 @@ public final class MachineProcessGameTests {
             "machine_process_input_taken", "machine_process_deferred_energy", "machine_process_deferred_energy_saved",
             "machine_process_deferred_energy_other_recipe"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            Registries.TEST_FUNCTION);
+            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechLib.MOD_ID, Registries.BLOCK);
     static final RegistryEntry<Block, MachineBlock> BLOCK = BLOCKS.register("test_process_machine",
-            id -> new MachineBlock(
-                    BlockBehaviour.Properties.of().strength(1.5F).setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new MachineBlock(BlockBehaviour.Properties.of().strength(1.5F)));
     private static final Registrar<BlockEntityType<?>> ENTITIES = Registrars.create(MaxtechLib.MOD_ID,
             Registries.BLOCK_ENTITY_TYPE);
-    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineEntity>> ENTITY = ENTITIES
-            .register("test_process_machine", () -> new BlockEntityType<>(MachineEntity::new, Set.of(BLOCK.get())));
+    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineEntity>> ENTITY = ENTITIES.register(
+            "test_process_machine", () -> new BlockEntityType<>(MachineEntity::new, Set.of(BLOCK.get()), null));
 
     /** Reloads the server's datapacks, so it runs in a batch of its own. */
     private static final String RELOAD = "machine_process_reload";
     private static final String PACK = "maxtech_lib_machine_reload";
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
     private static final BlockPos MACHINE = new BlockPos(1, 0, 1);
     private static final BlockPos LEVER = MACHINE.east();
     /** Ticks a sleeping machine is watched for runs; an IDLE backoff would run about five times in it. */
@@ -149,13 +147,18 @@ public final class MachineProcessGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("machine_process"));
         for (String name : NAMES) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, STRUCTURE, 300, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, STRUCTURE, 300, 0, true)));
         }
-        Identifier reload = MaxtechLib.id(RELOAD);
-        event.registerTest(reload, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, reload),
-                new TestData<>(event.registerEnvironment(reload), STRUCTURE, 600, 0, true)));
+        ResourceLocation reload = MaxtechLib.id(RELOAD);
+        event.registerTest(reload,
+                new FunctionGameTestInstance(ResourceKey
+                        .create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, reload),
+                        new TestData<>(event.registerEnvironment(reload), STRUCTURE, 600, 0, true)));
     }
 
     private static MachineEntity place(GameTestHelper helper) {
@@ -165,7 +168,7 @@ public final class MachineProcessGameTests {
 
     private static MachineEntity machine(GameTestHelper helper) {
         if (!(helper.getLevel().getBlockEntity(helper.absolutePos(MACHINE)) instanceof MachineEntity machine)) {
-            throw helper.assertionException("No machine block entity");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine block entity");
         }
         return machine;
     }
@@ -380,27 +383,26 @@ public final class MachineProcessGameTests {
             helper.assertFalse(first.process.started(), "removed machine still started");
             MachineEntity again = place(helper);
             again.process.stop();
-            again.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+            again.loadWithComponents(tag, registries);
             again.process.start(helper.getLevel(), helper.absolutePos(MACHINE));
             helper.assertValueEqual(again.process.progress(), saved[0], "progress after loading");
             assertSlot(helper, again, 0, Items.COBBLESTONE, 2);
             loaded[0] = again;
         }).thenExecuteAfter(1, () -> {
-            helper.assertTrue(loaded(helper, loaded).process.progress() > saved[0], "the loaded run started over");
-        }).thenWaitUntil(() -> assertSlot(helper, loaded(helper, loaded), 2, Items.GRAVEL, 1)).thenIdle(15)
-                .thenExecute(() -> {
-                    assertSlot(helper, loaded(helper, loaded), 0, Items.COBBLESTONE, 0);
-                    assertSlot(helper, loaded(helper, loaded), 2, Items.GRAVEL, 1);
-                    assertSlot(helper, loaded(helper, loaded), 3, Items.FLINT, 1);
-                    assertSlot(helper, first, 2, Items.GRAVEL, 0);
-                }).thenSucceed();
+            helper.assertTrue(loaded(loaded).process.progress() > saved[0], "the loaded run started over");
+        }).thenWaitUntil(() -> assertSlot(helper, loaded(loaded), 2, Items.GRAVEL, 1)).thenIdle(15).thenExecute(() -> {
+            assertSlot(helper, loaded(loaded), 0, Items.COBBLESTONE, 0);
+            assertSlot(helper, loaded(loaded), 2, Items.GRAVEL, 1);
+            assertSlot(helper, loaded(loaded), 3, Items.FLINT, 1);
+            assertSlot(helper, first, 2, Items.GRAVEL, 0);
+        }).thenSucceed();
     }
 
     /** The machine loaded in {@link #save}; fails the test, not the server, when an earlier step failed first. */
-    private static MachineEntity loaded(GameTestHelper helper, @Nullable MachineEntity[] loaded) {
+    private static MachineEntity loaded(@Nullable MachineEntity[] loaded) {
         MachineEntity machine = loaded[0];
         if (machine == null) {
-            throw helper.assertionException("No machine loaded");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine loaded");
         }
         return machine;
     }
@@ -426,7 +428,7 @@ public final class MachineProcessGameTests {
         machine.process.start(level, pos);
         helper.startSequence().thenExecuteAfter(1, () -> {
             helper.assertValueEqual(machine.process.progress(), 1L, "progress after the first step");
-            helper.assertValueEqual(machine.process.recipe().map(holder -> holder.id().identifier()),
+            helper.assertValueEqual(machine.process.recipe().map(holder -> holder.id()),
                     Optional.of(MaxtechLib.id("test_process/plain")), "recipe");
             assertSlot(helper, machine, 0, Items.COBBLESTONE, 2);
             machine.process.stop();
@@ -575,13 +577,13 @@ public final class MachineProcessGameTests {
                     helper.setBlock(MACHINE, Blocks.AIR);
                     MachineEntity again = place(helper);
                     again.process.stop();
-                    again.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
+                    again.loadWithComponents(tag, registries);
                     again.process.start(helper.getLevel(), helper.absolutePos(MACHINE));
                     network.add(again.energy);
                     again.slots.set(0, new ItemStack(Items.IRON_INGOT));
                     loaded[0] = again;
-                }).thenWaitUntil(() -> assertSlot(helper, loaded(helper, loaded), 2, Items.IRON_NUGGET, 18))
-                .thenWaitUntil(() -> assertStatus(helper, loaded(helper, loaded), MachineStatus.IDLE)).thenIdle(2)
+                }).thenWaitUntil(() -> assertSlot(helper, loaded(loaded), 2, Items.IRON_NUGGET, 18))
+                .thenWaitUntil(() -> assertStatus(helper, loaded(loaded), MachineStatus.IDLE)).thenIdle(2)
                 .thenExecute(() -> {
                     helper.assertValueEqual(1000 - buffer.stored(), 100L, "MU drawn for two runs of 50");
                     network.dispose();
@@ -651,7 +653,8 @@ public final class MachineProcessGameTests {
 
     /** The MU paid and not yet used in a machine's saved tag. */
     private static long paid(CompoundTag machine) {
-        return machine.getCompoundOrEmpty("process").getLongOr("paid", 0);
+        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(machine, "process"), "paid", 0);
     }
 
     /** Draining the output tank wakes a machine that slept because its tank output did not fit. */
@@ -714,12 +717,10 @@ public final class MachineProcessGameTests {
         }).thenWaitUntil(() -> helper.assertTrue(reloads.get(0).isDone(), "clean-up reload running"))
                 .thenWaitUntil(() -> assertAsleep(helper, machine, MachineStatus.NO_RECIPE)).thenExecute(() -> {
                     write(pack.resolve("pack.mcmeta"),
-                            "{\"pack\": {\"description\": \"machine reload test\", \"min_format\": "
-                                    + SharedConstants.DATA_PACK_FORMAT_MAJOR + ", \"max_format\": "
-                                    + SharedConstants.DATA_PACK_FORMAT_MAJOR + "}}");
+                            "{\"pack\": {\"description\": \"machine reload test\", \"pack_format\": "
+                                    + SharedConstants.DATA_PACK_FORMAT + "}}");
                     write(pack.resolve("data/maxtech_lib/recipe/test_process/reloaded.json"),
-                            "{\"type\": \"maxtech_lib:test_process\", \"mode\": \"a\", \"inputs\": [{\"ingredient\": "
-                                    + "\"minecraft:dirt\"}], \"outputs\": [{\"item\": {\"id\": "
+                            "{\"type\": \"maxtech_lib:test_process\", \"mode\": \"a\", \"inputs\": [{\"ingredient\": {\"item\": \"minecraft:dirt\"}}], \"outputs\": [{\"item\": {\"id\": "
                                     + "\"minecraft:coarse_dirt\"}}], \"duration\": 2}");
                     packs.reload();
                     List<String> with = new ArrayList<>(before);
@@ -776,8 +777,8 @@ public final class MachineProcessGameTests {
         }
 
         @Override
-        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-                @Nullable Orientation orientation, boolean movedByPiston) {
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+                boolean movedByPiston) {
             if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof MachineEntity machine) {
                 machine.redstone.neighbourChanged(level, pos);
             }
@@ -855,8 +856,11 @@ public final class MachineProcessGameTests {
         }
 
         @Override
-        protected void saveAdditional(ValueOutput out) {
-            super.saveAdditional(out);
+        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.saveAdditional(portTag, portRegistries);
             slots.save(out.child("items"));
             water.save(out.child("water"));
             lava.save(out.child("lava"));
@@ -865,8 +869,11 @@ public final class MachineProcessGameTests {
         }
 
         @Override
-        protected void loadAdditional(ValueInput in) {
-            super.loadAdditional(in);
+        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.loadAdditional(portTag, portRegistries);
             in.child("items").ifPresent(slots::load);
             in.child("water").ifPresent(water::load);
             in.child("lava").ifPresent(lava::load);

@@ -1,19 +1,19 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import com.mojang.math.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.storage.controller.ControllerFace;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuConnections;
 import java.util.List;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.resources.model.cuboid.CuboidFace;
-import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.world.level.BlockAndTintGetter;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
+import dev.silencebound.maxtech.lib.shim.client.render.CuboidFace;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
 
 /**
  * A crafting CPU block's model (B09 item 28): connected textures, so a formed cluster reads as one machine. Every face

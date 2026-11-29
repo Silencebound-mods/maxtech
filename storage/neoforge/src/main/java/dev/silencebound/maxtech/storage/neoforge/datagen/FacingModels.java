@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
-import com.mojang.math.Quadrant;
+import dev.silencebound.maxtech.lib.shim.client.render.Quadrant;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorContent;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
@@ -9,16 +9,16 @@ import dev.silencebound.maxtech.storage.p2p.P2PKind;
 import dev.silencebound.maxtech.storage.research.source.SourceContent;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.model.ModelLocationUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * Models of the devices that act on the block in front of them (owner decision 2026-10-07): a full cube drawn facing
@@ -29,7 +29,7 @@ import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemp
  */
 final class FacingModels {
     /** The connector on every directional device's back. */
-    static final Identifier BACK = MaxtechStorage.id("block/port/stub_end");
+    static final ResourceLocation BACK = MaxtechStorage.id("block/port/stub_end");
 
     private static final TextureSlot FRONT = TextureSlot.FRONT;
     private static final TextureSlot SIDE = TextureSlot.SIDE;
@@ -52,16 +52,18 @@ final class FacingModels {
         }
     }
 
-    private static void block(BlockModelGenerators blockModels, Block block, Identifier front, Identifier side) {
-        Identifier model = model(blockModels, ModelLocationUtils.getModelLocation(block), front, side);
+    private static void block(BlockModelGenerators blockModels, Block block, ResourceLocation front,
+            ResourceLocation side) {
+        ResourceLocation model = model(blockModels, ModelLocationUtils.getModelLocation(block), front, side);
         blockModels.blockStateOutput.accept(MultiVariantGenerator
                 .dispatch(block, BlockModelGenerators.plainVariant(model)).with(BlockModelGenerators.ROTATION_FACING));
     }
 
     /** The cube model {@code id}: {@code front} on north, the connector on south, {@code side} turned on the rest. */
-    static Identifier model(BlockModelGenerators blockModels, Identifier id, Identifier front, Identifier side) {
+    static ResourceLocation model(BlockModelGenerators blockModels, ResourceLocation id, ResourceLocation front,
+            ResourceLocation side) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
                 .requiredTextureSlot(SIDE).requiredTextureSlot(BACK_SLOT).requiredTextureSlot(TextureSlot.PARTICLE);
         builder.element(element -> element.from(0, 0, 0).to(16, 16, 16).allFaces((face, f) -> {
             TextureSlot slot = switch (face) {
@@ -90,7 +92,7 @@ final class FacingModels {
         };
     }
 
-    private static Identifier id(String name) {
+    private static ResourceLocation id(String name) {
         return MaxtechStorage.id("block/" + name);
     }
 }

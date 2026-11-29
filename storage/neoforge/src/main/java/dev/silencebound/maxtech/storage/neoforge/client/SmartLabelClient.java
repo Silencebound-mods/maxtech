@@ -15,6 +15,7 @@ final class SmartLabelClient {
 
     @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(SmartLabelContent.BLOCK_ENTITY.get(), SmartLabelRenderer::new);
+        event.registerBlockEntityRenderer(SmartLabelContent.BLOCK_ENTITY.get(),
+                dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer.of(SmartLabelRenderer::new));
     }
 }

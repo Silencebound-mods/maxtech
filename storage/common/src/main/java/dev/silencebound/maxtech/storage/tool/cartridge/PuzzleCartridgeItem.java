@@ -17,7 +17,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -27,7 +27,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -40,7 +39,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class PuzzleCartridgeItem extends Item {
     /** The node id cartridge sessions run under; not a research node. */
-    public static final Identifier NODE = MaxtechStorage.id("puzzle_cartridge");
+    public static final ResourceLocation NODE = MaxtechStorage.id("puzzle_cartridge");
     public static final String DESCRIPTION_KEY = "tooltip.maxtech_storage.puzzle_cartridge";
     public static final String BLANK_KEY = "tooltip.maxtech_storage.puzzle_cartridge.blank";
     public static final String WRITTEN_KEY = "tooltip.maxtech_storage.puzzle_cartridge.written";
@@ -60,7 +59,7 @@ public final class PuzzleCartridgeItem extends Item {
 
     /** A new puzzle for a blank cartridge: an enabled puzzle picked at random, at the configured difficulty. */
     public static @Nullable CartridgeData write(RandomSource random) {
-        List<Identifier> enabled = new ArrayList<>();
+        List<ResourceLocation> enabled = new ArrayList<>();
         for (PuzzleType<?> type : PuzzleTypes.all()) {
             if (StorageServerConfig.puzzleEnabled(type.id())) {
                 enabled.add(type.id());
@@ -69,13 +68,18 @@ public final class PuzzleCartridgeItem extends Item {
         if (enabled.isEmpty()) {
             return null;
         }
-        enabled.sort(Comparator.comparing(Identifier::toString));
+        enabled.sort(Comparator.comparing(ResourceLocation::toString));
         return new CartridgeData(enabled.get(random.nextInt(enabled.size())),
                 PuzzleType.clampDifficulty(StorageServerConfig.CARTRIDGE_DIFFICULTY.getAsInt()), random.nextLong());
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.SUCCESS;
         }
@@ -122,7 +126,7 @@ public final class PuzzleCartridgeItem extends Item {
      * A puzzle of {@link #NODE} was solved: uses up the player's matching cartridge and credits the team. Nothing
      * happens when no matching cartridge is left (the player dropped it meanwhile).
      */
-    public static void solved(ServerPlayer player, Identifier node, Identifier puzzle, int difficulty) {
+    public static void solved(ServerPlayer player, ResourceLocation node, ResourceLocation puzzle, int difficulty) {
         if (!NODE.equals(node) || !Research.active()) {
             return;
         }
@@ -136,7 +140,8 @@ public final class PuzzleCartridgeItem extends Item {
                 stack.shrink(1);
                 long points = CartridgeCredit.points(Research.pointsPerToken(),
                         StorageServerConfig.CARTRIDGE_CREDIT_PERCENT.getAsInt());
-                Research.addPoints(player.level().getServer(), Research.team(player, false), points);
+                Research.addPoints(java.util.Objects.requireNonNull(player.level().getServer()),
+                        Research.team(player, false), points);
                 player.sendSystemMessage(Component.translatable(SOLVED_KEY, points));
                 return;
             }
@@ -144,8 +149,9 @@ public final class PuzzleCartridgeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         builder.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
         CartridgeData data = stack.get(ModDataComponents.CARTRIDGE.get());
         if (data == null) {

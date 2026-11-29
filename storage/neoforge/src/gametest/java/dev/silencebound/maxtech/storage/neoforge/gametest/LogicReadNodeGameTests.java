@@ -34,9 +34,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
@@ -44,7 +44,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The read node types of batch 2 in a real controller: each value follows the network when it changes (energy drawn,
@@ -53,7 +53,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicReadNodeGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
@@ -90,26 +90,26 @@ public final class LogicReadNodeGameTests {
         }
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity,
-            int graph) {
-        return entity.worker().evaluator(graph)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph " + graph + " is paused")));
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int graph) {
+        return entity.worker().evaluator(graph).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
     }
 
     /** Output {@code output} of node 1 of graph {@code graph}. */
-    private static long out(GameTestHelper helper, LogicControllerBlockEntity entity, int graph, String output) {
-        LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity, graph);
+    private static long out(LogicControllerBlockEntity entity, int graph, String output) {
+        LogicEvaluator<LogicKey> evaluator = evaluator(entity, graph);
         return evaluator.value(evaluator.graph().slot(1, output));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity, int graphs) {
         for (int g = 0; g < graphs; g++) {
-            helper.assertTrue(evaluator(helper, entity, g).runs() > 0, "graph " + g + " has not run yet");
+            helper.assertTrue(evaluator(entity, g).runs() > 0, "graph " + g + " has not run yet");
         }
     }
 
     /** A powered controller at x 1, a drive with one cell of {@code cellType} at x 2, a logic controller at x 3. */
-    private static LogicControllerBlockEntity driveSetUp(GameTestHelper helper, String owner, Identifier cellType) {
+    private static LogicControllerBlockEntity driveSetUp(GameTestHelper helper, String owner,
+            ResourceLocation cellType) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         DriveBlockEntity drive = CellGameTests.drive(helper, NetworkGameTests.at(2));
         drive.insertCell(CellGameTests.cell(cellType, 1));
@@ -136,11 +136,11 @@ public final class LogicReadNodeGameTests {
             entity.worker().setGraph(2, "Missing", graph(NodeTypes.ENERGY, "bank"));
         }).thenWaitUntil(() -> ran(helper, entity, 3)).thenIdle(SETTLE).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
-            helper.assertValueEqual(out(helper, entity, 0, "stored"), network.storedEnergy(), "stored at the start");
-            helper.assertValueEqual(out(helper, entity, 0, "capacity"), network.energyCapacity(), "capacity");
-            helper.assertValueEqual(out(helper, entity, 1, "stored"), network.storedEnergy(), "the labelled core");
-            helper.assertValueEqual(out(helper, entity, 2, "stored"), 0L, "a label no device carries");
-            helper.assertValueEqual(out(helper, entity, 2, "percent"), 0L, "no capacity, no percent");
+            helper.assertValueEqual(out(entity, 0, "stored"), network.storedEnergy(), "stored at the start");
+            helper.assertValueEqual(out(entity, 0, "capacity"), network.energyCapacity(), "capacity");
+            helper.assertValueEqual(out(entity, 1, "stored"), network.storedEnergy(), "the labelled core");
+            helper.assertValueEqual(out(entity, 2, "stored"), 0L, "a label no device carries");
+            helper.assertValueEqual(out(entity, 2, "percent"), 0L, "no capacity, no percent");
             runs[0] = entity.worker().runs();
             long capacity = network.energyCapacity();
             // Down to a quarter of the capacity in one go.
@@ -148,9 +148,9 @@ public final class LogicReadNodeGameTests {
                     .tryConsume(network.storedEnergy() - capacity / 4), "drew FE");
         }).thenIdle(SETTLE).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
-            helper.assertValueEqual(out(helper, entity, 0, "stored"), network.storedEnergy(), "stored after drawing");
-            helper.assertValueEqual(out(helper, entity, 0, "percent"), 25L, "percent full");
-            helper.assertValueEqual(out(helper, entity, 1, "percent"), 25L, "the labelled core");
+            helper.assertValueEqual(out(entity, 0, "stored"), network.storedEnergy(), "stored after drawing");
+            helper.assertValueEqual(out(entity, 0, "percent"), 25L, "percent full");
+            helper.assertValueEqual(out(entity, 1, "percent"), 25L, "the labelled core");
             helper.assertValueEqual(entity.worker().runs(), runs[0] + 2, "one run each for the two that changed");
         }).thenSucceed();
     }
@@ -165,19 +165,19 @@ public final class LogicReadNodeGameTests {
         }).thenWaitUntil(() -> ran(helper, entity, 2)).thenWaitUntil(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             helper.assertTrue(network.totalBytes() > 0, "the cell is mounted");
-            helper.assertValueEqual(out(helper, entity, 0, "total_bytes"), network.totalBytes(), "total bytes");
-            helper.assertValueEqual(out(helper, entity, 0, "free_bytes"), network.totalBytes(), "an empty cell");
+            helper.assertValueEqual(out(entity, 0, "total_bytes"), network.totalBytes(), "total bytes");
+            helper.assertValueEqual(out(entity, 0, "free_bytes"), network.totalBytes(), "an empty cell");
         }).thenIdle(SETTLE).thenExecute(() -> {
             runs[0] = entity.worker().runs();
             NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 640);
         }).thenIdle(SETTLE).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             helper.assertTrue(network.usedBytes() > 0, "the cobble went into the cell");
-            helper.assertValueEqual(out(helper, entity, 0, "free_bytes"), network.totalBytes() - network.usedBytes(),
+            helper.assertValueEqual(out(entity, 0, "free_bytes"), network.totalBytes() - network.usedBytes(),
                     "free bytes after the insert");
-            helper.assertValueEqual(out(helper, entity, 0, "percent"), network.usedBytes() * 100 / network.totalBytes(),
+            helper.assertValueEqual(out(entity, 0, "percent"), network.usedBytes() * 100 / network.totalBytes(),
                     "percent full");
-            helper.assertValueEqual(out(helper, entity, 1, "total_bytes"), 0L, "a label no device carries");
+            helper.assertValueEqual(out(entity, 1, "total_bytes"), 0L, "a label no device carries");
             helper.assertValueEqual(entity.worker().runs(), runs[0] + 1, "one run for the insert");
         }).thenSucceed();
     }
@@ -196,8 +196,8 @@ public final class LogicReadNodeGameTests {
                     NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), WATER, 3_000), 3_000L,
                     "water stored");
         }).thenIdle(5).thenExecute(() -> {
-            helper.assertValueEqual(out(helper, entity, 0, "amount_mb"), 3_000L, "by fluid");
-            helper.assertValueEqual(out(helper, entity, 1, "amount_mb"), 3_000L, "by tag");
+            helper.assertValueEqual(out(entity, 0, "amount_mb"), 3_000L, "by fluid");
+            helper.assertValueEqual(out(entity, 1, "amount_mb"), 3_000L, "by tag");
             helper.assertValueEqual(entity.worker().runs(), runs[0] + 2, "one run each");
         }).thenSucceed();
     }
@@ -218,8 +218,8 @@ public final class LogicReadNodeGameTests {
             NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 5);
             NetworkGameTests.insert(network, ItemKey.of(Items.BIRCH_LOG), 3);
         }).thenIdle(3).thenExecute(() -> {
-            helper.assertValueEqual(out(helper, entity, 0, "count"), 8L, "both kinds of log");
-            helper.assertValueEqual(out(helper, entity, 1, "count"), 0L, "a tag with no items in the network");
+            helper.assertValueEqual(out(entity, 0, "count"), 8L, "both kinds of log");
+            helper.assertValueEqual(out(entity, 1, "count"), 0L, "a tag with no items in the network");
             helper.assertValueEqual(entity.worker().runs(), runs[0] + 1, "one run for both inserts");
             NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 10);
         }).thenIdle(3).thenExecute(
@@ -236,7 +236,8 @@ public final class LogicReadNodeGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(NetworkGameTests.at(3), CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class);
         host.setPatterns(List.of(crafting(Items.STICK, 4, Items.OAK_PLANKS, 2)));
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(5), LogicContent.CONTROLLER.get());
@@ -248,37 +249,38 @@ public final class LogicReadNodeGameTests {
             entity.worker().setGraph(0, "Sticks", graph(NodeTypes.CRAFT_STATUS, "item", LogicKey.of(STICK)));
         }).thenWaitUntil(() -> {
             ran(helper, entity, 1);
-            helper.assertValueEqual(out(helper, entity, 0, "free_cpus"), 1L, "the CPU is free");
-            helper.assertValueEqual(out(helper, entity, 0, "running"), 0L, "nothing running");
+            helper.assertValueEqual(out(entity, 0, "free_cpus"), 1L, "the CPU is free");
+            helper.assertValueEqual(out(entity, 0, "running"), 0L, "nothing running");
         }).thenIdle(3).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             NetworkGameTests.insert(network, PLANKS, 8);
             runs[0] = entity.worker().runs();
-            job[0] = submitSticks(helper, network);
+            job[0] = submitSticks(network);
         }).thenIdle(5).thenExecute(() -> {
-            helper.assertValueEqual(out(helper, entity, 0, "running"), 1L, "the job runs");
-            helper.assertValueEqual(out(helper, entity, 0, "waiting"), 0L, "none waits");
-            helper.assertValueEqual(out(helper, entity, 0, "free_cpus"), 0L, "the CPU is busy");
+            helper.assertValueEqual(out(entity, 0, "running"), 1L, "the job runs");
+            helper.assertValueEqual(out(entity, 0, "waiting"), 0L, "none waits");
+            helper.assertValueEqual(out(entity, 0, "free_cpus"), 0L, "the CPU is busy");
             helper.assertValueEqual(entity.worker().runs(), runs[0] + 1, "one run for submitting and starting");
-            job[1] = submitSticks(helper, LogicControllerGameTests.network(helper, entity));
+            job[1] = submitSticks(LogicControllerGameTests.network(helper, entity));
         }).thenIdle(3).thenExecute(() -> {
-            helper.assertValueEqual(out(helper, entity, 0, "waiting"), 1L, "the second job waits for the CPU");
-            helper.assertValueEqual(out(helper, entity, 0, "running"), 1L, "the first still runs");
+            helper.assertValueEqual(out(entity, 0, "waiting"), 1L, "the second job waits for the CPU");
+            helper.assertValueEqual(out(entity, 0, "running"), 1L, "the first still runs");
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), job[1]), "cancelled the waiting one");
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), job[0]), "cancelled the running one");
         }).thenWaitUntil(() -> {
-            helper.assertValueEqual(out(helper, entity, 0, "waiting"), 0L, "none waits after the cancels");
-            helper.assertValueEqual(out(helper, entity, 0, "running"), 0L, "nothing running after the cancel");
-            helper.assertValueEqual(out(helper, entity, 0, "free_cpus"), 1L, "the CPU is free again");
+            helper.assertValueEqual(out(entity, 0, "waiting"), 0L, "none waits after the cancels");
+            helper.assertValueEqual(out(entity, 0, "running"), 0L, "nothing running after the cancel");
+            helper.assertValueEqual(out(entity, 0, "free_cpus"), 1L, "the CPU is free again");
         }).thenSucceed();
     }
 
     /** Plans eight sticks now and queues them for a player; fails the test on a refusal. */
-    private static UUID submitSticks(GameTestHelper helper, NetworkState network) {
+    private static UUID submitSticks(NetworkState network) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 8);
         Optional<CraftingJob> submitted = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID())).job();
-        return submitted.orElseThrow(() -> helper.assertionException(Component.literal("job refused"))).id();
+        return submitted.orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("job refused"))
+                .id();
     }
 
     /**
@@ -302,7 +304,7 @@ public final class LogicReadNodeGameTests {
             entity.worker().setGraph(0, "Any", graph(NodeTypes.CRAFT_STATUS, ""));
         }).thenWaitUntil(() -> {
             ran(helper, entity, 1);
-            helper.assertValueEqual(out(helper, entity, 0, "free_cpus"), 1L, "the subnet's CPU");
+            helper.assertValueEqual(out(entity, 0, "free_cpus"), 1L, "the subnet's CPU");
         }).thenSucceed();
     }
 

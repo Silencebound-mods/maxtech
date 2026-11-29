@@ -12,7 +12,8 @@ public class ContentBlockTagsProvider extends BlockTagsProvider {
 
     public ContentBlockTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries,
             Content content) {
-        super(output, registries, content.modId());
+        super(output, registries, content.modId(), new net.neoforged.neoforge.common.data.ExistingFileHelper(
+                java.util.List.of(), java.util.Set.of(), false, null, null));
         this.content = content;
     }
 

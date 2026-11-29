@@ -21,8 +21,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,7 +32,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Smart defaults of displays: a fresh panel placed against a chest, a machine or a plain block takes the face that fits
@@ -40,7 +40,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayAttachedGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -75,7 +75,8 @@ public final class DisplayAttachedGameTests {
                 Direction.SOUTH);
         helper.setBlock(pos, state);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, null, ItemStack.EMPTY);
-        return helper.getBlockEntity(pos, DisplayPanelBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                DisplayPanelBlockEntity.class);
     }
 
     private static List<DisplayUpdate> updates(List<DisplayGameTests.Sent> sent, DisplayPanelBlockEntity panel) {
@@ -121,7 +122,8 @@ public final class DisplayAttachedGameTests {
     private static void chestItems(GameTestHelper helper) {
         BlockPos chestPos = new BlockPos(3, 1, 3);
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                chestPos, ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         chest.setItem(1, new ItemStack(Items.COBBLESTONE, 10));
         chest.setItem(2, new ItemStack(Items.IRON_INGOT, 5));
@@ -147,7 +149,8 @@ public final class DisplayAttachedGameTests {
     private static void chestFill(GameTestHelper helper) {
         BlockPos chestPos = new BlockPos(3, 1, 3);
         helper.setBlock(chestPos, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(chestPos, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                chestPos, ChestBlockEntity.class);
         for (int i = 0; i < chest.getContainerSize(); i++) {
             chest.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         }

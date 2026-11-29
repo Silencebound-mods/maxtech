@@ -2,13 +2,13 @@ package dev.silencebound.maxtech.lib.inventory;
 
 import dev.silencebound.maxtech.lib.api.inventory.SlotRole;
 // PLATFORM-LEAK: a NeoForge item handler over Lib's slots (ADR-0002).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * {@link LibItemSlots} with the slots' roles applied: only {@link SlotRole#INPUT} slots take anything, and only

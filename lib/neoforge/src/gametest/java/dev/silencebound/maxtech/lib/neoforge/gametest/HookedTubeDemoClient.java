@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.neoforge.gametest;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitModelHook;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.RegisterConduitModelsEvent;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,7 +21,7 @@ public final class HookedTubeDemoClient {
     static void register(RegisterConduitModelsEvent event) {
         event.register(ConduitApiGameTests.HOOKED_TUBE, new ConduitModelHook() {
             @Override
-            public Set<Identifier> sprites() {
+            public Set<ResourceLocation> sprites() {
                 return Set.of();
             }
         });

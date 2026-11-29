@@ -13,7 +13,7 @@ import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -120,9 +120,9 @@ public final class TemplateLayout {
     /** A widget's width in font pixels, without its padding. */
     static int width(DisplayTemplate.Widget widget) {
         return switch (widget) {
-            case DisplayTemplate.Bar _ -> BAR_WIDTH;
-            case DisplayTemplate.Light _ -> LIGHT;
-            case DisplayTemplate.Icon _ -> ICON;
+            case DisplayTemplate.Bar unused0 -> BAR_WIDTH;
+            case DisplayTemplate.Light unused1 -> LIGHT;
+            case DisplayTemplate.Icon unused2 -> ICON;
         };
     }
 

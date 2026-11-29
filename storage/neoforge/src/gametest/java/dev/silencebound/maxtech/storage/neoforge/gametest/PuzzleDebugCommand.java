@@ -27,7 +27,7 @@ public final class PuzzleDebugCommand {
     @SubscribeEvent
     static void register(RegisterCommandsEvent event) {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("maxtech_storage_puzzle")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS));
         for (PuzzleType<?> type : List.of(PuzzleContent.SIGNAL_ROUTING, PuzzleContent.MASK_ALIGNMENT,
                 PuzzleContent.BYTE_PACKING, PuzzleContent.WAVEFORM_TUNING)) {
             root.then(Commands.literal(type.id().getPath())

@@ -15,8 +15,8 @@ import dev.silencebound.maxtech.lib.api.conduit.model.ConduitQuad;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitTexture;
 import java.util.List;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import net.minecraft.resources.ResourceLocation;
+import dev.silencebound.maxtech.lib.shim.misc.ARGB;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.AABB;
@@ -76,8 +76,8 @@ class ConduitGeometryTest {
     @Test
     void overlaysFollowTheirEnds() {
         ConduitType type = type(0.5F, 0x112233);
-        ConduitLook look = ConduitLook.solid(Identifier.fromNamespaceAndPath("test", "end"),
-                Identifier.fromNamespaceAndPath("test", "core"), 0x353529, 0xFF6400);
+        ConduitLook look = ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("test", "end"),
+                ResourceLocation.fromNamespaceAndPath("test", "core"), 0x353529, 0xFF6400);
         List<ConduitQuad> quads = ConduitGeometry.body(look, new ConduitBodyKey(type, DyeColor.BLUE, EAST_WEST, 0));
         assertEquals(2, count(quads, ConduitTexture.OVERLAY));
         for (ConduitQuad quad : quads) {
@@ -132,7 +132,7 @@ class ConduitGeometryTest {
     }
 
     private static ConduitType type(float thickness, int colour) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test", colour, thickness,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"), "test", colour, thickness,
                 () -> (ItemLike) () -> {
                     throw new UnsupportedOperationException();
                 });

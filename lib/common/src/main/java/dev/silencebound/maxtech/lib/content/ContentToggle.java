@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ItemLike;
 import org.jspecify.annotations.Nullable;
@@ -32,13 +32,13 @@ import org.jspecify.annotations.Nullable;
  * Register toggles during mod construction; everything else is thread-safe to read afterwards.
  */
 public final class ContentToggle {
-    private static final Map<Identifier, ContentToggle> TOGGLES = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, ContentToggle> TOGGLES = new ConcurrentHashMap<>();
 
-    private final Identifier id;
+    private final ResourceLocation id;
     private final BooleanSupplier enabled;
     private final List<Supplier<? extends ItemLike>> hidden = new CopyOnWriteArrayList<>();
 
-    private ContentToggle(Identifier id, BooleanSupplier enabled) {
+    private ContentToggle(ResourceLocation id, BooleanSupplier enabled) {
         this.id = id;
         this.enabled = enabled;
     }
@@ -49,7 +49,7 @@ public final class ContentToggle {
      * @throws IllegalStateException
      *             if {@code id} is registered already
      */
-    public static ContentToggle register(Identifier id, BooleanSupplier enabled) {
+    public static ContentToggle register(ResourceLocation id, BooleanSupplier enabled) {
         ContentToggle toggle = new ContentToggle(id, enabled);
         if (TOGGLES.putIfAbsent(id, toggle) != null) {
             throw new IllegalStateException("Content toggle " + id + " is registered twice");
@@ -58,7 +58,7 @@ public final class ContentToggle {
     }
 
     /** The toggle {@code id}, or {@code null} if none is registered. */
-    public static @Nullable ContentToggle get(Identifier id) {
+    public static @Nullable ContentToggle get(ResourceLocation id) {
         return TOGGLES.get(id);
     }
 
@@ -66,7 +66,7 @@ public final class ContentToggle {
      * Whether the toggle {@code id} is on. An unknown id reads as on, so a recipe naming the toggle of a mod that is
      * not installed is left to its other conditions.
      */
-    public static boolean isEnabled(Identifier id) {
+    public static boolean isEnabled(ResourceLocation id) {
         ContentToggle toggle = TOGGLES.get(id);
         return toggle == null || toggle.isEnabled();
     }
@@ -88,7 +88,7 @@ public final class ContentToggle {
         return items == null ? Set.of() : items;
     }
 
-    public Identifier id() {
+    public ResourceLocation id() {
         return id;
     }
 

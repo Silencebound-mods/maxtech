@@ -1,3 +1,4 @@
+// port-override: base=18ff8dc3adc984e2
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -8,21 +9,22 @@ import dev.silencebound.maxtech.lib.client.ghost.GhostSet;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Draws {@link GhostBlocks}: the faces of every filled cell in one {@code debugQuads} batch (translucent, depth-tested,
- * no depth write, so real blocks hide ghosts behind them) and the outlines of every cell in one {@code lines} batch.
- * Cells farther than {@code highlights.renderDistance} from the camera are skipped. Two submissions per frame however
- * many cells are shown, and nothing is allocated per frame. Clears the ghosts on leaving a world. Client thread.
+ * Draws {@link GhostBlocks}: the faces of every filled cell in one translucent batch
+ * ({@link HighlightRenderTypes#ghostFaces()}: depth-tested, no depth write, so real blocks hide ghosts behind them) and
+ * the outlines of every cell in one {@code lines} batch. Cells farther than {@code highlights.renderDistance} from the
+ * camera are skipped. Two batches per frame however many cells are shown, and nothing is allocated per frame. Clears
+ * the ghosts on leaving a world. Client thread.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 final class GhostClient {
@@ -42,12 +44,15 @@ final class GhostClient {
     }
 
     @SubscribeEvent
-    static void submit(SubmitCustomGeometryEvent event) {
+    static void render(RenderLevelStageEvent event) {
+        if (!event.getStage().equals(RenderLevelStageEvent.Stage.AFTER_PARTICLES)) {
+            return;
+        }
         GhostBlocks ghosts = GhostBlocks.client();
         if (ghosts.isEmpty()) {
             return;
         }
-        Vec3 camera = event.getLevelRenderState().cameraRenderState.pos;
+        Vec3 camera = event.getCamera().getPosition();
         int distance = ClientConfig.highlightRenderDistance();
         List<GhostSet> shown = ghosts.shown();
         boolean anyFilled = false;
@@ -60,18 +65,21 @@ final class GhostClient {
                 }
             }
         }
-        SubmitNodeCollector collector = event.getSubmitNodeCollector();
-        PoseStack poseStack = event.getPoseStack();
+        PoseStack.Pose pose = event.getPoseStack().last();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         OUTLINES.prepare(shown, camera, distance);
-        collector.submitCustomGeometry(poseStack, RenderTypes.lines(), OUTLINES);
+        OUTLINES.render(pose, buffers.getBuffer(RenderType.lines()));
+        buffers.endBatch(RenderType.lines());
         if (anyFilled) {
+            RenderType faces = HighlightRenderTypes.ghostFaces();
             FACES.prepare(shown, camera, distance);
-            collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), FACES);
+            FACES.render(pose, buffers.getBuffer(faces));
+            buffers.endBatch(faces);
         }
     }
 
     /** What both batches share: the shown sets, the camera and the range. One instance per batch, reused. */
-    private abstract static class Batch implements SubmitNodeCollector.CustomGeometryRenderer {
+    private abstract static class Batch {
         List<GhostSet> shown = List.of();
         double cameraX;
         double cameraY;
@@ -93,14 +101,15 @@ final class GhostClient {
             double dz = BlockPos.getZ(pos) + 0.5 - cameraZ;
             return dx * dx + dy * dy + dz * dz <= maxDistanceSquared;
         }
+
+        @SuppressWarnings("UnusedMethod") // the shape both batches share; each is drawn through its own type
+        abstract void render(PoseStack.Pose pose, VertexConsumer buffer);
     }
 
     /** The outline of every cell: inset for filled cells, outset for outline cells, in the opaque colour. */
     private static final class Outlines extends Batch {
         @Override
-        public void render(PoseStack.Pose pose, VertexConsumer buffer) {
-            float width = Minecraft.getInstance().gameRenderer
-                    .getGameRenderState().windowRenderState.appropriateLineWidth;
+        void render(PoseStack.Pose pose, VertexConsumer buffer) {
             for (int s = 0; s < shown.size(); s++) {
                 GhostSet set = shown.get(s);
                 for (int i = 0; i < set.size(); i++) {
@@ -113,7 +122,7 @@ final class GhostClient {
                     float y = (float) (BlockPos.getY(pos) - cameraY);
                     float z = (float) (BlockPos.getZ(pos) - cameraZ);
                     BoxLines.box(buffer, pose, x - grow, y - grow, z - grow, x + 1 + grow, y + 1 + grow, z + 1 + grow,
-                            set.colour(i) | 0xFF000000, width);
+                            set.colour(i) | 0xFF000000);
                 }
             }
         }
@@ -122,7 +131,7 @@ final class GhostClient {
     /** The six faces of every filled cell's inset cube in its translucent colour. */
     private static final class Faces extends Batch {
         @Override
-        public void render(PoseStack.Pose pose, VertexConsumer buffer) {
+        void render(PoseStack.Pose pose, VertexConsumer buffer) {
             for (int s = 0; s < shown.size(); s++) {
                 GhostSet set = shown.get(s);
                 for (int i = 0; i < set.size(); i++) {

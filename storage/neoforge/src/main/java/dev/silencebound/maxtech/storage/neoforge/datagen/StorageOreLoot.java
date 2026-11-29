@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.storage.material.VoidCrystalContent;
 import net.minecraft.world.level.block.AmethystClusterBlock;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.advancements.criterion.ItemPredicate;
+import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.ItemTags;
@@ -57,15 +57,13 @@ final class StorageOreLoot extends BlockLootSubProvider {
             dropWhenSilkTouch(stages.get(i));
         }
         HolderLookup.RegistryLookup<Enchantment> enchantments = registries.lookupOrThrow(Registries.ENCHANTMENT);
-        HolderLookup.RegistryLookup<Item> items = registries.lookupOrThrow(Registries.ITEM);
-        add(stages.getLast(),
-                block -> createSilkTouchDispatchTable(block,
-                        LootItem.lootTableItem(shard).apply(SetItemCountFunction.setCount(ConstantValue.exactly(4.0F)))
-                                .apply(ApplyBonusCount.addOreBonusCount(enchantments.getOrThrow(Enchantments.FORTUNE)))
-                                .when(MatchTool.toolMatches(
-                                        ItemPredicate.Builder.item().of(items, ItemTags.CLUSTER_MAX_HARVESTABLES)))
-                                .otherwise(applyExplosionDecay(block, LootItem.lootTableItem(shard)
-                                        .apply(SetItemCountFunction.setCount(ConstantValue.exactly(2.0F)))))));
+
+        add(stages.getLast(), block -> createSilkTouchDispatchTable(block,
+                LootItem.lootTableItem(shard).apply(SetItemCountFunction.setCount(ConstantValue.exactly(4.0F)))
+                        .apply(ApplyBonusCount.addOreBonusCount(enchantments.getOrThrow(Enchantments.FORTUNE)))
+                        .when(MatchTool.toolMatches(ItemPredicate.Builder.item().of(ItemTags.CLUSTER_MAX_HARVESTABLES)))
+                        .otherwise(applyExplosionDecay(block, LootItem.lootTableItem(shard)
+                                .apply(SetItemCountFunction.setCount(ConstantValue.exactly(2.0F)))))));
     }
 
     @Override

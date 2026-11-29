@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.save;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Turns saved data of one {@link SaveFormat} version into the next. Steps are pure: they read and change only the tag
@@ -18,5 +18,5 @@ public interface MigrationStep {
      *            a private copy of the saved data in the step's source version; the step may change it in place
      * @return the data in the next version (usually {@code tag} itself); the version key is set by the caller
      */
-    CompoundTag apply(Identifier kind, CompoundTag tag);
+    CompoundTag apply(ResourceLocation kind, CompoundTag tag);
 }

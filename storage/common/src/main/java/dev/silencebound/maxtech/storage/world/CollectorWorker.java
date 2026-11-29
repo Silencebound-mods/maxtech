@@ -12,7 +12,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 // PLATFORM-LEAK: every store is a network transfer in a NeoForge transaction (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The collector (PRD 7.2, Devices): pulls item entities within {@code world.collector.radius} blocks of the device into

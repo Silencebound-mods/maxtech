@@ -14,13 +14,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: every move between the network and the player is a NeoForge transfer transaction (PRD 7.2).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
+import dev.silencebound.maxtech.lib.shim.transfer.item.PlayerInventoryWrapper;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -193,7 +193,7 @@ public final class DisplayTerminal {
     private static @Nullable NetworkState usable(Player player, NetworkDevice device, DisplaySettings settings,
             BlockPos pos, AccessLevel level) {
         NetworkState network = device.deviceLink().network();
-        if (network == null || item(settings) == null || !player.isWithinBlockInteractionRange(pos, 1.0)
+        if (network == null || item(settings) == null || !player.canInteractWithBlock(pos, 1.0)
                 || !network.accessLevel(player).atLeast(level)) {
             return null;
         }

@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -66,7 +66,7 @@ public final class ResearchContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ResearchTerminalBlockEntity>> TERMINAL_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("research_terminal",
-                    () -> new BlockEntityType<>(ResearchTerminalBlockEntity::new, Set.of(TERMINAL.get())));
+                    () -> new BlockEntityType<>(ResearchTerminalBlockEntity::new, Set.of(TERMINAL.get()), null));
 
     /** The research terminal as a part on a cable's face (area P); converts 1:1 with the block. */
     public static final RegistryEntry<Item, PartItem> TERMINAL_PART_ITEM = ModContent.CONTENT
@@ -76,8 +76,8 @@ public final class ResearchContent {
                     .unlockedBy("has_research_terminal", recipes.has(TERMINAL_TAG)).save(recipes.output()))
             .recipe((recipes, item) -> recipes.shapeless(RecipeCategory.MISC, TERMINAL.item().get())
                     .requires(TERMINAL_PART_TAG)
-                    .unlockedBy("has_research_terminal_part", recipes.has(TERMINAL_PART_TAG)).save(recipes.output(),
-                            ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("research_terminal_from_part"))))
+                    .unlockedBy("has_research_terminal_part", recipes.has(TERMINAL_PART_TAG))
+                    .save(recipes.output(), MaxtechStorage.id("research_terminal_from_part")))
             .creativeTab().register();
     public static final PartType TERMINAL_PART = PartTypes.register(new PartType(MaxtechStorage.id("research_terminal"),
             TERMINAL_PART_ITEM, List.of(new AABB(2, 2, 0, 14, 14, 2)), ResearchTerminalPart::new));
@@ -103,11 +103,11 @@ public final class ResearchContent {
                     "Tier " + tier + ": " + DraftTree.TIERS.get(tier));
             ModContent.CONTENT.translation(ResearchNode.tierMaterialKey(tier), DraftTree.TIER_MATERIALS.get(tier));
         }
-        java.util.Set<Identifier> unlocks = new java.util.LinkedHashSet<>();
+        java.util.Set<ResourceLocation> unlocks = new java.util.LinkedHashSet<>();
         for (DraftTree.Draft draft : DraftTree.NODES) {
             unlocks.addAll(draft.node().unlocks());
         }
-        for (Identifier unlock : unlocks) {
+        for (ResourceLocation unlock : unlocks) {
             ModContent.CONTENT.translation(ResearchNode.unlockKey(unlock), DraftTree.unlockName(unlock));
         }
         for (String branch : DraftTree.BRANCHES) {

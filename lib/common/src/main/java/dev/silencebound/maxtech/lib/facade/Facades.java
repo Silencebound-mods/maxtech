@@ -26,8 +26,9 @@ public final class Facades {
      * entity. That excludes glass, slabs, leaves, chests and conduits themselves.
      */
     public static boolean canMimic(BlockState state) {
-        return state.isSolidRender() && !state.hasBlockEntity() && state.getRenderShape() == RenderShape.MODEL
-                && !(state.getBlock() instanceof ConduitBlock);
+        return state.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE,
+                net.minecraft.core.BlockPos.ZERO) && !state.hasBlockEntity()
+                && state.getRenderShape() == RenderShape.MODEL && !(state.getBlock() instanceof ConduitBlock);
     }
 
     /** The state a facade crafted from {@code stack} looks like, or {@code null} if the stack is no usable block. */

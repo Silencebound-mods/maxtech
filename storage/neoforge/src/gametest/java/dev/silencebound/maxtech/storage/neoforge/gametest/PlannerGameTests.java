@@ -27,7 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.tags.ItemTags;
@@ -35,7 +35,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -109,15 +109,16 @@ public final class PlannerGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(patterns);
         return host;
     }
 
-    private static NetworkState network(GameTestHelper helper, CraftingTestContent.Host host) {
+    private static NetworkState network(CraftingTestContent.Host host) {
         NetworkState network = host.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the pattern host is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern host is in no network");
         }
         return network;
     }
@@ -131,8 +132,8 @@ public final class PlannerGameTests {
                 List.of(crafting(Items.OAK_PLANKS, 4, List.of(in(new PatternIngredient.ItemTag(ItemTags.LOGS), 1))),
                         crafting(Items.STICK, 4, List.of(in(exact(Items.OAK_PLANKS), 2)))));
         AtomicReference<CraftingPlanner.Result> result = new AtomicReference<>();
-        helper.startSequence().thenWaitUntil(() -> network(helper, host)).thenExecute(() -> {
-            NetworkState network = network(helper, host);
+        helper.startSequence().thenWaitUntil(() -> network(host)).thenExecute(() -> {
+            NetworkState network = network(host);
             NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 1);
             NetworkGameTests.insert(network, ItemKey.of(Items.BIRCH_LOG), 9);
             NetworkGameTests.insert(network, PLANKS, 1);
@@ -155,8 +156,8 @@ public final class PlannerGameTests {
                 List.of(crafting(Items.MUD, 1, List.of(in(exact(Items.WATER_BUCKET), 1), in(exact(Items.DIRT), 1))),
                         crafting(Items.PACKED_MUD, 1, List.of(in(exact(Items.MUD), 1), in(exact(Items.BUCKET), 1))),
                         crafting(Items.STICK, 4, List.of(in(exact(Items.OAK_PLANKS), 2)))));
-        helper.startSequence().thenWaitUntil(() -> network(helper, host)).thenExecute(() -> {
-            NetworkState network = network(helper, host);
+        helper.startSequence().thenWaitUntil(() -> network(host)).thenExecute(() -> {
+            NetworkState network = network(host);
             NetworkGameTests.insert(network, ItemKey.of(Items.WATER_BUCKET), 1);
             NetworkGameTests.insert(network, ItemKey.of(Items.DIRT), 1);
             PlanTree<StackKey> mud = CraftingPlanner.planNow(network, ItemKey.of(Items.PACKED_MUD), 1).tree();
@@ -172,8 +173,8 @@ public final class PlannerGameTests {
         CraftingTestContent.Host host = setUp(helper,
                 List.of(crafting(Items.STICK, 4, List.of(in(exact(Items.OAK_PLANKS), 2))),
                         crafting(Items.TORCH, 4, List.of(in(exact(Items.COAL), 1), in(exact(Items.STICK), 1)))));
-        helper.startSequence().thenWaitUntil(() -> network(helper, host)).thenExecute(() -> {
-            NetworkState network = network(helper, host);
+        helper.startSequence().thenWaitUntil(() -> network(host)).thenExecute(() -> {
+            NetworkState network = network(host);
             NetworkGameTests.insert(network, PLANKS, 2);
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 4);
             UUID player = UUID.randomUUID();
@@ -239,8 +240,8 @@ public final class PlannerGameTests {
                     List.of(in(exact(items.get(2 * i + 1)), 1), in(exact(items.get(2 * i + 2)), 1))));
         }
         CraftingTestContent.Host host = setUp(helper, patterns);
-        helper.startSequence().thenWaitUntil(() -> network(helper, host)).thenExecute(() -> {
-            NetworkState network = network(helper, host);
+        helper.startSequence().thenWaitUntil(() -> network(host)).thenExecute(() -> {
+            NetworkState network = network(host);
             for (int i = inner; i < items.size(); i++) {
                 NetworkGameTests.insert(network, ItemKey.of(items.get(i)), 64);
             }

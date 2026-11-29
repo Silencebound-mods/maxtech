@@ -20,17 +20,17 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Item models, read from the mod's resources the way the client would resolve them: every Storage item has an item
@@ -39,7 +39,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ItemModelGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String[] NAMES = {"item_models_resolve", "item_models_tinted_vanilla"};
 
     static {
@@ -61,8 +61,9 @@ public final class ItemModelGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 100, 0, true)));
         }
     }
 
@@ -70,17 +71,20 @@ public final class ItemModelGameTests {
     private static void resolve(GameTestHelper helper) {
         int items = 0;
         for (Item item : BuiltInRegistries.ITEM) {
-            Identifier id = BuiltInRegistries.ITEM.getKey(item);
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
             if (!shipped(id)) {
                 continue;
             }
             items++;
-            JsonObject definition = json("assets/" + id.getNamespace() + "/items/" + id.getPath() + ".json")
-                    .orElseThrow(() -> fail(helper, "no item definition for " + id));
+            JsonObject definition = json(path(id.withPrefix("item/"), "models", ".json")).map(model -> {
+                JsonObject plain = new JsonObject();
+                plain.addProperty("model", id.withPrefix("item/").toString());
+                return plain;
+            }).orElseThrow(() -> fail("no item model for " + id));
             List<String> models = new ArrayList<>();
             collectModels(definition, models);
             for (String model : models) {
-                checkModel(helper, id, Identifier.parse(model), new HashSet<>());
+                checkModel(helper, id, ResourceLocation.parse(model), new HashSet<>());
             }
         }
         helper.assertTrue(items > 100, "only " + items + " items checked");
@@ -93,31 +97,32 @@ public final class ItemModelGameTests {
      */
     private static void tintedVanilla(GameTestHelper helper) {
         for (MaterialLooks.Form form : MaterialLooks.Form.values()) {
-            Identifier model = form.model();
-            JsonObject json = json(path(model, "models", ".json")).orElseThrow(() -> fail(helper, "no model " + model));
+            ResourceLocation model = form.model();
+            JsonObject json = json(path(model, "models", ".json")).orElseThrow(() -> fail("no model " + model));
             for (Map.Entry<String, JsonElement> texture : json.getAsJsonObject("textures").entrySet()) {
-                Identifier used = Identifier.parse(texture.getValue().getAsString());
-                helper.assertTrue(used.getNamespace().equals(Identifier.DEFAULT_NAMESPACE),
+                ResourceLocation used = ResourceLocation.parse(texture.getValue().getAsString());
+                helper.assertTrue(used.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE),
                         model + " draws " + used + ", not a vanilla texture");
             }
-            helper.assertValueEqual(Identifier.parse(json.getAsJsonObject("textures").get("layer0").getAsString()),
+            helper.assertValueEqual(
+                    ResourceLocation.parse(json.getAsJsonObject("textures").get("layer0").getAsString()),
                     form.texture(), model + " layer0");
             int users = 0;
             for (Item item : BuiltInRegistries.ITEM) {
-                Identifier id = BuiltInRegistries.ITEM.getKey(item);
+                ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
                 if (!shipped(id)) {
                     continue;
                 }
-                JsonObject definition = json("assets/" + id.getNamespace() + "/items/" + id.getPath() + ".json")
-                        .orElse(new JsonObject());
-                List<String> models = new ArrayList<>();
-                collectModels(definition, models);
-                if (!models.contains(model.toString())) {
+                JsonObject own = json(path(id.withPrefix("item/"), "models", ".json")).orElse(new JsonObject());
+                JsonObject ownTextures = own.getAsJsonObject("textures");
+                boolean child = own.has("parent") && own.get("parent").getAsString().equals(model.toString());
+                boolean drawsShared = ownTextures != null && ownTextures.has("layer0")
+                        && ResourceLocation.parse(ownTextures.get("layer0").getAsString()).equals(form.texture());
+                if (!child && !drawsShared) {
                     continue;
                 }
                 users++;
-                JsonObject inner = definition.getAsJsonObject("model");
-                helper.assertTrue(inner.has("tints") && !inner.getAsJsonArray("tints").isEmpty(),
+                helper.assertTrue(own.has("neoforge_data") && own.getAsJsonObject("neoforge_data").has("layers"),
                         id + " is not tinted");
                 helper.assertTrue(!exists(path(id.withPrefix("item/"), "textures", ".png")),
                         id + " still has a texture of its own");
@@ -128,21 +133,22 @@ public final class ItemModelGameTests {
     }
 
     /** Checks {@code model} (and its parents in a mod's namespace) exists and every texture it names exists. */
-    private static void checkModel(GameTestHelper helper, Identifier item, Identifier model, Set<Identifier> seen) {
-        if (model.getNamespace().equals(Identifier.DEFAULT_NAMESPACE) || !seen.add(model)) {
+    private static void checkModel(GameTestHelper helper, ResourceLocation item, ResourceLocation model,
+            Set<ResourceLocation> seen) {
+        if (model.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE) || !seen.add(model)) {
             return;
         }
         JsonObject json = json(path(model, "models", ".json"))
-                .orElseThrow(() -> fail(helper, item + ": model " + model + " is missing"));
+                .orElseThrow(() -> fail(item + ": model " + model + " is missing"));
         if (json.has("textures")) {
             for (Map.Entry<String, JsonElement> texture : json.getAsJsonObject("textures").entrySet()) {
                 String value = texture.getValue().getAsString();
                 if (value.startsWith("#")) {
                     continue;
                 }
-                Identifier used = Identifier.parse(value);
+                ResourceLocation used = ResourceLocation.parse(value);
                 // The server's classpath has no vanilla assets; vanilla textures are checked by id where they matter.
-                if (used.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) {
+                if (used.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)) {
                     continue;
                 }
                 helper.assertTrue(exists(path(used, "textures", ".png")),
@@ -150,7 +156,7 @@ public final class ItemModelGameTests {
             }
         }
         if (json.has("parent")) {
-            checkModel(helper, item, Identifier.parse(json.get("parent").getAsString()), seen);
+            checkModel(helper, item, ResourceLocation.parse(json.get("parent").getAsString()), seen);
         }
     }
 
@@ -173,11 +179,11 @@ public final class ItemModelGameTests {
     }
 
     /** A Storage item the mod ships; the GameTest source set's own items are named {@code test_...} and have none. */
-    private static boolean shipped(Identifier id) {
+    private static boolean shipped(ResourceLocation id) {
         return id.getNamespace().equals(MaxtechStorage.MOD_ID) && !id.getPath().startsWith("test_");
     }
 
-    private static String path(Identifier id, String folder, String extension) {
+    private static String path(ResourceLocation id, String folder, String extension) {
         return "assets/" + id.getNamespace() + "/" + folder + "/" + id.getPath() + extension;
     }
 
@@ -197,7 +203,7 @@ public final class ItemModelGameTests {
         }
     }
 
-    private static RuntimeException fail(GameTestHelper helper, String message) {
-        return helper.assertionException(Component.literal(message));
+    private static RuntimeException fail(String message) {
+        return new net.minecraft.gametest.framework.GameTestAssertException(message);
     }
 }

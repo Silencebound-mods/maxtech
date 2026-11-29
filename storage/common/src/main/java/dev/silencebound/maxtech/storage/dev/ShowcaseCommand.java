@@ -54,9 +54,9 @@ public final class ShowcaseCommand {
                                                 BlockPosArgument.getBlockPos(context, "wall"),
                                                 IntegerArgumentType.getInteger(context, "step"))))));
         return Commands.literal("maxtech_storage")
-                .then(showcase.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)))
-                .then(scene().requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)))
-                .then(LogicGraphCommand.build().requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)))
+                .then(showcase.requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS)))
+                .then(scene().requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS)))
+                .then(LogicGraphCommand.build().requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS)))
                 .then(steps);
     }
 
@@ -135,7 +135,7 @@ public final class ShowcaseCommand {
         }
         ShowcaseShots.Pose pose = SceneSites.pose(scene, origin.get().getX(), origin.get().getY(), origin.get().getZ());
         player.teleportTo(source.getLevel(), pose.x(), pose.y() - player.getEyeHeight(), pose.z(), Set.of(), pose.yaw(),
-                pose.pitch(), true);
+                pose.pitch());
         return 1;
     }
 
@@ -168,8 +168,12 @@ public final class ShowcaseCommand {
                     .translatable(Showcase.Messages.STATION,
                             Component.literal(station.id()).withStyle(ChatFormatting.AQUA),
                             Component.translatable(station.summaryKey()))
-                    .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand(command))
-                            .withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
+                    .withStyle(style -> style
+                            .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                                    net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, command))
+                            .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
+                                    net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
+                                    Component.literal(command))));
             source.sendSuccess(() -> line, false);
         }
         return ShowcaseStation.values().length;

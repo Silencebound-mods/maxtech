@@ -26,12 +26,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -417,7 +417,8 @@ public final class SensorWorker implements StorageTask {
             return null;
         }
         try {
-            return entity.saveWithoutMetadata(level.registryAccess());
+            return dev.silencebound.maxtech.storage.shim.FurnaceData.withUnsaved(entity,
+                    entity.saveWithoutMetadata(level.registryAccess()));
         } catch (RuntimeException e) {
             if (!saveFailed) {
                 saveFailed = true;

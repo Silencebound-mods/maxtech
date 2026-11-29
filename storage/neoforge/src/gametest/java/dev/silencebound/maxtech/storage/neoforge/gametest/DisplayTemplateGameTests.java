@@ -441,7 +441,7 @@ final class DisplayTemplateGameTests {
         String sign = Templates.of(base.withSource(DisplaySourceKind.TEXT)
                 .withText("<center><gold>Stock</gold>\n<right>Cobble {count:minecraft:cobblestone}"), "", WORDS);
         helper.assertValueEqual(sign, "Stock\n{right}Cobble {count minecraft:cobblestone}", "the text sign");
-        Item item = BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("minecraft:air"));
+        Item item = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("minecraft:air"));
         helper.assertTrue(Items.AIR.equals(item) && !Templates.isItem("minecraft:air"), "air counts as an item");
         helper.succeed();
     }

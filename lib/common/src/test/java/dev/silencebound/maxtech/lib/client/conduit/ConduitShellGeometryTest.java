@@ -18,7 +18,7 @@ import dev.silencebound.maxtech.lib.api.conduit.model.ConduitTexture;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitUv;
 import java.util.List;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.AABB;
@@ -27,10 +27,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class ConduitShellGeometryTest {
-    private static final Identifier GLASS = Identifier.fromNamespaceAndPath("test", "block/glass");
+    private static final ResourceLocation GLASS = ResourceLocation.fromNamespaceAndPath("test", "block/glass");
     private static final ConduitLook.Shell SHELL = ConduitLook.shell(GLASS);
-    private static final ConduitType TYPE = new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test",
-            0x4078D8, 0.375F, () -> (ItemLike) () -> {
+    private static final ConduitType TYPE = new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"),
+            "test", 0x4078D8, 0.375F, () -> (ItemLike) () -> {
                 throw new UnsupportedOperationException();
             });
 
@@ -253,7 +253,7 @@ class ConduitShellGeometryTest {
     }
 
     private static boolean isGlass(ConduitQuad quad) {
-        Identifier sprite = quad.sprite();
+        ResourceLocation sprite = quad.sprite();
         return sprite != null && sprite.equals(GLASS);
     }
 

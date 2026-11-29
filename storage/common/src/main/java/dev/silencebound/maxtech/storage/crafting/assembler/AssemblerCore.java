@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.LongSupplier;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -27,21 +27,21 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: results wait in a NeoForge item handler and are crafted inside a transaction, so a full buffer rolls
 // the whole batch back (PRD 7.2: transfers are transactions).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -191,13 +191,12 @@ public final class AssemblerCore {
         if (pattern.recipe().isEmpty()) {
             return null;
         }
-        Optional<RecipeHolder<?>> holder = level.recipeAccess()
-                .byKey(ResourceKey.create(Registries.RECIPE, pattern.recipe().get()));
+        Optional<RecipeHolder<?>> holder = level.getRecipeManager().byKey(pattern.recipe().get());
         return holder.isPresent() && holder.get().value() instanceof CraftingRecipe crafting ? crafting : null;
     }
 
     private static @Nullable CraftingRecipe find(ServerLevel level, CraftingInput input) {
-        return level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level).map(RecipeHolder::value)
+        return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).map(RecipeHolder::value)
                 .orElse(null);
     }
 
@@ -221,7 +220,7 @@ public final class AssemblerCore {
                 if (!recipe.matches(input, level)) {
                     return false;
                 }
-                ItemStack result = recipe.assemble(input);
+                ItemStack result = recipe.assemble(input, level.registryAccess());
                 if (result.isEmpty() || !put(result, root)) {
                     return false;
                 }
@@ -319,7 +318,9 @@ public final class AssemblerCore {
     /** Reads {@link #saveDisplay}'s fields on a client; an update without them clears the display. */
     public void loadDisplay(ValueInput input) {
         crafting = input.read(CRAFTING, ItemStack.CODEC).orElse(ItemStack.EMPTY);
-        craftingUntil = crafting.isEmpty() ? 0 : input.getLongOr(CRAFTING_UNTIL, 0L);
+        craftingUntil = crafting.isEmpty()
+                ? 0
+                : dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, CRAFTING_UNTIL, 0L);
     }
 
     /** Puts the buffer, when anything is in it, into {@code type} of a dropped item. */
@@ -337,7 +338,7 @@ public final class AssemblerCore {
     }
 
     /** Reads {@link #write}'s buffer from a placed item, replacing the buffer. */
-    public void read(DataComponentGetter components, DataComponentType<ItemContainerContents> type) {
+    public void read(DataComponentHolder components, DataComponentType<ItemContainerContents> type) {
         NonNullList<ItemStack> held = NonNullList.withSize(BUFFER_SLOTS, ItemStack.EMPTY);
         ItemContainerContents contents = components.get(type);
         if (contents != null) {

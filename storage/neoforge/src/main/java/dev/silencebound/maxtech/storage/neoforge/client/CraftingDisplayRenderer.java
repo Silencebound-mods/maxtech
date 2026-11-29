@@ -7,13 +7,13 @@ import dev.silencebound.maxtech.storage.crafting.assembler.AssemblerContent;
 import dev.silencebound.maxtech.storage.crafting.assembler.CraftingDisplay;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ModelFeatureRenderer;
+import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
+import dev.silencebound.maxtech.storage.shim.render.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -67,8 +67,7 @@ final class CraftingDisplayRenderer<T extends BlockEntity & CraftingDisplay>
         Level level = entity.getLevel();
         ItemStack stack = entity.craftingItem();
         long time = level == null ? 0 : level.getGameTime();
-        Minecraft.getInstance().getItemModelResolver().updateForTopItem(state.item, stack, ItemDisplayContext.FIXED,
-                level, null, 0);
+        ItemStackRenderState.updateForTopItem(state.item, stack, ItemDisplayContext.FIXED, level, null, 0);
         float degrees = ((time % 180) + partialTicks) * DEGREES_PER_TICK;
         state.turn.rotationY(degrees * Mth.DEG_TO_RAD);
     }
@@ -120,8 +119,10 @@ final class CraftingDisplayRenderer<T extends BlockEntity & CraftingDisplay>
 
         @SubscribeEvent
         static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-            event.registerBlockEntityRenderer(AssemblerContent.BLOCK_ENTITY.get(), CraftingDisplayRenderer::new);
-            event.registerBlockEntityRenderer(CrafterContent.BLOCK_ENTITY.get(), CraftingDisplayRenderer::new);
+            event.registerBlockEntityRenderer(AssemblerContent.BLOCK_ENTITY.get(),
+                    dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer.of(CraftingDisplayRenderer::new));
+            event.registerBlockEntityRenderer(CrafterContent.BLOCK_ENTITY.get(),
+                    dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer.of(CraftingDisplayRenderer::new));
         }
     }
 }

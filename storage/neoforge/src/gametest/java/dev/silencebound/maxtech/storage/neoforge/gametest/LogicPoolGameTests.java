@@ -34,28 +34,28 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.sensor.MachineReader;
 import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Machine pools (M7L2 row 17) with real furnaces: each furnace has an export port labelled "furnaces" on top (empty
@@ -66,7 +66,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicPoolGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey IRON = ItemKey.of(Items.RAW_IRON);
     private static final String POOL = "furnaces";
@@ -131,7 +131,8 @@ public final class LogicPoolGameTests {
             int x = 5 + SPACING * k;
             BlockPos furnace = NetworkGameTests.at(x).south();
             helper.setBlock(furnace, Blocks.FURNACE);
-            furnaces.add(helper.getBlockEntity(furnace, FurnaceBlockEntity.class));
+            furnaces.add(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, furnace,
+                    FurnaceBlockEntity.class));
             // The port sits on top, facing down into the furnace's input; it links only through its back (up), so
             // cables run up from the line and over it.
             BlockPos line = NetworkGameTests.at(x);
@@ -140,14 +141,16 @@ public final class LogicPoolGameTests {
             }
             helper.setBlock(furnace.above(), PortContent.PORT.get().defaultBlockState()
                     .setValue(PortBlock.FACING, Direction.DOWN).setValue(PortBlock.MODE, PortMode.EXPORT));
-            PortBlockEntity port = helper.getBlockEntity(furnace.above(), PortBlockEntity.class);
+            PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    furnace.above(), PortBlockEntity.class);
             port.setLabel(DeviceLabel.of(POOL, null));
             ports.add(port);
             if ((sensorMask & 1 << k) != 0) {
                 BlockPos sensor = furnace.east();
                 helper.setBlock(sensor,
                         SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.WEST));
-                helper.getBlockEntity(sensor, SensorBlockEntity.class).setLabel(DeviceLabel.of(POOL, null));
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                        .getBlockEntity(helper, sensor, SensorBlockEntity.class).setLabel(DeviceLabel.of(POOL, null));
             }
         }
         return new Setup(entity, furnaces, ports);
@@ -202,20 +205,20 @@ public final class LogicPoolGameTests {
         return LogicControllerGameTests.network(helper, entity);
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity) {
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         if (entity.worker().size() == 0) {
-            throw helper.assertionException(Component.literal("no graph yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no graph yet");
         }
         return entity.worker().evaluator(0)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph 0 is paused")));
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        helper.assertTrue(evaluator(helper, entity).runs() > 0, "graph 0 has not run yet");
+        helper.assertTrue(evaluator(entity).runs() > 0, "graph 0 has not run yet");
     }
 
-    private static List<String> whys(GameTestHelper helper, LogicControllerBlockEntity entity, int node) {
-        RunTrace trace = evaluator(helper, entity).trace();
+    private static List<String> whys(LogicControllerBlockEntity entity, int node) {
+        RunTrace trace = evaluator(entity).trace();
         List<String> out = new ArrayList<>();
         for (int i = 0; i < trace.size(); i++) {
             if (trace.node(i) == node) {
@@ -351,8 +354,8 @@ public final class LogicPoolGameTests {
                     CompoundTag saved = setup.controller().saveWithoutMetadata(helper.getLevel().registryAccess());
                     helper.setBlock(pos, Blocks.AIR);
                     helper.setBlock(pos, LogicContent.CONTROLLER.get());
-                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(TagValueInput
-                            .create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(saved,
+                            helper.getLevel().registryAccess());
                 }).thenWaitUntil(() -> ran(helper, LogicControllerGameTests.entity(helper, pos))).thenIdle(25)
                 .thenExecute(() -> pulse(helper)).thenWaitUntil(() -> {
                     long[] now = irons(setup);
@@ -393,8 +396,7 @@ public final class LogicPoolGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(iron(setup.furnaces().get(1)), 8, "the allowed furnace"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(iron(setup.furnaces().get(0)), 0, "the stranger's furnace");
-                    helper.assertTrue(whys(helper, entity, 2).contains(LogicLang.WHY_DENIED),
-                            "why: " + whys(helper, entity, 2));
+                    helper.assertTrue(whys(entity, 2).contains(LogicLang.WHY_DENIED), "why: " + whys(entity, 2));
                     conserved(helper, setup);
                 }).thenIdle(25).thenExecute(() -> pulse(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(iron(setup.furnaces().get(1)), 16, "the second send"))
@@ -441,8 +443,7 @@ public final class LogicPoolGameTests {
                     long[] now = irons(setup);
                     helper.assertValueEqual(now[0] + now[1] + now[2], 0L, "nothing in the furnaces");
                     helper.assertValueEqual(network(helper, entity).contents().amount(IRON), STOCK, "stored");
-                    helper.assertTrue(whys(helper, entity, 2).contains(LogicLang.WHY_SIMULATED),
-                            "why: " + whys(helper, entity, 2));
+                    helper.assertTrue(whys(entity, 2).contains(LogicLang.WHY_SIMULATED), "why: " + whys(entity, 2));
                 }).thenSucceed();
     }
 
@@ -465,10 +466,10 @@ public final class LogicPoolGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenWaitUntil(() -> helper.assertTrue(lit(setup.furnaces().get(0)), "furnace 0 burns"))
                 .thenExecute(() -> entity.worker().setGraph(0, "Status", graph)).thenWaitUntil(() -> {
-                    helper.assertValueEqual(out(helper, entity, 1, "members"), 3L, "members");
-                    helper.assertValueEqual(out(helper, entity, 1, "idle"), 2L, "idle");
-                    helper.assertValueEqual(out(helper, entity, 1, "busy"), 1L, "busy");
-                    helper.assertValueEqual(out(helper, entity, 1, "any_idle"), 1L, "any idle");
+                    helper.assertValueEqual(out(entity, 1, "members"), 3L, "members");
+                    helper.assertValueEqual(out(entity, 1, "idle"), 2L, "idle");
+                    helper.assertValueEqual(out(entity, 1, "busy"), 1L, "busy");
+                    helper.assertValueEqual(out(entity, 1, "any_idle"), 1L, "any idle");
                 }).thenIdle(10).thenExecute(() -> {
                     helper.assertValueEqual(notices(entity), 0L, "nothing turned idle yet");
                     runs[0] = entity.worker().runs();
@@ -485,9 +486,9 @@ public final class LogicPoolGameTests {
                 }).thenWaitUntil(() -> {
                     helper.assertTrue(entity.worker().poolDirectReads(setup.ports().get(0)) > reads[0],
                             "read again after the furnace changed");
-                    helper.assertValueEqual(out(helper, entity, 1, "idle"), 3L, "idle after the swap");
+                    helper.assertValueEqual(out(entity, 1, "idle"), 3L, "idle after the swap");
                     helper.assertValueEqual(notices(entity), 1L, "turned idle once");
-                    helper.assertValueEqual(out(helper, entity, 2, "count"), 1L, "one furnace turned idle");
+                    helper.assertValueEqual(out(entity, 2, "count"), 1L, "one furnace turned idle");
                 }).thenIdle(20).thenExecute(() -> helper.assertValueEqual(notices(entity), 1L, "still once"))
                 .thenSucceed();
     }
@@ -552,15 +553,16 @@ public final class LogicPoolGameTests {
         LogicControllerBlockEntity entity = setup.controller();
         BlockPos chest = NetworkGameTests.at(5).south();
         helper.setBlock(chest, Blocks.CHEST);
-        helper.getBlockEntity(chest, ChestBlockEntity.class).setItem(0, new ItemStack(Items.COBBLESTONE, 10));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, chest, ChestBlockEntity.class)
+                .setItem(0, new ItemStack(Items.COBBLESTONE, 10));
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.POOL_STATUS, s -> s.withText("label", POOL).withText("idle_value", "items.total"))
                 .build();
         int[] reads = new int[1];
         helper.startSequence().thenWaitUntil(() -> network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Chest", graph)).thenWaitUntil(() -> {
-                    helper.assertValueEqual(out(helper, entity, 1, "members"), 1L, "members");
-                    helper.assertValueEqual(out(helper, entity, 1, "idle"), 0L, "busy while it holds cobblestone");
+                    helper.assertValueEqual(out(entity, 1, "members"), 1L, "members");
+                    helper.assertValueEqual(out(entity, 1, "idle"), 0L, "busy while it holds cobblestone");
                 }).thenIdle(10).thenExecute(() -> reads[0] = entity.worker().poolDirectReads(setup.ports().get(0)))
                 .thenIdle(40).thenExecute(() -> {
                     helper.assertTrue(reads[0] > 0, "read once");
@@ -569,7 +571,7 @@ public final class LogicPoolGameTests {
                     helper.setBlock(chest, Blocks.AIR);
                     helper.setBlock(chest, Blocks.CHEST);
                 }).thenWaitUntil(() -> {
-                    helper.assertValueEqual(out(helper, entity, 1, "idle"), 1L, "idle once the chest is empty");
+                    helper.assertValueEqual(out(entity, 1, "idle"), 1L, "idle once the chest is empty");
                     helper.assertTrue(entity.worker().poolDirectReads(setup.ports().get(0)) > reads[0], "read again");
                 }).thenSucceed();
     }
@@ -603,7 +605,7 @@ public final class LogicPoolGameTests {
         ResourceHandler<ItemResource> handler = helper.getLevel().getCapability(Capabilities.Item.BLOCK,
                 helper.absolutePos(pos), Direction.EAST);
         if (handler == null) {
-            throw helper.assertionException(Component.literal("no item handler at " + pos));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no item handler at " + pos));
         }
         try (Transaction transaction = Transaction.openRoot()) {
             int moved = ResourceHandlerUtil.insertStacking(handler, ItemResource.of(Items.COBBLESTONE), 10,
@@ -638,8 +640,8 @@ public final class LogicPoolGameTests {
         return sends;
     }
 
-    private static long out(GameTestHelper helper, LogicControllerBlockEntity entity, int node, String output) {
-        LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity);
+    private static long out(LogicControllerBlockEntity entity, int node, String output) {
+        LogicEvaluator<LogicKey> evaluator = evaluator(entity);
         return evaluator.value(evaluator.graph().slot(node, output));
     }
 

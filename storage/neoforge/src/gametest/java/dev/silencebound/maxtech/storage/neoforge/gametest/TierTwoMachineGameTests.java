@@ -18,8 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
@@ -32,10 +32,10 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -81,17 +81,17 @@ public final class TierTwoMachineGameTests {
     private static void refineChance(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         StorageMachineRecipe refine = null;
-        for (RecipeHolder<StorageMachineRecipe> holder : level.recipeAccess().recipeMap()
-                .byType(MachineContent.recipeType(MachineKind.FABRICATOR))) {
-            if (holder.id().identifier().equals(MaxtechStorage.id("fabricator/tantalum_dust"))) {
+        for (RecipeHolder<StorageMachineRecipe> holder : level.getRecipeManager()
+                .getAllRecipesFor(MachineContent.recipeType(MachineKind.FABRICATOR))) {
+            if (holder.id().equals(MaxtechStorage.id("fabricator/tantalum_dust"))) {
                 refine = holder.value();
             }
         }
         helper.assertTrue(refine != null, "the refine recipe loaded");
         StorageMachineRecipe recipe = java.util.Objects.requireNonNull(refine);
         helper.assertValueEqual(recipe.mode().orElse(""), "refine", "refine mode");
-        ItemOutput tantalum = output(helper, recipe, TierTwoMaterialContent.TANTALUM_DUST.get());
-        ItemOutput niobium = output(helper, recipe, TierTwoMaterialContent.NIOBIUM_DUST.get());
+        ItemOutput tantalum = output(recipe, TierTwoMaterialContent.TANTALUM_DUST.get());
+        ItemOutput niobium = output(recipe, TierTwoMaterialContent.NIOBIUM_DUST.get());
         helper.assertValueEqual(niobium.chance(), ItemOutput.ALWAYS / 4, "niobium chance");
         RandomSource random = RandomSource.create(6_502L);
         int tantalumRuns = 0;
@@ -128,25 +128,27 @@ public final class TierTwoMachineGameTests {
         helper.succeed();
     }
 
-    private static void research(GameTestHelper helper, MachineKind kind, String name, @Nullable Identifier gate) {
-        Identifier id = MaxtechStorage.id(kind.id() + "/" + name);
-        for (RecipeHolder<StorageMachineRecipe> holder : helper.getLevel().recipeAccess().recipeMap()
-                .byType(MachineContent.recipeType(kind))) {
-            if (holder.id().identifier().equals(id)) {
+    private static void research(GameTestHelper helper, MachineKind kind, String name,
+            @Nullable ResourceLocation gate) {
+        ResourceLocation id = MaxtechStorage.id(kind.id() + "/" + name);
+        for (RecipeHolder<StorageMachineRecipe> holder : helper.getLevel().getRecipeManager()
+                .getAllRecipesFor(MachineContent.recipeType(kind))) {
+            if (holder.id().equals(id)) {
                 helper.assertValueEqual(holder.value().research(), Optional.ofNullable(gate), id + " research");
                 return;
             }
         }
-        throw helper.assertionException("no recipe " + id);
+        throw new net.minecraft.gametest.framework.GameTestAssertException("no recipe " + id);
     }
 
-    private static ItemOutput output(GameTestHelper helper, StorageMachineRecipe recipe, Item item) {
+    private static ItemOutput output(StorageMachineRecipe recipe, Item item) {
         for (ItemOutput output : recipe.outputs()) {
             if (output.item().create().is(item)) {
                 return output;
             }
         }
-        throw helper.assertionException("no " + item + " output in " + recipe.outputs());
+        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                "no " + item + " output in " + recipe.outputs());
     }
 
     /**
@@ -253,15 +255,20 @@ public final class TierTwoMachineGameTests {
         helper.setBlock(INPUT_HOPPER, MachineGameTests.hopper(Direction.EAST));
         helper.setBlock(OUTPUT_HOPPER, MachineGameTests.hopper(Direction.EAST));
         helper.setBlock(CHEST, Blocks.CHEST);
-        StorageMachineBlockEntity machine = helper.getBlockEntity(MACHINE, StorageMachineBlockEntity.class);
+        StorageMachineBlockEntity machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, MACHINE, StorageMachineBlockEntity.class);
         Item module = ModuleContent.PRECISION_MODULE.get();
         helper.assertValueEqual(insert(machine.modules(), new ItemStack(module)), 1, "fitted by hand");
-        helper.getBlockEntity(INPUT_HOPPER, HopperBlockEntity.class).setItem(0, new ItemStack(module));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, INPUT_HOPPER, HopperBlockEntity.class).setItem(0, new ItemStack(module));
         helper.assertValueEqual(insert(machine.items(), new ItemStack(module)), 0, "the sides refuse a module");
         helper.startSequence().thenIdle(60).thenExecute(() -> {
-            Container feed = helper.getBlockEntity(INPUT_HOPPER, HopperBlockEntity.class);
-            Container below = helper.getBlockEntity(OUTPUT_HOPPER, HopperBlockEntity.class);
-            Container chest = helper.getBlockEntity(CHEST, ChestBlockEntity.class);
+            Container feed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    INPUT_HOPPER, HopperBlockEntity.class);
+            Container below = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    OUTPUT_HOPPER, HopperBlockEntity.class);
+            Container chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, CHEST,
+                    ChestBlockEntity.class);
             helper.assertValueEqual(feed.countItem(module), 1, "the module stays in the feeding hopper");
             helper.assertTrue(machine.modules().stack(0).is(module), "the fitted module stays");
             helper.assertTrue(ResourceHandlerUtil.isEmpty(machine.inputs()), "no module in the inputs");
@@ -270,7 +277,8 @@ public final class TierTwoMachineGameTests {
         }).thenExecute(() -> MachineGameTests.clear(helper)).thenSucceed();
     }
 
-    static int insert(net.neoforged.neoforge.transfer.ResourceHandler<ItemResource> handler, ItemStack stack) {
+    static int insert(dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler<ItemResource> handler,
+            ItemStack stack) {
         try (Transaction transaction = Transaction.openRoot()) {
             int moved = ResourceHandlerUtil.insertStacking(handler, ItemResource.of(stack), stack.getCount(),
                     transaction);

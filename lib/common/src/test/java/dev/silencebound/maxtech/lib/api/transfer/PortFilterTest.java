@@ -15,12 +15,12 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /** Filters over test kinds; item and fluid tags need registries and are left to the port GameTests. */
 class PortFilterTest {
-    private static final Identifier SHOUTS = Identifier.fromNamespaceAndPath("test", "shouts");
+    private static final ResourceLocation SHOUTS = ResourceLocation.fromNamespaceAndPath("test", "shouts");
 
     static {
         // Text kind tag test:shouts holds the upper-case strings.
@@ -59,10 +59,8 @@ class PortFilterTest {
     void savedKeysThatDoNotLoadAreKeptAndSavedBack() {
         CompoundTag saved = new CompoundTag();
         saved.putString("mode", "allow");
-        ListTag keys = new ListTag();
-        keys.add(IntTag.valueOf(7));
-        keys.add(StringTag.valueOf("not a number"));
-        saved.put("keys", keys);
+        saved.put("keys", NbtOps.INSTANCE
+                .createList(java.util.stream.Stream.of(IntTag.valueOf(7), StringTag.valueOf("not a number"))));
         ListTag tags = new ListTag();
         tags.add(StringTag.valueOf("test:shouts"));
         saved.put("tags", tags);

@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
  */
 class GraphSlotCodecTest {
     private static LogicGraph<LogicKey> graph(String tag) {
-        LogicKey key = LogicKey.tag(TagKey.create(Registries.ITEM, Identifier.parse(tag)));
+        LogicKey key = LogicKey.tag(TagKey.create(Registries.ITEM, ResourceLocation.parse(tag)));
         return new LogicGraph<>(List.of(
                 new LogicNode<>(1, NodeTypes.COUNT_BY_TAG, 10, 20, NodeSettings.<LogicKey>empty().withItem("tag", key)),
                 new LogicNode<>(2, NodeTypes.NOTIFY, 30, 20, NodeSettings.<LogicKey>empty().withText("text", "hi"))),
@@ -50,7 +50,7 @@ class GraphSlotCodecTest {
         json.remove("previous");
         json.remove("pins");
         json.remove("history");
-        assertEquals(List.of("name", "enabled", "graph", "memory"), List.copyOf(json.keySet()));
+        assertEquals(java.util.Set.of("name", "enabled", "graph", "memory"), json.keySet());
         GraphSlot loaded = GraphSlot.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
         assertEquals(plain, loaded);
         assertFalse(loaded.simulate());
@@ -79,7 +79,7 @@ class GraphSlotCodecTest {
     void aCopySavesOnlyItsLinkAndValues() {
         RuleInstance link = new RuleInstance(2, 42L,
                 Map.of("amount", new SettingValue.Num<>(500), "item", new SettingValue.Item<>(
-                        LogicKey.tag(TagKey.create(Registries.ITEM, Identifier.parse("c:ingots/gold"))))));
+                        LogicKey.tag(TagKey.create(Registries.ITEM, ResourceLocation.parse("c:ingots/gold"))))));
         GraphSlot copy = new GraphSlot("Copy", true, graph("c:ingots/iron"), MEMORY, false,
                 Optional.of(graph("c:ingots/gold")), List.of(1, 7), List.of(), false, Optional.of(link), 7L);
         assertTrue(copy.previous().isEmpty(), "a copy keeps no earlier version");

@@ -6,7 +6,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;

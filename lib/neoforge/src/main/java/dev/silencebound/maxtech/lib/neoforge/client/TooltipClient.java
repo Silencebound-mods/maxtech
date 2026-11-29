@@ -1,3 +1,4 @@
+// port-override: base=c0894e0b6f036656
 package dev.silencebound.maxtech.lib.neoforge.client;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
@@ -8,9 +9,13 @@ import dev.silencebound.maxtech.lib.client.tooltip.ClientRowTooltip;
 import dev.silencebound.maxtech.lib.client.tooltip.HeldComparison;
 import dev.silencebound.maxtech.lib.client.tooltip.RichTooltips;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.TooltipWidths;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -26,9 +31,16 @@ import net.neoforged.neoforge.client.event.RenderTooltipEvent;
  * Draws {@code Tooltips} builders' lines richer: gathering swaps their text for rows at the held detail level, and a
  * tooltip that asks for the accent frame gets its transparent style with the frame drawn under it. The item compared
  * with is the cursor stack in a container screen, else the main hand's.
+ * <p>
+ * 1.21.1 port: 1.21.1 has no tooltip styles ({@code RenderTooltipEvent.Texture}); its {@code RenderTooltipEvent.Color}
+ * fires at the tooltip's final place right before vanilla draws the background, so a themed tooltip gets transparent
+ * colours there and the frame is drawn at the tooltip's depth. The same event hands the rows the tooltip's width
+ * ({@link TooltipWidths}), which 1.21.1's {@code renderImage} does not get.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 final class TooltipClient {
+    /** Vanilla's tooltip depth ({@code GuiGraphics.renderTooltipInternal}). */
+    private static final float DEPTH = 400.0F;
     private static final HeldComparison HELD = new HeldComparison(TooltipClient::linesOf);
 
     private TooltipClient() {
@@ -43,7 +55,7 @@ final class TooltipClient {
     @SubscribeEvent
     static void gather(RenderTooltipEvent.GatherComponents event) {
         Minecraft minecraft = Minecraft.getInstance();
-        int level = TooltipDetail.levelFor(minecraft.hasShiftDown(), minecraft.hasControlDown());
+        int level = TooltipDetail.levelFor(Screen.hasShiftDown(), Screen.hasControlDown());
         HELD.set(event.getItemStack(), held(minecraft));
         RichTooltips.gather(event.getTooltipElements(), level, ClientConfig.tooltipAccentFrame(), HELD);
     }
@@ -63,16 +75,27 @@ final class TooltipClient {
     private static List<Component> linesOf(ItemStack stack) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        return stack.getTooltipLines(Item.TooltipContext.of(minecraft.level, player), player, TooltipFlag.NORMAL);
+        return stack.getTooltipLines(Item.TooltipContext.of(minecraft.level), player, TooltipFlag.NORMAL);
     }
 
     @SubscribeEvent
-    static void texture(RenderTooltipEvent.Texture event) {
+    static void colour(RenderTooltipEvent.Color event) {
+        int width = 0;
+        for (ClientTooltipComponent component : event.getComponents()) {
+            width = Math.max(width, component.getWidth(event.getFont()));
+        }
+        TooltipWidths.set(width);
         AccentTheme theme = AccentTooltipFrame.themeOf(event.getComponents());
         if (theme != null) {
-            AccentTooltipFrame.draw(event.getGraphics(), event.getFont(), event.getX(), event.getY(),
-                    event.getComponents(), theme);
-            event.setTexture(AccentTooltipFrame.STYLE);
+            event.setBackground(0);
+            event.setBorderStart(0);
+            event.setBorderEnd(0);
+            var pose = event.getGraphics().pose();
+            pose.pushPose();
+            pose.translate(0.0F, 0.0F, DEPTH);
+            AccentTooltipFrame.draw(GuiGraphicsExtractor.of(event.getGraphics()), event.getFont(), event.getX(),
+                    event.getY(), event.getComponents(), theme);
+            pose.popPose();
         }
     }
 }

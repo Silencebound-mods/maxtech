@@ -81,7 +81,7 @@ public final class ResearchMenu extends AbstractContainerMenu implements LabelMe
             return false;
         }
         ResearchAction action = ResearchAction.decode(id);
-        MinecraftServer server = owner.level().getServer();
+        MinecraftServer server = owner.serverLevel().getServer();
         if (action.kind() == ResearchAction.Kind.REFRESH) {
             requested = true;
             sentRevision = -1;
@@ -116,7 +116,7 @@ public final class ResearchMenu extends AbstractContainerMenu implements LabelMe
         if (owner == null || to == null || !requested) {
             return;
         }
-        long now = owner.level().getGameTime();
+        long now = owner.serverLevel().getGameTime();
         if (now < nextCheck) {
             return;
         }
@@ -124,7 +124,7 @@ public final class ResearchMenu extends AbstractContainerMenu implements LabelMe
         ResearchTeam team = Research.team(owner, false);
         if (team.revision() != sentRevision) {
             sentRevision = team.revision();
-            to.accept(ResearchView.of(owner.level().getServer(), team, containerId));
+            to.accept(ResearchView.of(owner.serverLevel().getServer(), team, containerId));
         }
     }
 

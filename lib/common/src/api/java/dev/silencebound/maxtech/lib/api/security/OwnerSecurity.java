@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -66,7 +65,7 @@ public final class OwnerSecurity {
         if (record.teamAccess() && sameTeam(player, record)) {
             return true;
         }
-        return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) && opsBypass.getAsBoolean();
+        return player.hasPermissions(2) && opsBypass.getAsBoolean();
     }
 
     /** Whether any resolver, vanilla teams first, puts {@code player} on the owner's team. */

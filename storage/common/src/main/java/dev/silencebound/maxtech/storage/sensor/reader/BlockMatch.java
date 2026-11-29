@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * @param tags
  *            the block tags, in file order
  */
-public record BlockMatch(List<Identifier> ids, List<TagKey<Block>> tags) {
+public record BlockMatch(List<ResourceLocation> ids, List<TagKey<Block>> tags) {
     /** The list form; an entry that is neither an id nor {@code #} and a tag id fails with that entry. */
     public static final Codec<BlockMatch> CODEC = Codec.STRING.listOf(1, 256).comapFlatMap(BlockMatch::parse,
             BlockMatch::entries);
@@ -33,11 +33,11 @@ public record BlockMatch(List<Identifier> ids, List<TagKey<Block>> tags) {
 
     /** Reads the list form. */
     public static DataResult<BlockMatch> parse(List<String> entries) {
-        List<Identifier> ids = new ArrayList<>();
+        List<ResourceLocation> ids = new ArrayList<>();
         List<TagKey<Block>> tags = new ArrayList<>();
         for (String entry : entries) {
             boolean tag = entry.startsWith("#");
-            Identifier id = Identifier.tryParse(tag ? entry.substring(1) : entry);
+            ResourceLocation id = ResourceLocation.tryParse(tag ? entry.substring(1) : entry);
             if (id == null) {
                 return DataResult.error(() -> "'" + entry + "' is not a block id or #tag");
             }
@@ -53,7 +53,7 @@ public record BlockMatch(List<Identifier> ids, List<TagKey<Block>> tags) {
     /** The list form: ids, then tags with {@code #}. */
     public List<String> entries() {
         List<String> entries = new ArrayList<>(ids.size() + tags.size());
-        for (Identifier id : ids) {
+        for (ResourceLocation id : ids) {
             entries.add(id.toString());
         }
         for (TagKey<Block> tag : tags) {
@@ -65,7 +65,7 @@ public record BlockMatch(List<Identifier> ids, List<TagKey<Block>> tags) {
     /** Whether {@code state}'s block is one of the ids or in one of the tags. */
     public boolean matches(BlockState state) {
         if (!ids.isEmpty()) {
-            Identifier key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+            ResourceLocation key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
             for (int i = 0; i < ids.size(); i++) {
                 if (ids.get(i).equals(key)) {
                     return true;

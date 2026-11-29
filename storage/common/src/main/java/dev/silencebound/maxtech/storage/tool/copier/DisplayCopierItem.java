@@ -18,7 +18,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 
 /**
@@ -33,14 +32,19 @@ public final class DisplayCopierItem extends Item {
 
     /** Sneak-use in the air starts or ends the pick mode (see the class comment). */
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Level level, Player player) {
         if (!player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         }
         if (level instanceof ServerLevel) {
-            player.sendOverlayMessage(Component.translatable(DisplayPickState.toggle(player, level.getGameTime())
+            player.displayClientMessage(Component.translatable(DisplayPickState.toggle(player, level.getGameTime())
                     ? CopierContent.PICK_ON_KEY
-                    : CopierContent.PICK_OFF_KEY));
+                    : CopierContent.PICK_OFF_KEY), true);
         }
         return InteractionResult.SUCCESS;
     }
@@ -68,15 +72,16 @@ public final class DisplayCopierItem extends Item {
             return InteractionResult.PASS;
         }
         if (player.isSecondaryUseActive()) {
-            player.sendOverlayMessage(Component.translatable(
-                    DisplayCopy.copy(player, panel, stack) ? CopierContent.COPIED_KEY : CopierContent.DENIED_KEY));
+            player.displayClientMessage(Component.translatable(
+                    DisplayCopy.copy(player, panel, stack) ? CopierContent.COPIED_KEY : CopierContent.DENIED_KEY),
+                    true);
         } else if (DisplayCopy.stored(stack) == null) {
-            player.sendOverlayMessage(Component.translatable(CopierContent.EMPTY_KEY));
+            player.displayClientMessage(Component.translatable(CopierContent.EMPTY_KEY), true);
         } else {
             DisplayCopy.Result result = DisplayCopy.paste(player, level, panel, stack);
-            player.sendOverlayMessage(result.denied() > 0
+            player.displayClientMessage(result.denied() > 0
                     ? Component.translatable(CopierContent.PARTLY_KEY, result.changed(), result.denied())
-                    : Component.translatable(CopierContent.PASTED_KEY, result.changed()));
+                    : Component.translatable(CopierContent.PASTED_KEY, result.changed()), true);
         }
         return InteractionResult.SUCCESS;
     }
@@ -86,42 +91,43 @@ public final class DisplayCopierItem extends Item {
         long time = level.getGameTime();
         if (level.getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel) {
             if (!NetworkAccess.canConfigure(player, panel) || !DisplayPick.mayUse(level, player, pos)) {
-                player.sendOverlayMessage(Component.translatable(CopierContent.DENIED_KEY));
+                player.displayClientMessage(Component.translatable(CopierContent.DENIED_KEY), true);
             } else {
                 DisplayPickState.select(player, pos, level.dimension(), time);
-                player.sendOverlayMessage(Component.translatable(CopierContent.PICK_DISPLAY_KEY));
+                player.displayClientMessage(Component.translatable(CopierContent.PICK_DISPLAY_KEY), true);
             }
             return InteractionResult.SUCCESS;
         }
         BlockPos chosen = DisplayPickState.selected(player, level.dimension());
         if (chosen == null || !(level.getBlockEntity(chosen) instanceof DisplayPanelBlockEntity display)) {
-            player.sendOverlayMessage(Component.translatable(CopierContent.PICK_FIRST_KEY));
+            player.displayClientMessage(Component.translatable(CopierContent.PICK_FIRST_KEY), true);
             return InteractionResult.SUCCESS;
         }
         // The display is checked again: it may have changed hands or been broken since it was chosen.
         if (!NetworkAccess.canConfigure(player, display) || !DisplayPick.mayUse(level, player, chosen)
                 || !DisplayPick.mayUse(level, player, pos)) {
-            player.sendOverlayMessage(Component.translatable(CopierContent.DENIED_KEY));
+            player.displayClientMessage(Component.translatable(CopierContent.DENIED_KEY), true);
         } else if (!DisplayPick.inRange(display, pos)) {
-            player.sendOverlayMessage(Component.translatable(CopierContent.PICK_FAR_KEY));
+            player.displayClientMessage(Component.translatable(CopierContent.PICK_FAR_KEY), true);
         } else {
             DisplaySettings settings = DisplayPick.resolve(level, display, pos);
             if (settings == null) {
-                player.sendOverlayMessage(Component.translatable(CopierContent.PICK_NOTHING_KEY));
+                player.displayClientMessage(Component.translatable(CopierContent.PICK_NOTHING_KEY), true);
             } else {
                 display.applyToWall(settings);
                 DisplayPickState.end(player);
-                player.sendOverlayMessage(Component.translatable(CopierContent.PICK_DONE_KEY,
-                        Component.translatable(settings.source().translationKey())));
+                player.displayClientMessage(Component.translatable(CopierContent.PICK_DONE_KEY,
+                        Component.translatable(settings.source().translationKey())), true);
             }
         }
         return InteractionResult.SUCCESS;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(CopierContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
         DisplayItems.appendTooltip(stack, lines);
     }

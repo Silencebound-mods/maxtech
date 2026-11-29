@@ -415,7 +415,7 @@ public final class ExportOutputs {
         if (entries.isEmpty()) {
             return new Outcome(Result.EMPTY, 0);
         }
-        ItemStack book = book(entries, player.getGameProfile().name());
+        ItemStack book = book(entries, player.getGameProfile().getName());
         Inventory inventory = player.getInventory();
         ItemStack quill = inventory.getItem(slot);
         if (quill.getCount() == 1) {

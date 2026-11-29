@@ -22,14 +22,14 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,7 +37,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The menu toolkit's filter editor through the menu's own button ids and drop payload, as a screen and JEI send them:
@@ -50,7 +50,7 @@ public final class MenuFilterGameTests {
     private static final String[] NAMES = {"menu_filter_slots", "menu_filter_tags", "menu_filter_toggles_save",
             "menu_filter_drop", "menu_filter_components"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            Registries.TEST_FUNCTION);
+            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final int SLOTS = 4;
     private static final int TAGS = 2;
 
@@ -88,9 +88,12 @@ public final class MenuFilterGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("menu_filter"));
         for (String name : NAMES) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, LibGameTests.EMPTY_STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -98,7 +101,8 @@ public final class MenuFilterGameTests {
     @SuppressWarnings("removal") // the only way to a ServerPlayer with a connection
     private static void inMenu(GameTestHelper helper, Host host,
             BiConsumer<MenuTesting.Session<Host>, ServerPlayer> body) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         try (MenuTesting.Session<Host> session = MenuTesting.open(DEFINITION, player, host)) {
             body.accept(session, player);
         } finally {
@@ -163,7 +167,7 @@ public final class MenuFilterGameTests {
         FilterValue value = FILTER.get();
         Host host = new Host();
         ItemStack log = new ItemStack(Items.OAK_LOG);
-        List<Identifier> choices = FilterValue.tagChoices(log);
+        List<ResourceLocation> choices = FilterValue.tagChoices(log);
         helper.assertTrue(choices.size() >= 2, "oak log has at least two tags: " + choices);
         inMenu(helper, host, (session, player) -> {
             session.menu().setCarried(log);

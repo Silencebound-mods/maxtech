@@ -52,18 +52,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import dev.silencebound.maxtech.storage.logic.controller.PinHistory;
 import it.unimi.dsi.fastutil.longs.LongList;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -290,7 +290,9 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
 
             @Override
             public ItemStack held() {
-                return minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
+                return net.minecraft.client.Minecraft.getInstance().player == null
+                        ? ItemStack.EMPTY
+                        : net.minecraft.client.Minecraft.getInstance().player.getMainHandItem();
             }
         });
         if (tab == TAB_RULES) {
@@ -396,7 +398,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         String[] addTips = {ControllerTexts.PASTE_TIP, ControllerTexts.IMPORT_TIP, ControllerTexts.FROM_CARD_TIP,
                 ControllerTexts.TEMPLATES_TIP};
         Runnable[] addActions = {this::paste, this::importGraph, this::loadCard,
-                () -> minecraft.setScreen(new LogicTemplateScreen(this))};
+                () -> net.minecraft.client.Minecraft.getInstance().setScreen(new LogicTemplateScreen(this))};
         int room = glassWidth - 2 * PAD;
         int[] widths = new int[addKeys.length];
         for (int i = 0; i < addKeys.length; i++) {
@@ -552,7 +554,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
 
     /** Opens the node editor on graph {@code graph}; the graph count starts a new one. */
     private void edit(int graph) {
-        minecraft.setScreen(new LogicEditorScreen(this, menu, graph));
+        net.minecraft.client.Minecraft.getInstance().setScreen(new LogicEditorScreen(this, menu, graph));
     }
 
     /** + NEW RULE: in the card view a new rule starts as a card with blanks; otherwise the editor opens on one. */
@@ -570,12 +572,12 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
      */
     private void sendEdit(int index, int op, int node, String part, String setting,
             @Nullable SettingValue<LogicKey> value, String type) {
-        if (awaiting || queuedEdit != null || minecraft.level == null) {
+        if (awaiting || queuedEdit != null || net.minecraft.client.Minecraft.getInstance().level == null) {
             return;
         }
         CompoundTag tag = value == null
                 ? new CompoundTag()
-                : LogicEditing.encodeValue(minecraft.level.registryAccess(), value);
+                : LogicEditing.encodeValue(net.minecraft.client.Minecraft.getInstance().level.registryAccess(), value);
         queuedEdit = new CardPayloads.Edit(menu.containerId, index, op, node, part, setting, tag, type);
         flushEdit();
     }
@@ -583,10 +585,10 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
     /** Sends the queued edit once the server's save interval since the last one has passed. */
     private void flushEdit() {
         CardPayloads.Edit edit = queuedEdit;
-        if (edit == null || minecraft.level == null) {
+        if (edit == null || net.minecraft.client.Minecraft.getInstance().level == null) {
             return;
         }
-        long now = minecraft.level.getGameTime();
+        long now = net.minecraft.client.Minecraft.getInstance().level.getGameTime();
         if (now - lastEditSent <= LogicEditing.SAVE_INTERVAL) {
             return;
         }
@@ -625,23 +627,25 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
     }
 
     private void toggleSelected() {
-        if (minecraft.gameMode != null && selected < count()) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, selected);
+        if (net.minecraft.client.Minecraft.getInstance().gameMode != null && selected < count()) {
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
+                    selected);
         }
     }
 
     /** Adds a copy of the selected rule with its own values, or detaches the selected copy (M7L2 row 19). */
     private void copySelected() {
-        if (minecraft.gameMode != null && selected < count()
+        if (net.minecraft.client.Minecraft.getInstance().gameMode != null && selected < count()
                 && (menu.isCopy(selected) || menu.hasParameters(selected))) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, LogicControllerMenu.BUTTON_COPY + selected);
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
+                    LogicControllerMenu.BUTTON_COPY + selected);
         }
     }
 
     /** Switches simulate mode of the selected rule. */
     private void simulateSelected() {
-        if (minecraft.gameMode != null && selected < count()) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+        if (net.minecraft.client.Minecraft.getInstance().gameMode != null && selected < count()) {
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
                     LogicControllerMenu.BUTTON_SIMULATE + selected);
         }
     }
@@ -651,13 +655,14 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
      * second puts back the selected rule's last working version.
      */
     private void revertSelected() {
-        if (minecraft.gameMode == null || selected >= count() || !menu.hasPrevious(selected)) {
+        if (net.minecraft.client.Minecraft.getInstance().gameMode == null || selected >= count()
+                || !menu.hasPrevious(selected)) {
             return;
         }
         long now = Util.getMillis();
         if (revertRow == selected && now < revertUntil) {
             revertRow = -1;
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
                     LogicControllerMenu.BUTTON_REVERT + selected);
         } else {
             revertRow = selected;
@@ -680,7 +685,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
      * for any server is answered here without sending.
      */
     private void importGraph() {
-        String text = minecraft.keyboardHandler.getClipboard();
+        String text = net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard();
         if (text.isBlank()) {
             show(GraphText.EMPTY, List.of(), false);
         } else {
@@ -855,10 +860,10 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
 
     /** "12 s ago" from the client level's clock, or "now" for an entry without a time. */
     private String ago(long time) {
-        if (time < 0 || minecraft.level == null) {
+        if (time < 0 || net.minecraft.client.Minecraft.getInstance().level == null) {
             return I18n.get(ControllerTexts.LOG_NOW);
         }
-        long ticks = Math.max(0, minecraft.level.getGameTime() - time);
+        long ticks = Math.max(0, net.minecraft.client.Minecraft.getInstance().level.getGameTime() - time);
         return I18n.get(ControllerTexts.AGO, InfoFormat.number(ticks / 20));
     }
 
@@ -1141,9 +1146,11 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         } else {
             diagram.show(font, shown.graph(), shown.values());
             graphics.fill(x - 1, y - 1, x + room + 1, y + diagramHeight + 1, CONNECTOR);
-            long now = minecraft.level == null ? 0 : minecraft.level.getGameTime();
-            diagram.draw(graphics, font, x, y, room, diagramHeight, minecraft.getWindow().getGuiScale(), now, mouseX,
-                    mouseY);
+            long now = net.minecraft.client.Minecraft.getInstance().level == null
+                    ? 0
+                    : net.minecraft.client.Minecraft.getInstance().level.getGameTime();
+            diagram.draw(graphics, font, x, y, room, diagramHeight,
+                    (int) net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale(), now, mouseX, mouseY);
             if (diagram.empty()) {
                 fitted(graphics, I18n.get(ControllerTexts.NODES_EMPTY), x + 2, y + 2, room - 4, Accent.LABEL, mouseX,
                         mouseY);
@@ -1261,7 +1268,9 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         return switch (LiveLine.Format.byId(pin.format())) {
             case CROSSING -> LiveLine.crossing(pin.below(), value, pin.limit());
             case DUE -> {
-                long now = minecraft.level == null ? 0 : minecraft.level.getGameTime();
+                long now = net.minecraft.client.Minecraft.getInstance().level == null
+                        ? 0
+                        : net.minecraft.client.Minecraft.getInstance().level.getGameTime();
                 yield value == 0
                         ? I18n.get(LogicLang.LIVE_IDLE)
                         : I18n.get(pin.key(), LiveLine.secondsLeft(LiveLine.ticksLeft(value, now)));
@@ -1392,8 +1401,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                 TextScale.text(graphics, font, TextFit.fit(link, linkWidth, font::width), linkX, rowY,
                         over ? Accent.BRIGHT : Accent.CYAN, false);
                 int node = line.node();
-                cardHits.add(new CardHit(linkX, rowY - 1, linkWidth, step,
-                        () -> minecraft.setScreen(new LogicEditorScreen(this, menu, selected, node))));
+                cardHits.add(new CardHit(linkX, rowY - 1, linkWidth, step, () -> net.minecraft.client.Minecraft
+                        .getInstance().setScreen(new LogicEditorScreen(this, menu, selected, node))));
                 if (over) {
                     tipExtra = I18n.get(ControllerTexts.CARD_OPEN_EDITOR_TIP);
                 }
@@ -1689,10 +1698,10 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
                         : LiveLine.crossing(LiveLine.below(node.type(), node.settings()), v,
                                 LiveLine.threshold(node.type(), node.settings()));
             }
-            case DUE -> v <= 0 || minecraft.level == null
+            case DUE -> v <= 0 || net.minecraft.client.Minecraft.getInstance().level == null
                     ? I18n.get(LogicLang.LIVE_IDLE)
-                    : I18n.get(LogicLang.LIVE_DUE,
-                            LiveLine.secondsLeft(LiveLine.ticksLeft(v, minecraft.level.getGameTime())));
+                    : I18n.get(LogicLang.LIVE_DUE, LiveLine.secondsLeft(
+                            LiveLine.ticksLeft(v, net.minecraft.client.Minecraft.getInstance().level.getGameTime())));
             // Answered by stepText above.
             case STEP -> "";
         };
@@ -1867,9 +1876,10 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             rebuild = true;
         }
         flushEdit();
-        if (awaiting && minecraft.level != null) {
+        if (awaiting && net.minecraft.client.Minecraft.getInstance().level != null) {
             // Done when the server answered and sent the card again, or after two seconds whatever happened.
-            if ((answered && cardChanged()) || minecraft.level.getGameTime() - awaitingSince > 40) {
+            if ((answered && cardChanged())
+                    || net.minecraft.client.Minecraft.getInstance().level.getGameTime() - awaitingSince > 40) {
                 awaiting = false;
             }
         }
@@ -1983,7 +1993,8 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
             // Only while the diagram shows the selected rule's graph (not one left from the last selection).
             boolean current = menu.card().map(card -> card.index() == selected).orElse(false);
             if (node >= 0 && current && selected < count()) {
-                minecraft.setScreen(new LogicEditorScreen(this, menu, selected, node));
+                net.minecraft.client.Minecraft.getInstance()
+                        .setScreen(new LogicEditorScreen(this, menu, selected, node));
             }
             return true;
         }
@@ -2027,7 +2038,7 @@ public final class LogicControllerScreen extends DeviceScreen<LogicControllerMen
         }
         EditBox box = searchBox;
         if (box != null && box.isFocused() && !event.isEscape()) {
-            box.keyPressed(event);
+            box.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
         return super.keyPressed(event);

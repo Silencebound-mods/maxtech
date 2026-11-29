@@ -31,10 +31,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -51,7 +51,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Smart labels (M7C item 19): a network item count pushed only to viewers, a plain chest's fill (per slot against each
@@ -61,7 +61,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class SmartLabelGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final List<String> NAMES = new ArrayList<>();
 
@@ -98,7 +98,8 @@ public final class SmartLabelGameTests {
             LabelSettings settings) {
         helper.setBlock(pos,
                 SmartLabelContent.LABEL.get().defaultBlockState().setValue(SmartLabelBlock.FACING, facing));
-        SmartLabelBlockEntity label = helper.getBlockEntity(pos, SmartLabelBlockEntity.class);
+        SmartLabelBlockEntity label = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                pos, SmartLabelBlockEntity.class);
         label.setSettings(settings);
         return label;
     }
@@ -106,24 +107,24 @@ public final class SmartLabelGameTests {
     /** Starts showing {@code label} to {@code viewer}; fails (to be retried) until the label has started. */
     private static void watch(GameTestHelper helper, ServerPlayer viewer, SmartLabelBlockEntity label) {
         helper.assertTrue(label.worker().isStarted(), "the label has not started");
-        DisplayViewers.watch(helper.getLevel(), viewer, ChunkPos.pack(label.getBlockPos()));
+        DisplayViewers.watch(helper.getLevel(), viewer, ChunkPos.asLong(label.getBlockPos()));
     }
 
     private static void unwatch(GameTestHelper helper, ServerPlayer viewer, SmartLabelBlockEntity label) {
-        DisplayViewers.unwatch(helper.getLevel(), viewer, ChunkPos.pack(label.getBlockPos()));
+        DisplayViewers.unwatch(helper.getLevel(), viewer, ChunkPos.asLong(label.getBlockPos()));
     }
 
-    private static LabelUpdate sent(GameTestHelper helper, SmartLabelBlockEntity label) {
+    private static LabelUpdate sent(SmartLabelBlockEntity label) {
         LabelUpdate update = label.worker().lastSent();
         if (update == null) {
-            throw helper.assertionException(Component.literal("the label sent nothing"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the label sent nothing");
         }
         return update;
     }
 
     private static void assertSent(GameTestHelper helper, SmartLabelBlockEntity label, int detail, long value,
             long max) {
-        LabelUpdate update = sent(helper, label);
+        LabelUpdate update = sent(label);
         helper.assertValueEqual(update.status(), LabelUpdate.SHOWN, "status");
         helper.assertValueEqual(update.detail(), detail, "detail");
         helper.assertValueEqual(update.value(), value, "value");
@@ -137,7 +138,8 @@ public final class SmartLabelGameTests {
 
     private static ChestBlockEntity chest(GameTestHelper helper, BlockPos pos, int cobble) {
         helper.setBlock(pos, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(pos, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, cobble));
         chest.setChanged();
         return chest;
@@ -166,7 +168,7 @@ public final class SmartLabelGameTests {
             watch(helper, viewer, label);
         }).thenWaitUntil(() -> assertSent(helper, label, LabelUpdate.FROM_NETWORK, 5, 0)).thenExecute(() -> {
             FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
-            LabelUpdate update = sent(helper, label);
+            LabelUpdate update = sent(label);
             LabelUpdate.STREAM_CODEC.encode(buffer, update);
             helper.assertValueEqual(LabelUpdate.STREAM_CODEC.decode(buffer), update, "decoded update");
             NetworkState network = NetworkGameTests.state(helper, controller);
@@ -269,9 +271,10 @@ public final class SmartLabelGameTests {
         helper.assertValueEqual(label.settings().mode(), LabelMode.FILL, "mode after a click");
         helper.assertValueEqual(label.settings().item(), Optional.of(Items.IRON_INGOT), "item kept");
 
-        InteractionResult passed = state.useItemOn(new ItemStack(SmartLabelContent.LABEL.get()), helper.getLevel(),
-                owner, InteractionHand.MAIN_HAND, hit);
-        helper.assertValueEqual(passed, InteractionResult.PASS, "another label in hand");
+        net.minecraft.world.ItemInteractionResult passed = state.useItemOn(new ItemStack(SmartLabelContent.LABEL.get()),
+                helper.getLevel(), owner, InteractionHand.MAIN_HAND, hit);
+        helper.assertValueEqual(passed, net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION,
+                "another label in hand");
 
         Player stranger = helper.makeMockPlayer(GameType.SURVIVAL);
         state.useWithoutItem(helper.getLevel(), stranger, hit);
@@ -298,7 +301,8 @@ public final class SmartLabelGameTests {
         helper.setBlock(NetworkGameTests.at(7), Blocks.STONE);
         helper.setBlock(second,
                 SmartLabelContent.LABEL.get().defaultBlockState().setValue(SmartLabelBlock.FACING, Direction.EAST));
-        SmartLabelBlockEntity placed = helper.getBlockEntity(second, SmartLabelBlockEntity.class);
+        SmartLabelBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                second, SmartLabelBlockEntity.class);
         placed.applyComponentsFromItemStack(drops.getFirst());
         helper.assertValueEqual(placed.settings(), settings, "settings of a placed label");
 

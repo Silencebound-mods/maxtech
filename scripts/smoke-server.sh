@@ -12,7 +12,7 @@
 #   SMOKE_XMX         server heap (default 1G).
 #   SMOKE_TIMEOUT     seconds a scenario may take from launch to "Done" (default 240).
 #   SMOKE_STOP_GRACE  seconds the server gets to exit after "stop" before it is killed (default 60).
-#   JAVA_HOME         Java 25; falls back to java on PATH.
+#   JAVA_HOME         Java 21; falls back to java on PATH.
 # Every scenario is bounded by SMOKE_TIMEOUT + SMOKE_STOP_GRACE; on a timeout, a failure or an interrupt the server
 # process tree is killed, so no JVM outlives the script.
 # Known harmless log lines are listed as extended regexes in scripts/smoke-server-allow.txt.

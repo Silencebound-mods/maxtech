@@ -10,11 +10,15 @@
   "energy_per_tick": 24,
   "inputs": [
     {
-      "ingredient": "#maxtech_storage:data_crystal_wafer"
+      "ingredient": {
+        "tag": "maxtech_storage:data_crystal_wafer"
+      }
     },
     {
       "count": 2,
-      "ingredient": "#c:gems/void_crystal"
+      "ingredient": {
+        "tag": "c:gems/void_crystal"
+      }
     }
   ],
   "mode": "dope",

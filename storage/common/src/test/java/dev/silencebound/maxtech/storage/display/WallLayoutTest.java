@@ -89,8 +89,8 @@ class WallLayoutTest {
             assertTrue(right.getAxis() != facing.getAxis() && up.getAxis() != facing.getAxis()
                     && right.getAxis() != up.getAxis(), facing.toString());
             // Right x up points out of the screen, towards the viewer.
-            BlockPos cross = new BlockPos(right.getUnitVec3i().cross(up.getUnitVec3i()));
-            assertEquals(facing.getUnitVec3i(), cross, facing.toString());
+            BlockPos cross = new BlockPos(right.getNormal().cross(up.getNormal()));
+            assertEquals(facing.getNormal(), cross, facing.toString());
             if (facing.getAxis() != Direction.Axis.Y) {
                 assertEquals(Direction.UP, up);
             }

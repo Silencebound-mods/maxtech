@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.data.recipes.RecipeOutput;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -180,7 +180,7 @@ public final class MachineRecipes {
         return mode == null ? builder : builder.mode(mode);
     }
 
-    private static Identifier id(MachineKind kind, String name) {
+    private static ResourceLocation id(MachineKind kind, String name) {
         return MaxtechStorage.id(kind.id() + "/" + name);
     }
 
@@ -189,7 +189,7 @@ public final class MachineRecipes {
      * logic mask's is advanced processors, as the logic mask itself is the start node).
      */
     private record Family(String id, Supplier<Item> die, Supplier<Item> advancedDie, Supplier<Item> basic,
-            Supplier<Item> advanced, Identifier gate, Supplier<Item> eliteDie, Supplier<Item> elite) {
+            Supplier<Item> advanced, ResourceLocation gate, Supplier<Item> eliteDie, Supplier<Item> elite) {
         static final Family LOGIC = new Family("logic", MaterialContent.LOGIC_DIE,
                 TierTwoMaterialContent.ADVANCED_LOGIC_DIE, MaterialContent.BASIC_LOGIC_PROCESSOR,
                 TierTwoMaterialContent.ADVANCED_LOGIC_PROCESSOR, ResearchGates.ADVANCED_PROCESSORS,

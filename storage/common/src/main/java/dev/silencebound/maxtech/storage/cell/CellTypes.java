@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.cell;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import org.jspecify.annotations.Nullable;
 
@@ -27,10 +27,10 @@ public final class CellTypes {
     public static Registry<CellType> registry() {
         Registry<CellType> result = registry;
         if (result == null) {
-            Registry<?> found = BuiltInRegistries.REGISTRY.getValue(REGISTRY_KEY.identifier());
+            Registry<?> found = BuiltInRegistries.REGISTRY.get(REGISTRY_KEY.location());
             if (found == null) {
                 throw new IllegalStateException(
-                        "Cell type registry " + REGISTRY_KEY.identifier() + " has not been created");
+                        "Cell type registry " + REGISTRY_KEY.location() + " has not been created");
             }
             result = (Registry<CellType>) found;
             registry = result;
@@ -39,12 +39,12 @@ public final class CellTypes {
     }
 
     /** The type registered under {@code id}; {@code null} for an unknown id (a type of a mod that was removed). */
-    public static @Nullable CellType byId(Identifier id) {
-        return registry().getValue(id);
+    public static @Nullable CellType byId(ResourceLocation id) {
+        return registry().get(id);
     }
 
     /** The lang key of a type's name: {@code cell_type.<namespace>.<path>}. */
-    public static String translationKey(Identifier id) {
+    public static String translationKey(ResourceLocation id) {
         return id.toLanguageKey("cell_type");
     }
 }

@@ -23,14 +23,14 @@ final class DisplayEvents {
 
     @SubscribeEvent
     static void sent(ChunkWatchEvent.Sent event) {
-        DisplayViewers.watch(event.getLevel(), event.getPlayer(), event.getPos().pack());
+        DisplayViewers.watch(event.getLevel(), event.getPlayer(), event.getPos().toLong());
     }
 
     /** Unwatch events after a dimension change may name the new level; drop the player from the old ones. */
     @SubscribeEvent
     static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            DisplayViewers.forget(player, player.level());
+            DisplayViewers.forget(player, player.serverLevel());
         }
     }
 
@@ -51,6 +51,6 @@ final class DisplayEvents {
 
     @SubscribeEvent
     static void unwatch(ChunkWatchEvent.UnWatch event) {
-        DisplayViewers.unwatch(event.getLevel(), event.getPlayer(), event.getPos().pack());
+        DisplayViewers.unwatch(event.getLevel(), event.getPlayer(), event.getPos().toLong());
     }
 }

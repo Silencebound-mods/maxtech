@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -26,17 +26,18 @@ public final class ResearchTeam {
             Codec.STRING.optionalFieldOf("anchor_name", "").forGetter(t -> t.anchorName),
             Codec.LONG.optionalFieldOf("created", 0L).forGetter(t -> t.created),
             UUIDUtil.CODEC.listOf().optionalFieldOf("members", List.of()).forGetter(t -> List.copyOf(t.members)),
-            Identifier.CODEC.listOf().optionalFieldOf("completed", List.of()).forGetter(t -> List.copyOf(t.completed)),
+            ResourceLocation.CODEC.listOf().optionalFieldOf("completed", List.of())
+                    .forGetter(t -> List.copyOf(t.completed)),
             Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("counters", Map.of()).forGetter(
                     t -> Map.copyOf(t.counters)),
             Codec.LONG.optionalFieldOf("points", 0L).forGetter(t -> t.points),
             Codec.LONG.optionalFieldOf("token_progress", 0L).forGetter(t -> t.tokenProgress),
             Codec.INT.optionalFieldOf("tokens", 0).forGetter(t -> t.tokens),
-            Identifier.CODEC.listOf().optionalFieldOf("discovered_items", List.of())
+            ResourceLocation.CODEC.listOf().optionalFieldOf("discovered_items", List.of())
                     .forGetter(t -> List.copyOf(t.discoveredItems)),
-            Identifier.CODEC.listOf().optionalFieldOf("discovered_fluids", List.of())
+            ResourceLocation.CODEC.listOf().optionalFieldOf("discovered_fluids", List.of())
                     .forGetter(t -> List.copyOf(t.discoveredFluids)),
-            Identifier.CODEC.listOf().optionalFieldOf("advancements", List.of())
+            ResourceLocation.CODEC.listOf().optionalFieldOf("advancements", List.of())
                     .forGetter(t -> List.copyOf(t.advancements)))
             .apply(instance, ResearchTeam::new));
 
@@ -45,15 +46,15 @@ public final class ResearchTeam {
     /** Order of creation; when a player's team could be two teams, the older wins. */
     final long created;
     final Set<UUID> members = new ObjectOpenHashSet<>();
-    final Set<Identifier> completed = new ObjectOpenHashSet<>();
+    final Set<ResourceLocation> completed = new ObjectOpenHashSet<>();
     final Object2LongOpenHashMap<String> counters = new Object2LongOpenHashMap<>();
     long points;
     /** Points earned since the last skip token they paid for. */
     long tokenProgress;
     int tokens;
-    final Set<Identifier> discoveredItems = new ObjectOpenHashSet<>();
-    final Set<Identifier> discoveredFluids = new ObjectOpenHashSet<>();
-    final Set<Identifier> advancements = new ObjectOpenHashSet<>();
+    final Set<ResourceLocation> discoveredItems = new ObjectOpenHashSet<>();
+    final Set<ResourceLocation> discoveredFluids = new ObjectOpenHashSet<>();
+    final Set<ResourceLocation> advancements = new ObjectOpenHashSet<>();
     /** The save data holding the team, marked dirty on every change. */
     private @Nullable ResearchData data;
     /** Rises with every change; not saved. */
@@ -68,15 +69,15 @@ public final class ResearchTeam {
 
     // The codec's constructor: one argument per saved field.
     @SuppressWarnings("TooManyParameters")
-    private ResearchTeam(UUID anchor, String anchorName, long created, List<UUID> members, List<Identifier> completed,
-            Map<String, Long> counters, long points, long tokenProgress, int tokens, List<Identifier> items,
-            List<Identifier> fluids, List<Identifier> advancements) {
+    private ResearchTeam(UUID anchor, String anchorName, long created, List<UUID> members,
+            List<ResourceLocation> completed, Map<String, Long> counters, long points, long tokenProgress, int tokens,
+            List<ResourceLocation> items, List<ResourceLocation> fluids, List<ResourceLocation> advancements) {
         this(anchor, anchorName, created);
         this.members.addAll(members);
-        for (Identifier node : completed) {
+        for (ResourceLocation node : completed) {
             this.completed.add(node);
             // A node of the shipped tree that was renamed counts as done under its new id too.
-            Identifier renamed = ResearchRenames.renamed(node);
+            ResourceLocation renamed = ResearchRenames.renamed(node);
             if (renamed != null) {
                 this.completed.add(renamed);
             }
@@ -86,8 +87,8 @@ public final class ResearchTeam {
         this.tokenProgress = tokenProgress;
         this.tokens = tokens;
         // A completed node whose new prerequisite gates its unlocks is held back as a token (ResearchRenames).
-        for (Identifier node : ResearchRenames.gated()) {
-            Identifier needs = ResearchRenames.gatedBy(node);
+        for (ResourceLocation node : ResearchRenames.gated()) {
+            ResourceLocation needs = ResearchRenames.gatedBy(node);
             if (needs != null && this.completed.contains(node) && !this.completed.contains(needs)) {
                 this.completed.remove(node);
                 this.tokens++;
@@ -132,7 +133,7 @@ public final class ResearchTeam {
     }
 
     /** Whether node {@code id} was completed (start nodes count as complete without being listed). */
-    public boolean completed(Identifier id) {
+    public boolean completed(ResourceLocation id) {
         return completed.contains(id);
     }
 

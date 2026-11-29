@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.signal;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
@@ -41,12 +42,13 @@ public final class AntennaBlock extends StorageDeviceBlock {
 
     /** The linking tool pairs antennas: use picks this one, use on another pairs the two ({@link AntennaLinking}). */
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof P2PLinkerItem) {
-            return AntennaLinking.use(level, pos, player, stack);
+            return dev.silencebound.maxtech.storage.shim.ItemResults
+                    .item(AntennaLinking.use(level, pos, player, stack));
         }
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override

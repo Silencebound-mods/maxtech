@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Recipe viewer text: category title keys, the duration and mode lines and the input and output tooltip lines. The JEI
@@ -42,7 +42,7 @@ public final class RecipeViewText {
      * Lang key of a category's title in recipe viewers, {@code recipe_category.<namespace>.<path>}; the mod that
      * registers the category adds it, e.g. "Fabricating".
      */
-    public static String titleKey(Identifier categoryId) {
+    public static String titleKey(ResourceLocation categoryId) {
         return "recipe_category." + categoryId.getNamespace() + "." + categoryId.getPath();
     }
 }

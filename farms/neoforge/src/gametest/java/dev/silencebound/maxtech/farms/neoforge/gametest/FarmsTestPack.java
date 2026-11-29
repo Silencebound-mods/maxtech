@@ -8,7 +8,7 @@ import net.minecraft.server.packs.repository.PackSource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
-import net.neoforged.neoforge.server.loading.ServerModLoader;
+import net.neoforged.neoforge.gametest.GameTestHooks;
 
 /**
  * The GameTest data pack ({@code gametest_pack/}: cod in danger class III, for {@code danger_tag_override}). It is not
@@ -22,7 +22,7 @@ final class FarmsTestPack {
 
     @SubscribeEvent
     static void addPack(AddPackFindersEvent event) {
-        if (ServerModLoader.isGameTestServer()) {
+        if (GameTestHooks.isGametestServer()) {
             event.addPackFinders(MaxtechFarms.id("gametest_pack"), PackType.SERVER_DATA,
                     Component.literal("MaxTech Farms GameTest data"), PackSource.BUILT_IN, true, Pack.Position.TOP);
         }

@@ -10,7 +10,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import org.jspecify.annotations.Nullable;
@@ -41,8 +40,8 @@ public abstract class StorageDeviceBlock extends Block implements EntityBlock {
      * that react to neighbours call {@code super}.
      */
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-            @Nullable Orientation orientation, boolean movedByPiston) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+            boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof StorageDeviceBlockEntity device) {
             NetworkState.neighbourChanged(device);

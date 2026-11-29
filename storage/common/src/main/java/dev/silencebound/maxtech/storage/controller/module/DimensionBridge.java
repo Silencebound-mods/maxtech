@@ -8,9 +8,9 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModContent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 // PLATFORM-LEAK: the surcharge is paid inside the operation's NeoForge transaction, like every Storage transfer.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -27,7 +27,7 @@ public final class DimensionBridge {
      * The research unlock that gates placing a bridge. A placeholder until the Void research branch (M6f area A) lists
      * it among its node's unlocks; an id no loaded node lists is unlocked for everyone.
      */
-    public static final Identifier UNLOCK = MaxtechStorage.id("dimension_bridge");
+    public static final ResourceLocation UNLOCK = MaxtechStorage.id("dimension_bridge");
     /**
      * Ticks between two drain payments. The FE owed is worked out from game time, so this only sets how often the
      * network's FE visibly drops; it matches the telemetry recorder's default cadence so a settled network with every

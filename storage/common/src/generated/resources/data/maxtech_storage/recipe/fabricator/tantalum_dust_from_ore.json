@@ -4,7 +4,9 @@
   "energy_per_tick": 10,
   "inputs": [
     {
-      "ingredient": "#c:ores/tantalite"
+      "ingredient": {
+        "tag": "c:ores/tantalite"
+      }
     }
   ],
   "mode": "refine",

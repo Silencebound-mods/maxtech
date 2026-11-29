@@ -42,7 +42,7 @@ public final class MailContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ServiceBlockEntity>> SERVICE_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("network_service", () -> new BlockEntityType<>(ServiceBlockEntity::new,
-                    Set.of(MAIL_PORT.get(), BoardContent.REQUEST_BOARD.get())));
+                    Set.of(MAIL_PORT.get(), BoardContent.REQUEST_BOARD.get()), null));
 
     public static final String INBOX_KEY = "gui." + MaxtechStorage.MOD_ID + ".mail.inbox";
     public static final String COST_KEY = "gui." + MaxtechStorage.MOD_ID + ".mail.cost";

@@ -13,9 +13,9 @@ import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
@@ -25,14 +25,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: Storage's MU stores are NeoForge transfer handlers inside transactions; FE views wrap them (MLE).
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -71,7 +71,7 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     }
 
     /** The network type this device joins; the storage network unless a test says otherwise. */
-    public Identifier networkId() {
+    public ResourceLocation networkId() {
         return StorageNetworks.ID;
     }
 
@@ -127,7 +127,7 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
         BlockState state = current.getBlockState(worldPosition);
         if (state.hasProperty(LinkLook.PROPERTY) && state.getValue(LinkLook.PROPERTY) != look) {
             current.setBlock(worldPosition, state.setValue(LinkLook.PROPERTY, look),
-                    Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS);
+                    Block.UPDATE_CLIENTS | (Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
         }
     }
 
@@ -292,8 +292,11 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         if (owner.isOwned()) {
             output.store(OWNER, OwnerRecord.CODEC, owner);
         }
@@ -327,17 +330,17 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         owner = input.read(OWNER, OwnerRecord.CODEC).orElse(OwnerRecord.UNOWNED);
-        linkMask = input.getByteOr(LINKS, (byte) 0);
+        linkMask = dev.silencebound.maxtech.lib.shim.saving.Nbt.getByteOr(input, LINKS, (byte) 0);
         link.setLabel(input.read(LABEL, DeviceLabel.CODEC).orElse(DeviceLabel.NONE));
-        link.setSwitchedOff(input.getBooleanOr(SWITCHED_OFF, false),
+        link.setSwitchedOff(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, SWITCHED_OFF, false),
                 input.read(SWITCHED_OFF_BY, SwitchSource.CODEC).orElse(null));
-        link.loadPowerPriority(input.getIntOr(POWER_PRIORITY, 0));
+        link.loadPowerPriority(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, POWER_PRIORITY, 0));
         // The fraction of one MU an FE insert or the move from FE (MLE item 4) left.
         feView().load(input);
         if (level == null) {
             // Only a chunk load (the level is set afterwards) keeps the join order for channels (M7N); data from a
             // placed item (a drive's cells) or a command must not, so a block placed again joins as the newest device.
-            link.loadJoinSeq(input.getLongOr(JOIN_SEQ, 0L));
+            link.loadJoinSeq(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, JOIN_SEQ, 0L));
         }
     }
 
@@ -361,8 +364,10 @@ public abstract class StorageDeviceBlockEntity extends VersionedBlockEntity
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
-        super.applyImplicitComponents(components);
+    protected void applyImplicitComponents(
+            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+        super.applyImplicitComponents(portInput);
         // Only when the item has one: items that carry block entity data (the subnet controller's) already brought the
         // label through loadSaved, which runs first, and a missing component must not clear it.
         DeviceLabel label = components.get(ModDataComponents.DEVICE_LABEL.get());

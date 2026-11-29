@@ -10,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 
 /** The controller core's item: its tooltip names the FE and the security rules it keeps from the broken block. */
@@ -20,9 +19,10 @@ public final class ControllerItem extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         long stored = ItemEnergy.get(stack, ModDataComponents.CONTROLLER_ENERGY.get());
         if (stored > 0) {
             lines.accept(Component.translatable(ControllerContent.ENERGY_TOOLTIP_KEY, InfoFormat.number(stored)));

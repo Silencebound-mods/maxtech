@@ -26,7 +26,7 @@ public final class ToolkitDemoCommand {
     static void register(RegisterCommandsEvent event) {
         event.getDispatcher()
                 .register(Commands.literal("maxtech_lib_demo")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("toolkit").executes(context -> place(context.getSource()))));
     }
 

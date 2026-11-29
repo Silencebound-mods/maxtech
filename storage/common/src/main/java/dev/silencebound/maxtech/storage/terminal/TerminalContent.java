@@ -92,8 +92,8 @@ public final class TerminalContent {
                     .save(recipes.output()))
             // The part back into the block form, 1:1.
             .recipe((recipes, item) -> recipes.shapeless(RecipeCategory.MISC, item).requires(TERMINAL_PART_TAG)
-                    .unlockedBy("has_terminal_part", recipes.has(TERMINAL_PART_TAG)).save(recipes.output(),
-                            ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("storage_terminal_from_part"))))
+                    .unlockedBy("has_terminal_part", recipes.has(TERMINAL_PART_TAG))
+                    .save(recipes.output(), MaxtechStorage.id("storage_terminal_from_part")))
             .creativeTab().register();
 
     /**
@@ -111,8 +111,9 @@ public final class TerminalContent {
             TERMINAL_PART_ITEM, List.of(new AABB(2, 2, 0, 14, 14, 2)), TerminalPart::new));
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<TerminalBlockEntity>> TERMINAL_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register(
-                    "storage_terminal", () -> new BlockEntityType<>(TerminalBlockEntity::new, Set.of(TERMINAL.get())));
+            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+            .register("storage_terminal",
+                    () -> new BlockEntityType<>(TerminalBlockEntity::new, Set.of(TERMINAL.get()), null));
 
     /** The network log tab (M7L): its title, the line with no log, and the hint under it. */
     public static final String LOG_TAB_KEY = key("log.tab");

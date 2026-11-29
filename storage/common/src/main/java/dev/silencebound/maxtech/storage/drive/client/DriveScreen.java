@@ -11,10 +11,10 @@ import dev.silencebound.maxtech.storage.drive.DriveMenu;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -87,7 +87,7 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
      * or into it, lit while that transfer runs, edged green or amber after it finished or stopped. Clicks go through
      * the vanilla menu button packet; the server checks access and toggles.
      */
-    private final class TransferButton extends AbstractButton {
+    private final class TransferButton extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractButton {
         private static final int DONE = 0xFF5CE08A;
         private static final int BLOCKED = 0xFFF0B44C;
         private final int slot;

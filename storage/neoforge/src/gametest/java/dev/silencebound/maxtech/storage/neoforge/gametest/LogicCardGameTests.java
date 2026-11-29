@@ -25,13 +25,13 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Logic cards and the in-game clipboard (M7L2 sharing): a rule written to a card from one controller and loaded on
@@ -40,7 +40,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicCardGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -71,7 +71,7 @@ public final class LogicCardGameTests {
 
     private static int count(ServerPlayer player, boolean written) {
         int count = 0;
-        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+        for (ItemStack stack : player.getInventory().items) {
             if (stack.is(LogicContent.CARD.get()) && (LogicCardItem.card(stack) != null) == written) {
                 count += stack.getCount();
             }
@@ -135,7 +135,7 @@ public final class LogicCardGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
-                .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.CRAFT));
+                .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT));
         helper.startSequence().thenWaitUntil(() -> {
             LogicControllerGameTests.network(helper, entity);
             helper.assertTrue(NetworkGameTests.controllerEntity(helper, core).secured(), "module active");
@@ -167,7 +167,7 @@ public final class LogicCardGameTests {
 
             // The positive control: with logic access the same card loads.
             NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
-                    .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.LOGIC));
+                    .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.LOGIC));
             SharePayloads.Imported loaded = LogicShareGameTests.present(helper, GraphSharing.loadCard(crafter, 6),
                     "logic access loads");
             helper.assertTrue(loaded.added(), "loaded: " + loaded.message() + " " + loaded.args());

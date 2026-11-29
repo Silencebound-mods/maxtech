@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import org.jetbrains.annotations.ApiStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -156,6 +156,6 @@ public final class AccentToast {
      * one still showing. {@code message} may be null for a title alone.
      */
     public static void notice(Component title, @Nullable Component message) {
-        SystemToast.addOrUpdate(Minecraft.getInstance().getToastManager(), NOTICE, title, message);
+        SystemToast.addOrUpdate(Minecraft.getInstance().getToasts(), NOTICE, title, message);
     }
 }

@@ -4,16 +4,16 @@ import static dev.silencebound.maxtech.storage.neoforge.datagen.ModelBoxes.at;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.model.ModelTemplate;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ModelTemplate;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The item terminal's models. The block is a full cube with a full-bright screen on its north face and the bezel on the
@@ -33,7 +33,7 @@ final class TerminalModels {
                 .put(BEZEL, new Material(MaxtechStorage.id("block/terminal/bezel")))
                 .put(TextureSlot.PARTICLE, new Material(MaxtechStorage.id("block/terminal/bezel")));
         Block block = TerminalContent.TERMINAL.get();
-        Identifier model = panel(at(0, 0, 0), at(16, 16, 16)).create(block, textures, blockModels.modelOutput);
+        ResourceLocation model = panel(at(0, 0, 0), at(16, 16, 16)).create(block, textures, blockModels.modelOutput);
         blockModels.blockStateOutput
                 .accept(MultiVariantGenerator.dispatch(block, BlockModelGenerators.plainVariant(model))
                         .with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING));
@@ -42,7 +42,7 @@ final class TerminalModels {
     /** One box from {@code from} to {@code to}: the screen on its north face, the bezel elsewhere. */
     private static ModelTemplate panel(float[] from, float[] to) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(SCREEN)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(SCREEN)
                 .requiredTextureSlot(BEZEL).requiredTextureSlot(TextureSlot.PARTICLE);
         builder.element(
                 element -> element.from(from[0], from[1], from[2]).to(to[0], to[1], to[2]).allFaces((face, f) -> {

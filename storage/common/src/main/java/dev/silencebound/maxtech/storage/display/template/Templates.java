@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.display.DisplayText;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
@@ -50,11 +50,11 @@ public final class Templates {
 
     /** The item with id {@code id}, or null for none (or air). */
     public static @Nullable Item item(String id) {
-        Identifier parsed = Identifier.tryParse(id);
+        ResourceLocation parsed = ResourceLocation.tryParse(id);
         if (parsed == null || !BuiltInRegistries.ITEM.containsKey(parsed)) {
             return null;
         }
-        Item item = BuiltInRegistries.ITEM.getValue(parsed);
+        Item item = BuiltInRegistries.ITEM.get(parsed);
         return Items.AIR.equals(item) ? null : item;
     }
 

@@ -39,7 +39,8 @@ public final class Blueprints {
     /** {@code device}'s settings as a card holds them, with its label (M7L) when it has one. */
     public static Blueprint copy(SettingsCopyable device) {
         DeviceSettings settings = device.copyableSettings();
-        DataComponentPatch.Builder patch = DataComponentPatch.builder().set(settings.copy().get());
+        DataComponentPatch.Builder patch = dev.silencebound.maxtech.storage.shim.ComponentPatches
+                .set(DataComponentPatch.builder(), settings.copy().get());
         if (device instanceof NetworkDevice labelled && !labelled.label().isEmpty()) {
             patch.set(ModDataComponents.DEVICE_LABEL.get(), labelled.label());
         }
@@ -61,7 +62,7 @@ public final class Blueprints {
             return false;
         }
         DataComponentMap components = blueprint.components();
-        settings.paste().accept(components);
+        settings.paste().accept(() -> components);
         DeviceLabel label = components.get(ModDataComponents.DEVICE_LABEL.get());
         if (label != null && device instanceof NetworkDevice labelled) {
             labelled.setLabel(label);

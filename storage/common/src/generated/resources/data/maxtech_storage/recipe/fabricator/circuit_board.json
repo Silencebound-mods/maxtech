@@ -5,10 +5,14 @@
   "inputs": [
     {
       "count": 2,
-      "ingredient": "#maxtech_storage:glass_fibre"
+      "ingredient": {
+        "tag": "maxtech_storage:glass_fibre"
+      }
     },
     {
-      "ingredient": "#c:slime_balls"
+      "ingredient": {
+        "tag": "c:slime_balls"
+      }
     }
   ],
   "mode": "press",

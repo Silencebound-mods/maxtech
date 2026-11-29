@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -70,7 +70,7 @@ public record KindKey<K>(ResourceKind<K> kind, K key) {
     }
 
     /** The id saves and the network name this key's kind by: the missing kind's id for an unknown resource. */
-    public Identifier kindId() {
+    public ResourceLocation kindId() {
         return key instanceof UnknownResource unknown ? unknown.kind() : kind.id();
     }
 
@@ -91,7 +91,7 @@ public record KindKey<K>(ResourceKind<K> kind, K key) {
         return kind == wanted ? Optional.of((K2) key) : Optional.empty();
     }
 
-    static Codec<KindKey<?>> codec(Function<Identifier, Optional<ResourceKind<?>>> lookup) {
+    static Codec<KindKey<?>> codec(Function<ResourceLocation, Optional<ResourceKind<?>>> lookup) {
         return new Codec<>() {
             @Override
             public <T> DataResult<Pair<KindKey<?>, T>> decode(DynamicOps<T> ops, T input) {
@@ -100,7 +100,7 @@ public record KindKey<K>(ResourceKind<K> kind, K key) {
                     if (kindValue == null) {
                         return DataResult.error(() -> "No " + KIND_FIELD + " in " + input);
                     }
-                    return Identifier.CODEC.parse(ops, kindValue).flatMap(id -> {
+                    return ResourceLocation.CODEC.parse(ops, kindValue).flatMap(id -> {
                         Optional<ResourceKind<?>> kind = lookup.apply(id);
                         return kind.isPresent()
                                 ? decodeKnown(kind.get(), ops, map)
@@ -122,11 +122,11 @@ public record KindKey<K>(ResourceKind<K> kind, K key) {
     }
 
     static StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> streamCodec(
-            Function<Identifier, Optional<ResourceKind<?>>> lookup, boolean serverbound) {
+            Function<ResourceLocation, Optional<ResourceKind<?>>> lookup, boolean serverbound) {
         return new StreamCodec<>() {
             @Override
             public KindKey<?> decode(RegistryFriendlyByteBuf buffer) {
-                Identifier id = Identifier.STREAM_CODEC.decode(buffer);
+                ResourceLocation id = ResourceLocation.STREAM_CODEC.decode(buffer);
                 int length = buffer.readInt();
                 if (length == -1) {
                     if (serverbound) {
@@ -153,7 +153,7 @@ public record KindKey<K>(ResourceKind<K> kind, K key) {
 
             @Override
             public void encode(RegistryFriendlyByteBuf buffer, KindKey<?> key) {
-                Identifier.STREAM_CODEC.encode(buffer, key.kindId());
+                ResourceLocation.STREAM_CODEC.encode(buffer, key.kindId());
                 if (key.isUnknown()) {
                     if (serverbound) {
                         throw new EncoderException("Unknown resource of kind " + key.kindId() + " sent to the server");

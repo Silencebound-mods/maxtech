@@ -15,7 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -71,7 +70,7 @@ public final class StorageWrenchItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (!server.mayInteract(player, pos) || !NetworkAccess.canConfigure(player, device)) {
-            player.sendOverlayMessage(Component.translatable(WrenchContent.DENIED_KEY));
+            player.displayClientMessage(Component.translatable(WrenchContent.DENIED_KEY), true);
             return InteractionResult.SUCCESS;
         }
         BlockState state = level.getBlockState(pos);
@@ -84,8 +83,9 @@ public final class StorageWrenchItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
         lines.accept(Component.translatable(WrenchContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

@@ -4,7 +4,9 @@
   "energy_per_tick": 20,
   "inputs": [
     {
-      "ingredient": "minecraft:magma_cream"
+      "ingredient": {
+        "item": "minecraft:magma_cream"
+      }
     }
   ],
   "tank_inputs": [

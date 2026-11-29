@@ -27,7 +27,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -35,9 +35,9 @@ import org.junit.jupiter.api.Test;
  * {@code resource_kinds_*} GameTests.
  */
 class KindKeyTest {
-    private static final Identifier TEXT = Identifier.fromNamespaceAndPath("test", "text");
-    private static final Identifier NUMBER = Identifier.fromNamespaceAndPath("test", "number");
-    private static final Identifier GONE = Identifier.fromNamespaceAndPath("test", "gone");
+    private static final ResourceLocation TEXT = ResourceLocation.fromNamespaceAndPath("test", "text");
+    private static final ResourceLocation NUMBER = ResourceLocation.fromNamespaceAndPath("test", "number");
+    private static final ResourceLocation GONE = ResourceLocation.fromNamespaceAndPath("test", "gone");
 
     /** A map kind, a plain-value kind, and a kind only the sender has. */
     private final KindTable sender = new KindTable();
@@ -94,20 +94,21 @@ class KindKeyTest {
         KindKey<?> loaded = receiverCodec.parse(NbtOps.INSTANCE, saved).getOrThrow();
         assertTrue(loaded.isUnknown());
         UnknownResource unknown = assertInstanceOf(UnknownResource.class, loaded.key());
-        assertEquals(Identifier.fromNamespaceAndPath("othermod", "chemical"), unknown.kind());
+        assertEquals(ResourceLocation.fromNamespaceAndPath("othermod", "chemical"), unknown.kind());
         assertEquals(unknown.kind(), loaded.kindId());
         assertEquals(Optional.empty(), loaded.as(text));
 
         Tag again = receiverCodec.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
         assertArrayEquals(before, bytes(assertInstanceOf(CompoundTag.class, again)));
         saved.putString("id", "changed");
-        assertEquals("othermod:hydrogen", unknown.raw().getStringOr("id", ""),
+        assertEquals("othermod:hydrogen",
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(unknown.raw(), "id", ""),
                 "the unknown resource keeps its own copy of the loaded tag");
     }
 
     @Test
     void unitKindsSaveOnlyTheirKind() {
-        ResourceKind<EnergyKey> energy = sender.register(Identifier.fromNamespaceAndPath("test", "energy"),
+        ResourceKind<EnergyKey> energy = sender.register(ResourceLocation.fromNamespaceAndPath("test", "energy"),
                 EnergyKey.MAP_CODEC, EnergyKey.STREAM_CODEC, key -> key, AmountUnit.MU);
         Tag saved = senderCodec.encodeStart(NbtOps.INSTANCE, new KindKey<>(energy, EnergyKey.INSTANCE)).getOrThrow();
         CompoundTag expected = new CompoundTag();
@@ -118,7 +119,7 @@ class KindKeyTest {
 
     @Test
     void codecKindsSaveUnderValueEvenWhenTheCodecIsAMapCodec() {
-        ResourceKind<String> wrapped = sender.register(Identifier.fromNamespaceAndPath("test", "wrapped"),
+        ResourceKind<String> wrapped = sender.register(ResourceLocation.fromNamespaceAndPath("test", "wrapped"),
                 Codec.STRING.fieldOf("text").codec(), ByteBufCodecs.STRING_UTF8.cast(), key -> key, AmountUnit.ITEMS);
         Tag saved = senderCodec.encodeStart(NbtOps.INSTANCE, new KindKey<>(wrapped, "Hi")).getOrThrow();
         CompoundTag value = new CompoundTag();
@@ -133,15 +134,15 @@ class KindKeyTest {
     @Test
     void mapKindWithAKindFieldIsRefused() {
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> sender.register(Identifier.fromNamespaceAndPath("test", "clash"), Codec.STRING.fieldOf("kind"),
-                        ByteBufCodecs.STRING_UTF8.cast(), key -> key, AmountUnit.ITEMS));
+                () -> sender.register(ResourceLocation.fromNamespaceAndPath("test", "clash"),
+                        Codec.STRING.fieldOf("kind"), ByteBufCodecs.STRING_UTF8.cast(), key -> key, AmountUnit.ITEMS));
         assertTrue(String.valueOf(refused.getMessage()).contains("field named kind"), refused.getMessage());
-        assertEquals(Optional.empty(), sender.byId(Identifier.fromNamespaceAndPath("test", "clash")));
+        assertEquals(Optional.empty(), sender.byId(ResourceLocation.fromNamespaceAndPath("test", "clash")));
     }
 
     @Test
     void unknownResourceNeedsItsKindInTheTag() {
-        Identifier chemical = Identifier.fromNamespaceAndPath("othermod", "chemical");
+        ResourceLocation chemical = ResourceLocation.fromNamespaceAndPath("othermod", "chemical");
         assertThrows(IllegalArgumentException.class, () -> new UnknownResource(chemical, new CompoundTag()));
         CompoundTag other = new CompoundTag();
         other.putString("kind", "othermod:other");
@@ -193,7 +194,7 @@ class KindKeyTest {
         StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> out = KindKey.streamCodec(sender::byId, false);
         out.encode(buffer, new KindKey<>(text, "before"));
         out.encode(buffer, new KindKey<>(gone, 300_000));
-        out.encode(buffer, UnknownResource.received(Identifier.fromNamespaceAndPath("othermod", "chemical")));
+        out.encode(buffer, UnknownResource.received(ResourceLocation.fromNamespaceAndPath("othermod", "chemical")));
         out.encode(buffer, new KindKey<>(number, 7));
 
         StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> in = KindKey.streamCodec(receiver::byId, false);
@@ -203,7 +204,7 @@ class KindKeyTest {
         assertEquals(GONE, skipped.kindId());
         KindKey<?> unknown = in.decode(buffer);
         assertTrue(unknown.isUnknown());
-        assertEquals(Identifier.fromNamespaceAndPath("othermod", "chemical"), unknown.kindId());
+        assertEquals(ResourceLocation.fromNamespaceAndPath("othermod", "chemical"), unknown.kindId());
         assertEquals(new KindKey<>(receiverNumber, 7), in.decode(buffer));
         assertEquals(0, buffer.readableBytes());
     }

@@ -46,7 +46,11 @@ final class NeoForgeLifecycleEvents implements LifecycleEvents {
 
     @Override
     public void onServerTagsReloaded(Runnable action) {
-        NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.ServerDataLoad.class, event -> action.run());
+        NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.class, event -> {
+            if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
+                action.run();
+            }
+        });
     }
 
     @Override
@@ -77,7 +81,7 @@ final class NeoForgeLifecycleEvents implements LifecycleEvents {
     public void onChunkLoaded(ChunkListener action) {
         NeoForge.EVENT_BUS.addListener(ChunkEvent.Load.class, event -> {
             if (event.getLevel() instanceof ServerLevel level) {
-                action.accept(level, event.getChunk().getPos().pack());
+                action.accept(level, event.getChunk().getPos().toLong());
             }
         });
     }

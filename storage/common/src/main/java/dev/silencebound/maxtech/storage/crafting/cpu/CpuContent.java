@@ -67,7 +67,7 @@ public final class CpuContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CpuCoreBlockEntity>> CORE_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("crafting_cpu", () -> new BlockEntityType<>(CpuCoreBlockEntity::new,
-                    Set.of(CORE_1.get(), CORE_2.get(), CORE_3.get())));
+                    Set.of(CORE_1.get(), CORE_2.get(), CORE_3.get()), null));
 
     private static final String INFO = "info." + MaxtechStorage.MOD_ID + ".crafting_cpu.";
     public static final String INFO_STATS = INFO + "stats";

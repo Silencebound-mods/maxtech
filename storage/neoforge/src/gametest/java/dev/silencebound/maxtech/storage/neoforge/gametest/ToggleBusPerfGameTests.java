@@ -21,13 +21,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -43,7 +43,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ToggleBusPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_100x2x101");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_100x2x101");
     private static final String NAME = "perf_toggle_bus_clock_10k";
     private static final long BUDGET_NANOS = 25_000_000;
     private static final int SIDE = 100;
@@ -88,14 +88,15 @@ public final class ToggleBusPerfGameTests {
         for (int i = 0; i < DEVICES; i++) {
             far.add(NetworkGameTests.device(helper, new BlockPos(5 + 4 * i, 0, SIDE - 2)));
         }
-        if (!(helper.getBlockEntity(BUS, ConduitBlockEntity.class).conduit().state() instanceof CableParts parts)) {
-            throw helper.assertionException(Component.literal("A storage cable without parts"));
+        if (!(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, BUS, ConduitBlockEntity.class).conduit().state() instanceof CableParts parts)) {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("A storage cable without parts");
         }
         helper.assertTrue(parts.place(Direction.SOUTH, ToggleBusContent.TOGGLE_BUS, null,
                 new ItemStack(ToggleBusContent.TOGGLE_BUS_ITEM.get())), "the bus was not placed");
         CablePart placed = parts.part(Direction.SOUTH);
         if (!(placed instanceof ToggleBusPart bus)) {
-            throw helper.assertionException(Component.literal("No toggle bus"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No toggle bus");
         }
         BlockPos signal = BUS.below();
         MinecraftServer server = helper.getLevel().getServer();

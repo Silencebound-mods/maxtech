@@ -4,7 +4,9 @@
   "energy_per_tick": 20,
   "inputs": [
     {
-      "ingredient": "minecraft:nether_wart"
+      "ingredient": {
+        "item": "minecraft:nether_wart"
+      }
     }
   ],
   "tank_inputs": [

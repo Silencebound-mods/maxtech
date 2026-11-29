@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.ioport.IoPortMode;
 import dev.silencebound.maxtech.storage.ioport.IoPortOutput;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;

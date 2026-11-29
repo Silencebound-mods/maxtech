@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.sensor.MachineReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -22,8 +22,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -174,7 +174,7 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
      * side.
      */
     public boolean clickRow(ServerPlayer player) {
-        if (!settings.source().rows() || level == null || !player.isWithinBlockInteractionRange(worldPosition, 1.0)
+        if (!settings.source().rows() || level == null || !player.canInteractWithBlock(worldPosition, 1.0)
                 || !(level.getBlockEntity(anchor()) instanceof DisplayPanelBlockEntity first)) {
             return false;
         }
@@ -223,7 +223,7 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
 
     @Override
     public boolean stillValid(Player player) {
-        return !isRemoved() && player.isWithinBlockInteractionRange(worldPosition, REACH_BUFFER);
+        return !isRemoved() && player.canInteractWithBlock(worldPosition, REACH_BUFFER);
     }
 
     /** Gives every panel of this panel's wall {@code settings} (the settings GUI); server side. */
@@ -320,15 +320,20 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
-        super.applyImplicitComponents(components);
+    protected void applyImplicitComponents(
+            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+        super.applyImplicitComponents(portInput);
         DisplaySettings read = DisplayItems.read(components);
         settings = read == null ? DisplaySettings.DEFAULT : read;
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         output.store(SETTINGS, DisplaySettings.CODEC, settings);
         output.store(ANCHOR, BlockPos.CODEC, anchorOffset);
         output.putInt(WIDTH, width);
@@ -343,8 +348,8 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
         super.loadSaved(input);
         settings = input.read(SETTINGS, DisplaySettings.CODEC).orElse(DisplaySettings.DEFAULT);
         anchorOffset = input.read(ANCHOR, BlockPos.CODEC).orElse(BlockPos.ZERO);
-        width = Math.max(1, input.getIntOr(WIDTH, 1));
-        height = Math.max(1, input.getIntOr(HEIGHT, 1));
+        width = Math.max(1, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, WIDTH, 1));
+        height = Math.max(1, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, HEIGHT, 1));
         worker.chart().load(input);
     }
 

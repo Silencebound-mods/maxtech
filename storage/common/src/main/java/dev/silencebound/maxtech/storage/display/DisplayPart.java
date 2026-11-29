@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display;
 
+import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.PowerPriority;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -14,8 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -76,7 +77,7 @@ public final class DisplayPart extends CablePart implements ScreenWorker.Host, D
 
     @Override
     public boolean stillValid(Player player) {
-        return !isRemoved() && player.isWithinBlockInteractionRange(pos(), DisplayPanelBlockEntity.REACH_BUFFER);
+        return !isRemoved() && player.canInteractWithBlock(pos(), DisplayPanelBlockEntity.REACH_BUFFER);
     }
 
     /**
@@ -84,14 +85,14 @@ public final class DisplayPart extends CablePart implements ScreenWorker.Host, D
      * through to {@link #use}.
      */
     @Override
-    public InteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
+    public ItemInteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
         if (!DisplayTerminal.shows(settings, stack)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         // A refused store falls through to use, so the settings still open.
         return player.level().isClientSide() || DisplayTerminal.store(player, hand, this, settings, pos()) != 0
-                ? InteractionResult.SUCCESS
-                : InteractionResult.TRY_WITH_EMPTY_HAND;
+                ? ItemInteractionResult.SUCCESS
+                : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     /**
@@ -116,7 +117,7 @@ public final class DisplayPart extends CablePart implements ScreenWorker.Host, D
      * click. Returns whether it did. Server side.
      */
     public boolean clickRow(ServerPlayer player) {
-        if (!settings.source().rows() || !player.isWithinBlockInteractionRange(pos(), 1.0)) {
+        if (!settings.source().rows() || !player.canInteractWithBlock(pos(), 1.0)) {
             return false;
         }
         int row = ScreenGeometry.part(pos(), face()).rowAt(player);

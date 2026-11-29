@@ -26,7 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import dev.silencebound.maxtech.storage.research.ResearchPreset;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
@@ -1240,7 +1240,7 @@ public final class StorageServerConfig {
     }
 
     /** Whether research offers the puzzle {@code id}; true for a puzzle no config names (another mod's). */
-    public static boolean puzzleEnabled(Identifier id) {
+    public static boolean puzzleEnabled(ResourceLocation id) {
         BooleanSupplier value = MaxtechStorage.MOD_ID.equals(id.getNamespace())
                 ? PUZZLE_ENABLED.get(id.getPath())
                 : null;
@@ -1248,7 +1248,7 @@ public final class StorageServerConfig {
     }
 
     /** The difficulty offset of the puzzle {@code id}; 0 for a puzzle no config names. */
-    public static int puzzleDifficultyOffset(Identifier id) {
+    public static int puzzleDifficultyOffset(ResourceLocation id) {
         IntSupplier value = MaxtechStorage.MOD_ID.equals(id.getNamespace()) ? PUZZLE_OFFSET.get(id.getPath()) : null;
         return value == null ? 0 : value.getAsInt();
     }

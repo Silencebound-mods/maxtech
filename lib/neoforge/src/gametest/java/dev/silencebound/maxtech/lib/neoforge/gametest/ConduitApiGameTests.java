@@ -40,16 +40,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
@@ -60,7 +60,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -69,7 +69,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * An addon's conduit through the api alone ({@link Conduits}, {@code lib.api.network}), as Farms builds its lab tubes:
@@ -80,11 +80,12 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 @EventBusSubscriber(modid = ConduitApiGameTests.MOD_ID)
 public final class ConduitApiGameTests {
     static final String MOD_ID = "maxtech_lib";
-    private static final Identifier STRUCTURE = Identifier.fromNamespaceAndPath(MOD_ID, "empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = ResourceLocation.fromNamespaceAndPath(MOD_ID, "empty_7x2x3");
     // The saved key is part of Lib's save format, not the api; pinned here so a rename shows up.
     private static final String RENDER_VALUE = "render_value";
     private static final String CONTENTS = "contents";
-    private static final Identifier NETWORK_ID = Identifier.fromNamespaceAndPath(MOD_ID, "test_api_network");
+    private static final ResourceLocation NETWORK_ID = ResourceLocation.fromNamespaceAndPath(MOD_ID,
+            "test_api_network");
 
     private static final AtomicInteger RULE_CALLS = new AtomicInteger();
     private static final AtomicInteger WRENCH_CALLS = new AtomicInteger();
@@ -118,7 +119,7 @@ public final class ConduitApiGameTests {
      */
     static final ConduitEntry<ConduitType> GLASS_TUBE = Conduits
             .builder(MOD_ID, "test_glass_tube", item -> new ConduitType(NETWORK_ID, "glass", 0x6E8A94, 0.375F, item))
-            .look(ConduitLook.shell(Identifier.fromNamespaceAndPath(MOD_ID, "block/glass_tube")))
+            .look(ConduitLook.shell(ResourceLocation.fromNamespaceAndPath(MOD_ID, "block/glass_tube")))
             .creativeTab(CreativeModeTabs.REDSTONE_BLOCKS).register();
 
     /** Drawn through a model hook that overrides nothing ({@link HookedTubeDemoClient}, client only). */
@@ -132,10 +133,11 @@ public final class ConduitApiGameTests {
      * kind that is not a fluid.
      */
     static final ResourceKind<Integer> TEST_KIND = ResourceKinds.register(
-            Identifier.fromNamespaceAndPath(MOD_ID, "test_glow"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "test_glow"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
             glow -> glow / 10 * 10, AmountUnit.ITEMS);
 
-    private static final Identifier ATTACH_NETWORK_ID = Identifier.fromNamespaceAndPath(MOD_ID, "test_attach_network");
+    private static final ResourceLocation ATTACH_NETWORK_ID = ResourceLocation.fromNamespaceAndPath(MOD_ID,
+            "test_attach_network");
     // onNodeInvalidated calls by packed position; server thread only.
     private static final Map<Long, Integer> INVALIDATIONS = new HashMap<>();
 
@@ -162,7 +164,7 @@ public final class ConduitApiGameTests {
             item -> new ConduitType(ATTACH_NETWORK_ID, "plain", 0x5555AA, 0.25F, item)).register();
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MOD_ID,
-            Registries.TEST_FUNCTION);
+            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
     private static final Map<String, Integer> MAX_TICKS = new HashMap<>();
 
@@ -205,11 +207,14 @@ public final class ConduitApiGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event
-                .registerEnvironment(Identifier.fromNamespaceAndPath(MOD_ID, "conduit_api"));
+                .registerEnvironment(ResourceLocation.fromNamespaceAndPath(MOD_ID, "conduit_api"));
         for (String name : TESTS) {
-            Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, STRUCTURE, MAX_TICKS.getOrDefault(name, 100), 0, true)));
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(MOD_ID, name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, STRUCTURE, MAX_TICKS.getOrDefault(name, 100), 0, true)));
         }
     }
 
@@ -274,7 +279,7 @@ public final class ConduitApiGameTests {
 
     /** The builder's creative tab lists the conduit's item. */
     private static void creativeTab(GameTestHelper helper) {
-        CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValueOrThrow(CreativeModeTabs.REDSTONE_BLOCKS);
+        CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.getOrThrow(CreativeModeTabs.REDSTONE_BLOCKS);
         tab.buildContents(new CreativeModeTab.ItemDisplayParameters(helper.getLevel().enabledFeatures(), false,
                 helper.getLevel().registryAccess()));
         boolean listed = false;
@@ -376,13 +381,14 @@ public final class ConduitApiGameTests {
         helper.assertValueEqual(0, host.renderValue(), "render value of a fresh conduit");
         helper.assertFalse(updateTag(helper, abs).contains(RENDER_VALUE), "a fresh conduit synced a render value");
         LevelChunk chunk = helper.getLevel().getChunkAt(abs);
-        chunk.tryMarkSaved();
+        chunk.setUnsaved(false);
         host.setRenderValue(0x3366CC);
         helper.assertValueEqual(0x3366CC, host.renderValue(), "render value after setting it");
         helper.assertTrue(chunk.isUnsaved(), "a new render value was not marked for saving");
-        helper.assertValueEqual(0x3366CC, updateTag(helper, abs).getIntOr(RENDER_VALUE, 0),
+        helper.assertValueEqual(0x3366CC,
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(updateTag(helper, abs), RENDER_VALUE, 0),
                 "render value in the update tag");
-        chunk.tryMarkSaved();
+        chunk.setUnsaved(false);
         host.setRenderValue(0x3366CC);
         helper.assertFalse(chunk.isUnsaved(), "setting the same render value marked the conduit for saving");
         host.setRenderValue(0);
@@ -401,15 +407,15 @@ public final class ConduitApiGameTests {
         helper.assertTrue(Conduits.place(helper.getLevel(), abs, CONDUIT.type().get()), "conduit not placed");
         host(helper, pos).setRenderValue(7);
         CompoundTag saved = blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(7, saved.getIntOr(RENDER_VALUE, 0), "saved render value");
+        helper.assertValueEqual(7, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(saved, RENDER_VALUE, 0),
+                "saved render value");
         helper.assertValueEqual(7, loaded(helper, abs, saved).renderValue(), "render value after loading");
         CompoundTag without = saved.copy();
         without.remove(RENDER_VALUE);
         helper.assertValueEqual(0, loaded(helper, abs, without).renderValue(), "render value of data without one");
         // The client's reset path: the conduit holding 7 loads an update tag without the key.
         BlockEntity existing = blockEntity(helper, abs);
-        existing.loadWithComponents(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), without));
+        existing.loadWithComponents(without, helper.getLevel().registryAccess());
         helper.assertValueEqual(0, host(helper, pos).renderValue(), "render value kept after loading data without one");
         helper.succeed();
     }
@@ -429,25 +435,26 @@ public final class ConduitApiGameTests {
         ConduitContents water = ConduitContents.ofFluid(Optional.of(Fluids.WATER), 3, Optional.of(Direction.WEST),
                 true);
         LevelChunk chunk = helper.getLevel().getChunkAt(abs);
-        chunk.tryMarkSaved();
+        chunk.setUnsaved(false);
         host.setContents(water);
         helper.assertValueEqual(water, host.contents(), "contents after setting them");
         helper.assertTrue(chunk.isUnsaved(), "new contents were not marked for saving");
         CompoundTag update = updateTag(helper, abs);
-        helper.assertValueEqual("minecraft:water", update.getCompoundOrEmpty(CONTENTS).getStringOr("fluid", ""),
+        helper.assertValueEqual("minecraft:water",
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(
+                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(update, CONTENTS), "fluid", ""),
                 "fluid name in the update tag");
-        chunk.tryMarkSaved();
+        chunk.setUnsaved(false);
         host.setContents(ConduitContents.ofFluid(Optional.of(Fluids.WATER), 3, Optional.of(Direction.WEST), true));
         helper.assertFalse(chunk.isUnsaved(), "setting equal contents marked the conduit for saving");
         // The client's reset path: the conduit holding water loads an update tag without the key.
         CompoundTag without = update.copy();
         without.remove(CONTENTS);
-        blockEntity(helper, abs).loadWithComponents(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), without));
+        blockEntity(helper, abs).loadWithComponents(without, helper.getLevel().registryAccess());
         helper.assertValueEqual(ConduitContents.EMPTY, host(helper, pos).contents(),
                 "contents kept after loading an update tag without them");
         host.setContents(water);
-        chunk.tryMarkSaved();
+        chunk.setUnsaved(false);
         host.setContents(ConduitContents.EMPTY);
         helper.assertTrue(chunk.isUnsaved(), "clearing the contents was not marked for saving");
         helper.assertFalse(updateTag(helper, abs).contains(CONTENTS), "empty contents went into the update tag");
@@ -479,15 +486,17 @@ public final class ConduitApiGameTests {
                 Optional.of(Direction.UP), false);
         host(helper, pos).setContents(lava);
         CompoundTag saved = blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess());
-        CompoundTag contents = saved.getCompoundOrEmpty(CONTENTS);
-        helper.assertValueEqual("minecraft:lava", contents.getStringOr("fluid", ""), "saved fluid name");
+        CompoundTag contents = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, CONTENTS);
+        helper.assertValueEqual("minecraft:lava",
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(contents, "fluid", ""), "saved fluid name");
         helper.assertValueEqual(lava, loaded(helper, abs, saved).contents(), "contents after loading");
         CompoundTag without = saved.copy();
         without.remove(CONTENTS);
         helper.assertValueEqual(ConduitContents.EMPTY, loaded(helper, abs, without).contents(),
                 "contents of data without them");
         CompoundTag unknown = saved.copy();
-        unknown.getCompoundOrEmpty(CONTENTS).putString("fluid", "removed_mod:goo");
+        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(unknown, CONTENTS).putString("fluid",
+                "removed_mod:goo");
         helper.assertValueEqual(ConduitContents.EMPTY, loaded(helper, abs, unknown).contents(),
                 "contents naming an unknown fluid");
         helper.succeed();
@@ -515,31 +524,37 @@ public final class ConduitApiGameTests {
             CompoundTag saved = blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess());
             helper.assertValueEqual(contents, loaded(helper, abs, saved).contents(), "loaded " + contents);
             CompoundTag update = updateTag(helper, abs);
-            helper.assertValueEqual(saved.getCompoundOrEmpty(CONTENTS), update.getCompoundOrEmpty(CONTENTS),
+            helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, CONTENTS),
+                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(update, CONTENTS),
                     "update tag of " + contents);
             host(helper, pos).setContents(ConduitContents.EMPTY);
-            blockEntity(helper, abs).loadWithComponents(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), update));
+            blockEntity(helper, abs).loadWithComponents(update, helper.getLevel().registryAccess());
             helper.assertValueEqual(contents, host(helper, pos).contents(), "synced " + contents);
         }
-        helper.assertValueEqual(savedContents(helper, abs, water).keySet(), Set.of("fluid", "fill", "upstream", "lane"),
-                "saved water fields");
+        helper.assertValueEqual(savedContents(helper, abs, water).getAllKeys(),
+                Set.of("fluid", "fill", "upstream", "lane"), "saved water fields");
         CompoundTag savedItem = savedContents(helper, abs, item);
-        helper.assertValueEqual(savedItem.getStringOr("kind", ""), "maxtech_lib:item", "saved item kind");
-        helper.assertValueEqual(savedItem.getCompoundOrEmpty("resource").getStringOr("id", ""), "minecraft:diamond",
-                "saved item id");
-        helper.assertFalse(savedItem.getCompoundOrEmpty("resource").contains("kind"), "second kind in the resource");
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(savedItem, "kind", ""),
+                "maxtech_lib:item", "saved item kind");
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(savedItem, "resource"), "id", ""),
+                "minecraft:diamond", "saved item id");
+        helper.assertFalse(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(savedItem, "resource").contains("kind"),
+                "second kind in the resource");
         helper.assertFalse(savedItem.contains("fluid"), "item saved a fluid");
         CompoundTag savedGlow = savedContents(helper, abs, glow);
-        helper.assertValueEqual(savedGlow.getStringOr("kind", ""), "maxtech_lib:test_glow", "saved test kind");
-        helper.assertValueEqual(savedGlow.getIntOr("resource", 0), 40, "saved test key");
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(savedGlow, "kind", ""),
+                "maxtech_lib:test_glow", "saved test kind");
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(savedGlow, "resource", 0), 40,
+                "saved test key");
         CompoundTag unknownTag = new CompoundTag();
         unknownTag.putString("kind", "removed_mod:chemical");
         boolean refused = false;
         try {
             new ConduitContents(
                     Optional.of(new KindKey<>(UnknownResource.KIND, new UnknownResource(
-                            Identifier.fromNamespaceAndPath("removed_mod", "chemical"), unknownTag))),
+                            ResourceLocation.fromNamespaceAndPath("removed_mod", "chemical"), unknownTag))),
                     0, Optional.empty(), false);
         } catch (IllegalArgumentException expected) {
             refused = true;
@@ -555,7 +570,8 @@ public final class ConduitApiGameTests {
                         FluidKey.of(Fluids.WATER, DataComponentPatch.builder()
                                 .set(DataComponents.CUSTOM_NAME, Component.literal("x")).build()))),
                 0, Optional.empty(), false);
-        helper.assertValueEqual(savedContents(helper, abs, named).getStringOr("fluid", ""), "minecraft:water",
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt
+                .getStringOr(savedContents(helper, abs, named), "fluid", ""), "minecraft:water",
                 "fluid key with components saves as its name");
         helper.succeed();
     }
@@ -577,8 +593,10 @@ public final class ConduitApiGameTests {
                 ConduitContents.ofFluid(Optional.of(Fluids.LAVA), 3, Optional.of(Direction.NORTH), true),
                 view.contents(), "contents of an old save");
         host(helper, pos).setContents(view.contents());
-        helper.assertValueEqual(old, blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess())
-                .getCompoundOrEmpty(CONTENTS), "saved again");
+        helper.assertValueEqual(old,
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
+                        blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess()), CONTENTS),
+                "saved again");
         helper.succeed();
     }
 
@@ -595,11 +613,13 @@ public final class ConduitApiGameTests {
         CompoundTag saved = blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess());
         helper.assertTrue(loaded(helper, abs, saved).contents().resource().isPresent(), "the test kind did not load");
         CompoundTag removed = saved.copy();
-        removed.getCompoundOrEmpty(CONTENTS).putString("kind", "removed_mod:chemical");
+        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(removed, CONTENTS).putString("kind",
+                "removed_mod:chemical");
         helper.assertValueEqual(ConduitContents.EMPTY, loaded(helper, abs, removed).contents(),
                 "contents of a removed kind");
         CompoundTag bad = saved.copy();
-        bad.getCompoundOrEmpty(CONTENTS).putString("resource", "not a number");
+        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(bad, CONTENTS).putString("resource",
+                "not a number");
         helper.assertValueEqual(ConduitContents.EMPTY, loaded(helper, abs, bad).contents(),
                 "contents with a resource that does not load");
         helper.succeed();
@@ -607,8 +627,8 @@ public final class ConduitApiGameTests {
 
     private static CompoundTag savedContents(GameTestHelper helper, BlockPos abs, ConduitContents contents) {
         Conduits.host(helper.getLevel(), abs).orElseThrow().setContents(contents);
-        return blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess())
-                .getCompoundOrEmpty(CONTENTS);
+        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
+                blockEntity(helper, abs).saveWithFullMetadata(helper.getLevel().registryAccess()), CONTENTS);
     }
 
     private static int invalidations(BlockPos abs) {
@@ -623,7 +643,7 @@ public final class ConduitApiGameTests {
     /** What the conduit at {@code abs} last saw on {@code side}; Lib's block entity, not the api. */
     private static Optional<BlockEntity> attachment(GameTestHelper helper, BlockPos abs, Direction side) {
         if (!(helper.getLevel().getBlockEntity(abs) instanceof ConduitBlockEntity conduit)) {
-            throw helper.assertionException("no conduit at " + abs);
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no conduit at " + abs);
         }
         return conduit.attachment(side);
     }
@@ -694,8 +714,8 @@ public final class ConduitApiGameTests {
         BlockPos conduit = new BlockPos(conduitChunkX * 16 + 15, y, chunkZ * 16 + 8);
         BlockPos chest = conduit.east();
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-        Block block = Conduits.blockOf(ATTACHING.type().get())
-                .orElseThrow(() -> helper.assertionException("the attaching type has no block"));
+        Block block = Conduits.blockOf(ATTACHING.type().get()).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException("the attaching type has no block"));
         NetworkManager manager = NetworkManager.get(level);
         int[] before = new int[1];
         helper.startSequence().thenExecute(() -> {
@@ -739,8 +759,8 @@ public final class ConduitApiGameTests {
         resetInvalidations(abs);
         ServerLevel level = helper.getLevel();
         helper.assertTrue(Conduits.place(level, abs, ATTACHING.type().get()), "conduit not placed");
-        Block plain = Conduits.blockOf(NOT_ATTACHING.type().get())
-                .orElseThrow(() -> helper.assertionException("the plain type has no block"));
+        Block plain = Conduits.blockOf(NOT_ATTACHING.type().get()).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException("the plain type has no block"));
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         NetworkManager manager = NetworkManager.get(level);
         int[] before = new int[1];
@@ -796,8 +816,8 @@ public final class ConduitApiGameTests {
         BlockPos chest = conduit.east();
         resetInvalidations(conduit);
         int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-        Block block = Conduits.blockOf(ATTACHING.type().get())
-                .orElseThrow(() -> helper.assertionException("the attaching type has no block"));
+        Block block = Conduits.blockOf(ATTACHING.type().get()).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException("the attaching type has no block"));
         NetworkManager manager = NetworkManager.get(level);
         int[] before = new int[1];
         helper.startSequence().thenExecute(() -> {
@@ -867,7 +887,7 @@ public final class ConduitApiGameTests {
     private static BlockEntity blockEntity(GameTestHelper helper, BlockPos abs) {
         BlockEntity entity = helper.getLevel().getBlockEntity(abs);
         if (entity == null) {
-            throw helper.assertionException("no block entity at " + abs);
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no block entity at " + abs);
         }
         return entity;
     }
@@ -877,13 +897,13 @@ public final class ConduitApiGameTests {
         BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
                 helper.getLevel().registryAccess());
         if (!(loaded instanceof ConduitView view)) {
-            throw helper.assertionException("the conduit did not load");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the conduit did not load");
         }
         return view;
     }
 
     private static ConduitHost host(GameTestHelper helper, BlockPos pos) {
-        return Conduits.host(helper.getLevel(), helper.absolutePos(pos))
-                .orElseThrow(() -> helper.assertionException("no conduit at " + pos));
+        return Conduits.host(helper.getLevel(), helper.absolutePos(pos)).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException("no conduit at " + pos));
     }
 }

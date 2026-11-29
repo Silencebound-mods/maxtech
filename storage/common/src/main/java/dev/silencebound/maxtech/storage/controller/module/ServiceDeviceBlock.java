@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.controller.module;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -69,12 +70,13 @@ public final class ServiceDeviceBlock extends StorageDeviceBlock {
 
     /** The linking tool pairs an antenna mount with an antenna, as it pairs two antennas. */
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (service == NetworkService.ANTENNA_MOUNT && stack.getItem() instanceof P2PLinkerItem) {
-            return AntennaLinking.use(level, pos, player, stack);
+            return dev.silencebound.maxtech.storage.shim.ItemResults
+                    .item(AntennaLinking.use(level, pos, player, stack));
         }
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     /**
@@ -106,7 +108,7 @@ public final class ServiceDeviceBlock extends StorageDeviceBlock {
     private static void tell(ServerPlayer player, String key) {
         // A GameTest player has no connection to send the message to.
         if (player.connection != null) {
-            player.sendOverlayMessage(Component.translatable(key));
+            player.displayClientMessage(Component.translatable(key), true);
         }
     }
 

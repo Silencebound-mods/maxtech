@@ -34,8 +34,8 @@ import dev.silencebound.maxtech.storage.display.DisplayValuesUpdate;
 import dev.silencebound.maxtech.storage.display.WallLayout;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.phys.Vec3;
@@ -62,15 +62,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -83,7 +83,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.ChunkPos;
@@ -94,9 +93,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 
 /**
@@ -106,13 +105,14 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     /** Marks the history test's screens. */
     private static final int HISTORY_ACCENT = 4;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     /** One payload a screen sent, and to whom. */
@@ -163,8 +163,9 @@ public final class DisplayGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -190,11 +191,13 @@ public final class DisplayGameTests {
 
     static DisplayPanelBlockEntity panel(GameTestHelper helper, BlockPos pos, Direction facing) {
         helper.setBlock(pos, DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, facing));
-        return helper.getBlockEntity(pos, DisplayPanelBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                DisplayPanelBlockEntity.class);
     }
 
     private static DisplayPanelBlockEntity at(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, DisplayPanelBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                DisplayPanelBlockEntity.class);
     }
 
     private static void assertWall(GameTestHelper helper, BlockPos pos, BlockPos anchor, int width, int height) {
@@ -310,8 +313,7 @@ public final class DisplayGameTests {
                 CompoundTag saved = anchor.saveWithoutMetadata(helper.getLevel().registryAccess());
                 DisplayPanelBlockEntity copy = new DisplayPanelBlockEntity(anchor.getBlockPos(),
                         anchor.getBlockState());
-                copy.loadWithComponents(
-                        TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+                copy.loadWithComponents(saved, helper.getLevel().registryAccess());
                 helper.assertValueEqual(copy.settings(), rows[row], "settings after a reload, row " + row);
             }
         }).thenSucceed();
@@ -322,8 +324,11 @@ public final class DisplayGameTests {
 
     private static ItemStack craft(GameTestHelper helper, ItemStack input) {
         CraftingInput grid = CraftingInput.of(3, 3, PartGameTests.grid(input.copy()));
-        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid))
-                .orElseThrow(() -> helper.assertionException(Component.literal("No recipe for " + input)));
+        return CrafterBlock.getPotentialResults(helper.getLevel(), grid).map(recipe -> recipe.value().assemble(grid,
+                java.util.Objects.requireNonNull(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer())
+                        .registryAccess()))
+                .orElseThrow(
+                        () -> new net.minecraft.gametest.framework.GameTestAssertException(("No recipe for " + input)));
     }
 
     private static void assertSettings(GameTestHelper helper, ItemStack stack, String step) {
@@ -346,14 +351,13 @@ public final class DisplayGameTests {
         ItemEntity dropped = helper.getLevel()
                 .getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(panelPos)).inflate(2),
                         entity -> entity.getItem().is(DisplayContent.PANEL.item().get()))
-                .stream().findFirst()
-                .orElseThrow(() -> helper.assertionException(Component.literal("the panel dropped nothing")));
+                .stream().findFirst().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
+                        "the panel dropped nothing"));
         ItemStack blockItem = dropped.getItem().copy();
         dropped.discard();
         assertSettings(helper, blockItem, "after breaking");
         List<Component> lines = new ArrayList<>();
-        blockItem.getItem().appendHoverText(blockItem, Item.TooltipContext.EMPTY, TooltipDisplay.DEFAULT, lines::add,
-                TooltipFlag.NORMAL);
+        blockItem.getItem().appendHoverText(blockItem, Item.TooltipContext.EMPTY, lines, TooltipFlag.NORMAL);
         helper.assertTrue(
                 lines.stream()
                         .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
@@ -371,7 +375,7 @@ public final class DisplayGameTests {
                 "the part was not placed");
         if (!(PartGameTests.part(helper, PartGameTests.parts(helper, 2),
                 Direction.NORTH) instanceof DisplayPart part)) {
-            throw helper.assertionException(Component.literal("Not a display part"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("Not a display part");
         }
         helper.assertValueEqual(part.settings(), CONFIGURED, "the part's settings");
         CablePart removed = PartGameTests.parts(helper, 2).remove(Direction.NORTH);
@@ -476,7 +480,7 @@ public final class DisplayGameTests {
     }
 
     static long chunk(GameTestHelper helper, BlockPos pos) {
-        return ChunkPos.pack(helper.absolutePos(pos));
+        return ChunkPos.asLong(helper.absolutePos(pos));
     }
 
     /** What one test collects: its list, and the area whose screens it listens to. */
@@ -654,7 +658,7 @@ public final class DisplayGameTests {
             NetworkGameTests.insert(network, ItemKey.of(Items.BIRCH_PLANKS), 5);
             NetworkGameTests.insert(network, ItemKey.of(Items.DIRT), 7);
             for (DisplayPanelBlockEntity panel : panels) {
-                DisplayViewers.watch(helper.getLevel(), viewer, ChunkPos.pack(panel.getBlockPos()));
+                DisplayViewers.watch(helper.getLevel(), viewer, ChunkPos.asLong(panel.getBlockPos()));
             }
         }).thenIdle(15).thenExecute(() -> {
             feed(helper, controller);
@@ -664,19 +668,19 @@ public final class DisplayGameTests {
             }
         }).thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, controller);
-            helper.assertValueEqual(last(helper, sent, panels.get(0)).value(), 100L, "item count");
-            helper.assertValueEqual(last(helper, sent, panels.get(1)).value(), 15L, "tag count");
-            helper.assertTrue(last(helper, sent, panels.get(2)).value() > 0, "throughput");
-            DisplayUpdate stored = last(helper, sent, panels.get(3));
+            helper.assertValueEqual(last(sent, panels.get(0)).value(), 100L, "item count");
+            helper.assertValueEqual(last(sent, panels.get(1)).value(), 15L, "tag count");
+            helper.assertTrue(last(sent, panels.get(2)).value() > 0, "throughput");
+            DisplayUpdate stored = last(sent, panels.get(3));
             helper.assertValueEqual(stored.value(), network.storedEnergy(), "power stored");
             helper.assertValueEqual(stored.max(), network.energyCapacity(), "power capacity");
-            helper.assertTrue(last(helper, sent, panels.get(4)).value() > 0, "power in");
-            helper.assertTrue(last(helper, sent, panels.get(5)).value() > 0, "power out");
-            DisplayUpdate used = last(helper, sent, panels.get(6));
+            helper.assertTrue(last(sent, panels.get(4)).value() > 0, "power in");
+            helper.assertTrue(last(sent, panels.get(5)).value() > 0, "power out");
+            DisplayUpdate used = last(sent, panels.get(6));
             helper.assertValueEqual(used.value(), network.usedBytes(), "bytes used");
             helper.assertValueEqual(used.max(), network.totalBytes(), "bytes total");
-            helper.assertValueEqual(last(helper, sent, panels.get(7)).value(),
-                    network.totalBytes() - network.usedBytes(), "bytes free");
+            helper.assertValueEqual(last(sent, panels.get(7)).value(), network.totalBytes() - network.usedBytes(),
+                    "bytes free");
         }).thenSucceed();
     }
 
@@ -935,7 +939,7 @@ public final class DisplayGameTests {
         }
     }
 
-    private static DisplayUpdate last(GameTestHelper helper, List<Sent> sent, DisplayPanelBlockEntity panel) {
+    private static DisplayUpdate last(List<Sent> sent, DisplayPanelBlockEntity panel) {
         DisplayUpdate found = null;
         for (DisplayUpdate update : updates(sent)) {
             if (update.pos().equals(panel.getBlockPos())) {
@@ -943,7 +947,8 @@ public final class DisplayGameTests {
             }
         }
         if (found == null) {
-            throw helper.assertionException(Component.literal("Nothing sent for " + panel.getBlockPos()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("Nothing sent for " + panel.getBlockPos()));
         }
         return found;
     }
@@ -969,7 +974,8 @@ public final class DisplayGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(updates(sent).size(), 1, "updates")).thenExecute(() -> {
 
                     if (!(sent.get(0).payload() instanceof DisplayHistoryUpdate history)) {
-                        throw helper.assertionException(Component.literal("No history first: " + sent));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                ("No history first: " + sent));
                     }
                     helper.assertValueEqual(history.samples(), LongArrayList.of(1, 2, 3), "history samples");
                     helper.assertValueEqual(history.ticksPerSample(), 20, "ticks per sample of a 60 s window");
@@ -986,7 +992,7 @@ public final class DisplayGameTests {
                 DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE));
         ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         if (nether == null) {
-            throw helper.assertionException(Component.literal("No Nether"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No Nether");
         }
         // The player is already in the Nether, as when the event fires; the overworld still lists them.
         ServerPlayer viewer = NetworkGameTests.player(nether, "traveller");
@@ -1021,7 +1027,7 @@ public final class DisplayGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             if (!(PartGameTests.part(helper, PartGameTests.parts(helper, 2), Direction.NORTH) instanceof DisplayPart p)
                     || p.deviceLink().network() == null) {
-                throw helper.assertionException(Component.literal("the part is in no network"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("the part is in no network");
             }
         }).thenExecute(() -> {
             NetworkGameTests.insert(NetworkGameTests.net(helper, device), COBBLE, 9);

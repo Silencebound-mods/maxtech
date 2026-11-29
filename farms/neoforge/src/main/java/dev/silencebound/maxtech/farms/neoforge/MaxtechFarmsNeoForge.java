@@ -12,7 +12,6 @@ public final class MaxtechFarmsNeoForge {
         MaxtechFarms.init();
         LabHubSetup.init();
         // Danger class tag overrides are cached per mob type until the tags change.
-        NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.ServerDataLoad.class, event -> DangerClasses.clear());
-        NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.ClientPacketReceived.class, event -> DangerClasses.clear());
+        NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.class, event -> DangerClasses.clear());
     }
 }

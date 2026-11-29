@@ -21,10 +21,10 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -34,10 +34,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The cell blacklist (B09 item 10): a partition filter in deny mode takes everything except what its entries match
@@ -51,7 +50,8 @@ public final class CellDenyGameTests {
     private static final long POWER = 10_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -76,9 +76,10 @@ public final class CellDenyGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("cell_deny"),
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
-            event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, StorageTests.SMALL, 200, 0, true)));
+            event.registerTest(MaxtechStorage.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)),
+                    new TestData<>(environment, StorageTests.SMALL, 200, 0, true)));
         }
     }
 
@@ -194,8 +195,7 @@ public final class CellDenyGameTests {
         ItemStack loaded = ItemStack.CODEC.parse(CellGameTests.ops(helper), saved).getOrThrow();
         CellData data = CellGameTests.data(helper, loaded);
         helper.assertTrue(data.filter().deny(), "deny flag after a reload");
-        helper.assertValueEqual(tooltipArgs(helper, loaded, StorageCellItem.DENY_KEY), List.<Object>of(1),
-                "deny tooltip");
+        helper.assertValueEqual(tooltipArgs(loaded, StorageCellItem.DENY_KEY), List.<Object>of(1), "deny tooltip");
 
         CellFilter old = CellFilter.CODEC
                 .parse(helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE),
@@ -219,15 +219,14 @@ public final class CellDenyGameTests {
     }
 
     @SuppressWarnings("deprecation") // the override hook is deprecated for callers; tests call it like the tooltip
-    private static List<Object> tooltipArgs(GameTestHelper helper, ItemStack stack, String key) {
+    private static List<Object> tooltipArgs(ItemStack stack, String key) {
         List<Component> lines = new ArrayList<>();
-        stack.getItem().appendHoverText(stack, Item.TooltipContext.EMPTY, TooltipDisplay.DEFAULT, lines::add,
-                TooltipFlag.NORMAL);
+        stack.getItem().appendHoverText(stack, Item.TooltipContext.EMPTY, lines, TooltipFlag.NORMAL);
         for (Component line : lines) {
             if (line.getContents() instanceof TranslatableContents contents && contents.getKey().equals(key)) {
                 return List.of(contents.getArgs());
             }
         }
-        throw helper.assertionException(Component.literal("No tooltip line " + key + " in " + lines));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("No tooltip line " + key + " in " + lines));
     }
 }

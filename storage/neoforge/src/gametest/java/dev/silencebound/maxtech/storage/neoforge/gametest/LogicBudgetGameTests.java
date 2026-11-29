@@ -23,15 +23,15 @@ import java.util.function.Consumer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The team's two logic budgets (M7L2 chunk 5): with its action points used up, a rule that moves items waits (status
@@ -40,7 +40,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicBudgetGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -86,10 +86,10 @@ public final class LogicBudgetGameTests {
                 .node(2, NodeTypes.COUNTER, s -> s).wire(1, "crossed", 2, "up").build();
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity,
-            int index) {
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int index) {
         return entity.worker().evaluator(index)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph " + index + " is not running")));
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
+                        ("graph " + index + " is not running")));
     }
 
     private static int cobble(ChestBlockEntity chest) {
@@ -116,16 +116,19 @@ public final class LogicBudgetGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, owner);
         helper.setBlock(NetworkGameTests.at(4), PortContent.PORT.get().defaultBlockState()
                 .setValue(PortBlock.FACING, Direction.EAST).setValue(PortBlock.MODE, PortMode.EXPORT));
-        helper.getBlockEntity(NetworkGameTests.at(4), PortBlockEntity.class).setLabel(DeviceLabel.of("box", null));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(4), PortBlockEntity.class)
+                .setLabel(DeviceLabel.of("box", null));
         helper.setBlock(NetworkGameTests.at(5), Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(NetworkGameTests.at(5), ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(5), ChestBlockEntity.class);
         long[] spentIn = new long[1];
         long[] countRuns = new long[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             entity.worker().setGraph(0, "Move", move());
             entity.worker().setGraph(1, "Count", count());
         }).thenWaitUntil(() -> {
-            helper.assertTrue(evaluator(helper, entity, 0).runs() > 0 && evaluator(helper, entity, 1).runs() > 0,
+            helper.assertTrue(evaluator(entity, 0).runs() > 0 && evaluator(entity, 1).runs() > 0,
                     "the rules have not run yet");
             // Start early in a second, so the checks below run before it ends.
             helper.assertTrue(helper.getLevel().getGameTime() % TeamBudget.SECOND <= 2, "not early in a second");
@@ -133,7 +136,7 @@ public final class LogicBudgetGameTests {
             long time = helper.getLevel().getGameTime();
             UUID team = TeamBudget.team(helper.getLevel(), entity);
             spentIn[0] = time / TeamBudget.SECOND;
-            countRuns[0] = evaluator(helper, entity, 1).runs();
+            countRuns[0] = evaluator(entity, 1).runs();
             TeamBudget.setUsed(team, points ? 0 : TeamBudget.limit(), points ? TeamBudget.actionLimit() : 0, time);
             NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 20);
         }).thenIdle(4).thenExecute(() -> {
@@ -144,12 +147,11 @@ public final class LogicBudgetGameTests {
             helper.assertValueEqual(worker.waitingFor(0),
                     points ? LogicWorker.Budget.ACTIONS : LogicWorker.Budget.CHECKS, "the budget it waits for");
             if (points) {
-                helper.assertTrue(evaluator(helper, entity, 1).runs() > countRuns[0],
+                helper.assertTrue(evaluator(entity, 1).runs() > countRuns[0],
                         "the rule without actions should run on the checks left");
                 helper.assertValueEqual(worker.status(1), LogicWorker.Status.RUNNING, "the counting rule's status");
             } else {
-                helper.assertValueEqual(evaluator(helper, entity, 1).runs(), countRuns[0],
-                        "no rule runs without checks");
+                helper.assertValueEqual(evaluator(entity, 1).runs(), countRuns[0], "no rule runs without checks");
                 helper.assertValueEqual(worker.status(1), LogicWorker.Status.WAITING, "the counting rule's status");
             }
         }).thenWaitUntil(() -> helper.assertValueEqual(cobble(chest), 1, "the move in a later second"))

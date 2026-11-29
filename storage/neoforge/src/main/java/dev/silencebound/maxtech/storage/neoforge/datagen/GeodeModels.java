@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.storage.material.DataCrystalContent;
 import dev.silencebound.maxtech.storage.material.VoidCrystalContent;
-import net.minecraft.client.data.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
 import net.minecraft.world.level.block.Block;
 
 /**

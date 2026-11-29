@@ -4,17 +4,17 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.machine.StorageMachineBlock;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.model.ModelLocationUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import java.util.Set;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The machines' models: a casing cube with the machine's front on the north face, turned to the block's facing, and
@@ -39,7 +39,7 @@ final class MachineModels {
     static void register(BlockModelGenerators blockModels) {
         for (MachineKind kind : MachineKind.values()) {
             Block block = MachineContent.block(kind);
-            Identifier front = texture(kind.id() + "_front");
+            ResourceLocation front = texture(kind.id() + "_front");
             TextureMapping textures = new TextureMapping().put(FRONT, new Material(front))
                     .put(SIDE, new Material(texture("casing_side")))
                     .put(TOP,
@@ -47,8 +47,8 @@ final class MachineModels {
                                     texture(kind == MachineKind.FUEL_GENERATOR ? "fuel_generator_top" : "casing_top")))
                     .put(HOUSING, new Material(texture("housing"))).put(LENS, new Material(texture("lithograph_lens")))
                     .put(TextureSlot.PARTICLE, new Material(texture("casing_side")));
-            Identifier idle = model(kind, false).create(block, textures, blockModels.modelOutput);
-            Identifier active = model(kind, true).create(ModelLocationUtils.getModelLocation(block, "_active"),
+            ResourceLocation idle = model(kind, false).create(block, textures, blockModels.modelOutput);
+            ResourceLocation active = model(kind, true).create(ModelLocationUtils.getModelLocation(block, "_active"),
                     textures.copyAndUpdate(GLOW, new Material(texture(kind.id() + "_front_active"))),
                     blockModels.modelOutput);
             blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block)
@@ -58,9 +58,9 @@ final class MachineModels {
         }
     }
 
-    private static net.minecraft.client.data.models.model.ModelTemplate model(MachineKind kind, boolean active) {
+    private static dev.silencebound.maxtech.storage.shim.models.ModelTemplate model(MachineKind kind, boolean active) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
                 .requiredTextureSlot(SIDE).requiredTextureSlot(TOP).requiredTextureSlot(HOUSING)
                 .requiredTextureSlot(LENS).requiredTextureSlot(TextureSlot.PARTICLE)
                 .element(element -> element.from(0, 0, 0).to(16, 16, 16)
@@ -108,7 +108,7 @@ final class MachineModels {
         }, Set.of(Direction.DOWN)));
     }
 
-    private static Identifier texture(String name) {
+    private static ResourceLocation texture(String name) {
         return MaxtechStorage.id("block/machine/" + name);
     }
 }

@@ -8,13 +8,11 @@ import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 
 /**
@@ -53,25 +51,25 @@ public final class QuarantineTagItem extends Item {
      */
     public static boolean toggle(Player player, NetworkState network) {
         if (!mayTag(player, network.owner())) {
-            player.sendOverlayMessage(Component.translatable(DENIED_KEY));
+            player.displayClientMessage(Component.translatable(DENIED_KEY), true);
             return false;
         }
         boolean on = !network.quarantined();
         network.setQuarantined(on);
-        player.sendOverlayMessage(Component.translatable(on ? ON_KEY : OFF_KEY));
+        player.displayClientMessage(Component.translatable(on ? ON_KEY : OFF_KEY), true);
         return true;
     }
 
     /** Game masters, and the owner of an owned network. */
     public static boolean mayTag(Player player, OwnerRecord owner) {
-        return (owner.isOwned() && owner.isOwner(player.getUUID()))
-                || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        return (owner.isOwned() && owner.isOwner(player.getUUID())) || player.hasPermissions(2);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

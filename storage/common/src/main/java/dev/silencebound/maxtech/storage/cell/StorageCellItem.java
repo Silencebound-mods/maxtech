@@ -15,14 +15,13 @@ import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -46,7 +45,7 @@ public class StorageCellItem extends Item {
     public static final String DENY_FUZZY_KEY = "tooltip.maxtech_storage.cell.deny_fuzzy";
 
     /** Cells compare with cells: held over another, the tooltip shows the difference in capacity. */
-    public static final Identifier COMPARE_GROUP = MaxtechStorage.id("storage_cell");
+    public static final ResourceLocation COMPARE_GROUP = MaxtechStorage.id("storage_cell");
     /** The compared stat: the capacity in bytes. */
     public static final String CAPACITY_STAT = "bytes";
 
@@ -96,9 +95,10 @@ public class StorageCellItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         CellData data = data(stack);
         if (data == null) {
             return;

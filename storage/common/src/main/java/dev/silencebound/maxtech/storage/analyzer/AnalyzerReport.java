@@ -18,7 +18,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,9 +30,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class AnalyzerReport {
     /** The route highlight's channel; a new route replaces the last. */
-    public static final Identifier ROUTE_CHANNEL = MaxtechStorage.id("analyzer_route");
+    public static final ResourceLocation ROUTE_CHANNEL = MaxtechStorage.id("analyzer_route");
     /** The network overlay's channel. */
-    public static final Identifier OVERLAY_CHANNEL = MaxtechStorage.id("analyzer_overlay");
+    public static final ResourceLocation OVERLAY_CHANNEL = MaxtechStorage.id("analyzer_overlay");
     /** Ticks a highlight stays: 15 seconds. */
     public static final int HIGHLIGHT_TICKS = 300;
     /** How far from the player the overlay draws nodes, per axis. */

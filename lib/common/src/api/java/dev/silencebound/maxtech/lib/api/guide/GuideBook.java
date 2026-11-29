@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.guide;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -13,5 +13,5 @@ import org.jetbrains.annotations.ApiStatus;
 @ApiStatus.Experimental
 public interface GuideBook {
     /** The guide this item opens, {@code <modid>:guide}; never null. */
-    Identifier guide();
+    ResourceLocation guide();
 }

@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#c:wires/copper",
-    "#c:wires/copper",
-    "#minecraft:wool"
+    {
+      "tag": "c:wires/copper"
+    },
+    {
+      "tag": "c:wires/copper"
+    },
+    {
+      "tag": "minecraft:wool"
+    }
   ],
   "result": {
     "count": 2,

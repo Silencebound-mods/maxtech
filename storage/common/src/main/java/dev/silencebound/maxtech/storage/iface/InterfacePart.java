@@ -12,8 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -52,7 +52,7 @@ public final class InterfacePart extends CablePart implements InterfaceDevice {
 
     @Override
     public boolean stillValid(Player player) {
-        return !isRemoved() && player.isWithinBlockInteractionRange(pos(), InterfaceBlockEntity.RANGE_BUFFER);
+        return !isRemoved() && player.canInteractWithBlock(pos(), InterfaceBlockEntity.RANGE_BUFFER);
     }
 
     /** Starts the worker and makes the faced block ask the cable for handlers again. */

@@ -6,15 +6,15 @@ import dev.silencebound.maxtech.storage.energy.EnergyCellBlock;
 import dev.silencebound.maxtech.storage.energy.EnergyCellItem;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import java.util.List;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.MultiVariant;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.blockstates.PropertyDispatch;
-import net.minecraft.client.data.models.model.ModelLocationUtils;
-import net.minecraft.client.data.models.model.ModelTemplates;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.PropertyDispatch;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.ModelTemplates;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.render.Material;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The energy cells' models: a column with a gauge on its four sides per {@link EnergyCellBlock#CHARGE} (shared by the
@@ -33,7 +33,7 @@ final class EnergyCellModels {
             Material end = new Material(MaxtechStorage.id("block/energy_cell/end_tier_" + block.tier().level()));
             MultiVariant[] variants = new MultiVariant[EnergyCellBlock.FULL + 1];
             for (int charge = 0; charge <= EnergyCellBlock.FULL; charge++) {
-                Identifier id = charge == 0
+                ResourceLocation id = charge == 0
                         ? ModelLocationUtils.getModelLocation(block)
                         : ModelLocationUtils.getModelLocation(block, "_charge_" + charge);
                 Material side = new Material(MaxtechStorage.id("block/energy_cell/side_" + charge));

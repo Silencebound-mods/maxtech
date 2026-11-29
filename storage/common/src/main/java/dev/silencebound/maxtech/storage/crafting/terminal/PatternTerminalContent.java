@@ -54,7 +54,7 @@ public final class PatternTerminalContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PatternTerminalBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("pattern_terminal",
-                    () -> new BlockEntityType<>(PatternTerminalBlockEntity::new, Set.of(TERMINAL.get())));
+                    () -> new BlockEntityType<>(PatternTerminalBlockEntity::new, Set.of(TERMINAL.get()), null));
 
     /** The pattern terminal as a part on a cable's face; Storage's model provider draws it. */
     public static final RegistryEntry<Item, PartItem> TERMINAL_PART_ITEM = ModContent.CONTENT
@@ -64,8 +64,7 @@ public final class PatternTerminalContent {
                     .unlockedBy("has_pattern_terminal", recipes.has(TERMINAL_TAG)).save(recipes.output()))
             .recipe((recipes, item) -> recipes.shapeless(RecipeCategory.MISC, TERMINAL.item().get())
                     .requires(TERMINAL_PART_TAG).unlockedBy("has_pattern_terminal_part", recipes.has(TERMINAL_PART_TAG))
-                    .save(recipes.output(),
-                            ResourceKey.create(Registries.RECIPE, MaxtechStorage.id("pattern_terminal_from_part"))))
+                    .save(recipes.output(), MaxtechStorage.id("pattern_terminal_from_part")))
             .creativeTab().register();
     public static final PartType TERMINAL_PART = PartTypes.register(new PartType(MaxtechStorage.id("pattern_terminal"),
             TERMINAL_PART_ITEM, List.of(new AABB(2, 2, 0, 14, 14, 2)), PatternTerminalPart::new));

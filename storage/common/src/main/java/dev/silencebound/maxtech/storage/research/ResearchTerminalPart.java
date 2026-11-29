@@ -34,7 +34,7 @@ public final class ResearchTerminalPart extends CablePart implements ResearchSta
 
     @Override
     public boolean inReach(Player player) {
-        return !isRemoved() && player.isWithinBlockInteractionRange(pos(), ResearchTerminalBlockEntity.RANGE_BUFFER);
+        return !isRemoved() && player.canInteractWithBlock(pos(), ResearchTerminalBlockEntity.RANGE_BUFFER);
     }
 
     /** Opens the research screen, or says why not; both sides report success so the client swings the arm. */

@@ -11,10 +11,10 @@ import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
 import java.util.List;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -27,7 +27,9 @@ import org.jspecify.annotations.Nullable;
  * the tag or research node next to it, the side and threshold with step buttons, and the output. Everything it shows
  * comes from the menu's synced data; every button is a menu button click. Client only.
  */
-public final class ConditionScreen extends AbstractContainerScreen<ConditionMenu> {
+public final class ConditionScreen
+        extends
+            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<ConditionMenu> {
     private static final int ROW_TYPE = 18;
     private static final int ROW_SIDE = 62;
     private static final int ROW_STEPS = 80;
@@ -142,7 +144,7 @@ public final class ConditionScreen extends AbstractContainerScreen<ConditionMenu
         if (minecraft == null || minecraft.level == null) {
             return Component.empty();
         }
-        List<Identifier> nodes = ConditionMenu.nodes(minecraft.level.registryAccess());
+        List<ResourceLocation> nodes = ConditionMenu.nodes(minecraft.level.registryAccess());
         int index = menu.nodeIndex();
         return index < 0 || index >= nodes.size()
                 ? Component.translatable(ConditionTexts.NOTHING)

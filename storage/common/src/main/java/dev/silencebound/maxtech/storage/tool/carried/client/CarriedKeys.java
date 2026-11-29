@@ -15,7 +15,7 @@ import net.minecraft.client.Minecraft;
  * each client tick. Client only.
  */
 public final class CarriedKeys {
-    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(MaxtechStorage.id("gadgets"));
+    public static final String CATEGORY = "key.category." + MaxtechStorage.MOD_ID + ".gadgets";
     public static final KeyMapping OPEN = new KeyMapping(CarriedContent.OPEN_KEY, InputConstants.UNKNOWN.getValue(),
             CATEGORY);
 

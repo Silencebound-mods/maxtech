@@ -48,9 +48,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,7 +64,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The logic remote (M7L2 chunk 12): binding through a network device, reach and power by the wireless terminal's rules
@@ -74,7 +74,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicRemoteGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     /** The standalone preset's cost of one pause or resume. */
@@ -216,7 +216,7 @@ public final class LogicRemoteGameTests {
             network.notices().post(new NetworkNotices.Notice(1, "", "pump stopped", ""));
             player.setPos(centre(helper).add(10, 0, 0));
             LogicRemoteMenu menu = LogicRemoteMenu.server(1, player, InteractionHand.MAIN_HAND);
-            RemotePayloads.View view = view(helper, menu, 100);
+            RemotePayloads.View view = view(menu, 100);
             helper.assertValueEqual(view.reach(), Reach.OK, "in range");
             helper.assertValueEqual(view.rules().size(), 1, "rules in range");
             helper.assertValueEqual(view.notices().size(), 1, "notices in range");
@@ -235,7 +235,7 @@ public final class LogicRemoteGameTests {
 
             player.setPos(centre(helper));
             player.getMainHandItem().set(ModDataComponents.WIRELESS_ENERGY.get(), COST - 1);
-            view = view(helper, menu, 400);
+            view = view(menu, 400);
             helper.assertValueEqual(view.reach(), Reach.NO_POWER, "below one operation");
             helper.assertValueEqual(view.rules(), List.of(), "rules without power");
             helper.assertValueEqual(view.notices().size(), 1, "the kept notices without power");
@@ -262,8 +262,8 @@ public final class LogicRemoteGameTests {
         coreEntity(helper).setOwner(OwnerRecord.of(owner));
         ControllerClusterGameTests.expansion(helper, core().above(), ExpansionContent.SECURITY_MODULE);
         coreEntity(helper).setSecurity(SecuritySettings.DEFAULT
-                .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.CRAFT)
-                .withPlayer(logician.getUUID(), logician.getGameProfile().name(), AccessLevel.LOGIC));
+                .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT)
+                .withPlayer(logician.getUUID(), logician.getGameProfile().getName(), AccessLevel.LOGIC));
         for (FakePlayer player : List.of(crafter, logician)) {
             player.setItemInHand(InteractionHand.MAIN_HAND, remote(helper, 1_000));
             player.setPos(centre(helper));
@@ -275,7 +275,7 @@ public final class LogicRemoteGameTests {
         }).thenExecute(() -> {
             entity.worker().setGraph(0, "Full", LogicControllerGameTests.crossesNotify(COBBLE, 10, "full"));
             LogicRemoteMenu crafterMenu = LogicRemoteMenu.server(1, crafter, InteractionHand.MAIN_HAND);
-            RemotePayloads.View seen = view(helper, crafterMenu, 100);
+            RemotePayloads.View seen = view(crafterMenu, 100);
             helper.assertTrue(!seen.logic() && seen.rules().isEmpty(), "the crafter sees no rules");
             helper.assertValueEqual(crafterMenu.setRule(crafter, controller, 0, false), RemoteResult.DENIED,
                     "the crafter's pause");
@@ -283,7 +283,7 @@ public final class LogicRemoteGameTests {
             helper.assertValueEqual(LogicRemoteItem.energy(crafter.getMainHandItem()), 1_000, "the crafter paid");
 
             LogicRemoteMenu menu = LogicRemoteMenu.server(2, logician, InteractionHand.MAIN_HAND);
-            RemotePayloads.View view = view(helper, menu, 100);
+            RemotePayloads.View view = view(menu, 100);
             helper.assertTrue(view.logic(), "the logician has logic access");
             helper.assertValueEqual(view.rules().size(), 1, "the logician's rules");
             helper.assertTrue(view.rules().getFirst().enabled(), "listed as on");
@@ -293,7 +293,7 @@ public final class LogicRemoteGameTests {
             helper.assertValueEqual(menu.setRule(logician, controller, 0, false), RemoteResult.DONE, "pause again");
             helper.assertValueEqual(LogicRemoteItem.energy(logician.getMainHandItem()), 1_000 - COST,
                     "nothing paid for no change");
-            helper.assertTrue(!view(helper, menu, 101).rules().getFirst().enabled(), "listed as off");
+            helper.assertTrue(!view(menu, 101).rules().getFirst().enabled(), "listed as off");
             helper.assertValueEqual(menu.setRule(logician, controller, 0, true), RemoteResult.DONE, "resume");
             helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.RUNNING, "resumed");
             // Both changes are in the rule's history with the remote's user; the refused and no-op ones are not.
@@ -319,9 +319,12 @@ public final class LogicRemoteGameTests {
     private static void noticeInRange(GameTestHelper helper) {
         RemoteNotices.setSender(RECORDER);
         LogicControllerBlockEntity entity = setUp(helper, "lr_notice_owner");
-        ServerPlayer near = researched(helper, helper.makeMockServerPlayerInLevel());
-        ServerPlayer far = researched(helper, helper.makeMockServerPlayerInLevel());
-        ServerPlayer stray = researched(helper, helper.makeMockServerPlayerInLevel());
+        ServerPlayer near = researched(helper,
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper));
+        ServerPlayer far = researched(helper,
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper));
+        ServerPlayer stray = researched(helper,
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper));
         PINGS.remove(near.getUUID());
         PINGS.remove(far.getUUID());
         PINGS.remove(stray.getUUID());
@@ -439,7 +442,7 @@ public final class LogicRemoteGameTests {
                         "hidden with the wireless module off");
                 player.setPos(centre(helper).add(FAR, 0, 0));
                 LogicRemoteMenu menu = LogicRemoteMenu.server(1, player, InteractionHand.MAIN_HAND);
-                RemotePayloads.View view = view(helper, menu, 100);
+                RemotePayloads.View view = view(menu, 100);
                 helper.assertValueEqual(view.reach(), Reach.OK, "reach without research, module or mount");
                 helper.assertValueEqual(view.rules().size(), 1, "rules listed");
                 helper.assertValueEqual(menu.setRule(player, helper.absolutePos(NetworkGameTests.at(3)), 0, false),
@@ -447,7 +450,7 @@ public final class LogicRemoteGameTests {
                 helper.assertValueEqual(entity.worker().status(0), LogicWorker.Status.DISABLED, "paused");
                 ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
                 if (nether == null) {
-                    throw helper.assertionException(Component.literal("the test server has no Nether"));
+                    throw new net.minecraft.gametest.framework.GameTestAssertException("the test server has no Nether");
                 }
                 // The same player, standing in the Nether.
                 FakePlayer away = new FakePlayer(nether, player.getGameProfile());
@@ -456,7 +459,7 @@ public final class LogicRemoteGameTests {
                 helper.assertValueEqual(LogicRemoteItem.reach(away, away.getMainHandItem()), Reach.OK,
                         "reach from another dimension");
                 LogicRemoteMenu awayMenu = LogicRemoteMenu.server(2, away, InteractionHand.MAIN_HAND);
-                RemotePayloads.View awayView = view(helper, awayMenu, 200);
+                RemotePayloads.View awayView = view(awayMenu, 200);
                 helper.assertValueEqual(awayView.reach(), Reach.OK, "the view from the Nether");
                 helper.assertValueEqual(awayView.rules().size(), 1, "rules from the Nether");
                 helper.assertValueEqual(awayMenu.setRule(away, helper.absolutePos(NetworkGameTests.at(3)), 0, true),
@@ -469,21 +472,21 @@ public final class LogicRemoteGameTests {
     }
 
     /** The text of the recipe file {@code recipe} as the server loaded it from the jar or data packs. */
-    private static String shippedRecipe(GameTestHelper helper, Identifier recipe) {
-        Identifier file = recipe.withPath(path -> "recipe/" + path + ".json");
+    private static String shippedRecipe(GameTestHelper helper, ResourceLocation recipe) {
+        ResourceLocation file = recipe.withPath(path -> "recipe/" + path + ".json");
         Optional<Resource> resource = helper.getLevel().getServer().getResourceManager().getResource(file);
         helper.assertTrue(resource.isPresent(), file + " is missing");
         try (Reader reader = resource.orElseThrow().openAsReader()) {
             return JsonParser.parseReader(reader).toString();
         } catch (IOException e) {
-            throw helper.assertionException(Component.literal(file + " unreadable: " + e));
+            throw new net.minecraft.gametest.framework.GameTestAssertException((file + " unreadable: " + e));
         }
     }
 
-    private static RemotePayloads.View view(GameTestHelper helper, LogicRemoteMenu menu, long time) {
+    private static RemotePayloads.View view(LogicRemoteMenu menu, long time) {
         RemotePayloads.View view = menu.update(time);
         if (view == null) {
-            throw helper.assertionException(Component.literal("the remote sent no view at " + time));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("the remote sent no view at " + time));
         }
         return view;
     }

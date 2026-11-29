@@ -11,7 +11,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class ConduitLookTest {
@@ -19,9 +19,9 @@ class ConduitLookTest {
     @Test
     void looksRoundTripThroughJson() {
         List<ConduitLook> looks = List.of(ConduitLook.wire(),
-                ConduitLook.solid(Identifier.fromNamespaceAndPath("test", "end"),
-                        Identifier.fromNamespaceAndPath("test", "core"), 0x353529, 0xFF6400),
-                ConduitLook.solid(Identifier.fromNamespaceAndPath("test", "end"), null, ConduitLook.TYPE_COLOUR,
+                ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("test", "end"),
+                        ResourceLocation.fromNamespaceAndPath("test", "core"), 0x353529, 0xFF6400),
+                ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("test", "end"), null, ConduitLook.TYPE_COLOUR,
                         ConduitLook.TYPE_COLOUR));
         for (ConduitLook look : looks) {
             JsonElement json = ConduitLook.CODEC.codec().encodeStart(JsonOps.INSTANCE, look).getOrThrow();
@@ -37,14 +37,14 @@ class ConduitLookTest {
         assertEquals("solid", wire.get("look").getAsString());
         assertFalse(wire.has("colour"), "the type's colour is left out");
         JsonObject cable = ConduitLook.CODEC.codec().encodeStart(JsonOps.INSTANCE, ConduitLook
-                .solid(Identifier.fromNamespaceAndPath("test", "end"), null, 0x353529, ConduitLook.TYPE_COLOUR))
+                .solid(ResourceLocation.fromNamespaceAndPath("test", "end"), null, 0x353529, ConduitLook.TYPE_COLOUR))
                 .getOrThrow().getAsJsonObject();
         assertEquals("#353529", cable.get("colour").getAsString());
         ConduitLook parsed = ConduitLook.CODEC.codec()
                 .parse(JsonOps.INSTANCE,
                         JsonParser.parseString("{\"look\": \"solid\", \"end\": \"test:end\", \"colour\": \"#FFFFFF\"}"))
                 .getOrThrow();
-        assertEquals(ConduitLook.solid(Identifier.fromNamespaceAndPath("test", "end"), null, 0xFFFFFF,
+        assertEquals(ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("test", "end"), null, 0xFFFFFF,
                 ConduitLook.TYPE_COLOUR), parsed, "white is a colour, not the type's");
     }
 
@@ -54,10 +54,9 @@ class ConduitLookTest {
      */
     @Test
     void lookJsonMatchesTheDocumentedFormat() {
-        JsonElement full = ConduitLook.CODEC.codec()
-                .encodeStart(JsonOps.INSTANCE,
-                        ConduitLook.solid(Identifier.fromNamespaceAndPath("farms", "block/lab_tube_end"),
-                                Identifier.fromNamespaceAndPath("farms", "block/lab_tube_core"), 0xD0D8DC, 0xFF6400))
+        JsonElement full = ConduitLook.CODEC.codec().encodeStart(JsonOps.INSTANCE,
+                ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_end"),
+                        ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_core"), 0xD0D8DC, 0xFF6400))
                 .getOrThrow();
         assertEquals(JsonParser.parseString("""
                 {"look": "solid", "end": "farms:block/lab_tube_end", "overlay": "farms:block/lab_tube_core",
@@ -74,7 +73,7 @@ class ConduitLookTest {
      */
     @Test
     void shellJsonMatchesTheDocumentedFormat() {
-        Identifier glass = Identifier.fromNamespaceAndPath("farms", "block/lab_tube_glass");
+        ResourceLocation glass = ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_glass");
         JsonElement plain = ConduitLook.CODEC.codec().encodeStart(JsonOps.INSTANCE, ConduitLook.shell(glass))
                 .getOrThrow();
         assertEquals(JsonParser.parseString("{\"look\": \"shell\", \"shell\": \"farms:block/lab_tube_glass\"}"), plain);
@@ -97,8 +96,9 @@ class ConduitLookTest {
     /** The contents fields are optional: written only when changed, read back, and absent means the defaults. */
     @Test
     void shellContentsFieldsAreOptional() {
-        ConduitLook.Shell shell = ConduitLook.shell(Identifier.fromNamespaceAndPath("farms", "block/lab_tube_glass"))
-                .withInset(1).withLaneWidth(0.75F);
+        ConduitLook.Shell shell = ConduitLook
+                .shell(ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_glass")).withInset(1)
+                .withLaneWidth(0.75F);
         JsonElement json = ConduitLook.CODEC.codec().encodeStart(JsonOps.INSTANCE, shell).getOrThrow();
         assertEquals(JsonParser.parseString("""
                 {"look": "shell", "shell": "farms:block/lab_tube_glass", "inset": 1.0, "lane_width": 0.75}
@@ -109,7 +109,7 @@ class ConduitLookTest {
     /** Frame bars are off by default, kept by later withers, written only when on and read back. */
     @Test
     void shellFrameBarsAreOptional() {
-        Identifier glass = Identifier.fromNamespaceAndPath("farms", "block/lab_tube_glass");
+        ResourceLocation glass = ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_glass");
         assertFalse(ConduitLook.shell(glass).frameBars(), "off by default");
         assertEquals(JsonParser.parseString("""
                 {"look": "shell", "shell": "farms:block/lab_tube_glass"}
@@ -126,8 +126,8 @@ class ConduitLookTest {
     /** A bar texture is unset by default, kept by later withers, written only when set and read back. */
     @Test
     void shellBarTextureIsOptional() {
-        Identifier glass = Identifier.fromNamespaceAndPath("farms", "block/lab_tube_glass");
-        Identifier bar = Identifier.fromNamespaceAndPath("farms", "block/pipe_bar");
+        ResourceLocation glass = ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_glass");
+        ResourceLocation bar = ResourceLocation.fromNamespaceAndPath("farms", "block/pipe_bar");
         assertEquals(Optional.empty(), ConduitLook.shell(glass).withFrameBars().barTexture(), "unset by default");
         assertEquals(Optional.empty(), new ConduitLook.Shell(glass, 0, 1, 1, 1, 1, true).barTexture(),
                 "old constructor");
@@ -149,7 +149,7 @@ class ConduitLookTest {
     /** A tier stripe is unset by default, kept by later withers, written as #RRGGBB only when set and read back. */
     @Test
     void shellTierStripeIsOptional() {
-        Identifier glass = Identifier.fromNamespaceAndPath("farms", "block/lab_tube_glass");
+        ResourceLocation glass = ResourceLocation.fromNamespaceAndPath("farms", "block/lab_tube_glass");
         ConduitLook.Shell framed = ConduitLook.shell(glass).withFrameBars();
         assertEquals(Optional.empty(), framed.tierStripe(), "unset by default");
         assertEquals(Optional.empty(), new ConduitLook.Shell(glass, 0, 1, 1, 1, 1, true, Optional.empty()).tierStripe(),
@@ -180,7 +180,7 @@ class ConduitLookTest {
             assertTrue(ConduitLook.CODEC.codec().parse(JsonOps.INSTANCE, JsonParser.parseString(bad)).isError(), bad);
         }
         assertThrows(IllegalArgumentException.class,
-                () -> ConduitLook.shell(Identifier.fromNamespaceAndPath("a", "b")).withRim(Float.NaN));
+                () -> ConduitLook.shell(ResourceLocation.fromNamespaceAndPath("a", "b")).withRim(Float.NaN));
     }
 
     /** A conduit block without a look of its own is drawn flat in its type's colour. */

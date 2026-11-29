@@ -6,16 +6,73 @@
   },
   "elements": [
     {
-      "from": [2, 5, 5],
-      "to": [14, 11, 11],
+      "from": [
+        2,
+        5,
+        5
+      ],
+      "to": [
+        14,
+        11,
+        11
+      ],
       "faces": {
-        "north": {"texture": "#glass", "uv": [2, 5, 14, 11]},
-        "south": {"texture": "#glass", "uv": [2, 5, 14, 11]},
-        "up": {"texture": "#glass", "uv": [2, 5, 14, 11]},
-        "down": {"texture": "#glass", "uv": [2, 5, 14, 11]},
-        "west": {"texture": "#glass", "uv": [5, 5, 11, 11]},
-        "east": {"texture": "#glass", "uv": [5, 5, 11, 11]}
+        "north": {
+          "texture": "#glass",
+          "uv": [
+            2,
+            5,
+            14,
+            11
+          ]
+        },
+        "south": {
+          "texture": "#glass",
+          "uv": [
+            2,
+            5,
+            14,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#glass",
+          "uv": [
+            2,
+            5,
+            14,
+            11
+          ]
+        },
+        "down": {
+          "texture": "#glass",
+          "uv": [
+            2,
+            5,
+            14,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#glass",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        },
+        "east": {
+          "texture": "#glass",
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ]
+        }
       }
     }
-  ]
+  ],
+  "render_type": "minecraft:translucent"
 }

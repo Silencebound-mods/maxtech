@@ -47,7 +47,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -56,8 +56,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -152,17 +152,18 @@ public final class CraftingCpuGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(patterns);
         BlockPos cpu = NetworkGameTests.at(4);
         helper.setBlock(cpu, CpuContent.CORE_1.get());
         return new Setup(core, host, cpu);
     }
 
-    private static NetworkState network(GameTestHelper helper, Setup setup) {
+    private static NetworkState network(Setup setup) {
         NetworkState network = setup.host().network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the pattern host is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern host is in no network");
         }
         return network;
     }
@@ -172,16 +173,16 @@ public final class CraftingCpuGameTests {
     }
 
     private static CpuCoreBlockEntity cpu(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, CpuCoreBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                CpuCoreBlockEntity.class);
     }
 
     /** Plans {@code amount} of {@code key} now and queues it for a player; fails the test on a refusal. */
-    private static CraftingJob submit(GameTestHelper helper, NetworkState network, StackKey key, long amount,
-            JobQueue.Request request) {
+    private static CraftingJob submit(NetworkState network, StackKey key, long amount, JobQueue.Request request) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan, request);
-        return submission.job()
-                .orElseThrow(() -> helper.assertionException(Component.literal("refused: " + submission.refusal())));
+        return submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
+                ("refused: " + submission.refusal())));
     }
 
     private static @Nullable CraftingJob job(GameTestHelper helper, UUID id) {
@@ -261,15 +262,15 @@ public final class CraftingCpuGameTests {
         Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
         BlockPos alarm = setup.core();
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
             ControllerAlarmGameTests.addRule(helper, alarm, new AlarmSettings(AlarmSettings.Type.JOB_FINISHED, 100));
-            NetworkState network = network(helper, setup);
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 4);
-            id[0] = submit(helper, network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
+            id[0] = submit(network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
             helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "taken by the CPU at once");
             helper.assertTrue(id[0].equals(cpu(helper, setup.cpu()).job()), "on the core");
         }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "both crafts sent")).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+            NetworkState network = network(setup);
             helper.assertValueEqual(network.contents().amount(PLANKS), 0L, "planks taken");
             JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
             helper.assertTrue(run != null, "progress kept");
@@ -277,7 +278,7 @@ public final class CraftingCpuGameTests {
             Objects.requireNonNull(run).forgetNetworks();
             helper.assertValueEqual(offer(network, STICK, 10, true), 8L, "only what the job expects");
         }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done")).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+            NetworkState network = network(setup);
             helper.assertValueEqual(network.contents().amount(STICK), 10L, "sticks delivered, the spare two left");
             helper.assertTrue(JobQueue.progress(helper.getLevel(), id[0]) == null, "progress dropped");
             helper.assertTrue(cpu(helper, setup.cpu()).job() == null, "CPU free");
@@ -296,25 +297,25 @@ public final class CraftingCpuGameTests {
         Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
         BlockPos second = new BlockPos(1, 1, 3);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 4);
-            id[0] = submit(helper, network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
+            id[0] = submit(network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
             helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "taken by the CPU at once");
         }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "both crafts sent")).thenExecute(() -> {
             helper.setBlock(second, ControllerContent.CONTROLLER.get());
             NetworkGameTests.power(helper, second, 1_000);
-        }).thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.state(helper, second) != network(helper, setup),
+        }).thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.state(helper, second) != network(setup),
                 "the second controller on its own"))
                 .thenExecute(
                         () -> ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 2)),
                                 CableContent.STORAGE_CABLE_TIER_1.type().get(), null))
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(NetworkGameTests.state(helper, second) == network(helper, setup), "joined");
+                    helper.assertTrue(NetworkGameTests.state(helper, second) == network(setup), "joined");
                     helper.assertTrue(NetworkGameTests.controllerEntity(helper, second).isStandby(),
                             "the second controller on standby");
                 }).thenExecute(() -> {
-                    NetworkState network = network(helper, setup);
+                    NetworkState network = network(setup);
                     helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "still running after the join");
                     helper.assertTrue(
                             network.controllerDevice() == NetworkGameTests.controllerEntity(helper, setup.core()),
@@ -322,7 +323,7 @@ public final class CraftingCpuGameTests {
                     helper.assertValueEqual(offer(network, STICK, 8, true), 8L, "the sticks counted");
                 }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, setup);
+                    NetworkState network = network(setup);
                     helper.assertValueEqual(network.contents().amount(STICK), 8L, "the sticks, once");
                     helper.assertValueEqual(network.contents().amount(PLANKS), 0L, "the planks used");
                     helper.assertTrue(cpu(helper, setup.cpu()).job() == null, "CPU free");
@@ -336,19 +337,20 @@ public final class CraftingCpuGameTests {
     private static void outputsReserved(GameTestHelper helper) {
         Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 4);
-            id[0] = submit(helper, network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
+            id[0] = submit(network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
         }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "both crafts sent")).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+            NetworkState network = network(setup);
             helper.assertValueEqual(offer(network, STICK, 8, true), 8L, "sticks counted");
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(network.extract(STICK, 8, transaction), 0L,
                         "an exporter took the job's sticks");
             }
-        }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done")).thenExecute(
-                () -> helper.assertValueEqual(network(helper, setup).contents().amount(STICK), 8L, "sticks delivered"))
+        }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
+                .thenExecute(
+                        () -> helper.assertValueEqual(network(setup).contents().amount(STICK), 8L, "sticks delivered"))
                 .thenSucceed();
     }
 
@@ -356,14 +358,14 @@ public final class CraftingCpuGameTests {
     private static void cancelReturns(GameTestHelper helper) {
         Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 8);
-            id[0] = submit(helper, network, STICK, 16, JobQueue.Request.player(UUID.randomUUID())).id();
+            id[0] = submit(network, STICK, 16, JobQueue.Request.player(UUID.randomUUID())).id();
         }).thenWaitUntil(() -> helper.assertTrue(setup.host().pushed >= 1, "a craft sent")).thenExecute(() -> {
             int pushed = setup.host().pushed;
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancelled");
-            NetworkState network = network(helper, setup);
+            NetworkState network = network(setup);
             helper.assertValueEqual(network.contents().amount(PLANKS), 8L - 2L * pushed, "unsent planks back");
             helper.assertTrue(job(helper, id[0]) == null, "job gone");
             helper.assertTrue(cpu(helper, setup.cpu()).job() == null, "CPU free");
@@ -379,16 +381,15 @@ public final class CraftingCpuGameTests {
     private static void partialAndResume(GameTestHelper helper) {
         Setup setup = setUp(helper, 1_000_000, List.of(STICKS, TORCHES));
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 2);
-            id[0] = submit(helper, network, TORCH, 4, JobQueue.Request.player(UUID.randomUUID())).id();
+            id[0] = submit(network, TORCH, 4, JobQueue.Request.player(UUID.randomUUID())).id();
         }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 1, "the stick craft sent"))
-                .thenExecute(() -> helper.assertValueEqual(offer(network(helper, setup), STICK, 4, true), 4L,
-                        "sticks counted"))
+                .thenExecute(() -> helper.assertValueEqual(offer(network(setup), STICK, 4, true), 4L, "sticks counted"))
                 .thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.PARTIAL, "partial"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, setup);
+                    NetworkState network = network(setup);
                     helper.assertValueEqual(network.contents().amount(STICK), 4L, "intermediates back in storage");
                     JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
                     helper.assertTrue(run != null && run.missing().getLong(COAL) == 1, "coal reported missing");
@@ -397,9 +398,9 @@ public final class CraftingCpuGameTests {
                 }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "resumed: torch craft sent"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "running again");
-                    helper.assertValueEqual(network(helper, setup).contents().amount(STICK), 3L,
+                    helper.assertValueEqual(network(setup).contents().amount(STICK), 3L,
                             "the resumed plan took a stored stick");
-                    helper.assertValueEqual(offer(network(helper, setup), TORCH, 4, true), 4L, "torches counted");
+                    helper.assertValueEqual(offer(network(setup), TORCH, 4, true), 4L, "torches counted");
                 }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
                 .thenSucceed();
     }
@@ -408,19 +409,19 @@ public final class CraftingCpuGameTests {
     private static void unpoweredStalls(GameTestHelper helper) {
         Setup setup = setUp(helper, 0, List.of(STICKS));
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             // Stored for a player through the creative path would need FE; the device holds it directly.
             NetworkGameTests.power(helper, setup.core(), 1_000);
             NetworkGameTests.insert(network, PLANKS, 4);
             NetworkGameTests.controllerEntity(helper, setup.core()).buffer().load(0);
-            id[0] = submit(helper, network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
+            id[0] = submit(network, STICK, 8, JobQueue.Request.player(UUID.randomUUID())).id();
         }).thenIdle(40).thenExecute(() -> {
             JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
             helper.assertTrue(run != null && run.stalled(), "stalled");
             helper.assertValueEqual(state(helper, id[0]), JobState.RUNNING, "still running, not failed");
             helper.assertValueEqual(setup.host().pushed, 0, "nothing sent");
-            helper.assertValueEqual(network(helper, setup).contents().amount(PLANKS), 4L, "nothing taken");
+            helper.assertValueEqual(network(setup).contents().amount(PLANKS), 4L, "nothing taken");
             NetworkGameTests.power(helper, setup.core(), 1_000_000);
         }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "sent once powered")).thenExecute(() -> {
             JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
@@ -438,17 +439,18 @@ public final class CraftingCpuGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(STICKS));
         // The big core sits next to the host, the small one beyond it.
         BlockPos big = NetworkGameTests.at(4);
         Setup setup = new Setup(core, host, NetworkGameTests.at(5));
         UUID[] ids = new UUID[2];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 8);
-            ids[0] = submit(helper, network, STICK, 4, new JobQueue.Request(Optional.empty(), 5, 0, null)).id();
-            ids[1] = submit(helper, network, STICK, 4, JobQueue.Request.player(UUID.randomUUID())).id();
+            ids[0] = submit(network, STICK, 4, new JobQueue.Request(Optional.empty(), 5, 0, null)).id();
+            ids[1] = submit(network, STICK, 4, JobQueue.Request.player(UUID.randomUUID())).id();
             helper.assertValueEqual(state(helper, ids[0]), JobState.PLANNED, "no CPU yet");
             // The big core goes in first, with two storage blocks above it; then the small one.
             helper.setBlock(big, CpuContent.CORE_1.get());
@@ -474,13 +476,15 @@ public final class CraftingCpuGameTests {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         BlockPos parentHostPos = NetworkGameTests.at(2);
         helper.setBlock(parentHostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host parentHost = helper.getBlockEntity(parentHostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host parentHost = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, parentHostPos, CraftingTestContent.Host.class);
         parentHost.setPatterns(List.of(TORCHES));
         NetworkGameTests.device(helper, new BlockPos(2, 1, 2));
         SubnetBlockEntity subnet = SubnetGameTests.subnet(helper, NetworkGameTests.at(3), Direction.WEST);
         BlockPos childHostPos = NetworkGameTests.at(4);
         helper.setBlock(childHostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host childHost = helper.getBlockEntity(childHostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host childHost = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, childHostPos, CraftingTestContent.Host.class);
         childHost.setPatterns(List.of(STICKS));
         BlockPos cpu = NetworkGameTests.at(5);
         helper.setBlock(cpu, CpuContent.CORE_1.get());
@@ -516,7 +520,7 @@ public final class CraftingCpuGameTests {
                     child != null && parent.patterns().isCraftable(STICK) && !child.patterns().isCraftable(TORCH),
                     "sharing up: the parent sees the subnet's");
             NetworkGameTests.insert(parent, PLANKS, 2);
-            CraftingJob job = submit(helper, parent, STICK, 4, JobQueue.Request.player(UUID.randomUUID()));
+            CraftingJob job = submit(parent, STICK, 4, JobQueue.Request.player(UUID.randomUUID()));
             helper.assertTrue(job.id().equals(cpu(helper, cpu).job()), "the parent's job on the subnet's CPU");
         }).thenWaitUntil(() -> helper.assertValueEqual(childHost.pushed, 1, "sent to the subnet's provider"))
                 .thenSucceed();
@@ -529,8 +533,8 @@ public final class CraftingCpuGameTests {
     private static void backgroundJob(GameTestHelper helper) {
         Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
         List<BackgroundCrafting.Outcome> outcomes = new ArrayList<>();
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 2);
             helper.assertTrue(
                     !QueueBackgroundCrafting.INSTANCE.submit(network,
@@ -541,8 +545,8 @@ public final class CraftingCpuGameTests {
                             new BackgroundCrafting.Request(STICK, 4, 3, 0, OwnerRecord.UNOWNED), outcomes::add),
                     "taken");
             helper.assertTrue(outcomes.isEmpty(), "not answered from inside the call");
-        }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 1, "planned and sent")).thenExecute(
-                () -> helper.assertValueEqual(offer(network(helper, setup), STICK, 4, true), 4L, "sticks counted"))
+        }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 1, "planned and sent"))
+                .thenExecute(() -> helper.assertValueEqual(offer(network(setup), STICK, 4, true), 4L, "sticks counted"))
                 .thenWaitUntil(() -> helper.assertValueEqual(outcomes, List.of(BackgroundCrafting.Outcome.DONE),
                         "one outcome"))
                 .thenSucceed();
@@ -566,7 +570,8 @@ public final class CraftingCpuGameTests {
         BlockPos providerPos = NetworkGameTests.at(3);
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(providerPos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0, PatternItem.encode(smelt));
         BlockPos cpu = NetworkGameTests.at(2).above();
         helper.setBlock(cpu, CpuContent.CORE_1.get());
@@ -579,7 +584,7 @@ public final class CraftingCpuGameTests {
                     NetworkState network = Objects.requireNonNull(provider.network());
                     NetworkGameTests.insert(network, rawIron, 2);
                     NetworkGameTests.insert(network, COAL, 2);
-                    id[0] = submit(helper, network, iron, 2, JobQueue.Request.player(UUID.randomUUID())).id();
+                    id[0] = submit(network, iron, 2, JobQueue.Request.player(UUID.randomUUID())).id();
                     helper.assertTrue(id[0].equals(cpu(helper, cpu).job()), "on the CPU");
                 }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
                 .thenExecute(() -> {
@@ -598,8 +603,8 @@ public final class CraftingCpuGameTests {
     private static void cancelWhileUnloaded(GameTestHelper helper) {
         Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 8);
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 16);
             // Anchored on the host, which goes away below.
@@ -631,14 +636,14 @@ public final class CraftingCpuGameTests {
     /** Classic mode refuses a plan with anything missing and starts a complete one as usual. */
     private static void classicRefuses(GameTestHelper helper) {
         Setup setup = setUp(helper, 1_000_000, List.of(STICKS));
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
-            NetworkState network = network(helper, setup);
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
+            NetworkState network = network(setup);
             NetworkGameTests.insert(network, PLANKS, 2);
             CraftingPlanner.Result incomplete = CraftingPlanner.planNow(network, STICK, 8);
             JobQueue.Submission refused = JobQueue.submit(network, network.nodes().iterator().nextLong(), incomplete,
                     JobQueue.Request.player(UUID.randomUUID()));
             helper.assertTrue(refused.refusal().equals(Optional.of(JobQueue.Refusal.INCOMPLETE)), "refused");
-            CraftingJob job = submit(helper, network, STICK, 4, JobQueue.Request.player(UUID.randomUUID()));
+            CraftingJob job = submit(network, STICK, 4, JobQueue.Request.player(UUID.randomUUID()));
             helper.assertValueEqual(state(helper, job.id()), JobState.RUNNING, "a complete plan runs");
             helper.assertTrue(!QueueBackgroundCrafting.INSTANCE.submit(network,
                     new BackgroundCrafting.Request(STICK, 4, 0, 0, OwnerRecord.UNOWNED), outcome -> {
@@ -654,19 +659,19 @@ public final class CraftingCpuGameTests {
         Setup setup = setUp(helper, 100_000_000, List.of(STICKS));
         BlockPos idle = NetworkGameTests.at(6);
         long[] runs = new long[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, setup)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(setup)).thenExecute(() -> {
             helper.setBlock(idle, CpuContent.CORE_1.get());
             helper.setBlock(setup.cpu().above(), CpuContent.STORAGE.get());
             helper.setBlock(setup.cpu().above(2), CpuContent.STORAGE.get());
             helper.setBlock(setup.cpu().above(3), CpuContent.STORAGE.get());
             helper.setBlock(setup.cpu().below(), CpuContent.LANE.get());
-        }).thenIdle(5).thenExecute(() -> runs[0] = NetworkGameTests.taskRuns(network(helper, setup))).thenIdle(100)
+        }).thenIdle(5).thenExecute(() -> runs[0] = NetworkGameTests.taskRuns(network(setup))).thenIdle(100)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(NetworkGameTests.taskRuns(network(helper, setup)), runs[0],
+                    helper.assertValueEqual(NetworkGameTests.taskRuns(network(setup)), runs[0],
                             "no scheduler runs with idle CPUs");
-                    NetworkState network = network(helper, setup);
+                    NetworkState network = network(setup);
                     NetworkGameTests.insert(network, PLANKS, 10_000);
-                    submit(helper, network, STICK, 124, JobQueue.Request.player(UUID.randomUUID()));
+                    submit(network, STICK, 124, JobQueue.Request.player(UUID.randomUUID()));
                 }).thenExecute(() -> {
                     CpuCoreBlockEntity cpu = cpu(helper, setup.cpu());
                     long[] gameTime = {helper.getLevel().getGameTime()};

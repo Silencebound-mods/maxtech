@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.content.ContentToggle;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -23,10 +23,10 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  * creative tab as it builds.
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
-public record ContentEnabledCondition(Identifier toggle) implements ICondition {
-    public static final MapCodec<ContentEnabledCondition> CODEC = RecordCodecBuilder.mapCodec(
-            instance -> instance.group(Identifier.CODEC.fieldOf("toggle").forGetter(ContentEnabledCondition::toggle))
-                    .apply(instance, ContentEnabledCondition::new));
+public record ContentEnabledCondition(ResourceLocation toggle) implements ICondition {
+    public static final MapCodec<ContentEnabledCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> instance
+            .group(ResourceLocation.CODEC.fieldOf("toggle").forGetter(ContentEnabledCondition::toggle))
+            .apply(instance, ContentEnabledCondition::new));
     public static final RegistryEntry<MapCodec<? extends ICondition>, MapCodec<ContentEnabledCondition>> TYPE = Platform
             .get().registry()
             .<MapCodec<? extends ICondition>>registrar(MaxtechLib.MOD_ID, NeoForgeRegistries.Keys.CONDITION_CODECS)
@@ -54,8 +54,16 @@ public record ContentEnabledCondition(Identifier toggle) implements ICondition {
     static void hideDisabled(BuildCreativeModeTabContentsEvent event) {
         Set<Item> hidden = ContentToggle.hiddenItems();
         if (!hidden.isEmpty()) {
-            event.removeIf(stack -> hidden.contains(stack.getItem()),
-                    CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+            for (net.minecraft.world.item.ItemStack stack : java.util.List.copyOf(event.getParentEntries())) {
+                if (hidden.contains(stack.getItem())) {
+                    event.remove(stack, CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
+                }
+            }
+            for (net.minecraft.world.item.ItemStack stack : java.util.List.copyOf(event.getSearchEntries())) {
+                if (hidden.contains(stack.getItem())) {
+                    event.remove(stack, CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
+                }
+            }
         }
     }
 }

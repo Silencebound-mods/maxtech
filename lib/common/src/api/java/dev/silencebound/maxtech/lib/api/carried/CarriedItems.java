@@ -92,7 +92,7 @@ public final class CarriedItems {
         for (int slot = 0; slot < size; slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (!stack.isEmpty() && matcher.matches(player, stack, context)) {
-                if (slot == inventory.getSelectedSlot()) {
+                if (slot == inventory.selected) {
                     return Optional.of(CarriedSlot.hand(player, InteractionHand.MAIN_HAND));
                 }
                 if (slot == Inventory.SLOT_OFFHAND) {

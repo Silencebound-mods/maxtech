@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.content;
 
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -32,7 +32,7 @@ public final class BlockEntry<B extends Block, I extends Item> implements Regist
     }
 
     @Override
-    public Identifier id() {
+    public ResourceLocation id() {
         return block.id();
     }
 

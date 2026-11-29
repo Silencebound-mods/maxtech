@@ -134,11 +134,12 @@ public final class ExpansionContent {
      */
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageDeviceBlockEntity>> EXPANSION_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("controller_expansion", () -> new BlockEntityType<>(ExpansionContent::expansionEntity, blocks()));
+            .register("controller_expansion",
+                    () -> new BlockEntityType<>(ExpansionContent::expansionEntity, blocks(), null));
     /** The network devices' block entity type (M7R item 4). */
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ServiceDeviceBlockEntity>> SERVICE_DEVICE_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("service_device", () -> new BlockEntityType<>(ServiceDeviceBlockEntity::create, devices()));
+            .register("service_device", () -> new BlockEntityType<>(ServiceDeviceBlockEntity::create, devices(), null));
 
     static {
         ModContent.CONTENT.translation(RETIRED_KEY, "Retired: controller blocks do this now; this block does nothing");

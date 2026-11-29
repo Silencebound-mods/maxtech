@@ -4,7 +4,9 @@
   "energy_per_tick": 6,
   "inputs": [
     {
-      "ingredient": "#c:glass_blocks"
+      "ingredient": {
+        "tag": "c:glass_blocks"
+      }
     }
   ],
   "mode": "draw",

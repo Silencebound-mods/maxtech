@@ -8,8 +8,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "L": "#maxtech_storage:void_lattice",
-    "M": "#maxtech_storage:memory_module_5"
+    "L": {
+      "tag": "maxtech_storage:void_lattice"
+    },
+    "M": {
+      "tag": "maxtech_storage:memory_module_5"
+    }
   },
   "pattern": [
     "MLM",
@@ -17,6 +21,7 @@
     "MLM"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:memory_module_6"
   }
 }

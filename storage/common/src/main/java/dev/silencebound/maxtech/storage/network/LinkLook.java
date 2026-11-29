@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.network;
 
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
@@ -45,7 +45,7 @@ public enum LinkLook implements StringRepresentable {
     }
 
     /** Whether a front texture at {@code texture} (a block atlas sprite id) carries the line. */
-    public static boolean isFront(Identifier texture) {
+    public static boolean isFront(ResourceLocation texture) {
         return texture.getNamespace().equals("maxtech_storage") && FRONT_TEXTURES.contains(texture.getPath());
     }
 

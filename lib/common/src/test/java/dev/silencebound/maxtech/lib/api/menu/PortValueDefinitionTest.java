@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /** The checks a definition runs on port values, faces nodes and its side config tab. */
@@ -24,8 +24,8 @@ class PortValueDefinitionTest {
     private static final ResourceKind<Integer> D = kind("port_d");
 
     private static ResourceKind<Integer> kind(String path) {
-        return KINDS.register(Identifier.fromNamespaceAndPath("test", path), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
-                AmountUnit.ITEMS);
+        return KINDS.register(ResourceLocation.fromNamespaceAndPath("test", path), Codec.INT,
+                ByteBufCodecs.VAR_INT.cast(), AmountUnit.ITEMS);
     }
 
     /** Never constructed: getters only run in a live menu. */

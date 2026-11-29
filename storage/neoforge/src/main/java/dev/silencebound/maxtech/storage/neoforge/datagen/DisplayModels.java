@@ -4,22 +4,22 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlock;
 import java.util.List;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.MultiVariant;
-import net.minecraft.client.data.models.blockstates.ConditionBuilder;
-import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
-import net.minecraft.client.data.models.model.ItemModelUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.renderer.block.dispatch.VariantMutator;
-import net.minecraft.client.renderer.block.dispatch.multipart.CombinedCondition;
-import net.minecraft.client.renderer.block.dispatch.multipart.Condition;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
+import dev.silencebound.maxtech.storage.shim.models.ConditionBuilder;
+import dev.silencebound.maxtech.storage.shim.models.MultiPartGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ItemModelUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.models.VariantMutator;
+import dev.silencebound.maxtech.storage.shim.models.CombinedCondition;
+import dev.silencebound.maxtech.storage.shim.models.Condition;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -75,15 +75,17 @@ final class DisplayModels {
             float[][] glassBox, float[][] leftBox, float[][] rightBox, float[][] bottomBox, float[][] topBox,
             float[][] bottomLeftBox, float[][] bottomRightBox, float[][] topLeftBox, float[][] topRightBox) {
         float glassFrom = glassBox[0][2];
-        Identifier glass = model(blockModels, name, textures, glassFrom, glassBox);
-        Identifier left = model(blockModels, name + "_frame_left", textures, glassFrom, leftBox);
-        Identifier right = model(blockModels, name + "_frame_right", textures, glassFrom, rightBox);
-        Identifier bottom = model(blockModels, name + "_frame_bottom", textures, glassFrom, bottomBox);
-        Identifier top = model(blockModels, name + "_frame_top", textures, glassFrom, topBox);
-        Identifier bottomLeft = model(blockModels, name + "_corner_bottom_left", textures, glassFrom, bottomLeftBox);
-        Identifier bottomRight = model(blockModels, name + "_corner_bottom_right", textures, glassFrom, bottomRightBox);
-        Identifier topLeft = model(blockModels, name + "_corner_top_left", textures, glassFrom, topLeftBox);
-        Identifier topRight = model(blockModels, name + "_corner_top_right", textures, glassFrom, topRightBox);
+        ResourceLocation glass = model(blockModels, name, textures, glassFrom, glassBox);
+        ResourceLocation left = model(blockModels, name + "_frame_left", textures, glassFrom, leftBox);
+        ResourceLocation right = model(blockModels, name + "_frame_right", textures, glassFrom, rightBox);
+        ResourceLocation bottom = model(blockModels, name + "_frame_bottom", textures, glassFrom, bottomBox);
+        ResourceLocation top = model(blockModels, name + "_frame_top", textures, glassFrom, topBox);
+        ResourceLocation bottomLeft = model(blockModels, name + "_corner_bottom_left", textures, glassFrom,
+                bottomLeftBox);
+        ResourceLocation bottomRight = model(blockModels, name + "_corner_bottom_right", textures, glassFrom,
+                bottomRightBox);
+        ResourceLocation topLeft = model(blockModels, name + "_corner_top_left", textures, glassFrom, topLeftBox);
+        ResourceLocation topRight = model(blockModels, name + "_corner_top_right", textures, glassFrom, topRightBox);
 
         MultiPartGenerator states = MultiPartGenerator.multiPart(block);
         for (Direction facing : Direction.values()) {
@@ -104,7 +106,7 @@ final class DisplayModels {
         }
         blockModels.blockStateOutput.accept(states);
 
-        Identifier item = model(blockModels, name + "_framed", textures, glassFrom, glassBox, leftBox, rightBox,
+        ResourceLocation item = model(blockModels, name + "_framed", textures, glassFrom, glassBox, leftBox, rightBox,
                 bottomBox, topBox, bottomLeftBox, bottomRightBox, topLeftBox, topRightBox);
         blockModels.itemModelOutput.accept(block.asItem(), ItemModelUtils.plainModel(item));
     }
@@ -130,7 +132,7 @@ final class DisplayModels {
         };
     }
 
-    private static MultiVariant variant(Identifier model, @Nullable VariantMutator turn) {
+    private static MultiVariant variant(ResourceLocation model, @Nullable VariantMutator turn) {
         MultiVariant variant = BlockModelGenerators.plainVariant(model);
         return turn == null ? variant : variant.with(turn);
     }
@@ -146,10 +148,10 @@ final class DisplayModels {
     }
 
     /** A model of the boxes given as {from, to} pairs: glass (behind z 14) or frame pieces (in front of it). */
-    private static Identifier model(BlockModelGenerators blockModels, String name, TextureMapping textures,
+    private static ResourceLocation model(BlockModelGenerators blockModels, String name, TextureMapping textures,
             float glassFrom, float[][]... boxes) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(SCREEN)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(SCREEN)
                 .requiredTextureSlot(FRAME).requiredTextureSlot(EDGE).requiredTextureSlot(BACK)
                 .requiredTextureSlot(TextureSlot.PARTICLE);
         for (float[][] box : boxes) {

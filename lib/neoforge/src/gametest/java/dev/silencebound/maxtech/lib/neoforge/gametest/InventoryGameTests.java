@@ -19,16 +19,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -45,20 +45,20 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Lib's inventories through the handlers {@link Handlers} gives out: roles, filters and limits for automation, real
@@ -66,7 +66,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class InventoryGameTests {
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
     private static final String[] NAMES = {"inventory_handler_roles", "inventory_abort_restores",
             "inventory_hoppers_follow_roles", "inventory_tank_handler", "inventory_tank_keeps_unloaded",
             "inventory_slots_round_trip", "inventory_slots_keep_unknown", "inventory_slots_keep_overflow",
@@ -81,13 +81,13 @@ public final class InventoryGameTests {
     private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry().registrar(MaxtechLib.MOD_ID,
             Registries.BLOCK);
     static final RegistryEntry<Block, SlotsBlock> SLOTS_BLOCK = BLOCKS.register("test_slots",
-            id -> new SlotsBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new SlotsBlock(BlockBehaviour.Properties.of()));
     private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SlotsEntity>> SLOTS_ENTITY = BLOCK_ENTITIES
-            .register("test_slots", () -> new BlockEntityType<>(SlotsEntity::new, Set.of(SLOTS_BLOCK.get())));
+            .register("test_slots", () -> new BlockEntityType<>(SlotsEntity::new, Set.of(SLOTS_BLOCK.get()), null));
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> InventoryGameTests::handlerRoles);
@@ -123,8 +123,9 @@ public final class InventoryGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("inventory"));
         for (String name : NAMES) {
             event.registerTest(MaxtechLib.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechLib.id(name)),
-                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechLib.id(name)), new TestData<>(environment, STRUCTURE, 100, 0, true)));
         }
     }
 
@@ -230,15 +231,18 @@ public final class InventoryGameTests {
         helper.setBlock(block, SLOTS_BLOCK.get());
         helper.setBlock(pusher, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
         helper.setBlock(puller, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
-        SlotsEntity entity = helper.getBlockEntity(block, SlotsEntity.class);
+        SlotsEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, block,
+                SlotsEntity.class);
         entity.slots.set(0, new ItemStack(Items.COAL, 5));
         entity.slots.set(1, new ItemStack(Items.IRON_INGOT, 3));
         entity.slots.set(2, new ItemStack(Items.DIAMOND));
-        HopperBlockEntity push = helper.getBlockEntity(pusher, HopperBlockEntity.class);
+        HopperBlockEntity push = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                pusher, HopperBlockEntity.class);
         push.setItem(0, new ItemStack(Items.COAL, 2));
         push.setItem(1, new ItemStack(Items.DIRT, 1));
         helper.runAfterDelay(80, () -> {
-            HopperBlockEntity pull = helper.getBlockEntity(puller, HopperBlockEntity.class);
+            HopperBlockEntity pull = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    puller, HopperBlockEntity.class);
             int iron = 0;
             int other = 0;
             for (int i = 0; i < pull.getContainerSize(); i++) {
@@ -308,7 +312,7 @@ public final class InventoryGameTests {
         helper.assertValueEqual(loaded.amount(), 2500L, "round trip amount");
 
         CompoundTag missing = saved.copy();
-        CompoundTag resource = missing.getCompoundOrEmpty("resource");
+        CompoundTag resource = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(missing, "resource");
         resource.putString("id", "gone_mod:goo");
         missing.put("resource", resource);
         FluidTank unloaded = FluidTank.create(8000, () -> {
@@ -391,10 +395,11 @@ public final class InventoryGameTests {
     private static void slotsKeepUnknown(GameTestHelper helper) {
         ItemSlots slots = filled();
         CompoundTag saved = save(helper, slots::save);
-        ListTag items = saved.getListOrEmpty("items");
-        CompoundTag entry = items.getCompoundOrEmpty(1);
-        helper.assertValueEqual(entry.getIntOr("slot", -1), 1, "second entry slot");
-        CompoundTag item = entry.getCompoundOrEmpty("item");
+        ListTag items = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "items");
+        CompoundTag entry = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(items, 1);
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(entry, "slot", -1), 1,
+                "second entry slot");
+        CompoundTag item = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(entry, "item");
         item.putString("id", "gone_mod:widget");
         CompoundTag missing = saved.copy();
 
@@ -543,12 +548,17 @@ public final class InventoryGameTests {
         six.set(4, new ItemStack(Items.DIAMOND, 2));
         six.set(5, new ItemStack(Items.EMERALD, 3));
         CompoundTag saved = save(helper, six::save);
-        CompoundTag item = saved.getListOrEmpty("items").getCompoundOrEmpty(1).getCompoundOrEmpty("item");
+        CompoundTag item = dev.silencebound.maxtech.lib.shim.saving.Nbt
+                .getCompoundOrEmpty(
+                        dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(
+                                dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "items"), 1),
+                        "item");
         item.putString("id", "gone_mod:widget");
 
         BlockPos pos = new BlockPos(1, 1, 1);
         helper.setBlock(pos, SLOTS_BLOCK.get());
-        SlotsEntity entity = helper.getBlockEntity(pos, SlotsEntity.class);
+        SlotsEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                SlotsEntity.class);
         entity.slots.load(input(helper, saved));
         helper.assertTrue(entity.slots.unknown(3), "slot 3 not unknown");
         helper.assertValueEqual(entity.slots.overflow().size(), 2, "overflow before breaking");
@@ -580,9 +590,11 @@ public final class InventoryGameTests {
     private static void slotsKeepUnknownComponent(GameTestHelper helper) {
         ItemSlots slots = filled();
         CompoundTag saved = save(helper, slots::save);
-        CompoundTag entry = saved.getListOrEmpty("items").getCompoundOrEmpty(0);
-        helper.assertValueEqual(entry.getIntOr("slot", -1), 0, "first entry slot");
-        CompoundTag item = entry.getCompoundOrEmpty("item");
+        CompoundTag entry = dev.silencebound.maxtech.lib.shim.saving.Nbt
+                .getCompoundOrEmpty(dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved, "items"), 0);
+        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(entry, "slot", -1), 0,
+                "first entry slot");
+        CompoundTag item = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(entry, "item");
         CompoundTag components = new CompoundTag();
         components.putInt("gone_mod:charge", 5);
         item.put("components", components);
@@ -605,7 +617,7 @@ public final class InventoryGameTests {
         });
         tank.set(FluidKey.of(Fluids.WATER), 2500);
         CompoundTag saved = save(helper, tank::save);
-        CompoundTag resource = saved.getCompoundOrEmpty("resource");
+        CompoundTag resource = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(saved, "resource");
         CompoundTag components = new CompoundTag();
         components.putInt("gone_mod:charge", 5);
         resource.put("components", components);
@@ -650,7 +662,24 @@ public final class InventoryGameTests {
             super(SLOTS_ENTITY.get(), pos, state);
         }
 
+        private boolean portUnloading;
+
         @Override
+        public void onChunkUnloaded() {
+            portUnloading = true;
+            super.onChunkUnloaded();
+        }
+
+        @Override
+        public void setRemoved() {
+            if (!portUnloading && !isRemoved()
+                    && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+                preRemoveSideEffects(worldPosition, getBlockState());
+            }
+            super.setRemoved();
+        }
+
+        /** Port: run by setRemoved. */
         public void preRemoveSideEffects(BlockPos pos, BlockState state) {
             if (level != null) {
                 slots.dropContents(level, pos);

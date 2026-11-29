@@ -85,7 +85,7 @@ public final class CraftingGridMenus {
         public static final Type<Transfer> TYPE = new Type<>(MaxtechLib.id("crafting_grid_transfer"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Transfer> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Transfer::containerId,
-                ItemStack.validatedStreamCodec(ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC)
+                ItemStack.validatedStreamCodec(ItemStack.OPTIONAL_STREAM_CODEC)
                         .apply(ByteBufCodecs.list(MAX_CANDIDATES))
                         .apply(ByteBufCodecs.list(CraftingGridMenu.GRID_SIZE)),
                 Transfer::cells, ByteBufCodecs.BOOL, Transfer::maxTransfer, Transfer::new);

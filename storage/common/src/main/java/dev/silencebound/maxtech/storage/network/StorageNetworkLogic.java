@@ -20,7 +20,7 @@ import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 
@@ -35,7 +35,7 @@ public final class StorageNetworkLogic implements NetworkLogic {
     private static final Direction[] SIDES = Direction.values();
 
     private final ServerLevel level;
-    private final Identifier networkId;
+    private final ResourceLocation networkId;
     private final Reference2ObjectOpenHashMap<Network, NetworkState> states = new Reference2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<StorageDeviceBlockEntity> devices = new Long2ObjectOpenHashMap<>();
     /** Loaded cables that carry devices (parts), by position; registered when their node is added. */
@@ -66,7 +66,7 @@ public final class StorageNetworkLogic implements NetworkLogic {
     /** The last join sequence handed out ({@link #nextJoinSeq}). */
     private long lastJoinSeq;
 
-    StorageNetworkLogic(ServerLevel level, Identifier networkId) {
+    StorageNetworkLogic(ServerLevel level, ResourceLocation networkId) {
         this.level = level;
         this.networkId = networkId;
     }

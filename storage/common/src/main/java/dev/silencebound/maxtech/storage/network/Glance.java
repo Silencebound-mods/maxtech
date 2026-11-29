@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A storage block's status at a glance, the first entry of its overlay info (owner feedback 2026-10-17: compact and
@@ -25,17 +25,17 @@ public enum Glance {
     REDSTONE_OFF(Tone.DIM, "Inactive by redstone");
 
     /** The channel lanes drawn before a channel bar, 8 x 8. */
-    public static final Identifier CHANNELS = MaxtechStorage.id("info/channels");
+    public static final ResourceLocation CHANNELS = MaxtechStorage.id("info/channels");
     /** The port's import arrow (into the network), 8 x 8. */
-    public static final Identifier PORT_IMPORT = MaxtechStorage.id("info/port_import");
+    public static final ResourceLocation PORT_IMPORT = MaxtechStorage.id("info/port_import");
     /** The port's export arrow (out of the network), 8 x 8. */
-    public static final Identifier PORT_EXPORT = MaxtechStorage.id("info/port_export");
+    public static final ResourceLocation PORT_EXPORT = MaxtechStorage.id("info/port_export");
     /** The port in storage mode (a storage bus): a framed box with a cyan core, 8 x 8. */
-    public static final Identifier PORT_STORAGE = MaxtechStorage.id("info/port_storage");
+    public static final ResourceLocation PORT_STORAGE = MaxtechStorage.id("info/port_storage");
     /** A condition switch whose output is on, 8 x 8. */
-    public static final Identifier SWITCH_ON = MaxtechStorage.id("info/switch_on");
+    public static final ResourceLocation SWITCH_ON = MaxtechStorage.id("info/switch_on");
     /** A condition switch whose output is off, 8 x 8. */
-    public static final Identifier SWITCH_OFF = MaxtechStorage.id("info/switch_off");
+    public static final ResourceLocation SWITCH_OFF = MaxtechStorage.id("info/switch_off");
 
     private final Tone tone;
     private final String english;
@@ -62,7 +62,7 @@ public enum Glance {
     }
 
     /** The sprite of {@code tone}: {@code maxtech_storage:info/status_<tone>}. */
-    public static Identifier sprite(Tone tone) {
+    public static ResourceLocation sprite(Tone tone) {
         return MaxtechStorage.id("info/status_" + tone.name().toLowerCase(Locale.ROOT));
     }
 

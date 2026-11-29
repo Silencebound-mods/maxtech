@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.hub;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
@@ -20,7 +21,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 // PLATFORM-LEAK: NeoForge's fluid transfer helper fills and empties buckets and canisters against the tank.
-import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidUtil;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
@@ -60,35 +61,35 @@ public final class LabHubBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof LabHubBlockEntity hub)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
         ItemSlots slots = hub.storage().slots();
         if (stack.getItem() instanceof SamplerItem) {
             if (!slots.stack(HubStorage.SAMPLER).isEmpty() || slots.unknown(HubStorage.SAMPLER)) {
-                return InteractionResult.TRY_WITH_EMPTY_HAND;
+                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             }
             // The sampler moves into the hub, in creative too: it is one tool, not a material.
             slots.set(HubStorage.SAMPLER, stack.copyWithCount(1));
             stack.shrink(1);
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
         if (FluidUtil.interactWithFluidHandler(player, hand, pos, hub.storage().fluidHandler(), null)) {
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
         if (!slots.accepts(HubStorage.FUEL, stack)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         int inserted = slots.insert(HubStorage.FUEL, stack, false);
         if (inserted > 0 && !player.hasInfiniteMaterials()) {
             stack.shrink(inserted);
         }
-        return inserted > 0 ? InteractionResult.SUCCESS : InteractionResult.TRY_WITH_EMPTY_HAND;
+        return inserted > 0 ? ItemInteractionResult.SUCCESS : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
@@ -136,7 +137,7 @@ public final class LabHubBlock extends Block implements EntityBlock {
     /** A creative player gets no drops, so a hub that holds something drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.preventsBlockDrops()
+        if (!level.isClientSide() && player.getAbilities().instabuild
                 && level.getBlockEntity(pos) instanceof LabHubBlockEntity hub && !hub.isPristine()) {
             ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     hub.toItemStack(level.registryAccess()));

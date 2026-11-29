@@ -43,7 +43,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +54,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Delivering finished crafts (M7C item 5): a craft requested "to me" lands in the requester's inventory as far as it
@@ -119,7 +119,8 @@ public final class CraftDeliveryGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(STICKS));
         helper.setBlock(TERMINAL, TerminalContent.TERMINAL.get());
         if (cpu) {
@@ -129,9 +130,10 @@ public final class CraftDeliveryGameTests {
     }
 
     private static NetworkState network(GameTestHelper helper) {
-        NetworkState network = helper.getBlockEntity(TERMINAL, TerminalBlockEntity.class).network();
+        NetworkState network = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class).network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the terminal is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal is in no network");
         }
         return network;
     }
@@ -139,7 +141,9 @@ public final class CraftDeliveryGameTests {
     private static TerminalMenu open(GameTestHelper helper, ServerPlayer player, List<CustomPacketPayload> sent,
             int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                helper.getBlockEntity(TERMINAL, TerminalBlockEntity.class), update -> {
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, TERMINAL,
+                        TerminalBlockEntity.class),
+                update -> {
                 }, sent::add);
         player.containerMenu = menu;
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
@@ -147,10 +151,10 @@ public final class CraftDeliveryGameTests {
         return menu;
     }
 
-    private static CraftingSession session(GameTestHelper helper, TerminalMenu menu) {
+    private static CraftingSession session(TerminalMenu menu) {
         CraftingSession session = menu.crafting();
         if (session == null) {
-            throw helper.assertionException(Component.literal("no crafting session"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no crafting session");
         }
         return session;
     }
@@ -238,12 +242,12 @@ public final class CraftDeliveryGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper), PLANKS, 4);
             menu[0] = open(helper, player, sent, 1);
-            helper.assertTrue(session(helper, menu[0]).handle(plan(menu[0], 8)), "planned");
+            helper.assertTrue(session(menu[0]).handle(plan(menu[0], 8)), "planned");
         }).thenWaitUntil(() -> helper.assertValueEqual(of(sent, RequestPayloads.Plan.class).size(), 1, "the plan"))
                 .thenIdle(1).thenExecute(() -> {
                     helper.assertValueEqual(of(sent, CraftDestinations.Destinations.class).size(), 1,
                             "destinations come with the plan");
-                    helper.assertTrue(session(helper, menu[0]).handle(start(menu[0], CraftDestinations.PLAYER)),
+                    helper.assertTrue(session(menu[0]).handle(start(menu[0], CraftDestinations.PLAYER)),
                             "started to me");
                     id[0] = JobQueue.jobsOn(network(helper)).getFirst().id();
                     helper.assertTrue(CraftDeliveries.get(helper.getLevel()).get(id[0]) != null, "delivery kept");
@@ -276,7 +280,8 @@ public final class CraftDeliveryGameTests {
         helper.setBlock(CHEST, Blocks.CHEST);
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.SOUTH)
                 .setValue(PortBlock.MODE, PortMode.EXPORT));
-        PortBlockEntity port = helper.getBlockEntity(PORT, PortBlockEntity.class);
+        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, PORT,
+                PortBlockEntity.class);
         port.setLabel(DeviceLabel.of("Out", null));
         ServerPlayer player = online(helper, "deliver_label");
         player.setPos(helper.absoluteVec(TERMINAL.above().getCenter()));
@@ -289,13 +294,13 @@ public final class CraftDeliveryGameTests {
         }).thenIdle(30).thenExecute(() -> {
             NetworkGameTests.insert(network(helper), PLANKS, 4);
             menu[0] = open(helper, player, sent, 1);
-            helper.assertTrue(session(helper, menu[0]).handle(plan(menu[0], 8)), "planned");
+            helper.assertTrue(session(menu[0]).handle(plan(menu[0], 8)), "planned");
         }).thenWaitUntil(() -> helper.assertValueEqual(of(sent, RequestPayloads.Plan.class).size(), 1, "the plan"))
                 .thenIdle(1).thenExecute(() -> {
                     List<DeviceLabel> labels = of(sent, CraftDestinations.Destinations.class).getLast().labels();
                     helper.assertValueEqual(labels.size(), 1, "one port label offered");
                     helper.assertValueEqual(labels.getFirst().text(), "Out", "the port's label");
-                    helper.assertTrue(session(helper, menu[0]).handle(start(menu[0], CraftDestinations.LABEL)),
+                    helper.assertTrue(session(menu[0]).handle(start(menu[0], CraftDestinations.LABEL)),
                             "started to the label");
                     id[0] = JobQueue.jobsOn(network(helper)).getFirst().id();
                     if (accessLost) {
@@ -306,7 +311,8 @@ public final class CraftDeliveryGameTests {
                 .thenExecute(() -> offerSticks(helper))
                 .thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
                 .thenExecute(() -> {
-                    ChestBlockEntity chest = helper.getBlockEntity(CHEST, ChestBlockEntity.class);
+                    ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, CHEST, ChestBlockEntity.class);
                     int inChest = 0;
                     for (int slot = 0; slot < chest.getContainerSize(); slot++) {
                         inChest += chest.getItem(slot).is(Items.STICK) ? chest.getItem(slot).getCount() : 0;
@@ -330,7 +336,7 @@ public final class CraftDeliveryGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
-                .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.CRAFT));
+                .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT));
         crafter.setPos(helper.absoluteVec(TERMINAL.above().getCenter()));
         List<CustomPacketPayload> sent = new ArrayList<>();
         TerminalMenu[] menu = new TerminalMenu[1];
@@ -340,19 +346,19 @@ public final class CraftDeliveryGameTests {
         }).thenExecute(() -> {
             NetworkGameTests.insert(network(helper), PLANKS, 4);
             menu[0] = open(helper, crafter, sent, 1);
-            helper.assertTrue(session(helper, menu[0]).handle(plan(menu[0], 4)), "crafter plans");
+            helper.assertTrue(session(menu[0]).handle(plan(menu[0], 4)), "crafter plans");
         }).thenWaitUntil(() -> helper.assertValueEqual(of(sent, RequestPayloads.Plan.class).size(), 1, "the plan"))
                 .thenIdle(1).thenExecute(() -> {
-                    helper.assertFalse(session(helper, menu[0]).handle(start(menu[0], CraftDestinations.PLAYER)),
+                    helper.assertFalse(session(menu[0]).handle(start(menu[0], CraftDestinations.PLAYER)),
                             "to me without full access");
                     helper.assertValueEqual(lastNotice(sent), CraftDestinations.DENIED_KEY, "the notice");
                     helper.assertTrue(JobQueue.jobsOn(network(helper)).isEmpty(), "nothing queued");
                 }).thenIdle(1).thenExecute(() -> {
-                    helper.assertFalse(session(helper, menu[0]).handle(start(menu[0], CraftDestinations.LABEL)),
+                    helper.assertFalse(session(menu[0]).handle(start(menu[0], CraftDestinations.LABEL)),
                             "a label the server never offered");
                     helper.assertTrue(JobQueue.jobsOn(network(helper)).isEmpty(), "still nothing queued");
                 }).thenIdle(1).thenExecute(() -> {
-                    helper.assertTrue(session(helper, menu[0]).handle(start(menu[0], CraftDestinations.STORAGE)),
+                    helper.assertTrue(session(menu[0]).handle(start(menu[0], CraftDestinations.STORAGE)),
                             "to storage is fine");
                     CraftingJob job = JobQueue.jobsOn(network(helper)).getFirst();
                     helper.assertTrue(CraftDeliveries.get(helper.getLevel()).get(job.id()) == null,

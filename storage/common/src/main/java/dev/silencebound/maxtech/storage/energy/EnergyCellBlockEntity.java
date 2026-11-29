@@ -8,17 +8,17 @@ import dev.silencebound.maxtech.storage.network.NetworkEnergyCell;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: Storage's MU stores are NeoForge transfer handlers inside transactions; FE views wrap them (MLE).
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -194,8 +194,10 @@ public final class EnergyCellBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
-        super.applyImplicitComponents(components);
+    protected void applyImplicitComponents(
+            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+        super.applyImplicitComponents(portInput);
         if (components.get(ModDataComponents.STORED_ENERGY.get()) != null) {
             store.load(ItemEnergy.get(components, ModDataComponents.STORED_ENERGY.get()));
             updateCharge();
@@ -203,8 +205,11 @@ public final class EnergyCellBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         // What the edges hold counts as the cell's, so an unload right after this save loses none of it.
         output.putLong(ENERGY, store.stored() + edges.heldMu());
     }
@@ -212,6 +217,6 @@ public final class EnergyCellBlockEntity extends StorageDeviceBlockEntity implem
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        store.load(input.getLongOr(ENERGY, 0L));
+        store.load(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, ENERGY, 0L));
     }
 }

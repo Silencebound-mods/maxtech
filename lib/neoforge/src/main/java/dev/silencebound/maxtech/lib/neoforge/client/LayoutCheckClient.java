@@ -33,7 +33,7 @@ public final class LayoutCheckClient {
 
     @SubscribeEvent
     static void laidOut(ScreenEvent.Init.Post event) {
-        if (FMLEnvironment.isProduction()) {
+        if (FMLEnvironment.production) {
             return;
         }
         Screen screen = event.getScreen();
@@ -41,8 +41,8 @@ public final class LayoutCheckClient {
             return;
         }
         List<LayoutCheck.Box> panels = screen instanceof AbstractContainerScreen<?> container
-                ? List.of(new LayoutCheck.Box("panel", container.getLeftPos(), container.getTopPos(),
-                        container.getImageWidth(), container.getImageHeight()))
+                ? List.of(new LayoutCheck.Box("panel", container.getGuiLeft(), container.getGuiTop(),
+                        container.getXSize(), container.getYSize()))
                 : List.of();
         for (String problem : LayoutCheck.problems(screen.width, screen.height, panels,
                 LayoutCheck.widgets(screen.children()))) {

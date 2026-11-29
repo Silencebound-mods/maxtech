@@ -16,12 +16,12 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -63,7 +63,7 @@ public abstract class WorldWorker implements WorldDevice {
         };
     }
 
-    private static Identifier unlock(WorldKind kind) {
+    private static ResourceLocation unlock(WorldKind kind) {
         return switch (kind) {
             case NETWORK_CHEST -> ResearchGates.NETWORK_CHEST;
             case COLLECTOR -> ResearchGates.COLLECTOR;
@@ -125,7 +125,7 @@ public abstract class WorldWorker implements WorldDevice {
     @Override
     public boolean stillValid(Player player) {
         return !host.removed().getAsBoolean()
-                && player.isWithinBlockInteractionRange(host.pos().get(), NetworkChestView.RANGE_BUFFER);
+                && player.canInteractWithBlock(host.pos().get(), NetworkChestView.RANGE_BUFFER);
     }
 
     /** The research gate; for tests. */

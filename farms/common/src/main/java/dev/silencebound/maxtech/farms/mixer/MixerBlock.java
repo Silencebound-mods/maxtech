@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.mixer;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import java.util.List;
@@ -18,7 +19,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 // PLATFORM-LEAK: NeoForge's fluid transfer helper fills and empties buckets and canisters against the tanks.
-import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidUtil;
 
 /**
  * The mixer block. Registers no ticker. A click with a fluid container fills the water tank from a water bucket or
@@ -43,26 +44,26 @@ public final class MixerBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof MixerBlockEntity mixer)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
         if (FluidUtil.interactWithFluidHandler(player, hand, pos, mixer.fluidHandler(), null)) {
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
         ItemSlots slots = mixer.slots();
         if (!slots.accepts(MixerBlockEntity.INPUT, stack)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         int inserted = slots.insert(MixerBlockEntity.INPUT, stack, false);
         if (inserted > 0 && !player.hasInfiniteMaterials()) {
             stack.shrink(inserted);
         }
-        return inserted > 0 ? InteractionResult.SUCCESS : InteractionResult.TRY_WITH_EMPTY_HAND;
+        return inserted > 0 ? ItemInteractionResult.SUCCESS : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
@@ -95,7 +96,7 @@ public final class MixerBlock extends Block implements EntityBlock {
     /** A creative player gets no drops, so a mixer that holds something drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.preventsBlockDrops()
+        if (!level.isClientSide() && player.getAbilities().instabuild
                 && level.getBlockEntity(pos) instanceof MixerBlockEntity mixer && !mixer.isPristine()) {
             ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     mixer.toItemStack(level.registryAccess()));

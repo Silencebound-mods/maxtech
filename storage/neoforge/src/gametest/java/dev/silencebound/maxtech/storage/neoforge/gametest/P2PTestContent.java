@@ -17,9 +17,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.SimpleEnergyHandler;
 
 /** GameTest-only content for the P2P tests: a block that takes FE on every side into a plain 100,000 FE store. */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
@@ -30,9 +30,9 @@ final class P2PTestContent {
             .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, SinkBlock> SINK = BLOCKS.register("test_fe_sink",
-            id -> new SinkBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new SinkBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<Sink>> SINK_TYPE = BLOCK_ENTITIES
-            .register("test_fe_sink", () -> new BlockEntityType<>(Sink::new, Set.of(SINK.get())));
+            .register("test_fe_sink", () -> new BlockEntityType<>(Sink::new, Set.of(SINK.get()), null));
 
     private P2PTestContent() {
     }

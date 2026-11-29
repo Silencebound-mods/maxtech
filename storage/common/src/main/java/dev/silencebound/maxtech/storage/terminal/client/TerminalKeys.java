@@ -10,7 +10,7 @@ import net.minecraft.client.KeyMapping;
  * limits their conflict check to GUIs). Vanilla binds none of Z, R and L inside GUIs. Client only.
  */
 public final class TerminalKeys {
-    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(MaxtechStorage.id("terminal"));
+    public static final String CATEGORY = "key.category." + MaxtechStorage.MOD_ID + ".terminal";
     /** Stores every main-inventory stack whose item is already stored. */
     public static final KeyMapping DEPOSIT = new KeyMapping(TerminalContent.DEPOSIT_KEY, InputConstants.KEY_Z,
             CATEGORY);

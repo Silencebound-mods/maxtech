@@ -24,21 +24,21 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The recorders built into the controller (M7R item 3): its ledger and alarm rules live on the primary and move with
@@ -50,7 +50,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 // Networks and recorders are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class ControllerRecorderGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey DIRT = ItemKey.of(Items.DIRT);
     private static final AlarmSettings STORAGE_40 = new AlarmSettings(AlarmSettings.Type.STORAGE_FULL, 40);
@@ -128,8 +128,9 @@ public final class ControllerRecorderGameTests {
 
     /** Loads {@code tag} into the block entity at {@code pos}, as a chunk load does. */
     private static void load(GameTestHelper helper, BlockPos pos, CompoundTag tag) {
-        helper.getBlockEntity(pos, ExpansionBlockEntity.class).loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, ExpansionBlockEntity.class)
+                .loadCustomOnly(tag, helper.getLevel().registryAccess());
     }
 
     private static Tag encode(GameTestHelper helper, LedgerBook<StackKey> book) {
@@ -262,13 +263,15 @@ public final class ControllerRecorderGameTests {
                     helper.assertTrue(drops.getFirst().get(ModDataComponents.ALARM_RULES.get()) == null,
                             "a handing-over block's item carries no rules");
                     helper.destroyBlock(core);
-                    ControllerBlockEntity successor = helper.getBlockEntity(other, ControllerBlockEntity.class);
+                    ControllerBlockEntity successor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, other, ControllerBlockEntity.class);
                     helper.assertTrue(successor.isPrimary(), "the other block holds the state");
                     helper.assertValueEqual(row(helper, successor, COBBLE)[0], 64L, "ledger rows, once");
                     helper.assertValueEqual(successor.recorders().ruleSettings(), List.of(STORAGE_70), "the rule");
                     helper.assertTrue(successor.telemetry() == history[0], "the same history goes on");
                 }).thenWaitUntil(() -> {
-                    ControllerBlockEntity successor = helper.getBlockEntity(other, ControllerBlockEntity.class);
+                    ControllerBlockEntity successor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, other, ControllerBlockEntity.class);
                     NetworkState network = NetworkGameTests.state(helper, other);
                     helper.assertTrue(successor.recorders().ledger().bound() == network, "the ledger listens again");
                     helper.assertValueEqual(successor.recorders().rules().size(), 1, "the rule moved");
@@ -300,7 +303,8 @@ public final class ControllerRecorderGameTests {
                         .assertValueEqual(NetworkGameTests.controllerEntity(helper, first).blockCount(), 3, "merged"))
                 .thenExecute(() -> {
                     ControllerBlockEntity a = NetworkGameTests.controllerEntity(helper, first);
-                    ControllerBlockEntity b = helper.getBlockEntity(second, ControllerBlockEntity.class);
+                    ControllerBlockEntity b = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, second, ControllerBlockEntity.class);
                     helper.assertTrue(!b.isPrimary(), "the younger one joined");
                     helper.assertValueEqual(row(helper, a, COBBLE)[0], 15L, "cobblestone summed");
                     helper.assertValueEqual(row(helper, a, DIRT)[0], 3L, "the other's dirt");
@@ -329,11 +333,15 @@ public final class ControllerRecorderGameTests {
                     helper.assertTrue(controller.recorders().addRule(STORAGE_70), "rule");
                     helper.destroyBlock(core.east());
                 })
-                .thenWaitUntil(() -> helper
-                        .assertTrue(helper.getBlockEntity(end, ControllerBlockEntity.class).isPrimary(), "cut off"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(
+                                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                                        .getBlockEntity(helper, end, ControllerBlockEntity.class).isPrimary(),
+                                "cut off"))
                 .thenExecute(() -> {
                     ControllerBlockEntity kept = NetworkGameTests.controllerEntity(helper, core);
-                    ControllerBlockEntity alone = helper.getBlockEntity(end, ControllerBlockEntity.class);
+                    ControllerBlockEntity alone = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, end, ControllerBlockEntity.class);
                     helper.assertValueEqual(row(helper, kept, COBBLE)[0], 20L, "the primary keeps its rows");
                     helper.assertValueEqual(kept.recorders().ruleSettings(), List.of(STORAGE_70), "and its rule");
                     helper.assertValueEqual(alone.recorders().ledger().saved().rows(), 0, "the cut-off block: no rows");

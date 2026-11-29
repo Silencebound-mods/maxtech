@@ -32,12 +32,12 @@ import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.subnet.SubnetMode;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -656,7 +656,7 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
     }
 
     private static Component itemName(String id) {
-        Identifier key = Identifier.tryParse(id);
+        ResourceLocation key = ResourceLocation.tryParse(id);
         if (key != null) {
             return BuiltInRegistries.ITEM.getOptional(key).map(item -> new ItemStack(item).getHoverName())
                     .orElse(Component.literal(id));
@@ -757,8 +757,10 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
 
     /** Item tooltips as usual; an empty card slot says what goes in, a locked one how to open it. */
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        super.extractTooltip(graphics, mouseX, mouseY);
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         if (tab != TAB_CARDS || !menu.getCarried().isEmpty()) {
             return;
         }

@@ -148,7 +148,7 @@ public final class AntennaLinking {
     private static void tell(Player player, Component message) {
         // A GameTest player has no connection to send the message to.
         if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
-            serverPlayer.sendOverlayMessage(message);
+            serverPlayer.displayClientMessage(message, true);
         }
     }
 }

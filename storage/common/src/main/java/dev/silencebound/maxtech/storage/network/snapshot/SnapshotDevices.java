@@ -39,7 +39,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
@@ -91,7 +91,7 @@ public final class SnapshotDevices {
      * and part forms share it), else {@code part/<part type>} or {@code block/<block entity type>}; empty for devices
      * that are neither a block entity nor a cable part.
      */
-    public static Optional<Identifier> kind(NetworkDevice device) {
+    public static Optional<ResourceLocation> kind(NetworkDevice device) {
         if (device instanceof SettingsCopyable copyable) {
             return Optional.of(copyable.copyableSettings().kind());
         }
@@ -99,7 +99,7 @@ public final class SnapshotDevices {
             return Optional.of(part.type().id().withPrefix("part/"));
         }
         if (device instanceof BlockEntity entity) {
-            Identifier type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType());
+            ResourceLocation type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType());
             return type == null ? Optional.empty() : Optional.of(type.withPrefix("block/"));
         }
         return Optional.empty();
@@ -122,7 +122,7 @@ public final class SnapshotDevices {
 
     /** {@code device}'s settings; null when it has no place or kind. */
     public static NetworkSnapshot.@Nullable Device capture(NetworkDevice device) {
-        Optional<Identifier> kind = kind(device);
+        Optional<ResourceLocation> kind = kind(device);
         BlockPos pos;
         Optional<Direction> face;
         if (device instanceof CablePart part) {
@@ -139,7 +139,8 @@ public final class SnapshotDevices {
         }
         DataComponentPatch.Builder settings = DataComponentPatch.builder();
         if (device instanceof SettingsCopyable copyable) {
-            settings.set(copyable.copyableSettings().copy().get());
+            dev.silencebound.maxtech.storage.shim.ComponentPatches.set(settings,
+                    copyable.copyableSettings().copy().get());
         }
         DeviceLabel label = device.label();
         if (!label.isEmpty()) {
@@ -254,7 +255,7 @@ public final class SnapshotDevices {
         DataComponentMap components = entry.settings().split().added();
         if (device instanceof SettingsCopyable copyable) {
             DeviceSettings settings = copyable.copyableSettings();
-            settings.paste().accept(components);
+            settings.paste().accept(() -> components);
         }
         device.setLabel(components.getOrDefault(ModDataComponents.DEVICE_LABEL.get(), DeviceLabel.NONE));
         if (device instanceof ControllerBlockEntity core && core.isPrimary()) {

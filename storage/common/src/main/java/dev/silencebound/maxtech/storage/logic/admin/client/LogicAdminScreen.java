@@ -18,10 +18,10 @@ import dev.silencebound.maxtech.storage.logic.controller.client.ControllerLayout
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  * Refresh asks for the screen again. The data is what the server sent when the screen opened. Sort and filters are kept
  * while the game runs. Client only.
  */
-public final class LogicAdminScreen extends Screen {
+public final class LogicAdminScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     private static final int PREFERRED_WIDTH = 460;
     private static final int PREFERRED_HEIGHT = 280;
     private static final int MIN_WIDTH = 300;
@@ -245,7 +245,7 @@ public final class LogicAdminScreen extends Screen {
     }
 
     private void command(String command) {
-        ClientPacketListener connection = minecraft.getConnection();
+        ClientPacketListener connection = net.minecraft.client.Minecraft.getInstance().getConnection();
         if (connection != null) {
             connection.sendCommand(command);
         }

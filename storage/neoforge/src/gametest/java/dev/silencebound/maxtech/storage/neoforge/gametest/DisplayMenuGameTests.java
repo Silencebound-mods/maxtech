@@ -21,19 +21,19 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The display settings GUI's server side: every button changes the whole wall, the ghost slot sets the counted item and
@@ -42,7 +42,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayMenuGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String SETTINGS = "display_menu_settings";
     private static final String GRAPHS = "display_menu_graphs_without_research";
     private static final String STYLES = "display_menu_styles";
@@ -50,7 +50,8 @@ public final class DisplayMenuGameTests {
     private static final String PICKER = "display_menu_source_picker";
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();
@@ -76,9 +77,11 @@ public final class DisplayMenuGameTests {
     }
 
     private static void test(RegisterGameTestsEvent event, String name,
-            net.minecraft.core.Holder<net.minecraft.gametest.framework.TestEnvironmentDefinition<?>> environment) {
+            net.minecraft.core.Holder<dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition<?>> environment) {
         event.registerTest(MaxtechStorage.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(name)),
                         new TestData<>(environment, STRUCTURE, 200, 0, true)));
     }
 
@@ -96,7 +99,8 @@ public final class DisplayMenuGameTests {
     }
 
     private static DisplayPanelBlockEntity second(GameTestHelper helper) {
-        return helper.getBlockEntity(new BlockPos(3, 1, 1), DisplayPanelBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, new BlockPos(3, 1, 1),
+                DisplayPanelBlockEntity.class);
     }
 
     private static void settings(GameTestHelper helper) {
@@ -121,7 +125,7 @@ public final class DisplayMenuGameTests {
                     helper.assertValueEqual(panel.settings(), expected, "settings after the buttons");
                     helper.assertValueEqual(second(helper).settings(), expected, "the wall's anchor's settings");
                     menu.setCarried(new ItemStack(Items.OAK_LOG));
-                    menu.clicked(0, 0, ContainerInput.PICKUP, owner);
+                    menu.clicked(0, 0, ClickType.PICKUP, owner);
                     menu.setCarried(ItemStack.EMPTY);
                     helper.assertTrue(panel.settings().item().isPresent(), "no item from the ghost slot");
                     helper.assertValueEqual(panel.settings().tag(),

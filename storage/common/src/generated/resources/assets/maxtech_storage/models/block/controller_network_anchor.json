@@ -63,7 +63,10 @@
         0,
         0
       ],
-      "light_emission": 15,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
       "to": [
         16,
         16,
@@ -71,6 +74,7 @@
       ]
     }
   ],
+  "render_type": "minecraft:cutout",
   "textures": {
     "end": "maxtech_storage:block/storage_controller_side",
     "glow": "maxtech_storage:block/controller/network_anchor_glow_1",

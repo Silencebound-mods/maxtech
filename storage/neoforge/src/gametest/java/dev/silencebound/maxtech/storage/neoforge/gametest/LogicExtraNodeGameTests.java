@@ -20,18 +20,18 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ProblemReporter;
+import net.minecraft.resources.ResourceLocation;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The extra node types of batch 1 in a real controller: a timer fires at its due tick through one scheduled wake and
@@ -40,7 +40,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicExtraNodeGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -69,9 +69,9 @@ public final class LogicExtraNodeGameTests {
         }
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity) {
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         return entity.worker().evaluator(0)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph 0 is paused")));
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
     }
 
     private static List<String> described(List<LogicAction> actions) {
@@ -104,13 +104,12 @@ public final class LogicExtraNodeGameTests {
         long[] taskRuns = new long[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Timer", graph))
-                .thenWaitUntil(() -> helper.assertTrue(evaluator(helper, entity).runs() > 0, "not started"))
-                .thenExecute(
-                        () -> due[0] = evaluator(helper, entity).due(evaluator(helper, entity).graph().position(1)))
+                .thenWaitUntil(() -> helper.assertTrue(evaluator(entity).runs() > 0, "not started"))
+                .thenExecute(() -> due[0] = evaluator(entity).due(evaluator(entity).graph().position(1)))
                 .thenWaitUntil(() -> helper.assertValueEqual(notices(helper, entity).size(), 2, "notices"))
                 .thenExecute(() -> {
                     taskRuns[0] = entity.worker().taskRuns();
-                    due[1] = evaluator(helper, entity).due(evaluator(helper, entity).graph().position(1));
+                    due[1] = evaluator(entity).due(evaluator(entity).graph().position(1));
                 }).thenWaitUntil(() -> helper.assertValueEqual(notices(helper, entity).size(), 3, "notices"))
                 .thenExecute(() -> {
                     List<NetworkNotices.Notice> notices = notices(helper, entity);
@@ -157,8 +156,8 @@ public final class LogicExtraNodeGameTests {
                     saved[0] = first.saveWithoutMetadata(helper.getLevel().registryAccess());
                     helper.setBlock(pos, Blocks.AIR);
                     helper.setBlock(pos, LogicContent.CONTROLLER.get());
-                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(TagValueInput
-                            .create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved[0]));
+                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(saved[0],
+                            helper.getLevel().registryAccess());
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(
                         described(LogicControllerGameTests.entity(helper, pos).worker().actions()),
@@ -188,26 +187,26 @@ public final class LogicExtraNodeGameTests {
         CompoundTag[] saved = new CompoundTag[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, first))
                 .thenExecute(() -> first.worker().setGraph(0, "Memory", graph))
-                .thenWaitUntil(() -> helper.assertTrue(evaluator(helper, first).runs() > 0, "not started"))
+                .thenWaitUntil(() -> helper.assertTrue(evaluator(first).runs() > 0, "not started"))
                 .thenExecute(() -> NetworkGameTests.insert(LogicControllerGameTests.network(helper, first), COBBLE, 20))
                 .thenWaitUntil(() -> helper.assertValueEqual(described(first.worker().actions()),
                         List.of("notify \"cooled\" 3"), "the first crossing"))
                 .thenExecute(() -> {
-                    LogicEvaluator<LogicKey> evaluator = evaluator(helper, first);
+                    LogicEvaluator<LogicKey> evaluator = evaluator(first);
                     helper.assertValueEqual(evaluator.value(evaluator.graph().slot(4, "state")), 1L, "toggle");
                     helper.assertValueEqual(evaluator.value(evaluator.graph().slot(7, "average")), 10L, "0 and 20");
                     saved[0] = first.saveWithoutMetadata(helper.getLevel().registryAccess());
                     helper.setBlock(pos, Blocks.AIR);
                     helper.setBlock(pos, LogicContent.CONTROLLER.get());
-                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(TagValueInput
-                            .create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved[0]));
+                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(saved[0],
+                            helper.getLevel().registryAccess());
                 })
-                .thenWaitUntil(() -> helper.assertTrue(
-                        evaluator(helper, LogicControllerGameTests.entity(helper, pos)).runs() > 0, "not loaded"))
+                .thenWaitUntil(() -> helper
+                        .assertTrue(evaluator(LogicControllerGameTests.entity(helper, pos)).runs() > 0, "not loaded"))
                 .thenIdle(3).thenExecute(() -> {
                     LogicControllerBlockEntity loaded = LogicControllerGameTests.entity(helper, pos);
                     helper.assertValueEqual(described(loaded.worker().actions()), List.of(), "actions after the load");
-                    LogicEvaluator<LogicKey> evaluator = evaluator(helper, loaded);
+                    LogicEvaluator<LogicKey> evaluator = evaluator(loaded);
                     helper.assertValueEqual(evaluator.value(evaluator.graph().slot(4, "state")), 1L,
                             "the toggle kept yes");
                     helper.assertValueEqual(evaluator.value(evaluator.graph().slot(7, "average")), 10L,
@@ -219,7 +218,7 @@ public final class LogicExtraNodeGameTests {
                         15))
                 .thenIdle(3).thenExecute(() -> {
                     LogicControllerBlockEntity loaded = LogicControllerGameTests.entity(helper, pos);
-                    LogicEvaluator<LogicKey> evaluator = evaluator(helper, loaded);
+                    LogicEvaluator<LogicKey> evaluator = evaluator(loaded);
                     helper.assertValueEqual(evaluator.value(evaluator.graph().slot(4, "state")), 0L,
                             "the second crossing flipped the remembered yes");
                     helper.assertValueEqual(described(loaded.worker().actions()), List.of(),

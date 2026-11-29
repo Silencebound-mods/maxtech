@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,14 +45,14 @@ public final class StorageCableConduitType extends ConduitType implements BlockI
      * @param thickness
      *            width as a fraction of a block
      */
-    public StorageCableConduitType(Identifier networkType, int level, int baseColour, float thickness,
+    public StorageCableConduitType(ResourceLocation networkType, int level, int baseColour, float thickness,
             Supplier<? extends ItemLike> item) {
         this(networkType, level, CableLook.PLAIN, baseColour, thickness, item);
     }
 
-    /** As {@link #StorageCableConduitType(Identifier, int, int, float, Supplier)}, drawn in {@code look}. */
-    public StorageCableConduitType(Identifier networkType, int level, CableLook look, int baseColour, float thickness,
-            Supplier<? extends ItemLike> item) {
+    /** As {@link #StorageCableConduitType(ResourceLocation, int, int, float, Supplier)}, drawn in {@code look}. */
+    public StorageCableConduitType(ResourceLocation networkType, int level, CableLook look, int baseColour,
+            float thickness, Supplier<? extends ItemLike> item) {
         super(networkType, "tier" + level, baseColour, thickness, item);
         if (level < 1 || level > MAX_TIER) {
             throw new IllegalArgumentException("Storage cable tier must be 1 to " + MAX_TIER + ": " + level);

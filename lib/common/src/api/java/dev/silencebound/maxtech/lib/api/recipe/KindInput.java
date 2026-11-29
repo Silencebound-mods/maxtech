@@ -15,7 +15,7 @@ import java.util.function.Predicate;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -33,8 +33,8 @@ public final class KindInput {
      * logged and skipped, for an unknown kind or resource, a kind without tags, or an amount below 1.
      */
     public static final Codec<KindInput> CODEC = RecordCodecBuilder
-            .<Raw>create(i -> i.group(Identifier.CODEC.optionalFieldOf("kind").forGetter(Raw::kind),
-                    Identifier.CODEC.optionalFieldOf("tag").forGetter(Raw::tag),
+            .<Raw>create(i -> i.group(ResourceLocation.CODEC.optionalFieldOf("kind").forGetter(Raw::kind),
+                    ResourceLocation.CODEC.optionalFieldOf("tag").forGetter(Raw::tag),
                     KindKey.CODEC.optionalFieldOf("resource").forGetter(Raw::resource),
                     Codec.LONG.fieldOf("amount").forGetter(Raw::amount)).apply(i, Raw::new))
             .flatXmap(KindInput::decode, input -> DataResult.success(input.raw()));
@@ -47,8 +47,8 @@ public final class KindInput {
     public static final StreamCodec<RegistryFriendlyByteBuf, KindInput> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public KindInput decode(RegistryFriendlyByteBuf buffer) {
-            Identifier kindId = Identifier.STREAM_CODEC.decode(buffer);
-            Optional<Identifier> tag = ByteBufCodecs.optional(Identifier.STREAM_CODEC).decode(buffer);
+            ResourceLocation kindId = ResourceLocation.STREAM_CODEC.decode(buffer);
+            Optional<ResourceLocation> tag = ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC).decode(buffer);
             KindKey<?> resource = tag.isPresent() ? null : KindKey.CLIENTBOUND_STREAM_CODEC.decode(buffer);
             long amount = ByteBufCodecs.VAR_LONG.decode(buffer);
             if (amount < 1) {
@@ -64,8 +64,8 @@ public final class KindInput {
 
         @Override
         public void encode(RegistryFriendlyByteBuf buffer, KindInput input) {
-            Identifier.STREAM_CODEC.encode(buffer, input.kindId);
-            ByteBufCodecs.optional(Identifier.STREAM_CODEC).encode(buffer, Optional.ofNullable(input.tag));
+            ResourceLocation.STREAM_CODEC.encode(buffer, input.kindId);
+            ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC).encode(buffer, Optional.ofNullable(input.tag));
             if (input.resource != null) {
                 KindKey.CLIENTBOUND_STREAM_CODEC.encode(buffer, input.resource);
             }
@@ -74,14 +74,14 @@ public final class KindInput {
     };
 
     private final ResourceKind<?> kind;
-    private final Identifier kindId;
-    private final @Nullable Identifier tag;
+    private final ResourceLocation kindId;
+    private final @Nullable ResourceLocation tag;
     private final @Nullable KindKey<?> resource;
     private final long amount;
     private final Predicate<Object> inTag;
 
-    private KindInput(ResourceKind<?> kind, Identifier kindId, @Nullable Identifier tag, @Nullable KindKey<?> resource,
-            long amount, Predicate<Object> inTag) {
+    private KindInput(ResourceKind<?> kind, ResourceLocation kindId, @Nullable ResourceLocation tag,
+            @Nullable KindKey<?> resource, long amount, Predicate<Object> inTag) {
         this.kind = kind;
         this.kindId = kindId;
         this.tag = tag;
@@ -110,7 +110,7 @@ public final class KindInput {
      * @throws IllegalArgumentException
      *             if {@code kind} has no {@link KindTags} test or {@code amount} is below 1
      */
-    public static KindInput tag(ResourceKind<?> kind, Identifier tag, long amount) {
+    public static KindInput tag(ResourceKind<?> kind, ResourceLocation tag, long amount) {
         checkAmount(amount);
         Predicate<Object> test = tagTest(kind, tag)
                 .orElseThrow(() -> new IllegalArgumentException(kind + " has no tag test in KindTags"));
@@ -123,7 +123,7 @@ public final class KindInput {
     }
 
     /** The tag this input matches by; empty for an exact resource. */
-    public Optional<Identifier> tag() {
+    public Optional<ResourceLocation> tag() {
         return Optional.ofNullable(tag);
     }
 
@@ -162,7 +162,7 @@ public final class KindInput {
     }
 
     @SuppressWarnings("unchecked") // the test only ever sees keys of its own kind, see test(KindKey)
-    private static Optional<Predicate<Object>> tagTest(ResourceKind<?> kind, Identifier tag) {
+    private static Optional<Predicate<Object>> tagTest(ResourceKind<?> kind, ResourceLocation tag) {
         return KindTags.test((ResourceKind<Object>) kind, tag);
     }
 
@@ -194,7 +194,7 @@ public final class KindInput {
         if (raw.kind.isEmpty() || raw.tag.isEmpty()) {
             return DataResult.error(() -> "Kind input needs a resource, or a kind and a tag");
         }
-        Identifier kindId = raw.kind.get();
+        ResourceLocation kindId = raw.kind.get();
         Optional<ResourceKind<?>> kind = ResourceKinds.byId(kindId);
         if (kind.isEmpty()) {
             return DataResult.error(() -> "Unknown resource kind " + kindId);
@@ -211,7 +211,7 @@ public final class KindInput {
                 : new Raw(Optional.of(kindId), Optional.ofNullable(tag), Optional.empty(), amount);
     }
 
-    private record Raw(Optional<Identifier> kind, Optional<Identifier> tag, Optional<KindKey<?>> resource,
+    private record Raw(Optional<ResourceLocation> kind, Optional<ResourceLocation> tag, Optional<KindKey<?>> resource,
             long amount) {
     }
 }

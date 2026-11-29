@@ -19,7 +19,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 
 /**
@@ -76,8 +76,8 @@ public final class PatternCodecs {
                     .group(KIND.fieldOf("kind").forGetter(Raw::kind),
                             INPUT.listOf(1, MAX_INPUTS).fieldOf("inputs").forGetter(Raw::inputs),
                             OUTPUT.listOf(1, MAX_OUTPUTS).fieldOf("outputs").forGetter(Raw::outputs),
-                            Identifier.CODEC.optionalFieldOf("recipe_type").forGetter(Raw::recipeType),
-                            Identifier.CODEC.optionalFieldOf("recipe").forGetter(Raw::recipe))
+                            ResourceLocation.CODEC.optionalFieldOf("recipe_type").forGetter(Raw::recipeType),
+                            ResourceLocation.CODEC.optionalFieldOf("recipe").forGetter(Raw::recipe))
                     .apply(instance, Raw::new))
             .flatXmap(PatternCodecs::build, pattern -> DataResult.success(Raw.of(pattern)));
 
@@ -132,7 +132,7 @@ public final class PatternCodecs {
 
     /** The fields before the api's checks. */
     private record Raw(CraftingPattern.Kind kind, List<PatternInput> inputs, List<PatternOutput> outputs,
-            Optional<Identifier> recipeType, Optional<Identifier> recipe) {
+            Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe) {
         static Raw of(CraftingPattern pattern) {
             return new Raw(pattern.kind(), pattern.inputs(), pattern.outputs(), pattern.recipeType(), pattern.recipe());
         }

@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
@@ -112,7 +111,13 @@ public final class SetupBlueprintItem extends Item {
 
     /** Sneak-use in the air turns a held group, or cancels a started selection. */
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player, hand),
+                player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
@@ -146,8 +151,9 @@ public final class SetupBlueprintItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
         SetupBlueprint held = stack.get(SetupContent.BLUEPRINT.get());
         if (held != null) {
             lines.accept(Component.translatable(SetupContent.TOOLTIP_HELD_KEY, held.entries().size(),

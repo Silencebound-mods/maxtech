@@ -68,7 +68,7 @@ public final class ItemBuilder<I extends Item> {
         Function<Item.Properties, ? extends I> make = factory;
         UnaryOperator<Item.Properties> adjust = properties;
         RegistryEntry<Item, I> entry = content.itemRegistrar().register(name,
-                id -> make.apply(adjust.apply(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)))));
+                id -> make.apply(adjust.apply(new Item.Properties())));
         content.declare(new ItemDeclaration<>(entry, model, lang, List.copyOf(tags), List.copyOf(recipes)),
                 creativeTab);
         return entry;

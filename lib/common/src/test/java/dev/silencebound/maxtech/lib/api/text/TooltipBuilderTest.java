@@ -13,7 +13,7 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class TooltipBuilderTest {
@@ -122,9 +122,9 @@ class TooltipBuilderTest {
         assertFalse(TooltipIcon.FLUID.pixel(0, 0));
     }
 
-    private static final Identifier CELLS = Identifier.fromNamespaceAndPath("test", "cells");
+    private static final ResourceLocation CELLS = ResourceLocation.fromNamespaceAndPath("test", "cells");
 
-    private static TooltipLayout compared(Identifier group, long bytes, long cost) {
+    private static TooltipLayout compared(ResourceLocation group, long bytes, long cost) {
         return Tooltips.builder().comparesAs(group).line(USED).compare("bytes", bytes).line(KINDS)
                 .compare("cost", cost, false).line(PARTS).build();
     }
@@ -147,7 +147,7 @@ class TooltipBuilderTest {
     void equalStatsAndOtherGroupsShowNothing() {
         TooltipLayout cell = compared(CELLS, 4096, 5);
         assertEquals(1, cell.differences(compared(CELLS, 4096, 4)).size(), "equal bytes left out");
-        assertTrue(cell.differences(compared(Identifier.fromNamespaceAndPath("test", "other"), 1, 1)).isEmpty());
+        assertTrue(cell.differences(compared(ResourceLocation.fromNamespaceAndPath("test", "other"), 1, 1)).isEmpty());
         TooltipLayout plain = Tooltips.builder().line(USED).compare("bytes", 1).build();
         assertTrue(plain.comparisons().isEmpty(), "no group, nothing compares");
         assertTrue(plain.differences(cell).isEmpty());

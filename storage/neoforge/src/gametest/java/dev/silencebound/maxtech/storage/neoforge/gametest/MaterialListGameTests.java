@@ -27,7 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -36,7 +36,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The build material list display (M7C item 17): rows count each listed entry from the network's cached counts and
@@ -98,23 +98,23 @@ public final class MaterialListGameTests {
         return panel;
     }
 
-    private static NetworkState network(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static NetworkState network(DisplayPanelBlockEntity panel) {
         NetworkState network = panel.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the panel is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the panel is in no network");
         }
         return network;
     }
 
-    private static MaterialFeed feed(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static MaterialFeed feed(DisplayPanelBlockEntity panel) {
         if (panel.worker().feed() instanceof MaterialFeed feed) {
             return feed;
         }
-        throw helper.assertionException(Component.literal("the panel has no material feed"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("the panel has no material feed");
     }
 
     private static ScreenRows rows(GameTestHelper helper, DisplayPanelBlockEntity panel) {
-        return feed(helper, panel).rows(network(helper, panel), helper.getLevel().getGameTime());
+        return feed(panel).rows(network(panel), helper.getLevel().getGameTime());
     }
 
     /**
@@ -125,9 +125,9 @@ public final class MaterialListGameTests {
     private static void counts(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "material_owner");
         DisplayPanelBlockEntity panel = setUp(helper, owner);
-        helper.startSequence().thenWaitUntil(() -> network(helper, panel)).thenIdle(5).thenExecute(() -> {
-            NetworkState network = network(helper, panel);
-            helper.assertValueEqual(feed(helper, panel).entries().size(), 3, "three entries");
+        helper.startSequence().thenWaitUntil(() -> network(panel)).thenIdle(5).thenExecute(() -> {
+            NetworkState network = network(panel);
+            helper.assertValueEqual(feed(panel).entries().size(), 3, "three entries");
             helper.assertValueEqual(network.listenedKeyCount(), 3, "only the listed keys are listened to");
             NetworkGameTests.insert(network, STICK, 3);
             NetworkGameTests.insert(network, PLANKS, 10);
@@ -147,7 +147,7 @@ public final class MaterialListGameTests {
             helper.assertTrue(done.rows().get(0).tone() == ScreenRows.GOOD, "sticks are complete now");
             helper.assertTrue(done.rows().get(3).tone() == ScreenRows.DIM, "nothing left to craft");
             panel.applyToWall(DisplaySettings.DEFAULT);
-        }).thenIdle(5).thenExecute(() -> helper.assertValueEqual(network(helper, panel).listenedKeyCount(), 0,
+        }).thenIdle(5).thenExecute(() -> helper.assertValueEqual(network(panel).listenedKeyCount(), 0,
                 "the listeners went with the source")).thenSucceed();
     }
 
@@ -160,22 +160,23 @@ public final class MaterialListGameTests {
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "material_stranger");
         DisplayPanelBlockEntity panel = setUp(helper, owner);
         helper.setBlock(NetworkGameTests.at(4), CraftingTestContent.HOST.get());
-        helper.getBlockEntity(NetworkGameTests.at(4), CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
+                .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(5), CpuContent.CORE_1.get());
-        helper.startSequence().thenWaitUntil(() -> helper
-                .assertTrue(network(helper, panel).owner().isOwner(owner.getUUID()), "the network is not owned yet"))
-                .thenIdle(30).thenExecute(() -> {
-                    NetworkState network = network(helper, panel);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(network(panel).owner().isOwner(owner.getUUID()),
+                "the network is not owned yet")).thenIdle(30).thenExecute(() -> {
+                    NetworkState network = network(panel);
                     NetworkGameTests.insert(network, PLANKS, 40);
                     NetworkGameTests.insert(network, STICK, 4);
-                    List<?> wanted = MaterialFeed.craftable(network, feed(helper, panel).entries());
+                    List<?> wanted = MaterialFeed.craftable(network, feed(panel).entries());
                     helper.assertValueEqual(wanted.size(), 1, "only the sticks can be crafted");
-                    helper.assertTrue(feed(helper, panel).click(stranger, network, 3), "the click is taken");
+                    helper.assertTrue(feed(panel).click(stranger, network, 3), "the click is taken");
                     // The job store is level-wide and other tests run in it at once, so look at this test's players
                     // only.
                     helper.assertTrue(jobsOf(helper, stranger).isEmpty() && jobsOf(helper, owner).isEmpty(),
                             "a stranger starts nothing");
-                    helper.assertTrue(feed(helper, panel).click(owner, network, 3), "the click is taken");
+                    helper.assertTrue(feed(panel).click(owner, network, 3), "the click is taken");
                 }).thenWaitUntil(() -> {
                     List<CraftingJob> found = jobsOf(helper, owner);
                     helper.assertValueEqual(found.size(), 1, "one job queued");
@@ -192,25 +193,26 @@ public final class MaterialListGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "material_twice");
         DisplayPanelBlockEntity panel = setUp(helper, owner);
         helper.setBlock(NetworkGameTests.at(4), CraftingTestContent.HOST.get());
-        helper.getBlockEntity(NetworkGameTests.at(4), CraftingTestContent.Host.class).setPatterns(List.of(STICKS));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(4), CraftingTestContent.Host.class)
+                .setPatterns(List.of(STICKS));
         helper.setBlock(NetworkGameTests.at(5), CpuContent.CORE_1.get());
         UUID[] first = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> helper
-                .assertTrue(network(helper, panel).owner().isOwner(owner.getUUID()), "the network is not owned yet"))
-                .thenIdle(30).thenExecute(() -> {
-                    NetworkState network = network(helper, panel);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(network(panel).owner().isOwner(owner.getUUID()),
+                "the network is not owned yet")).thenIdle(30).thenExecute(() -> {
+                    NetworkState network = network(panel);
                     NetworkGameTests.insert(network, PLANKS, 40);
                     NetworkGameTests.insert(network, STICK, 4);
-                    helper.assertTrue(feed(helper, panel).click(owner, network, 3), "the click is taken");
+                    helper.assertTrue(feed(panel).click(owner, network, 3), "the click is taken");
                 }).thenWaitUntil(() -> {
                     helper.assertValueEqual(jobsOf(helper, owner).size(), 1, "one job queued");
                     first[0] = jobsOf(helper, owner).getFirst().id();
                 }).thenExecute(() -> {
-                    feed(helper, panel).click(owner, network(helper, panel), 3);
+                    feed(panel).click(owner, network(panel), 3);
                 }).thenIdle(20).thenExecute(() -> {
                     helper.assertValueEqual(jobsOf(helper, owner).size(), 1, "the second click queued nothing");
                     helper.assertTrue(JobQueue.cancel(helper.getLevel(), first[0]), "the job is cancelled");
-                    feed(helper, panel).click(owner, network(helper, panel), 3);
+                    feed(panel).click(owner, network(panel), 3);
                 }).thenWaitUntil(() -> {
                     List<CraftingJob> found = jobsOf(helper, owner);
                     helper.assertValueEqual(found.size(), 1, "a new job after the first ended");
@@ -227,26 +229,25 @@ public final class MaterialListGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "material_taker");
         ServerPlayer stranger = NetworkGameTests.player(helper.getLevel(), "material_take_stranger");
         DisplayPanelBlockEntity panel = setUp(helper, owner);
-        helper.startSequence().thenWaitUntil(() -> helper
-                .assertTrue(network(helper, panel).owner().isOwner(owner.getUUID()), "the network is not owned yet"))
-                .thenIdle(5).thenExecute(() -> {
-                    NetworkState network = network(helper, panel);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(network(panel).owner().isOwner(owner.getUUID()),
+                "the network is not owned yet")).thenIdle(5).thenExecute(() -> {
+                    NetworkState network = network(panel);
                     NetworkGameTests.insert(network, STICK, 20);
                     NetworkGameTests.insert(network, COBBLE, 2);
                     NetworkGameTests.insert(network, PLANKS, 10);
-                    helper.assertTrue(feed(helper, panel).click(stranger, network, TAKE_ROW), "the click is taken");
+                    helper.assertTrue(feed(panel).click(stranger, network, TAKE_ROW), "the click is taken");
                     helper.assertValueEqual(
                             carried(stranger, STICK) + carried(stranger, COBBLE) + carried(stranger, PLANKS), 0,
                             "the stranger's take");
                     helper.assertValueEqual(network.contents().amount(STICK), 20L, "sticks after the stranger");
-                    helper.assertTrue(feed(helper, panel).click(owner, network, TAKE_ROW), "the click is taken");
+                    helper.assertTrue(feed(panel).click(owner, network, TAKE_ROW), "the click is taken");
                     helper.assertValueEqual(carried(owner, STICK), 8, "sticks taken");
                     helper.assertValueEqual(carried(owner, COBBLE), 2, "cobblestone taken");
                     helper.assertValueEqual(carried(owner, PLANKS), 10, "planks taken");
                     helper.assertValueEqual(network.contents().amount(STICK), 12L, "sticks left");
                     helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "cobblestone left");
                     helper.assertValueEqual(network.contents().amount(PLANKS), 0L, "planks left");
-                    feed(helper, panel).click(owner, network, TAKE_ROW);
+                    feed(panel).click(owner, network, TAKE_ROW);
                     helper.assertValueEqual(carried(owner, STICK), 8, "sticks after a double-click");
                     helper.assertValueEqual(network.contents().amount(STICK), 12L, "sticks left after a double-click");
                 }).thenSucceed();
@@ -259,19 +260,18 @@ public final class MaterialListGameTests {
     private static void takeFull(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "material_full");
         DisplayPanelBlockEntity panel = setUp(helper, owner);
-        helper.startSequence().thenWaitUntil(() -> helper
-                .assertTrue(network(helper, panel).owner().isOwner(owner.getUUID()), "the network is not owned yet"))
-                .thenIdle(5).thenExecute(() -> {
-                    NetworkState network = network(helper, panel);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(network(panel).owner().isOwner(owner.getUUID()),
+                "the network is not owned yet")).thenIdle(5).thenExecute(() -> {
+                    NetworkState network = network(panel);
                     NetworkGameTests.insert(network, STICK, 20);
                     NetworkGameTests.insert(network, COBBLE, 4);
                     NetworkGameTests.insert(network, PLANKS, 10);
-                    for (int i = 0; i < owner.getInventory().getNonEquipmentItems().size(); i++) {
+                    for (int i = 0; i < owner.getInventory().items.size(); i++) {
                         owner.getInventory().setItem(i, new ItemStack(Items.DIRT, 64));
                     }
                     owner.getInventory().setItem(5, new ItemStack(Items.STICK, 60));
                     owner.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.DIRT, 64));
-                    helper.assertTrue(feed(helper, panel).click(owner, network, TAKE_ROW), "the click is taken");
+                    helper.assertTrue(feed(panel).click(owner, network, TAKE_ROW), "the click is taken");
                     helper.assertValueEqual(carried(owner, STICK), 64, "sticks up to the room");
                     helper.assertValueEqual(carried(owner, COBBLE), 0, "no room for cobblestone");
                     helper.assertValueEqual(network.contents().amount(STICK), 16L, "sticks left");
@@ -294,24 +294,23 @@ public final class MaterialListGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "material_cool_a");
         ServerPlayer other = NetworkGameTests.player(helper.getLevel(), "material_cool_b");
         DisplayPanelBlockEntity panel = setUp(helper, owner);
-        helper.startSequence().thenWaitUntil(() -> helper
-                .assertTrue(network(helper, panel).owner().isOwner(owner.getUUID()), "the network is not owned yet"))
-                .thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(network(panel).owner().isOwner(owner.getUUID()),
+                "the network is not owned yet")).thenExecute(() -> {
                     var controller = NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1));
                     controller.setOwner(controller.ownerRecord().withTrusted(other.getUUID()));
-                }).thenWaitUntil(() -> helper.assertTrue(network(helper, panel).canAccess(other), "trusted"))
+                }).thenWaitUntil(() -> helper.assertTrue(network(panel).canAccess(other), "trusted"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, panel);
+                    NetworkState network = network(panel);
                     NetworkGameTests.insert(network, STICK, 40);
-                    feed(helper, panel).click(owner, network, TAKE_ROW);
+                    feed(panel).click(owner, network, TAKE_ROW);
                     helper.assertValueEqual(carried(owner, STICK), 8, "first take");
-                    feed(helper, panel).click(other, network, TAKE_ROW);
+                    feed(panel).click(other, network, TAKE_ROW);
                     helper.assertValueEqual(carried(other, STICK), 8, "a second player is not blocked");
-                    feed(helper, panel).click(owner, network, TAKE_ROW);
+                    feed(panel).click(owner, network, TAKE_ROW);
                     helper.assertValueEqual(carried(owner, STICK), 8, "the first player is blocked in the window");
                 }).thenIdle(MaterialFeed.TAKE_COOLDOWN_TICKS + 1).thenExecute(() -> {
-                    NetworkState network = network(helper, panel);
-                    feed(helper, panel).click(owner, network, TAKE_ROW);
+                    NetworkState network = network(panel);
+                    feed(panel).click(owner, network, TAKE_ROW);
                     helper.assertValueEqual(carried(owner, STICK), 16, "taking again after the window");
                 }).thenSucceed();
     }
@@ -320,7 +319,7 @@ public final class MaterialListGameTests {
     private static int carried(ServerPlayer player, StackKey key) {
         ItemStack offhand = player.getOffhandItem();
         int count = !offhand.isEmpty() && ItemKey.of(offhand).equals(key) ? offhand.getCount() : 0;
-        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+        for (ItemStack stack : player.getInventory().items) {
             if (!stack.isEmpty() && ItemKey.of(stack).equals(key)) {
                 count += stack.getCount();
             }

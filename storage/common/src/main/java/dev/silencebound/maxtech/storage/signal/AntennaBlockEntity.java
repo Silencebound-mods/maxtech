@@ -15,8 +15,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * An antenna (M6d): a storage device that links to the cables and devices it touches like any other and, once paired
@@ -195,6 +195,10 @@ public final class AntennaBlockEntity extends StorageDeviceBlockEntity implement
 
     @Override
     public void setRemoved() {
+        if (!portUnloading && !isRemoved()
+                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            preRemoveSideEffects(worldPosition, getBlockState());
+        }
         super.setRemoved();
         if (level instanceof ServerLevel server) {
             Antennas.remove(server, this);
@@ -202,9 +206,16 @@ public final class AntennaBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     /** Broken (not unloaded): the far antenna or mount is unpaired. */
+    private boolean portUnloading;
+
     @Override
+    public void onChunkUnloaded() {
+        portUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
         if (level instanceof ServerLevel) {
             unpair();
         }
@@ -222,8 +233,11 @@ public final class AntennaBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         if (partner != Antennas.NONE) {
             output.putLong(PARTNER, partner);
             output.putBoolean(PARTNER_MOUNT, partnerMount);
@@ -234,8 +248,8 @@ public final class AntennaBlockEntity extends StorageDeviceBlockEntity implement
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        partner = input.getLongOr(PARTNER, Antennas.NONE);
-        partnerMount = input.getBooleanOr(PARTNER_MOUNT, false);
-        partnerTier = input.getIntOr(PARTNER_TIER, 1);
+        partner = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, PARTNER, Antennas.NONE);
+        partnerMount = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, PARTNER_MOUNT, false);
+        partnerTier = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PARTNER_TIER, 1);
     }
 }

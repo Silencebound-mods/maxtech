@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -29,7 +29,7 @@ public final class EnergyContent {
     public static final TagKey<Item> TIER_2_TAG = MaterialTags.component("energy_cell_tier_2");
     public static final TagKey<Item> TIER_3_TAG = MaterialTags.component("energy_cell_tier_3");
     private static final TagKey<Item> REDSTONE_BLOCKS = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "storage_blocks/redstone"));
+            ResourceLocation.fromNamespaceAndPath("c", "storage_blocks/redstone"));
 
     public static final BlockEntry<EnergyCellBlock, EnergyCellItem> TIER_1 = cell(EnergyCellTier.TIER_1, TIER_1_TAG,
             // Redstone blocks hold the charge, a logic processor meters it, signal alloy plates case it.
@@ -53,7 +53,7 @@ public final class EnergyContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<EnergyCellBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("energy_cell", () -> new BlockEntityType<>(EnergyCellBlockEntity::new,
-                    Set.of(TIER_1.get(), TIER_2.get(), TIER_3.get())));
+                    Set.of(TIER_1.get(), TIER_2.get(), TIER_3.get()), null));
 
     public static final String STORED_KEY = "tooltip." + MaxtechStorage.MOD_ID + ".energy_cell.stored";
     public static final String NEEDS_RESEARCH_KEY = "message." + MaxtechStorage.MOD_ID + ".needs_research";

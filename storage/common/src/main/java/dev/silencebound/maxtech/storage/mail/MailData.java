@@ -21,7 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * a player who is offline. An inbox holds at most {@code services.mail.inboxStacks} stacks; mail to a full one is
  * refused, never dropped. Server thread.
  */
-public final class MailData extends SavedData {
+public final class MailData extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
     private static final Codec<Inbox> INBOX_CODEC = RecordCodecBuilder.create(instance -> instance
             .group(UUIDUtil.CODEC.fieldOf("player").forGetter(Inbox::player),
                     Codec.STRING.fieldOf("name").forGetter(Inbox::name),

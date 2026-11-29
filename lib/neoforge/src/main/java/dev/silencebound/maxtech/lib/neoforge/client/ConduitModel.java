@@ -1,7 +1,10 @@
+// port-override: base=857a87a6c4b68f4b
 package dev.silencebound.maxtech.lib.neoforge.client;
 
-import com.mojang.blaze3d.platform.Transparency;
-import com.mojang.serialization.MapCodec;
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitContents;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceKey;
@@ -17,31 +20,39 @@ import dev.silencebound.maxtech.lib.conduit.ConduitRenderData;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.facade.FacadeView;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitModelHook;
+import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockElementFace;
+import net.minecraft.client.renderer.block.model.FaceBakery;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.BlockModelRotation;
+import net.minecraft.client.resources.model.Material;
 import net.minecraft.client.resources.model.ModelBaker;
-import net.minecraft.client.resources.model.ResolvableModel;
-import net.minecraft.client.resources.model.SimpleModelWrapper;
-import net.minecraft.client.resources.model.cuboid.FaceBakery;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.geometry.QuadCollection;
-import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.resources.model.ModelState;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import net.neoforged.neoforge.client.ChunkRenderTypeSet;
 import net.neoforged.neoforge.client.model.ExtraFaceData;
-import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
+import net.neoforged.neoforge.client.model.IDynamicBakedModel;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.geometry.IGeometryBakingContext;
+import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
+import net.neoforged.neoforge.client.model.geometry.IUnbakedGeometry;
+import org.apache.commons.lang3.mutable.MutableObject;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -53,10 +64,11 @@ import org.jspecify.annotations.Nullable;
  * rebuilds geometry per frame and needs no block entity renderer.
  *
  * <p>
- * Colours are baked into the quads ({@link ExtraFaceData}) rather than supplied by a block tint source: the cache key
- * already includes the dye colour, and a tint source would have to look the block entity up again per quad. A quad's
- * chunk layer comes from its {@link BakedQuad.MaterialInfo}: the layer its sprite's pixels call for (solid, or cutout
- * for a cable's wire core overlay), or the one the quad asks for (a shell's glass is translucent).
+ * 1.21.1 port: meshing asks a model for its render types and then for the quads of one side in one render type, so a
+ * {@link Part} keeps its quads by chunk layer and side. A quad's layer is the one its sprite's pixels call for (solid,
+ * or cutout for a cable's wire core overlay; {@link Transparency#of}), or the one the quad asks for (a shell's glass is
+ * translucent). Colours and light are baked into the quads ({@link ExtraFaceData}) rather than supplied by a block
+ * colour: the cache key already includes the dye colour.
  *
  * <p>
  * A facaded conduit draws the facade block's baked model instead, or itself while {@link FacadeView#conduitsShown()};
@@ -72,39 +84,49 @@ import org.jspecify.annotations.Nullable;
  * then supplies the quads of each body and face part instead of {@link ConduitGeometry}; caching and facades stay the
  * same.
  */
-public final class ConduitModel implements DynamicBlockStateModel {
+public final class ConduitModel implements IDynamicBakedModel {
+    /** What {@link #materialFlags} sets for a model with translucent quads. */
+    static final int FLAG_TRANSLUCENT = 1;
 
-    // Parts are baked lazily on meshing threads, after the baker and its interner are gone; interning only saves
-    // memory.
-    private static final ModelBaker.Interner NO_INTERNING = new ModelBaker.Interner() {
-        @Override
-        public Vector3fc vector(Vector3fc vector) {
-            return vector;
-        }
+    // Holds no state; each bake gets its own BlockFaceUV, which bakeQuad changes in place.
+    private static final FaceBakery FACE_BAKERY = new FaceBakery();
+    /** Solid, cutout and translucent: the chunk layers a quad can land in, by index. */
+    private static final int LAYER_COUNT = 3;
 
-        @Override
-        public BakedQuad.MaterialInfo materialInfo(BakedQuad.MaterialInfo material) {
-            return material;
+    /** The render types of the layers, held apart so unit tests can load this class without render state. */
+    private static final class Layers {
+        static final RenderType[] TYPES = {RenderType.solid(), RenderType.cutout(), RenderType.translucent()};
+        // Every combination of TYPES, by bit mask, so getRenderTypes allocates nothing.
+        static final ChunkRenderTypeSet[] SETS = new ChunkRenderTypeSet[1 << LAYER_COUNT];
+
+        static {
+            for (int mask = 0; mask < SETS.length; mask++) {
+                List<RenderType> types = new ArrayList<>();
+                for (int i = 0; i < LAYER_COUNT; i++) {
+                    if ((mask & (1 << i)) != 0) {
+                        types.add(TYPES[i]);
+                    }
+                }
+                SETS[mask] = ChunkRenderTypeSet.of(types);
+            }
         }
-    };
+    }
 
     private final ConduitLook look;
     private final Sprites sprites;
     private final @Nullable Custom custom;
     // Bounded by 64 arm masks x 64 ring masks x 17 colours of this block's one type x the render values its addon
     // sets, and in practice by what the world holds: a long straight run shares one part.
-    private final PartCache<ConduitBodyKey, BlockStateModelPart> bodies = new PartCache<>(this::bakeBody);
+    private final PartCache<ConduitBodyKey, Part> bodies = new PartCache<>(this::bakeBody);
     // Rings and stubs: 6 sides x 4 modes.
-    private final PartCache<ConduitFaceKey, BlockStateModelPart> faces = new PartCache<>(this::bakeFace);
+    private final PartCache<ConduitFaceKey, Part> faces = new PartCache<>(this::bakeFace);
     // The same with the colour labels on (ClientConfig#conduitColorLabels), so switching it never mixes the two.
-    private final PartCache<ConduitBodyKey, BlockStateModelPart> labelledBodies = new PartCache<>(
-            this::bakeLabelledBody);
-    private final PartCache<ConduitFaceKey, BlockStateModelPart> labelledFaces = new PartCache<>(
-            this::bakeLabelledFace);
+    private final PartCache<ConduitBodyKey, Part> labelledBodies = new PartCache<>(this::bakeLabelledBody);
+    private final PartCache<ConduitFaceKey, Part> labelledFaces = new PartCache<>(this::bakeLabelledFace);
     // A shell's contents: arm and ring masks x the contents the world shows; labels and dyes do not change them.
     // Replaced whenever the contents paints change (ConduitLooks.INDEX#generation), so a part baked from an old paint
     // never outlives it; a bake racing the swap lands in the dropped cache.
-    private volatile PartCache<ConduitBodyKey, BlockStateModelPart> contents = new PartCache<>(this::bakeContents);
+    private volatile PartCache<ConduitBodyKey, Part> contents = new PartCache<>(this::bakeContents);
     private volatile int contentsGeneration = ConduitLooks.INDEX.generation();
 
     ConduitModel(ConduitLook look, Sprites sprites) {
@@ -129,7 +151,7 @@ public final class ConduitModel implements DynamicBlockStateModel {
      * @param translucent
      *            whether the builder marked the model translucent
      */
-    record Custom(Identifier block, ConduitModelHook hook, Map<Identifier, Material.Baked> sprites,
+    record Custom(ResourceLocation block, ConduitModelHook hook, Map<ResourceLocation, TextureAtlasSprite> sprites,
             boolean translucent) {
     }
 
@@ -142,98 +164,154 @@ public final class ConduitModel implements DynamicBlockStateModel {
      * The sprites a look draws with, resolved at bake time: the flat tint sprite, the solid look's end and overlay (a
      * shell's glass stands in as its end, so particles show it), and the sprites its quads name by id.
      */
-    record Sprites(Material.Baked flat, Material.Baked end, Material.@Nullable Baked overlay,
-            Map<Identifier, Material.Baked> named) {
+    record Sprites(TextureAtlasSprite flat, TextureAtlasSprite end, @Nullable TextureAtlasSprite overlay,
+            Map<ResourceLocation, TextureAtlasSprite> named) {
+    }
+
+    /**
+     * One baked part: its quads by chunk layer (solid, cutout, translucent) and side ({@code Direction} ordinal, then
+     * the unculled ones), and the mask of layers it has quads in.
+     */
+    static final class Part {
+        private static final int SIDES = 7;
+        private final List<BakedQuad>[] quads;
+        final int layers;
+
+        @SuppressWarnings("unchecked")
+        private Part(List<BakedQuad>[] quads, int layers) {
+            this.quads = quads;
+            this.layers = layers;
+        }
+
+        void addTo(List<BakedQuad> output, int layer, @Nullable Direction side) {
+            output.addAll(quads[layer * SIDES + (side == null ? 6 : side.get3DDataValue())]);
+        }
     }
 
     @Override
-    public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random,
-            List<BlockStateModelPart> output) {
-        ConduitRenderData data = level.getModelData(pos).get(ConduitBlockEntity.RENDER_DATA);
+    public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
+            ModelData extraData, @Nullable RenderType renderType) {
+        ConduitRenderData data = extraData.get(ConduitBlockEntity.RENDER_DATA);
         if (data == null) {
-            return;
+            return List.of();
         }
         BlockState facade = data.facade();
         if (facade != null && !FacadeView.conduitsShown()) {
-            // The facade block's own baked model, cached by vanilla like any block's; it hides the conduit inside, so
-            // that is not meshed at all. Its culled faces are culled against our neighbours as usual.
-            facadeModel(facade).collectParts(level, pos, facade, random, output);
-            return;
+            // The facade block's own baked model; it hides the conduit inside, so that is not meshed at all. Its culled
+            // faces are culled against our neighbours as usual.
+            return facadeModel(facade).getQuads(facade, side, random, ModelData.EMPTY, renderType);
         }
+        List<BakedQuad> output = new ArrayList<>();
+        for (int layer = 0; layer < LAYER_COUNT; layer++) {
+            if (renderType == null || renderType.equals(Layers.TYPES[layer])) {
+                collect(data, output, layer, side);
+            }
+        }
+        return output;
+    }
+
+    private void collect(ConduitRenderData data, List<BakedQuad> output, int layer, @Nullable Direction side) {
         boolean labels = ClientConfig.conduitColorLabels();
         ConduitBodyKey body = data.bodyKey();
-        output.add((labels ? labelledBodies : bodies).get(custom == null ? ConduitGeometry.cacheKey(body) : body));
+        (labels ? labelledBodies : bodies).get(custom == null ? ConduitGeometry.cacheKey(body) : body).addTo(output,
+                layer, side);
         if (custom == null && look instanceof ConduitLook.Shell && ConduitContentsGeometry.drawn(body.contents())) {
-            output.add(contentsParts().get(ConduitContentsGeometry.key(body)));
+            contentsParts().get(ConduitContentsGeometry.key(body)).addTo(output, layer, side);
         }
-        PartCache<ConduitFaceKey, BlockStateModelPart> faceParts = labels ? labelledFaces : faces;
+        PartCache<ConduitFaceKey, Part> faceParts = labels ? labelledFaces : faces;
         List<ConduitFaceKey> keys = data.faces();
         for (int i = 0; i < keys.size(); i++) {
-            output.add(faceParts.get(keys.get(i)));
+            faceParts.get(keys.get(i)).addTo(output, layer, side);
         }
     }
 
-    private PartCache<ConduitBodyKey, BlockStateModelPart> contentsParts() {
+    @Override
+    public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource random, ModelData extraData) {
+        ConduitRenderData data = extraData.get(ConduitBlockEntity.RENDER_DATA);
+        if (data == null) {
+            return ChunkRenderTypeSet.none();
+        }
+        BlockState facade = data.facade();
+        if (facade != null && !FacadeView.conduitsShown()) {
+            return facadeModel(facade).getRenderTypes(facade, random, ModelData.EMPTY);
+        }
+        boolean labels = ClientConfig.conduitColorLabels();
+        ConduitBodyKey body = data.bodyKey();
+        int mask = (labels ? labelledBodies : bodies)
+                .get(custom == null ? ConduitGeometry.cacheKey(body) : body).layers;
+        if (custom == null && look instanceof ConduitLook.Shell && ConduitContentsGeometry.drawn(body.contents())) {
+            mask |= contentsParts().get(ConduitContentsGeometry.key(body)).layers;
+        }
+        PartCache<ConduitFaceKey, Part> faceParts = labels ? labelledFaces : faces;
+        List<ConduitFaceKey> keys = data.faces();
+        for (int i = 0; i < keys.size(); i++) {
+            mask |= faceParts.get(keys.get(i)).layers;
+        }
+        return Layers.SETS[mask];
+    }
+
+    private PartCache<ConduitBodyKey, Part> contentsParts() {
         int generation = ConduitLooks.INDEX.generation();
         if (generation == contentsGeneration) {
             return contents;
         }
-        PartCache<ConduitBodyKey, BlockStateModelPart> fresh = new PartCache<>(this::bakeContents);
+        PartCache<ConduitBodyKey, Part> fresh = new PartCache<>(this::bakeContents);
         contents = fresh;
         contentsGeneration = generation;
         return fresh;
     }
 
     @Override
-    public @Nullable Object createGeometryKey(BlockAndTintGetter level, BlockPos pos, BlockState state,
-            RandomSource random) {
-        ConduitRenderData data = level.getModelData(pos).get(ConduitBlockEntity.RENDER_DATA);
-        if (data == null) {
-            return NoData.INSTANCE;
-        }
-        BlockState facade = data.facade();
-        boolean shown = FacadeView.conduitsShown();
-        Object facadeGeometry = facade == null || shown
-                ? null
-                : facadeModel(facade).createGeometryKey(level, pos, facade, random);
-        Object key = FacadeView.geometryKey(data, facade != null, shown, facadeGeometry);
-        // Only a key that draws the conduit itself changes with the labels; a facade's does not.
-        return key instanceof ConduitRenderData drawn && ClientConfig.conduitColorLabels() ? new Labelled(drawn) : key;
-    }
-
-    /** The key of a conduit drawn with its colour labels: the same data must not share a mesh without them. */
-    private record Labelled(ConduitRenderData data) {
-    }
-
-    /** The key of a conduit whose block entity has not handed over its render data yet: it draws nothing. */
-    private enum NoData {
-        INSTANCE
-    }
-
-    @Override
-    public Material.Baked particleMaterial() {
+    public TextureAtlasSprite getParticleIcon() {
         return sprites.end();
     }
 
     /** Breaking and landing particles show the facade, if there is one. */
     @Override
-    public Material.Baked particleMaterial(BlockAndTintGetter level, BlockPos pos, BlockState state) {
-        ConduitRenderData data = level.getModelData(pos).get(ConduitBlockEntity.RENDER_DATA);
+    public TextureAtlasSprite getParticleIcon(ModelData extraData) {
+        ConduitRenderData data = extraData.get(ConduitBlockEntity.RENDER_DATA);
         BlockState facade = data == null ? null : data.facade();
-        return facade == null ? particleMaterial() : facadeModel(facade).particleMaterial(level, pos, facade);
-    }
-
-    /** Read on meshing threads; the set is replaced as a whole on a resource reload, never changed in place. */
-    private static BlockStateModel facadeModel(BlockState facade) {
-        return Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(facade);
+        return facade == null ? getParticleIcon() : facadeModel(facade).getParticleIcon(ModelData.EMPTY);
     }
 
     /**
-     * Whether the model has translucent quads, which block outlines and moving (piston) blocks ask about: a shell's
-     * glass is translucent, the solid look has none, and a custom model has them when its builder says so.
+     * Read on meshing threads; the shaper's map is replaced as a whole on a resource reload, never changed in place.
      */
+    private static BakedModel facadeModel(BlockState facade) {
+        return Minecraft.getInstance().getBlockRenderer().getBlockModel(facade);
+    }
+
     @Override
-    public int materialFlags() {
+    public boolean useAmbientOcclusion() {
+        return true;
+    }
+
+    @Override
+    public boolean isGui3d() {
+        return true;
+    }
+
+    @Override
+    public boolean usesBlockLight() {
+        return true;
+    }
+
+    @Override
+    public boolean isCustomRenderer() {
+        return false;
+    }
+
+    @Override
+    public ItemOverrides getOverrides() {
+        return ItemOverrides.EMPTY;
+    }
+
+    /**
+     * Whether the model has translucent quads: a shell's glass is translucent, the solid look has none, and a custom
+     * model has them when its builder says so. 26.1 hands this to block outlines and moving (piston) blocks; 1.21.1
+     * asks {@link #getRenderTypes} instead, so here it only backs the declared-translucency check.
+     */
+    int materialFlags() {
         return materialFlags(custom != null ? custom.translucent() : translucent(look));
     }
 
@@ -244,22 +322,22 @@ public final class ConduitModel implements DynamicBlockStateModel {
 
     /** {@link #materialFlags()} of a model that is or is not translucent. */
     static int materialFlags(boolean translucent) {
-        return translucent ? BakedQuad.FLAG_TRANSLUCENT : 0;
+        return translucent ? FLAG_TRANSLUCENT : 0;
     }
 
-    private BlockStateModelPart bakeBody(ConduitBodyKey key) {
+    private Part bakeBody(ConduitBodyKey key) {
         return bake(custom == null ? ConduitGeometry.body(look, key) : custom.hook().body(look, key, false));
     }
 
-    private BlockStateModelPart bakeFace(ConduitFaceKey key) {
+    private Part bakeFace(ConduitFaceKey key) {
         return bake(custom == null ? ConduitGeometry.face(look, key) : custom.hook().face(look, key, false));
     }
 
-    private BlockStateModelPart bakeLabelledBody(ConduitBodyKey key) {
+    private Part bakeLabelledBody(ConduitBodyKey key) {
         return bake(custom == null ? ConduitGeometry.body(look, key, true) : custom.hook().body(look, key, true));
     }
 
-    private BlockStateModelPart bakeLabelledFace(ConduitFaceKey key) {
+    private Part bakeLabelledFace(ConduitFaceKey key) {
         return bake(custom == null ? ConduitGeometry.face(look, key, true) : custom.hook().face(look, key, true));
     }
 
@@ -268,7 +346,7 @@ public final class ConduitModel implements DynamicBlockStateModel {
      * main thread; nothing when the index has no paint (its kind has no look, or the index was full). Reads only the
      * paint, never registries or kind code, so it is safe on meshing threads.
      */
-    private BlockStateModelPart bakeContents(ConduitBodyKey key) {
+    private Part bakeContents(ConduitBodyKey key) {
         if (!(look instanceof ConduitLook.Shell shell)) {
             return bake(List.of());
         }
@@ -277,58 +355,61 @@ public final class ConduitModel implements DynamicBlockStateModel {
             return bake(List.of());
         }
         ConduitContentsGeometry.Paint ids = paint.paint();
-        Material.Baked still = new Material.Baked(paint.still(), false);
-        Map<Identifier, Material.Baked> extra = ids.still().equals(ids.flowing())
-                ? Map.of(ids.still(), still)
-                : Map.of(ids.still(), still, ids.flowing(), new Material.Baked(paint.flowing(), false));
+        Map<ResourceLocation, TextureAtlasSprite> extra = ids.still().equals(ids.flowing())
+                ? Map.of(ids.still(), paint.still())
+                : Map.of(ids.still(), paint.still(), ids.flowing(), paint.flowing());
         return bake(ConduitContentsGeometry.quads(shell, key.type().thickness(), key.arms(), key.rings(),
                 key.contents(), ids), extra);
     }
 
-    private BlockStateModelPart bake(List<ConduitQuad> faces) {
+    private Part bake(List<ConduitQuad> faces) {
         return bake(faces, Map.of());
     }
 
     /** Bakes {@code faces}; {@code extra} holds sprites by atlas id beyond the look's and the hook's. */
-    private BlockStateModelPart bake(List<ConduitQuad> faces, Map<Identifier, Material.Baked> extra) {
-        QuadCollection.Builder quads = new QuadCollection.Builder();
+    @SuppressWarnings("unchecked")
+    private Part bake(List<ConduitQuad> faces, Map<ResourceLocation, TextureAtlasSprite> extra) {
+        List<BakedQuad>[] quads = new List[LAYER_COUNT * Part.SIDES];
+        int layers = 0;
         for (ConduitQuad face : faces) {
-            BakedQuad quad = quad(face, extra);
-            if (face.culled()) {
-                // Sits on the block face, so a solid neighbour hides it.
-                quads.addCulledFace(face.facing(), quad);
-            } else {
-                quads.addUnculledFace(quad);
+            TextureAtlasSprite sprite = material(face, extra);
+            Transparency transparency = ConduitLayers.transparency(face.layer(), Transparency.of(sprite));
+            if (custom != null) {
+                ConduitLayers.requireDeclared(custom.translucent(), transparency, custom.block(),
+                        face.sprite() != null ? face.sprite() : face.texture());
             }
+            int layer = transparency.hasTranslucent() ? 2 : transparency.hasTransparent() ? 1 : 0;
+            // Sits on the block face, so a solid neighbour hides it.
+            int slot = layer * Part.SIDES + (face.culled() ? face.facing().get3DDataValue() : 6);
+            if (quads[slot] == null) {
+                quads[slot] = new ArrayList<>();
+            }
+            quads[slot].add(quad(face, sprite));
+            layers |= 1 << layer;
         }
-        return new SimpleModelWrapper(quads.build(), true, particleMaterial());
+        for (int i = 0; i < quads.length; i++) {
+            quads[i] = quads[i] == null ? List.of() : List.copyOf(quads[i]);
+        }
+        return new Part(quads, layers);
     }
 
-    private BakedQuad quad(ConduitQuad face, Map<Identifier, Material.Baked> extra) {
-        Material.Baked material = material(face, extra);
-        Transparency transparency = ConduitLayers.transparency(face.layer(),
-                material.sprite().contents().transparency());
-        if (custom != null) {
-            ConduitLayers.requireDeclared(custom.translucent(), transparency, custom.block(),
-                    face.sprite() != null ? face.sprite() : face.texture());
-        }
-        // The chunk path lights a quad by its MaterialInfo's emission; ExtraFaceData carries the same for consistency.
+    private static BakedQuad quad(ConduitQuad face, TextureAtlasSprite sprite) {
         int light = face.lightEmission();
         // A glowing quad drops ambient occlusion, as vanilla renders light-emitting blocks without it.
         boolean ao = light == 0;
-        BakedQuad.MaterialInfo info = BakedQuad.MaterialInfo.of(material, transparency, -1, true, light, ao);
         AABB box = face.box();
         Vector3f from = new Vector3f((float) box.minX, (float) box.minY, (float) box.minZ);
         Vector3f to = new Vector3f((float) box.maxX, (float) box.maxY, (float) box.maxZ);
-        return FaceBakery.bakeQuad(NO_INTERNING, from, to, ConduitFaceUvs.uvs(face.uv()),
-                ConduitFaceUvs.rotation(face.uv()), info, face.facing(), BlockModelRotation.IDENTITY, null,
-                new ExtraFaceData(face.argb(), light, ao));
+        BlockElementFace element = new BlockElementFace(null, -1, "",
+                ConduitFaceUvs.uvs(face.uv()).toBlockFaceUV(ConduitFaceUvs.rotation(face.uv())),
+                new ExtraFaceData(face.argb(), light, light, ao), new MutableObject<>());
+        return FACE_BAKERY.bakeQuad(from, to, element, sprite, face.facing(), BlockModelRotation.X0_Y0, null, true);
     }
 
-    private Material.Baked material(ConduitQuad face, Map<Identifier, Material.Baked> extra) {
-        Identifier sprite = face.sprite();
+    private TextureAtlasSprite material(ConduitQuad face, Map<ResourceLocation, TextureAtlasSprite> extra) {
+        ResourceLocation sprite = face.sprite();
         if (sprite != null) {
-            Material.Baked own = custom == null ? null : custom.sprites().get(sprite);
+            TextureAtlasSprite own = custom == null ? null : custom.sprites().get(sprite);
             if (own == null) {
                 own = sprites.named().get(sprite);
             }
@@ -345,56 +426,56 @@ public final class ConduitModel implements DynamicBlockStateModel {
             case FLAT -> sprites.flat();
             case END -> sprites.end();
             case OVERLAY -> {
-                Material.Baked overlay = sprites.overlay();
+                TextureAtlasSprite overlay = sprites.overlay();
                 yield overlay == null ? sprites.end() : overlay;
             }
         };
     }
 
     /**
-     * The {@code maxtech_lib:conduit} block state model type every conduit block's block state names, with the block's
-     * {@link ConduitLook} inline: {@code {"type": "maxtech_lib:conduit", "look": "solid", "end": ...}} or
-     * {@code {"type": "maxtech_lib:conduit", "look": "shell", "shell": ...}}.
+     * The {@code maxtech_lib:conduit} model loader every conduit block's model names, with the block's
+     * {@link ConduitLook} inline: {@code {"loader": "maxtech_lib:conduit", "look": "solid", "end": ...}} or
+     * {@code {"loader": "maxtech_lib:conduit", "look": "shell", "shell": ...}}. 26.1 names it in the block state file
+     * instead; 1.21.1 block states can only name model files.
      */
-    public record Unbaked(ConduitLook look) implements CustomUnbakedBlockStateModel {
-        public static final Identifier ID = MaxtechLib.id("conduit");
-        public static final MapCodec<Unbaked> CODEC = ConduitLook.CODEC.xmap(Unbaked::new, Unbaked::look);
+    public record Unbaked(ConduitLook look) implements IUnbakedGeometry<Unbaked> {
+        public static final ResourceLocation ID = MaxtechLib.id("conduit");
+        public static final IGeometryLoader<Unbaked> LOADER = Unbaked::read;
 
-        @Override
-        public MapCodec<Unbaked> codec() {
-            return CODEC;
+        private static Unbaked read(JsonObject json, JsonDeserializationContext context) {
+            JsonObject fields = json.deepCopy();
+            fields.remove("loader");
+            return new Unbaked(ConduitLook.CODEC.codec().parse(JsonOps.INSTANCE, fields)
+                    .getOrThrow(message -> new JsonParseException(ID + ": " + message)));
         }
 
         @Override
-        public void resolveDependencies(ResolvableModel.Resolver resolver) {
-            // Only sprites, no other models.
-        }
-
-        @Override
-        public BlockStateModel bake(ModelBaker baker) {
-            Material.Baked flat = sprite(baker, ConduitLook.FLAT);
-            Material.Baked end = flat;
-            Material.Baked overlay = null;
-            Map<Identifier, Material.Baked> named = Map.of();
+        public BakedModel bake(IGeometryBakingContext context, ModelBaker baker,
+                Function<Material, TextureAtlasSprite> spriteGetter, ModelState modelState, ItemOverrides overrides) {
+            TextureAtlasSprite flat = sprite(spriteGetter, ConduitLook.FLAT);
+            TextureAtlasSprite end = flat;
+            TextureAtlasSprite overlay = null;
+            Map<ResourceLocation, TextureAtlasSprite> named = Map.of();
             switch (look) {
                 case ConduitLook.Solid solid -> {
-                    end = sprite(baker, solid.end());
-                    Identifier overlayId = solid.overlay();
-                    overlay = overlayId == null ? null : sprite(baker, overlayId);
+                    end = sprite(spriteGetter, solid.end());
+                    ResourceLocation overlayId = solid.overlay();
+                    overlay = overlayId == null ? null : sprite(spriteGetter, overlayId);
                 }
                 case ConduitLook.Shell shell -> {
-                    end = sprite(baker, shell.shell());
-                    Optional<Identifier> barTexture = shell.barTexture();
+                    end = sprite(spriteGetter, shell.shell());
+                    Optional<ResourceLocation> barTexture = shell.barTexture();
                     named = barTexture.isEmpty() || barTexture.get().equals(shell.shell())
                             ? Map.of(shell.shell(), end)
-                            : Map.of(shell.shell(), end, barTexture.get(), sprite(baker, barTexture.get()));
+                            : Map.of(shell.shell(), end, barTexture.get(), sprite(spriteGetter, barTexture.get()));
                 }
             }
             return new ConduitModel(look, new Sprites(flat, end, overlay, named));
         }
 
-        private static Material.Baked sprite(ModelBaker baker, Identifier texture) {
-            return baker.materials().get(new Material(texture), () -> ID + " " + texture);
+        private static TextureAtlasSprite sprite(Function<Material, TextureAtlasSprite> spriteGetter,
+                ResourceLocation texture) {
+            return spriteGetter.apply(new Material(InventoryMenu.BLOCK_ATLAS, texture));
         }
     }
 }

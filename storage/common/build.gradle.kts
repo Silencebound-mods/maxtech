@@ -9,6 +9,11 @@ dependencies {
     "apiCompileOnly"(project(":lib:common", "modApi"))
 }
 
+neoForge {
+    // Storage's access transformer (FurnaceData's furnace fields), declared in Storage's neoforge.mods.toml.
+    accessTransformers.from(rootProject.file("storage/neoforge/src/main/resources/META-INF/accesstransformer.cfg"))
+}
+
 // TextureKitTest runs the texture generators with --check; rerun it when a generator changes, not only its PNGs.
 tasks.named<Test>("test") {
     inputs.dir(rootProject.file("storage/neoforge/src/textures"))

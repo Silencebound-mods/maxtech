@@ -124,7 +124,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -145,9 +145,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 // PLATFORM-LEAK: transfer types to stock networks and machines; allowed in common (ADR-0002).
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -544,8 +544,12 @@ public final class Showcase {
                         if (level.getBlockEntity(pos) instanceof Container container) {
                             container.clearContent();
                         }
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL
-                                | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+                        {
+                            net.minecraft.core.BlockPos portPos = pos;
+                            dev.silencebound.maxtech.lib.shim.saving.PortSaving
+                                    .withoutSideEffects(() -> level.setBlock(portPos, Blocks.AIR.defaultBlockState(),
+                                            Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS));
+                        }
                     }
                 }
             }
@@ -584,7 +588,7 @@ public final class Showcase {
 
     /** Completes every research node for the player's team; a node waits until its prerequisites are done. */
     static void completeResearch(ServerPlayer player) {
-        var server = player.level().getServer();
+        var server = player.serverLevel().getServer();
         ResearchTeam team = Research.team(player, true);
         boolean progress = true;
         while (progress) {
@@ -1321,12 +1325,12 @@ public final class Showcase {
         return new CraftingPattern(kind,
                 List.of(new PatternInput(new PatternIngredient.Exact(ItemKey.of(input)), in, Optional.empty(), false)),
                 List.of(new PatternOutput(ItemKey.of(output), out, 1f)),
-                recipe == null ? Optional.empty() : Optional.of(Identifier.withDefaultNamespace("crafting")),
-                Optional.ofNullable(recipe).map(Identifier::withDefaultNamespace));
+                recipe == null ? Optional.empty() : Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
+                Optional.ofNullable(recipe).map(ResourceLocation::withDefaultNamespace));
     }
 
     /** A cell of {@code casing} for {@code type} with as many memory modules of the casing's own tier as fit. */
-    static ItemStack cell(CellCasing casing, Identifier type) {
+    static ItemStack cell(CellCasing casing, ResourceLocation type) {
         StorageCellItem item = CellContent.cellItem(casing);
         Item module = switch (casing) {
             case SMALL, PORTABLE -> CellContent.MEMORY_MODULE_1.get();

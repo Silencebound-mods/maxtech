@@ -18,8 +18,8 @@ import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.junit.jupiter.api.Test;
 
 class TransferPortsTest {

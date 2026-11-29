@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.p2p;
 
+import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
@@ -21,7 +22,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
@@ -97,17 +97,17 @@ public final class P2PBlock extends StorageDeviceBlock {
 
     /** The linking tool sets the link; anything else does nothing here. */
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof P2PLinkerItem && level.getBlockEntity(pos) instanceof P2PBlockEntity entity) {
-            return P2PLinkerItem.use(entity, player, stack);
+            return dev.silencebound.maxtech.storage.shim.ItemResults.item(P2PLinkerItem.use(entity, player, stack));
         }
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-            @Nullable Orientation orientation, boolean movedByPiston) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+            boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof P2PBlockEntity entity) {
             entity.endpoint().neighbourChanged();

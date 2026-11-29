@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.network;
 
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 // PLATFORM-LEAK: every network transfer runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * A device's way into its network while one of its {@link StorageTask}s runs. Each {@link #insert} or {@link #extract}

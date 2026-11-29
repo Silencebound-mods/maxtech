@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.research.puzzle;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * One kind of research puzzle (signal routing, mask alignment, byte packing, waveform tuning). A puzzle is generated
@@ -24,7 +24,7 @@ public interface PuzzleType<S> {
     int HARD = 2;
 
     /** The registry id, e.g. {@code maxtech_storage:signal_routing}. */
-    Identifier id();
+    ResourceLocation id();
 
     /**
      * Builds the puzzle for {@code seed} and {@code difficulty}. The same arguments give an equal puzzle on every side

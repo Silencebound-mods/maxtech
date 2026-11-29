@@ -36,15 +36,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -53,9 +51,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: tests put items into the network through NeoForge transfer transactions.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Network snapshots (M7C item 27): a snapshot puts back the settings of ports (block and part), drives, the logic
@@ -116,15 +114,16 @@ public final class NetworkSnapshotGameTests {
                 List.of(CellContent.MEMORY_MODULE_1.get()), List.of(), CellFilter.EMPTY));
         helper.setBlock(NetworkGameTests.at(5).south(), LogicContent.CONTROLLER.get());
         return new Layout(NetworkGameTests.controllerEntity(helper, core), part,
-                helper.getBlockEntity(portPos, PortBlockEntity.class), drive,
-                LogicControllerGameTests.entity(helper, NetworkGameTests.at(5).south()));
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, portPos,
+                        PortBlockEntity.class),
+                drive, LogicControllerGameTests.entity(helper, NetworkGameTests.at(5).south()));
     }
 
     /** The network every device of {@code layout} is in; fails (to be retried) until they all joined it. */
     private static NetworkState joined(GameTestHelper helper, Layout layout) {
         NetworkState network = layout.core().network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the controller is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
         }
         helper.assertTrue(
                 layout.part().deviceLink().network() == network && layout.port().network() == network
@@ -164,8 +163,8 @@ public final class NetworkSnapshotGameTests {
         return new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), name),
                 ClientInformation.createDefault()) {
             @Override
-            public PermissionSet permissions() {
-                return LevelBasedPermissionSet.GAMEMASTER;
+            public int getPermissionLevel() {
+                return 2;
             }
         };
     }
@@ -182,7 +181,7 @@ public final class NetworkSnapshotGameTests {
         try {
             return dispatcher().execute(command, source);
         } catch (CommandSyntaxException e) {
-            throw helper.assertionException(Component.literal(command + ": " + e.getMessage()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException((command + ": " + e.getMessage()));
         }
     }
 

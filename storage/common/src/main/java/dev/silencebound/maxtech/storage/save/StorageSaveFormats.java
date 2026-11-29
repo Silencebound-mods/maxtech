@@ -8,9 +8,9 @@ import dev.silencebound.maxtech.lib.save.SaveFormat;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 
 /**
  * The save formats of Storage's data. A change to what one of them saves after 1.0 adds a migration step here (with a
@@ -19,21 +19,24 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class StorageSaveFormats {
     /** The storage controller's block entity type. */
-    static final Identifier CONTROLLER = Identifier.fromNamespaceAndPath("maxtech_storage", "storage_controller");
+    static final ResourceLocation CONTROLLER = ResourceLocation.fromNamespaceAndPath("maxtech_storage",
+            "storage_controller");
     /** Where a migrated controller's capacitor banks stood (M7R item 5), read by the controller. */
     public static final String BANK_CELLS = "bank_cells";
     /** The network devices' block entity type (M7R item 4). */
-    static final Identifier SERVICE_DEVICE = Identifier.fromNamespaceAndPath("maxtech_storage", "service_device");
+    static final ResourceLocation SERVICE_DEVICE = ResourceLocation.fromNamespaceAndPath("maxtech_storage",
+            "service_device");
     /** The status lights' block entity type (M7R item 6; the blocks were removed on 2026-10-18). */
-    static final Identifier STATUS_LIGHT = Identifier.fromNamespaceAndPath("maxtech_storage", "status_light");
+    static final ResourceLocation STATUS_LIGHT = ResourceLocation.fromNamespaceAndPath("maxtech_storage",
+            "status_light");
     /** The block entity types that saved FE under {@code energy} before MLE item 4. */
-    static final Set<Identifier> FE_HOLDERS = Set.of(CONTROLLER,
-            Identifier.fromNamespaceAndPath("maxtech_storage", "energy_cell"),
-            Identifier.fromNamespaceAndPath("maxtech_storage", "subnet_controller"),
-            Identifier.fromNamespaceAndPath("maxtech_storage", "fuel_generator"),
-            Identifier.fromNamespaceAndPath("maxtech_storage", "lithograph"),
-            Identifier.fromNamespaceAndPath("maxtech_storage", "fabricator"),
-            Identifier.fromNamespaceAndPath("maxtech_storage", "assembler"));
+    static final Set<ResourceLocation> FE_HOLDERS = Set.of(CONTROLLER,
+            ResourceLocation.fromNamespaceAndPath("maxtech_storage", "energy_cell"),
+            ResourceLocation.fromNamespaceAndPath("maxtech_storage", "subnet_controller"),
+            ResourceLocation.fromNamespaceAndPath("maxtech_storage", "fuel_generator"),
+            ResourceLocation.fromNamespaceAndPath("maxtech_storage", "lithograph"),
+            ResourceLocation.fromNamespaceAndPath("maxtech_storage", "fabricator"),
+            ResourceLocation.fromNamespaceAndPath("maxtech_storage", "assembler"));
     /** The saved energy key of {@link #FE_HOLDERS}. */
     static final String ENERGY = "energy";
     /**
@@ -116,7 +119,7 @@ public final class StorageSaveFormats {
     private StorageSaveFormats() {
     }
 
-    private static CompoundTag controllerToMultiblock(Identifier kind, CompoundTag tag) {
+    private static CompoundTag controllerToMultiblock(ResourceLocation kind, CompoundTag tag) {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
@@ -127,11 +130,11 @@ public final class StorageSaveFormats {
         return tag;
     }
 
-    private static CompoundTag controllerModulesToCards(Identifier kind, CompoundTag tag) {
+    private static CompoundTag controllerModulesToCards(ResourceLocation kind, CompoundTag tag) {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        for (int index : tag.getIntArray("kinds").orElse(new int[0])) {
+        for (int index : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
             if (index == 2 || index == 6 || index == 7) {
                 tag.putBoolean("redetect", true);
                 break;
@@ -140,11 +143,11 @@ public final class StorageSaveFormats {
         return tag;
     }
 
-    private static CompoundTag controllerModulesToRecorders(Identifier kind, CompoundTag tag) {
+    private static CompoundTag controllerModulesToRecorders(ResourceLocation kind, CompoundTag tag) {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        for (int index : tag.getIntArray("kinds").orElse(new int[0])) {
+        for (int index : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
             if (index == 10 || index == 11 || index == 16) {
                 tag.putBoolean("redetect", true);
                 break;
@@ -153,7 +156,7 @@ public final class StorageSaveFormats {
         return tag;
     }
 
-    private static CompoundTag modulesToDevices(Identifier kind, CompoundTag tag) {
+    private static CompoundTag modulesToDevices(ResourceLocation kind, CompoundTag tag) {
         if (kind.equals(SERVICE_DEVICE)) {
             tag.remove("core");
             return tag;
@@ -161,7 +164,7 @@ public final class StorageSaveFormats {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        for (int index : tag.getIntArray("kinds").orElse(new int[0])) {
+        for (int index : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
             if (index == 8 || index == 9 || index == 14 || index == 15 || index == 17) {
                 tag.putBoolean("redetect", true);
                 break;
@@ -170,12 +173,12 @@ public final class StorageSaveFormats {
         return tag;
     }
 
-    private static CompoundTag capacitorBanksToCells(Identifier kind, CompoundTag tag) {
+    private static CompoundTag capacitorBanksToCells(ResourceLocation kind, CompoundTag tag) {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        int[] kinds = tag.getIntArray("kinds").orElse(new int[0]);
-        long[] members = tag.getLongArray("members").orElse(new long[0]);
+        int[] kinds = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0]);
+        long[] members = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongArray(tag, "members").orElse(new long[0]);
         int banks = 0;
         for (int i = 0; i < kinds.length && i < members.length; i++) {
             if (kinds[i] == 1) {
@@ -197,7 +200,7 @@ public final class StorageSaveFormats {
         return tag;
     }
 
-    private static CompoundTag statusLightsToDisplays(Identifier kind, CompoundTag tag) {
+    private static CompoundTag statusLightsToDisplays(ResourceLocation kind, CompoundTag tag) {
         if (kind.equals(STATUS_LIGHT)) {
             tag.remove("core");
             return tag;
@@ -205,7 +208,7 @@ public final class StorageSaveFormats {
         if (!kind.equals(CONTROLLER)) {
             return tag;
         }
-        for (int index : tag.getIntArray("kinds").orElse(new int[0])) {
+        for (int index : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElse(new int[0])) {
             if (index == 12 || index == 13) {
                 tag.putBoolean("redetect", true);
                 break;
@@ -226,8 +229,9 @@ public final class StorageSaveFormats {
         rate = source;
     }
 
-    private static CompoundTag feToMu(Identifier kind, CompoundTag tag) {
-        if (!FE_HOLDERS.contains(kind) || tag.getLongOr(ENERGY, 0L) <= 0) {
+    private static CompoundTag feToMu(ResourceLocation kind, CompoundTag tag) {
+        if (!FE_HOLDERS.contains(kind)
+                || dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, ENERGY, 0L) <= 0) {
             return tag;
         }
         return feToMu(kind, tag, rate.get());
@@ -242,19 +246,20 @@ public final class StorageSaveFormats {
      * only, for tooltips; Lib's rate as configured now.
      */
     public static long savedMu(CompoundTag tag) {
-        long energy = tag.getLongOr(ENERGY, 0L);
-        if (energy <= 0 || tag.getIntOr(SaveFormat.VERSION_KEY, 1) >= MU_VERSION) {
+        long energy = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, ENERGY, 0L);
+        if (energy <= 0 || dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, SaveFormat.VERSION_KEY,
+                1) >= MU_VERSION) {
             return Math.max(0, energy);
         }
         return feToMu(energy, rate.get())[0];
     }
 
     /** {@link #FE_TO_MU} at {@code rate}; see there. */
-    public static CompoundTag feToMu(Identifier kind, CompoundTag tag, FeRate rate) {
+    public static CompoundTag feToMu(ResourceLocation kind, CompoundTag tag, FeRate rate) {
         if (!FE_HOLDERS.contains(kind)) {
             return tag;
         }
-        long fe = tag.getLongOr(ENERGY, 0L);
+        long fe = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, ENERGY, 0L);
         if (fe <= 0) {
             return tag;
         }
@@ -279,7 +284,7 @@ public final class StorageSaveFormats {
     }
 
     /** A saved data type whose saves carry the {@link #SAVED_DATA} version and are migrated on load. */
-    public static <T extends SavedData> SavedDataType<T> savedData(Identifier id, Supplier<T> constructor,
+    public static <T extends SavedData> SavedDataType<T> savedData(ResourceLocation id, Supplier<T> constructor,
             Codec<T> codec) {
         return new SavedDataType<>(id, constructor, SAVED_DATA.codec(id, codec));
     }

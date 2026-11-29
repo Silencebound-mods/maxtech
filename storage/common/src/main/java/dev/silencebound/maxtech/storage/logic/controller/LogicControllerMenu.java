@@ -630,7 +630,7 @@ public final class LogicControllerMenu extends AbstractContainerMenu implements 
             if (holder != null && !holder.player.getUUID().equals(player.getUUID())) {
                 if (player instanceof ServerPlayer server && server.connection != null) {
                     Platform.get().network().sendToPlayer(server, new SharePayloads.Imported(containerId, false, index,
-                            "", ControllerTexts.REVERT_EDITING, List.of(holder.player.getGameProfile().name())));
+                            "", ControllerTexts.REVERT_EDITING, List.of(holder.player.getGameProfile().getName())));
                 }
                 return false;
             }

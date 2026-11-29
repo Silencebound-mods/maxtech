@@ -24,7 +24,7 @@ public record ChannelShortage(Kind kind, long pos, int used, int capacity) {
     /** For a device screen's status tab; an unknown kind reads as {@link Kind#NO_ROUTE}. */
     public static final StreamCodec<ByteBuf, ChannelShortage> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT.map(ChannelShortage::kindOf, Kind::ordinal), ChannelShortage::kind,
-            ByteBufCodecs.LONG, ChannelShortage::pos, ByteBufCodecs.VAR_INT, ChannelShortage::used,
+            ByteBufCodecs.VAR_LONG, ChannelShortage::pos, ByteBufCodecs.VAR_INT, ChannelShortage::used,
             ByteBufCodecs.VAR_INT, ChannelShortage::capacity, ChannelShortage::new);
 
     private static Kind kindOf(int ordinal) {

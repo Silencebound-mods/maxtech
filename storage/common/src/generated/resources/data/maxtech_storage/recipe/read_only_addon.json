@@ -2,12 +2,21 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#maxtech_storage:basic_logic_processor",
-    "#maxtech_storage:circuit_board",
-    "#c:ingots/iron",
-    "#c:obsidians"
+    {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    {
+      "tag": "maxtech_storage:circuit_board"
+    },
+    {
+      "tag": "c:ingots/iron"
+    },
+    {
+      "tag": "c:obsidians"
+    }
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:read_only_addon"
   }
 }

@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.storage.controller.card.CardKind;
 import dev.silencebound.maxtech.storage.controller.card.ControllerCards;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -318,7 +318,7 @@ public final class ControllerMenu extends AbstractContainerMenu implements Label
         }
         sendAlarms();
         sendRecovery(to);
-        long now = to.level().getGameTime();
+        long now = to.serverLevel().getGameTime();
         if (now < nextBuild) {
             return;
         }
@@ -360,7 +360,7 @@ public final class ControllerMenu extends AbstractContainerMenu implements Label
             return;
         }
         RecoveryBin bin = at.recovery();
-        long now = to.level().getGameTime();
+        long now = to.serverLevel().getGameTime();
         bin.prune(now);
         boolean may = RecoveryBin.mayUse(to, at.ownerRecord(), at.network());
         if (may == recovery.mayRecover() && (bin.version() == recoveryVersion || now < nextRecoverySend)) {
@@ -396,7 +396,7 @@ public final class ControllerMenu extends AbstractContainerMenu implements Label
                 || !NetworkAccess.level(player, at).atLeast(AccessLevel.DEPOSIT)) {
             return false;
         }
-        return at.alarms().acknowledge(alarms.get(index).key(), player.getGameProfile().name(),
+        return at.alarms().acknowledge(alarms.get(index).key(), player.getGameProfile().getName(),
                 player.level().getGameTime());
     }
 
@@ -554,7 +554,7 @@ public final class ControllerMenu extends AbstractContainerMenu implements Label
                     getContainerSlot(), stack, ControllerMenu.this::cardLimit)) {
                 return false;
             }
-            Identifier unlock = kind.unlock();
+            ResourceLocation unlock = kind.unlock();
             return unlock == null || ResearchUnlocks.isUnlocked(player, unlock);
         }
 

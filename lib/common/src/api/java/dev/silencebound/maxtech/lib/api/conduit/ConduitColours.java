@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.api.conduit;
 
-import net.minecraft.util.ARGB;
+import dev.silencebound.maxtech.lib.shim.misc.ARGB;
 import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;

@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -77,8 +77,8 @@ final class NetworkResearch implements NetworkObserver {
             if (filteredStore(counter)) {
                 filterCounters[at] = i;
                 ResearchOption.Task task = counter.task();
-                Identifier item = task.item().orElse(null);
-                filterItems[at] = item == null ? null : BuiltInRegistries.ITEM.getValue(item);
+                ResourceLocation item = task.item().orElse(null);
+                filterItems[at] = item == null ? null : BuiltInRegistries.ITEM.get(item);
                 filterTags[at] = task.tag().orElse(null);
                 at++;
             }

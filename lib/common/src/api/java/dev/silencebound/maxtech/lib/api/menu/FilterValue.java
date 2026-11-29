@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -65,13 +65,13 @@ public final class FilterValue extends MenuValue {
      * its own copy of the carried stack, so it only ever sets a tag the item is in. Allocates; for clicks and screens.
      * Main thread of either side (tags must be bound).
      */
-    public static List<Identifier> tagChoices(ItemStack stack) {
+    public static List<ResourceLocation> tagChoices(ItemStack stack) {
         if (stack.isEmpty()) {
             return List.of();
         }
-        List<Identifier> out = new ArrayList<>();
+        List<ResourceLocation> out = new ArrayList<>();
         stack.getItem().builtInRegistryHolder().tags().forEach(tag -> out.add(tag.location()));
-        out.sort(Comparator.comparing(Identifier::toString));
+        out.sort(Comparator.comparing(ResourceLocation::toString));
         return out.size() > MAX_TAG_CHOICES ? List.copyOf(out.subList(0, MAX_TAG_CHOICES)) : List.copyOf(out);
     }
 

@@ -38,8 +38,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -54,11 +54,11 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * M6d signal: antennas paired with the linking tool join two parts of a network over one route segment with the lower
@@ -70,7 +70,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class SignalGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -272,7 +272,8 @@ public final class SignalGameTests {
     }
 
     private static AntennaMountBlockEntity mountEntity(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, AntennaMountBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                AntennaMountBlockEntity.class);
     }
 
     /**
@@ -527,10 +528,11 @@ public final class SignalGameTests {
                     "uncharged");
             helper.assertTrue(WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND) == null,
                     "uncharged terminal opened");
-            EnergyHandler battery = ItemAccess.forPlayerSlot(player, player.getInventory().getSelectedSlot())
+            EnergyHandler battery = ItemAccess.forPlayerSlot(player, player.getInventory().selected)
                     .getCapability(Capabilities.Energy.ITEM);
             if (battery == null) {
-                throw helper.assertionException(Component.literal("no item energy capability on the terminal"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "no item energy capability on the terminal");
             }
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(battery.insert(2_000, transaction), 1_000, "one transfer's max input");
@@ -545,7 +547,7 @@ public final class SignalGameTests {
             helper.assertValueEqual(WirelessTerminalItem.reach(player, player.getMainHandItem()), Reach.OK, "charged");
             WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
             if (source == null) {
-                throw helper.assertionException(Component.literal("charged terminal did not open"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("charged terminal did not open");
             }
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(source.insert(cobble, 10, transaction), 10L, "stored");
@@ -616,11 +618,13 @@ public final class SignalGameTests {
     }
 
     private static AntennaBlockEntity antenna(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, AntennaBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                AntennaBlockEntity.class);
     }
 
     private static ControllerBlockEntity coreEntity(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, ControllerBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ControllerBlockEntity.class);
     }
 
     private static void cable(GameTestHelper helper, BlockPos pos) {

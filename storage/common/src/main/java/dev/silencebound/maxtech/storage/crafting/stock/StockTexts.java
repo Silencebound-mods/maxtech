@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -139,7 +139,7 @@ public final class StockTexts {
         }
     }
 
-    static List<StockRule> read(DataComponentGetter components) {
+    static List<StockRule> read(DataComponentHolder components) {
         return components.getOrDefault(ModDataComponents.STOCK_RULES.get(), List.of());
     }
 }

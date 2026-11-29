@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /** The bars' maths and text: fill heights, tick marks, shapes, tooltip numbers, and Lib's theme. */
@@ -82,8 +82,9 @@ class AccentBarsTest {
     /** A kind without a look: named by its kind id, amounts in its unit, and the empty unit while empty. */
     @Test
     void kindTankWithoutLookShowsKindIdAndUnit() {
-        ResourceKind<Integer> spark = new TestKindTable().register(Identifier.fromNamespaceAndPath("test", "spark"),
-                Codec.INT, ByteBufCodecs.VAR_INT.cast(), AmountUnit.ITEMS);
+        ResourceKind<Integer> spark = new TestKindTable().register(
+                ResourceLocation.fromNamespaceAndPath("test", "spark"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
+                AmountUnit.ITEMS);
         AtomicReference<Optional<KindKey<?>>> held = new AtomicReference<>(Optional.of(new KindKey<>(spark, 3)));
         AccentTank tank = new AccentTank(0, 0, AccentTank.WIDTH, 40, AccentTheme.LIB, AmountUnit.MILLIBUCKETS,
                 held::get, () -> 2500, () -> 8000);

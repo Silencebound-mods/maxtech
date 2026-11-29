@@ -12,14 +12,14 @@ import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -30,7 +30,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class SchedulerPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_1x1x1");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_1x1x1");
     private static final String IDLE = "perf_scheduler_idle_tasks";
     private static final int IDLE_TASKS = 500;
     private static final int IDLE_WARMUP_TICKS = 400;
@@ -39,7 +39,7 @@ public final class SchedulerPerfGameTests {
     private static final long IDLE_BUDGET_NANOS = 20_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         PerfEnvironment.init();
@@ -51,9 +51,11 @@ public final class SchedulerPerfGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        Identifier id = MaxtechLib.id(IDLE);
+        ResourceLocation id = MaxtechLib.id(IDLE);
         event.registerTest(id,
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                id),
                         new TestData<>(event.registerEnvironment(id, new PerfEnvironment()), STRUCTURE,
                                 IDLE_WARMUP_TICKS + 2 * IDLE_MEASURED_TICKS + 100, 0, true)));
     }

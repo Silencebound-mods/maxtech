@@ -20,16 +20,16 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: the cell slots are NeoForge's slots over the port's item resource handler.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ResourceHandlerSlot;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ResourceHandlerSlot;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -83,7 +83,21 @@ public final class IoPortMenu extends AbstractContainerMenu implements LabelMenu
             // Shown in the screen's upgrades flyout (B09 item 21b).
             addSlot(new UpgradeSlot(cards, i, DeviceTabLayout.slotX(WIDTH, i), DeviceTabLayout.slotY(i), cardsShown));
         }
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         mode = addDataSlot(port == null ? DataSlot.standalone() : new Live(port, Live.MODE));
         output = addDataSlot(port == null ? DataSlot.standalone() : new Live(port, Live.OUTPUT));
         operations = addDataSlot(port == null ? DataSlot.standalone() : new Live(port, Live.OPERATIONS));
@@ -183,8 +197,8 @@ public final class IoPortMenu extends AbstractContainerMenu implements LabelMenu
 
     /** A creative clone of a cell would copy its id; cell slots refuse it. */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
-        if (portGone() || (containerInput == ContainerInput.CLONE && slotIndex >= 0 && slotIndex < CELL_SLOTS)) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
+        if (portGone() || (containerInput == ClickType.CLONE && slotIndex >= 0 && slotIndex < CELL_SLOTS)) {
             return;
         }
         super.clicked(slotIndex, buttonNum, containerInput, player);

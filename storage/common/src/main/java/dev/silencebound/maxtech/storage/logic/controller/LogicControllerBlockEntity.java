@@ -10,13 +10,13 @@ import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -84,7 +84,7 @@ public final class LogicControllerBlockEntity extends StorageDeviceBlockEntity
 
     /** Whether {@code player} may keep the screen open: the controller is still there and in reach. */
     public boolean stillValid(Player player) {
-        return !isRemoved() && player.isWithinBlockInteractionRange(getBlockPos(), RANGE_BUFFER);
+        return !isRemoved() && player.canInteractWithBlock(getBlockPos(), RANGE_BUFFER);
     }
 
     @Override
@@ -156,8 +156,10 @@ public final class LogicControllerBlockEntity extends StorageDeviceBlockEntity
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
-        super.applyImplicitComponents(components);
+    protected void applyImplicitComponents(
+            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+        super.applyImplicitComponents(portInput);
         List<GraphSlot> graphs = components.get(ModDataComponents.LOGIC_GRAPHS.get());
         if (graphs != null) {
             worker.load(graphs);
@@ -169,8 +171,11 @@ public final class LogicControllerBlockEntity extends StorageDeviceBlockEntity
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         if (worker.size() > 0) {
             output.store(GRAPHS, GraphSlot.LIST_CODEC, worker.slots());
         }
@@ -208,7 +213,8 @@ public final class LogicControllerBlockEntity extends StorageDeviceBlockEntity
         }
         worker.loadPulsedSwitches(input.read(PULSED, Codec.LONG.listOf()).orElse(List.of()));
         worker.loadVariables(input.read(VARIABLES, SharedVariable.LIST_CODEC).orElse(List.of()));
-        worker.loadChannelShares(input.getIntArray(CHANNELS).orElse(new int[0]));
+        worker.loadChannelShares(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(input, CHANNELS).orElse(new int[0]));
         worker.loadRemoteValues(input.read(REMOTE_VALUES, REMOTE_VALUES_CODEC).orElse(Map.of()));
         pinHistory.load(input.read(PIN_HISTORY, PinHistory.LIST_CODEC).orElse(List.of()));
     }

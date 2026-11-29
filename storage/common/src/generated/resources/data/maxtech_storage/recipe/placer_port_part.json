@@ -7,7 +7,9 @@
   ],
   "type": "maxtech_storage:component_copying",
   "category": "redstone",
-  "ingredient": "#maxtech_storage:placer_port",
+  "ingredient": {
+    "tag": "maxtech_storage:placer_port"
+  },
   "result": {
     "id": "maxtech_storage:placer_port_part"
   }

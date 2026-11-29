@@ -8,9 +8,9 @@ import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.mail.MailContent;
 import dev.silencebound.maxtech.storage.mail.MailMenu;
 import dev.silencebound.maxtech.storage.mail.MailSendPayload;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import org.jspecify.annotations.Nullable;
@@ -65,7 +65,7 @@ public final class MailScreen extends DeviceScreen<MailMenu> {
         EditBox box = name;
         if (box != null && box.isFocused() && !event.isEscape()) {
             // Printable keys arrive through charTyped; this keeps "e" and the hotbar keys from acting on the screen.
-            box.keyPressed(event);
+            box.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
         return super.keyPressed(event);

@@ -2,12 +2,12 @@ package dev.silencebound.maxtech.lib.save;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * A block entity whose saved data carries a {@link SaveFormat} version. Saving writes the version next to the
@@ -34,21 +34,27 @@ public abstract class VersionedBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected final void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected final void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput
+                .create(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.loadAdditional(portTag, portRegistries);
         SaveFormat format = saveFormat();
         format.noteLoaded(this, input);
         loadSaved(format.isCurrent(input) ? input : format.migrate(kind(), input));
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         saveFormat().write(output, this);
     }
 
-    private Identifier kind() {
-        Identifier id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(getType());
-        return id != null ? id : Identifier.fromNamespaceAndPath("maxtech_lib", "unregistered");
+    private ResourceLocation kind() {
+        ResourceLocation id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(getType());
+        return id != null ? id : ResourceLocation.fromNamespaceAndPath("maxtech_lib", "unregistered");
     }
 }

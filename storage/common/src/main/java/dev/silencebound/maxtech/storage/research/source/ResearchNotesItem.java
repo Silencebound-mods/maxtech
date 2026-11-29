@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
 /**
@@ -31,13 +30,18 @@ public final class ResearchNotesItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             if (!Research.active()) {
                 SourcePoints.tell(serverPlayer, Component.translatable(ResearchScannerItem.OFF_KEY));
                 return InteractionResult.FAIL;
             }
-            long points = SourcePoints.award(serverPlayer.level().getServer(), Research.team(serverPlayer, false),
+            long points = SourcePoints.award(serverPlayer.serverLevel().getServer(), Research.team(serverPlayer, false),
                     roll(serverPlayer.getRandom()));
             player.getItemInHand(hand).consume(1, player);
             SourcePoints.tell(serverPlayer, Component.translatable(READ_KEY, points));
@@ -53,8 +57,9 @@ public final class ResearchNotesItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         builder.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.EnumSet;
 import java.util.Set;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;
 
@@ -94,7 +94,7 @@ class ConduitFaceModesTest {
     }
 
     static ConduitType type(Set<ConduitFaceMode> supported, ConduitFaceMode defaultMode) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", "modes"), "basic", 0x808080,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "modes"), "basic", 0x808080,
                 ConduitFaceModesTest::noItem) {
             @Override
             public Set<ConduitFaceMode> supportedFaceModes() {

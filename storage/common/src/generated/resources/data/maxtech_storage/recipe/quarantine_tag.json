@@ -2,11 +2,18 @@
   "type": "minecraft:crafting_shapeless",
   "category": "equipment",
   "ingredients": [
-    "minecraft:paper",
-    "minecraft:string",
-    "#maxtech_storage:basic_logic_processor"
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:string"
+    },
+    {
+      "tag": "maxtech_storage:basic_logic_processor"
+    }
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:quarantine_tag"
   }
 }

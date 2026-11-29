@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -53,7 +53,7 @@ public final class ResourceKinds {
      * @param unit
      *            how amounts are counted and shown
      */
-    public static <K> ResourceKind<K> register(Identifier id, MapCodec<K> fields,
+    public static <K> ResourceKind<K> register(ResourceLocation id, MapCodec<K> fields,
             StreamCodec<RegistryFriendlyByteBuf, K> streamCodec, UnaryOperator<K> drawBase, AmountUnit unit) {
         return TABLE.register(id, fields, streamCodec, drawBase, unit);
     }
@@ -74,13 +74,13 @@ public final class ResourceKinds {
      * @param unit
      *            how amounts are counted and shown
      */
-    public static <K> ResourceKind<K> register(Identifier id, Codec<K> codec,
+    public static <K> ResourceKind<K> register(ResourceLocation id, Codec<K> codec,
             StreamCodec<RegistryFriendlyByteBuf, K> streamCodec, UnaryOperator<K> drawBase, AmountUnit unit) {
         return TABLE.register(id, codec, streamCodec, drawBase, unit);
     }
 
     /** The kind registered under {@code id}, or empty if no loaded mod registers one. */
-    public static Optional<ResourceKind<?>> byId(Identifier id) {
+    public static Optional<ResourceKind<?>> byId(ResourceLocation id) {
         return TABLE.byId(id);
     }
 
@@ -108,7 +108,7 @@ public final class ResourceKinds {
         TABLE.freeze();
     }
 
-    private static Identifier lib(String path) {
-        return Identifier.fromNamespaceAndPath("maxtech_lib", path);
+    private static ResourceLocation lib(String path) {
+        return ResourceLocation.fromNamespaceAndPath("maxtech_lib", path);
     }
 }

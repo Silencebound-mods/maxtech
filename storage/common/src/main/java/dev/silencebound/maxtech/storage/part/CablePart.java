@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.part;
 
+import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -20,8 +21,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -168,8 +169,8 @@ public abstract class CablePart implements NetworkDevice {
     }
 
     /** Right-click with {@code stack} on the part; {@code TRY_WITH_EMPTY_HAND} falls through to {@link #use}. */
-    public InteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+    public ItemInteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     /** Sets the label (see {@link NetworkDevice#setLabel}) and saves the cable when it changed. */
@@ -294,11 +295,11 @@ public abstract class CablePart implements NetworkDevice {
     protected void load(ValueInput input) {
         owner = input.read(OWNER, OwnerRecord.CODEC).orElse(OwnerRecord.UNOWNED);
         link.setLabel(input.read(LABEL, DeviceLabel.CODEC).orElse(DeviceLabel.NONE));
-        link.setSwitchedOff(input.getBooleanOr(SWITCHED_OFF, false),
+        link.setSwitchedOff(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, SWITCHED_OFF, false),
                 input.read(SWITCHED_OFF_BY, SwitchSource.CODEC).orElse(null));
-        link.loadPowerPriority(input.getIntOr(POWER_PRIORITY, 0));
+        link.loadPowerPriority(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, POWER_PRIORITY, 0));
         // A part's item never carries this (toItem), so a part placed again joins as the newest device.
-        link.loadJoinSeq(input.getLongOr(JOIN_SEQ, 0L));
+        link.loadJoinSeq(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, JOIN_SEQ, 0L));
     }
 
     /** Writes what clients need besides the type and {@link #lookVariant()}; nothing by default. */

@@ -14,7 +14,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: refills run in a NeoForge transaction, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The restock belt's refills (M6e): once every {@code tools.belt.intervalTicks} (20 by default), at the end of the

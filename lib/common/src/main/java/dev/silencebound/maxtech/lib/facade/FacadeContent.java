@@ -26,9 +26,8 @@ public final class FacadeContent {
 
     // Stone by default, so a facade stack never lacks a block: the component only needs saving when it differs.
     public static final RegistryEntry<Item, FacadeItem> FACADE = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.ITEM).register("facade",
-                    id -> new FacadeItem(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id))
-                            .component(ModDataComponents.FACADE.get(), Blocks.STONE.defaultBlockState())));
+            .registrar(MaxtechLib.MOD_ID, Registries.ITEM).register("facade", id -> new FacadeItem(
+                    new Item.Properties().component(ModDataComponents.FACADE.get(), Blocks.STONE.defaultBlockState())));
 
     private FacadeContent() {
     }

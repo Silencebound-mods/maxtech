@@ -6,7 +6,7 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 
 /**
  * Drops the terminal's cached tooltip texts on every client resource reload (F3+T, a resource pack change, and a
@@ -18,8 +18,7 @@ final class TerminalTooltipReload {
     }
 
     @SubscribeEvent
-    static void addListener(AddClientReloadListenersEvent event) {
-        event.addListener(MaxtechStorage.id("terminal_tooltips"),
-                (ResourceManagerReloadListener) manager -> TerminalTooltips.clear());
+    static void addListener(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) manager -> TerminalTooltips.clear());
     }
 }

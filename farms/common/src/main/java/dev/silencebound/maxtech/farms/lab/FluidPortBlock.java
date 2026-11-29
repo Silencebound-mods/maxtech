@@ -37,8 +37,9 @@ public final class FluidPortBlock extends Block implements EntityBlock {
             BlockHitResult hit) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof FluidPortBlockEntity port) {
             boolean feeds = port.lab().flatMap(LabNetwork::hub).isPresent();
-            player.sendOverlayMessage(Component.translatable(
-                    feeds ? "message.maxtech_farms.fluid_port.feeds" : "message.maxtech_farms.fluid_port.no_hub"));
+            player.displayClientMessage(Component.translatable(
+                    feeds ? "message.maxtech_farms.fluid_port.feeds" : "message.maxtech_farms.fluid_port.no_hub"),
+                    true);
         }
         return InteractionResult.SUCCESS;
     }

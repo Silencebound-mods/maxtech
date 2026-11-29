@@ -13,10 +13,10 @@ import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 public final class LibKubeJSPlugin implements KubeJSPlugin {
     @Override
     public void registerRecipeComponents(RecipeComponentTypeRegistry registry) {
-        registry.unit(MachineRecipeComponents.ITEM_INPUT);
-        registry.unit(MachineRecipeComponents.ITEM_OUTPUT);
-        registry.unit(MachineRecipeComponents.KIND_INPUT);
-        registry.unit(MachineRecipeComponents.KIND_OUTPUT);
+        registry.register(MachineRecipeComponents.ITEM_INPUT.type());
+        registry.register(MachineRecipeComponents.ITEM_OUTPUT.type());
+        registry.register(MachineRecipeComponents.KIND_INPUT.type());
+        registry.register(MachineRecipeComponents.KIND_OUTPUT.type());
     }
 
     @Override

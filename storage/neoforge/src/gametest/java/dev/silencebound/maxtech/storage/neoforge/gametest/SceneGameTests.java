@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -82,13 +82,13 @@ public final class SceneGameTests {
     private static void check(GameTestHelper helper, ShowcaseScene scene, BlockPos origin) {
         BlockPos controller = controller(helper, origin);
         if (controller == null) {
-            throw helper.assertionException(Component.literal(scene.id() + ": no controller"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException((scene.id() + ": no controller"));
         }
         helper.assertValueEqual(helper.getLevel().getBlockState(controller).getValue(ControllerBlock.STATUS),
                 ControllerStatus.ONLINE, scene.id() + " controller");
         NetworkState network = StorageNetworks.network(helper.getLevel(), StorageNetworks.ID, controller);
         if (network == null) {
-            throw helper.assertionException(Component.literal(scene.id() + ": no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException((scene.id() + ": no network"));
         }
         helper.assertTrue(network.isPowered(), scene.id() + ": network not powered");
         helper.assertTrue(network.offlineDevices().isEmpty(),

@@ -43,8 +43,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,7 +56,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Patterns and the pattern terminal (M7a): the pattern codec, encoding by hand and from a recipe viewer's crafting and
@@ -110,7 +110,7 @@ public final class PatternGameTests {
                 new PatternInput(new PatternIngredient.Exact(FluidKey.of(Fluids.WATER)), 250, Optional.empty(), false),
                 new PatternInput(new PatternIngredient.Exact(ItemKey.of(Items.BUCKET)), 1, Optional.empty(), true)),
                 List.of(new PatternOutput(IRON, 2, 1f), new PatternOutput(COAL, 1, 0.25f)),
-                Optional.of(Identifier.fromNamespaceAndPath("othermod", "mixing")), Optional.empty());
+                Optional.of(ResourceLocation.fromNamespaceAndPath("othermod", "mixing")), Optional.empty());
     }
 
     /** The codec keeps every field; ten crafting inputs, a zero amount and a chance above 1 fail to decode. */
@@ -121,7 +121,7 @@ public final class PatternGameTests {
         CraftingPattern back = PatternCodecs.PATTERN.parse(ops, json).getOrThrow();
         helper.assertValueEqual(back, pattern, "round trip");
         ItemStack stack = PatternItem.encode(pattern);
-        helper.assertValueEqual(decoded(helper, stack), pattern, "the item's component");
+        helper.assertValueEqual(decoded(stack), pattern, "the item's component");
         helper.assertTrue(PatternItem.pattern(new ItemStack(PatternContent.BLANK_PATTERN.get())) == null,
                 "a blank pattern carries none");
 
@@ -157,7 +157,8 @@ public final class PatternGameTests {
 
     private static PatternTerminalBlockEntity terminal(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, PatternTerminalContent.TERMINAL.get());
-        return helper.getBlockEntity(pos, PatternTerminalBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                PatternTerminalBlockEntity.class);
     }
 
     private static TerminalMenu menu(PatternTerminal terminal, ServerPlayer player) {
@@ -189,22 +190,22 @@ public final class PatternGameTests {
         return total;
     }
 
-    private static CraftingPattern decoded(GameTestHelper helper, ItemStack stack) {
+    private static CraftingPattern decoded(ItemStack stack) {
         CraftingPattern pattern = PatternItem.pattern(stack);
         if (pattern == null) {
-            throw helper.assertionException(net.minecraft.network.chat.Component.literal("no pattern on " + stack));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no pattern on " + stack));
         }
         return pattern;
     }
 
-    private static ItemStack encoded(GameTestHelper helper, ServerPlayer player) {
+    private static ItemStack encoded(ServerPlayer player) {
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
             if (stack.is(PatternContent.ENCODED_PATTERN.get())) {
                 return stack;
             }
         }
-        throw helper.assertionException(net.minecraft.network.chat.Component.literal("no encoded pattern"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("no encoded pattern");
     }
 
     /**
@@ -248,7 +249,7 @@ public final class PatternGameTests {
         helper.assertTrue(panel(menu).result() == PatternEncoder.Result.ENCODED, "encoded");
         helper.assertValueEqual(count(player, PatternContent.BLANK_PATTERN.get()), 1, "one blank used");
         helper.assertValueEqual(count(player, PatternContent.ENCODED_PATTERN.get()), 1, "one encoded pattern");
-        CraftingPattern pattern = decoded(helper, encoded(helper, player));
+        CraftingPattern pattern = decoded(encoded(player));
         helper.assertTrue(pattern.kind() == CraftingPattern.Kind.PROCESSING, "a processing pattern");
         helper.assertValueEqual(pattern.inputs().size(), 3, "inputs");
         helper.assertValueEqual(pattern.inputs().get(0),
@@ -328,7 +329,7 @@ public final class PatternGameTests {
                 "locked");
         player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
         click(menu, player, Action.ENCODE, 0);
-        CraftingPattern pattern = decoded(helper, encoded(helper, player));
+        CraftingPattern pattern = decoded(encoded(player));
         helper.assertTrue(pattern.kind() == CraftingPattern.Kind.CRAFTING, "a crafting pattern");
         helper.assertValueEqual(pattern.inputs().size(), 4, "four filled cells");
         helper.assertTrue(pattern.inputs().get(0).ingredient() instanceof PatternIngredient.Exact, "the locked cell");
@@ -336,7 +337,7 @@ public final class PatternGameTests {
                 (PatternIngredient) new PatternIngredient.ItemTag(ItemTags.PLANKS), "a tag cell");
         helper.assertValueEqual(pattern.mainOutput().amount(), 1L, "one table");
 
-        helper.assertValueEqual(pattern.recipeType(), Optional.of(Identifier.withDefaultNamespace("crafting")),
+        helper.assertValueEqual(pattern.recipeType(), Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
                 "a crafting pattern names the crafting type");
         helper.assertTrue(pattern.recipe().isPresent(), "and its recipe");
 
@@ -368,7 +369,7 @@ public final class PatternGameTests {
         }
         helper.assertTrue(
                 sticks != null && sticks.recipe().isPresent()
-                        && sticks.recipeType().equals(Optional.of(Identifier.withDefaultNamespace("crafting"))),
+                        && sticks.recipeType().equals(Optional.of(ResourceLocation.withDefaultNamespace("crafting"))),
                 "hand-made sticks name their recipe: " + sticks);
 
         List<List<ItemStack>> nonsense = new ArrayList<>();
@@ -389,7 +390,7 @@ public final class PatternGameTests {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), "pattern_process");
         PatternTerminalBlockEntity terminal = terminal(helper, NetworkGameTests.at(2));
         TerminalMenu menu = menu(terminal, player);
-        Identifier smelting = Identifier.withDefaultNamespace("smelting");
+        ResourceLocation smelting = ResourceLocation.withDefaultNamespace("smelting");
         panel(menu).receiveProcessing(player,
                 new PatternTransfer(menu.containerId, Optional.of(smelting), Optional.empty(),
                         List.of(new PatternTransfer.Entry(IRON_ORE, 1, Optional.of(ItemTags.IRON_ORES.location()), 1f),
@@ -397,7 +398,7 @@ public final class PatternGameTests {
                         List.of(new PatternTransfer.Entry(IRON, 1, Optional.empty(), 1f))));
         player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
         click(menu, player, Action.ENCODE, 0);
-        CraftingPattern pattern = decoded(helper, encoded(helper, player));
+        CraftingPattern pattern = decoded(encoded(player));
         helper.assertValueEqual(pattern.inputs().get(0).ingredient(),
                 (PatternIngredient) new PatternIngredient.ItemTag(ItemTags.IRON_ORES), "ore tag");
         helper.assertValueEqual(pattern.inputs().get(0).face(), Optional.of(Direction.UP), "ore on top");
@@ -406,7 +407,8 @@ public final class PatternGameTests {
         helper.assertTrue(PatternFaces.forBlock(Blocks.BLAST_FURNACE) == PatternFaces.Rule.FURNACE, "blast furnace");
         helper.assertTrue(PatternFaces.forBlock(Blocks.CHEST) == null, "a chest is unknown");
         helper.assertValueEqual(PatternFaces.Rule.FURNACE.outputFace(), Optional.of(Direction.DOWN), "furnace output");
-        helper.assertTrue(PatternFaces.forRecipeType(Identifier.fromNamespaceAndPath("othermod", "grinding")) == null,
+        helper.assertTrue(
+                PatternFaces.forRecipeType(ResourceLocation.fromNamespaceAndPath("othermod", "grinding")) == null,
                 "unknown recipe types get no faces");
 
         List<PatternTransfer.Entry> many = new ArrayList<>();
@@ -414,7 +416,7 @@ public final class PatternGameTests {
             many.add(new PatternTransfer.Entry(COAL, i + 1, Optional.empty(), 1f));
         }
         PatternTransfer grindingTransfer = new PatternTransfer(menu.containerId,
-                Optional.of(Identifier.fromNamespaceAndPath("othermod", "grinding")), Optional.empty(), many,
+                Optional.of(ResourceLocation.fromNamespaceAndPath("othermod", "grinding")), Optional.empty(), many,
                 List.of(new PatternTransfer.Entry(FluidKey.of(Fluids.LAVA), 500, Optional.empty(), 0.5f)));
         panel(menu).receiveProcessing(player, grindingTransfer);
         helper.assertTrue(panel(menu).draft().inputs().get(2).isEmpty(), "a second transfer in one tick is dropped");
@@ -424,9 +426,9 @@ public final class PatternGameTests {
             helper.assertTrue(draft.inputs().get(8).isPresent(), "nine inputs");
             helper.assertValueEqual(draft.outputs().get(0).orElseThrow().chance(), 0.5f, "chance kept");
             player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
-            player.getInventory().removeItem(encoded(helper, player));
+            player.getInventory().removeItem(encoded(player));
             click(menu, player, Action.ENCODE, 0);
-            CraftingPattern grinding = decoded(helper, encoded(helper, player));
+            CraftingPattern grinding = decoded(encoded(player));
             helper.assertTrue(grinding.inputs().get(0).face().isEmpty(), "unknown machine: no face");
         }).thenSucceed();
     }
@@ -457,8 +459,8 @@ public final class PatternGameTests {
                     ControllerClusterGameTests.expansion(helper, module, ExpansionContent.SECURITY_MODULE);
                     ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);
                     controller.setSecurity(SecuritySettings.DEFAULT
-                            .withPlayer(depositor.getUUID(), depositor.getGameProfile().name(), AccessLevel.DEPOSIT)
-                            .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.CRAFT));
+                            .withPlayer(depositor.getUUID(), depositor.getGameProfile().getName(), AccessLevel.DEPOSIT)
+                            .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT));
                 }).thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.controllerEntity(helper, core).secured(),
                         "module active"))
                 .thenExecute(() -> {
@@ -481,7 +483,8 @@ public final class PatternGameTests {
         NetworkGameTests.power(helper, core, 100_000);
         BlockPos hostPos = NetworkGameTests.at(2);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         CraftingPattern pattern = sample();
         host.setPatterns(List.of(pattern));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(host.network() != null, "joined"))
@@ -527,16 +530,17 @@ public final class PatternGameTests {
         menu.setCarried(ItemStack.EMPTY);
         player.getInventory().add(new ItemStack(PatternContent.BLANK_PATTERN.get()));
         click(menu, player, Action.ENCODE, 0);
-        helper.assertValueEqual(decoded(helper, encoded(helper, player)), sample(),
-                "a loaded pattern encodes to itself");
+        helper.assertValueEqual(decoded(encoded(player)), sample(), "a loaded pattern encodes to itself");
 
-        net.minecraft.world.level.storage.TagValueOutput output = net.minecraft.world.level.storage.TagValueOutput
-                .createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        dev.silencebound.maxtech.lib.shim.saving.TagValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .createWithContext(dev.silencebound.maxtech.lib.shim.saving.ProblemReporter.DISCARDING,
+                        helper.getLevel().registryAccess());
         terminal.encoder().save(output);
         PatternEncoder copy = new PatternEncoder(() -> {
         });
-        copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,
-                helper.getLevel().registryAccess(), output.buildResult()));
+        copy.load(dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                dev.silencebound.maxtech.lib.shim.saving.ProblemReporter.DISCARDING, helper.getLevel().registryAccess(),
+                output.buildResult()));
         helper.assertValueEqual(copy.draft(), terminal.encoder().draft(), "draft saved and loaded");
         helper.succeed();
     }

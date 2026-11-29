@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
 import net.minecraft.gametest.framework.GameTestAssertException;
-import net.minecraft.gametest.framework.GameTestException;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
@@ -414,7 +414,7 @@ public final class PerfBudget {
             this.measurement = measurement;
             this.failure = failure;
             // One instance, thrown on every waiting tick; its tick number is only read if the test times out.
-            this.pending = new GameTestAssertException(Component.literal(test + ": perf measurement not finished"), 0);
+            this.pending = new GameTestAssertException(test + ": perf measurement not finished");
         }
 
         @Override
@@ -425,7 +425,7 @@ public final class PerfBudget {
             boolean waiting;
             try {
                 waiting = step();
-            } catch (GameTestException e) {
+            } catch (GameTestAssertException e) {
                 // An assertion of the test's own: fail like a sequence step would, and end this step.
                 helper.testInfo.fail(e);
                 done = true;
@@ -466,7 +466,7 @@ public final class PerfBudget {
             }
             String message = report(test, outcome, first, measured, budget, busy, failure);
             if (message != null) {
-                helper.testInfo.fail(helper.assertionException(Component.literal(message)));
+                helper.testInfo.fail(new net.minecraft.gametest.framework.GameTestAssertException(message));
             }
             return false;
         }

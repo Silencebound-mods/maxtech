@@ -73,15 +73,16 @@ public final class ControllerBlock extends StorageDeviceBlock {
             ControllerBlockEntity core = block.isDark() ? null : primary;
             if (core == null) {
                 BlockPos at = BlockPos.of(block.primaryPos());
-                serverPlayer.sendOverlayMessage(block.isDark()
+                serverPlayer.displayClientMessage(block.isDark()
                         ? Component.translatable(ControllerContent.DARK_KEY,
                                 Integer.toString(primary != null ? primary.cap() : 0))
                         : Component.translatable(ControllerContent.MEMBER_KEY,
-                                at.getX() + " " + at.getY() + " " + at.getZ()));
+                                at.getX() + " " + at.getY() + " " + at.getZ()),
+                        true);
             } else if (ControllerMenu.mayOpen(serverPlayer, core)) {
                 ControllerMenu.open(serverPlayer, core, getName());
             } else {
-                serverPlayer.sendOverlayMessage(Component.translatable(AnalyzerTexts.DENIED));
+                serverPlayer.displayClientMessage(Component.translatable(AnalyzerTexts.DENIED), true);
             }
         }
         return InteractionResult.SUCCESS;

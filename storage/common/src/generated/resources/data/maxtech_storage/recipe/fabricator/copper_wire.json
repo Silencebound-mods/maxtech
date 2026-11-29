@@ -4,7 +4,9 @@
   "energy_per_tick": 6,
   "inputs": [
     {
-      "ingredient": "#c:ingots/copper"
+      "ingredient": {
+        "tag": "c:ingots/copper"
+      }
     }
   ],
   "mode": "draw",

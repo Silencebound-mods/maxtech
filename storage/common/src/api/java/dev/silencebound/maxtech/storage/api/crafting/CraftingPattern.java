@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.api.crafting;
 
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -31,7 +31,7 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public record CraftingPattern(Kind kind, List<PatternInput> inputs, List<PatternOutput> outputs,
-        Optional<Identifier> recipeType, Optional<Identifier> recipe) {
+        Optional<ResourceLocation> recipeType, Optional<ResourceLocation> recipe) {
     /** How a pattern runs. */
     public enum Kind {
         /** A crafting-table recipe, run by an assembler next to a provider. */

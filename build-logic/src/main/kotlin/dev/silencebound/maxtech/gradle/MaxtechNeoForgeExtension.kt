@@ -64,14 +64,17 @@ abstract class MaxtechNeoForgeExtension @Inject constructor(private val project:
         val modId = modIdFor(neoforge.modGroupName)
         val neoforgeSourceSets = neoforge.extensions.getByType<SourceSetContainer>()
         val neoforgeApi = neoforgeSourceSets.findByName(NEOFORGE_API_SOURCE_SET)
+        val gametestShim = neoforgeSourceSets.findByName(GAMETEST_SHIM)
         val mod = project.extensions.getByType<NeoForgeExtension>().mods.maybeCreate(modId).apply {
             sourceSet(neoforgeSourceSets.getByName(SourceSet.MAIN_SOURCE_SET_NAME))
             neoforgeApi?.let { sourceSet(it) }
+            gametestShim?.let { sourceSet(it) }
             sourceSetsOf(common).forEach { sourceSet(it) }
         }
         val commonTasks = listOf(common.tasks.named("classes"), common.tasks.named("apiClasses"))
         val neoforgeTasks = listOf(neoforge.tasks.named("classes")) +
-            listOfNotNull(neoforgeApi?.let { neoforge.tasks.named(it.classesTaskName) })
+            listOfNotNull(neoforgeApi?.let { neoforge.tasks.named(it.classesTaskName) }) +
+            listOfNotNull(gametestShim?.let { neoforge.tasks.named(it.classesTaskName) })
         val classesTasks = if (neoforge == project) commonTasks else neoforgeTasks + commonTasks
         return mod to classesTasks
     }

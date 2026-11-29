@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#c:ingots/copper",
-    "D": "#maxtech_storage:display_glass",
-    "Q": "#c:gems/lumen_quartz",
-    "X": "#c:chests"
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "Q": {
+      "tag": "c:gems/lumen_quartz"
+    },
+    "X": {
+      "tag": "c:chests"
+    }
   },
   "pattern": [
     "QDQ",
@@ -13,6 +21,7 @@
     "QCQ"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:storage_chest"
   }
 }

@@ -17,6 +17,7 @@
       "translate": "advancements.maxtech_storage.guide.fuel_generator.description"
     },
     "icon": {
+      "count": 1,
       "id": "maxtech_storage:fuel_generator"
     },
     "title": {

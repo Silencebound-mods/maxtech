@@ -10,7 +10,7 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class GogglesView {
     /** The overlay's channel; each refresh replaces the last. */
-    public static final Identifier CHANNEL = MaxtechStorage.id("goggles");
+    public static final ResourceLocation CHANNEL = MaxtechStorage.id("goggles");
     /** How far from the wearer the overlay draws nodes, per axis; smaller than the analyzer's, as it is resent. */
     public static final int RADIUS = 24;
     /** Most shapes one overlay sends, a quarter of Lib's limit, since the goggles resend it. */

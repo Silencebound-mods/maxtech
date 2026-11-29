@@ -35,8 +35,9 @@ public final class HubContent {
             "advanced_signal_processor");
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<HubBlockEntity>> BLOCK_ENTITY = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("storage_hub",
-                    () -> new BlockEntityType<>(HubBlockEntity::new, Set.of(TIER_1.get(), TIER_2.get(), TIER_3.get())));
+            .registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+            .register("storage_hub", () -> new BlockEntityType<>(HubBlockEntity::new,
+                    Set.of(TIER_1.get(), TIER_2.get(), TIER_3.get()), null));
 
     private HubContent() {
     }

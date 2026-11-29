@@ -29,7 +29,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -56,7 +55,13 @@ public final class AnalyzerItem extends Item {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, @Nullable EquipmentSlot slot) {
+    public void inventoryTick(ItemStack stack, net.minecraft.world.level.Level portLevel, Entity owner, int portSlot,
+            boolean portSelected) {
+        if (!(portLevel instanceof ServerLevel level)) {
+            return;
+        }
+        @Nullable
+        EquipmentSlot slot = dev.silencebound.maxtech.storage.shim.TickSlots.of(portSlot, portSelected);
         if (slot != EquipmentSlot.MAINHAND || !(owner instanceof Player player)
                 || (level.getGameTime() + player.getId()) % READOUT_INTERVAL != 0) {
             return;
@@ -68,7 +73,7 @@ public final class AnalyzerItem extends Item {
         Component line = readout(new BlockInfoRequest(level, hit.getBlockPos(), hit.getDirection(), hit.getLocation(),
                 BlockInfoRequest.Detail.BRIEF));
         if (line != null) {
-            player.sendOverlayMessage(line);
+            player.displayClientMessage(line, true);
         }
     }
 
@@ -130,13 +135,13 @@ public final class AnalyzerItem extends Item {
         if (player == null) {
             return InteractionResult.PASS;
         }
-        if (player.getCooldowns().isOnCooldown(stack)) {
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) {
             // Not PASS: the block's own use would run instead.
             return InteractionResult.FAIL;
         }
         if (context.getLevel() instanceof ServerLevel level) {
             // Holding use repeats every 4 ticks; the cooldown keeps that from flooding the chat.
-            player.getCooldowns().addCooldown(stack, READOUT_INTERVAL);
+            player.getCooldowns().addCooldown(stack.getItem(), READOUT_INTERVAL);
             BlockPos pos = context.getClickedPos();
             NetworkState network = networkAt(level, pos);
             if (network != null && player instanceof ServerPlayer serverPlayer && player.isShiftKeyDown()) {
@@ -174,26 +179,32 @@ public final class AnalyzerItem extends Item {
      * diagnostic report above, which {@code onItemUseFirst} handles first.
      */
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         ItemStack other = player.getItemInHand(
                 hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
         if (!ItemAnalysis.analysable(other)) {
             return InteractionResult.PASS;
         }
         ItemStack analyzer = player.getItemInHand(hand);
-        if (player.getCooldowns().isOnCooldown(analyzer)) {
+        if (player.getCooldowns().isOnCooldown(analyzer.getItem())) {
             return InteractionResult.FAIL;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            player.getCooldowns().addCooldown(analyzer, READOUT_INTERVAL);
+            player.getCooldowns().addCooldown(analyzer.getItem(), READOUT_INTERVAL);
             ItemAnalysis.analyse(serverPlayer, other);
         }
         return InteractionResult.SUCCESS;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> builder = portLines::add;
         builder.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

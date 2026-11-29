@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.api.energy;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -21,7 +21,7 @@ public final class EnergyNetworks {
      * NeoForge addon reaches it with {@code BlockCapability.createSided(ENDPOINT_CAPABILITY, EnergyEndpoint.class)}.
      * The block's own info provider should not add energy lines: Lib adds them under the provider's.
      */
-    public static final Identifier ENDPOINT_CAPABILITY = Identifier.fromNamespaceAndPath("maxtech_lib",
+    public static final ResourceLocation ENDPOINT_CAPABILITY = ResourceLocation.fromNamespaceAndPath("maxtech_lib",
             "energy_endpoint");
 
     private static volatile Function<ServerLevel, EnergyScheduler> levels = level -> {

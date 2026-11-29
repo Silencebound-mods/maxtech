@@ -111,7 +111,7 @@ public final class DataCrystalContent {
      */
     private static BlockEntry<AmethystClusterBlock, BlockItem> cluster(String name, String english, float height,
             float width, int light, SoundType sound) {
-        return ModContent.CONTENT.block(name, p -> new AmethystClusterBlock(height, width, p))
+        return ModContent.CONTENT.block(name, p -> new AmethystClusterBlock(height, (16.0F - width) / 2.0F, p))
                 .properties(p -> p.mapColor(MapColor.COLOR_CYAN).forceSolidOn().noOcclusion().sound(sound)
                         .strength(1.5F).lightLevel(state -> light).pushReaction(PushReaction.DESTROY))
                 .simpleItem().lang(english).tag(BlockTags.MINEABLE_WITH_PICKAXE).creativeTab().register();

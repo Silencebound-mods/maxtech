@@ -1,3 +1,4 @@
+// port-override: base=adc8082478c4d78c
 package dev.silencebound.maxtech.lib.neoforge.compat.viewer;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
@@ -13,11 +14,14 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
+import net.neoforged.neoforge.client.event.RecipesUpdatedEvent;
 
 /**
- * The machine recipes the server sent this client ({@link MachineRecipeSync}), per registered type. Replaced on each
- * sync, cleared on logout. Client thread.
+ * The machine recipes the server sent this client, per registered type. Replaced on each sync, cleared on logout.
+ * Client thread.
+ * <p>
+ * 1.21.1 port: 1.21.1 sends every recipe to clients, so there is no {@code MachineRecipeSync}; the list is read from
+ * the client's recipe manager when {@code RecipesUpdatedEvent} fires (26.1: {@code RecipesReceivedEvent}).
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID, value = Dist.CLIENT)
 public final class ClientMachineRecipes {
@@ -33,12 +37,11 @@ public final class ClientMachineRecipes {
 
     // Highest priority so the list is current before a recipe viewer reloads on the same event.
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    static void onRecipesReceived(RecipesReceivedEvent event) {
+    static void onRecipesUpdated(RecipesUpdatedEvent event) {
         Map<MachineRecipeType, List<RecipeHolder<MachineRecipe>>> received = new HashMap<>();
         for (MachineRecipeViews.Entry entry : MachineRecipeViews.entries()) {
-            if (event.getRecipeTypes().contains(entry.type().recipeType())) {
-                received.put(entry.type(), List.copyOf(event.getRecipeMap().byType(entry.type().recipeType())));
-            }
+            received.put(entry.type(),
+                    List.copyOf(event.getRecipeManager().getAllRecipesFor(entry.type().recipeType())));
         }
         recipes = received;
     }

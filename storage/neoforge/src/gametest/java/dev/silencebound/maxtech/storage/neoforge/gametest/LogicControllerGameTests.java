@@ -45,21 +45,21 @@ import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The Logic Controller (M7L area B): graphs and their memory survive saving, loading and the dropped item and act the
@@ -69,7 +69,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicControllerGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -152,13 +152,14 @@ public final class LogicControllerGameTests {
     }
 
     static LogicControllerBlockEntity entity(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, LogicControllerBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                LogicControllerBlockEntity.class);
     }
 
     static NetworkState network(GameTestHelper helper, LogicControllerBlockEntity entity) {
         NetworkState network = entity.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the logic controller is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the logic controller is in no network");
         }
         return network;
     }
@@ -171,10 +172,9 @@ public final class LogicControllerGameTests {
         }
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity,
-            int graph) {
-        return entity.worker().evaluator(graph)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph " + graph + " is paused")));
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int graph) {
+        return entity.worker().evaluator(graph).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
     }
 
     private static List<String> described(List<LogicAction> actions) {
@@ -187,7 +187,7 @@ public final class LogicControllerGameTests {
 
     /** Waits until graph 0 has run at least once since it was set. */
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        helper.assertTrue(evaluator(helper, entity, 0).runs() > 0, "graph 0 has not run yet");
+        helper.assertTrue(evaluator(entity, 0).runs() > 0, "graph 0 has not run yet");
     }
 
     // ---- tests
@@ -224,8 +224,7 @@ public final class LogicControllerGameTests {
                             "graphs in the dropped item");
                     helper.setBlock(pos, Blocks.AIR);
                     helper.setBlock(pos, LogicContent.CONTROLLER.get());
-                    entity(helper, pos).loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved[0]));
+                    entity(helper, pos).loadCustomOnly(saved[0], helper.getLevel().registryAccess());
                     helper.setBlock(dropPos, LogicContent.CONTROLLER.get());
                     entity(helper, dropPos).applyComponentsFromItemStack(drops.getFirst());
                 }).thenWaitUntil(() -> {
@@ -234,7 +233,7 @@ public final class LogicControllerGameTests {
                 }).thenIdle(5).thenExecute(() -> {
                     for (BlockPos at : List.of(pos, dropPos)) {
                         LogicControllerBlockEntity loaded = entity(helper, at);
-                        LogicEvaluator<LogicKey> evaluator = evaluator(helper, loaded, 0);
+                        LogicEvaluator<LogicKey> evaluator = evaluator(loaded, 0);
                         helper.assertValueEqual(loaded.worker().name(0), "Lamps", "name");
                         helper.assertValueEqual(evaluator.value(evaluator.graph().slot(4, "count")), 1L,
                                 "the counter kept its count");
@@ -417,19 +416,19 @@ public final class LogicControllerGameTests {
             entity.worker().setGraph(1, "Full", crossesNotify(COBBLE, 10, "full"));
         }).thenWaitUntil(() -> {
             ran(helper, entity);
-            helper.assertTrue(evaluator(helper, entity, 1).runs() > 0, "graph 1 ran");
+            helper.assertTrue(evaluator(entity, 1).runs() > 0, "graph 1 ran");
         }).thenExecute(() -> {
-            runs[0] = evaluator(helper, entity, 0).runs();
-            runs[1] = evaluator(helper, entity, 1).runs();
+            runs[0] = evaluator(entity, 0).runs();
+            runs[1] = evaluator(entity, 1).runs();
             network(helper, entity).setQuarantined(true);
         }).thenIdle(3).thenExecute(() -> helper.setBlock(NetworkGameTests.at(3).above(), Blocks.REDSTONE_BLOCK))
                 .thenIdle(10).thenExecute(() -> {
-                    helper.assertValueEqual(evaluator(helper, entity, 0).runs(), runs[0], "runs while down");
+                    helper.assertValueEqual(evaluator(entity, 0).runs(), runs[0], "runs while down");
                     helper.assertValueEqual(entity.worker().actions().size(), 0, "actions while down");
                     network(helper, entity).setQuarantined(false);
                 }).thenIdle(10).thenExecute(() -> {
-                    helper.assertValueEqual(evaluator(helper, entity, 0).runs(), runs[0] + 1, "graph 0 rechecks");
-                    helper.assertValueEqual(evaluator(helper, entity, 1).runs(), runs[1] + 1, "graph 1 rechecks");
+                    helper.assertValueEqual(evaluator(entity, 0).runs(), runs[0] + 1, "graph 0 rechecks");
+                    helper.assertValueEqual(evaluator(entity, 1).runs(), runs[1] + 1, "graph 1 rechecks");
                     helper.assertValueEqual(described(entity.worker().actions()), List.of("notify \"lever\" 3"),
                             "the change seen once back");
                 }).thenSucceed();
@@ -450,8 +449,8 @@ public final class LogicControllerGameTests {
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core)
                 .setSecurity(SecuritySettings.DEFAULT
-                        .withPlayer(crafter.getUUID(), crafter.getGameProfile().name(), AccessLevel.CRAFT)
-                        .withPlayer(logician.getUUID(), logician.getGameProfile().name(), AccessLevel.LOGIC));
+                        .withPlayer(crafter.getUUID(), crafter.getGameProfile().getName(), AccessLevel.CRAFT)
+                        .withPlayer(logician.getUUID(), logician.getGameProfile().getName(), AccessLevel.LOGIC));
         helper.startSequence().thenWaitUntil(() -> {
             network(helper, entity);
             helper.assertTrue(NetworkGameTests.controllerEntity(helper, core).secured(), "module active");
@@ -482,10 +481,12 @@ public final class LogicControllerGameTests {
         SensorGameTests.ownNetwork(helper, core);
         helper.setBlock(NetworkGameTests.at(2),
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        SensorBlockEntity sensor = helper.getBlockEntity(NetworkGameTests.at(2), SensorBlockEntity.class);
+        SensorBlockEntity sensor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(2), SensorBlockEntity.class);
         sensor.setLabel(DeviceLabel.of("tank", null));
         helper.setBlock(NetworkGameTests.at(3), Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(NetworkGameTests.at(3), ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(3), ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
         chest.setChanged();
         helper.setBlock(NetworkGameTests.at(0), LogicContent.CONTROLLER.get());
@@ -529,7 +530,8 @@ public final class LogicControllerGameTests {
             long time = helper.getLevel().getGameTime();
             ControllerLog.Update log = menu[0].logUpdate(time);
             if (log == null) {
-                throw helper.assertionException(Component.literal("expected the log once the screen opened"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "expected the log once the screen opened");
             }
             helper.assertValueEqual(log.containerId(), 20, "container");
             ControllerLog.Rule rule = log.rules().getFirst();
@@ -553,7 +555,7 @@ public final class LogicControllerGameTests {
                     new Graph().node(1, NodeTypes.NOTIFY, s -> s.withText("text", "lonely")).build());
             ControllerLog.Update broken = menu[0].logUpdate(time + 2L * ControllerLog.INTERVAL);
             if (broken == null) {
-                throw helper.assertionException(Component.literal("expected the log after a save"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("expected the log after a save");
             }
             ControllerLog.Rule paused = broken.rules().getFirst();
             helper.assertTrue(!paused.errors().isEmpty(), "the errors: " + paused);
@@ -586,7 +588,8 @@ public final class LogicControllerGameTests {
                     screen.selectCard(1);
                     CardPayloads.Card card = screen.cardUpdate(time);
                     if (card == null) {
-                        throw helper.assertionException(Component.literal("expected the card once a rule is picked"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                "expected the card once a rule is picked");
                     }
                     helper.assertValueEqual(card.containerId(), 22, "container");
                     helper.assertValueEqual(card.index(), 1, "the picked rule");
@@ -603,7 +606,8 @@ public final class LogicControllerGameTests {
                     helper.assertTrue(screen.logUpdate(next) != null, "the save rebuilds the log");
                     CardPayloads.Card again = screen.cardUpdate(next);
                     if (again == null) {
-                        throw helper.assertionException(Component.literal("expected the card again after a save"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                "expected the card again after a save");
                     }
                     helper.assertValueEqual(LogicEditing.decode(helper.getLevel().registryAccess(), again.graph())
                             .map(graph -> graph.nodes().size()).orElse(-1), 1, "the saved graph");

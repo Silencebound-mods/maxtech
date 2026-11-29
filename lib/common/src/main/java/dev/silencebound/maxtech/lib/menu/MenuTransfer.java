@@ -9,29 +9,29 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.phys.Vec3;
 // Shift-clicks and bucket clicks are NeoForge transfers between the player and Lib's inventories (ADR-0002).
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.CombinedResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.CombinedResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.RangedResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.RangedResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidUtil;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
+import dev.silencebound.maxtech.lib.shim.transfer.item.PlayerInventoryWrapper;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.resource.ResourceStack;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.ResourceStack;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**

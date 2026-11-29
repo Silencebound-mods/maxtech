@@ -15,7 +15,7 @@ import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import dev.silencebound.maxtech.storage.crafting.job.JobNotice;
 import dev.silencebound.maxtech.storage.crafting.job.JobNotices;
@@ -38,13 +38,13 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Who hears about crafting jobs (B09 item 21d): the requester gets each live state once (waiting for a CPU, running)
@@ -140,7 +140,8 @@ public final class JobNoticeGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(STICKS));
         helper.setBlock(TERMINAL, TerminalContent.TERMINAL.get());
         if (cpu) {
@@ -150,9 +151,10 @@ public final class JobNoticeGameTests {
     }
 
     private static NetworkState network(GameTestHelper helper) {
-        NetworkState network = helper.getBlockEntity(TERMINAL, TerminalBlockEntity.class).network();
+        NetworkState network = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class).network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the terminal is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal is in no network");
         }
         return network;
     }
@@ -181,10 +183,11 @@ public final class JobNoticeGameTests {
         return held;
     }
 
-    private static JobToastPayload last(GameTestHelper helper, ServerPlayer player) {
+    private static JobToastPayload last(ServerPlayer player) {
         List<JobToastPayload> list = sent(player);
         if (list.isEmpty()) {
-            throw helper.assertionException(Component.literal("nothing sent to " + player.getGameProfile().name()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("nothing sent to " + player.getGameProfile().getName()));
         }
         return list.getLast();
     }
@@ -203,12 +206,12 @@ public final class JobNoticeGameTests {
             id[0] = submit(helper, requester, 8);
         }).thenWaitUntil(() -> helper.assertValueEqual(host.pushed, 2, "both crafts sent"))
                 .thenExecute(() -> offerSticks(helper, 8))
-                .thenWaitUntil(() -> helper.assertValueEqual(last(helper, requester).notice(), JobNotice.DONE, "done"))
+                .thenWaitUntil(() -> helper.assertValueEqual(last(requester).notice(), JobNotice.DONE, "done"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(notices(requester),
                             List.of(JobNotice.WAITING_CPU, JobNotice.RUNNING, JobNotice.DONE),
                             "each state once, in order");
-                    JobToastPayload done = last(helper, requester);
+                    JobToastPayload done = last(requester);
                     helper.assertTrue(done.toast(), "done toasts");
                     helper.assertValueEqual(done.job(), id[0], "names the job");
                     helper.assertValueEqual(done.requester(), "", "the requester's own notice");
@@ -231,10 +234,9 @@ public final class JobNoticeGameTests {
             submit(helper, requester, 8);
         }).thenWaitUntil(() -> helper.assertValueEqual(host.pushed, 1, "the one craft sent"))
                 .thenExecute(() -> offerSticks(helper, 4))
-                .thenWaitUntil(
-                        () -> helper.assertValueEqual(last(helper, requester).notice(), JobNotice.MISSING, "stopped"))
+                .thenWaitUntil(() -> helper.assertValueEqual(last(requester).notice(), JobNotice.MISSING, "stopped"))
                 .thenExecute(() -> {
-                    JobToastPayload stopped = last(helper, requester);
+                    JobToastPayload stopped = last(requester);
                     helper.assertTrue(stopped.toast(), "a stop toasts");
                     helper.assertValueEqual(stopped.missing(), Optional.of(new CraftingPlanner.Root(PLANKS, 2)),
                             "names the missing planks");
@@ -244,8 +246,8 @@ public final class JobNoticeGameTests {
                     SENT.remove(requester.getUUID());
                     JobNotices.loggedIn(requester);
                     helper.assertValueEqual(notices(requester), List.of(JobNotice.MISSING), "resent on login");
-                    helper.assertTrue(!last(helper, requester).toast(), "without a toast");
-                    helper.assertValueEqual(last(helper, requester).missing(), stopped.missing(), "with the planks");
+                    helper.assertTrue(!last(requester).toast(), "without a toast");
+                    helper.assertValueEqual(last(requester).missing(), stopped.missing(), "with the planks");
                     offline(requester);
                 }).thenSucceed();
     }
@@ -279,12 +281,12 @@ public final class JobNoticeGameTests {
             helper.assertTrue(!sent(requester).getFirst().toast(), "without a toast");
             helper.assertTrue(JobNotices.tracked(helper.getLevel(), ids[0]), "kept again");
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), ids[0], canceller.getUUID()), "cancelled by another");
-            JobToastPayload other = last(helper, requester);
+            JobToastPayload other = last(requester);
             helper.assertValueEqual(other.notice(), JobNotice.CANCELLED, "cancelled");
             helper.assertTrue(other.toast(), "someone else's cancel toasts");
             helper.assertValueEqual(other.by(), "notice_canceller", "names who");
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), ids[1], requester.getUUID()), "cancelled by self");
-            JobToastPayload own = last(helper, requester);
+            JobToastPayload own = last(requester);
             helper.assertValueEqual(own.notice(), JobNotice.CANCELLED, "cancelled too");
             helper.assertTrue(!own.toast(), "their own cancel does not toast");
             helper.assertValueEqual(sent(canceller).size(), 0, "nothing for the canceller");
@@ -307,11 +309,14 @@ public final class JobNoticeGameTests {
         helper.setBlock(providerPos.south(), AssemblerContent.ASSEMBLER.get());
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.SOUTH));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(providerPos, PatternProviderBlockEntity.class);
-        provider.logic().slots().setItem(0, PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.CRAFTING,
-                List.of(new PatternInput(new PatternIngredient.Exact(LOG), 1, Optional.empty(), false)),
-                List.of(new PatternOutput(PLANKS, 4, 1f)), Optional.of(Identifier.withDefaultNamespace("crafting")),
-                Optional.of(Identifier.withDefaultNamespace("oak_planks")))));
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class);
+        provider.logic().slots().setItem(0,
+                PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.CRAFTING,
+                        List.of(new PatternInput(new PatternIngredient.Exact(LOG), 1, Optional.empty(), false)),
+                        List.of(new PatternOutput(PLANKS, 4, 1f)),
+                        Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
+                        Optional.of(ResourceLocation.withDefaultNamespace("oak_planks")))));
         provider.logic().setLockMode(LockMode.UNTIL_PULSE);
         ServerPlayer requester = online(helper, "notice_locked");
         helper.startSequence().thenWaitUntil(() -> {
@@ -323,16 +328,17 @@ public final class JobNoticeGameTests {
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, PLANKS, 12);
             JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(requester.getUUID()));
-        }).thenWaitUntil(() -> helper.assertValueEqual(last(helper, requester).notice(), JobNotice.PROVIDER_LOCKED,
-                "held by the lock")).thenExecute(() -> {
-                    helper.assertTrue(last(helper, requester).toast(), "the first hold toasts");
+        }).thenWaitUntil(
+                () -> helper.assertValueEqual(last(requester).notice(), JobNotice.PROVIDER_LOCKED, "held by the lock"))
+                .thenExecute(() -> {
+                    helper.assertTrue(last(requester).toast(), "the first hold toasts");
                     helper.setBlock(signal, Blocks.REDSTONE_BLOCK);
                 }).thenWaitUntil(() -> helper.assertValueEqual(held(requester), 2, "held a second time"))
                 .thenExecute(() -> {
-                    helper.assertTrue(!last(helper, requester).toast(), "the second hold of the same job is quiet");
+                    helper.assertTrue(!last(requester).toast(), "the second hold of the same job is quiet");
                     helper.setBlock(signal, Blocks.AIR);
                 }).thenIdle(5).thenExecute(() -> helper.setBlock(signal, Blocks.REDSTONE_BLOCK))
-                .thenWaitUntil(() -> helper.assertValueEqual(last(helper, requester).notice(), JobNotice.DONE, "done"))
+                .thenWaitUntil(() -> helper.assertValueEqual(last(requester).notice(), JobNotice.DONE, "done"))
                 .thenExecute(() -> {
                     List<JobNotice> heard = notices(requester);
                     int first = heard.indexOf(JobNotice.PROVIDER_LOCKED);
@@ -367,8 +373,8 @@ public final class JobNoticeGameTests {
             helper.assertValueEqual(sent(member).size(), 0, "no live states for the team");
             // Not by a player (logic, a lost CPU): the toast goes to the whole team.
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancelled");
-            helper.assertValueEqual(last(helper, requester).notice(), JobNotice.CANCELLED, "the requester hears it");
-            JobToastPayload shared = last(helper, member);
+            helper.assertValueEqual(last(requester).notice(), JobNotice.CANCELLED, "the requester hears it");
+            JobToastPayload shared = last(member);
             helper.assertValueEqual(shared.notice(), JobNotice.CANCELLED, "the team member hears it");
             helper.assertTrue(shared.toast(), "with a toast");
             helper.assertValueEqual(shared.requester(), "notice_lead", "naming whose job");

@@ -19,20 +19,20 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; port moves are transfer transactions (ADR-0002, ADR-0018).
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandlerUtil;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -138,9 +138,9 @@ final class EnergyChannel extends PortChannel {
     @Override
     void load(ValueInput input) {
         Optional<ValueInput> child = input.child(REMAINDER);
-        long held = child.map(c -> c.getLongOr(HELD, 0L)).orElse(0L);
-        int fe = child.map(c -> c.getIntOr(HELD_FE, 0)).orElse(0);
-        int mu = child.map(c -> c.getIntOr(HELD_MU, 0)).orElse(0);
+        long held = child.map(c -> dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(c, HELD, 0L)).orElse(0L);
+        int fe = child.map(c -> dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(c, HELD_FE, 0)).orElse(0);
+        int mu = child.map(c -> dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(c, HELD_MU, 0)).orElse(0);
         if (held > 0 && fe >= 1 && mu >= 1) {
             remainder.use(new FeRate(fe, mu));
             remainder.restore(held);

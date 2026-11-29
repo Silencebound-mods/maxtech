@@ -46,7 +46,7 @@ final class RecoveryEvents {
         if (event.getEntity() instanceof ItemEntity entity && entity.getItem().getItem() instanceof StorageCellItem
                 && event.getLevel() instanceof ServerLevel level
                 && entity.getRemovalReason() == Entity.RemovalReason.DISCARDED
-                && entity.getY() < level.getMinY() - 64) {
+                && entity.getY() < level.getMinBuildHeight() - 64) {
             CellRecovery.lost(level, entity.getItem());
         }
     }

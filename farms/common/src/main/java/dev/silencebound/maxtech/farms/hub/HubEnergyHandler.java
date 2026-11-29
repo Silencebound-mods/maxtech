@@ -5,13 +5,13 @@ import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import java.util.ArrayDeque;
 import java.util.function.Supplier;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; other mods charge the hub through it.
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * The lab hub's MU store as NeoForge's FE capability, at Lib's FE rate, so other mods' generators and cables charge it.

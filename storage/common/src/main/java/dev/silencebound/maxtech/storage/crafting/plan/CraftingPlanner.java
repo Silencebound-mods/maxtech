@@ -30,7 +30,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.level.material.Fluid;
 import org.jspecify.annotations.Nullable;
 
@@ -306,7 +306,7 @@ public final class CraftingPlanner {
                 boolean returned = PatternReturns.returned(pattern, i);
                 inputs.add(new Planner.Input<>(candidates, input.amount(), returned));
                 if (!returned && PatternTable.hasRemainders(pattern) && candidates.getFirst() instanceof ItemKey item) {
-                    ItemStackTemplate remainder = item.item().getCraftingRemainder(item.toStack(1));
+                    ItemStackTemplate remainder = dev.silencebound.maxtech.storage.shim.Remainders.of(item.toStack(1));
                     if (remainder != null) {
                         if (remainders == null) {
                             remainders = new ArrayList<>(1);
@@ -346,14 +346,14 @@ public final class CraftingPlanner {
 
         private static Optional<StackKey> firstOfTag(PatternIngredient ingredient) {
             if (ingredient instanceof PatternIngredient.ItemTag tag) {
-                Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.get(tag.tag());
+                Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag.tag());
                 if (set.isPresent()) {
                     for (Holder<Item> holder : set.get()) {
                         return Optional.of(ItemKey.of(holder.value()));
                     }
                 }
             } else if (ingredient instanceof PatternIngredient.FluidTag tag) {
-                Optional<HolderSet.Named<Fluid>> set = BuiltInRegistries.FLUID.get(tag.tag());
+                Optional<HolderSet.Named<Fluid>> set = BuiltInRegistries.FLUID.getTag(tag.tag());
                 if (set.isPresent()) {
                     for (Holder<Fluid> holder : set.get()) {
                         return Optional.of(FluidKey.of(holder.value()));

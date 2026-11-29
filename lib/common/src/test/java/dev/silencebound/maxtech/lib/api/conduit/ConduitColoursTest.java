@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
+import net.minecraft.resources.ResourceLocation;
+import dev.silencebound.maxtech.lib.shim.misc.ARGB;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class ConduitColoursTest {
     }
 
     private static ConduitType type(String network, int colour) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", network), "basic", colour,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", network), "basic", colour,
                 ConduitColoursTest::noItem);
     }
 

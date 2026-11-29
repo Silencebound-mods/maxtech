@@ -22,15 +22,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -39,16 +39,16 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -59,7 +59,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RollGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final BlockPos HUB = new BlockPos(1, 1, 1);
     private static final BlockPos TUBE = new BlockPos(2, 1, 1);
     static final BlockPos VAT = new BlockPos(3, 1, 1);
@@ -84,7 +84,8 @@ public final class RollGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
     }
 
@@ -93,9 +94,10 @@ public final class RollGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("rolls"),
                 FarmsConfigEnvironment.alwaysSucceeds("rolls"));
         for (String name : TESTS.keySet()) {
-            event.registerTest(MaxtechFarms.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
-                            new TestData<>(environment, STRUCTURE, 3 * cycle() + 200, 0, true)));
+            event.registerTest(MaxtechFarms.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(name)),
+                    new TestData<>(environment, STRUCTURE, 3 * cycle() + 200, 0, true)));
         }
     }
 
@@ -237,10 +239,10 @@ public final class RollGameTests {
                     // The overflow is saved with the hub.
                     BlockPos spare = new BlockPos(5, 1, 1);
                     helper.setBlock(spare, FarmsContent.LAB_HUB.get());
-                    LabHubBlockEntity copy = helper.getBlockEntity(spare, LabHubBlockEntity.class);
-                    copy.loadWithComponents(
-                            TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(),
-                                    hub.saveCustomOnly(helper.getLevel().registryAccess())));
+                    LabHubBlockEntity copy = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, spare, LabHubBlockEntity.class);
+                    copy.loadWithComponents(hub.saveCustomOnly(helper.getLevel().registryAccess()),
+                            helper.getLevel().registryAccess());
                     helper.assertValueEqual(overflow(copy, Items.BEEF) + overflow(copy, Items.LEATHER),
                             overflow(hub, Items.BEEF) + overflow(hub, Items.LEATHER), "overflow after a load");
                     helper.setBlock(spare, Blocks.AIR);
@@ -284,26 +286,28 @@ public final class RollGameTests {
                     CompoundTag saved = hub.saveCustomOnly(helper.getLevel().registryAccess());
                     helper.setBlock(HUB, Blocks.AIR);
                     helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
-                    LabHubBlockEntity loaded = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
-                    loaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved));
+                    LabHubBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, HUB, LabHubBlockEntity.class);
+                    loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
                     helper.assertValueEqual(loaded.nextRoll(), due[0], "next roll after the load");
                     // The vat keeps its own cycle across a save too.
-                    GelVatBlockEntity vat = helper.getBlockEntity(VAT, GelVatBlockEntity.class);
+                    GelVatBlockEntity vat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, VAT, GelVatBlockEntity.class);
                     helper.assertValueEqual(vat.nextRoll(), due[0], "the vat's next roll");
                     CompoundTag savedVat = vat.saveCustomOnly(helper.getLevel().registryAccess());
                     helper.setBlock(VAT, Blocks.AIR);
                     helper.setBlock(VAT, FarmsContent.GEL_VAT.get());
-                    GelVatBlockEntity loadedVat = helper.getBlockEntity(VAT, GelVatBlockEntity.class);
-                    loadedVat.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), savedVat));
+                    GelVatBlockEntity loadedVat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, VAT, GelVatBlockEntity.class);
+                    loadedVat.loadWithComponents(savedVat, helper.getLevel().registryAccess());
                     helper.assertValueEqual(loadedVat.nextRoll(), due[0], "the vat's next roll after the load");
                 }).thenWaitUntil(() -> helper.assertValueEqual(rolls(helper).rolled(), 1L, "rolled after the load"))
                 .thenExecute(() -> {
                     long now = helper.getLevel().getGameTime();
                     helper.assertTrue(now >= due[0] && now <= due[0] + 5,
                             "rolled at the saved time " + due[0] + ", now " + now);
-                    LabHubBlockEntity loaded = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+                    LabHubBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, HUB, LabHubBlockEntity.class);
                     helper.assertValueEqual(loaded.storage().tank().amount(),
                             1000 - FarmsServerConfig.rollsNutrientPerRoll(), "nutrient of the loaded hub");
                 }).thenSucceed();
@@ -321,7 +325,8 @@ public final class RollGameTests {
         helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "two left in the hand");
         use(helper, player, player.getMainHandItem(), VAT);
         helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "a full vat takes no second one");
-        ItemStack crop = SpecimenItem.of(Specimen.fresh(SpecimenKind.CROP, Identifier.withDefaultNamespace("wheat")));
+        ItemStack crop = SpecimenItem
+                .of(Specimen.fresh(SpecimenKind.CROP, ResourceLocation.withDefaultNamespace("wheat")));
         helper.assertFalse(GelVatBlockEntity.accepts(crop), "a crop specimen is not a mob");
         helper.assertFalse(GelVatBlockEntity.accepts(specimen("wither")), "bosses are refused");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -352,7 +357,8 @@ public final class RollGameTests {
         BlockPos below = helper.absolutePos(place.below());
         item.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(below), Direction.UP, below, false)));
-        GelVatBlockEntity placed = helper.getBlockEntity(place, GelVatBlockEntity.class);
+        GelVatBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                place, GelVatBlockEntity.class);
         helper.assertTrue(ItemStack.isSameItemSameComponents(placed.specimen(), specimen("cow")),
                 "the specimen came back");
         helper.assertValueEqual(placed.nextRoll(), -1L, "a placed vat starts a fresh cycle");
@@ -366,7 +372,8 @@ public final class RollGameTests {
     /** A hub at {@link #HUB} with {@code nutrient} mB of basic medium and {@code mu} MU, and a tube beside it. */
     static LabHubBlockEntity lab(GameTestHelper helper, long nutrient, long mu) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
-        LabHubBlockEntity hub = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
+        LabHubBlockEntity hub = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, HUB,
+                LabHubBlockEntity.class);
         hub.storage().tank().set(FluidKey.of(NutrientFluids.BASIC_SOURCE.get()), nutrient);
         hub.energy().setStored(mu);
         helper.setBlock(TUBE, LabTubes.TUBE.block().get());
@@ -376,7 +383,8 @@ public final class RollGameTests {
     /** A gel vat at {@code pos} holding a fresh specimen of {@code mob} (a vanilla id), or empty for null. */
     static GelVatBlockEntity vatAt(GameTestHelper helper, BlockPos pos, @Nullable String mob) {
         helper.setBlock(pos, FarmsContent.GEL_VAT.get());
-        GelVatBlockEntity vat = helper.getBlockEntity(pos, GelVatBlockEntity.class);
+        GelVatBlockEntity vat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                GelVatBlockEntity.class);
         if (mob != null) {
             vat.setSpecimen(specimen(mob));
         }
@@ -384,13 +392,13 @@ public final class RollGameTests {
     }
 
     static ItemStack specimen(String mob) {
-        return SpecimenItem.of(Specimen.fresh(SpecimenKind.MOB, Identifier.withDefaultNamespace(mob)));
+        return SpecimenItem.of(Specimen.fresh(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace(mob)));
     }
 
     static LabRolls rolls(GameTestHelper helper) {
         LabNetwork lab = LabNetwork.at(helper.getLevel(), helper.absolutePos(TUBE)).orElse(null);
         if (lab == null) {
-            throw helper.assertionException("no lab network at the tube");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no lab network at the tube");
         }
         return lab.rolls();
     }
@@ -408,7 +416,8 @@ public final class RollGameTests {
 
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
     private static ServerPlayer player(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         player.setGameMode(GameType.SURVIVAL);
         return player;
     }

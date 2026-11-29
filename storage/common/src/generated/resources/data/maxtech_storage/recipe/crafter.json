@@ -2,12 +2,24 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#c:player_workstations/crafting_tables",
-    "G": "#maxtech_storage:display_glass",
-    "M": "#maxtech_storage:basic_memory_processor",
-    "O": "#maxtech_storage:basic_io_processor",
-    "P": "#c:plates/signal_alloy",
-    "W": "#maxtech_storage:insulated_copper_wire"
+    "C": {
+      "tag": "c:player_workstations/crafting_tables"
+    },
+    "G": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "M": {
+      "tag": "maxtech_storage:basic_memory_processor"
+    },
+    "O": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
   },
   "pattern": [
     "PGP",
@@ -15,6 +27,7 @@
     "PWP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:crafter"
   }
 }

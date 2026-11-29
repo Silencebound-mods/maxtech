@@ -4,7 +4,9 @@
   "energy_per_tick": 12,
   "inputs": [
     {
-      "ingredient": "#c:ingots/niobium"
+      "ingredient": {
+        "tag": "c:ingots/niobium"
+      }
     }
   ],
   "mode": "draw",

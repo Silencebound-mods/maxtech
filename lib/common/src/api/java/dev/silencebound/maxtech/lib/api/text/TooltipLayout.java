@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.ApiStatus;
@@ -24,7 +24,7 @@ public final class TooltipLayout implements TooltipComponent {
     private final List<Component> texts;
     private final Map<TooltipSection, Component> headers;
     private final @Nullable AccentTheme theme;
-    private final @Nullable Identifier compareGroup;
+    private final @Nullable ResourceLocation compareGroup;
     private final List<Comparison> comparisons;
 
     TooltipLayout(List<Entry> entries, Map<TooltipSection, Component> headers, @Nullable AccentTheme theme) {
@@ -32,7 +32,7 @@ public final class TooltipLayout implements TooltipComponent {
     }
 
     TooltipLayout(List<Entry> entries, Map<TooltipSection, Component> headers, @Nullable AccentTheme theme,
-            @Nullable Identifier compareGroup, List<Comparison> comparisons) {
+            @Nullable ResourceLocation compareGroup, List<Comparison> comparisons) {
         this.entries = List.copyOf(entries);
         this.compareGroup = compareGroup;
         this.comparisons = List.copyOf(comparisons);
@@ -63,7 +63,7 @@ public final class TooltipLayout implements TooltipComponent {
     /**
      * The group of items this tooltip compares with ({@link TooltipBuilder#comparesAs}); empty when it compares none.
      */
-    public Optional<Identifier> compareGroup() {
+    public Optional<ResourceLocation> compareGroup() {
         return Optional.ofNullable(compareGroup);
     }
 

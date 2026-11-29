@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
@@ -26,7 +26,7 @@ import net.minecraft.world.level.material.MapColor;
  */
 public final class WorkbenchContent {
     public static final TagKey<Item> CRAFTING_TABLES = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "player_workstations/crafting_tables"));
+            ResourceLocation.fromNamespaceAndPath("c", "player_workstations/crafting_tables"));
 
     public static final BlockEntry<CellWorkbenchBlock, BlockItem> CELL_WORKBENCH = ModContent.CONTENT
             .block("cell_workbench", CellWorkbenchBlock::new)
@@ -44,7 +44,7 @@ public final class WorkbenchContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CellWorkbenchBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("cell_workbench",
-                    () -> new BlockEntityType<>(CellWorkbenchBlockEntity::new, Set.of(CELL_WORKBENCH.get())));
+                    () -> new BlockEntityType<>(CellWorkbenchBlockEntity::new, Set.of(CELL_WORKBENCH.get()), null));
 
     private static final String GUI = "gui." + MaxtechStorage.MOD_ID + ".cell_workbench.";
     public static final String CASING_KEY = GUI + "casing";

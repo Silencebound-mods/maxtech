@@ -17,7 +17,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BucketItem;
@@ -78,7 +78,21 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
         }
         // Shown in the screen's upgrades flyout (B09 item 21b).
         addSlot(new CardSlot(card, DeviceTabLayout.slotX(WIDTH, 0), DeviceTabLayout.slotY(0), cardShown));
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         for (int i = 0; i < amounts.length; i++) {
             fluidAmounts[i] = amounts[i];
             addDataSlot(amounts[i]);
@@ -153,16 +167,16 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
 
     /** The ghost slots take what the class comment says; nothing real moves. */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
         if (slotIndex == CARD_SLOT && !canChange(player)) {
             return;
         }
         if (slotIndex >= 0 && slotIndex < CARD_SLOT) {
             if (slotIndex < HELD_START && canChange(player)) {
-                if (containerInput == ContainerInput.PICKUP) {
+                if (containerInput == ClickType.PICKUP) {
                     config.setItem(slotIndex,
                             ghostClick(slotIndex, config.getItem(slotIndex), getCarried(), buttonNum == 1));
-                } else if (containerInput == ContainerInput.QUICK_MOVE) {
+                } else if (containerInput == ClickType.QUICK_MOVE) {
                     config.setItem(slotIndex, ItemStack.EMPTY);
                 }
             }

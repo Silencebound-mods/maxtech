@@ -23,7 +23,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
@@ -95,14 +95,17 @@ public final class ExportGameTests {
 
     private static TerminalMenu open(GameTestHelper helper, ServerPlayer player, int containerId) {
         TerminalMenu menu = TerminalMenu.server(containerId, player.getInventory(),
-                helper.getBlockEntity(TERMINAL, TerminalBlockEntity.class), update -> {
+                dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, TERMINAL,
+                        TerminalBlockEntity.class),
+                update -> {
                 });
         player.containerMenu = menu;
         return menu;
     }
 
     private static boolean ready(GameTestHelper helper) {
-        NetworkState network = helper.getBlockEntity(TERMINAL, TerminalBlockEntity.class).network();
+        NetworkState network = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, TERMINAL, TerminalBlockEntity.class).network();
         return network != null && network.isPowered();
     }
 
@@ -117,14 +120,14 @@ public final class ExportGameTests {
         return count;
     }
 
-    private static ItemStack written(GameTestHelper helper, ServerPlayer player) {
+    private static ItemStack written(ServerPlayer player) {
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
             if (stack.is(Items.WRITTEN_BOOK)) {
                 return stack;
             }
         }
-        throw helper.assertionException(Component.literal("no written book in the inventory"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException("no written book in the inventory");
     }
 
     /**
@@ -197,7 +200,7 @@ public final class ExportGameTests {
                     helper.assertValueEqual(ExportOutputs.Result.BOOK_WRITTEN, outcome.result(), "written");
                     helper.assertValueEqual(ExportOutputs.MAX_BOOK_ENTRIES, outcome.count(), "entries written");
                     WrittenBookContent content = Objects
-                            .requireNonNull(written(helper, owner).get(DataComponents.WRITTEN_BOOK_CONTENT));
+                            .requireNonNull(written(owner).get(DataComponents.WRITTEN_BOOK_CONTENT));
                     helper.assertValueEqual(ExportOutputs.MAX_PAGES, content.pages().size(), "pages bounded");
                     String last = content.pages().getLast().raw().getString();
                     helper.assertTrue(last.contains(String.valueOf(kinds + 1 - ExportOutputs.MAX_BOOK_ENTRIES)),
@@ -208,12 +211,12 @@ public final class ExportGameTests {
 
                     ExportOutputs.resetCooldowns();
                     owner.getInventory().add(new ItemStack(Items.WRITABLE_BOOK));
-                    owner.getInventory().removeItem(written(helper, owner));
+                    owner.getInventory().removeItem(written(owner));
                     List<StackKey> shown = List.of(ItemKey.of(Items.BARRIER), FluidKey.of(Fluids.WATER),
                             FluidKey.of(Fluids.WATER));
                     outcome = ExportOutputs.writeBook(owner, 6, false, shown);
                     helper.assertValueEqual(1, outcome.count(), "only the water the network holds, once");
-                    content = Objects.requireNonNull(written(helper, owner).get(DataComponents.WRITTEN_BOOK_CONTENT));
+                    content = Objects.requireNonNull(written(owner).get(DataComponents.WRITTEN_BOOK_CONTENT));
                     helper.assertValueEqual(1, content.pages().size(), "one page");
                 }).thenSucceed();
     }

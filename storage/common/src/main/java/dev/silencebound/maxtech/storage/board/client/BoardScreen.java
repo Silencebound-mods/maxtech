@@ -22,11 +22,11 @@ import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -219,8 +219,10 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
     }
 
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        super.extractTooltip(graphics, mouseX, mouseY);
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         if (minecraft == null) {
             return;
         }
@@ -305,7 +307,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
         EditBox box = search;
         if (box != null && box.isFocused() && !event.isEscape()) {
             // Printable keys arrive through charTyped; this keeps "e" from closing the screen.
-            box.keyPressed(event);
+            box.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
         return super.keyPressed(event);

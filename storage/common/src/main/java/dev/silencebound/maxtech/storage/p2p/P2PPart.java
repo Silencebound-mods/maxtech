@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.p2p;
 
+import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
@@ -14,8 +15,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -75,11 +76,11 @@ public final class P2PPart extends CablePart implements P2PDevice {
 
     /** The linking tool sets the link. */
     @Override
-    public InteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
+    public ItemInteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
         if (stack.getItem() instanceof P2PLinkerItem) {
-            return P2PLinkerItem.use(this, player, stack);
+            return dev.silencebound.maxtech.storage.shim.ItemResults.item(P2PLinkerItem.use(this, player, stack));
         }
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override

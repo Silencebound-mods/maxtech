@@ -8,11 +8,11 @@ import java.util.Optional;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeOutput;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 import org.jspecify.annotations.Nullable;
@@ -23,25 +23,25 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StorageMachineRecipeBuilder {
     private final MachineKind kind;
-    private final HolderGetter<Item> items;
+
     private final List<ItemInput> inputs = new ArrayList<>();
     private final List<ItemOutput> outputs = new ArrayList<>();
     private @Nullable String mode;
     private int energyPerTick;
     private int duration = 1;
-    private @Nullable Identifier research;
+    private @Nullable ResourceLocation research;
 
-    private StorageMachineRecipeBuilder(MachineKind kind, HolderGetter<Item> items) {
+    private StorageMachineRecipeBuilder(MachineKind kind) {
         if (!kind.processes()) {
             throw new IllegalArgumentException(kind.id() + " runs no recipes");
         }
         this.kind = kind;
-        this.items = items;
+
     }
 
     /** A recipe for {@code kind}, a processing machine; {@code items} resolves input tags. */
     public static StorageMachineRecipeBuilder of(MachineKind kind, HolderGetter<Item> items) {
-        return new StorageMachineRecipeBuilder(kind, items);
+        return new StorageMachineRecipeBuilder(kind);
     }
 
     /** The mode the recipe runs in, one of the machine's. */
@@ -52,7 +52,7 @@ public final class StorageMachineRecipeBuilder {
 
     /** {@code count} items of {@code tag}, used up by each run. */
     public StorageMachineRecipeBuilder input(TagKey<Item> tag, int count) {
-        inputs.add(new ItemInput(Ingredient.of(items.getOrThrow(tag)), count, true));
+        inputs.add(new ItemInput(Ingredient.of(tag), count, true));
         return this;
     }
 
@@ -64,7 +64,7 @@ public final class StorageMachineRecipeBuilder {
 
     /** One item of {@code tag} that must sit in the catalyst slot and is kept, such as a lithograph mask. */
     public StorageMachineRecipeBuilder catalyst(TagKey<Item> tag) {
-        inputs.add(new ItemInput(Ingredient.of(items.getOrThrow(tag)), 1, false));
+        inputs.add(new ItemInput(Ingredient.of(tag), 1, false));
         return this;
     }
 
@@ -86,7 +86,7 @@ public final class StorageMachineRecipeBuilder {
     }
 
     /** The research unlock ({@code research.ResearchGates}) a machine's owner needs before a run starts. */
-    public StorageMachineRecipeBuilder research(Identifier unlock) {
+    public StorageMachineRecipeBuilder research(ResourceLocation unlock) {
         this.research = unlock;
         return this;
     }
@@ -99,7 +99,7 @@ public final class StorageMachineRecipeBuilder {
     }
 
     /** Builds and hands the recipe to {@code output} under {@code id}. */
-    public void save(RecipeOutput output, Identifier id) {
-        output.accept(ResourceKey.create(Registries.RECIPE, id), build(), null);
+    public void save(RecipeOutput output, ResourceLocation id) {
+        output.accept(id, build(), null);
     }
 }

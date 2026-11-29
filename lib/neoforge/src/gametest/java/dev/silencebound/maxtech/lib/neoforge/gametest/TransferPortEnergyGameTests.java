@@ -28,22 +28,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Lib's transfer ports with standalone energy buffers (ADR-0018) on real blocks: FE pushed into and pulled from a
@@ -53,11 +53,11 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class TransferPortEnergyGameTests {
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final BlockPos PORT = new BlockPos(1, 0, 1);
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<Test> PLAIN = List.of(new Test("transfer_port_energy_push", 100, false),
             new Test("transfer_port_energy_pull", 100, false),
             new Test("transfer_port_energy_full_target_sleeps", 1600, false),
@@ -114,9 +114,11 @@ public final class TransferPortEnergyGameTests {
     private static void register(RegisterGameTestsEvent event, List<Test> tests,
             Holder<TestEnvironmentDefinition<?>> environment) {
         for (Test test : tests) {
-            Identifier id = MaxtechLib.id(test.name());
+            ResourceLocation id = MaxtechLib.id(test.name());
             event.registerTest(id,
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
                             new TestData<>(environment, test.far() ? LibGameTests.EMPTY_STRUCTURE : STRUCTURE,
                                     test.maxTicks(), 0, true)));
         }
@@ -326,7 +328,8 @@ public final class TransferPortEnergyGameTests {
         copy.port.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
         TagValueOutput again = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         copy.port.save(again);
-        return again.buildResult().getCompoundOrEmpty("energy_remainder").getLongOr("held", 0L);
+        return dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(dev.silencebound.maxtech.lib.shim.saving.Nbt
+                .getCompoundOrEmpty(again.buildResult(), "energy_remainder"), "held", 0L);
     }
 
     /** A port whose own energy filter denies pushes nothing and tells the owner nothing. */

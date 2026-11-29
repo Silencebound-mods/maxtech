@@ -2,11 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "H": "minecraft:hopper",
-    "O": "#maxtech_storage:advanced_io_processor",
-    "P": "#c:plates/signal_alloy",
-    "S": "#maxtech_storage:advanced_signal_processor",
-    "W": "#maxtech_storage:superconductor_wire"
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "O": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:advanced_signal_processor"
+    },
+    "W": {
+      "tag": "maxtech_storage:superconductor_wire"
+    }
   },
   "pattern": [
     "PHP",
@@ -14,6 +24,7 @@
     "PSP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:storage_port_tier_3"
   }
 }

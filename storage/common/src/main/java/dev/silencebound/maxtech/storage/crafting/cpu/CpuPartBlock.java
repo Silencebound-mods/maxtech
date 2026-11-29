@@ -55,9 +55,12 @@ public final class CpuPartBlock extends Block {
     }
 
     @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
-            boolean movedByPiston) {
-        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    protected void onRemove(BlockState state, net.minecraft.world.level.Level portLevel, BlockPos pos,
+            BlockState portNewState, boolean movedByPiston) {
+        super.onRemove(state, portLevel, pos, portNewState, movedByPiston);
+        if (state.is(portNewState.getBlock()) || !(portLevel instanceof ServerLevel level)) {
+            return;
+        }
         CpuConnections.refresh(level, pos, StorageServerConfig.CPU_MAX_PARTS.getAsInt(), true);
     }
 }

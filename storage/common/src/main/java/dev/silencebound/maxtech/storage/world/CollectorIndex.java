@@ -43,7 +43,7 @@ public final class CollectorIndex {
         int maxZ = (center.getZ() + REACH) >> 4;
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                ObjectArrayList<CollectorWorker> list = chunks.computeIfAbsent(ChunkPos.pack(x, z),
+                ObjectArrayList<CollectorWorker> list = chunks.computeIfAbsent(ChunkPos.asLong(x, z),
                         key -> new ObjectArrayList<>(1));
                 purge(list);
                 if (!list.contains(collector)) {
@@ -62,7 +62,7 @@ public final class CollectorIndex {
         if (chunks == null) {
             return;
         }
-        long chunk = ChunkPos.pack(item.getBlockX() >> 4, item.getBlockZ() >> 4);
+        long chunk = ChunkPos.asLong(item.getBlockX() >> 4, item.getBlockZ() >> 4);
         ObjectArrayList<CollectorWorker> list = chunks.get(chunk);
         if (list == null) {
             return;

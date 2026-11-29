@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.AABB;
@@ -32,15 +32,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class ConduitContentsGeometryTest {
     private static final double EPS = 1.0E-6;
-    private static final Identifier STILL = Identifier.fromNamespaceAndPath("test", "block/fluid_still");
-    private static final Identifier FLOWING = Identifier.fromNamespaceAndPath("test", "block/fluid_flow");
+    private static final ResourceLocation STILL = ResourceLocation.fromNamespaceAndPath("test", "block/fluid_still");
+    private static final ResourceLocation FLOWING = ResourceLocation.fromNamespaceAndPath("test", "block/fluid_flow");
     private static final ConduitContentsGeometry.Paint PAINT = new ConduitContentsGeometry.Paint(STILL, FLOWING,
             0xFF3F76E4, 15);
     private static final ConduitLook.Shell SHELL = ConduitLook
-            .shell(Identifier.fromNamespaceAndPath("test", "block/glass"));
+            .shell(ResourceLocation.fromNamespaceAndPath("test", "block/glass"));
     // 6 px wide: the glass is 5 to 11, the contents at the default inset 5.5 to 10.5.
-    private static final ConduitType TYPE = new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test",
-            0x4078D8, 0.375F, () -> (ItemLike) () -> {
+    private static final ConduitType TYPE = new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"),
+            "test", 0x4078D8, 0.375F, () -> (ItemLike) () -> {
                 throw new UnsupportedOperationException();
             });
     private static final double LOW = 5.5;
@@ -323,7 +323,7 @@ class ConduitContentsGeometryTest {
     }
 
     private static boolean flowing(ConduitQuad quad) {
-        Identifier sprite = quad.sprite();
+        ResourceLocation sprite = quad.sprite();
         return sprite != null && sprite.equals(FLOWING);
     }
 

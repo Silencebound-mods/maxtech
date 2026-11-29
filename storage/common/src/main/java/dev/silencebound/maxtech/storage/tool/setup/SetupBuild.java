@@ -32,7 +32,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -49,12 +49,12 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 // PLATFORM-LEAK: the items leave the network in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -206,7 +206,7 @@ public final class SetupBuild {
      * The auto-builds saved with the world (one instance on the overworld): the running jobs, written as they stand
      * when the world saves, and the jobs of players who logged out, which wait here until they log in again.
      */
-    public static final class Store extends SavedData {
+    public static final class Store extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
         public static final Codec<Store> CODEC = Saved.CODEC.listOf().xmap(Store::new, Store::saved);
         public static final SavedDataType<Store> TYPE = new SavedDataType<>(MaxtechStorage.id("setup_builds"),
                 Store::new, CODEC);
@@ -265,7 +265,7 @@ public final class SetupBuild {
         Job job = new Job(player, ghost);
         job.source = source;
         job.locates = 1;
-        add(player.level().getServer(), job);
+        add(java.util.Objects.requireNonNull(player.level().getServer()), job);
         return Start.STARTED;
     }
 
@@ -298,7 +298,8 @@ public final class SetupBuild {
 
     /** Puts {@code loaded} in place of the world's store, as loading the world would; for tests. */
     public static void restore(MinecraftServer server, Store loaded) {
-        server.overworld().getDataStorage().set(Store.TYPE, loaded);
+        dev.silencebound.maxtech.lib.shim.saving.SavedDataType.set(server.overworld().getDataStorage(), Store.TYPE,
+                loaded);
         store = loaded;
     }
 
@@ -310,7 +311,7 @@ public final class SetupBuild {
         if (job == null) {
             return;
         }
-        Store saved = store(player.level().getServer());
+        Store saved = store(java.util.Objects.requireNonNull(player.level().getServer()));
         saved.waiting.add(Saved.of(job));
         job.ended = true;
         JOBS.remove(job);
@@ -323,7 +324,7 @@ public final class SetupBuild {
      * next tick, and the take-out right is checked there as on every tick.
      */
     public static boolean resume(ServerPlayer player) {
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
         Store saved = store(server);
         Saved found = null;
         Iterator<Saved> it = saved.waiting.iterator();
@@ -496,7 +497,7 @@ public final class SetupBuild {
 
     private static Step block(Job job, WirelessTerminalSource source, SetupBlueprint.Entry entry) {
         ServerPlayer player = job.player;
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         BlockPos pos = job.ghost.posOf(entry);
         BlockState target = entry.state().rotate(job.ghost.rotation());
         if (!level.isLoaded(pos)) {
@@ -508,7 +509,7 @@ public final class SetupBuild {
         Item item = target.getBlock().asItem();
         if (new ItemStack(item).isEmpty() || !player.mayBuild() || !level.mayInteract(player, pos)
                 || !level.getBlockState(pos).canBeReplaced()
-                || !level.isUnobstructed(target, pos, CollisionContext.placementContext(player))) {
+                || !level.isUnobstructed(target, pos, CollisionContext.of(player))) {
             return Step.BLOCKED;
         }
         ItemStack one = take(player, source, item);
@@ -561,7 +562,7 @@ public final class SetupBuild {
     private static Step dye(Job job, WirelessTerminalSource source, SetupBlueprint.Entry entry, BlockPos pos) {
         DyeColor colour = entry.colour().orElse(null);
         ServerPlayer player = job.player;
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         if (colour == null || !(level.getBlockEntity(pos) instanceof ConduitBlockEntity conduit)
                 || conduit.conduit().colour() == colour) {
             return Step.PRESENT;
@@ -573,7 +574,7 @@ public final class SetupBuild {
             return Step.MISSING;
         }
         Inventory inventory = player.getInventory();
-        int slot = inventory.getSelectedSlot();
+        int slot = inventory.selected;
         ItemStack held = inventory.getItem(slot);
         boolean sneaking = player.isShiftKeyDown();
         try {
@@ -593,13 +594,13 @@ public final class SetupBuild {
 
     /** Vanilla's dye of {@code colour}; dyeing a conduit by hand takes any item with that dye component. */
     private static Item dyeItem(DyeColor colour) {
-        return BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(colour.getSerializedName() + "_dye"));
+        return BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(colour.getSerializedName() + "_dye"));
     }
 
     private static Step part(Job job, WirelessTerminalSource source, SetupBlueprint.Entry entry,
             SetupBlueprint.Part copied) {
         ServerPlayer player = job.player;
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         BlockPos pos = job.ghost.posOf(entry);
         Direction face = job.ghost.rotation().rotate(copied.face());
         PartType type = PartTypes.byId(copied.type());

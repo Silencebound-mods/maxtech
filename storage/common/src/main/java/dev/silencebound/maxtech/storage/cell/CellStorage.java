@@ -33,7 +33,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -55,7 +55,7 @@ import org.slf4j.Logger;
  * <p>
  * Server thread only.
  */
-public final class CellStorage extends SavedData {
+public final class CellStorage extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
     static final Codec<KeyPalette<StackKey>> PALETTE = KeyPalette.codec(StackKey.CODEC);
     /** The palette with its keys left undecoded, so each key can fail on its own. */
@@ -158,8 +158,7 @@ public final class CellStorage extends SavedData {
      */
     public @Nullable CellInventory mount(long id, CellType type, long totalBytes, Runnable onCommit) {
         // The inventory reads only the add-ons and filter of the data, so the type id in it is a placeholder.
-        return mount(id, type, totalBytes, false, CellData.of(CellTypes.REGISTRY_KEY.identifier(), List.of()),
-                onCommit);
+        return mount(id, type, totalBytes, false, CellData.of(CellTypes.REGISTRY_KEY.location(), List.of()), onCommit);
     }
 
     private @Nullable CellInventory mount(long id, CellType type, long totalBytes, boolean bulk, CellData data,

@@ -5,7 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import java.util.Optional;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.Item;
@@ -34,7 +34,7 @@ import net.minecraft.world.item.Item;
  *            the network redstone channel a channel switch reads or writes, as a dye colour id (0 white to 15 black)
  */
 public record ConditionSettings(ConditionType type, boolean above, long threshold, Optional<ItemKey> item,
-        Optional<TagKey<Item>> tag, Optional<Identifier> node, boolean inverted, int channel) {
+        Optional<TagKey<Item>> tag, Optional<ResourceLocation> node, boolean inverted, int channel) {
     /** Counts stay well inside a long so a threshold step never overflows. */
     public static final long MAX_COUNT = Long.MAX_VALUE / 16;
     public static final ConditionSettings DEFAULT = new ConditionSettings(ConditionType.ITEM_COUNT, true, 0,
@@ -46,7 +46,7 @@ public record ConditionSettings(ConditionType type, boolean above, long threshol
                     Codec.LONG.optionalFieldOf("threshold", 0L).forGetter(ConditionSettings::threshold),
                     ItemKey.MAP_CODEC.codec().optionalFieldOf("item").forGetter(ConditionSettings::item),
                     TagKey.codec(Registries.ITEM).optionalFieldOf("tag").forGetter(ConditionSettings::tag),
-                    Identifier.CODEC.optionalFieldOf("node").forGetter(ConditionSettings::node),
+                    ResourceLocation.CODEC.optionalFieldOf("node").forGetter(ConditionSettings::node),
                     Codec.BOOL.optionalFieldOf("inverted", false).forGetter(ConditionSettings::inverted),
                     Codec.intRange(0, 15).optionalFieldOf("channel", 0).forGetter(ConditionSettings::channel))
             .apply(instance, ConditionSettings::new));
@@ -80,7 +80,7 @@ public record ConditionSettings(ConditionType type, boolean above, long threshol
         return new ConditionSettings(type, above, threshold, item, tag, node, inverted, channel);
     }
 
-    public ConditionSettings withNode(Optional<Identifier> node) {
+    public ConditionSettings withNode(Optional<ResourceLocation> node) {
         return new ConditionSettings(type, above, threshold, item, tag, node, inverted, channel);
     }
 

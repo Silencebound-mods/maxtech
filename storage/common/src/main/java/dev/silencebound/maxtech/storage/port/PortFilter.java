@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.BucketItem;
@@ -20,11 +20,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 // PLATFORM-LEAK: ports move NeoForge transfer resources; the filter matches them without converting.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -40,7 +40,7 @@ public final class PortFilter extends SimpleContainer {
 
     private final Runnable onChanged;
     private final MatchMode[] modes = new MatchMode[SIZE];
-    private final @Nullable Identifier[] tags = new Identifier[SIZE];
+    private final @Nullable ResourceLocation[] tags = new ResourceLocation[SIZE];
     private final int[] keeps = new int[SIZE];
     private Entry[] itemEntries = new Entry[0];
     private Entry[] fluidEntries = new Entry[0];
@@ -163,7 +163,7 @@ public final class PortFilter extends SimpleContainer {
     }
 
     /** The tag slot {@code slot} matches by, if it is in tag mode. */
-    public Optional<Identifier> tag(int slot) {
+    public Optional<ResourceLocation> tag(int slot) {
         return Optional.ofNullable(tags[slot]);
     }
 
@@ -181,7 +181,7 @@ public final class PortFilter extends SimpleContainer {
         if (stack.isEmpty()) {
             return;
         }
-        List<Identifier> options = tagOptions(stack);
+        List<ResourceLocation> options = tagOptions(stack);
         int steps = options.size() + 3;
         int at = position(modes[slot], tags[slot], options);
         int next = Math.floorMod(at + (forward ? 1 : -1), steps);
@@ -205,7 +205,7 @@ public final class PortFilter extends SimpleContainer {
      * Sets how slot {@code slot} matches; {@code tag} counts in tag mode only, and a tag its item or fluid is not in
      * makes the slot exact. An empty slot stays exact. Saves and wakes.
      */
-    public void setMatch(int slot, MatchMode mode, @Nullable Identifier tag) {
+    public void setMatch(int slot, MatchMode mode, @Nullable ResourceLocation tag) {
         if (getItem(slot).isEmpty()) {
             return;
         }
@@ -215,7 +215,7 @@ public final class PortFilter extends SimpleContainer {
     }
 
     /** Where {@code mode} and {@code tag} are in {@link #cycleMatch}'s steps. */
-    private static int position(MatchMode mode, @Nullable Identifier tag, List<Identifier> options) {
+    private static int position(MatchMode mode, @Nullable ResourceLocation tag, List<ResourceLocation> options) {
         return switch (mode) {
             case EXACT -> 0;
             case FUZZY -> 1;
@@ -240,7 +240,7 @@ public final class PortFilter extends SimpleContainer {
      */
     public int matchData(int slot) {
         int tag = 0;
-        Identifier named = tags[slot];
+        ResourceLocation named = tags[slot];
         if (modes[slot] == MatchMode.TAG && named != null) {
             tag = tagOptions(getItem(slot)).indexOf(named) + 1;
         }
@@ -253,12 +253,12 @@ public final class PortFilter extends SimpleContainer {
     }
 
     /** The tag in a {@link #matchData} number for a slot holding {@code stack}; empty for none. */
-    public static Optional<Identifier> dataTag(int data, ItemStack stack) {
+    public static Optional<ResourceLocation> dataTag(int data, ItemStack stack) {
         int index = (data >>> 2) - 1;
         if (dataMode(data) != MatchMode.TAG || index < 0) {
             return Optional.empty();
         }
-        List<Identifier> options = tagOptions(stack);
+        List<ResourceLocation> options = tagOptions(stack);
         return index < options.size() ? Optional.of(options.get(index)) : Optional.empty();
     }
 
@@ -266,11 +266,11 @@ public final class PortFilter extends SimpleContainer {
      * The tags a slot holding {@code stack} can match by, ordered by id: the item's tags, or for a filled bucket its
      * fluid's. Allocates; for settings and screens, never for matching.
      */
-    public static List<Identifier> tagOptions(ItemStack stack) {
+    public static List<ResourceLocation> tagOptions(ItemStack stack) {
         if (stack.isEmpty()) {
             return List.of();
         }
-        List<Identifier> out = new ArrayList<>();
+        List<ResourceLocation> out = new ArrayList<>();
         Fluid fluid = fluidOf(stack);
         if (fluid != null) {
             for (TagKey<Fluid> tag : KeyMatch.fluidTags(fluid)) {
@@ -383,7 +383,7 @@ public final class PortFilter extends SimpleContainer {
             this.keep = keep;
         }
 
-        static Entry of(int slot, ItemStack stack, MatchMode mode, @Nullable Identifier tag, int keep) {
+        static Entry of(int slot, ItemStack stack, MatchMode mode, @Nullable ResourceLocation tag, int keep) {
             Fluid fluid = fluidOf(stack);
             MatchMode effective = mode;
             if (mode == MatchMode.TAG && (tag == null || !tagOptions(stack).contains(tag))) {

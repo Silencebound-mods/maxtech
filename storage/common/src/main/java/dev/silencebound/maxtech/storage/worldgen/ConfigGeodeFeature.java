@@ -51,8 +51,8 @@ public final class ConfigGeodeFeature extends Feature<NoneFeatureConfiguration> 
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         WorldGenLevel level = context.level();
         int chance = rarity.getAsInt();
-        int bottom = Math.max(minY.getAsInt(), level.getMinY());
-        int top = Math.min(maxY.getAsInt(), level.getMaxY());
+        int bottom = Math.max(minY.getAsInt(), level.getMinBuildHeight());
+        int top = Math.min(maxY.getAsInt(), (level.getMaxBuildHeight() - 1));
         if (chance <= 0 || top < bottom || !level.getLevel().dimensionTypeRegistration().is(dimensions)) {
             return false;
         }

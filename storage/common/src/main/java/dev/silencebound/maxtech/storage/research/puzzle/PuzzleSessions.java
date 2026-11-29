@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
@@ -63,8 +63,8 @@ public final class PuzzleSessions {
      * session, and asks the player's client to show it. Empty when no puzzle type has that id, so the caller can fall
      * back to tasks or points.
      */
-    public static Optional<Session> start(ServerPlayer player, Identifier nodeId, Identifier puzzleId, long seed,
-            int difficulty) {
+    public static Optional<Session> start(ServerPlayer player, ResourceLocation nodeId, ResourceLocation puzzleId,
+            long seed, int difficulty) {
         if (PuzzleTypes.get(puzzleId).isEmpty()) {
             return Optional.empty();
         }
@@ -159,13 +159,13 @@ public final class PuzzleSessions {
     /** One issued puzzle. {@code difficulty} is already clamped. */
     public static final class Session {
         private final int id;
-        private final Identifier nodeId;
-        private final Identifier puzzleId;
+        private final ResourceLocation nodeId;
+        private final ResourceLocation puzzleId;
         private final long seed;
         private final int difficulty;
         private long lastSubmit = Long.MIN_VALUE / 2;
 
-        Session(int id, Identifier nodeId, Identifier puzzleId, long seed, int difficulty) {
+        Session(int id, ResourceLocation nodeId, ResourceLocation puzzleId, long seed, int difficulty) {
             this.id = id;
             this.nodeId = nodeId;
             this.puzzleId = puzzleId;
@@ -177,11 +177,11 @@ public final class PuzzleSessions {
             return id;
         }
 
-        public Identifier nodeId() {
+        public ResourceLocation nodeId() {
             return nodeId;
         }
 
-        public Identifier puzzleId() {
+        public ResourceLocation puzzleId() {
             return puzzleId;
         }
 
@@ -197,7 +197,7 @@ public final class PuzzleSessions {
     /** Told on the server thread when a player solves a puzzle; research completes the node here. */
     @FunctionalInterface
     public interface SolvedListener {
-        void solved(ServerPlayer player, Identifier nodeId, Identifier puzzleId, int difficulty);
+        void solved(ServerPlayer player, ResourceLocation nodeId, ResourceLocation puzzleId, int difficulty);
     }
 
     /** Client-side reactions to the server's payloads, installed by the client entrypoint. */

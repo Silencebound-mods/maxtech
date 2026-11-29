@@ -22,26 +22,25 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The drive's priority and screen (owner decision 2026-10-07): inserts go to the cells of the drive with the higher
@@ -57,7 +56,8 @@ public final class DriveGameTests {
     private static final int HOTBAR_0 = DriveBlockEntity.SLOTS + 27;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -85,9 +85,10 @@ public final class DriveGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("drives"),
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
-            event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, StorageTests.SMALL, 200, 0, true)));
+            event.registerTest(MaxtechStorage.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)),
+                    new TestData<>(environment, StorageTests.SMALL, 200, 0, true)));
         }
     }
 
@@ -136,8 +137,7 @@ public final class DriveGameTests {
         drive.setPriority(Integer.MIN_VALUE);
         CompoundTag saved = drive.saveWithoutMetadata(helper.getLevel().registryAccess());
         DriveBlockEntity copy = new DriveBlockEntity(drive.getBlockPos(), drive.getBlockState());
-        copy.loadWithComponents(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        copy.loadWithComponents(saved, helper.getLevel().registryAccess());
         helper.assertValueEqual(copy.priority(), Integer.MIN_VALUE, "priority after a reload");
         ItemStack item = drive.toItemStack(helper.getLevel().registryAccess());
         helper.assertTrue(item.get(DataComponents.BLOCK_ENTITY_DATA) != null, "no data on an empty drive's item");
@@ -163,7 +163,7 @@ public final class DriveGameTests {
         drive.setOwner(OwnerRecord.of(owner));
         DriveMenu menu = DriveMenu.forDrive(1, owner.getInventory(), drive);
         owner.getInventory().setItem(0, CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
-        menu.clicked(HOTBAR_0, 0, ContainerInput.QUICK_MOVE, owner);
+        menu.clicked(HOTBAR_0, 0, ClickType.QUICK_MOVE, owner);
         helper.assertValueEqual(drive.cellCount(), 1, "cells in the drive after the shift-click");
         assertOneCell(helper, menu, owner, drive, "after the shift-click in");
         long[] id = new long[1];
@@ -172,7 +172,7 @@ public final class DriveGameTests {
             id[0] = cell.id();
             CellGameTests.insert(cell, COBBLE, 50);
 
-            menu.clicked(0, 0, ContainerInput.QUICK_MOVE, owner);
+            menu.clicked(0, 0, ClickType.QUICK_MOVE, owner);
             helper.assertValueEqual(drive.cellCount(), 0, "cells in the drive after the shift-click out");
             assertOneCell(helper, menu, owner, drive, "after the shift-click out");
             ItemStack back = findCell(owner);
@@ -184,17 +184,17 @@ public final class DriveGameTests {
             ItemStack held = back.copy();
             owner.getInventory().clearContent();
             menu.setCarried(held);
-            menu.clicked(3, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(3, 0, ClickType.PICKUP, owner);
             helper.assertTrue(menu.getCarried().isEmpty(), "the cell stayed on the cursor");
             helper.assertValueEqual(drive.cellCount(), 1, "cells after putting it down");
             assertOneCell(helper, menu, owner, drive, "after putting it down");
 
             owner.getAbilities().instabuild = true;
-            menu.clicked(3, 2, ContainerInput.CLONE, owner);
+            menu.clicked(3, 2, ClickType.CLONE, owner);
             owner.getAbilities().instabuild = false;
             assertOneCell(helper, menu, owner, drive, "after a creative clone");
 
-            menu.clicked(3, 0, ContainerInput.PICKUP, owner);
+            menu.clicked(3, 0, ClickType.PICKUP, owner);
             helper.assertValueEqual(drive.cellCount(), 0, "cells after picking it up");
             helper.assertValueEqual(CellGameTests.data(helper, menu.getCarried()).id(), id[0], "id on the cursor");
             assertOneCell(helper, menu, owner, drive, "after picking it up");
@@ -234,9 +234,9 @@ public final class DriveGameTests {
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
             helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
             helper.assertValueEqual(DriveItem.cells(droppedDrive(helper, pos)), 1, "cells in the dropped drive");
-            menu.clicked(0, 0, ContainerInput.PICKUP, player);
+            menu.clicked(0, 0, ClickType.PICKUP, player);
             helper.assertTrue(menu.getCarried().isEmpty(), "picked a cell out of the broken drive");
-            menu.clicked(HOTBAR_0, 0, ContainerInput.QUICK_MOVE, player);
+            menu.clicked(HOTBAR_0, 0, ClickType.QUICK_MOVE, player);
             helper.assertTrue(player.getInventory().getItem(0).getItem() instanceof StorageCellItem,
                     "the shift-clicked cell went into the broken drive");
         }).thenSucceed();
@@ -252,17 +252,17 @@ public final class DriveGameTests {
         DriveMenu menu = DriveMenu.forDrive(1, player.getInventory(), drive);
         player.getInventory().setItem(0, CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
         player.getInventory().setItem(1, new ItemStack(Items.DIRT, 5));
-        menu.clicked(2, 0, ContainerInput.SWAP, player);
+        menu.clicked(2, 0, ClickType.SWAP, player);
         helper.assertValueEqual(drive.cellCount(), 1, "cells after swapping one in");
         helper.assertTrue(player.getInventory().getItem(0).isEmpty(), "the swapped cell stayed in the hotbar");
         assertOneCell(helper, menu, player, drive, "after swapping in");
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 2)).thenExecute(() -> {
             long id = CellGameTests.mounted(helper, drive, 2).id();
-            menu.clicked(2, 1, ContainerInput.SWAP, player);
+            menu.clicked(2, 1, ClickType.SWAP, player);
             helper.assertValueEqual(drive.cellCount(), 1, "cells after swapping dirt onto the cell");
             helper.assertValueEqual(player.getInventory().getItem(1).getCount(), 5, "dirt after the refused swap");
             assertOneCell(helper, menu, player, drive, "after the refused swap");
-            menu.clicked(2, 0, ContainerInput.SWAP, player);
+            menu.clicked(2, 0, ClickType.SWAP, player);
             helper.assertValueEqual(drive.cellCount(), 0, "cells after swapping it out");
             helper.assertValueEqual(CellGameTests.data(helper, player.getInventory().getItem(0)).id(), id,
                     "id of the swapped-out cell");
@@ -281,20 +281,20 @@ public final class DriveGameTests {
         DriveMenu a = DriveMenu.forDrive(1, first.getInventory(), drive);
         DriveMenu b = DriveMenu.forDrive(2, second.getInventory(), drive);
         first.getInventory().setItem(0, CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
-        a.clicked(HOTBAR_0, 0, ContainerInput.QUICK_MOVE, first);
+        a.clicked(HOTBAR_0, 0, ClickType.QUICK_MOVE, first);
         helper.assertTrue(b.getSlot(0).getItem().getItem() instanceof StorageCellItem,
                 "the second screen sees no cell");
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
-            b.clicked(0, 0, ContainerInput.PICKUP, second);
-            a.clicked(0, 0, ContainerInput.PICKUP, first);
+            b.clicked(0, 0, ClickType.PICKUP, second);
+            a.clicked(0, 0, ClickType.PICKUP, first);
             helper.assertTrue(b.getCarried().getItem() instanceof StorageCellItem, "the second player holds no cell");
             helper.assertTrue(a.getCarried().isEmpty(), "the first player took the cell too");
             assertCells(helper, drive, 1, "after both picked", a, first, b, second);
-            b.clicked(5, 0, ContainerInput.PICKUP, second);
+            b.clicked(5, 0, ClickType.PICKUP, second);
             helper.assertTrue(a.getSlot(5).getItem().getItem() instanceof StorageCellItem,
                     "the first screen sees no cell");
-            a.clicked(5, 0, ContainerInput.QUICK_MOVE, first);
-            b.clicked(5, 0, ContainerInput.QUICK_MOVE, second);
+            a.clicked(5, 0, ClickType.QUICK_MOVE, first);
+            b.clicked(5, 0, ClickType.QUICK_MOVE, second);
             helper.assertValueEqual(drive.cellCount(), 0, "cells after the first shift-clicked it out");
             assertCells(helper, drive, 1, "after both shift-clicked", a, first, b, second);
         }).thenSucceed();
@@ -320,9 +320,10 @@ public final class DriveGameTests {
         }).thenExecute(() -> {
             helper.getLevel().destroyBlock(helper.absolutePos(highPos), true);
             ItemStack item = droppedDrive(helper, highPos);
-            TypedEntityData<BlockEntityType<?>> data = item.get(DataComponents.BLOCK_ENTITY_DATA);
+            net.minecraft.world.item.component.CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
             if (data == null) {
-                throw helper.assertionException(Component.literal("no block entity data on the drive item"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "no block entity data on the drive item");
             }
             DriveBlockEntity again = CellGameTests.drive(helper, highPos);
             placed[0] = again;
@@ -358,10 +359,10 @@ public final class DriveGameTests {
     private static void assertCells(GameTestHelper helper, DriveBlockEntity drive, int expected, String when,
             DriveMenu a, ServerPlayer first, DriveMenu b, ServerPlayer second) {
         int count = drive.cellCount() + cells(a.getCarried()) + cells(b.getCarried());
-        for (ItemStack stack : first.getInventory().getNonEquipmentItems()) {
+        for (ItemStack stack : first.getInventory().items) {
             count += cells(stack);
         }
-        for (ItemStack stack : second.getInventory().getNonEquipmentItems()) {
+        for (ItemStack stack : second.getInventory().items) {
             count += cells(stack);
         }
         helper.assertValueEqual(count, expected, "cells " + when);
@@ -375,7 +376,7 @@ public final class DriveGameTests {
     private static void assertOneCell(GameTestHelper helper, DriveMenu menu, ServerPlayer player,
             DriveBlockEntity drive, String when) {
         int count = drive.cellCount() + (menu.getCarried().getItem() instanceof StorageCellItem ? 1 : 0);
-        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+        for (ItemStack stack : player.getInventory().items) {
             if (stack.getItem() instanceof StorageCellItem) {
                 count += stack.getCount();
             }
@@ -384,7 +385,7 @@ public final class DriveGameTests {
     }
 
     private static ItemStack findCell(ServerPlayer player) {
-        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+        for (ItemStack stack : player.getInventory().items) {
             if (stack.getItem() instanceof StorageCellItem) {
                 return stack;
             }

@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -32,7 +32,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BucketItem;
@@ -114,7 +114,21 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
         for (int i = 0; i < CellFilter.SIZE; i++) {
             addSlot(new PartSlot(FIRST_FILTER + i, FILTER_X + (i % 3) * 18, FILTER_Y + (i / 3) * 18));
         }
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         addDataSlot(notice);
     }
 
@@ -195,7 +209,7 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
      * sync, so a refused change never shows.
      */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput input, Player clicker) {
+    public void clicked(int slotIndex, int buttonNum, ClickType input, Player clicker) {
         if (slotIndex == CASING_SLOT && workbench != null && !getCarried().isEmpty()
                 && CellAssembly.casing(getCarried()) != null && !WorkbenchGates.allowed(clicker, getCarried())) {
             // Checked here as well as in mayPlace, which vanilla also calls for slot highlighting and quiet probes.
@@ -208,13 +222,12 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
         }
         CellWorkbenchBlockEntity current = workbench;
         CellStorage storage = storage(clicker);
-        if (current == null || storage == null
-                || (input != ContainerInput.PICKUP && input != ContainerInput.QUICK_MOVE)) {
+        if (current == null || storage == null || (input != ClickType.PICKUP && input != ClickType.QUICK_MOVE)) {
             return;
         }
         if (slotIndex >= FIRST_FILTER) {
             clickFilter(current, slotIndex - FIRST_FILTER, buttonNum, input, storage);
-        } else if (input == ContainerInput.QUICK_MOVE) {
+        } else if (input == ClickType.QUICK_MOVE) {
             takeToInventory(current, slotIndex, clicker, storage);
         } else if (getCarried().isEmpty()) {
             take(current, slotIndex, storage);
@@ -318,7 +331,7 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
      * Filter slots: a carried item names itself there (a filled bucket its fluid), an empty left click or a shift-click
      * clears the entry, an empty right click cycles the entry through its item's or fluid's tags and back.
      */
-    private void clickFilter(CellWorkbenchBlockEntity current, int index, int button, ContainerInput input,
+    private void clickFilter(CellWorkbenchBlockEntity current, int index, int button, ClickType input,
             CellStorage storage) {
         CellData data = data();
         if (data == null || !filterShown()) {
@@ -327,7 +340,7 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
         CellFilter filter = data.filter();
         ItemStack carried = getCarried();
         CellFilter changed;
-        if (input == ContainerInput.QUICK_MOVE || (carried.isEmpty() && button == 0)) {
+        if (input == ClickType.QUICK_MOVE || (carried.isEmpty() && button == 0)) {
             changed = filter.with(index, null);
         } else if (carried.isEmpty()) {
             if (index >= filter.entries().size()) {
@@ -349,13 +362,13 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
 
     /** {@code entry} with the next tag of its item or fluid in id order, or without a tag after the last. */
     public static CellFilter.Entry nextTag(CellFilter.Entry entry) {
-        List<Identifier> tags = new ArrayList<>();
+        List<ResourceLocation> tags = new ArrayList<>();
         switch (entry.key()) {
             case ItemKey item -> item.item().builtInRegistryHolder().tags().map(TagKey::location).forEach(tags::add);
             case FluidKey fluid ->
                 fluid.fluid().builtInRegistryHolder().tags().map(TagKey::location).forEach(tags::add);
         }
-        tags.sort(Comparator.comparing(Identifier::toString));
+        tags.sort(Comparator.comparing(ResourceLocation::toString));
         int at = entry.tag().map(tags::indexOf).orElse(-1);
         return new CellFilter.Entry(entry.key(),
                 at + 1 < tags.size() ? Optional.of(tags.get(at + 1)) : Optional.empty());
@@ -481,7 +494,7 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
     public boolean stillValid(Player viewer) {
         CellWorkbenchBlockEntity current = workbench;
         return current == null
-                || (!current.isRemoved() && viewer.isWithinBlockInteractionRange(current.getBlockPos(), RANGE_BUFFER));
+                || (!current.isRemoved() && viewer.canInteractWithBlock(current.getBlockPos(), RANGE_BUFFER));
     }
 
     /** The casing slot: casings and cells, one at a time, research allowing. */

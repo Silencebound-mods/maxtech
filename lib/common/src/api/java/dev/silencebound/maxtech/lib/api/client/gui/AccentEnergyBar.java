@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import java.util.List;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 

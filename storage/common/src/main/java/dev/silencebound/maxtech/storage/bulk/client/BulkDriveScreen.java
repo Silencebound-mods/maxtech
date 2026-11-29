@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.storage.bulk.BulkContents;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveMenu;
 import dev.silencebound.maxtech.storage.bulk.BulkTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 

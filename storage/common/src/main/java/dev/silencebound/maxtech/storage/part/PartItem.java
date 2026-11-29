@@ -16,7 +16,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -47,9 +46,10 @@ public final class PartItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         partType().appendTooltip(stack, lines);
     }
 
@@ -61,7 +61,7 @@ public final class PartItem extends Item {
         if (!(level.getBlockEntity(pos) instanceof ConduitBlockEntity cable)
                 || !(cable.conduit().state() instanceof CableParts parts)) {
             if (player != null && !level.isClientSide()) {
-                player.sendOverlayMessage(Component.translatable(NOT_A_CABLE_KEY));
+                player.displayClientMessage(Component.translatable(NOT_A_CABLE_KEY), true);
             }
             // FAIL, not PASS: the click must not fall through to the item's use in the air.
             return InteractionResult.FAIL;
@@ -71,7 +71,7 @@ public final class PartItem extends Item {
         Direction side = cable.faceAt(hit);
         if (parts.partAt(hit.getLocation(), hit.getDirection()) != null || parts.occupies(side)) {
             if (player != null && !level.isClientSide()) {
-                player.sendOverlayMessage(Component.translatable(OCCUPIED_KEY));
+                player.displayClientMessage(Component.translatable(OCCUPIED_KEY), true);
             }
             return InteractionResult.FAIL;
         }

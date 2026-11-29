@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "D": "#maxtech_storage:display_glass",
-    "P": "#c:plates/signal_alloy",
-    "S": "#maxtech_storage:basic_signal_processor"
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "S": {
+      "tag": "maxtech_storage:basic_signal_processor"
+    }
   },
   "pattern": [
     "  D",
@@ -12,6 +18,7 @@
     "P  "
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:p2p_linker"
   }
 }

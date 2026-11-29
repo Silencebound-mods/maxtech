@@ -23,7 +23,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -122,7 +122,7 @@ public final class PortContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PortBlockEntity>> PORT_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("storage_port", () -> new BlockEntityType<>(PortBlockEntity::new,
-                    Set.of(PORT.get(), PORT_TIER_2.get(), PORT_TIER_3.get())));
+                    Set.of(PORT.get(), PORT_TIER_2.get(), PORT_TIER_3.get()), null));
 
     public static final String MODE_KEY = "gui." + MaxtechStorage.MOD_ID + ".port.mode";
     public static final String FILTER_KEY = "gui." + MaxtechStorage.MOD_ID + ".port.filter";

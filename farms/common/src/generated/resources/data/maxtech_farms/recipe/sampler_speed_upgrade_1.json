@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#c:dusts/redstone",
-    "M": "#c:ingots/copper"
+    "C": {
+      "tag": "c:dusts/redstone"
+    },
+    "M": {
+      "tag": "c:ingots/copper"
+    }
   },
   "pattern": [
     " M ",
@@ -11,6 +15,7 @@
     " M "
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_farms:sampler_speed_upgrade_1"
   }
 }

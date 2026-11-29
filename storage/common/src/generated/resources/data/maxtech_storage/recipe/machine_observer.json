@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "D": "#maxtech_storage:display_glass",
-    "M": "#maxtech_storage:basic_memory_processor",
-    "P": "#c:plates/signal_alloy",
-    "R": "#c:dusts/redstone"
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "M": {
+      "tag": "maxtech_storage:basic_memory_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
   },
   "pattern": [
     "PDP",
@@ -13,6 +21,7 @@
     "PPP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:machine_observer"
   }
 }

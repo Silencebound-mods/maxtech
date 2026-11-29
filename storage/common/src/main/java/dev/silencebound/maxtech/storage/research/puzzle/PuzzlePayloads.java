@@ -9,7 +9,7 @@ import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /** The three puzzle payloads: open (server to client), submit (client to server) and result (server to client). */
 public final class PuzzlePayloads {
@@ -44,12 +44,12 @@ public final class PuzzlePayloads {
     }
 
     /** Asks the client to show puzzle {@code puzzleId} for research node {@code nodeId}. */
-    public record Open(int session, Identifier nodeId, Identifier puzzleId, long seed,
+    public record Open(int session, ResourceLocation nodeId, ResourceLocation puzzleId, long seed,
             int difficulty) implements CustomPacketPayload {
         public static final Type<Open> TYPE = new Type<>(MaxtechStorage.id("puzzle_open"));
         public static final StreamCodec<ByteBuf, Open> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT,
-                Open::session, Identifier.STREAM_CODEC, Open::nodeId, Identifier.STREAM_CODEC, Open::puzzleId,
-                ByteBufCodecs.VAR_LONG, Open::seed, ByteBufCodecs.VAR_INT, Open::difficulty, Open::new);
+                Open::session, ResourceLocation.STREAM_CODEC, Open::nodeId, ResourceLocation.STREAM_CODEC,
+                Open::puzzleId, ByteBufCodecs.VAR_LONG, Open::seed, ByteBufCodecs.VAR_INT, Open::difficulty, Open::new);
 
         @Override
         public Type<Open> type() {

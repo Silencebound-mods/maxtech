@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.material;
 
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * How Storage's generic materials look (owner decision 2026-10-15): a vanilla item texture of the same form, tinted at
@@ -46,13 +46,13 @@ public final class MaterialLooks {
         }
 
         /** The flat model every item of this form shares, e.g. {@code maxtech_storage:item/material/dust}. */
-        public Identifier model() {
+        public ResourceLocation model() {
             return MaxtechStorage.id("item/material/" + name);
         }
 
         /** The vanilla texture the form is drawn from. */
-        public Identifier texture() {
-            return Identifier.withDefaultNamespace(texture);
+        public ResourceLocation texture() {
+            return ResourceLocation.withDefaultNamespace(texture);
         }
     }
 

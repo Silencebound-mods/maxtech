@@ -20,7 +20,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,8 +40,8 @@ import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -290,14 +290,13 @@ public final class PatternEncoder {
         return true;
     }
 
-    private static boolean hasTemplate(ServerLevel level, Optional<Identifier> recipe) {
+    private static boolean hasTemplate(ServerLevel level, Optional<ResourceLocation> recipe) {
         if (recipe.isEmpty()) {
             return true;
         }
-        Optional<RecipeHolder<?>> holder = level.recipeAccess()
-                .byKey(ResourceKey.create(Registries.RECIPE, recipe.get()));
+        Optional<RecipeHolder<?>> holder = level.getRecipeManager().byKey(recipe.get());
         return holder.isEmpty() || !(holder.get().value() instanceof SmithingRecipe smithing)
-                || smithing.templateIngredient().isPresent();
+                || dev.silencebound.maxtech.storage.shim.SmithingParts.template(smithing).isPresent();
     }
 
     /**
@@ -307,9 +306,9 @@ public final class PatternEncoder {
      */
     public Result encode(ServerPlayer player) {
         PatternDraft current = switch (draft.mode()) {
-            case CRAFTING -> withCraftingOutput(player.level(), draft);
-            case STONECUTTING -> withStonecuttingOutput(player.level(), draft, 0);
-            case SMITHING -> withSmithingOutput(player.level(), draft);
+            case CRAFTING -> withCraftingOutput(player.serverLevel(), draft);
+            case STONECUTTING -> withStonecuttingOutput(player.serverLevel(), draft, 0);
+            case SMITHING -> withSmithingOutput(player.serverLevel(), draft);
             case PROCESSING -> draft;
         };
         if (current == null) {
@@ -345,16 +344,16 @@ public final class PatternEncoder {
             grid.add(slot.isPresent() && slot.get().key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY);
         }
         CraftingInput input = CraftingInput.of(3, 3, grid);
-        Optional<RecipeHolder<CraftingRecipe>> recipe = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input,
-                level);
+        Optional<RecipeHolder<CraftingRecipe>> recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,
+                input, level);
         if (recipe.isEmpty()) {
             return null;
         }
-        ItemStack result = recipe.get().value().assemble(input);
+        ItemStack result = recipe.get().value().assemble(input, level.registryAccess());
         if (result.isEmpty()) {
             return null;
         }
-        return withResult(draft, result, PatternTable.CRAFTING, recipe.get().id().identifier());
+        return withResult(draft, result, PatternTable.CRAFTING, recipe.get().id());
     }
 
     /**
@@ -376,19 +375,20 @@ public final class PatternEncoder {
         Optional<PatternDraft.Output> output = draft.outputs().getFirst();
         int current = -1;
         for (int i = 0; i < options.size() && current < 0; i++) {
-            if (output.isPresent() && output.get().key().equals(ItemKey.of(options.get(i).value().assemble(input)))) {
+            if (output.isPresent() && output.get().key()
+                    .equals(ItemKey.of(options.get(i).value().assemble(input, level.registryAccess())))) {
                 current = i;
             }
         }
         for (int i = 0; i < options.size() && current < 0 && step == 0; i++) {
-            if (draft.recipe().isPresent() && draft.recipe().get().equals(options.get(i).id().identifier())) {
+            if (draft.recipe().isPresent() && draft.recipe().get().equals(options.get(i).id())) {
                 current = i;
             }
         }
         int chosen = current < 0 ? 0 : Math.floorMod(current + step, options.size());
         RecipeHolder<StonecutterRecipe> recipe = options.get(chosen);
-        ItemStack result = recipe.value().assemble(input);
-        return result.isEmpty() ? null : withResult(draft, result, PatternTable.STONECUTTING, recipe.id().identifier());
+        ItemStack result = recipe.value().assemble(input, level.registryAccess());
+        return result.isEmpty() ? null : withResult(draft, result, PatternTable.STONECUTTING, recipe.id());
     }
 
     /**
@@ -407,8 +407,7 @@ public final class PatternEncoder {
         SmithingRecipeInput input = new SmithingRecipeInput(slots[0], slots[1], slots[2]);
         Optional<RecipeHolder<SmithingRecipe>> recipe = Optional.empty();
         if (draft.recipe().isPresent()) {
-            Optional<RecipeHolder<?>> named = level.recipeAccess()
-                    .byKey(ResourceKey.create(Registries.RECIPE, draft.recipe().get()));
+            Optional<RecipeHolder<?>> named = level.getRecipeManager().byKey(draft.recipe().get());
             if (named.isPresent() && named.get().value() instanceof SmithingRecipe smithing
                     && smithing.matches(input, level)) {
                 recipe = Optional.of(new RecipeHolder<>(named.get().id(), smithing));
@@ -420,14 +419,13 @@ public final class PatternEncoder {
         if (recipe.isEmpty()) {
             return null;
         }
-        ItemStack result = recipe.get().value().assemble(input);
-        return result.isEmpty()
-                ? null
-                : withResult(draft, result, PatternTable.SMITHING, recipe.get().id().identifier());
+        ItemStack result = recipe.get().value().assemble(input, level.registryAccess());
+        return result.isEmpty() ? null : withResult(draft, result, PatternTable.SMITHING, recipe.get().id());
     }
 
     /** {@code draft} with {@code result} as its only output and the recipe it came from. */
-    private static PatternDraft withResult(PatternDraft draft, ItemStack result, PatternTable table, Identifier id) {
+    private static PatternDraft withResult(PatternDraft draft, ItemStack result, PatternTable table,
+            ResourceLocation id) {
         return clearOutputs(draft).withOutput(0, new PatternDraft.Output(ItemKey.of(result), result.getCount(), 1f))
                 .withRecipe(Optional.of(table.recipeType()), Optional.of(id));
     }
@@ -466,7 +464,7 @@ public final class PatternEncoder {
      */
     public void receiveProcessing(ServerLevel level, PatternTransfer transfer) {
         if (transfer.recipeType().isPresent()) {
-            Identifier type = transfer.recipeType().get();
+            ResourceLocation type = transfer.recipeType().get();
             if (type.equals(PatternTable.STONECUTTING.recipeType())) {
                 receiveTable(level, transfer, PatternDraft.Mode.STONECUTTING);
                 return;
@@ -544,18 +542,19 @@ public final class PatternEncoder {
      * The template, base and addition ingredients (null for a slot the recipe leaves empty) of smithing recipe
      * {@code id}, or null when it is not one.
      */
-    private static @Nullable List<@Nullable Ingredient> smithingSlots(ServerLevel level, Optional<Identifier> id) {
+    private static @Nullable List<@Nullable Ingredient> smithingSlots(ServerLevel level,
+            Optional<ResourceLocation> id) {
         if (id.isEmpty()) {
             return null;
         }
-        Optional<RecipeHolder<?>> holder = level.recipeAccess().byKey(ResourceKey.create(Registries.RECIPE, id.get()));
+        Optional<RecipeHolder<?>> holder = level.getRecipeManager().byKey(id.get());
         if (holder.isEmpty() || !(holder.get().value() instanceof SmithingRecipe recipe)) {
             return null;
         }
         List<@Nullable Ingredient> slots = new ArrayList<>(3);
-        slots.add(recipe.templateIngredient().orElse(null));
-        slots.add(recipe.baseIngredient());
-        slots.add(recipe.additionIngredient().orElse(null));
+        slots.add(dev.silencebound.maxtech.storage.shim.SmithingParts.template(recipe).orElse(null));
+        slots.add(dev.silencebound.maxtech.storage.shim.SmithingParts.base(recipe));
+        slots.add(dev.silencebound.maxtech.storage.shim.SmithingParts.addition(recipe).orElse(null));
         return slots;
     }
 
@@ -563,7 +562,7 @@ public final class PatternEncoder {
         if (entry.tag().isEmpty()) {
             return Optional.empty();
         }
-        Identifier id = entry.tag().get();
+        ResourceLocation id = entry.tag().get();
         return Optional.of(entry.key() instanceof FluidKey
                 ? new PatternIngredient.FluidTag(TagKey.create(Registries.FLUID, id))
                 : new PatternIngredient.ItemTag(TagKey.create(Registries.ITEM, id)));
@@ -585,7 +584,7 @@ public final class PatternEncoder {
         List<TagKey<Item>> tags = candidates.getFirst().getItem().builtInRegistryHolder().tags().toList();
         TagKey<Item> best = null;
         for (TagKey<Item> tag : tags) {
-            Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.get(tag);
+            Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag);
             if (set.isPresent() && set.get().size() == items.size()) {
                 boolean all = true;
                 for (Item item : items) {
@@ -618,11 +617,11 @@ public final class PatternEncoder {
         return switch (ingredient) {
             case PatternIngredient.Exact exact -> exact.key();
             case PatternIngredient.ItemTag tag -> {
-                Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.get(tag.tag());
+                Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag.tag());
                 yield set.isPresent() && set.get().size() > 0 ? ItemKey.of(set.get().get(0).value()) : null;
             }
             case PatternIngredient.FluidTag tag -> {
-                Optional<HolderSet.Named<Fluid>> set = BuiltInRegistries.FLUID.get(tag.tag());
+                Optional<HolderSet.Named<Fluid>> set = BuiltInRegistries.FLUID.getTag(tag.tag());
                 yield set.isPresent() && set.get().size() > 0 ? FluidKey.of(set.get().get(0).value()) : null;
             }
         };

@@ -25,16 +25,18 @@ final class SensorReaderDatagen extends JsonCodecProvider<PackReader> {
     private static final String TICKS = "ticks";
 
     SensorReaderDatagen(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-        super(output, PackOutput.Target.DATA_PACK, PackReaderListener.DIRECTORY, PackReader.CODEC, registries,
-                MaxtechStorage.MOD_ID);
+        super(output, PackOutput.Target.DATA_PACK, PackReaderListener.DIRECTORY,
+                net.minecraft.server.packs.PackType.SERVER_DATA, PackReader.CODEC, registries, MaxtechStorage.MOD_ID,
+                new net.neoforged.neoforge.common.data.ExistingFileHelper(java.util.List.of(), java.util.Set.of(),
+                        false, null, null));
     }
 
     @Override
     protected void gather() {
         Map<String, ReaderValue> furnace = new LinkedHashMap<>();
-        furnace.put("cook_time", number("cooking_time_spent", TICKS));
-        furnace.put("cook_total", number("cooking_total_time", TICKS));
-        furnace.put("burn_left", number("lit_time_remaining", TICKS));
+        furnace.put("cook_time", number("CookTime", TICKS));
+        furnace.put("cook_total", number("CookTimeTotal", TICKS));
+        furnace.put("burn_left", number("BurnTime", TICKS));
         furnace.put("burn_total", number("lit_total_time", TICKS));
         unconditional(MaxtechStorage.id("minecraft/furnace"),
                 new PackReader(blocks("minecraft:furnace", "minecraft:smoker", "minecraft:blast_furnace"), furnace));

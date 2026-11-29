@@ -26,7 +26,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -35,7 +35,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * A job start whose inputs cost more FE than the network holds (M7E item B): the CPU takes them in several runs as FE
@@ -83,10 +83,10 @@ public final class CraftingEnergyGameTests {
         return new PatternInput(new PatternIngredient.Exact(ItemKey.of(item)), EACH, Optional.empty(), false);
     }
 
-    private static NetworkState network(GameTestHelper helper, CraftingTestContent.Host host) {
+    private static NetworkState network(CraftingTestContent.Host host) {
         NetworkState network = host.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the pattern host is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern host is in no network");
         }
         return network;
     }
@@ -94,7 +94,7 @@ public final class CraftingEnergyGameTests {
     private static JobRun run(GameTestHelper helper, UUID id) {
         JobRun run = JobQueue.progress(helper.getLevel(), id);
         if (run == null) {
-            throw helper.assertionException(Component.literal("no progress for the job"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no progress for the job");
         }
         return run;
     }
@@ -127,7 +127,8 @@ public final class CraftingEnergyGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(List.of(PATTERN));
         helper.setBlock(NetworkGameTests.at(4), CpuContent.CORE_1.get());
         boolean[] slow = new boolean[1];
@@ -138,10 +139,10 @@ public final class CraftingEnergyGameTests {
                 buffer.load(Math.min(buffer.stored() + 1, CAP));
             }
         });
-        helper.startSequence().thenWaitUntil(() -> network(helper, host)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(host)).thenExecute(() -> {
             helper.assertValueEqual(StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), 4L, "FE per operation");
             helper.assertValueEqual(StorageServerConfig.ENERGY_PER_UNIT.getAsLong(), 0L, "FE per item");
-            NetworkState network = network(helper, host);
+            NetworkState network = network(host);
             for (StackKey key : INPUTS) {
                 NetworkGameTests.insert(network, key, EACH);
             }
@@ -150,12 +151,11 @@ public final class CraftingEnergyGameTests {
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, TORCH, 1);
             JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(UUID.randomUUID()));
-            id[0] = submission.job()
-                    .orElseThrow(() -> helper.assertionException(Component.literal("refused: " + submission.refusal())))
-                    .id();
+            id[0] = submission.job().orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("refused: " + submission.refusal()))).id();
         }).thenWaitUntil(() -> helper.assertValueEqual(run(helper, id[0]).need().size(), 3, "two kinds taken"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, host);
+                    NetworkState network = network(host);
                     JobRun run = run(helper, id[0]);
                     helper.assertTrue(run.stalled(), "waits for FE");
                     helper.assertTrue(run.missing().isEmpty(), "nothing reported missing");
@@ -170,10 +170,10 @@ public final class CraftingEnergyGameTests {
                         assertCounts(helper, network, loaded, "after the load");
                     }
                 }).thenWaitUntil(() -> helper.assertValueEqual(run(helper, id[0]).need().size(), 1, "four kinds taken"))
-                .thenExecute(() -> assertCounts(helper, network(helper, host), run(helper, id[0]), "mid-way"))
+                .thenExecute(() -> assertCounts(helper, network(host), run(helper, id[0]), "mid-way"))
                 .thenWaitUntil(() -> helper.assertValueEqual(host.pushed, 1, "sent once every input was in"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, host);
+                    NetworkState network = network(host);
                     JobRun run = run(helper, id[0]);
                     helper.assertTrue(run.missing().isEmpty(), "nothing missing");
                     helper.assertTrue(run.need().isEmpty(), "nothing left to take");
@@ -186,7 +186,7 @@ public final class CraftingEnergyGameTests {
                     NetworkGameTests.insert(network, TORCH, 1);
                     CraftingDeliveries.delivered(network, TORCH, 1);
                 }).thenWaitUntil(() -> helper.assertValueEqual(state(helper, id[0]), JobState.DONE, "done"))
-                .thenExecute(() -> helper.assertValueEqual(network(helper, host).contents().amount(TORCH), 1L,
+                .thenExecute(() -> helper.assertValueEqual(network(host).contents().amount(TORCH), 1L,
                         "the torch delivered"))
                 .thenSucceed();
     }
@@ -199,6 +199,7 @@ public final class CraftingEnergyGameTests {
         RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, helper.getLevel().registryAccess());
         Tag saved = CraftingRuns.CODEC.encodeStart(ops, CraftingRuns.get(helper.getLevel())).getOrThrow();
         CraftingRuns loaded = CraftingRuns.CODEC.parse(ops, saved).getOrThrow();
-        helper.getLevel().getDataStorage().set(CraftingRuns.TYPE, loaded);
+        dev.silencebound.maxtech.lib.shim.saving.SavedDataType.set(helper.getLevel().getDataStorage(),
+                CraftingRuns.TYPE, loaded);
     }
 }

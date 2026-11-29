@@ -203,7 +203,7 @@ public final class ClusterPreview {
 
     /** Sends {@code player} the preview for what they hold, at most once per {@link #REQUEST_TICKS}. */
     static void answer(ServerPlayer player) {
-        long now = player.level().getServer().getTickCount();
+        long now = java.util.Objects.requireNonNull(player.level().getServer()).getTickCount();
         Long last = LAST.get(player);
         // A little slack, so a client asking exactly every REQUEST_TICKS is never turned away.
         if (last != null && now - last < REQUEST_TICKS / 2) {
@@ -221,7 +221,7 @@ public final class ClusterPreview {
         if (held == null) {
             held = held(player.getOffhandItem());
         }
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         if (held instanceof ControllerBlock) {
             return controller(level, player.position());
         }

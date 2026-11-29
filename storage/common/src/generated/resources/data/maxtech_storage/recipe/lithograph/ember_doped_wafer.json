@@ -4,10 +4,14 @@
   "energy_per_tick": 18,
   "inputs": [
     {
-      "ingredient": "#maxtech_storage:data_crystal_wafer"
+      "ingredient": {
+        "tag": "maxtech_storage:data_crystal_wafer"
+      }
     },
     {
-      "ingredient": "#c:gems/ember_quartz"
+      "ingredient": {
+        "tag": "c:gems/ember_quartz"
+      }
     }
   ],
   "mode": "dope",

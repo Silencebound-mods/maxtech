@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.api.registry;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A deferred registrar for one registry and mod, made with {@link Registrars#create}. Entries are queued during mod
@@ -19,5 +19,5 @@ public interface Registrar<R> {
      * Like {@link #register(String, Supplier)}, but the factory receives the entry's id; blocks and items need it for
      * {@code Properties.setId(...)} before they are constructed.
      */
-    <T extends R> RegistryEntry<R, T> register(String name, Function<Identifier, ? extends T> factory);
+    <T extends R> RegistryEntry<R, T> register(String name, Function<ResourceLocation, ? extends T> factory);
 }

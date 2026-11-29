@@ -1,27 +1,24 @@
+// port-override: base=62cc3b0cf1d8fcca
 package dev.silencebound.maxtech.lib.neoforge.datagen;
 
 import dev.silencebound.maxtech.lib.content.Content;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 
-/** The crafting recipes a mod's blocks, items and machines declared with the content builder. */
-final class ContentRecipeProvider extends RecipeProvider {
-    private final Content content;
-
-    private ContentRecipeProvider(HolderLookup.Provider registries, RecipeOutput output, Content content) {
-        super(registries, output);
-        this.content = content;
+/**
+ * The crafting recipes a mod's blocks, items and machines declared with the content builder. On 1.21.1 the recipe
+ * provider is the data provider itself, so {@link Runner} is the provider. Its name is final there ("Recipes"), and a
+ * data run refuses two providers of one name: a mod's run holds one recipe provider.
+ */
+final class ContentRecipeProvider {
+    private ContentRecipeProvider() {
     }
 
-    @Override
-    protected void buildRecipes() {
-        ContentDatagen.recipes(content, items, output);
-    }
-
-    static final class Runner extends RecipeProvider.Runner {
+    static final class Runner extends RecipeProvider {
         private final Content content;
 
         Runner(PackOutput output, CompletableFuture<HolderLookup.Provider> registries, Content content) {
@@ -30,13 +27,8 @@ final class ContentRecipeProvider extends RecipeProvider {
         }
 
         @Override
-        protected RecipeProvider createRecipeProvider(HolderLookup.Provider registries, RecipeOutput output) {
-            return new ContentRecipeProvider(registries, output, content);
-        }
-
-        @Override
-        public String getName() {
-            return "Content recipes - " + content.modId();
+        protected void buildRecipes(RecipeOutput output, HolderLookup.Provider registries) {
+            ContentDatagen.recipes(content, registries.lookupOrThrow(Registries.ITEM), output);
         }
     }
 }

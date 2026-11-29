@@ -3,9 +3,9 @@ package dev.silencebound.maxtech.storage.tool.blueprint;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * One device's settings for the blueprint card ({@link SettingsCopyable}): its kind, which a paste must match, how to
@@ -20,14 +20,15 @@ import net.minecraft.resources.Identifier;
  * @param paste
  *            applies settings components; a missing component means that setting's default
  */
-public record DeviceSettings(Identifier kind, Supplier<DataComponentMap> copy, Consumer<DataComponentGetter> paste) {
+public record DeviceSettings(ResourceLocation kind, Supplier<DataComponentMap> copy,
+        Consumer<DataComponentHolder> paste) {
     /** The lang key of a kind's name, {@code blueprint.<namespace>.<path>}. */
-    public static String kindKey(Identifier kind) {
+    public static String kindKey(ResourceLocation kind) {
         return "blueprint." + kind.getNamespace() + "." + kind.getPath().replace('/', '.');
     }
 
     /** A kind in Storage's namespace. */
-    public static Identifier kind(String path) {
+    public static ResourceLocation kind(String path) {
         return MaxtechStorage.id(path);
     }
 }

@@ -19,7 +19,7 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import org.junit.jupiter.api.Test;
 
@@ -49,7 +49,7 @@ class RichTooltipsTest {
         assertSame(OTHER, elements.get(5).left().orElseThrow());
     }
 
-    private static final Identifier CELLS = Identifier.fromNamespaceAndPath("test", "cells");
+    private static final ResourceLocation CELLS = ResourceLocation.fromNamespaceAndPath("test", "cells");
 
     private static RichTooltips.Comparing holding(TooltipLayout other, Component name) {
         return new RichTooltips.Comparing() {
@@ -96,7 +96,7 @@ class RichTooltipsTest {
     void anotherGroupOrNothingHeldComparesNothing() {
         Component used = Component.literal("used");
         TooltipLayout hovered = Tooltips.builder().comparesAs(CELLS).line(used).compare("bytes", 1).build();
-        TooltipLayout energy = Tooltips.builder().comparesAs(Identifier.fromNamespaceAndPath("test", "energy"))
+        TooltipLayout energy = Tooltips.builder().comparesAs(ResourceLocation.fromNamespaceAndPath("test", "energy"))
                 .line(Component.literal("e")).compare("bytes", 9).build();
         RichTooltips.offer(hovered);
         List<Either<FormattedText, TooltipComponent>> elements = elements(NAME, used);

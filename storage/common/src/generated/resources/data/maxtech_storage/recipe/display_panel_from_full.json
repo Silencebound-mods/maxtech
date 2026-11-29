@@ -1,7 +1,9 @@
 {
   "type": "maxtech_storage:component_copying",
   "category": "redstone",
-  "ingredient": "#maxtech_storage:full_display",
+  "ingredient": {
+    "tag": "maxtech_storage:full_display"
+  },
   "result": {
     "id": "maxtech_storage:display_panel"
   }

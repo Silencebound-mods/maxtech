@@ -7,16 +7,16 @@ import dev.silencebound.maxtech.lib.config.ServerConfig;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; Storage's blocks show it to other mods (MLE).
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -236,9 +236,9 @@ public final class FeView extends SnapshotJournal<long[]> implements EnergyHandl
 
     /** Loads what {@link #save} wrote, or nothing held. */
     public void load(ValueInput input) {
-        long units = input.getLongOr(HELD, 0L);
-        int fe = Math.max(1, input.getIntOr(HELD_RATE_FE, 1));
-        int mu = Math.max(1, input.getIntOr(HELD_RATE_MU, 1));
+        long units = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, HELD, 0L);
+        int fe = Math.max(1, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, HELD_RATE_FE, 1));
+        int mu = Math.max(1, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, HELD_RATE_MU, 1));
         restoreHeld(units, new FeRate(fe, mu));
     }
 

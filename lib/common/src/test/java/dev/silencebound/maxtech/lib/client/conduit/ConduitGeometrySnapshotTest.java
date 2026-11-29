@@ -19,7 +19,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.AABB;
@@ -38,8 +38,8 @@ class ConduitGeometrySnapshotTest {
     @Test
     void geometryIsUnchanged() throws IOException, NoSuchAlgorithmException {
         StringBuilder dump = new StringBuilder();
-        ConduitLook overlaid = ConduitLook.solid(Identifier.fromNamespaceAndPath("test", "end"),
-                Identifier.fromNamespaceAndPath("test", "core"), 0x353529, 0xFF6400);
+        ConduitLook overlaid = ConduitLook.solid(ResourceLocation.fromNamespaceAndPath("test", "end"),
+                ResourceLocation.fromNamespaceAndPath("test", "core"), 0x353529, 0xFF6400);
         for (float thickness : new float[]{0.25F, 0.5F}) {
             ConduitType type = type(thickness);
             for (ConduitLook look : List.of(ConduitLook.wire(), overlaid)) {
@@ -89,7 +89,7 @@ class ConduitGeometrySnapshotTest {
     }
 
     private static ConduitType type(float thickness) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test", 0x4078D8, thickness,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"), "test", 0x4078D8, thickness,
                 () -> (ItemLike) () -> {
                     throw new UnsupportedOperationException();
                 });

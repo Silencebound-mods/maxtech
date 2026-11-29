@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 
 /**
@@ -39,8 +39,8 @@ import net.minecraft.resources.ResourceKey;
  * @param unlocks
  *            the unlock ids it grants ({@link ResearchGates}); its own id is always granted too
  */
-public record ResearchNode(String branch, int order, int tier, Optional<Identifier> icon, List<Identifier> requires,
-        List<ResearchOption> anyOf, List<Identifier> unlocks) {
+public record ResearchNode(String branch, int order, int tier, Optional<ResourceLocation> icon,
+        List<ResourceLocation> requires, List<ResearchOption> anyOf, List<ResourceLocation> unlocks) {
     /** Bounds that keep a broken data pack from building huge nodes. */
     static final int MAX_ENTRIES = 16;
     /** The highest tier of Storage's tier ladder (PRD 7.2: 0 local to 5 endgame). */
@@ -50,16 +50,17 @@ public record ResearchNode(String branch, int order, int tier, Optional<Identifi
             .createRegistryKey(MaxtechStorage.id("research"));
 
     public static final Codec<ResearchNode> CODEC = RecordCodecBuilder
-            .create(instance -> instance.group(Codec.STRING.fieldOf("branch").forGetter(ResearchNode::branch),
-                    Codec.INT.optionalFieldOf("order", 0).forGetter(ResearchNode::order),
-                    Codec.intRange(0, MAX_TIER).optionalFieldOf("tier", 0).forGetter(ResearchNode::tier),
-                    Identifier.CODEC.optionalFieldOf("icon").forGetter(ResearchNode::icon),
-                    Identifier.CODEC.sizeLimitedListOf(MAX_ENTRIES).optionalFieldOf("requires", List.of())
-                            .forGetter(ResearchNode::requires),
-                    ResearchOption.CODEC.sizeLimitedListOf(MAX_ENTRIES).optionalFieldOf("any_of", List.of())
-                            .forGetter(ResearchNode::anyOf),
-                    Identifier.CODEC.sizeLimitedListOf(MAX_ENTRIES * 4).optionalFieldOf("unlocks", List.of())
-                            .forGetter(ResearchNode::unlocks))
+            .create(instance -> instance
+                    .group(Codec.STRING.fieldOf("branch").forGetter(ResearchNode::branch),
+                            Codec.INT.optionalFieldOf("order", 0).forGetter(ResearchNode::order),
+                            Codec.intRange(0, MAX_TIER).optionalFieldOf("tier", 0).forGetter(ResearchNode::tier),
+                            ResourceLocation.CODEC.optionalFieldOf("icon").forGetter(ResearchNode::icon),
+                            ResourceLocation.CODEC.sizeLimitedListOf(MAX_ENTRIES).optionalFieldOf("requires", List.of())
+                                    .forGetter(ResearchNode::requires),
+                            ResearchOption.CODEC.sizeLimitedListOf(MAX_ENTRIES).optionalFieldOf("any_of", List.of())
+                                    .forGetter(ResearchNode::anyOf),
+                            ResourceLocation.CODEC.sizeLimitedListOf(MAX_ENTRIES * 4)
+                                    .optionalFieldOf("unlocks", List.of()).forGetter(ResearchNode::unlocks))
                     .apply(instance, ResearchNode::new));
 
     public ResearchNode {
@@ -69,7 +70,7 @@ public record ResearchNode(String branch, int order, int tier, Optional<Identifi
     }
 
     /** The lang key of the name of node {@code id}. */
-    public static String nameKey(Identifier id) {
+    public static String nameKey(ResourceLocation id) {
         return "research." + id.getNamespace() + "." + id.getPath();
     }
 
@@ -84,7 +85,7 @@ public record ResearchNode(String branch, int order, int tier, Optional<Identifi
     }
 
     /** The lang key of the name of unlock id {@code unlock}. */
-    public static String unlockKey(Identifier unlock) {
+    public static String unlockKey(ResourceLocation unlock) {
         return "research." + unlock.getNamespace() + ".unlock." + unlock.getPath();
     }
 

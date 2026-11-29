@@ -42,22 +42,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -149,7 +149,8 @@ public final class ViewFilterGameTests {
         check(helper, fuzzy, wornSword, true, "fuzzy: a worn sword too");
         check(helper, fuzzy, COBBLE, false, "fuzzy: nothing else");
 
-        CellFilter.Entry logs = new CellFilter.Entry(OAK_LOG, Optional.of(Identifier.withDefaultNamespace("logs")));
+        CellFilter.Entry logs = new CellFilter.Entry(OAK_LOG,
+                Optional.of(ResourceLocation.withDefaultNamespace("logs")));
         Predicate<StackKey> tag = ViewFilters.of(all, List.of(filter(false, false, logs)));
         check(helper, tag, BIRCH_LOG, true, "tag: another log");
         check(helper, tag, PLANKS, false, "tag: not planks");
@@ -199,24 +200,24 @@ public final class ViewFilterGameTests {
      */
     private static void menuEdits(GameTestHelper helper) {
         ServerPlayer player = player(helper, "filter");
-        player.getInventory().setSelectedSlot(0);
+        player.getInventory().selected = 0;
         player.getInventory().setItem(0, new ItemStack(ViewFilterContent.VIEW_FILTER.get()));
         ViewFilterMenu menu = ViewFilterMenu.server(1, player.getInventory());
         player.containerMenu = menu;
         helper.assertTrue(menu.filter().isBlank(), "a new filter is blank");
 
         menu.setCarried(new ItemStack(Items.OAK_LOG, 3));
-        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        menu.clicked(0, 0, ClickType.PICKUP, player);
         menu.setCarried(new ItemStack(Items.WATER_BUCKET));
-        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        menu.clicked(1, 0, ClickType.PICKUP, player);
         menu.setCarried(ItemStack.EMPTY);
         helper.assertValueEqual(menu.filter().entries(),
                 List.of(CellFilter.Entry.of(OAK_LOG), CellFilter.Entry.of(WATER)), "a log and water");
         helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 1, "the held filter is still one item");
 
-        menu.clicked(0, 1, ContainerInput.PICKUP, player);
+        menu.clicked(0, 1, ClickType.PICKUP, player);
         helper.assertTrue(menu.filter().entries().getFirst().tag().isPresent(), "a right click picks a tag");
-        menu.clicked(1, 0, ContainerInput.PICKUP, player);
+        menu.clicked(1, 0, ClickType.PICKUP, player);
         helper.assertValueEqual(menu.filter().entries().size(), 1, "a left click clears the water");
 
         menu.clickMenuButton(player, ViewFilterMenu.FUZZY);
@@ -227,9 +228,9 @@ public final class ViewFilterGameTests {
         helper.assertValueEqual(menu.filter().entries().size(), 2, "the drop appended cobblestone");
 
         int held = ViewFilterMenu.FIRST_INVENTORY + 27;
-        menu.clicked(held, 0, ContainerInput.PICKUP, player);
-        menu.clicked(held, 0, ContainerInput.QUICK_MOVE, player);
-        menu.clicked(ViewFilterMenu.FIRST_INVENTORY, 0, ContainerInput.SWAP, player);
+        menu.clicked(held, 0, ClickType.PICKUP, player);
+        menu.clicked(held, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(ViewFilterMenu.FIRST_INVENTORY, 0, ClickType.SWAP, player);
         helper.assertTrue(menu.getCarried().isEmpty() && ViewFilterItem.is(player.getInventory().getItem(0)),
                 "the held filter stays in the hand");
         helper.assertTrue(menu.stillValid(player), "the menu stays open");
@@ -253,9 +254,9 @@ public final class ViewFilterGameTests {
         return count;
     }
 
-    private static ViewFilterSlots slotsOf(GameTestHelper helper, TerminalSource source) {
+    private static ViewFilterSlots slotsOf(TerminalSource source) {
         if (!(source.viewFilters() instanceof ViewFilterSlots slots)) {
-            throw helper.assertionException(Component.literal("the terminal has no view filter slots"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the terminal has no view filter slots");
         }
         return slots;
     }
@@ -268,8 +269,9 @@ public final class ViewFilterGameTests {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos,
                 TerminalContent.TERMINAL.get().defaultBlockState().setValue(TerminalBlock.FACING, Direction.SOUTH));
-        TerminalBlockEntity terminal = helper.getBlockEntity(pos, TerminalBlockEntity.class);
-        ViewFilterSlots slots = slotsOf(helper, terminal);
+        TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                pos, TerminalBlockEntity.class);
+        ViewFilterSlots slots = slotsOf(terminal);
         ServerPlayer player = player(helper, "slots");
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
         });
@@ -300,11 +302,12 @@ public final class ViewFilterGameTests {
      * {@code partType} on a cable keeps one and drops it when the cable is broken.
      */
     private static void persistAndDrop(GameTestHelper helper, BlockPos pos, PartType partType, Item partItem) {
-        BlockEntity entity = helper.getBlockEntity(pos, BlockEntity.class);
+        BlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                BlockEntity.class);
         if (!(entity instanceof TerminalSource terminal)) {
-            throw helper.assertionException(Component.literal("not a terminal at " + pos));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("not a terminal at " + pos));
         }
-        ViewFilterSlots slots = slotsOf(helper, terminal);
+        ViewFilterSlots slots = slotsOf(terminal);
         CellFilter cobble = filter(false, false, CellFilter.Entry.of(COBBLE));
         slots.setItem(0, viewFilter(cobble));
         slots.setItem(2, viewFilter(CellFilter.EMPTY));
@@ -312,9 +315,9 @@ public final class ViewFilterGameTests {
         BlockEntity copy = BlockEntity.loadStatic(entity.getBlockPos(), entity.getBlockState(), saved,
                 helper.getLevel().registryAccess());
         if (!(copy instanceof TerminalSource copied)) {
-            throw helper.assertionException(Component.literal("the reloaded terminal is no terminal"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the reloaded terminal is no terminal");
         }
-        ViewFilterSlots loaded = slotsOf(helper, copied);
+        ViewFilterSlots loaded = slotsOf(copied);
         helper.assertValueEqual(filters(loaded), 2, "both filters after a reload");
         helper.assertValueEqual(ViewFilterItem.filter(loaded.getItem(0)), cobble, "the list after a reload");
         helper.assertTrue(ViewFilterItem.is(loaded.getItem(2)), "each in its slot");
@@ -328,9 +331,9 @@ public final class ViewFilterGameTests {
         helper.assertTrue(parts.place(Direction.UP, partType, null, new ItemStack(partItem)), "part placed");
         CablePart part = PartGameTests.part(helper, parts, Direction.UP);
         if (!(part instanceof TerminalSource partTerminal)) {
-            throw helper.assertionException(Component.literal("not a terminal part"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("not a terminal part");
         }
-        slotsOf(helper, partTerminal).setItem(TerminalLayout.FILTER_SLOTS - 1, viewFilter(cobble));
+        slotsOf(partTerminal).setItem(TerminalLayout.FILTER_SLOTS - 1, viewFilter(cobble));
         helper.getLevel().destroyBlock(helper.absolutePos(NetworkGameTests.at(6)), true);
         helper.assertItemEntityCountIs(ViewFilterContent.VIEW_FILTER.get(), NetworkGameTests.at(6), 1.5, 1);
         helper.succeed();

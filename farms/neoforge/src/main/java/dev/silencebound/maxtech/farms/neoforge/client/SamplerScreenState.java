@@ -15,7 +15,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -29,7 +29,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -105,8 +105,8 @@ final class SamplerScreenState {
     }
 
     @SubscribeEvent
-    static void registerHandler(RegisterClientPayloadHandlersEvent event) {
-        event.register(SamplerScan.TYPE, (scan, context) -> INSTANCE.receive(scan));
+    static void registerHandler(FMLClientSetupEvent event) {
+        dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads.register(SamplerScan.TYPE, INSTANCE::receive);
     }
 
     @SubscribeEvent
@@ -156,7 +156,7 @@ final class SamplerScreenState {
             show(sampling ? SamplerScreen.State.SCANNING : SamplerScreen.State.EMPTY);
             return;
         }
-        boolean inRange = player.isWithinEntityInteractionRange(target, 0);
+        boolean inRange = player.canInteractWithEntity(target, 0);
         SamplerItem.Refusal refusal = SamplerItem.refusal(player, sampler, target);
         SamplerScreen.Problem found = SamplerScreen.problem(refusal, inRange);
         SamplerScan current = scan;

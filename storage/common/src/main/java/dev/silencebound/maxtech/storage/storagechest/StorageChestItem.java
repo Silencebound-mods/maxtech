@@ -15,16 +15,14 @@ import java.util.function.Consumer;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -42,11 +40,15 @@ public final class StorageChestItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
-        TypedEntityData<BlockEntityType<?>> data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        int used = data == null ? 0 : data.copyTagWithoutId().getIntOr("used_slots", 0);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
+        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        int used = data == null
+                ? 0
+                : dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(
+                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data), "used_slots", 0);
         if (used <= 0) {
             return;
         }
@@ -66,13 +68,16 @@ public final class StorageChestItem extends BlockItem {
 
     // Identity on purpose: a stack's component value is the same object as long as the chest's contents are unchanged.
     @SuppressWarnings("ReferenceEquality")
-    private static Preview preview(TypedEntityData<BlockEntityType<?>> data, HolderLookup.Provider registries) {
+    private static Preview preview(net.minecraft.world.item.component.CustomData data,
+            HolderLookup.Provider registries) {
         Preview cached = last;
         if (cached != null && cached.data() == data) {
             return cached;
         }
         ItemStacksResourceHandler slots = new ItemStacksResourceHandler(StorageChestBlockEntity.SLOTS);
-        slots.deserialize(TagValueInput.create(ProblemReporter.DISCARDING, registries, data.copyTagWithoutId())
+        slots.deserialize(TagValueInput
+                .create(ProblemReporter.DISCARDING, registries,
+                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data))
                 .childOrEmpty(StorageChestBlockEntity.ITEMS));
         Map<ItemKey, ItemStack> kinds = new LinkedHashMap<>();
         Map<ItemKey, Long> counts = new LinkedHashMap<>();
@@ -94,6 +99,6 @@ public final class StorageChestItem extends BlockItem {
         return read;
     }
 
-    private record Preview(TypedEntityData<BlockEntityType<?>> data, List<TooltipStack> cells, int kinds) {
+    private record Preview(net.minecraft.world.item.component.CustomData data, List<TooltipStack> cells, int kinds) {
     }
 }

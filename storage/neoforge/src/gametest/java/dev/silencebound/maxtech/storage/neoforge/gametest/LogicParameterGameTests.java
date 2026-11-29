@@ -35,20 +35,20 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Rules with parameters (M7L2 row 19) in a real controller against the stand-in job queue: one "keep X above N"
@@ -59,7 +59,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicParameterGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey ANVIL = ItemKey.of(Items.ANVIL);
@@ -193,10 +193,10 @@ public final class LogicParameterGameTests {
                 LogicEditing.encodeValue(helper.getLevel().registryAccess(), value), "");
     }
 
-    private static CardPayloads.Edited edit(GameTestHelper helper, ServerPlayer player, CardPayloads.Edit edit) {
+    private static CardPayloads.Edited edit(ServerPlayer player, CardPayloads.Edit edit) {
         CardPayloads.Edited answer = LogicEditing.cardEdit(player, edit);
         if (answer == null) {
-            throw helper.assertionException(Component.literal("expected an answer to " + edit));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected an answer to " + edit));
         }
         return answer;
     }
@@ -227,15 +227,14 @@ public final class LogicParameterGameTests {
             helper.assertValueEqual(worker.status(1), LogicWorker.Status.DISABLED, "added switched off");
             helper.assertValueEqual(worker.name(1), "Keep 2", "named after the template");
             helper.assertValueEqual(worker.history(1).size(), 1, "made as a copy, in the history");
-            CardPayloads.Edited refused = edit(helper, owner,
-                    set(helper, 5, 1, 5, "mode", new SettingValue.Text<>("above")));
+            CardPayloads.Edited refused = edit(owner, set(helper, 5, 1, 5, "mode", new SettingValue.Text<>("above")));
             helper.assertTrue(!refused.done() && refused.refusal().equals(EditorTexts.REFUSED_COPY),
                     "only values change on a copy's card");
         }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
-            CardPayloads.Edited byCard = edit(helper, owner, set(helper, 5, 1, 1, "item", item(COBBLE)));
+            CardPayloads.Edited byCard = edit(owner, set(helper, 5, 1, 1, "item", item(COBBLE)));
             helper.assertTrue(byCard.done(), "the item set on the card: " + byCard.refusal());
         }).thenIdle(LogicEditing.SAVE_INTERVAL + 1).thenExecute(() -> {
-            CardPayloads.Edited byCard = edit(helper, owner, set(helper, 5, 1, 2, "value", number(100)));
+            CardPayloads.Edited byCard = edit(owner, set(helper, 5, 1, 2, "value", number(100)));
             helper.assertTrue(byCard.done(), "the amount set on the card: " + byCard.refusal());
             worker.setCopyValue(2, "item", item(ANVIL));
             worker.setCopyValue(2, "amount", number(30));
@@ -323,15 +322,15 @@ public final class LogicParameterGameTests {
             helper.assertValueEqual(requested(helper, first).size(), 0, "all above their amounts");
             before[0] = first.worker().graph(1);
             saved[0] = first.saveWithoutMetadata(helper.getLevel().registryAccess());
-            ListTag graphs = saved[0].getListOrEmpty("graphs");
-            CompoundTag copy = graphs.getCompoundOrEmpty(1);
-            helper.assertTrue(copy.getCompoundOrEmpty("graph").getListOrEmpty("nodes").isEmpty(),
+            ListTag graphs = dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(saved[0], "graphs");
+            CompoundTag copy = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(graphs, 1);
+            helper.assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getListOrEmpty(
+                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(copy, "graph"), "nodes").isEmpty(),
                     "a copy saves no graph of its own: " + copy);
             helper.assertTrue(copy.contains("instance"), "but its link and values");
             helper.setBlock(pos, Blocks.AIR);
             helper.setBlock(pos, LogicContent.CONTROLLER.get());
-            LogicControllerGameTests.entity(helper, pos).loadCustomOnly(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved[0]));
+            LogicControllerGameTests.entity(helper, pos).loadCustomOnly(saved[0], helper.getLevel().registryAccess());
         }).thenWaitUntil(() -> {
             network(helper, LogicControllerGameTests.entity(helper, pos));
             LogicWorker loaded = LogicControllerGameTests.entity(helper, pos).worker();

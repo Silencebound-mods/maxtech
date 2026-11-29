@@ -3,19 +3,19 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelBlock;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelContent;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.MultiVariant;
-import net.minecraft.client.data.models.blockstates.ConditionBuilder;
-import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
-import net.minecraft.client.data.models.model.ItemModelUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.renderer.block.dispatch.VariantMutator;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
+import dev.silencebound.maxtech.storage.shim.models.ConditionBuilder;
+import dev.silencebound.maxtech.storage.shim.models.MultiPartGenerator;
+import dev.silencebound.maxtech.storage.shim.models.ItemModelUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.models.VariantMutator;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,7 +37,7 @@ final class SmartLabelModels {
         float[] from = {8 - halfWidth, 8 - halfHeight, 16 - SmartLabelBlock.DEPTH};
         float[] to = {8 + halfWidth, 8 + halfHeight, 16};
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
                 .requiredTextureSlot(SIDE).requiredTextureSlot(TextureSlot.PARTICLE);
         builder.element(element -> {
             element.from(from[0], from[1], from[2]).to(to[0], to[1], to[2]);
@@ -54,7 +54,7 @@ final class SmartLabelModels {
         });
         TextureMapping textures = new TextureMapping().put(FRONT, texture("front")).put(SIDE, texture("side"))
                 .put(TextureSlot.PARTICLE, texture("side"));
-        Identifier model = builder.build().create(MaxtechStorage.id("block/smart_label"), textures,
+        ResourceLocation model = builder.build().create(MaxtechStorage.id("block/smart_label"), textures,
                 blockModels.modelOutput);
         Block block = SmartLabelContent.LABEL.get();
         MultiPartGenerator states = MultiPartGenerator.multiPart(block);

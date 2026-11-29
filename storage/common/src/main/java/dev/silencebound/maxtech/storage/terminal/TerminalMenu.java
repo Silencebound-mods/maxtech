@@ -45,15 +45,15 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 // PLATFORM-LEAK: fluid containers are reached through NeoForge's item fluid capability (ADR-0002 allows it).
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 // PLATFORM-LEAK: see above; the cursor access swaps an empty bucket for a filled one.
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -135,7 +135,21 @@ public final class TerminalMenu extends AbstractContainerMenu
         this.patternPanel = pattern;
         // Slot positions matter only on the client, which moves them to its screen's size; the server keeps the base.
         this.layout = new TerminalLayout(0, grid != null || pattern != null);
-        addStandardInventorySlots(inventory, INVENTORY_X, inventoryY());
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = inventoryY();
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         if (grid != null) {
             CraftingPanel crafting = new CraftingPanel(grid, source, inventory.player, layout);
             for (Slot slot : crafting.gridSlots()) {

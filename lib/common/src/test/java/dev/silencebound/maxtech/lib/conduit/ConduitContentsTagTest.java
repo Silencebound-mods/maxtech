@@ -12,10 +12,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.resources.ResourceLocation;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
  */
 class ConduitContentsTagTest {
     private final List<String> warnings = new ArrayList<>();
-    private final List<Identifier> asked = new ArrayList<>();
+    private final List<ResourceLocation> asked = new ArrayList<>();
 
     @Test
     void emptyWritesNoKey() {
@@ -39,8 +39,8 @@ class ConduitContentsTagTest {
     @Test
     void contentsWithoutAResourceRoundTrip() {
         ConduitContents flow = new ConduitContents(Optional.empty(), 0, Optional.of(Direction.DOWN), true);
-        CompoundTag saved = save(flow).getCompoundOrEmpty("contents");
-        assertEquals("down", saved.getStringOr("upstream", ""));
+        CompoundTag saved = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(save(flow), "contents");
+        assertEquals("down", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(saved, "upstream", ""));
         assertEquals(2, saved.size(), "no resource, kind or fill written");
         assertEquals(flow, load(save(flow)));
         assertEquals(List.of(), warnings);
@@ -53,7 +53,7 @@ class ConduitContentsTagTest {
             assertEquals(ConduitContents.EMPTY, load(contents("fluid", name)), name);
             assertEquals(1, warnings.size(), name);
         }
-        assertEquals(List.of(Identifier.fromNamespaceAndPath("removed_mod", "goo")), asked,
+        assertEquals(List.of(ResourceLocation.fromNamespaceAndPath("removed_mod", "goo")), asked,
                 "an invalid name is not looked up");
     }
 
@@ -62,14 +62,14 @@ class ConduitContentsTagTest {
         for (String name : new String[]{"removed_mod:chemical", "Not An Id!"}) {
             warnings.clear();
             CompoundTag tag = contents("kind", name);
-            CompoundTag inner = tag.getCompoundOrEmpty("contents");
+            CompoundTag inner = dev.silencebound.maxtech.lib.shim.saving.Nbt.getCompoundOrEmpty(tag, "contents");
             inner.put("resource", IntTag.valueOf(7));
             // A fluid name next to a kind is not read: the kind decides.
             inner.putString("fluid", "minecraft:water");
             assertEquals(ConduitContents.EMPTY, load(tag), name);
             assertEquals(1, warnings.size(), name + ": " + warnings);
         }
-        assertEquals(List.of(Identifier.fromNamespaceAndPath("removed_mod", "chemical")), asked,
+        assertEquals(List.of(ResourceLocation.fromNamespaceAndPath("removed_mod", "chemical")), asked,
                 "an invalid kind is not looked up, and no fluid either");
     }
 

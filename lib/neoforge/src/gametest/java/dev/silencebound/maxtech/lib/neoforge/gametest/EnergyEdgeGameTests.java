@@ -18,20 +18,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * FE edges (MLE item 2) on a real level, with the test FE block of {@link RuntimeGameTests} as another mod's block
@@ -41,7 +41,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class EnergyEdgeGameTests {
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
     private static final String ROUND_TRIP = "energy_edge_round_trip_uneven";
     private static final String ABORTED = "energy_edge_aborted_moves_nothing";
     private static final String EXPORT_OFF = "energy_edge_export_off";
@@ -56,7 +56,7 @@ public final class EnergyEdgeGameTests {
     private static final long FULL = 10_000;
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         EnergyConfigEnvironment.init();
@@ -93,9 +93,11 @@ public final class EnergyEdgeGameTests {
 
     private static void register(RegisterGameTestsEvent event, String name,
             Holder<TestEnvironmentDefinition<?>> environment) {
-        Identifier id = MaxtechLib.id(name);
-        event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                new TestData<>(environment, STRUCTURE, 200, 0, true)));
+        ResourceLocation id = MaxtechLib.id(name);
+        event.registerTest(id,
+                new FunctionGameTestInstance(ResourceKey
+                        .create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                        new TestData<>(environment, STRUCTURE, 200, 0, true)));
     }
 
     private static EnergyNetwork network(GameTestHelper helper) {
@@ -107,7 +109,8 @@ public final class EnergyEdgeGameTests {
     /** An FE block at {@code pos} holding {@code stored} FE. */
     private static FeEntity block(GameTestHelper helper, BlockPos pos, long stored) {
         helper.setBlock(pos, RuntimeGameTests.FE_BLOCK.get());
-        FeEntity entity = helper.getBlockEntity(pos, FeEntity.class);
+        FeEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                FeEntity.class);
         entity.buffer.load(stored);
         return entity;
     }
@@ -163,7 +166,7 @@ public final class EnergyEdgeGameTests {
         });
         EnergyHandler from = FeLookups.BLOCK.find(level, helper.absolutePos(SOURCE), Direction.NORTH);
         if (from == null) {
-            throw helper.assertionException("the test block has no FE handler");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the test block has no FE handler");
         }
         try (Transaction tx = Transaction.openRoot()) {
             helper.assertValueEqual(EnergyHandlerUtil.move(from, handler, 600, tx), 600, "moved in the transaction");
@@ -284,7 +287,8 @@ public final class EnergyEdgeGameTests {
             block(helper, SINK, 0);
         }).thenIdle(4).thenExecute(() -> {
             helper.assertValueEqual(out.exporting(), 500L, "export after the block was placed");
-            helper.assertTrue(helper.getBlockEntity(SINK, FeEntity.class).buffer.stored() > 0, "FE delivered");
+            helper.assertTrue(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, SINK,
+                    FeEntity.class).buffer.stored() > 0, "FE delivered");
             helper.setBlock(SINK, Blocks.AIR);
         }).thenIdle(4).thenExecute(() -> {
             helper.assertValueEqual(out.exporting(), 0L, "export after the block was removed");

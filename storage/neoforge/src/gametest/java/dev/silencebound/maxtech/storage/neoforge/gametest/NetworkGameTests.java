@@ -44,16 +44,16 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -61,11 +61,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.network.ChannelShortage;
 import org.jspecify.annotations.Nullable;
 
@@ -79,13 +79,14 @@ import org.jspecify.annotations.Nullable;
 // Networks are compared by identity: a merge or split hands devices a different one.
 @SuppressWarnings("ReferenceEquality")
 public final class NetworkGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final int Y = 1;
     private static final int Z = 1;
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> PLAIN = new ArrayList<>();
 
     static {
@@ -139,7 +140,9 @@ public final class NetworkGameTests {
 
     private static void test(RegisterGameTestsEvent event, String name, Holder<TestEnvironmentDefinition<?>> env) {
         event.registerTest(MaxtechStorage.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(name)),
                         new TestData<>(env, STRUCTURE, 400, 0, true)));
     }
 
@@ -576,8 +579,7 @@ public final class NetworkGameTests {
         power(helper, pos, 1234);
         CompoundTag tag = saved.saveWithoutMetadata(helper.getLevel().registryAccess());
         ControllerBlockEntity loaded = new ControllerBlockEntity(helper.absolutePos(pos), helper.getBlockState(pos));
-        loaded.loadCustomOnly(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
+        loaded.loadCustomOnly(tag, helper.getLevel().registryAccess());
         helper.assertValueEqual(loaded.buffer().stored(), 1234L, "FE after loading");
         helper.assertTrue(loaded.ownerRecord().isOwner(owner.getUUID()), "owner after loading");
         helper.succeed();
@@ -603,7 +605,8 @@ public final class NetworkGameTests {
         BlockPos absolute = helper.absolutePos(pos);
         BlockInfoProvider provider = InfoLookups.BLOCK.find(helper.getLevel(), absolute, null);
         if (provider == null) {
-            throw helper.assertionException(Component.literal("No block info at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("No block info at " + pos.toShortString()));
         }
         List<String> keys = new ArrayList<>();
         provider.addInfo(new BlockInfoRequest(helper.getLevel(), absolute, null, null, detail),
@@ -638,7 +641,8 @@ public final class NetworkGameTests {
      * holds the network's state. {@code helper.getBlockEntity} gives the block itself.
      */
     static ControllerBlockEntity controllerEntity(GameTestHelper helper, BlockPos pos) {
-        ControllerBlockEntity block = helper.getBlockEntity(pos, ControllerBlockEntity.class);
+        ControllerBlockEntity block = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                pos, ControllerBlockEntity.class);
         ControllerBlockEntity primary = block.primary();
         return primary != null ? primary : block;
     }
@@ -677,14 +681,16 @@ public final class NetworkGameTests {
 
     private static TestStorage.TestDevice place(GameTestHelper helper, BlockPos pos, Block block) {
         helper.setBlock(pos, block);
-        return helper.getBlockEntity(pos, TestStorage.TestDevice.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                TestStorage.TestDevice.class);
     }
 
     /** The network of the node at {@code pos}; fails the test (to be retried) while there is none. */
     static NetworkState state(GameTestHelper helper, BlockPos pos) {
         NetworkState network = network(helper, pos);
         if (network == null) {
-            throw helper.assertionException(Component.literal("No storage network at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("No storage network at " + pos.toShortString()));
         }
         return network;
     }
@@ -693,8 +699,8 @@ public final class NetworkGameTests {
     static NetworkState net(GameTestHelper helper, TestStorage.TestDevice device) {
         NetworkState network = device.network();
         if (network == null) {
-            throw helper.assertionException(
-                    Component.literal("No storage network at device " + device.getBlockPos().toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("No storage network at device " + device.getBlockPos().toShortString()));
         }
         return network;
     }

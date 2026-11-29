@@ -27,19 +27,19 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Step sequences (M7L2 row 16) in a real controller: a sequence drives three labelled condition switches through fill,
@@ -50,7 +50,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicSequenceGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final String[] LABELS = {"inlet", "heater", "outlet"};
@@ -98,7 +98,8 @@ public final class LogicSequenceGameTests {
         for (int i = 0; i < LABELS.length; i++) {
             BlockPos pos = NetworkGameTests.at(4 + i);
             helper.setBlock(pos, ConditionContent.SWITCH.get());
-            ConditionSwitchBlockEntity device = helper.getBlockEntity(pos, ConditionSwitchBlockEntity.class);
+            ConditionSwitchBlockEntity device = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
             device.setOwner(OwnerRecord.of(owner));
             device.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
             device.setLabel(DeviceLabel.of(LABELS[i], null));
@@ -147,16 +148,16 @@ public final class LogicSequenceGameTests {
         }
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity) {
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         if (entity.worker().size() == 0) {
-            throw helper.assertionException(Component.literal("no graph yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no graph yet");
         }
         return entity.worker().evaluator(0)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph 0 is paused")));
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
     }
 
-    private static long step(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity);
+    private static long step(LogicControllerBlockEntity entity) {
+        LogicEvaluator<LogicKey> evaluator = evaluator(entity);
         return evaluator.step(evaluator.graph().position(SEQ));
     }
 
@@ -216,24 +217,23 @@ public final class LogicSequenceGameTests {
                 .thenWaitUntil(() -> only(helper, setup, 1))
                 .thenExecute(() -> NetworkGameTests.insert(LogicControllerGameTests.network(helper, first), COBBLE, 10))
                 .thenWaitUntil(() -> only(helper, setup, 2)).thenIdle(10).thenExecute(() -> {
-                    due[0] = evaluator(helper, first).nextWake();
+                    due[0] = evaluator(first).nextWake();
                     saved[0] = first.saveWithoutMetadata(helper.getLevel().registryAccess());
                     helper.setBlock(pos, Blocks.AIR);
                     helper.setBlock(pos, LogicContent.CONTROLLER.get());
-                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(TagValueInput
-                            .create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved[0]));
+                    LogicControllerGameTests.entity(helper, pos).loadCustomOnly(saved[0],
+                            helper.getLevel().registryAccess());
                 })
-                .thenWaitUntil(() -> helper.assertTrue(
-                        evaluator(helper, LogicControllerGameTests.entity(helper, pos)).runs() > 0, "not loaded"))
+                .thenWaitUntil(() -> helper
+                        .assertTrue(evaluator(LogicControllerGameTests.entity(helper, pos)).runs() > 0, "not loaded"))
                 .thenExecute(() -> {
                     LogicControllerBlockEntity loaded = LogicControllerGameTests.entity(helper, pos);
-                    helper.assertValueEqual(step(helper, loaded), 2L, "still at wait");
-                    helper.assertValueEqual(evaluator(helper, loaded).nextWake(), due[0], "the saved due tick");
+                    helper.assertValueEqual(step(loaded), 2L, "still at wait");
+                    helper.assertValueEqual(evaluator(loaded).nextWake(), due[0], "the saved due tick");
                     helper.assertTrue(helper.getLevel().getGameTime() < due[0], "loaded before it was due");
                     only(helper, setup, 2);
-                })
-                .thenWaitUntil(() -> helper.assertValueEqual(step(helper, LogicControllerGameTests.entity(helper, pos)),
-                        3L, "on to empty"))
+                }).thenWaitUntil(() -> helper.assertValueEqual(step(LogicControllerGameTests.entity(helper, pos)), 3L,
+                        "on to empty"))
                 .thenExecute(() -> {
                     helper.assertTrue(helper.getLevel().getGameTime() <= due[0] + 1,
                             "moved on at the saved due tick, not a full limit after the load");
@@ -256,13 +256,13 @@ public final class LogicSequenceGameTests {
         long[] taskRuns = new long[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Late", graph))
-                .thenWaitUntil(() -> helper.assertValueEqual(step(helper, entity), 1L, "started")).thenIdle(2)
+                .thenWaitUntil(() -> helper.assertValueEqual(step(entity), 1L, "started")).thenIdle(2)
                 .thenExecute(() -> {
-                    due[0] = evaluator(helper, entity).nextWake();
+                    due[0] = evaluator(entity).nextWake();
                     taskRuns[0] = entity.worker().taskRuns();
                 }).thenWaitUntil(() -> helper.assertValueEqual(notices(helper, entity, "late"), 1, "time ran out"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(step(helper, entity), 2L, "on to step 2");
+                    helper.assertValueEqual(step(entity), 2L, "on to step 2");
                     NetworkNotices.Notice notice = null;
                     for (NetworkNotices.Notice line : LogicControllerGameTests.network(helper, entity).notices()
                             .lines()) {
@@ -271,7 +271,7 @@ public final class LogicSequenceGameTests {
                         }
                     }
                     if (notice == null) {
-                        throw helper.assertionException(Component.literal("no notice"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("no notice");
                     }
                     helper.assertValueEqual(notice.gameTime(), due[0], "at the due tick");
                     helper.assertTrue(entity.worker().taskRuns() - taskRuns[0] <= 2,
@@ -334,10 +334,10 @@ public final class LogicSequenceGameTests {
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity))
                 .thenExecute(() -> entity.worker().setGraph(0, "Batch", batch(0)))
                 .thenWaitUntil(() -> only(helper, setup, 1)).thenExecute(() -> entity.worker().setSimulate(0, true))
-                .thenWaitUntil(() -> helper.assertTrue(evaluator(helper, entity).runs() > 0, "simulating"))
+                .thenWaitUntil(() -> helper.assertTrue(evaluator(entity).runs() > 0, "simulating"))
                 .thenExecute(
                         () -> NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 10))
-                .thenWaitUntil(() -> helper.assertValueEqual(step(helper, entity), 2L, "simulated step")).thenIdle(5)
+                .thenWaitUntil(() -> helper.assertValueEqual(step(entity), 2L, "simulated step")).thenIdle(5)
                 .thenExecute(() -> {
                     only(helper, setup, 1);
                     helper.assertTrue(entity.worker().actions().stream().anyMatch(
@@ -350,9 +350,9 @@ public final class LogicSequenceGameTests {
                     helper.assertValueEqual(notices(helper, entity, "waiting"), 0, "no real notice");
                     extract(LogicControllerGameTests.network(helper, entity), COBBLE, 10);
                 }).thenIdle(3).thenExecute(() -> entity.worker().setSimulate(0, false))
-                .thenWaitUntil(() -> helper.assertTrue(evaluator(helper, entity).runs() > 0, "real again")).thenIdle(3)
+                .thenWaitUntil(() -> helper.assertTrue(evaluator(entity).runs() > 0, "real again")).thenIdle(3)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(step(helper, entity), 1L, "the real step came back");
+                    helper.assertValueEqual(step(entity), 1L, "the real step came back");
                     only(helper, setup, 1);
                 }).thenSucceed();
     }

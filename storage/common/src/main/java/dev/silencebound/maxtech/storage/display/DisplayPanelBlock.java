@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
@@ -144,9 +145,12 @@ public class DisplayPanelBlock extends StorageDeviceBlock {
     }
 
     @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
-            boolean movedByPiston) {
-        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    protected void onRemove(BlockState state, net.minecraft.world.level.Level portLevel, BlockPos pos,
+            BlockState portNewState, boolean movedByPiston) {
+        super.onRemove(state, portLevel, pos, portNewState, movedByPiston);
+        if (state.is(portNewState.getBlock()) || !(portLevel instanceof ServerLevel level)) {
+            return;
+        }
         DisplayWalls.removed(level, pos, state.getValue(FACING), this);
     }
 
@@ -178,16 +182,16 @@ public class DisplayPanelBlock extends StorageDeviceBlock {
      * Anything else falls through to the empty-hand use.
      */
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel)
                 || !DisplayTerminal.shows(panel.settings(), stack)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         // A refused store (no access, out of reach, full network) falls through, so the settings still open.
         return level.isClientSide() || DisplayTerminal.store(player, hand, panel, panel.settings(), pos) != 0
-                ? InteractionResult.SUCCESS
-                : InteractionResult.TRY_WITH_EMPTY_HAND;
+                ? ItemInteractionResult.SUCCESS
+                : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     /**

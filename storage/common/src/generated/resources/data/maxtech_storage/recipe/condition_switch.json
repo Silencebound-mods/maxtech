@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": "minecraft:comparator",
-    "L": "#maxtech_storage:basic_logic_processor",
-    "P": "#c:plates/signal_alloy",
-    "W": "#maxtech_storage:insulated_copper_wire"
+    "C": {
+      "item": "minecraft:comparator"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
   },
   "pattern": [
     "PCP",
@@ -13,6 +21,7 @@
     "PPP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:condition_switch"
   }
 }

@@ -13,7 +13,7 @@ import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
  * ring, and what the scan payload reveals when.
  */
 class SamplerScreenTest {
-    private static final Specimen BRED = new Specimen(SpecimenKind.MOB, Identifier.withDefaultNamespace("zombie"), 3, 4,
-            2, 6, EnumSet.of(SpecimenTrait.LUCKY));
+    private static final Specimen BRED = new Specimen(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace("zombie"),
+            3, 4, 2, 6, EnumSet.of(SpecimenTrait.LUCKY));
 
     @Test
     void nonMobsAreNotScannable() {

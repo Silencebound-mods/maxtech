@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The rule templates in Storage's jar (M7L2 sharing): the logic showcase's examples as starting points. Datagen writes
@@ -205,7 +205,7 @@ public final class BuiltInTemplates {
 
     private static <K> LogicTemplate<K> template(String name, String description, String category, String icon,
             LogicGraph<K> graph) {
-        return new LogicTemplate<>(name, description, category, Optional.of(Identifier.parse(icon)), graph);
+        return new LogicTemplate<>(name, description, category, Optional.of(ResourceLocation.parse(icon)), graph);
     }
 
     private static final class Builder<K> {

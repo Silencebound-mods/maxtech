@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "M": "#c:gems/diamond",
-    "P": "#c:glass_panes"
+    "M": {
+      "tag": "c:gems/diamond"
+    },
+    "P": {
+      "tag": "c:glass_panes"
+    }
   },
   "pattern": [
     " M ",
@@ -11,6 +15,7 @@
     " M "
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_farms:canister_large"
   }
 }

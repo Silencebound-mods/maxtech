@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * One entry a {@link BlockInfoSink} received, as data, so overlays can send it to the client and draw each kind with
@@ -32,7 +32,7 @@ import net.minecraft.resources.Identifier;
  * @param stacks
  *            the items and fluids of a stacks entry, at most {@link #MAX_STACKS}
  */
-public record InfoEntry(Kind kind, Component text, int rgb, long value, long max, Optional<Identifier> sprite,
+public record InfoEntry(Kind kind, Component text, int rgb, long value, long max, Optional<ResourceLocation> sprite,
         List<InfoStack> stacks) {
     /** Most stacks one entry keeps; the rest are dropped before sending. */
     public static final int MAX_STACKS = 8;
@@ -70,7 +70,7 @@ public record InfoEntry(Kind kind, Component text, int rgb, long value, long max
             int rgb = buffer.readInt();
             long value = buffer.readVarLong();
             long max = buffer.readVarLong();
-            Optional<Identifier> sprite = ByteBufCodecs.optional(Identifier.STREAM_CODEC).decode(buffer);
+            Optional<ResourceLocation> sprite = ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC).decode(buffer);
             List<InfoStack> stacks = STACK_CODEC.apply(ByteBufCodecs.list(MAX_STACKS)).decode(buffer);
             return new InfoEntry(kind, text, rgb, value, max, sprite, stacks);
         }
@@ -82,7 +82,7 @@ public record InfoEntry(Kind kind, Component text, int rgb, long value, long max
             buffer.writeInt(entry.rgb);
             buffer.writeVarLong(entry.value);
             buffer.writeVarLong(entry.max);
-            ByteBufCodecs.optional(Identifier.STREAM_CODEC).encode(buffer, entry.sprite);
+            ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC).encode(buffer, entry.sprite);
             STACK_CODEC.apply(ByteBufCodecs.list(MAX_STACKS)).encode(buffer, entry.stacks);
         }
     };
@@ -93,7 +93,7 @@ public record InfoEntry(Kind kind, Component text, int rgb, long value, long max
     }
 
     /** A status in {@code tone}'s colour, drawn as {@code sprite} if there is one. */
-    public static InfoEntry status(BlockInfoSink.Tone tone, Component text, Optional<Identifier> sprite) {
+    public static InfoEntry status(BlockInfoSink.Tone tone, Component text, Optional<ResourceLocation> sprite) {
         return new InfoEntry(Kind.STATUS, text, tone.rgb(), 0, 0, sprite, List.of());
     }
 
@@ -119,12 +119,12 @@ public record InfoEntry(Kind kind, Component text, int rgb, long value, long max
     }
 
     /** {@code sprite} followed by {@code text}. */
-    public static InfoEntry icon(Identifier sprite, Component text) {
+    public static InfoEntry icon(ResourceLocation sprite, Component text) {
         return new InfoEntry(Kind.ICON, text, 0, 0, 0, Optional.of(sprite), List.of());
     }
 
     /** This entry with {@code sprite} (a bar's leading icon). */
-    public InfoEntry withSprite(Identifier sprite) {
+    public InfoEntry withSprite(ResourceLocation sprite) {
         return new InfoEntry(kind, text, rgb, value, max, Optional.of(sprite), stacks);
     }
 

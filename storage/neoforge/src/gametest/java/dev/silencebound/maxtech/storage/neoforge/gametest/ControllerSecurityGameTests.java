@@ -35,12 +35,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -48,7 +48,7 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The security module (M6c2 area G): with one in the cluster, the core's rules decide what each player may do with the
@@ -60,7 +60,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class ControllerSecurityGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String LEVELS = "controller_security_levels_per_device";
     private static final String SCREEN = "controller_security_screen_and_item";
     private static final String CHEST = "controller_security_chest_and_settings";
@@ -109,11 +109,13 @@ public final class ControllerSecurityGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         BlockPos terminalPos = NetworkGameTests.at(2);
         helper.setBlock(terminalPos, TerminalContent.TERMINAL.get());
-        TerminalBlockEntity terminal = helper.getBlockEntity(terminalPos, TerminalBlockEntity.class);
+        TerminalBlockEntity terminal = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                terminalPos, TerminalBlockEntity.class);
         terminal.setOwner(OwnerRecord.of(owner));
         BlockPos interfacePos = NetworkGameTests.at(3);
         helper.setBlock(interfacePos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = helper.getBlockEntity(interfacePos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                interfacePos, InterfaceBlockEntity.class);
         iface.setOwner(OwnerRecord.of(owner));
         NetworkGameTests.cables(helper, 4, 4, CableContent.STORAGE_CABLE_TIER_1.type().get());
         CableParts parts = PartGameTests.parts(helper, 4);
@@ -140,8 +142,8 @@ public final class ControllerSecurityGameTests {
             ControllerClusterGameTests.expansion(helper, module, ExpansionContent.SECURITY_MODULE);
             ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);
             controller.setSecurity(SecuritySettings.DEFAULT
-                    .withPlayer(viewer.getUUID(), viewer.getGameProfile().name(), AccessLevel.VIEW)
-                    .withPlayer(depositor.getUUID(), depositor.getGameProfile().name(), AccessLevel.DEPOSIT)
+                    .withPlayer(viewer.getUUID(), viewer.getGameProfile().getName(), AccessLevel.VIEW)
+                    .withPlayer(depositor.getUUID(), depositor.getGameProfile().getName(), AccessLevel.DEPOSIT)
                     .withTeam(teamName, AccessLevel.FULL));
         }).thenWaitUntil(
                 () -> helper.assertTrue(NetworkGameTests.controllerEntity(helper, core).secured(), "module active"))
@@ -270,11 +272,13 @@ public final class ControllerSecurityGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(3).south());
         BlockPos chestPos = NetworkGameTests.at(4).south();
         helper.setBlock(chestPos, WorldContent.NETWORK_CHEST.get());
-        NetworkChestBlockEntity chest = helper.getBlockEntity(chestPos, NetworkChestBlockEntity.class);
+        NetworkChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, chestPos, NetworkChestBlockEntity.class);
         BlockPos collectorPos = NetworkGameTests.at(5).south();
         helper.setBlock(collectorPos,
                 WorldContent.COLLECTOR.get().defaultBlockState().setValue(WorldDeviceBlock.FACING, Direction.SOUTH));
-        WorldDeviceBlockEntity collector = helper.getBlockEntity(collectorPos, WorldDeviceBlockEntity.class);
+        WorldDeviceBlockEntity collector = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, collectorPos, WorldDeviceBlockEntity.class);
         collector.setOwner(OwnerRecord.of(owner));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(6).south(), Direction.SOUTH);
         panel.setOwner(OwnerRecord.of(owner));
@@ -294,8 +298,9 @@ public final class ControllerSecurityGameTests {
             ControllerClusterGameTests.expansion(helper, module, ExpansionContent.SECURITY_MODULE);
             NetworkGameTests.controllerEntity(helper, core)
                     .setSecurity(SecuritySettings.DEFAULT.withOwnerTeam(AccessLevel.VIEW)
-                            .withPlayer(viewer.getUUID(), viewer.getGameProfile().name(), AccessLevel.VIEW)
-                            .withPlayer(depositor.getUUID(), depositor.getGameProfile().name(), AccessLevel.DEPOSIT));
+                            .withPlayer(viewer.getUUID(), viewer.getGameProfile().getName(), AccessLevel.VIEW)
+                            .withPlayer(depositor.getUUID(), depositor.getGameProfile().getName(),
+                                    AccessLevel.DEPOSIT));
         }).thenWaitUntil(
                 () -> helper.assertTrue(NetworkGameTests.controllerEntity(helper, core).secured(), "module active"))
                 .thenExecute(() -> {
@@ -306,7 +311,7 @@ public final class ControllerSecurityGameTests {
                     WorldMenu world = WorldMenu.forDevice(1, member.getInventory(), collector.worker());
                     helper.assertFalse(world.clickMenuButton(member, WorldMenu.CYCLE_MODE), "member's mode");
                     world.setCarried(new ItemStack(Items.DIRT));
-                    world.clicked(0, 0, ContainerInput.PICKUP, member);
+                    world.clicked(0, 0, ClickType.PICKUP, member);
                     world.setCarried(ItemStack.EMPTY);
                     helper.assertTrue(collector.worker().filter().getItem(0).isEmpty(), "member named a slot");
                     helper.assertValueEqual(collector.worker().mode(), mode, "collector mode");
@@ -325,13 +330,13 @@ public final class ControllerSecurityGameTests {
                     // The chest: viewers look, depositors store, only full access takes.
                     NetworkChestMenu viewing = NetworkChestMenu.forView(3, viewer.getInventory(), chest.view());
                     helper.assertValueEqual(viewing.getSlot(0).getItem().getCount(), 64, "the chest shows iron");
-                    viewing.clicked(0, 0, ContainerInput.PICKUP, viewer);
-                    viewing.clicked(0, 0, ContainerInput.QUICK_MOVE, viewer);
+                    viewing.clicked(0, 0, ClickType.PICKUP, viewer);
+                    viewing.clicked(0, 0, ClickType.QUICK_MOVE, viewer);
                     helper.assertTrue(viewing.getCarried().isEmpty(), "viewer took iron");
                     helper.assertValueEqual(viewer.getInventory().countItem(Items.IRON_INGOT), 0,
                             "viewer shift-took iron");
                     viewing.setCarried(new ItemStack(Items.IRON_INGOT, 5));
-                    viewing.clicked(0, 0, ContainerInput.PICKUP, viewer);
+                    viewing.clicked(0, 0, ClickType.PICKUP, viewer);
                     helper.assertValueEqual(viewing.getCarried().getCount(), 5, "viewer stored iron");
                     viewing.setCarried(ItemStack.EMPTY);
                     viewer.getInventory().add(new ItemStack(Items.IRON_INGOT, 7));
@@ -343,17 +348,17 @@ public final class ControllerSecurityGameTests {
                             "viewer's shift-click stored iron");
                     helper.assertValueEqual(ironIn(helper, core), 100L, "iron after the viewer");
                     NetworkChestMenu depositing = NetworkChestMenu.forView(4, depositor.getInventory(), chest.view());
-                    depositing.clicked(0, 0, ContainerInput.PICKUP, depositor);
-                    depositing.clicked(0, 0, ContainerInput.QUICK_MOVE, depositor);
+                    depositing.clicked(0, 0, ClickType.PICKUP, depositor);
+                    depositing.clicked(0, 0, ClickType.QUICK_MOVE, depositor);
                     helper.assertTrue(depositing.getCarried().isEmpty(), "depositor took iron");
                     helper.assertValueEqual(depositor.getInventory().countItem(Items.IRON_INGOT), 0,
                             "depositor shift-took iron");
                     depositing.setCarried(new ItemStack(Items.IRON_INGOT, 5));
-                    depositing.clicked(0, 0, ContainerInput.PICKUP, depositor);
+                    depositing.clicked(0, 0, ClickType.PICKUP, depositor);
                     helper.assertTrue(depositing.getCarried().isEmpty(), "depositor's stack not stored");
                     helper.assertValueEqual(ironIn(helper, core), 105L, "iron after the depositor");
                     NetworkChestMenu full = NetworkChestMenu.forView(5, owner.getInventory(), chest.view());
-                    full.clicked(0, 0, ContainerInput.PICKUP, owner);
+                    full.clicked(0, 0, ClickType.PICKUP, owner);
                     helper.assertValueEqual(full.getCarried().getCount(), 64, "owner takes a stack");
                     scoreboard.removePlayerTeam(team);
                 }).thenSucceed();

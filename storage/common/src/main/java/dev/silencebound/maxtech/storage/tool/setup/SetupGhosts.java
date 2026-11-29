@@ -45,7 +45,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -59,7 +59,7 @@ import org.jspecify.annotations.Nullable;
  * ghost. Auto-build ({@link SetupBuild}) places blocks with the facings of {@code entry.state().rotate(rotation)}; any
  * directional setting added to a blueprint later must be turned the same way. Server thread.
  */
-public final class SetupGhosts extends SavedData {
+public final class SetupGhosts extends dev.silencebound.maxtech.lib.shim.saving.CodecSavedData {
     /** Most ghosts per player; pasting another drops the oldest. */
     public static final int MAX_GHOSTS = 4;
     /** How long a placed block device may wait to join a network before its settings are applied anyway. */
@@ -473,7 +473,7 @@ public final class SetupGhosts extends SavedData {
 
     static void message(Player player, Component text) {
         if (!(player instanceof ServerPlayer serverPlayer) || serverPlayer.connection != null) {
-            player.sendOverlayMessage(text);
+            player.displayClientMessage(text, true);
         }
     }
 

@@ -21,7 +21,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -79,7 +79,8 @@ public final class IoPortPerfGameTests {
         for (int i = 0; i < PORTS; i++) {
             BlockPos pos = NetworkGameTests.at(2 + STORES + i);
             helper.setBlock(pos, IoPortContent.IO_PORT.get());
-            ports.add(helper.getBlockEntity(pos, IoPortBlockEntity.class));
+            ports.add(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                    IoPortBlockEntity.class));
         }
         long total = PORTS * PER_KIND * KINDS.size();
         long[] movedAtStart = new long[1];
@@ -121,7 +122,7 @@ public final class IoPortPerfGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             for (IoPortBlockEntity port : ports) {
                 if (port.network() == null) {
-                    throw helper.assertionException(Component.literal("an IO port is in no network"));
+                    throw new net.minecraft.gametest.framework.GameTestAssertException("an IO port is in no network");
                 }
             }
         }).thenExecute(() -> {
@@ -134,7 +135,7 @@ public final class IoPortPerfGameTests {
                         "the cell did not go in");
                 CellInventory cell = port.cell(0);
                 if (cell == null) {
-                    throw helper.assertionException(Component.literal("no cell mounted in an IO port"));
+                    throw new net.minecraft.gametest.framework.GameTestAssertException("no cell mounted in an IO port");
                 }
                 for (StackKey kind : KINDS) {
                     helper.assertValueEqual(CellGameTests.insert(cell, kind, PER_KIND), PER_KIND, "filled " + kind);

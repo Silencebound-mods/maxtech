@@ -181,7 +181,7 @@ public final class ListCode {
         return namespace + ":" + path;
     }
 
-    /** A character an id may hold: as {@code Identifier} allows, {@code /} in the path only. */
+    /** A character an id may hold: as {@code ResourceLocation} allows, {@code /} in the path only. */
     private static boolean idChar(char c, boolean path) {
         return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'
                 || (path && c == '/');

@@ -11,14 +11,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
 /** A shell conduit's item piece ({@link ConduitItemGeometry}): a straight run across the block, both ends closed. */
 class ConduitItemGeometryTest {
-    private static final Identifier GLASS = Identifier.fromNamespaceAndPath("test", "block/glass");
+    private static final ResourceLocation GLASS = ResourceLocation.fromNamespaceAndPath("test", "block/glass");
     private static final int BORDER = 0x2C3238;
     private static final int STRIPE = 0x16181A;
     private static final double EPS = 1.0E-4;
@@ -94,7 +94,7 @@ class ConduitItemGeometryTest {
     }
 
     private static ConduitType type(float thickness) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test", 0x4078D8, thickness,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"), "test", 0x4078D8, thickness,
                 () -> (ItemLike) () -> {
                     throw new UnsupportedOperationException();
                 });

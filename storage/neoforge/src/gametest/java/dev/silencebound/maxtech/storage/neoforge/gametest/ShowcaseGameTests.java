@@ -76,12 +76,12 @@ import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The dev showcase builder: every station is built on a fresh floor, its key blocks are where the builder put them,
@@ -471,8 +471,8 @@ public final class ShowcaseGameTests {
         }).thenExecute(() -> {
             // The stock keeper crafts sticks and the export port's crafting card iron ingots too: the jobs still get
             // their own.
-            ids[0] = submit(helper, network(helper, crafting), ItemKey.of(Items.STICK), 4);
-            ids[1] = submit(helper, network(helper, card), ItemKey.of(Items.IRON_INGOT), 2);
+            ids[0] = submit(network(helper, crafting), ItemKey.of(Items.STICK), 4);
+            ids[1] = submit(network(helper, card), ItemKey.of(Items.IRON_INGOT), 2);
         }).thenWaitUntil(() -> {
             NetworkState network = network(helper, crafting);
             helper.assertTrue(network.contents().amount(ItemKey.of(Items.STICK)) >= 4,
@@ -488,12 +488,13 @@ public final class ShowcaseGameTests {
         }).thenExecute(() -> Showcase.clear(level, build.bounds())).thenSucceed();
     }
 
-    private static UUID submit(GameTestHelper helper, NetworkState network, StackKey key, long amount) {
+    private static UUID submit(NetworkState network, StackKey key, long amount) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
-        return submission.job().map(CraftingJob::id).orElseThrow(
-                () -> helper.assertionException(Component.literal(key + " refused: " + submission.refusal())));
+        return submission.job().map(CraftingJob::id)
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException(
+                        (key + " refused: " + submission.refusal())));
     }
 
     private static Object state(GameTestHelper helper, UUID id) {
@@ -686,8 +687,8 @@ public final class ShowcaseGameTests {
         DisplayPanelBlockEntity panel = entity(helper, pos, DisplayPanelBlockEntity.class);
         DisplayPanelBlockEntity anchor = entity(helper, panel.anchor(), DisplayPanelBlockEntity.class);
         DisplayPanelBlockEntity client = new DisplayPanelBlockEntity(anchor.getBlockPos(), anchor.getBlockState());
-        client.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(),
-                anchor.getUpdateTag(helper.getLevel().registryAccess())));
+        client.loadWithComponents(anchor.getUpdateTag(helper.getLevel().registryAccess()),
+                helper.getLevel().registryAccess());
         helper.assertValueEqual(client.settings(), anchor.settings(), "the synced settings of the wall at " + pos);
         return client.settings();
     }
@@ -700,7 +701,8 @@ public final class ShowcaseGameTests {
     private static <T> T entity(GameTestHelper helper, BlockPos pos, Class<T> type) {
         Object entity = helper.getLevel().getBlockEntity(pos);
         if (!type.isInstance(entity)) {
-            throw helper.assertionException(Component.literal("no " + type.getSimpleName() + " at " + pos));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("no " + type.getSimpleName() + " at " + pos));
         }
         return type.cast(entity);
     }
@@ -708,7 +710,7 @@ public final class ShowcaseGameTests {
     private static NetworkState network(GameTestHelper helper, BlockPos pos) {
         NetworkState network = StorageNetworks.network(helper.getLevel(), StorageNetworks.ID, pos);
         if (network == null) {
-            throw helper.assertionException(Component.literal("no network at " + pos));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no network at " + pos));
         }
         return network;
     }

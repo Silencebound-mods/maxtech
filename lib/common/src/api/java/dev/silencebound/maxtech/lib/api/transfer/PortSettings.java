@@ -22,7 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -148,7 +148,7 @@ public final class PortSettings {
     }
 
     private PortSettings with(ResourceKind<?> kind, int packed, long rate, @Nullable PortFilter<?> filter) {
-        Identifier id = kind.id();
+        ResourceLocation id = kind.id();
         List<Tag> keptUnknown = new ArrayList<>();
         for (Tag raw : unknown) {
             if (!Objects.equals(id, kindOf(raw))) {
@@ -190,8 +190,11 @@ public final class PortSettings {
         return -1;
     }
 
-    private static @Nullable Identifier kindOf(Tag raw) {
-        return raw instanceof CompoundTag compound ? Identifier.tryParse(compound.getStringOr(KIND, "")) : null;
+    private static @Nullable ResourceLocation kindOf(Tag raw) {
+        return raw instanceof CompoundTag compound
+                ? ResourceLocation
+                        .tryParse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(compound, KIND, ""))
+                : null;
     }
 
     @Override
@@ -214,7 +217,7 @@ public final class PortSettings {
     }
 
     /** {@link #CODEC} with kinds looked up through {@code lookup}; for tests over their own kinds. */
-    static Codec<PortSettings> codec(Function<Identifier, Optional<ResourceKind<?>>> lookup) {
+    static Codec<PortSettings> codec(Function<ResourceLocation, Optional<ResourceKind<?>>> lookup) {
         return new Codec<>() {
             @Override
             public <T> DataResult<Pair<PortSettings, T>> decode(DynamicOps<T> ops, T input) {
@@ -247,13 +250,13 @@ public final class PortSettings {
 
     /** These settings with one saved entry added: decoded if its kind is known and not set yet, else kept raw. */
     private <T> PortSettings load(DynamicOps<T> ops, T element,
-            Function<Identifier, Optional<ResourceKind<?>>> lookup) {
+            Function<ResourceLocation, Optional<ResourceKind<?>>> lookup) {
         Optional<PortSettings> loaded = ops.getMap(element).result().flatMap(map -> {
             T kindValue = map.get(KIND);
             return kindValue == null
                     ? Optional.empty()
-                    : Identifier.CODEC.parse(ops, kindValue).result().flatMap(lookup).filter(kind -> indexOf(kind) < 0)
-                            .flatMap(kind -> loadEntry(kind, ops, map));
+                    : ResourceLocation.CODEC.parse(ops, kindValue).result().flatMap(lookup)
+                            .filter(kind -> indexOf(kind) < 0).flatMap(kind -> loadEntry(kind, ops, map));
         });
         if (loaded.isPresent()) {
             PortSettings with = loaded.get();

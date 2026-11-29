@@ -40,13 +40,13 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -54,7 +54,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -109,7 +109,8 @@ public final class TabletGameTests {
     }
 
     private static ControllerBlockEntity core(GameTestHelper helper) {
-        return helper.getBlockEntity(CORE, ControllerBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, CORE,
+                ControllerBlockEntity.class);
     }
 
     /**
@@ -123,7 +124,8 @@ public final class TabletGameTests {
         NetworkGameTests.device(helper, new BlockPos(5, 1, 4));
         BlockPos hostPos = new BlockPos(5, 1, 5);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(hostPos, CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
         host.setPatterns(patterns);
         NetworkGameTests.power(helper, CORE, 1_000_000);
         return host;
@@ -133,7 +135,7 @@ public final class TabletGameTests {
         helper.assertValueEqual(core(helper).services(NetworkService.WIRELESS_ACCESS), 1, "mount active");
         NetworkState network = host.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the pattern host is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the pattern host is in no network");
         }
         return network;
     }
@@ -167,10 +169,10 @@ public final class TabletGameTests {
         return tablet;
     }
 
-    private static TabletAccess access(GameTestHelper helper, ServerPlayer player) {
+    private static TabletAccess access(ServerPlayer player) {
         TabletAccess access = CraftingTabletItem.access(player, InteractionHand.MAIN_HAND);
         if (access == null) {
-            throw helper.assertionException(Component.literal("the tablet reaches no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the tablet reaches no network");
         }
         return access;
     }
@@ -230,7 +232,7 @@ public final class TabletGameTests {
             player.setPos(centre.add(10, 0, 0));
             ItemStack held = player.getMainHandItem();
             helper.assertValueEqual(CraftingTabletItem.reach(player, held), Reach.OK, "in range");
-            TabletAccess access = access(helper, player);
+            TabletAccess access = access(player);
             CraftingTabletMenu menu = CraftingTabletMenu.server(1, player.getInventory(), access);
             helper.assertTrue(access.canView() && menu.stillValid(player), "menu valid in range");
             player.setPos(centre.add(70, 0, 0));
@@ -267,7 +269,7 @@ public final class TabletGameTests {
         helper.startSequence().thenWaitUntil(() -> joined(helper, host)).thenExecute(() -> {
             NetworkState network = joined(helper, host);
             NetworkGameTests.insert(network, PLANKS, 8);
-            CraftingTabletMenu menu = CraftingTabletMenu.server(1, player.getInventory(), access(helper, player));
+            CraftingTabletMenu menu = CraftingTabletMenu.server(1, player.getInventory(), access(player));
             menu.receiveRecipe(player, tableCells(Items.BIRCH_PLANKS), false);
             helper.assertValueEqual(inGrid(menu, Items.OAK_PLANKS), 4, "oak planks in the grid");
             helper.assertValueEqual(network.contents().amount(PLANKS), 4L, "taken from the network");
@@ -275,7 +277,7 @@ public final class TabletGameTests {
                     "four pulls paid");
             helper.assertTrue(menu.result().is(Items.CRAFTING_TABLE), "the grid crafts a table");
 
-            menu.clicked(0, 0, ContainerInput.PICKUP, player);
+            menu.clicked(0, 0, ClickType.PICKUP, player);
             helper.assertTrue(menu.getCarried().is(Items.CRAFTING_TABLE) && menu.getCarried().getCount() == 1,
                     "a table in hand");
             helper.assertValueEqual(inGrid(menu, Items.OAK_PLANKS), 4, "the grid was refilled");
@@ -310,7 +312,7 @@ public final class TabletGameTests {
             NetworkState network = joined(helper, host);
             NetworkGameTests.insert(network, PLANKS, 8);
             player.getInventory().add(new ItemStack(Items.OAK_PLANKS, 4));
-            TabletAccess access = access(helper, player);
+            TabletAccess access = access(player);
             CraftingTabletMenu menu = CraftingTabletMenu.server(1, player.getInventory(), access);
             // One operation of charge: one cell comes from the network, the rest from the inventory.
             menu.receiveRecipe(player, tableCells(Items.OAK_PLANKS), false);
@@ -326,10 +328,10 @@ public final class TabletGameTests {
             core(helper).setOwner(OwnerRecord.of(fake(helper.getLevel(), "tablet_net_owner")));
             ControllerClusterGameTests.expansion(helper, module, ExpansionContent.SECURITY_MODULE);
             core(helper).setSecurity(SecuritySettings.DEFAULT.withPlayer(depositor.getUUID(),
-                    depositor.getGameProfile().name(), AccessLevel.DEPOSIT));
+                    depositor.getGameProfile().getName(), AccessLevel.DEPOSIT));
         }).thenWaitUntil(() -> helper.assertTrue(core(helper).secured(), "module active")).thenExecute(() -> {
             NetworkState network = joined(helper, host);
-            TabletAccess access = access(helper, depositor);
+            TabletAccess access = access(depositor);
             helper.assertTrue(access.canView() && access.canDeposit(), "view and deposit");
             helper.assertTrue(!access.canTake() && !access.canCraft(), "no take, no craft");
             helper.assertTrue(access.take(new ItemStack(Items.OAK_PLANKS), 1).isEmpty(), "a depositor takes nothing");
@@ -366,7 +368,7 @@ public final class TabletGameTests {
         BlockPos module = CORE.above();
         helper.startSequence().thenWaitUntil(() -> joined(helper, host)).thenExecute(() -> {
             TabletRequests.use((who, network, level, key, amount) -> requests.add(new Request(key, amount)));
-            CraftingTabletMenu menu = CraftingTabletMenu.server(1, player.getInventory(), access(helper, player));
+            CraftingTabletMenu menu = CraftingTabletMenu.server(1, player.getInventory(), access(player));
             helper.assertTrue(!menu.clickMenuButton(player, CraftingTabletMenu.REQUEST), "nothing asked for yet");
             helper.assertTrue(requests.isEmpty(), "no request without a recipe");
             menu.receiveRecipe(player, tableCells(Items.OAK_PLANKS), false);
@@ -374,7 +376,7 @@ public final class TabletGameTests {
             helper.assertTrue(!menu.clickMenuButton(player, CraftingTabletMenu.REQUEST), "inside the cooldown");
             helper.assertTrue(requests.isEmpty(), "the cooldown held");
         }).thenIdle(CraftingTabletMenu.REQUEST_COOLDOWN + 1).thenExecute(() -> {
-            CraftingTabletMenu menu = CraftingTabletMenu.server(2, player.getInventory(), access(helper, player));
+            CraftingTabletMenu menu = CraftingTabletMenu.server(2, player.getInventory(), access(player));
             menu.receiveRecipe(player, tableCells(Items.OAK_PLANKS), false);
             helper.assertTrue(menu.clickMenuButton(player, CraftingTabletMenu.REQUEST), "the button");
             helper.assertValueEqual(requests, List.of(new Request(PLANKS, 4)), "four planks");
@@ -385,7 +387,7 @@ public final class TabletGameTests {
             // With planks stocked the grid fills and nothing is missing.
             NetworkGameTests.insert(joined(helper, host), PLANKS, 4);
             requests.clear();
-            CraftingTabletMenu menu = CraftingTabletMenu.server(3, player.getInventory(), access(helper, player));
+            CraftingTabletMenu menu = CraftingTabletMenu.server(3, player.getInventory(), access(player));
             menu.receiveRecipe(player, tableCells(Items.OAK_PLANKS), false);
             helper.assertValueEqual(inGrid(menu, Items.OAK_PLANKS), 4, "grid complete");
             helper.assertTrue(!menu.clickMenuButton(player, CraftingTabletMenu.REQUEST), "nothing missing");
@@ -395,9 +397,9 @@ public final class TabletGameTests {
             core(helper).setOwner(OwnerRecord.of(fake(helper.getLevel(), "tablet_net_owner")));
             ControllerClusterGameTests.expansion(helper, module, ExpansionContent.SECURITY_MODULE);
             core(helper).setSecurity(SecuritySettings.DEFAULT.withPlayer(depositor.getUUID(),
-                    depositor.getGameProfile().name(), AccessLevel.DEPOSIT));
+                    depositor.getGameProfile().getName(), AccessLevel.DEPOSIT));
         }).thenWaitUntil(() -> helper.assertTrue(core(helper).secured(), "module active")).thenExecute(() -> {
-            CraftingTabletMenu menu = CraftingTabletMenu.server(4, depositor.getInventory(), access(helper, depositor));
+            CraftingTabletMenu menu = CraftingTabletMenu.server(4, depositor.getInventory(), access(depositor));
             menu.receiveRecipe(depositor, tableCells(Items.OAK_PLANKS), false);
             helper.assertTrue(!menu.clickMenuButton(depositor, CraftingTabletMenu.REQUEST), "needs craft access");
             helper.assertTrue(requests.isEmpty(), "refused");
@@ -426,13 +428,13 @@ public final class TabletGameTests {
         CraftingTabletMenu[] menu = new CraftingTabletMenu[1];
         helper.startSequence().thenWaitUntil(() -> joined(helper, host)).thenExecute(() -> {
             NetworkGameTests.insert(joined(helper, host), ItemKey.of(Items.OAK_LOG), 1);
-            menu[0] = CraftingTabletMenu.server(1, player.getInventory(), access(helper, player));
+            menu[0] = CraftingTabletMenu.server(1, player.getInventory(), access(player));
             menu[0].receiveRecipe(player, tableCells(Items.OAK_PLANKS), false);
             helper.assertTrue(menu[0].clickMenuButton(player, CraftingTabletMenu.REQUEST), "requested");
         }).thenWaitUntil(() -> {
             CraftingJob job = job(helper, player);
             if (job == null) {
-                throw helper.assertionException(Component.literal("no planned job yet"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("no planned job yet");
             }
             helper.assertValueEqual(job.key(), PLANKS, "the job crafts planks");
             helper.assertValueEqual(job.amount(), 4L, "four planks");

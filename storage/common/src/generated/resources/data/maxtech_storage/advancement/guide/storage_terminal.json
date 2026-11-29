@@ -17,6 +17,7 @@
       "translate": "advancements.maxtech_storage.guide.storage_terminal.description"
     },
     "icon": {
+      "count": 1,
       "id": "maxtech_storage:storage_terminal"
     },
     "title": {

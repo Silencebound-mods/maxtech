@@ -2,14 +2,14 @@ package dev.silencebound.maxtech.storage.neoforge.datagen;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.model.ModelLocationUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * The controller's one model file (M7R item 7): a lone block's face, the framed plate ({@code plate_15}) on the cube
@@ -29,9 +29,10 @@ final class ControllerModels {
 
     static void generate(BlockModelGenerators blockModels) {
         Block block = ControllerContent.CONTROLLER.get();
-        Identifier plate = MaxtechStorage.id("block/controller/face/plate_15");
-        Identifier model = ExtendedModelTemplateBuilder.builder().parent(Identifier.withDefaultNamespace("block/block"))
-                .requiredTextureSlot(PLATE).requiredTextureSlot(GLOW).requiredTextureSlot(TextureSlot.PARTICLE)
+        ResourceLocation plate = MaxtechStorage.id("block/controller/face/plate_15");
+        ResourceLocation model = ExtendedModelTemplateBuilder.builder()
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(PLATE)
+                .requiredTextureSlot(GLOW).requiredTextureSlot(TextureSlot.PARTICLE)
                 .element(element -> element.from(0, 0, 0).to(16, 16, 16)
                         .allFaces((face, builder) -> builder.texture(PLATE).cullface(face)))
                 .element(element -> element.from(INSET, INSET, INSET).to(16 - INSET, 16 - INSET, 16 - INSET)

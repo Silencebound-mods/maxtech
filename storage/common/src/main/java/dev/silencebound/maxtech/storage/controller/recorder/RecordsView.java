@@ -20,11 +20,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.NameAndId;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -113,7 +112,7 @@ public record RecordsView(int flags, int page, Telemetry telemetry, Ledger ledge
     }
 
     /** The research each page needs. */
-    public static Identifier gate(int page) {
+    public static ResourceLocation gate(int page) {
         return switch (page) {
             case LEDGER -> ResearchGates.LEDGER;
             case ALARMS -> ResearchGates.ALARM_MODULE;
@@ -211,11 +210,12 @@ public record RecordsView(int flags, int page, Telemetry telemetry, Ledger ledge
         if (server != null) {
             ServerPlayer online = server.getPlayerList().getPlayer(player);
             if (online != null) {
-                return online.getGameProfile().name();
+                return online.getGameProfile().getName();
             }
-            Optional<NameAndId> cached = server.services().nameToIdCache().get(player);
+            Optional<com.mojang.authlib.GameProfile> cached = dev.silencebound.maxtech.storage.shim.NameCache.of(server)
+                    .get(player);
             if (cached.isPresent()) {
-                return cached.get().name();
+                return cached.get().getName();
             }
             String mailed = MailData.get(server).name(player);
             if (mailed != null) {

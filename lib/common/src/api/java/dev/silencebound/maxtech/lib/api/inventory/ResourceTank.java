@@ -4,8 +4,8 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

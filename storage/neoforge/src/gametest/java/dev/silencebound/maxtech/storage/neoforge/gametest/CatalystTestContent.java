@@ -18,10 +18,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,9 +37,10 @@ final class CatalystTestContent {
             .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, ItemMachineBlock> ITEM_MACHINE = BLOCKS.register("test_item_machine",
-            id -> new ItemMachineBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new ItemMachineBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ItemMachine>> ITEM_MACHINE_TYPE = BLOCK_ENTITIES
-            .register("test_item_machine", () -> new BlockEntityType<>(ItemMachine::new, Set.of(ITEM_MACHINE.get())));
+            .register("test_item_machine",
+                    () -> new BlockEntityType<>(ItemMachine::new, Set.of(ITEM_MACHINE.get()), null));
 
     static final int MAIN_SLOT = 7;
     static final int SECOND_SLOT = 8;

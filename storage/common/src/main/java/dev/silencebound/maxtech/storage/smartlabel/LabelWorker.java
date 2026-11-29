@@ -91,7 +91,7 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
             return;
         }
         this.level = level;
-        this.chunk = ChunkPos.pack(device.getBlockPos());
+        this.chunk = ChunkPos.asLong(device.getBlockPos());
         viewers = DisplayViewers.register(level, chunk, this);
         subscribe();
         device.schedule(this);

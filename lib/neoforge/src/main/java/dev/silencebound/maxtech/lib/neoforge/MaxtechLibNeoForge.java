@@ -23,7 +23,7 @@ public final class MaxtechLibNeoForge {
         MaxtechLib.init();
         Handlers.install(new LibHandlerBridge());
         // Toolkit menu layouts throw on problems in dev runs only (MenuDefinition).
-        LibMenus menus = new LibMenus(!FMLEnvironment.isProduction());
+        LibMenus menus = new LibMenus(!FMLEnvironment.production);
         Menus.setBackend(menus);
         MenuTesting.setSupport(menus);
         ResourceHandlerBridge.register();

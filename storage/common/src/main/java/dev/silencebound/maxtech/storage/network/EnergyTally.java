@@ -2,9 +2,9 @@ package dev.silencebound.maxtech.storage.network;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 // PLATFORM-LEAK: the tally is journaled in NeoForge's transfer transactions, like the FE it counts.
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * A network's running FE totals, received and spent, journaled in the transaction that moves the FE: a rolled-back

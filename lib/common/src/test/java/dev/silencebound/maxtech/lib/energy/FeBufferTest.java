@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.atomic.AtomicInteger;
 // PLATFORM-LEAK: the buffer is a NeoForge transfer handler; tests drive it through its transactions.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.junit.jupiter.api.Test;
 
 /** Transactions run in plain JUnit (see SKILL.md, Transfer API). */

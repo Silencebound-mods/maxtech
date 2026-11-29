@@ -16,17 +16,17 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.resource.Resource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The item and fluid {@link KindBridge}s: thin wrappers over NeoForge's {@code ResourceHandler} capabilities, which
- * always take part in transactions. Amounts saturate to {@code int}. A handler wrapper keeps the last resource it read
- * and the last key it converted (by equality), so reading an unchanged handler or moving the same resource again
- * allocates nothing.
+ * take part in transactions, except 1.21.1 handlers ({@code ForeignKinds}). Amounts saturate to {@code int}. A handler
+ * wrapper keeps the last resource it read and the last key it converted (by equality), so reading an unchanged handler
+ * or moving the same resource again allocates nothing.
  */
 public final class ResourceHandlerBridge<K, R extends Resource> implements KindBridge<K> {
     private final BlockCapability<ResourceHandler<R>, @Nullable Direction> capability;
@@ -63,7 +63,10 @@ public final class ResourceHandlerBridge<K, R extends Resource> implements KindB
                 ResourceHandler<R> current = cache.getCapability();
                 if (current != last) {
                     last = current;
-                    wrapped = current == null ? Optional.empty() : Optional.of(new Wrapped(current));
+                    wrapped = current == null
+                            ? Optional.empty()
+                            : Optional.of(dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.ForeignKinds
+                                    .wrap(current, new Wrapped(current), toResource));
                 }
                 return wrapped;
             }

@@ -266,8 +266,9 @@
       "faces": {
         "down": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane_core"
         }
@@ -287,8 +288,9 @@
       "faces": {
         "up": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane_core"
         }
@@ -308,8 +310,9 @@
       "faces": {
         "north": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane_core"
         }
@@ -329,8 +332,9 @@
       "faces": {
         "south": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane_core"
         }
@@ -350,8 +354,9 @@
       "faces": {
         "down": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -371,8 +376,9 @@
       "faces": {
         "up": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -392,8 +398,9 @@
       "faces": {
         "north": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -413,8 +420,9 @@
       "faces": {
         "south": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -434,8 +442,9 @@
       "faces": {
         "west": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -455,8 +464,9 @@
       "faces": {
         "down": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -476,8 +486,9 @@
       "faces": {
         "up": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -497,8 +508,9 @@
       "faces": {
         "north": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -518,8 +530,9 @@
       "faces": {
         "south": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -539,8 +552,9 @@
       "faces": {
         "east": {
           "neoforge_data": {
+            "block_light": 4,
             "color": "ff4492a0",
-            "light_emission": 4
+            "sky_light": 4
           },
           "texture": "#lane"
         }
@@ -603,6 +617,7 @@
       ]
     }
   ],
+  "render_type": "minecraft:translucent",
   "textures": {
     "core": "maxtech_storage:block/cable/sleeve_core",
     "end": "maxtech_storage:block/cable/sleeve_core",

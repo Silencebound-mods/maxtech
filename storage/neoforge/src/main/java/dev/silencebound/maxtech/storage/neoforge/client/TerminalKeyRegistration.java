@@ -19,7 +19,6 @@ final class TerminalKeyRegistration {
         TerminalKeys.DEPOSIT.setKeyConflictContext(KeyConflictContext.GUI);
         TerminalKeys.RESTOCK.setKeyConflictContext(KeyConflictContext.GUI);
         TerminalKeys.LOCATE.setKeyConflictContext(KeyConflictContext.GUI);
-        event.registerCategory(TerminalKeys.CATEGORY);
         event.register(TerminalKeys.DEPOSIT);
         event.register(TerminalKeys.RESTOCK);
         event.register(TerminalKeys.LOCATE);

@@ -6,7 +6,7 @@
   ],
   "values": {
     "burn_left": {
-      "path": "lit_time_remaining",
+      "path": "BurnTime",
       "unit": "ticks"
     },
     "burn_total": {
@@ -14,11 +14,11 @@
       "unit": "ticks"
     },
     "cook_time": {
-      "path": "cooking_time_spent",
+      "path": "CookTime",
       "unit": "ticks"
     },
     "cook_total": {
-      "path": "cooking_total_time",
+      "path": "CookTimeTotal",
       "unit": "ticks"
     }
   }

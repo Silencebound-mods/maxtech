@@ -9,7 +9,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -29,7 +29,7 @@ public final class HighlightRequest implements CustomPacketPayload {
     public static final StreamCodec<FriendlyByteBuf, HighlightRequest> CODEC = StreamCodec
             .of((buf, request) -> request.write(buf), HighlightRequest::read);
 
-    private final Identifier channel;
+    private final ResourceLocation channel;
     private final int durationTicks;
     private final boolean throughWalls;
     private final double[] boxes;
@@ -37,7 +37,7 @@ public final class HighlightRequest implements CustomPacketPayload {
     private final double[] lines;
     private final int[] lineColours;
 
-    private HighlightRequest(Identifier channel, int durationTicks, boolean throughWalls, double[] boxes,
+    private HighlightRequest(ResourceLocation channel, int durationTicks, boolean throughWalls, double[] boxes,
             int[] boxColours, double[] lines, int[] lineColours) {
         this.channel = channel;
         this.durationTicks = durationTicks;
@@ -48,16 +48,16 @@ public final class HighlightRequest implements CustomPacketPayload {
         this.lineColours = lineColours;
     }
 
-    public static Builder builder(Identifier channel) {
+    public static Builder builder(ResourceLocation channel) {
         return new Builder(channel);
     }
 
     /** A request that removes whatever {@code channel} shows. */
-    public static HighlightRequest clear(Identifier channel) {
+    public static HighlightRequest clear(ResourceLocation channel) {
         return new HighlightRequest(channel, 0, false, new double[0], new int[0], new double[0], new int[0]);
     }
 
-    public Identifier channel() {
+    public ResourceLocation channel() {
         return channel;
     }
 
@@ -106,7 +106,7 @@ public final class HighlightRequest implements CustomPacketPayload {
     }
 
     private void write(FriendlyByteBuf buf) {
-        buf.writeIdentifier(channel);
+        buf.writeResourceLocation(channel);
         VarInt.write(buf, durationTicks);
         buf.writeBoolean(throughWalls);
         writeShapes(buf, boxes, boxColours);
@@ -124,7 +124,7 @@ public final class HighlightRequest implements CustomPacketPayload {
     }
 
     private static HighlightRequest read(FriendlyByteBuf buf) {
-        Identifier channel = buf.readIdentifier();
+        ResourceLocation channel = buf.readResourceLocation();
         int duration = VarInt.read(buf);
         if (duration < 0 || duration > MAX_DURATION_TICKS) {
             throw new DecoderException("Highlight duration " + duration);
@@ -163,7 +163,7 @@ public final class HighlightRequest implements CustomPacketPayload {
 
     /** Collects shapes; {@link #build} fails past {@link HighlightRequest#MAX_SHAPES}. */
     public static final class Builder {
-        private final Identifier channel;
+        private final ResourceLocation channel;
         private final DoubleArrayList boxes = new DoubleArrayList();
         private final IntArrayList boxColours = new IntArrayList();
         private final DoubleArrayList lines = new DoubleArrayList();
@@ -171,7 +171,7 @@ public final class HighlightRequest implements CustomPacketPayload {
         private int durationTicks = 200;
         private boolean throughWalls;
 
-        private Builder(Identifier channel) {
+        private Builder(ResourceLocation channel) {
             this.channel = channel;
         }
 

@@ -34,11 +34,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,7 +56,7 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Research (M6b area C): tasks counted from real network, machine and port events; kind targets scaling with the pack;
@@ -66,14 +66,14 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ResearchGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final Identifier MEMORY_2 = MaxtechStorage.id("memory_2");
-    private static final Identifier MEDIUM_CASING = MaxtechStorage.id("medium_casing");
-    private static final Identifier FAMILY_MASKS = MaxtechStorage.id("family_masks");
-    private static final Identifier ADVANCED_DOPING = MaxtechStorage.id("advanced_doping");
-    private static final Identifier MEMORY_3 = MaxtechStorage.id("memory_3");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation MEMORY_2 = MaxtechStorage.id("memory_2");
+    private static final ResourceLocation MEDIUM_CASING = MaxtechStorage.id("medium_casing");
+    private static final ResourceLocation FAMILY_MASKS = MaxtechStorage.id("family_masks");
+    private static final ResourceLocation ADVANCED_DOPING = MaxtechStorage.id("advanced_doping");
+    private static final ResourceLocation MEMORY_3 = MaxtechStorage.id("memory_3");
     /** A GameTest-only node (gametest resources) offering area D's test puzzle and an unregistered one. */
-    private static final Identifier PUZZLE_NODE = MaxtechStorage.id("test_puzzle_node");
+    private static final ResourceLocation PUZZLE_NODE = MaxtechStorage.id("test_puzzle_node");
     private static final List<String> PLAIN = new ArrayList<>();
 
     static {
@@ -192,7 +192,8 @@ public final class ResearchGameTests {
         helper.setBlock(pos, MachineContent.block(MachineKind.LITHOGRAPH));
         BlockState state = helper.getBlockState(pos);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, owner, ItemStack.EMPTY);
-        StorageMachineBlockEntity machine = helper.getBlockEntity(pos, StorageMachineBlockEntity.class);
+        StorageMachineBlockEntity machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, StorageMachineBlockEntity.class);
         ResearchTeam team = Research.team(owner, true);
         MachineGameTests.insert(machine, new ItemStack(MaterialContent.SILICON.get()));
         MachineGameTests.charge(machine, 5_000);
@@ -257,7 +258,8 @@ public final class ResearchGameTests {
         helper.setBlock(pos, MachineContent.block(MachineKind.LITHOGRAPH));
         BlockState state = helper.getBlockState(pos);
         state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, owner, ItemStack.EMPTY);
-        StorageMachineBlockEntity machine = helper.getBlockEntity(pos, StorageMachineBlockEntity.class);
+        StorageMachineBlockEntity machine = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, StorageMachineBlockEntity.class);
         machine.cycleMode();
         machine.cycleMode();
         MachineGameTests.insert(machine, new ItemStack(TierTwoMaterialContent.MEMORY_MASK.get()));
@@ -349,7 +351,7 @@ public final class ResearchGameTests {
         ResearchData loaded = ResearchData.CODEC.parse(ops, saved).getOrThrow();
         ResearchTeam back = loaded.anchoredOn(player.getUUID());
         if (back == null) {
-            throw helper.assertionException(Component.literal("team not saved"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("team not saved");
         }
         helper.assertValueEqual(back.members(), team.members(), "members");
         helper.assertTrue(back.completed(MEMORY_2), "completed node");
@@ -466,16 +468,16 @@ public final class ResearchGameTests {
         return Research.team(owner, true);
     }
 
-    private static boolean complete(GameTestHelper helper, ResearchTeam team, Identifier node) {
+    private static boolean complete(GameTestHelper helper, ResearchTeam team, ResourceLocation node) {
         ResearchTree.Entry entry = Research.tree(helper.getLevel().getServer()).node(node);
         if (entry == null) {
-            throw helper.assertionException(Component.literal("no research node " + node));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no research node " + node));
         }
         return Research.isComplete(team, entry);
     }
 
     private static void extract(NetworkState network, ItemKey key, long amount) {
-        try (var transaction = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+        try (var transaction = dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction.openRoot()) {
             network.extract(key, amount, transaction);
             transaction.commit();
         }

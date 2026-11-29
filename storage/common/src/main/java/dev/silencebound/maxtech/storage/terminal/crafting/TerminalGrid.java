@@ -5,11 +5,11 @@ import java.util.List;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.StackedItemContents;
+import net.minecraft.world.entity.player.StackedContents;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * The crafting terminal's 3 x 3 grid: real items the terminal holds, saved with the block or part and dropped when it
@@ -123,7 +123,7 @@ public final class TerminalGrid implements CraftingContainer {
     }
 
     @Override
-    public void fillStackedContents(StackedItemContents contents) {
+    public void fillStackedContents(StackedContents contents) {
         for (ItemStack stack : items) {
             contents.accountSimpleStack(stack);
         }
@@ -147,13 +147,13 @@ public final class TerminalGrid implements CraftingContainer {
 
     public void save(ValueOutput output) {
         if (!isEmpty()) {
-            ContainerHelper.saveAllItems(output.child(ITEMS), items, false);
+            dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(ITEMS), items, false);
         }
     }
 
     public void load(ValueInput input) {
         items.clear();
-        ContainerHelper.loadAllItems(input.childOrEmpty(ITEMS), items);
+        dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(input.childOrEmpty(ITEMS), items);
         version++;
     }
 }

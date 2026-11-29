@@ -43,7 +43,7 @@ public final class UplinkReach {
         NetworkState network = core.network();
         if (network == null || !network.accessLevel(player).atLeast(needed)
                 || !ResearchUnlocks.isUnlocked(player, ResearchGates.WIRELESS_TERMINAL)
-                || !WirelessCoverage.reaches(core, player.level(), player.position())) {
+                || !WirelessCoverage.reaches(core, player.serverLevel(), player.position())) {
             return null;
         }
         return network;
@@ -52,6 +52,6 @@ public final class UplinkReach {
     /** Whether {@code tool} is bound to a network in another dimension than {@code player}'s. */
     public static boolean crossing(ServerPlayer player, ItemStack tool) {
         GlobalPos link = tool.get(ModDataComponents.WIRELESS_LINK.get());
-        return link != null && !link.dimension().equals(player.level().dimension());
+        return link != null && !link.dimension().equals(player.serverLevel().dimension());
     }
 }

@@ -14,7 +14,7 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 class PackReaderTest {
@@ -35,7 +35,7 @@ class PackReaderTest {
                    "working": {"path": "Active", "type": "yes_no"},
                    "mode": {"path": "Mode", "type": "text"},
                    "progress": "Progress"}}""");
-        assertEquals(List.of(Identifier.parse("examplemod:tank")), reader.blocks().ids());
+        assertEquals(List.of(ResourceLocation.parse("examplemod:tank")), reader.blocks().ids());
         assertEquals("examplemod:machines", reader.blocks().tags().get(0).location().toString());
         assertEquals(List.of("stored", "working", "mode", "progress"), new ArrayList<>(reader.values().keySet()));
         ReaderValue stored = java.util.Objects.requireNonNull(reader.values().get("stored"));
@@ -98,8 +98,8 @@ class PackReaderTest {
                 {"blocks": ["mod:a"], "values": {"stored": "Base.Stored", "capacity": "Base.Cap"}}""");
         PackReader pack = parse("""
                 {"blocks": ["mod:a"], "values": {"stored": "Pack.Stored", "extra": "Pack.Extra"}}""");
-        Identifier first = Identifier.parse("maxtech_storage:mod/a");
-        Identifier second = Identifier.parse("zpack:a");
+        ResourceLocation first = ResourceLocation.parse("maxtech_storage:mod/a");
+        ResourceLocation second = ResourceLocation.parse("zpack:a");
         List<PackReaders.Merged> merged = PackReaders
                 .merge(List.of(new PackReaders.Entry(first, base), new PackReaders.Entry(second, pack)));
         assertEquals(List.of("capacity", "stored", "extra"), merged.stream().map(PackReaders.Merged::name).toList(),
@@ -114,8 +114,8 @@ class PackReaderTest {
         PackReader reader = parse("""
                 {"blocks": ["mod:a"], "values": {"x": "a"}}""");
         int before = PackReaders.generation();
-        PackReaders.apply(Map.of(Identifier.parse("b:z"), reader, Identifier.parse("a:z"), reader,
-                Identifier.parse("b:a"), reader));
+        PackReaders.apply(Map.of(ResourceLocation.parse("b:z"), reader, ResourceLocation.parse("a:z"), reader,
+                ResourceLocation.parse("b:a"), reader));
         assertEquals(List.of("a:z", "b:a", "b:z"),
                 PackReaders.all().stream().map(entry -> entry.id().toString()).toList());
         assertTrue(PackReaders.generation() > before, "a reload bumps the generation");

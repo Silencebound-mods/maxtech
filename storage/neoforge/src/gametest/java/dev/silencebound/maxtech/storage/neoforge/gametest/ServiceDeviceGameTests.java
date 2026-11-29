@@ -34,13 +34,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -48,11 +48,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The network devices that were controller modules (M7R item 4): the security module, network anchor, antenna mount,
@@ -63,7 +63,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class ServiceDeviceGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String SECURITY = "service_security_anywhere";
     private static final String WIRELESS = "service_wireless_from_mount";
     private static final String ANCHOR = "service_anchor_anywhere";
@@ -72,7 +72,7 @@ public final class ServiceDeviceGameTests {
     private static final String MIGRATE = "service_old_modules_migrate";
     private static final String UNLOADED = "service_old_modules_controller_unloaded";
     private static final String SPLIT = "service_security_split";
-    private static final Identifier OLD_TYPE = MaxtechStorage.id("controller_expansion");
+    private static final ResourceLocation OLD_TYPE = MaxtechStorage.id("controller_expansion");
     /** The core of the tests along the long row: a controller with a cable to x 40. */
     private static final BlockPos CORE = new BlockPos(1, 1, 13);
 
@@ -212,7 +212,7 @@ public final class ServiceDeviceGameTests {
         BlockPos absoluteCore = helper.absolutePos(CORE);
         LongSet route = new LongOpenHashSet();
         for (int x = 1; x <= 39; x++) {
-            route.add(ChunkPos.pack(helper.absolutePos(new BlockPos(x, 1, 13))));
+            route.add(ChunkPos.asLong(helper.absolutePos(new BlockPos(x, 1, 13))));
         }
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.controllerEntity(helper, CORE).anchored(),
@@ -318,7 +318,8 @@ public final class ServiceDeviceGameTests {
                         tag.putInt(SaveFormat.VERSION_KEY, 4);
                         tag.putLong("core", corePos);
                         tag.remove("antenna");
-                        tag.store("owner", OwnerRecord.CODEC, OwnerRecord.of(owner));
+                        tag.put("owner", OwnerRecord.CODEC
+                                .encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, OwnerRecord.of(owner)).getOrThrow());
                         load(helper, pos, tag);
                     }
                     // The antenna saved its pairing with the mount; the old mount saved none.
@@ -332,8 +333,8 @@ public final class ServiceDeviceGameTests {
                     CompoundTag old = controller.saveWithoutMetadata(level.registryAccess());
                     old.putInt(SaveFormat.VERSION_KEY, 4);
                     old.putLong("energy", 7_000L);
-                    old.store("security", SecuritySettings.CODEC,
-                            SecuritySettings.DEFAULT.withEveryone(AccessLevel.VIEW));
+                    old.put("security", SecuritySettings.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,
+                            SecuritySettings.DEFAULT.withEveryone(AccessLevel.VIEW)).getOrThrow());
                     long[] members = new long[modules.size()];
                     int[] indices = new int[modules.size()];
                     for (int i = 0; i < members.length; i++) {
@@ -342,11 +343,12 @@ public final class ServiceDeviceGameTests {
                     }
                     old.putLongArray("members", members);
                     old.putIntArray("kinds", indices);
-                    controller.loadWithComponents(
-                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), old));
+                    controller.loadWithComponents(old, level.registryAccess());
                     CompoundTag saved = controller.saveWithoutMetadata(level.registryAccess());
-                    helper.assertTrue(saved.getBooleanOr(ControllerBlockEntity.REDETECT, false), "asks for a fill");
-                    helper.assertValueEqual(saved.getIntOr(SaveFormat.VERSION_KEY, 0),
+                    helper.assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(saved,
+                            ControllerBlockEntity.REDETECT, false), "asks for a fill");
+                    helper.assertValueEqual(
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0),
                             StorageSaveFormats.BLOCK_ENTITIES.currentVersion(), "saved in the new version");
                     helper.assertValueEqual(controller.members().size(), 5, "listed until the fill");
                     controller.requestDetect();
@@ -370,14 +372,15 @@ public final class ServiceDeviceGameTests {
                         helper.assertTrue(device.ownerRecord().isOwner(owner.getUUID()), "owner kept at " + pos);
                         CompoundTag tag = device.saveWithFullMetadata(level.registryAccess());
                         helper.assertFalse(tag.contains("core"), "old core gone at " + pos);
-                        helper.assertValueEqual(tag.getStringOr("id", ""), "maxtech_storage:service_device",
-                                "saved under the new type at " + pos);
+                        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(tag, "id", ""),
+                                "maxtech_storage:service_device", "saved under the new type at " + pos);
                         helper.assertValueEqual(network.serviceCount(device.service()), 1, kinds.get(i).name());
                     }
                     helper.assertValueEqual(network.accessLevel(stranger), AccessLevel.VIEW, "security rules kept");
                     helper.assertTrue(controller.anchored(), "anchored");
                     helper.assertTrue(DimensionBridge.bridged(network), "bridged");
-                    AntennaBlockEntity far = helper.getBlockEntity(antenna, AntennaBlockEntity.class);
+                    AntennaBlockEntity far = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, antenna, AntennaBlockEntity.class);
                     helper.assertValueEqual(far.partner(), mountPos, "the antenna keeps its pairing");
                     // Released before the area is cleared: the anchor holds tickets.
                     helper.destroyBlock(modules.get(1));
@@ -419,8 +422,8 @@ public final class ServiceDeviceGameTests {
                     setQuietly(helper, core, Blocks.AIR.defaultBlockState());
                     old.putInt(SaveFormat.VERSION_KEY, 4);
                     old.putLong("energy", 5_000L);
-                    old.store("security", SecuritySettings.CODEC,
-                            SecuritySettings.DEFAULT.withEveryone(AccessLevel.VIEW));
+                    old.put("security", SecuritySettings.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,
+                            SecuritySettings.DEFAULT.withEveryone(AccessLevel.VIEW)).getOrThrow());
                     old.putLongArray("members", new long[]{helper.absolutePos(modules.get(0)).asLong(),
                             helper.absolutePos(modules.get(1)).asLong()});
                     old.putIntArray("kinds",
@@ -431,7 +434,8 @@ public final class ServiceDeviceGameTests {
                         tag.putString("id", OLD_TYPE.toString());
                         tag.putInt(SaveFormat.VERSION_KEY, 4);
                         tag.putLong("core", corePos);
-                        tag.store("owner", OwnerRecord.CODEC, OwnerRecord.of(owner));
+                        tag.put("owner", OwnerRecord.CODEC
+                                .encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, OwnerRecord.of(owner)).getOrThrow());
                         load(helper, pos, tag);
                     }
                 }).thenWaitUntil(() -> {
@@ -458,14 +462,17 @@ public final class ServiceDeviceGameTests {
                     helper.assertValueEqual(NetworkGameTests.state(helper, core).accessLevel(stranger),
                             AccessLevel.VIEW, "rules kept and applied");
                     CompoundTag saved = controller.saveWithoutMetadata(level.registryAccess());
-                    helper.assertFalse(saved.getBooleanOr(ControllerBlockEntity.REDETECT, false), "no second fill");
-                    helper.assertValueEqual(saved.getIntOr(SaveFormat.VERSION_KEY, 0),
+                    helper.assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(saved,
+                            ControllerBlockEntity.REDETECT, false), "no second fill");
+                    helper.assertValueEqual(
+                            dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0),
                             StorageSaveFormats.BLOCK_ENTITIES.currentVersion(), "controller stamp");
                     for (int i = 0; i < modules.size(); i++) {
                         CompoundTag tag = device(helper, modules.get(i)).saveWithFullMetadata(level.registryAccess());
-                        helper.assertValueEqual(tag.getStringOr("id", ""), "maxtech_storage:service_device",
-                                "new type at " + modules.get(i));
-                        helper.assertValueEqual(tag.getIntOr(SaveFormat.VERSION_KEY, 0),
+                        helper.assertValueEqual(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(tag, "id", ""),
+                                "maxtech_storage:service_device", "new type at " + modules.get(i));
+                        helper.assertValueEqual(
+                                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, SaveFormat.VERSION_KEY, 0),
                                 StorageSaveFormats.BLOCK_ENTITIES.currentVersion(),
                                 "device stamp at " + modules.get(i));
                         deviceTags[i] = tag;
@@ -557,11 +564,13 @@ public final class ServiceDeviceGameTests {
     }
 
     private static ServiceDeviceBlockEntity device(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, ServiceDeviceBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ServiceDeviceBlockEntity.class);
     }
 
     private static AntennaMountBlockEntity mountEntity(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, AntennaMountBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                AntennaMountBlockEntity.class);
     }
 
     private static ServerPlayer researched(GameTestHelper helper, String name) {
@@ -579,8 +588,8 @@ public final class ServiceDeviceGameTests {
     /** Sets the block at {@code pos} in its chunk without side effects, neighbour updates or {@code onPlace}. */
     private static void setQuietly(GameTestHelper helper, BlockPos pos, BlockState state) {
         BlockPos abs = helper.absolutePos(pos);
-        helper.getLevel().getChunkAt(abs).setBlockState(abs, state,
-                Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS | Block.UPDATE_SKIP_ON_PLACE);
+        dev.silencebound.maxtech.lib.shim.saving.PortSaving
+                .withoutSideEffects(() -> helper.getLevel().getChunkAt(abs).setBlockState(abs, state, false));
     }
 
     /** Takes the block entity at {@code pos} out of its chunk, as an unload does, and returns its saved data. */
@@ -588,7 +597,8 @@ public final class ServiceDeviceGameTests {
         BlockPos abs = helper.absolutePos(pos);
         BlockEntity entity = helper.getLevel().getBlockEntity(abs);
         if (entity == null) {
-            throw helper.assertionException(Component.literal("Nothing to unload at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("Nothing to unload at " + pos.toShortString()));
         }
         CompoundTag tag = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
         entity.onChunkUnloaded();
@@ -602,7 +612,8 @@ public final class ServiceDeviceGameTests {
         BlockEntity loaded = BlockEntity.loadStatic(abs, helper.getLevel().getBlockState(abs), tag,
                 helper.getLevel().registryAccess());
         if (loaded == null) {
-            throw helper.assertionException(Component.literal("Nothing loaded at " + pos.toShortString()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("Nothing loaded at " + pos.toShortString()));
         }
         helper.getLevel().getChunkAt(abs).addAndRegisterBlockEntity(loaded);
     }

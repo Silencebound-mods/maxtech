@@ -22,7 +22,7 @@ public final class AccentDemoCommand {
 
     @SubscribeEvent
     static void register(RegisterClientCommandsEvent event) {
-        if (FMLEnvironment.isProduction()) {
+        if (FMLEnvironment.production) {
             return;
         }
         event.getDispatcher()

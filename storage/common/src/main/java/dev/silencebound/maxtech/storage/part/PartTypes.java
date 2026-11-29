@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * construction; saves and packets name a part by its type's id. A plain static table: part types are code, not data.
  */
 public final class PartTypes {
-    private static final Map<Identifier, PartType> TYPES = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, PartType> TYPES = new LinkedHashMap<>();
 
     private PartTypes() {
     }
@@ -27,7 +27,7 @@ public final class PartTypes {
     }
 
     /** The part type with {@code id}, or null for an unknown id (a part of a removed mod in an old save). */
-    public static @Nullable PartType byId(Identifier id) {
+    public static @Nullable PartType byId(ResourceLocation id) {
         return TYPES.get(id);
     }
 

@@ -1,8 +1,12 @@
 {
-  "type": "minecraft:crafting_transmute",
+  "type": "maxtech_storage:component_copying",
   "category": "redstone",
-  "input": "#maxtech_storage:display_panel",
-  "material": "#maxtech_storage:small_cell_casing",
+  "ingredient": {
+    "tag": "maxtech_storage:display_panel"
+  },
+  "material": {
+    "tag": "maxtech_storage:small_cell_casing"
+  },
   "result": {
     "id": "maxtech_storage:full_display"
   }

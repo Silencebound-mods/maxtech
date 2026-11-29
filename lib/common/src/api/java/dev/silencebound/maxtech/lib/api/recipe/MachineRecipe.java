@@ -5,9 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeBookCategory;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
@@ -82,8 +80,19 @@ public record MachineRecipe(MachineRecipeType type, Optional<String> mode, List<
 
     /** The first item output, or empty; machines use {@link #outputs} and {@link #tankOutputs} instead. */
     @Override
-    public ItemStack assemble(MachineRecipeInput input) {
+    public ItemStack assemble(MachineRecipeInput input, net.minecraft.core.HolderLookup.Provider registries) {
+        return getResultItem(registries);
+    }
+
+    @Override
+    public ItemStack getResultItem(net.minecraft.core.HolderLookup.Provider registries) {
         return outputs.isEmpty() ? ItemStack.EMPTY : outputs.getFirst().item().create();
+    }
+
+    /** A machine recipe has no grid. */
+    @Override
+    public boolean canCraftInDimensions(int width, int height) {
+        return false;
     }
 
     /** Machine recipes never appear in the vanilla recipe book. */
@@ -98,7 +107,7 @@ public record MachineRecipe(MachineRecipeType type, Optional<String> mode, List<
     }
 
     @Override
-    public String group() {
+    public String getGroup() {
         return "";
     }
 
@@ -110,16 +119,6 @@ public record MachineRecipe(MachineRecipeType type, Optional<String> mode, List<
     @Override
     public RecipeType<MachineRecipe> getType() {
         return type.recipeType();
-    }
-
-    @Override
-    public PlacementInfo placementInfo() {
-        return PlacementInfo.NOT_PLACEABLE;
-    }
-
-    @Override
-    public RecipeBookCategory recipeBookCategory() {
-        return type.bookCategory();
     }
 
     /**

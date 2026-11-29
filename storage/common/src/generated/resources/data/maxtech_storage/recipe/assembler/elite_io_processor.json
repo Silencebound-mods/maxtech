@@ -4,17 +4,25 @@
   "energy_per_tick": 20,
   "inputs": [
     {
-      "ingredient": "#maxtech_storage:elite_io_die"
+      "ingredient": {
+        "tag": "maxtech_storage:elite_io_die"
+      }
     },
     {
       "count": 2,
-      "ingredient": "#maxtech_storage:superconductor_wire"
+      "ingredient": {
+        "tag": "maxtech_storage:superconductor_wire"
+      }
     },
     {
-      "ingredient": "#maxtech_storage:tantalum_capacitor"
+      "ingredient": {
+        "tag": "maxtech_storage:tantalum_capacitor"
+      }
     },
     {
-      "ingredient": "#maxtech_storage:circuit_board"
+      "ingredient": {
+        "tag": "maxtech_storage:circuit_board"
+      }
     }
   ],
   "outputs": [

@@ -22,7 +22,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -94,15 +94,15 @@ public final class ContentIndex {
     }
 
     /** One of the list sections ({@link #ITEMS}, {@link #BLOCKS}, {@link #FLUIDS}, ...), in file order. */
-    public List<Identifier> ids(String section) {
+    public List<ResourceLocation> ids(String section) {
         return identifiers(json.getAsJsonArray(section));
     }
 
     /** Material ids to form ids to the item each form is. */
-    public Map<Identifier, Map<Identifier, Identifier>> materials() {
-        Map<Identifier, Map<Identifier, Identifier>> materials = new LinkedHashMap<>();
+    public Map<ResourceLocation, Map<ResourceLocation, ResourceLocation>> materials() {
+        Map<ResourceLocation, Map<ResourceLocation, ResourceLocation>> materials = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> material : json.getAsJsonObject(MATERIALS).entrySet()) {
-            materials.put(Identifier.parse(material.getKey()), idMap(material.getValue().getAsJsonObject()));
+            materials.put(ResourceLocation.parse(material.getKey()), idMap(material.getValue().getAsJsonObject()));
         }
         return materials;
     }
@@ -111,8 +111,8 @@ public final class ContentIndex {
      * The tags datagen writes for {@code registry} (the tag folder name: {@code item}, {@code block}, {@code fluid}),
      * each to its entries as written, see the class Javadoc.
      */
-    public Map<Identifier, List<String>> tags(String registry) {
-        Map<Identifier, List<String>> tags = new LinkedHashMap<>();
+    public Map<ResourceLocation, List<String>> tags(String registry) {
+        Map<ResourceLocation, List<String>> tags = new LinkedHashMap<>();
         JsonObject section = json.getAsJsonObject(TAGS).getAsJsonObject(registry);
         if (section == null) {
             return tags;
@@ -122,17 +122,17 @@ public final class ContentIndex {
             for (JsonElement entry : tag.getValue().getAsJsonArray()) {
                 entries.add(entry.getAsString());
             }
-            tags.put(Identifier.parse(tag.getKey()), entries);
+            tags.put(ResourceLocation.parse(tag.getKey()), entries);
         }
         return tags;
     }
 
     /** Recipe ids to their group (the recipe type). */
-    public Map<Identifier, Identifier> recipeGroups() {
-        Map<Identifier, Identifier> recipes = new LinkedHashMap<>();
+    public Map<ResourceLocation, ResourceLocation> recipeGroups() {
+        Map<ResourceLocation, ResourceLocation> recipes = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> group : json.getAsJsonObject(RECIPES).entrySet()) {
-            Identifier groupId = Identifier.parse(group.getKey());
-            for (Identifier recipe : identifiers(group.getValue().getAsJsonArray())) {
+            ResourceLocation groupId = ResourceLocation.parse(group.getKey());
+            for (ResourceLocation recipe : identifiers(group.getValue().getAsJsonArray())) {
                 recipes.put(recipe, groupId);
             }
         }
@@ -145,15 +145,15 @@ public final class ContentIndex {
      * index does not list, unless {@code ignore} accepts its id (GameTest data). Empty when they agree.
      */
     public List<String> recipeProblems(Iterable<RecipeHolder<?>> loaded, String namespace,
-            Predicate<Identifier> ignore) {
-        Map<Identifier, Identifier> expected = recipeGroups();
+            Predicate<ResourceLocation> ignore) {
+        Map<ResourceLocation, ResourceLocation> expected = recipeGroups();
         List<String> problems = new ArrayList<>();
-        Set<Identifier> seen = new HashSet<>();
+        Set<ResourceLocation> seen = new HashSet<>();
         for (RecipeHolder<?> holder : loaded) {
-            Identifier id = holder.id().identifier();
+            ResourceLocation id = holder.id();
             Recipe<?> recipe = holder.value();
-            Identifier group = BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer());
-            Identifier indexed = expected.get(id);
+            ResourceLocation group = BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer());
+            ResourceLocation indexed = expected.get(id);
             if (indexed != null) {
                 seen.add(id);
                 if (!Objects.equals(indexed, group)) {
@@ -163,7 +163,7 @@ public final class ContentIndex {
                 problems.add(id + " loaded but is not in the index");
             }
         }
-        for (Identifier id : expected.keySet()) {
+        for (ResourceLocation id : expected.keySet()) {
             if (!seen.contains(id)) {
                 problems.add(id + " is indexed but did not load");
             }
@@ -180,7 +180,7 @@ public final class ContentIndex {
         missing(problems, ITEMS, BuiltInRegistries.ITEM);
         missing(problems, BLOCKS, BuiltInRegistries.BLOCK);
         missing(problems, FLUIDS, BuiltInRegistries.FLUID);
-        for (Identifier type : ids(CONDUIT_TYPES)) {
+        for (ResourceLocation type : ids(CONDUIT_TYPES)) {
             if (ConduitTypes.byId(type).isEmpty()) {
                 problems.add("conduit type " + type + " is not registered");
             }
@@ -206,11 +206,11 @@ public final class ContentIndex {
     }
 
     private <T> void tagProblems(List<String> problems, String folder, Registry<T> registry) {
-        for (Map.Entry<Identifier, List<String>> tag : tags(folder).entrySet()) {
+        for (Map.Entry<ResourceLocation, List<String>> tag : tags(folder).entrySet()) {
             TagKey<T> key = TagKey.create(registry.key(), tag.getKey());
             for (String entry : tag.getValue()) {
                 if (entry.startsWith("#")) {
-                    TagKey<T> included = TagKey.create(registry.key(), Identifier.parse(entry.substring(1)));
+                    TagKey<T> included = TagKey.create(registry.key(), ResourceLocation.parse(entry.substring(1)));
                     for (Holder<T> member : registry.getTagOrEmpty(included)) {
                         if (!member.is(key)) {
                             problems.add(folder + " tag " + tag.getKey() + " lacks " + member.getRegisteredName()
@@ -220,9 +220,9 @@ public final class ContentIndex {
                     continue;
                 }
                 boolean optional = entry.endsWith(OPTIONAL_SUFFIX);
-                Identifier id = Identifier
+                ResourceLocation id = ResourceLocation
                         .parse(optional ? entry.substring(0, entry.length() - OPTIONAL_SUFFIX.length()) : entry);
-                Optional<Holder.Reference<T>> member = registry.get(id);
+                Optional<Holder.Reference<T>> member = registry.getHolder(id);
                 if (member.isEmpty()) {
                     if (!optional) {
                         problems.add(folder + " tag " + tag.getKey() + " names unregistered " + id);
@@ -235,25 +235,25 @@ public final class ContentIndex {
     }
 
     private void missing(List<String> problems, String section, Registry<?> registry) {
-        for (Identifier id : ids(section)) {
+        for (ResourceLocation id : ids(section)) {
             if (!registry.containsKey(id)) {
                 problems.add(section + " entry " + id + " is not registered");
             }
         }
     }
 
-    private static List<Identifier> identifiers(JsonArray array) {
-        List<Identifier> ids = new ArrayList<>(array.size());
+    private static List<ResourceLocation> identifiers(JsonArray array) {
+        List<ResourceLocation> ids = new ArrayList<>(array.size());
         for (JsonElement element : array) {
-            ids.add(Identifier.parse(element.getAsString()));
+            ids.add(ResourceLocation.parse(element.getAsString()));
         }
         return ids;
     }
 
-    private static Map<Identifier, Identifier> idMap(JsonObject object) {
-        Map<Identifier, Identifier> map = new LinkedHashMap<>();
+    private static Map<ResourceLocation, ResourceLocation> idMap(JsonObject object) {
+        Map<ResourceLocation, ResourceLocation> map = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-            map.put(Identifier.parse(entry.getKey()), Identifier.parse(entry.getValue().getAsString()));
+            map.put(ResourceLocation.parse(entry.getKey()), ResourceLocation.parse(entry.getValue().getAsString()));
         }
         return map;
     }

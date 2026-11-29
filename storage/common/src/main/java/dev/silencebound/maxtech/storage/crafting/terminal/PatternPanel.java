@@ -111,7 +111,7 @@ public final class PatternPanel {
     /** Opens {@code terminal}'s GUI for {@code player}, or says why not: it needs the craft access level. */
     public static void open(ServerPlayer player, PatternTerminal terminal, BlockPos pos, Component title) {
         if (!terminal.canUse(player)) {
-            player.sendOverlayMessage(Component.translatable(PatternTerminalContent.DENIED_KEY));
+            player.displayClientMessage(Component.translatable(PatternTerminalContent.DENIED_KEY), true);
             return;
         }
         TerminalMenu.open(player, terminal, pos, title);
@@ -147,7 +147,7 @@ public final class PatternPanel {
         }
         PatternEncoder encoder = current.encoder();
         boolean input = slot < PatternDraft.INPUTS;
-        ServerLevel level = player.level();
+        ServerLevel level = (ServerLevel) player.level();
         switch (kind) {
             case SET -> encoder.set(slot, carried, false);
             case SET_FLUID -> encoder.set(slot, carried, true);
@@ -194,7 +194,7 @@ public final class PatternPanel {
             return false;
         }
         current.encoder().setKey(slot, key);
-        current.encoder().refreshTable(player.level());
+        current.encoder().refreshTable(player.serverLevel());
         return true;
     }
 
@@ -207,7 +207,7 @@ public final class PatternPanel {
     public void receiveCrafting(ServerPlayer player, List<List<ItemStack>> cells) {
         PatternTerminal current = terminal;
         if (current != null && current.canUse(player)) {
-            current.encoder().receiveCrafting(player.level(), cells);
+            current.encoder().receiveCrafting(player.serverLevel(), cells);
         }
     }
 
@@ -218,7 +218,7 @@ public final class PatternPanel {
         // At most one transfer per tick, as Lib's crafting transfer.
         if (current != null && current.canUse(player) && now != lastTransfer) {
             lastTransfer = now;
-            current.encoder().receiveProcessing(player.level(), transfer);
+            current.encoder().receiveProcessing(player.serverLevel(), transfer);
         }
     }
 

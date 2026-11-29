@@ -48,22 +48,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The action node types of batch 3 in a real controller: cancelling crafts gives back what the job held and frees the
@@ -74,7 +74,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicActionNodeGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
@@ -117,21 +117,21 @@ public final class LogicActionNodeGameTests {
 
     // ---- helpers
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity) {
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity) {
         if (entity.worker().size() == 0) {
-            throw helper.assertionException(Component.literal("no graph yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no graph yet");
         }
         return entity.worker().evaluator(0)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph 0 is paused")));
+                .orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        helper.assertTrue(evaluator(helper, entity).runs() > 0, "graph 0 has not run yet");
+        helper.assertTrue(evaluator(entity).runs() > 0, "graph 0 has not run yet");
     }
 
     /** The why reason the last run gave for node {@code node}; empty for none. */
-    private static String why(GameTestHelper helper, LogicControllerBlockEntity entity, int node) {
-        RunTrace trace = evaluator(helper, entity).trace();
+    private static String why(LogicControllerBlockEntity entity, int node) {
+        RunTrace trace = evaluator(entity).trace();
         int i = trace.find(node);
         return i < 0 ? "" : trace.reason(i);
     }
@@ -162,7 +162,8 @@ public final class LogicActionNodeGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        CraftingTestContent.Host host = helper.getBlockEntity(NetworkGameTests.at(3), CraftingTestContent.Host.class);
+        CraftingTestContent.Host host = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class);
         host.setPatterns(List.of(sticks()));
         return host;
     }
@@ -175,11 +176,12 @@ public final class LogicActionNodeGameTests {
     }
 
     /** Plans {@code amount} sticks now and queues them for player {@code requester}; fails the test on a refusal. */
-    private static UUID submitSticks(GameTestHelper helper, NetworkState network, long amount, UUID requester) {
+    private static UUID submitSticks(NetworkState network, long amount, UUID requester) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, amount);
         Optional<CraftingJob> submitted = JobQueue
                 .submit(network, network.nodes().iterator().nextLong(), plan, JobQueue.Request.player(requester)).job();
-        return submitted.orElseThrow(() -> helper.assertionException(Component.literal("job refused"))).id();
+        return submitted.orElseThrow(() -> new net.minecraft.gametest.framework.GameTestAssertException("job refused"))
+                .id();
     }
 
     private static List<CraftingJob> stickJobs(NetworkState network) {
@@ -195,7 +197,8 @@ public final class LogicActionNodeGameTests {
     private static ConditionSwitchBlockEntity lamp(GameTestHelper helper, BlockPos pos, ServerPlayer owner,
             String label) {
         helper.setBlock(pos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = helper.getBlockEntity(pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
         entity.setOwner(OwnerRecord.of(owner));
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
         entity.setLabel(DeviceLabel.of(label, null));
@@ -218,7 +221,8 @@ public final class LogicActionNodeGameTests {
             String label) {
         helper.setBlock(pos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, facing)
                 .setValue(PortBlock.MODE, mode));
-        PortBlockEntity port = helper.getBlockEntity(pos, PortBlockEntity.class);
+        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                PortBlockEntity.class);
         port.setLabel(DeviceLabel.of(label, null));
         return port;
     }
@@ -252,7 +256,7 @@ public final class LogicActionNodeGameTests {
         }).thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             NetworkGameTests.insert(network, PLANKS, 32);
-            job[0] = submitSticks(helper, network, 64, UUID.randomUUID());
+            job[0] = submitSticks(network, 64, UUID.randomUUID());
         }).thenWaitUntil(() -> helper.assertTrue(host.pushed >= 1, "a craft sent")).thenExecute(() -> {
             helper.assertValueEqual(JobQueue.freeCpus(LogicControllerGameTests.network(helper, entity)), 0,
                     "the CPU is busy");
@@ -295,7 +299,7 @@ public final class LogicActionNodeGameTests {
                     CraftingJob own = stickJobs(network).getFirst();
                     helper.assertTrue(own.requester().isEmpty(), "a background job");
                     jobs[0] = own.id();
-                    jobs[1] = submitSticks(helper, network, 8, player);
+                    jobs[1] = submitSticks(network, 8, player);
                     helper.assertValueEqual(stickJobs(network).size(), 2, "and the player's");
                     entity.worker().clearActions();
                     toggle(helper, logic);
@@ -328,13 +332,13 @@ public final class LogicActionNodeGameTests {
                 .thenExecute(() -> {
                     NetworkState network = LogicControllerGameTests.network(helper, entity);
                     NetworkGameTests.insert(network, PLANKS, 8);
-                    job[0] = submitSticks(helper, network, 8, UUID.randomUUID());
+                    job[0] = submitSticks(network, 8, UUID.randomUUID());
                     entity.worker().setGraph(0, "Cancel",
                             onRedstone(NodeTypes.CANCEL_CRAFT, s -> s.withItem("item", LogicKey.of(STICK))));
                 }).thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> toggle(helper, logic)).thenIdle(5)
                 .thenExecute(() -> {
                     helper.assertTrue(JobQueue.progress(helper.getLevel(), job[0]) != null, "the job stays");
-                    helper.assertValueEqual(why(helper, entity, 2), LogicLang.WHY_CANCEL_DENIED, "why");
+                    helper.assertValueEqual(why(entity, 2), LogicLang.WHY_CANCEL_DENIED, "why");
                     entity.setOwner(OwnerRecord.of(alice));
                     toggle(helper, logic);
                 })
@@ -364,7 +368,7 @@ public final class LogicActionNodeGameTests {
                                 s -> s.withText("label", "lamp").withNumber("ticks", 30).withNumber("strength", 9))))
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> toggle(helper, logic))
                 .thenWaitUntil(() -> helper.assertValueEqual(lamp.worker().strength(), 9, "on")).thenExecute(() -> {
-                    LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity);
+                    LogicEvaluator<LogicKey> evaluator = evaluator(entity);
                     long due = evaluator.due(evaluator.graph().position(2));
                     long now = helper.getLevel().getGameTime();
                     // Seen on or one tick after the run that turned it on.
@@ -404,7 +408,7 @@ public final class LogicActionNodeGameTests {
                     helper.assertValueEqual(ignore.worker().strength(), 15, "ignore on");
                 }).thenExecute(() -> first[0] = helper.getLevel().getGameTime()).thenIdle(10)
                 .thenExecute(() -> toggle(helper, logic)).thenIdle(3)
-                .thenExecute(() -> helper.assertValueEqual(why(helper, entity, 3), LogicLang.WHY_PULSE_ON,
+                .thenExecute(() -> helper.assertValueEqual(why(entity, 3), LogicLang.WHY_PULSE_ON,
                         "the ignoring pulse says why"))
                 .thenWaitUntil(() -> helper.assertValueEqual(ignore.worker().strength(), 0, "ignore off"))
                 .thenExecute(() -> {
@@ -439,7 +443,7 @@ public final class LogicActionNodeGameTests {
                 .thenWaitUntil(() -> ran(helper, entity)).thenExecute(() -> toggle(helper, logic))
                 .thenWaitUntil(() -> helper.assertValueEqual(lamp.worker().logicStrength(), 15, "on"))
                 .thenExecute(() -> {
-                    LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity);
+                    LogicEvaluator<LogicKey> evaluator = evaluator(entity);
                     due[0] = evaluator.due(evaluator.graph().position(2));
                     lamp.setOwner(OwnerRecord.of(stranger));
                 }).thenWaitUntil(() -> helper.assertValueEqual(lamp.worker().logicStrength(), 0, "off without access"))
@@ -474,7 +478,7 @@ public final class LogicActionNodeGameTests {
                     NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 5);
                 }).thenIdle(DISPLAY_TICKS / 2).thenExecute(() -> {
                     helper.assertValueEqual(board.settings().text(), "Cobble: 0", "still the old text");
-                    helper.assertValueEqual(why(helper, entity, 2), LogicLang.WHY_DISPLAY_WAIT, "why");
+                    helper.assertValueEqual(why(entity, 2), LogicLang.WHY_DISPLAY_WAIT, "why");
                     NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 2);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(board.settings().text(), "Cobble: 7", "the newest value"))
@@ -528,7 +532,8 @@ public final class LogicActionNodeGameTests {
         BlockPos at = NetworkGameTests.at(4);
         PortBlockEntity port = port(helper, at, PortMode.EXPORT, "out");
         helper.setBlock(NetworkGameTests.at(5), Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(NetworkGameTests.at(5), ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(5), ChestBlockEntity.class);
         BlockPos logic = NetworkGameTests.at(3);
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 100);
@@ -548,8 +553,7 @@ public final class LogicActionNodeGameTests {
                             "the filter in the dropped item");
                     BlockPos other = NetworkGameTests.at(7);
                     PortBlockEntity loaded = port(helper, other, PortMode.EXPORT, "copy");
-                    loaded.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved));
+                    loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
                     helper.assertTrue(loaded.filter().getItem(0).is(Items.COBBLESTONE), "slot 1 after a load");
                     helper.assertTrue(loaded.filter().getItem(1).isEmpty(), "slot 2 untouched");
                 }).thenSucceed();
@@ -584,8 +588,8 @@ public final class LogicActionNodeGameTests {
                     helper.assertTrue(port.filter().getItem(0).isEmpty(), "the stranger's filter is untouched");
                     helper.assertValueEqual(port.mode(), PortMode.EXPORT, "the stranger's port mode is untouched");
                     helper.assertTrue(board.settings().source() != DisplaySourceKind.TEXT, "the display is untouched");
-                    helper.assertValueEqual(why(helper, entity, 2), LogicLang.WHY_DENIED, "why for the port");
-                    helper.assertValueEqual(why(helper, entity, 3), LogicLang.WHY_DENIED, "why for the display");
+                    helper.assertValueEqual(why(entity, 2), LogicLang.WHY_DENIED, "why for the port");
+                    helper.assertValueEqual(why(entity, 3), LogicLang.WHY_DENIED, "why for the display");
                     port.setOwner(entity.ownerRecord());
                     toggle(helper, logic);
                 }).thenWaitUntil(() -> {
@@ -606,7 +610,8 @@ public final class LogicActionNodeGameTests {
         PortBlockEntity intake = port(helper, NetworkGameTests.at(4), PortMode.IMPORT, "intake");
         PortBlockEntity box = port(helper, NetworkGameTests.at(3).north(), Direction.NORTH, PortMode.EXPORT, "box");
         helper.setBlock(NetworkGameTests.at(3).north().north(), Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(NetworkGameTests.at(3).north().north(), ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(3).north().north(), ChestBlockEntity.class);
         ConditionSwitchBlockEntity lamp = lamp(helper, NetworkGameTests.at(3).south(), stranger, "lamp");
         intake.setOwner(OwnerRecord.of(stranger));
         box.setOwner(OwnerRecord.of(stranger));

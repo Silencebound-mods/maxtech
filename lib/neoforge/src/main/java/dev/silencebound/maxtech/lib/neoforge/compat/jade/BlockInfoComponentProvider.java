@@ -7,9 +7,9 @@ import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.info.InfoEntry;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.layouts.LayoutElement;
+import snownee.jade.api.ui.IElement;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.ITooltip;
@@ -29,7 +29,7 @@ final class BlockInfoComponentProvider implements IBlockComponentProvider {
     }
 
     @Override
-    public Identifier getUid() {
+    public ResourceLocation getUid() {
         return BlockInfoLines.UID;
     }
 
@@ -47,7 +47,7 @@ final class BlockInfoComponentProvider implements IBlockComponentProvider {
         if (titled) {
             for (InfoEntry entry : layout.title()) {
                 tooltip.append(0, InfoElements.gap());
-                for (LayoutElement element : InfoElements.of(entry, details)) {
+                for (IElement element : InfoElements.of(entry, details)) {
                     tooltip.append(0, element);
                 }
             }
@@ -59,7 +59,7 @@ final class BlockInfoComponentProvider implements IBlockComponentProvider {
                 if (!first) {
                     tooltip.append(InfoElements.gap());
                 }
-                for (LayoutElement element : InfoElements.of(entry, details)) {
+                for (IElement element : InfoElements.of(entry, details)) {
                     if (first) {
                         tooltip.add(element);
                         first = false;

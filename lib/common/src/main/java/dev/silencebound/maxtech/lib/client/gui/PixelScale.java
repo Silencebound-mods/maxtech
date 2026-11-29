@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.lib.client.gui;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 
 /**
  * A screen's own scale, independent of the player's GUI scale: one layout unit is a whole number of window pixels,

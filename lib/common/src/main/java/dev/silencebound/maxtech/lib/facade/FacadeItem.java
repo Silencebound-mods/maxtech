@@ -11,7 +11,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SoundType;
@@ -62,11 +61,11 @@ public final class FacadeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> builder, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> builder,
+            TooltipFlag flag) {
         BlockState facade = stack.get(ModDataComponents.FACADE.get());
         if (facade != null) {
-            builder.accept(
+            builder.add(
                     Component.translatable(LOOKS_LIKE_KEY, facade.getBlock().getName()).withStyle(ChatFormatting.GRAY));
         }
     }

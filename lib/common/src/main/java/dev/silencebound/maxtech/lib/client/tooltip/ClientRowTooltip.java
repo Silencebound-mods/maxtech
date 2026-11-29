@@ -10,9 +10,9 @@ import dev.silencebound.maxtech.lib.api.text.TooltipStack;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
+import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Draws one {@link RichTooltips.RowTooltip} row: icon lines, label and value pairs with the value on the right edge,
  * bars under a line, tier pips, content previews, group headers with a hairline and the key hint, and the difference to
- * a compared item after a row's value. Everything is drawn in {@link #extractImage}, which gets the tooltip's full
+ * a compared item after a row's value. Everything is drawn in {@link #renderImage}, which gets the tooltip's full
  * width, so values and bars reach the right edge. Vanilla builds these every frame a tooltip shows; drawing allocates
  * nothing but the key hint's split text, which is cached.
  */
@@ -67,9 +67,10 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public int getHeight(Font font) {
+    public int getHeight() {
         return switch (row) {
-            case TooltipLayout.Bar _,TooltipLayout.FluidBar _ -> LINE + BAR + 1;
+            case TooltipLayout.Bar unused0 -> LINE + BAR + 1;
+            case TooltipLayout.FluidBar unused1 -> LINE + BAR + 1;
             case TooltipLayout.Preview preview -> PreviewGrid.height(preview.stacks().size(), preview.more() != null);
             default -> LINE;
         };
@@ -130,7 +131,9 @@ public final class ClientRowTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
+    public void renderImage(Font font, int x, int y, net.minecraft.client.gui.GuiGraphics portGraphics) {
+        int width = dev.silencebound.maxtech.lib.shim.client.gui.TooltipWidths.atLeast(getWidth(font));
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         switch (row) {
             case TooltipLayout.Text text -> {
                 graphics.text(font, text.text(), x, y, -1, true);

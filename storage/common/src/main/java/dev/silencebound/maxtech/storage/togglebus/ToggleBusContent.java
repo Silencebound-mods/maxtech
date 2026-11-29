@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -26,7 +26,7 @@ public final class ToggleBusContent {
     public static final TagKey<Item> TOGGLE_BUS_TAG = MaterialTags.component("toggle_bus");
     public static final TagKey<Item> INVERTED_TAG = MaterialTags.component("inverted_toggle_bus");
     private static final TagKey<Item> REDSTONE_DUSTS = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "dusts/redstone"));
+            ResourceLocation.fromNamespaceAndPath("c", "dusts/redstone"));
 
     /** "Linked" or "Open" at a glance, with the switch icon. */
     static final String LINKED_KEY = "info.maxtech_storage.toggle_bus.linked";

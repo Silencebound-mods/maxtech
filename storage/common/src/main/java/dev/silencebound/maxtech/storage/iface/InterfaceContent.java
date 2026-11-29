@@ -21,7 +21,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -75,7 +75,7 @@ public final class InterfaceContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<InterfaceBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("storage_interface",
-                    () -> new BlockEntityType<>(InterfaceBlockEntity::new, Set.of(INTERFACE.get())));
+                    () -> new BlockEntityType<>(InterfaceBlockEntity::new, Set.of(INTERFACE.get()), null));
 
     public static final String STOCK_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.stock";
     public static final String FLUIDS_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.fluids";

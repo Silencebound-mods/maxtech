@@ -82,7 +82,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -94,18 +94,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; Storage runs on it (PRD 7.2).
-import net.neoforged.neoforge.transfer.TransferPreconditions;
+import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 // PLATFORM-LEAK: the face's glow phase goes to the baked model through getModelData (ADR-0002 allows it there).
-import net.neoforged.neoforge.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelData;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.model.data.ModelProperty;
+import net.neoforged.neoforge.client.model.data.ModelProperty;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -718,7 +718,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             return;
         }
         LongLinkedOpenHashSet wanted = new LongLinkedOpenHashSet();
-        wanted.add(ChunkPos.pack(worldPosition));
+        wanted.add(ChunkPos.asLong(worldPosition));
         addChunks(blocks, wanted);
         addChunks(darkBlocks, wanted);
         addChunks(members, wanted);
@@ -738,7 +738,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
 
     private static void addChunks(LongList positions, LongLinkedOpenHashSet out) {
         for (int i = 0; i < positions.size(); i++) {
-            out.add(ChunkPos.pack(BlockPos.of(positions.getLong(i))));
+            out.add(ChunkPos.asLong(BlockPos.of(positions.getLong(i))));
         }
     }
 
@@ -1417,17 +1417,25 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
 
     // PLATFORM-LEAK: NeoForge's IBlockEntityExtension hooks; the default would run loadSaved on the partial tag.
     @Override
-    public void handleUpdateTag(ValueInput input) {
+    public void handleUpdateTag(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput
+                .create(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
         readGlowCentre(input);
     }
 
     @Override
-    public void onDataPacket(Connection connection, ValueInput input) {
+    public void onDataPacket(Connection connection,
+            net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket portPacket,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueInput input = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries,
+                portPacket.getTag());
         readGlowCentre(input);
     }
 
     private void readGlowCentre(ValueInput input) {
-        int packed = input.getIntOr(GLOW_CENTRE_KEY, 0);
+        int packed = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, GLOW_CENTRE_KEY, 0);
         if (packed != glowCentre) {
             glowCentre = packed;
             if (level != null && level.isClientSide()) {
@@ -1499,7 +1507,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             NetworkNames.get(server.getServer()).release(networkName, server.dimension(), self);
             NetworkNames.changed();
         }
-        TaskBoards.controllerBroken(server.getServer(), server.dimension().identifier().toString(), self);
+        TaskBoards.controllerBroken(server.getServer(), server.dimension().location().toString(), self);
         networkName = "";
         security = SecuritySettings.DEFAULT;
         craftLimits = CraftLimits.DEFAULT;
@@ -1733,6 +1741,10 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
 
     @Override
     public void setRemoved() {
+        if (!portUnloading && !isRemoved()
+                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            preRemoveSideEffects(worldPosition, getBlockState());
+        }
         LOADED.remove(this);
         super.setRemoved();
         if (level instanceof ServerLevel) {
@@ -1746,9 +1758,16 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
      * primary hands its state to the nearest loaded member, which then finds the multiblock; without one, the item
      * keeps the FE, the name and the settings, and the modules go dark.
      */
+    private boolean portUnloading;
+
     @Override
+    public void onChunkUnloaded() {
+        portUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
         if (!(level instanceof ServerLevel server)) {
             return;
         }
@@ -1778,7 +1797,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             // Broken, not unloaded: the name is free again (the dropped item keeps it for when it is placed again).
             NetworkNames.get(server.getServer()).release(networkName, server.dimension(), self);
             // The network's own task boards go with it (M7C item 15); a controller placed elsewhere starts without.
-            TaskBoards.controllerBroken(server.getServer(), server.dimension().identifier().toString(), self);
+            TaskBoards.controllerBroken(server.getServer(), server.dimension().location().toString(), self);
             // The last block: its cards drop with it.
             cards.takeAll(stack -> drop(server, self, stack));
             recorders.stop();
@@ -1871,7 +1890,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
         names.release(networkName, server.dimension(), self);
         successor.networkName = successor.claimName(server, networkName);
         NetworkNames.changed();
-        String dimension = server.dimension().identifier().toString();
+        String dimension = server.dimension().location().toString();
         TaskBoards.controllerMoved(server.getServer(), dimension, self, to);
         networkName = "";
         security = SecuritySettings.DEFAULT;
@@ -2038,8 +2057,10 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
      * name and settings apply only to a block that is its own primary.
      */
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
-        super.applyImplicitComponents(components);
+    protected void applyImplicitComponents(
+            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+        super.applyImplicitComponents(portInput);
         if (components.get(ModDataComponents.CONTROLLER_ENERGY.get()) != null) {
             buffer.load(ItemEnergy.get(components, ModDataComponents.CONTROLLER_ENERGY.get()));
         }
@@ -2070,8 +2091,11 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         output.putLong(ENERGY, buffer.stored());
         output.putBoolean(SHEDDING_ARMED, sheddingArmed);
         if (!isPrimary()) {
@@ -2122,15 +2146,15 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        buffer.load(input.getLongOr(ENERGY, 0L));
-        sheddingArmed = input.getBooleanOr(SHEDDING_ARMED, false);
+        buffer.load(dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, ENERGY, 0L));
+        sheddingArmed = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, SHEDDING_ARMED, false);
         if (level == null) {
             // Only a chunk load keeps the place in a multiblock and the placement time; block data put on a placed
             // block (an item) does not.
-            primaryPos = input.getLongOr(PRIMARY, NO_PRIMARY);
-            darkPart = input.getBooleanOr(DARK_PART, false);
-            placedAt = input.getLongOr(PLACED_AT, UNPLACED);
-            glowCentre = input.getIntOr(GLOW_CENTRE_KEY, 0);
+            primaryPos = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, PRIMARY, NO_PRIMARY);
+            darkPart = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, DARK_PART, false);
+            placedAt = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, PLACED_AT, UNPLACED);
+            glowCentre = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, GLOW_CENTRE_KEY, 0);
         }
         blocks.clear();
         darkBlocks.clear();
@@ -2142,7 +2166,8 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             blocks.addElements(0, readLongs(input, BLOCKS));
             darkBlocks.addElements(0, readLongs(input, DARK));
             long[] savedMembers = readLongs(input, MEMBERS);
-            int[] savedKinds = input.getIntArray(KINDS).orElse(new int[0]);
+            int[] savedKinds = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(input, KINDS)
+                    .orElse(new int[0]);
             for (int i = 0; i < savedMembers.length && i < savedKinds.length; i++) {
                 // A deleted kind (the priority router and burst buffer, the status crown and light strip) or one
                 // from a later version: drop the module, keep the rest. It held no items, so nothing is lost.
@@ -2156,18 +2181,19 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
                 kinds.add(savedKinds[i]);
             }
         }
-        over = input.getBooleanOr(OVER, false);
-        cap = input.getIntOr(CAP, 0);
-        redetect = input.getBooleanOr(REDETECT, false);
+        over = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, OVER, false);
+        cap = dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, CAP, 0);
+        redetect = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, REDETECT, false);
         security = input.read(SECURITY, SecuritySettings.CODEC).orElse(SecuritySettings.DEFAULT);
         craftLimits = input.read(CRAFT_LIMITS, CraftLimits.CODEC).orElse(CraftLimits.DEFAULT);
-        networkName = NetworkNames.clean(input.getStringOr(NETWORK_NAME, ""));
+        networkName = NetworkNames
+                .clean(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, NETWORK_NAME, ""));
         alarms.load(input.read(ALARMS, Alarm.CODEC.listOf()).orElse(List.of()));
         KeptList<RecoveryBin.Row> rows = input.read(RECOVERY, RECOVERY_CODEC).orElse(KeptList.of(List.of()));
         keptRecovery = rows.kept();
         recovery.load(rows.known());
         cards.load(input);
-        cards.setUsable(input.getIntOr(CARD_SLOTS, 0));
+        cards.setUsable(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, CARD_SLOTS, 0));
         recorders.load(input);
         recount();
     }

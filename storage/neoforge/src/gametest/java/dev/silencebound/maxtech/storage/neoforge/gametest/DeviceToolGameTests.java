@@ -35,13 +35,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -52,7 +52,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -60,7 +59,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -71,9 +70,10 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DeviceToolGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> TESTS = new ArrayList<>();
 
     static {
@@ -101,8 +101,9 @@ public final class DeviceToolGameTests {
                 StorageTestEnvironment.plain());
         for (String name : TESTS) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -124,12 +125,13 @@ public final class DeviceToolGameTests {
         wrench(helper, owner, pos, true);
         helper.assertBlockPresent(Blocks.AIR, pos);
         ItemStack item = find(owner, PortContent.PORT.get().asItem());
-        helper.assertTrue(item.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
-                .nonEmptyItemCopyStream().anyMatch(stack -> stack.is(Items.COBBLESTONE)), "the filter in the item");
+        helper.assertTrue(
+                item.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream()
+                        .map(net.minecraft.world.item.ItemStack::copy).anyMatch(stack -> stack.is(Items.COBBLESTONE)),
+                "the filter in the item");
         helper.assertTrue(item.get(ModDataComponents.PORT_MODE.get()) == PortMode.EXPORT, "the mode in the item");
         List<Component> lines = new ArrayList<>();
-        item.getItem().appendHoverText(item, Item.TooltipContext.EMPTY, TooltipDisplay.DEFAULT, lines::add,
-                TooltipFlag.NORMAL);
+        item.getItem().appendHoverText(item, Item.TooltipContext.EMPTY, lines, TooltipFlag.NORMAL);
         helper.assertTrue(lines.stream().anyMatch(line -> line.getContents() instanceof TranslatableContents text
                 && text.getKey().equals(PortContent.MODE_KEY)), "the mode in the tooltip");
         helper.succeed();
@@ -139,7 +141,8 @@ public final class DeviceToolGameTests {
     private static void wrenchKeepsDriveCells(GameTestHelper helper) {
         BlockPos pos = new BlockPos(3, 1, 4);
         helper.setBlock(pos, DriveContent.DRIVE.get());
-        DriveBlockEntity drive = helper.getBlockEntity(pos, DriveBlockEntity.class);
+        DriveBlockEntity drive = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                DriveBlockEntity.class);
         helper.assertTrue(drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1)), "the cell went in");
         Player owner = mockPlayer(helper);
         drive.setOwner(OwnerRecord.of(owner));
@@ -151,7 +154,8 @@ public final class DeviceToolGameTests {
         BlockPos below = helper.absolutePos(pos.below());
         item.useOn(new UseOnContext(owner, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(below).relative(Direction.UP, 0.5), Direction.UP, below, false)));
-        DriveBlockEntity placed = helper.getBlockEntity(pos, DriveBlockEntity.class);
+        DriveBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                DriveBlockEntity.class);
         helper.assertValueEqual(placed.cellCount(), 1, "cells in the placed drive");
         helper.succeed();
     }
@@ -189,7 +193,8 @@ public final class DeviceToolGameTests {
         Player stranger = mockPlayer(helper);
         target.setOwner(OwnerRecord.of(owner));
         helper.setBlock(interfacePos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = helper.getBlockEntity(interfacePos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                interfacePos, InterfaceBlockEntity.class);
 
         ItemStack card = new ItemStack(BlueprintContent.CARD.get());
         card(helper, stranger, card, sourcePos, false);
@@ -264,7 +269,7 @@ public final class DeviceToolGameTests {
         ItemStack card = new ItemStack(BlueprintContent.CARD.get());
         card(helper, owner, card, breakerPos(3), false);
         Blueprint held = card.get(BlueprintContent.BLUEPRINT.get());
-        WorldSettings copied = held == null ? null : WorldSettings.read(held.components());
+        WorldSettings copied = held == null ? null : WorldSettings.read(() -> held.components());
         helper.assertTrue(copied != null && copied.tool().isEmpty() && copied.mode() == 1, "the copied settings");
         if (held == null) {
             return;
@@ -290,7 +295,8 @@ public final class DeviceToolGameTests {
     private static PortBlockEntity port(GameTestHelper helper, BlockPos pos, PortMode mode) {
         helper.setBlock(pos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        return helper.getBlockEntity(pos, PortBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                PortBlockEntity.class);
     }
 
     private static BlockPos breakerPos(int x) {
@@ -300,7 +306,8 @@ public final class DeviceToolGameTests {
     private static WorldDeviceBlockEntity breaker(GameTestHelper helper, int x, ItemStack tool) {
         helper.setBlock(breakerPos(x),
                 WorldContent.BREAKER.get().defaultBlockState().setValue(WorldDeviceBlock.FACING, Direction.NORTH));
-        WorldDeviceBlockEntity device = helper.getBlockEntity(breakerPos(x), WorldDeviceBlockEntity.class);
+        WorldDeviceBlockEntity device = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, breakerPos(x), WorldDeviceBlockEntity.class);
         Container slot = device.worker().tool();
         if (slot != null) {
             slot.setItem(0, tool);
@@ -320,7 +327,7 @@ public final class DeviceToolGameTests {
         if (PartGameTests.part(helper, parts, Direction.NORTH) instanceof PortPart port) {
             return port;
         }
-        throw helper.assertionException(Component.literal("Not a port part at x " + x));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("Not a port part at x " + x));
     }
 
     /** A hit on the outer face of the port part on the north face of the cable at {@code x}. */

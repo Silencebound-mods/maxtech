@@ -28,7 +28,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
@@ -94,7 +94,8 @@ record StorageTestEnvironment(String option, String value,
     private static final ObjectArrayList<AABB> AREAS = new ObjectArrayList<>();
     private static final ThreadLocal<@Nullable Runnable> OWN_SAVE = new ThreadLocal<>();
     private static final RegistryHelper.Registrar<MapCodec<? extends TestEnvironmentDefinition<?>>> TYPES = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.TEST_ENVIRONMENT_DEFINITION_TYPE);
+            .get().registry().registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE);
 
     static {
         TYPES.register("storage", () -> CODEC);
@@ -238,14 +239,14 @@ record StorageTestEnvironment(String option, String value,
             Object before = config.get();
             String text = values[i];
             Object parsed = switch (before) {
-                case Integer _ -> Integer.parseInt(text);
-                case Long _ -> Long.parseLong(text);
-                case UnloadedChunkMode _ -> UnloadedChunkMode.valueOf(text.toUpperCase(Locale.ROOT));
-                case ResearchPreset _ -> ResearchPreset.valueOf(text.toUpperCase(Locale.ROOT));
-                case CraftingMode _ -> CraftingMode.valueOf(text.toUpperCase(Locale.ROOT));
-                case ChannelMode _ -> ChannelMode.valueOf(text.toUpperCase(Locale.ROOT));
-                case Double _ -> Double.parseDouble(text);
-                case Boolean _ -> Boolean.parseBoolean(text);
+                case Integer unused0 -> Integer.parseInt(text);
+                case Long unused1 -> Long.parseLong(text);
+                case UnloadedChunkMode unused2 -> UnloadedChunkMode.valueOf(text.toUpperCase(Locale.ROOT));
+                case ResearchPreset unused3 -> ResearchPreset.valueOf(text.toUpperCase(Locale.ROOT));
+                case CraftingMode unused4 -> CraftingMode.valueOf(text.toUpperCase(Locale.ROOT));
+                case ChannelMode unused5 -> ChannelMode.valueOf(text.toUpperCase(Locale.ROOT));
+                case Double unused6 -> Double.parseDouble(text);
+                case Boolean unused7 -> Boolean.parseBoolean(text);
                 default -> throw new IllegalArgumentException("Unsupported option type for " + paths.get(i));
             };
             previous.add(before);
@@ -282,8 +283,12 @@ record StorageTestEnvironment(String option, String value,
             for (int x = Mth.floor(area.minX); x < Mth.ceil(area.maxX); x++) {
                 for (int y = Mth.floor(area.minY); y < Mth.ceil(area.maxY); y++) {
                     for (int z = Mth.floor(area.minZ); z < Mth.ceil(area.maxZ); z++) {
-                        level.setBlock(pos.set(x, y, z), Blocks.AIR.defaultBlockState(),
-                                Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+                        {
+                            net.minecraft.core.BlockPos portPos = pos.set(x, y, z);
+                            net.minecraft.world.Clearable.tryClear(level.getBlockEntity(portPos));
+                            dev.silencebound.maxtech.lib.shim.saving.PortSaving.withoutSideEffects(() -> level
+                                    .setBlock(portPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
+                        }
                     }
                 }
             }

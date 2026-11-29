@@ -7,10 +7,10 @@ import dev.silencebound.maxtech.lib.platform.BlockLookup;
 import dev.silencebound.maxtech.lib.platform.KindLookup;
 import java.util.Optional;
 import dev.silencebound.maxtech.lib.platform.TransferHelper;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 
 final class NeoForgeTransferHelper implements TransferHelper {
     private final BlockLookup<ResourceHandler<ItemResource>> items = new NeoForgeBlockLookup<>(Capabilities.Item.BLOCK);

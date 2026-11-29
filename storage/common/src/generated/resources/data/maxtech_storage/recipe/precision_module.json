@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "A": "#maxtech_storage:advanced_logic_processor",
-    "C": "#maxtech_storage:tantalum_capacitor",
-    "T": "#c:ingots/tantalum"
+    "A": {
+      "tag": "maxtech_storage:advanced_logic_processor"
+    },
+    "C": {
+      "tag": "maxtech_storage:tantalum_capacitor"
+    },
+    "T": {
+      "tag": "c:ingots/tantalum"
+    }
   },
   "pattern": [
     "TCT",
@@ -12,6 +18,7 @@
     "TCT"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:precision_module"
   }
 }

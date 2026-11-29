@@ -96,7 +96,7 @@ public record TaskEdit(int containerId, int op, int task, String text, TaskGoal 
     }
 
     private static String change(ServerPlayer player, DisplayDevice device, TaskEdit edit) {
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
         if (edit.op == BOARD) {
             DisplaySettings settings = device.settings();
             device.applySettings(settings.withBoard(new TaskBoardRef(edit.text, edit.network)));

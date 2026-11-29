@@ -11,6 +11,9 @@ val Project.maxtechModId: String
 
 fun modIdFor(modGroupName: String): String = if (modGroupName == "core") "maxtech" else "maxtech_$modGroupName"
 
+/** Lib's GameTest compatibility layer's source set (maxtech.neoforge). */
+const val GAMETEST_SHIM = "gametestShim"
+
 /** Runs live under the root so `git clean` of one place resets all of them; the root is per worktree. */
 fun Project.runDirectory(runName: String) =
     rootProject.layout.projectDirectory.dir("runs/${path.removePrefix(":").replace(':', '-')}/$runName")

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.bulk;
 
+import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -74,19 +75,21 @@ public final class BulkDriveBlock extends StorageDeviceBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.isEmpty() || !(level.getBlockEntity(pos) instanceof BulkDriveBlockEntity drive)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide()) {
-            return InteractionResult.SUCCESS;
+            return ItemInteractionResult.SUCCESS;
         }
         if (!NetworkAccess.canConfigure(player, drive)) {
-            return InteractionResult.FAIL;
+            return ItemInteractionResult.FAIL;
         }
         // Something the drive refuses (another kind, or full) opens the screen instead, which tells why.
-        return drive.insert(stack) > 0 ? InteractionResult.SUCCESS : InteractionResult.TRY_WITH_EMPTY_HAND;
+        return drive.insert(stack) > 0
+                ? ItemInteractionResult.SUCCESS
+                : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
@@ -127,7 +130,7 @@ public final class BulkDriveBlock extends StorageDeviceBlock {
     /** A creative player gets no drops, so a drive holding items drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.preventsBlockDrops()
+        if (!level.isClientSide() && player.getAbilities().instabuild
                 && level.getBlockEntity(pos) instanceof BulkDriveBlockEntity drive && drive.holdsAnything()) {
             ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     drive.toItemStack());

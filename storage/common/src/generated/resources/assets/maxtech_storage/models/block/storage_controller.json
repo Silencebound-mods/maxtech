@@ -71,7 +71,10 @@
         0.25,
         0.25
       ],
-      "light_emission": 15,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
       "to": [
         15.75,
         15.75,
@@ -79,6 +82,7 @@
       ]
     }
   ],
+  "render_type": "minecraft:cutout",
   "textures": {
     "glow": "maxtech_storage:block/controller/face/glow_online_0",
     "particle": "maxtech_storage:block/controller/face/plate_15",

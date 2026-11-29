@@ -88,7 +88,7 @@ public final class StorageChestBlock extends Block implements EntityBlock {
     /** A creative player gets no drops, so a chest that holds something drops itself here, like a shulker box. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.preventsBlockDrops()
+        if (!level.isClientSide() && player.getAbilities().instabuild
                 && level.getBlockEntity(pos) instanceof StorageChestBlockEntity chest && !chest.isEmpty()) {
             ItemEntity entity = new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     chest.toItemStack(level.registryAccess()));

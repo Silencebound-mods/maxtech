@@ -10,14 +10,14 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
@@ -107,7 +107,7 @@ public record WorldSettings(List<ItemStack> filter, List<String> tags, int mode,
      * The settings {@code components} carry, or null for a new device's. Reading it in {@code applyImplicitComponents}
      * marks the component as taken, so it does not linger in the block entity's leftovers.
      */
-    public static @Nullable WorldSettings read(DataComponentGetter components) {
+    public static @Nullable WorldSettings read(DataComponentHolder components) {
         return components.get(ModDataComponents.WORLD_SETTINGS.get());
     }
 
@@ -129,7 +129,7 @@ public record WorldSettings(List<ItemStack> filter, List<String> tags, int mode,
             slots.set(i, settings.filter.get(i).copyWithCount(Math.min(1, settings.filter.get(i).getCount())));
         }
         for (int i = 0; i < Math.min(WorldFilter.SIZE, settings.tags.size()); i++) {
-            filter.loadTag(i, Identifier.tryParse(settings.tags.get(i)));
+            filter.loadTag(i, ResourceLocation.tryParse(settings.tags.get(i)));
         }
         filter.rebuild();
         if (tool != null && !settings.tool.isEmpty()) {

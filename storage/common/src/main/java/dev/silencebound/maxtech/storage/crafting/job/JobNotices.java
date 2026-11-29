@@ -21,7 +21,6 @@ import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.NameAndId;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -187,7 +186,7 @@ public final class JobNotices {
      */
     public static void loggedIn(ServerPlayer player) {
         UUID id = player.getUUID();
-        for (ServerLevel level : player.level().getServer().getAllLevels()) {
+        for (ServerLevel level : java.util.Objects.requireNonNull(player.level().getServer()).getAllLevels()) {
             for (CraftingJob job : CraftingJobs.get(level).all()) {
                 if (!job.requester().filter(id::equals).isPresent() || job.state().finished()) {
                     continue;
@@ -213,7 +212,7 @@ public final class JobNotices {
      */
     public static void loggedOut(ServerPlayer player) {
         UUID id = player.getUUID();
-        for (ServerLevel level : player.level().getServer().getAllLevels()) {
+        for (ServerLevel level : java.util.Objects.requireNonNull(player.level().getServer()).getAllLevels()) {
             Object2ObjectOpenHashMap<UUID, JobNotice> last = LAST.get(level);
             if (last == null) {
                 continue;
@@ -289,10 +288,10 @@ public final class JobNotices {
     private static String name(ServerLevel level, UUID id) {
         ServerPlayer player = online(level, id);
         if (player != null) {
-            return player.getGameProfile().name();
+            return player.getGameProfile().getName();
         }
-        return level.getServer().services().nameToIdCache().get(id).map(NameAndId::name)
-                .orElse(id.toString().substring(0, 8));
+        return dev.silencebound.maxtech.storage.shim.NameCache.of(level.getServer()).get(id)
+                .map(com.mojang.authlib.GameProfile::getName).orElse(id.toString().substring(0, 8));
     }
 
     private static void send(ServerPlayer player, JobToastPayload payload) {

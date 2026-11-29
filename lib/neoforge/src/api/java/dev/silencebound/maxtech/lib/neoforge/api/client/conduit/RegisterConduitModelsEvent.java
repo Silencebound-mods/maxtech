@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.neoforge.api.client.conduit;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitEntry;
 import java.util.function.BiConsumer;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.Event;
 import net.neoforged.fml.event.IModBusEvent;
 import org.jetbrains.annotations.ApiStatus;
@@ -17,11 +17,11 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public final class RegisterConduitModelsEvent extends Event implements IModBusEvent {
-    private final BiConsumer<Identifier, ConduitModelHook> sink;
+    private final BiConsumer<ResourceLocation, ConduitModelHook> sink;
 
     /** Lib fires this event; {@code sink} takes each hook by block id. */
     @ApiStatus.Internal
-    public RegisterConduitModelsEvent(BiConsumer<Identifier, ConduitModelHook> sink) {
+    public RegisterConduitModelsEvent(BiConsumer<ResourceLocation, ConduitModelHook> sink) {
         this.sink = sink;
     }
 

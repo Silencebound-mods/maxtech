@@ -5,13 +5,13 @@ import net.minecraft.core.component.DataComponents;
 // PLATFORM-LEAK: NeoForge's item-held fluid handler; the canister's fluid item capability.
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.ItemAccessFluidHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.ItemAccessFluidHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 /**

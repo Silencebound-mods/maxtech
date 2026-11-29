@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.Test;
@@ -17,9 +17,9 @@ import org.junit.jupiter.api.Test;
  */
 class NetworkNamesTest {
     private static final ResourceKey<Level> OVERWORLD = ResourceKey.create(Registries.DIMENSION,
-            Identifier.withDefaultNamespace("overworld"));
+            ResourceLocation.withDefaultNamespace("overworld"));
     private static final ResourceKey<Level> NETHER = ResourceKey.create(Registries.DIMENSION,
-            Identifier.withDefaultNamespace("the_nether"));
+            ResourceLocation.withDefaultNamespace("the_nether"));
     private static final UUID OWNER = new UUID(1, 2);
 
     private static List<String> names(NetworkNames names) {

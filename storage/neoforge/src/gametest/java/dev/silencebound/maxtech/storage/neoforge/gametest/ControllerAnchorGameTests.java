@@ -16,8 +16,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import dev.silencebound.maxtech.storage.research.Research;
@@ -25,11 +25,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.server.level.Ticket;
-import net.minecraft.world.level.TicketStorage;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForgeMod;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The network anchor (M6c2 area G; a network device since M7R item 4, here placed against the controller): it keeps the
@@ -41,7 +40,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class ControllerAnchorGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String KEEPS = "controller_anchor_keeps_and_releases_chunks";
     private static final String TEAM_CAP = "controller_anchor_team_cap";
     private static final String OFF = "controller_anchor_off_at_zero";
@@ -98,7 +97,7 @@ public final class ControllerAnchorGameTests {
         ControllerClusterGameTests.expansion(helper, anchor, ExpansionContent.NETWORK_ANCHOR);
         BlockPos absoluteCore = helper.absolutePos(core);
         LongSet route = chunks(helper, 1, 40, 13);
-        long driveChunk = ChunkPos.pack(helper.absolutePos(drive));
+        long driveChunk = ChunkPos.asLong(helper.absolutePos(drive));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(device.network() == NetworkGameTests.state(helper, core),
                         "network formed"))
@@ -114,7 +113,7 @@ public final class ControllerAnchorGameTests {
                 })
                 .thenWaitUntil(
                         () -> helper.assertValueEqual(new LongOpenHashSet(AnchorChunks.held(level, absoluteCore)),
-                                LongOpenHashSet.of(ChunkPos.pack(absoluteCore)), "only the cluster's chunk"))
+                                LongOpenHashSet.of(ChunkPos.asLong(absoluteCore)), "only the cluster's chunk"))
                 .thenExecute(() -> {
                     // Another anchor (a repeated run next to this one) may hold the chunk too.
                     helper.assertTrue(!blockTicket(level, driveChunk) || AnchorChunks.isHeld(level, driveChunk),
@@ -124,8 +123,8 @@ public final class ControllerAnchorGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(AnchorChunks.held(level, absoluteCore).size(), 0,
                         "nothing held without the anchor"))
                 .thenExecute(() -> helper.assertTrue(
-                        !blockTicket(level, ChunkPos.pack(absoluteCore))
-                                || AnchorChunks.isHeld(level, ChunkPos.pack(absoluteCore)),
+                        !blockTicket(level, ChunkPos.asLong(absoluteCore))
+                                || AnchorChunks.isHeld(level, ChunkPos.asLong(absoluteCore)),
                         "the core's chunk is let go"))
                 .thenSucceed();
     }
@@ -216,7 +215,7 @@ public final class ControllerAnchorGameTests {
     private static void releasesUnclaimed(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos owner = helper.absolutePos(new BlockPos(3, 1, 3));
-        AnchorChunks.seed(level, owner, LongOpenHashSet.of(ChunkPos.pack(owner)));
+        AnchorChunks.seed(level, owner, LongOpenHashSet.of(ChunkPos.asLong(owner)));
         helper.assertValueEqual(AnchorChunks.held(level, owner).size(), 1, "seeded");
         helper.startSequence().thenIdle(150).thenExecute(
                 () -> helper.assertValueEqual(AnchorChunks.held(level, owner).size(), 1, "kept during the window"))
@@ -257,19 +256,28 @@ public final class ControllerAnchorGameTests {
     private static LongSet chunks(GameTestHelper helper, int fromX, int toX, int z) {
         LongOpenHashSet chunks = new LongOpenHashSet();
         for (int x = fromX; x <= toX; x++) {
-            chunks.add(ChunkPos.pack(helper.absolutePos(new BlockPos(x, 1, z))));
+            chunks.add(ChunkPos.asLong(helper.absolutePos(new BlockPos(x, 1, z))));
         }
         return chunks;
     }
 
     /** Whether NeoForge holds a block-owned forced ticket (any mod's) on {@code chunk}. */
     private static boolean blockTicket(ServerLevel level, long chunk) {
-        TicketStorage tickets = level.getDataStorage().get(TicketStorage.TYPE);
-        if (tickets == null) {
+        net.minecraft.world.level.storage.DimensionDataStorage storage = level.getDataStorage();
+        net.minecraft.world.level.ForcedChunksSavedData data = storage.get(
+                net.minecraft.world.level.ForcedChunksSavedData.factory(),
+                net.minecraft.world.level.ForcedChunksSavedData.FILE_ID);
+        if (data == null) {
             return false;
         }
-        for (Ticket ticket : tickets.getTickets(chunk)) {
-            if (ticket.getType() == NeoForgeMod.BLOCK_TICKET.value()) {
+        var tracker = data.getBlockForcedChunks();
+        for (it.unimi.dsi.fastutil.longs.LongSet chunks : tracker.getChunks().values()) {
+            if (chunks.contains(chunk)) {
+                return true;
+            }
+        }
+        for (it.unimi.dsi.fastutil.longs.LongSet chunks : tracker.getTickingChunks().values()) {
+            if (chunks.contains(chunk)) {
                 return true;
             }
         }

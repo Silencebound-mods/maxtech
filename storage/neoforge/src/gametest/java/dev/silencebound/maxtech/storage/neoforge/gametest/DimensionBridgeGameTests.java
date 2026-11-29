@@ -39,11 +39,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -57,8 +57,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * M6f area C, the dimension bridge: it drains FE from its network while active; a wireless terminal, pocket uplink and
@@ -69,7 +69,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class DimensionBridgeGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final BlockPos CORE = new BlockPos(5, 1, 5);
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final String DRAIN = "bridge_drains_while_active";
@@ -137,7 +137,8 @@ public final class DimensionBridgeGameTests {
     }
 
     private static long drained(GameTestHelper helper, BlockPos bridge) {
-        return helper.getBlockEntity(bridge, ServiceDeviceBlockEntity.class).bridgeDrained();
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, bridge, ServiceDeviceBlockEntity.class).bridgeDrained();
     }
 
     /**
@@ -148,7 +149,7 @@ public final class DimensionBridgeGameTests {
     private static void wireless(GameTestHelper helper) {
         ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         if (nether == null) {
-            throw helper.assertionException(Component.literal("no nether"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no nether");
         }
         helper.setBlock(CORE, ControllerContent.CONTROLLER.get());
         helper.setBlock(CORE.east(), ExpansionContent.WIRELESS_ACCESS_MOUNT.get());
@@ -192,8 +193,8 @@ public final class DimensionBridgeGameTests {
                     helper.assertTrue(surcharge > 0, "surcharge configured");
                     helper.assertValueEqual(WirelessTerminalItem.reach(away, away.getMainHandItem()),
                             WirelessTerminalItem.Reach.OK, "away with a bridge");
-                    WirelessTerminalSource atHome = source(helper, home);
-                    WirelessTerminalSource fromAway = source(helper, away);
+                    WirelessTerminalSource atHome = source(home);
+                    WirelessTerminalSource fromAway = source(away);
                     long before = buffer.stored();
                     helper.assertValueEqual(extract(atHome, 5), 5L, "taken at home");
                     long homeCost = before - buffer.stored();
@@ -243,13 +244,13 @@ public final class DimensionBridgeGameTests {
             helper.assertTrue(service(helper, boardPos).network() == NetworkGameTests.state(helper, CORE),
                     "board joined");
         }).thenExecute(() -> {
-            data.remember(recipient.getUUID(), recipient.getGameProfile().name(), Level.NETHER);
+            data.remember(recipient.getUUID(), recipient.getGameProfile().getName(), Level.NETHER);
             NetworkGameTests.power(helper, CORE, 100_000);
             NetworkState network = NetworkGameTests.state(helper, CORE);
             NetworkGameTests.insert(network, COBBLE, 64);
             SimpleContainer outbox = new SimpleContainer(9);
             outbox.setItem(0, new ItemStack(Items.DIRT, 5));
-            String name = recipient.getGameProfile().name();
+            String name = recipient.getGameProfile().getName();
             helper.assertValueEqual(MailService.send(sender, network, name, outbox), MailService.Result.NO_BRIDGE,
                     "no bridge");
             helper.assertValueEqual(outbox.getItem(0).getCount(), 5, "outbox kept");
@@ -272,7 +273,7 @@ public final class DimensionBridgeGameTests {
                     outbox.setItem(0, new ItemStack(Items.DIRT, 5));
                     long before = buffer.stored();
                     helper.assertValueEqual(
-                            MailService.send(sender, network, recipient.getGameProfile().name(), outbox),
+                            MailService.send(sender, network, recipient.getGameProfile().getName(), outbox),
                             MailService.Result.SENT, "sent across");
                     helper.assertValueEqual(before - buffer.stored(),
                             StorageServerConfig.MAIL_MU_PER_STACK.getAsLong() + DimensionBridge.surcharge(),
@@ -294,7 +295,8 @@ public final class DimensionBridgeGameTests {
     }
 
     private static ServiceBlockEntity service(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, ServiceBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ServiceBlockEntity.class);
     }
 
     /** Puts a charged wireless terminal bound to {@code link} in the player's main hand. */
@@ -305,11 +307,11 @@ public final class DimensionBridgeGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, terminal);
     }
 
-    private static WirelessTerminalSource source(GameTestHelper helper, ServerPlayer player) {
+    private static WirelessTerminalSource source(ServerPlayer player) {
         WirelessTerminalSource source = WirelessTerminalItem.source(player, InteractionHand.MAIN_HAND);
         if (source == null) {
-            throw helper
-                    .assertionException(Component.literal("no terminal source for " + player.getGameProfile().name()));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    ("no terminal source for " + player.getGameProfile().getName()));
         }
         return source;
     }

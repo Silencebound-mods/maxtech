@@ -25,7 +25,7 @@ public final class EachItems {
         List<LogicKey> items = TAGS.get(tag);
         if (items == null) {
             List<LogicKey> found = new ArrayList<>();
-            BuiltInRegistries.ITEM.get(tag).ifPresent(set -> {
+            BuiltInRegistries.ITEM.getTag(tag).ifPresent(set -> {
                 for (Holder<Item> holder : set) {
                     found.add(LogicKey.of(ItemKey.of(holder.value())));
                 }

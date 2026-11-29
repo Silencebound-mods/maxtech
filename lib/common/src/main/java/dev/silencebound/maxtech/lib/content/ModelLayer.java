@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.lib.content;
 
 import java.util.OptionalInt;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * One texture layer of a layered item or block model ({@link ItemModel#layered}, {@link BlockModel#layeredCube}), drawn
@@ -15,19 +15,19 @@ import net.minecraft.resources.Identifier;
  *            whether datagen leaves the layer out when its texture file does not exist, for overlays that only some
  *            icon sets have
  */
-public record ModelLayer(Identifier texture, OptionalInt tint, boolean optional) {
+public record ModelLayer(ResourceLocation texture, OptionalInt tint, boolean optional) {
     /** A layer drawn as it is. */
-    public static ModelLayer plain(Identifier texture) {
+    public static ModelLayer plain(ResourceLocation texture) {
         return new ModelLayer(texture, OptionalInt.empty(), false);
     }
 
     /** A layer tinted with {@code rgb}. */
-    public static ModelLayer tinted(Identifier texture, int rgb) {
+    public static ModelLayer tinted(ResourceLocation texture, int rgb) {
         return new ModelLayer(texture, OptionalInt.of(rgb), false);
     }
 
     /** An untinted layer that datagen leaves out when the texture does not exist. */
-    public static ModelLayer overlay(Identifier texture) {
+    public static ModelLayer overlay(ResourceLocation texture) {
         return new ModelLayer(texture, OptionalInt.empty(), true);
     }
 }

@@ -56,21 +56,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Debugging tools for logic rules (M7L2 chunk 8). Simulate mode: for every action type a simulating rule changes
@@ -88,7 +88,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicDebugGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
@@ -147,17 +147,16 @@ public final class LogicDebugGameTests {
     private static void nothing() {
     }
 
-    private static LogicEvaluator<LogicKey> evaluator(GameTestHelper helper, LogicControllerBlockEntity entity,
-            int graph) {
+    private static LogicEvaluator<LogicKey> evaluator(LogicControllerBlockEntity entity, int graph) {
         if (entity.worker().size() <= graph) {
-            throw helper.assertionException(Component.literal("no graph " + graph + " yet"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("no graph " + graph + " yet"));
         }
-        return entity.worker().evaluator(graph)
-                .orElseThrow(() -> helper.assertionException(Component.literal("graph " + graph + " is paused")));
+        return entity.worker().evaluator(graph).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("graph " + graph + " is paused")));
     }
 
     private static void ran(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        helper.assertTrue(evaluator(helper, entity, 0).runs() > 0, "graph 0 has not run yet");
+        helper.assertTrue(evaluator(entity, 0).runs() > 0, "graph 0 has not run yet");
     }
 
     /** Toggles a redstone block on top of the logic controller at {@code logic}: "redstone changes" fires once. */
@@ -194,14 +193,14 @@ public final class LogicDebugGameTests {
                     helper.assertTrue(
                             entity.worker().actions().stream().noneMatch(a -> a.kind() == kind && !a.simulated()),
                             "a real " + kind);
-                    RunTrace trace = evaluator(helper, entity, 0).trace();
+                    RunTrace trace = evaluator(entity, 0).trace();
                     int at = trace.find(2);
                     helper.assertTrue(at >= 0, "no why line for the action");
                     helper.assertValueEqual(trace.reason(at), LogicLang.WHY_SIMULATED, "why");
                     ControllerLog.Update log = LogicControllerMenu.forController(1, entity)
                             .logUpdate(helper.getLevel().getGameTime());
                     if (log == null) {
-                        throw helper.assertionException(Component.literal("no log"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("no log");
                     }
                     helper.assertTrue(
                             log.rules().getFirst().lines().stream().anyMatch(line -> line.key().endsWith(".would")),
@@ -212,14 +211,16 @@ public final class LogicDebugGameTests {
     private static PortBlockEntity port(GameTestHelper helper, BlockPos pos, PortMode mode, String label) {
         helper.setBlock(pos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, mode));
-        PortBlockEntity port = helper.getBlockEntity(pos, PortBlockEntity.class);
+        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                PortBlockEntity.class);
         port.setLabel(DeviceLabel.of(label, null));
         return port;
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper) {
         helper.setBlock(CHEST, Blocks.CHEST);
-        return helper.getBlockEntity(CHEST, ChestBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, CHEST,
+                ChestBlockEntity.class);
     }
 
     private static int count(ChestBlockEntity chest, Item item) {
@@ -240,7 +241,8 @@ public final class LogicDebugGameTests {
         Research.addPoints(helper.getLevel().getServer(), team, 1000);
         Research.spendPoints(helper.getLevel().getServer(), team, MaxtechStorage.id("condition_switch"));
         helper.setBlock(pos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity entity = helper.getBlockEntity(pos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity entity = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, ConditionSwitchBlockEntity.class);
         entity.setOwner(OwnerRecord.of(owner));
         entity.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
         entity.setLabel(DeviceLabel.of(label, null));
@@ -352,7 +354,9 @@ public final class LogicDebugGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), CraftingTestContent.HOST.get());
-        helper.getBlockEntity(NetworkGameTests.at(3), CraftingTestContent.Host.class).setPatterns(List.of(sticks()));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
+                .setPatterns(List.of(sticks()));
         helper.setBlock(TARGET, LogicContent.CONTROLLER.get());
         LogicControllerBlockEntity entity = LogicControllerGameTests.entity(helper, TARGET);
         entity.setOwner(OwnerRecord.of(NetworkGameTests.player(helper.getLevel(), "ld_cancel")));
@@ -365,7 +369,9 @@ public final class LogicDebugGameTests {
                     CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STICK, 8);
                     Optional<CraftingJob> submitted = JobQueue.submit(network, network.nodes().iterator().nextLong(),
                             plan, JobQueue.Request.player(UUID.randomUUID())).job();
-                    job[0] = submitted.orElseThrow(() -> helper.assertionException(Component.literal("job refused")))
+                    job[0] = submitted
+                            .orElseThrow(
+                                    () -> new net.minecraft.gametest.framework.GameTestAssertException("job refused"))
                             .id();
                 },
                 () -> helper.assertTrue(JobQueue.progress(helper.getLevel(), job[0]) != null, "the job was cancelled"));
@@ -436,15 +442,15 @@ public final class LogicDebugGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(entity.worker().variables().isEmpty(), "a real variable was set");
                     helper.assertValueEqual(entity.worker().variable("level"), 0L, "real value");
-                    LogicEvaluator<LogicKey> own = evaluator(helper, entity, 0);
+                    LogicEvaluator<LogicKey> own = evaluator(entity, 0);
                     helper.assertValueEqual(own.value(own.graph().slot(3, "value")), 7L, "the graph reads its shadow");
-                    LogicEvaluator<LogicKey> other = evaluator(helper, entity, 1);
+                    LogicEvaluator<LogicKey> other = evaluator(entity, 1);
                     helper.assertValueEqual(other.value(other.graph().slot(1, "value")), 0L, "the other graph");
                     entity.worker().setSimulate(0, false);
                     helper.assertValueEqual(entity.worker().variable(0, "level"), 0L, "shadow dropped");
                 }).thenWaitUntil(() -> helper.assertValueEqual(entity.worker().variable("level"), 7L, "set for real"))
                 .thenWaitUntil(() -> {
-                    LogicEvaluator<LogicKey> other = evaluator(helper, entity, 1);
+                    LogicEvaluator<LogicKey> other = evaluator(entity, 1);
                     helper.assertValueEqual(other.value(other.graph().slot(1, "value")), 7L, "the other graph");
                 }).thenSucceed();
     }
@@ -470,7 +476,7 @@ public final class LogicDebugGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(entity.worker().variables(), List.of(new SharedVariable("a", 1, false)),
                             "real variables");
-                    RunTrace trace = evaluator(helper, entity, 0).trace();
+                    RunTrace trace = evaluator(entity, 0).trace();
                     int at = trace.find(4);
                     helper.assertTrue(at < 0 || !trace.reason(at).equals(LogicLang.WHY_VARIABLES_FULL), "b refused");
                 }).thenSucceed();
@@ -487,7 +493,7 @@ public final class LogicDebugGameTests {
                     entity.worker().setGraph(0, "First", target);
                     entity.worker().setGraph(1, "Target", target);
                 }, () -> {
-                    LogicEvaluator<LogicKey> other = evaluator(helper, entity, 1);
+                    LogicEvaluator<LogicKey> other = evaluator(entity, 1);
                     helper.assertValueEqual(other.value(other.graph().slot(2, "count")), 0L, "the target ran");
                 });
     }
@@ -516,8 +522,7 @@ public final class LogicDebugGameTests {
                                     .filter(entry -> entry.node() == 2).findFirst().orElseThrow().values().getFirst(),
                             2L, "saved memory while simulating");
                     CompoundTag saved = entity.saveWithoutMetadata(helper.getLevel().registryAccess());
-                    entity.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved));
+                    entity.loadCustomOnly(saved, helper.getLevel().registryAccess());
                     helper.assertTrue(entity.worker().simulating(0), "still simulating after a load");
                 }).thenWaitUntil(() -> count(helper, entity, 2)).thenExecute(() -> toggle(helper, LOGIC))
                 .thenWaitUntil(() -> count(helper, entity, 3)).thenExecute(() -> toggle(helper, LOGIC))
@@ -528,7 +533,7 @@ public final class LogicDebugGameTests {
     }
 
     private static void count(GameTestHelper helper, LogicControllerBlockEntity entity, long expected) {
-        LogicEvaluator<LogicKey> evaluator = evaluator(helper, entity, 0);
+        LogicEvaluator<LogicKey> evaluator = evaluator(entity, 0);
         helper.assertValueEqual(evaluator.value(evaluator.graph().slot(2, "count")), expected, "count");
     }
 
@@ -566,7 +571,7 @@ public final class LogicDebugGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
-                .withPlayer(editor.getUUID(), editor.getGameProfile().name(), AccessLevel.LOGIC));
+                .withPlayer(editor.getUUID(), editor.getGameProfile().getName(), AccessLevel.LOGIC));
         LogicGraph<LogicKey> good = LogicControllerGameTests.crossesNotify(COBBLE, 10, "good");
         LogicGraph<LogicKey> other = LogicControllerGameTests.crossesNotify(COBBLE, 20, "other");
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
@@ -619,8 +624,7 @@ public final class LogicDebugGameTests {
             BlockPos other = NetworkGameTests.at(8);
             helper.setBlock(other, LogicContent.CONTROLLER.get());
             LogicControllerBlockEntity loaded = LogicControllerGameTests.entity(helper, other);
-            loaded.loadCustomOnly(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+            loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
             LogicWorker worker = loaded.worker();
             helper.assertValueEqual(worker.previous(0), Optional.of(good), "kept through a load");
             helper.assertTrue(worker.simulating(0), "simulating through a load");
@@ -650,20 +654,20 @@ public final class LogicDebugGameTests {
         }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(ControllerLog.INTERVAL).thenExecute(() -> {
             ControllerLog.Update log = menu.logUpdate(helper.getLevel().getGameTime());
             if (log == null) {
-                throw helper.assertionException(Component.literal("no first log"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("no first log");
             }
             List<ControllerLog.Pin> pins = log.rules().getFirst().pins();
             helper.assertValueEqual(pins.size(), 1, "pins");
             helper.assertValueEqual(pins.getFirst().node(), NodeTypes.COUNT_CROSSES.nameKey(), "node");
             helper.assertValueEqual(pins.getFirst().value(), 0L, "value");
             helper.assertValueEqual(pins.getFirst().limit(), 1000L, "limit");
-            runs[0] = evaluator(helper, entity, 0).runs();
+            runs[0] = evaluator(entity, 0).runs();
             NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 5);
         }).thenIdle(ControllerLog.INTERVAL + 2).thenExecute(() -> {
-            helper.assertValueEqual(evaluator(helper, entity, 0).runs(), runs[0], "a count under the limit ran it");
+            helper.assertValueEqual(evaluator(entity, 0).runs(), runs[0], "a count under the limit ran it");
             ControllerLog.Update log = menu.logUpdate(helper.getLevel().getGameTime());
             if (log == null) {
-                throw helper.assertionException(Component.literal("the new value was not sent"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("the new value was not sent");
             }
             helper.assertValueEqual(log.rules().getFirst().pins().getFirst().value(), 5L, "new value");
             helper.assertTrue(menu.logUpdate(helper.getLevel().getGameTime() + ControllerLog.INTERVAL) == null,
@@ -671,7 +675,7 @@ public final class LogicDebugGameTests {
 
             owner.containerMenu = menu;
             if (LogicEditing.open(owner, 2, 0) == null) {
-                throw helper.assertionException(Component.literal("the editor did not open"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("the editor did not open");
             }
             // The editor sends the count node and the notice: a notice has no value to pin and is dropped.
             LogicGraph<LogicKey> counted = graph.with(new dev.silencebound.maxtech.storage.logic.LogicNode<>(3,

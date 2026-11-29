@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.MenuType;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 class MenuDefinitionTest {
     private static final ItemSlots.Builder SHAPE = ItemSlots.builder(5).output(1, 5);
     private static final ResourceKind<Integer> SPARK = new TestKindTable().register(
-            Identifier.fromNamespaceAndPath("test", "definition_spark"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
+            ResourceLocation.fromNamespaceAndPath("test", "definition_spark"), Codec.INT, ByteBufCodecs.VAR_INT.cast(),
             AmountUnit.ITEMS);
 
     /** Never constructed: getters only run in a live menu. */

@@ -4,7 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -42,7 +42,7 @@ public enum MachineModule {
     }
 
     /** The research unlock a machine's owner needs before the module goes in. */
-    public Identifier research() {
+    public ResourceLocation research() {
         return switch (this) {
             case PRECISION -> ResearchGates.PRECISION_MODULE;
             case SPEED -> ResearchGates.SPEED_MODULE;

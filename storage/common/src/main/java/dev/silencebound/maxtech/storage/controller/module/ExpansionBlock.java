@@ -125,7 +125,7 @@ public final class ExpansionBlock extends StorageDeviceBlock implements ModuleBl
     private static void tell(ServerPlayer player, String key) {
         // A GameTest player has no connection to send the message to.
         if (player.connection != null) {
-            player.sendOverlayMessage(Component.translatable(key));
+            player.displayClientMessage(Component.translatable(key), true);
         }
     }
 

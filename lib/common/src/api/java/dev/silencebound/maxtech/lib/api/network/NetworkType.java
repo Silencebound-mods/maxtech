@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -19,14 +19,14 @@ import org.jetbrains.annotations.ApiStatus;
 public final class NetworkType {
     private static final ObjectArrayList<NetworkType> TYPES = new ObjectArrayList<>();
 
-    private final Identifier id;
+    private final ResourceLocation id;
     private final int index;
     private final Function<ServerLevel, NodeConnectivity> connectivity;
     private final Function<ServerLevel, NetworkLogic> logic;
     /** Returned by {@link #byId}, made once so the lookup allocates nothing. */
     private final Optional<NetworkType> self;
 
-    private NetworkType(Identifier id, int index, Function<ServerLevel, NodeConnectivity> connectivity,
+    private NetworkType(ResourceLocation id, int index, Function<ServerLevel, NodeConnectivity> connectivity,
             Function<ServerLevel, NetworkLogic> logic) {
         this.id = id;
         this.index = index;
@@ -39,8 +39,8 @@ public final class NetworkType {
      * Registers a type. Call during mod construction; mods construct in parallel, hence the lock. The factories run the
      * first time a level sees a node of this type.
      */
-    public static synchronized NetworkType register(Identifier id, Function<ServerLevel, NodeConnectivity> connectivity,
-            Function<ServerLevel, NetworkLogic> logic) {
+    public static synchronized NetworkType register(ResourceLocation id,
+            Function<ServerLevel, NodeConnectivity> connectivity, Function<ServerLevel, NetworkLogic> logic) {
         for (int i = 0; i < TYPES.size(); i++) {
             if (TYPES.get(i).id.equals(id)) {
                 throw new IllegalArgumentException("Network type " + id + " is already registered");
@@ -55,7 +55,7 @@ public final class NetworkType {
      * The type registered under {@code id}, or empty if there is none (e.g. a conduit type whose network logic is not
      * registered yet). Allocates nothing.
      */
-    public static synchronized Optional<NetworkType> byId(Identifier id) {
+    public static synchronized Optional<NetworkType> byId(ResourceLocation id) {
         for (int i = 0; i < TYPES.size(); i++) {
             NetworkType type = TYPES.get(i);
             if (type.id.equals(id)) {
@@ -72,7 +72,7 @@ public final class NetworkType {
     }
 
     /** The id the type was registered under. */
-    public Identifier id() {
+    public ResourceLocation id() {
         return id;
     }
 

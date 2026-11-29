@@ -17,7 +17,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
@@ -43,7 +42,12 @@ public final class PocketUplinkItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             ItemStack uplink = player.getItemInHand(hand);
             ItemStack other = player.getItemInHand(
@@ -105,7 +109,7 @@ public final class PocketUplinkItem extends Item {
     /** Shows {@code message} in the action bar; a GameTest player has no connection to send it to. */
     public static void tell(ServerPlayer player, Component message) {
         if (player.connection != null) {
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 
@@ -116,14 +120,15 @@ public final class PocketUplinkItem extends Item {
                 (link == null
                         ? Component.translatable(SignalContent.WIRELESS_TOOLTIP_UNBOUND_KEY)
                         : Component.translatable(SignalContent.WIRELESS_TOOLTIP_KEY, link.pos().getX(),
-                                link.pos().getY(), link.pos().getZ(), link.dimension().identifier().toString()))
+                                link.pos().getY(), link.pos().getZ(), link.dimension().location().toString()))
                         .withStyle(ChatFormatting.GRAY));
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         appendLink(stack, lines);
         UplinkSettings settings = settings(stack);
         lines.accept(Component.translatable(settings.active() ? UplinkContent.ON_KEY : UplinkContent.OFF_KEY)

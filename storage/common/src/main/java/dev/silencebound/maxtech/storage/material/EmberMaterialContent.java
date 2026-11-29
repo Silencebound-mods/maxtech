@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.List;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.item.BlockItem;
@@ -32,8 +32,9 @@ public final class EmberMaterialContent {
             .properties(p -> p.mapColor(MapColor.NETHER).instrument(NoteBlockInstrument.BASEDRUM)
                     .requiresCorrectToolForDrops().strength(3.0F, 3.0F).sound(SoundType.NETHER_ORE))
             .simpleItem()
-            .model(BlockModel.layeredCube(List.of(ModelLayer.plain(Identifier.withDefaultNamespace("block/netherrack")),
-                    ModelLayer.plain(MaxtechStorage.id("block/ember_quartz_ore_overlay")))))
+            .model(BlockModel
+                    .layeredCube(List.of(ModelLayer.plain(ResourceLocation.withDefaultNamespace("block/netherrack")),
+                            ModelLayer.plain(MaxtechStorage.id("block/ember_quartz_ore_overlay")))))
             .lang("Ember Quartz Ore")
             // Loot is the neoforge datagen's StorageOreLoot: one ember quartz with fortune, the ore with silk touch.
             .tag(BlockTags.MINEABLE_WITH_PICKAXE).tag(BlockTags.NEEDS_STONE_TOOL)

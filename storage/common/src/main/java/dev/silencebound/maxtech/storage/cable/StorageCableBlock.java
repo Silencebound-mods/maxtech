@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.cable;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -23,7 +24,6 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -81,18 +81,18 @@ public final class StorageCableBlock extends ConduitBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         CablePart part = partAt(level, pos, hit);
         if (part != null) {
             if (stack.is(ToolTags.ACTS_AS_WRENCH)) {
                 InteractionResult wrenched = wrench(level, pos, player, hit, player.isSecondaryUseActive());
                 if (wrenched != null) {
-                    return wrenched;
+                    return dev.silencebound.maxtech.storage.shim.ItemResults.item(wrenched);
                 }
             }
-            InteractionResult result = part.useItemOn(stack, player, hand);
-            if (!(result instanceof InteractionResult.TryEmptyHandInteraction)) {
+            ItemInteractionResult result = part.useItemOn(stack, player, hand);
+            if (result != ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION) {
                 return result;
             }
         }
@@ -121,9 +121,11 @@ public final class StorageCableBlock extends ConduitBlock {
             return null;
         }
         if (!dismantle) {
-            InteractionResult result = part.useItemOn(player.getMainHandItem(), player, InteractionHand.MAIN_HAND);
+            ItemInteractionResult result = part.useItemOn(player.getMainHandItem(), player, InteractionHand.MAIN_HAND);
             // Never Lib's face cycling on a part's face: that would let the face link past the part.
-            return result instanceof InteractionResult.TryEmptyHandInteraction ? InteractionResult.SUCCESS : result;
+            return result == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
+                    ? InteractionResult.SUCCESS
+                    : result.result();
         }
         if (!level.isClientSide() && NetworkAccess.canConfigure(player, part)) {
             CablePart removed = part.host().remove(part.face());
@@ -150,11 +152,11 @@ public final class StorageCableBlock extends ConduitBlock {
     /** Breaking with the crosshair on a part takes off only that part; the cable stays. */
     // PLATFORM-LEAK: NeoForge's IBlockExtension hook; vanilla has no way to keep the block when breaking a part of it.
     @Override
-    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, ItemStack toolStack,
-            boolean willHarvest, FluidState fluid) {
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest,
+            FluidState fluid) {
         CablePart part = partLookedAt(level, pos, player);
         if (part == null) {
-            return super.onDestroyedByPlayer(state, level, pos, player, toolStack, willHarvest, fluid);
+            return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         }
         if (!level.isClientSide()) {
             CablePart removed = part.host().remove(part.face());
@@ -175,10 +177,10 @@ public final class StorageCableBlock extends ConduitBlock {
     // PLATFORM-LEAK: NeoForge's player-aware IBlockExtension overload, the only one that can tell which part is aimed
     // at.
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData,
-            Player player) {
+    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult portTarget,
+            LevelReader level, BlockPos pos, Player player) {
         CablePart part = partLookedAt(level, pos, player);
-        return part != null ? part.toItem() : super.getCloneItemStack(level, pos, state, includeData, player);
+        return part != null ? part.toItem() : super.getCloneItemStack(state, portTarget, level, pos, player);
     }
 
     /**
@@ -215,8 +217,8 @@ public final class StorageCableBlock extends ConduitBlock {
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-            @Nullable Orientation orientation, boolean movedByPiston) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+            boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
         CableParts parts = level.isClientSide() ? null : heldParts(level, pos);
         if (parts != null) {

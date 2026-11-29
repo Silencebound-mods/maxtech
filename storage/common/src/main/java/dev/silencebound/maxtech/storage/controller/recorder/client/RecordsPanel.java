@@ -20,7 +20,7 @@ import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;

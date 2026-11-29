@@ -35,9 +35,9 @@ final class CraftingTestContent {
             .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, HostBlock> HOST = BLOCKS.register("test_pattern_host",
-            id -> new HostBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new HostBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<Host>> HOST_TYPE = BLOCK_ENTITIES
-            .register("test_pattern_host", () -> new BlockEntityType<>(Host::new, Set.of(HOST.get())));
+            .register("test_pattern_host", () -> new BlockEntityType<>(Host::new, Set.of(HOST.get()), null));
 
     private CraftingTestContent() {
     }

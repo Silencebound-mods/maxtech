@@ -33,8 +33,7 @@ jobs:
       perf: ${{ steps.perf.outputs.found }}
     env:
       # What runs when (see .claude/skills/pr-flow/SKILL.md):
-      # - docs-only PR or push: conflict markers (and the doc size guard on PRs) only; a diff that touches port/** besides
-      #   docs counts as docs-only and also runs port/convert.py --check (when the file exists);
+      # - docs-only PR or push: conflict markers (and the doc size guard on PRs) only;
       # - other PR: build always; GameTests and datagen for the flagged mods (a lib change flags storage and farms too,
       #   except a client-only lib change: build and Lib datagen, no GameTests; see changed-areas.sh);
       # - push to main: conflict markers and build (the build is skipped for docs-only commits);
@@ -84,18 +83,12 @@ jobs:
           echo "::error::no working python found"
           exit 1
 
-      - name: Port check
-        # port/** is the 1.21.1 backport tree: no mod build or GameTest reads it. Skipped until the converter exists.
-        if: steps.areas.outputs.port == 'true'
-        run: |
-          if [ -f port/convert.py ]; then python3 -I port/convert.py --check; fi
-
-      - name: Set up JDK 25
+      - name: Set up JDK 21
         if: steps.areas.outputs.docs_only != 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '21'
 
       - name: Set up Gradle
         if: steps.areas.outputs.docs_only != 'true'
@@ -120,16 +113,6 @@ jobs:
       - name: GameTests (farms)
         if: env.PUSH != 'true' && steps.areas.outputs.farms == 'true'
         run: .github/scripts/gametests.sh farms
-
-      # The network bridge against the real AE2 and Refined Storage (dev-only runtime deps from Maven Central and
-      # Modrinth's maven, never in the jar or datagen): nightly, manual, and PRs that touch the bridge.
-      - name: GameTests (storage, AE2 bridge)
-        if: env.PUSH != 'true' && steps.areas.outputs.ae2 == 'true'
-        run: ./gradlew :storage:neoforge:runGameTestServer -PwithAe2=true "-Pgametest=maxtech_storage:ae2_*" --no-daemon
-
-      - name: GameTests (storage, RS bridge)
-        if: env.PUSH != 'true' && steps.areas.outputs.rs == 'true'
-        run: ./gradlew :storage:neoforge:runGameTestServer -PwithRs=true "-Pgametest=maxtech_storage:rs_*" --no-daemon
 
       # Perf trends (perf skill): every perf_* result of the GameTest steps above as JSON. Nightly and manual runs on
       # main store it as perf-results-main, the baseline; a PR stores perf-results for the perf-trends job.

@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.lib.inventory;
 
 // PLATFORM-LEAK: a machine's tank moves are NeoForge transactions on the tank's journal (ADR-0002).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * A machine's transactional view of a tank ({@code lib.neoforge.api.inventory.Handlers.MachineTank}) over its

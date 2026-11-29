@@ -26,11 +26,11 @@ final class FarmsDataGenerators {
     }
 
     @SubscribeEvent
-    static void gatherData(GatherDataEvent.Client event) {
+    static void gatherData(GatherDataEvent event) {
         event.createProvider(FarmsLanguageProvider::new);
-        event.createProvider(FarmsModelProvider::new);
+        FarmsModelProvider.register(event);
         event.createProvider(FarmsBlockTagsProvider::new);
-        event.createProvider(FarmsRecipeProvider.Runner::new);
+        event.createProvider(FarmsRecipeProvider::new);
         event.createProvider(FarmsFluidTagsProvider::new);
         event.createProvider((output, registries) -> new LootTableProvider(output, Set.of(),
                 List.of(new LootTableProvider.SubProviderEntry(BlockLoot::new, LootContextParamSets.BLOCK)),

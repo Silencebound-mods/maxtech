@@ -9,15 +9,17 @@ import dev.silencebound.maxtech.lib.api.energy.FeRate;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
 import java.util.Random;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** Storage's migration steps (M7R items 1 to 6: the controller cluster becomes a multiblock). */
 class StorageSaveFormatsTest {
-    private static final Identifier CELL = Identifier.fromNamespaceAndPath("maxtech_storage", "energy_cell");
-    private static final Identifier GENERATOR = Identifier.fromNamespaceAndPath("maxtech_storage", "fuel_generator");
+    private static final ResourceLocation CELL = ResourceLocation.fromNamespaceAndPath("maxtech_storage",
+            "energy_cell");
+    private static final ResourceLocation GENERATOR = ResourceLocation.fromNamespaceAndPath("maxtech_storage",
+            "fuel_generator");
 
     @BeforeEach
     void oneToOne() {
@@ -39,10 +41,11 @@ class StorageSaveFormatsTest {
 
     @Test
     void storedFeBecomesMuOnceAtOneToOne() {
-        for (Identifier kind : new Identifier[]{StorageSaveFormats.CONTROLLER, CELL, GENERATOR}) {
+        for (ResourceLocation kind : new ResourceLocation[]{StorageSaveFormats.CONTROLLER, CELL, GENERATOR}) {
             SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES.migrate(kind, withEnergy(7, 12_345L));
             assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome(), kind.toString());
-            assertEquals(12_345L, migration.tag().getLongOr("energy", 0L), "1 FE is 1 MU for " + kind);
+            assertEquals(12_345L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(migration.tag(), "energy", 0L),
+                    "1 FE is 1 MU for " + kind);
             assertFalse(migration.tag().contains("fe_held"), "no remainder at 1:1");
         }
     }
@@ -54,16 +57,20 @@ class StorageSaveFormatsTest {
         SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER,
                 withEnergy(7, 1_000L));
         CompoundTag tag = migration.tag();
-        assertEquals(666L, tag.getLongOr("energy", 0L), "whole MU, rounded down");
-        assertEquals(2L, tag.getLongOr("fe_held", 0L), "two units of a third of an MU kept");
-        assertEquals(3, tag.getIntOr("fe_held_rate_fe", 0));
-        assertEquals(2, tag.getIntOr("fe_held_rate_mu", 0));
-        assertEquals(StorageSaveFormats.BLOCK_ENTITIES.currentVersion(), tag.getIntOr(SaveFormat.VERSION_KEY, 0));
+        assertEquals(666L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, "energy", 0L),
+                "whole MU, rounded down");
+        assertEquals(2L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, "fe_held", 0L),
+                "two units of a third of an MU kept");
+        assertEquals(3, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "fe_held_rate_fe", 0));
+        assertEquals(2, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "fe_held_rate_mu", 0));
+        assertEquals(StorageSaveFormats.BLOCK_ENTITIES.currentVersion(),
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, SaveFormat.VERSION_KEY, 0));
         // Stamped: loading the migrated data again converts nothing a second time, whatever the rate is now.
         StorageSaveFormats.useRate(() -> new FeRate(1, 7));
         SaveFormat.Migration again = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, tag);
         assertEquals(SaveFormat.Outcome.CURRENT, again.outcome());
-        assertEquals(666L, again.tag().getLongOr("energy", 0L), "converted once");
+        assertEquals(666L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(again.tag(), "energy", 0L),
+                "converted once");
     }
 
     @Test
@@ -84,7 +91,8 @@ class StorageSaveFormatsTest {
         StorageSaveFormats.useRate(() -> new FeRate(3, 2));
         CompoundTag old = withEnergy(7, 1_000L);
         assertEquals(666L, StorageSaveFormats.savedMu(old), "FE from before, shown as MU");
-        assertEquals(1_000L, old.getLongOr("energy", 0L), "the item's data stays as it is");
+        assertEquals(1_000L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(old, "energy", 0L),
+                "the item's data stays as it is");
         assertEquals(1_000L, StorageSaveFormats.savedMu(withEnergy(8, 1_000L)), "already MU");
         CompoundTag none = new CompoundTag();
         none.putLong("energy", 300L);
@@ -95,8 +103,9 @@ class StorageSaveFormatsTest {
     void blocksWithoutFePassThroughTheMove() {
         CompoundTag drive = withEnergy(7, 500L);
         SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES
-                .migrate(Identifier.fromNamespaceAndPath("maxtech_storage", "storage_drive"), drive);
-        assertEquals(500L, migration.tag().getLongOr("energy", 0L), "not an FE holder");
+                .migrate(ResourceLocation.fromNamespaceAndPath("maxtech_storage", "storage_drive"), drive);
+        assertEquals(500L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(migration.tag(), "energy", 0L),
+                "not an FE holder");
         StorageSaveFormats.useRate(() -> new FeRate(2, 1));
         CompoundTag empty = withEnergy(7, 0L);
         assertFalse(StorageSaveFormats.BLOCK_ENTITIES.migrate(CELL, empty).tag().contains("fe_held"), "nothing held");
@@ -130,15 +139,20 @@ class StorageSaveFormatsTest {
             SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER,
                     tag);
             assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome());
-            assertTrue(migration.tag().getBooleanOr("redetect", false), "kind " + kind + " leaves the controller");
-            assertEquals(30_000L, migration.tag().getLongOr("energy", 0L), "FE kept");
-            assertEquals("Lit", migration.tag().getStringOr("network_name", ""), "name kept");
+            assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(migration.tag(), "redetect", false),
+                    "kind " + kind + " leaves the controller");
+            assertEquals(30_000L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(migration.tag(), "energy", 0L),
+                    "FE kept");
+            assertEquals("Lit",
+                    dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(migration.tag(), "network_name", ""),
+                    "name kept");
         }
         CompoundTag none = new CompoundTag();
         none.putInt(SaveFormat.VERSION_KEY, 6);
         none.putIntArray("kinds", new int[]{0, 3});
-        assertFalse(StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, none).tag()
-                .getBooleanOr("redetect", false), "no status light, no fill");
+        assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(
+                StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, none).tag(), "redetect",
+                false), "no status light, no fill");
         CompoundTag current = new CompoundTag();
         current.putInt(SaveFormat.VERSION_KEY, 8);
         current.putIntArray("kinds", new int[]{12});
@@ -157,7 +171,8 @@ class StorageSaveFormatsTest {
                 tag);
         assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome());
         assertFalse(migration.tag().contains("core"), "the old core's position goes");
-        assertEquals(7L, migration.tag().getLongOr("join_seq", 0L), "the light's own data stays");
+        assertEquals(7L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(migration.tag(), "join_seq", 0L),
+                "the light's own data stays");
     }
 
     @Test
@@ -169,16 +184,21 @@ class StorageSaveFormatsTest {
         tag.putIntArray("kinds", new int[]{1, 12, 1});
         SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, tag);
         assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome());
-        assertTrue(migration.tag().getBooleanOr("redetect", false), "the fill drops the banks");
+        assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(migration.tag(), "redetect", false),
+                "the fill drops the banks");
         assertArrayEquals(new long[]{11L, 13L},
-                migration.tag().getLongArray(StorageSaveFormats.BANK_CELLS).orElseThrow(), "where the banks stood");
-        assertEquals(90_000L, migration.tag().getLongOr("energy", 0L), "FE kept until the fill moves it");
+                dev.silencebound.maxtech.lib.shim.saving.Nbt
+                        .getLongArray(migration.tag(), StorageSaveFormats.BANK_CELLS).orElseThrow(),
+                "where the banks stood");
+        assertEquals(90_000L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(migration.tag(), "energy", 0L),
+                "FE kept until the fill moves it");
         CompoundTag lights = new CompoundTag();
         lights.putInt(SaveFormat.VERSION_KEY, 5);
         lights.putLongArray("members", new long[]{11L});
         lights.putIntArray("kinds", new int[]{12});
         CompoundTag out = StorageSaveFormats.CAPACITOR_BANKS_TO_CELLS.apply(StorageSaveFormats.CONTROLLER, lights);
-        assertFalse(out.getBooleanOr("redetect", false), "no bank, no fill");
+        assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(out, "redetect", false),
+                "no bank, no fill");
         assertFalse(out.contains(StorageSaveFormats.BANK_CELLS), "no bank, no list");
     }
 
@@ -192,14 +212,17 @@ class StorageSaveFormatsTest {
             SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER,
                     tag);
             assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome());
-            assertTrue(migration.tag().getBooleanOr("redetect", false), "kind " + kind + " leaves the controller");
-            assertEquals(30_000L, migration.tag().getLongOr("energy", 0L), "FE kept");
+            assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(migration.tag(), "redetect", false),
+                    "kind " + kind + " leaves the controller");
+            assertEquals(30_000L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(migration.tag(), "energy", 0L),
+                    "FE kept");
         }
         CompoundTag lights = new CompoundTag();
         lights.putInt(SaveFormat.VERSION_KEY, 4);
         lights.putIntArray("kinds", new int[]{12, 13});
-        assertFalse(StorageSaveFormats.MODULES_TO_DEVICES.apply(StorageSaveFormats.CONTROLLER, lights)
-                .getBooleanOr("redetect", false), "status lights only, no fill in this step");
+        assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(
+                StorageSaveFormats.MODULES_TO_DEVICES.apply(StorageSaveFormats.CONTROLLER, lights), "redetect", false),
+                "status lights only, no fill in this step");
     }
 
     @Test
@@ -209,7 +232,8 @@ class StorageSaveFormatsTest {
         empty.putInt(SaveFormat.VERSION_KEY, 5);
         CompoundTag out = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, empty).tag();
         assertFalse(out.contains(StorageSaveFormats.BANK_CELLS), "no list without modules");
-        assertFalse(out.getBooleanOr("redetect", false), "no fill without modules");
+        assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(out, "redetect", false),
+                "no fill without modules");
         // Fields of the wrong type read as empty.
         CompoundTag wrong = new CompoundTag();
         wrong.putInt(SaveFormat.VERSION_KEY, 5);
@@ -229,9 +253,10 @@ class StorageSaveFormatsTest {
         shorter.putIntArray("kinds", new int[]{1, 1, 1});
         shorter.putLongArray("members", new long[]{11L, 12L});
         out = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, shorter).tag();
-        assertArrayEquals(new long[]{11L, 12L}, out.getLongArray(StorageSaveFormats.BANK_CELLS).orElseThrow(),
-                "paired banks only");
-        assertTrue(out.getBooleanOr("redetect", false), "asks for a fill");
+        assertArrayEquals(new long[]{11L, 12L}, dev.silencebound.maxtech.lib.shim.saving.Nbt
+                .getLongArray(out, StorageSaveFormats.BANK_CELLS).orElseThrow(), "paired banks only");
+        assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(out, "redetect", false),
+                "asks for a fill");
     }
 
     @Test
@@ -244,11 +269,12 @@ class StorageSaveFormatsTest {
                 tag);
         assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome());
         assertFalse(migration.tag().contains("core"), "the old core's position goes");
-        assertEquals(7L, migration.tag().getLongOr("join_seq", 0L), "the device's own data stays");
+        assertEquals(7L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(migration.tag(), "join_seq", 0L),
+                "the device's own data stays");
         CompoundTag expansion = new CompoundTag();
         expansion.putLong("core", 123L);
-        CompoundTag out = StorageSaveFormats.MODULES_TO_DEVICES
-                .apply(Identifier.fromNamespaceAndPath("maxtech_storage", "controller_expansion"), expansion.copy());
+        CompoundTag out = StorageSaveFormats.MODULES_TO_DEVICES.apply(
+                ResourceLocation.fromNamespaceAndPath("maxtech_storage", "controller_expansion"), expansion.copy());
         assertEquals(expansion, out, "a status light keeps its core");
     }
 
@@ -261,18 +287,20 @@ class StorageSaveFormatsTest {
             SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER,
                     tag);
             assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome());
-            assertTrue(migration.tag().getBooleanOr("redetect", false), "kind " + kind + " moves into the controller");
+            assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(migration.tag(), "redetect", false),
+                    "kind " + kind + " moves into the controller");
         }
         CompoundTag other = new CompoundTag();
         other.putInt(SaveFormat.VERSION_KEY, 3);
         other.putIntArray("kinds", new int[]{0, 3});
-        assertFalse(StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, other).tag()
-                .getBooleanOr("redetect", false), "no recorder kinds, no fill");
+        assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(
+                StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, other).tag(), "redetect",
+                false), "no recorder kinds, no fill");
         CompoundTag module = new CompoundTag();
         module.putInt(SaveFormat.VERSION_KEY, 3);
         module.putIntArray("kinds", new int[]{16});
         CompoundTag out = StorageSaveFormats.CONTROLLER_MODULES_TO_RECORDERS
-                .apply(Identifier.fromNamespaceAndPath("maxtech_storage", "controller_expansion"), module.copy());
+                .apply(ResourceLocation.fromNamespaceAndPath("maxtech_storage", "controller_expansion"), module.copy());
         assertEquals(module, out, "the modules themselves pass through");
     }
 
@@ -283,12 +311,14 @@ class StorageSaveFormatsTest {
         tag.putIntArray("kinds", new int[]{8, 6});
         SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, tag);
         assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome());
-        assertTrue(migration.tag().getBooleanOr("redetect", false), "an efficiency core turns into a card");
+        assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(migration.tag(), "redetect", false),
+                "an efficiency core turns into a card");
         CompoundTag other = new CompoundTag();
         other.putInt(SaveFormat.VERSION_KEY, 2);
         other.putIntArray("kinds", new int[]{0, 3});
-        assertFalse(StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, other).tag()
-                .getBooleanOr("redetect", false), "no card kinds, no fill");
+        assertFalse(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(
+                StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, other).tag(), "redetect",
+                false), "no card kinds, no fill");
     }
 
     @Test
@@ -297,20 +327,23 @@ class StorageSaveFormatsTest {
                 oldCore());
         assertEquals(SaveFormat.Outcome.MIGRATED, migration.outcome());
         CompoundTag tag = migration.tag();
-        assertTrue(tag.getBooleanOr("redetect", false), "asks for a fill");
+        assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(tag, "redetect", false),
+                "asks for a fill");
         assertFalse(tag.contains("idle"), "idle");
         assertFalse(tag.contains("over"), "over");
         assertFalse(tag.contains("cap"), "cap");
-        assertEquals(30_000L, tag.getLongOr("energy", 0L), "FE kept");
-        assertEquals("Old Cluster", tag.getStringOr("network_name", ""), "name kept");
-        assertEquals(2, tag.getIntArray("kinds").orElseThrow().length, "modules kept for the fill");
+        assertEquals(30_000L, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(tag, "energy", 0L), "FE kept");
+        assertEquals("Old Cluster", dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(tag, "network_name", ""),
+                "name kept");
+        assertEquals(2, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntArray(tag, "kinds").orElseThrow().length,
+                "modules kept for the fill");
     }
 
     @Test
     void otherBlockEntitiesPassThrough() {
         CompoundTag tag = oldCore();
         CompoundTag out = StorageSaveFormats.CONTROLLER_CLUSTER_TO_MULTIBLOCK
-                .apply(Identifier.fromNamespaceAndPath("maxtech_storage", "storage_drive"), tag.copy());
+                .apply(ResourceLocation.fromNamespaceAndPath("maxtech_storage", "storage_drive"), tag.copy());
         assertEquals(tag, out);
     }
 
@@ -320,7 +353,8 @@ class StorageSaveFormatsTest {
         tag.putInt(SaveFormat.VERSION_KEY, StorageSaveFormats.BLOCK_ENTITIES.currentVersion() + 1);
         SaveFormat.Migration migration = StorageSaveFormats.BLOCK_ENTITIES.migrate(StorageSaveFormats.CONTROLLER, tag);
         assertEquals(SaveFormat.Outcome.FUTURE, migration.outcome());
-        assertTrue(migration.tag().getBooleanOr("idle", false), "unchanged");
+        assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(migration.tag(), "idle", false),
+                "unchanged");
         assertFalse(migration.tag().contains("redetect"), "no step ran");
     }
 }

@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.List;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.valueproviders.ConstantInt;
@@ -35,8 +35,9 @@ public final class TierTwoMaterialContent {
             .properties(p -> p.requiresCorrectToolForDrops().mapColor(MapColor.DEEPSLATE).strength(4.5F, 3.0F)
                     .sound(SoundType.DEEPSLATE))
             .simpleItem()
-            .model(BlockModel.layeredCube(List.of(ModelLayer.plain(Identifier.withDefaultNamespace("block/deepslate")),
-                    ModelLayer.plain(MaxtechStorage.id("block/tantalite_ore_overlay")))))
+            .model(BlockModel
+                    .layeredCube(List.of(ModelLayer.plain(ResourceLocation.withDefaultNamespace("block/deepslate")),
+                            ModelLayer.plain(MaxtechStorage.id("block/tantalite_ore_overlay")))))
             .lang("Deepslate Tantalite Ore")
             // Loot is the neoforge datagen's StorageOreLoot: raw tantalite with fortune, the ore with silk touch.
             .tag(BlockTags.MINEABLE_WITH_PICKAXE).tag(BlockTags.NEEDS_IRON_TOOL).tag(MaterialTags.TANTALITE_ORE_BLOCKS)

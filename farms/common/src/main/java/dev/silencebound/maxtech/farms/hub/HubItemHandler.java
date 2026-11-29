@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.farms.hub;
 
 import java.util.Objects;
 // PLATFORM-LEAK: NeoForge's item transfer type; other mods' hoppers and pipes reach the hub through it.
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 
 /**
  * The lab hub's items as other mods see them, on every side: Lib's handler of the hub's slots without the sampler

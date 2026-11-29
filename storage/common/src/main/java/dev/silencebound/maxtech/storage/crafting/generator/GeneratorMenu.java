@@ -25,7 +25,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
@@ -83,7 +83,21 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
         this.data = data;
         addSlot(new GhostSlot(ghosts, ITEM_SLOT, ITEM_X, SLOT_Y));
         addSlot(new GhostSlot(ghosts, FLUID_SLOT, FLUID_X, SLOT_Y));
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         addDataSlots(data);
         priority = PriorityControl.sync(generator, this::addDataSlot);
     }
@@ -262,12 +276,12 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
      * An empty hand or a shift-click clears that slot's output.
      */
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
         if (slotIndex == ITEM_SLOT || slotIndex == FLUID_SLOT) {
             GeneratorProviderBlockEntity current = generator;
             if (current != null && canChange(player)
-                    && (containerInput == ContainerInput.PICKUP || containerInput == ContainerInput.QUICK_MOVE)) {
-                ItemStack carried = containerInput == ContainerInput.PICKUP ? getCarried() : ItemStack.EMPTY;
+                    && (containerInput == ClickType.PICKUP || containerInput == ClickType.QUICK_MOVE)) {
+                ItemStack carried = containerInput == ClickType.PICKUP ? getCarried() : ItemStack.EMPTY;
                 set(current, slotIndex, carried);
             }
             return;

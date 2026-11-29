@@ -13,7 +13,7 @@ import dev.silencebound.maxtech.storage.part.PartTypes;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.component.DataComponentType;
@@ -23,7 +23,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -59,7 +59,7 @@ public final class ProviderContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PatternProviderBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("pattern_provider",
-                    () -> new BlockEntityType<>(PatternProviderBlockEntity::new, Set.of(PROVIDER.get())));
+                    () -> new BlockEntityType<>(PatternProviderBlockEntity::new, Set.of(PROVIDER.get()), null));
 
     /** The provider as a part on a cable's face, working on the block beyond it. */
     public static final RegistryEntry<Item, PartItem> PROVIDER_PART_ITEM = ModContent.CONTENT
@@ -93,8 +93,8 @@ public final class ProviderContent {
     /** The lock mode in Jade's details and the item tooltip. */
     public static final String LOCK_MODE_KEY = key("lock.mode");
     /** The blueprint card's kind for providers (block and part) and for the crafter. */
-    public static final Identifier SETTINGS_KIND = DeviceSettings.kind("pattern_provider");
-    public static final Identifier CRAFTER_SETTINGS_KIND = DeviceSettings.kind("crafter");
+    public static final ResourceLocation SETTINGS_KIND = DeviceSettings.kind("pattern_provider");
+    public static final ResourceLocation CRAFTER_SETTINGS_KIND = DeviceSettings.kind("crafter");
 
     static {
         LockMode.values();

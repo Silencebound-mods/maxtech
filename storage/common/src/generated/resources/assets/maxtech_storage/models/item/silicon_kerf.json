@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:item/generated",
+  "loader": "neoforge:item_layers",
+  "neoforge_data": {
+    "layers": {
+      "0": {
+        "color": "ffa8b4c4"
+      }
+    }
+  },
+  "render_types": {},
+  "textures": {
+    "layer0": "minecraft:item/sugar"
+  }
+}

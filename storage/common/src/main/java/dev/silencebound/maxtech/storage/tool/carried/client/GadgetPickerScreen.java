@@ -10,10 +10,10 @@ import dev.silencebound.maxtech.storage.tool.carried.GadgetPick;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -23,7 +23,7 @@ import net.minecraft.world.item.ItemStack;
  * ({@link CarriedOpen.Request}) and closes the picker; Escape closes it. The server sends the choices only when more
  * than one kind is carried ({@link GadgetPick}). Does not pause the game. Client only.
  */
-public final class GadgetPickerScreen extends Screen {
+public final class GadgetPickerScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     private static final int WIDTH = 150;
     private static final int PAD = 6;
     private static final int TOP = 8;

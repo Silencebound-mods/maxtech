@@ -18,14 +18,14 @@ import dev.silencebound.maxtech.storage.priority.Prioritized;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -232,7 +232,7 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
         NetworkState network = network();
         NetworkDevice controller = network == null ? null : network.controllerDevice();
         if (controller != null && level != null) {
-            storage.setHome(cell.id(), level.dimension().identifier().toString(), controller.nodePos());
+            storage.setHome(cell.id(), level.dimension().location().toString(), controller.nodePos());
         }
     }
 
@@ -304,8 +304,10 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
      * set the priority only and keep the block's cell, so its contents are never cut off from every block and item.
      */
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
-        super.applyImplicitComponents(components);
+    protected void applyImplicitComponents(
+            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+        super.applyImplicitComponents(portInput);
         StorageBlockData data = components.get(StorageBlockContent.DATA.get());
         if (data == null) {
             return;
@@ -333,8 +335,11 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         if (cellId != CellData.NO_ID) {
             output.putLong(CELL, cellId);
         }
@@ -346,7 +351,7 @@ public final class StorageBlockEntity extends StorageDeviceBlockEntity implement
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        cellId = input.getLongOr(CELL, CellData.NO_ID);
-        priority = PriorityControl.clamp(input.getIntOr(PRIORITY, 0));
+        cellId = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, CELL, CellData.NO_ID);
+        priority = PriorityControl.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PRIORITY, 0));
     }
 }

@@ -76,13 +76,13 @@ public final class SurfaceGeodeFeature extends Feature<NoneFeatureConfiguration>
      */
     public boolean placeUnder(WorldGenLevel level, ChunkGenerator generator, RandomSource random, int x, int surface,
             int z) {
-        if (surface <= level.getMinY()) {
+        if (surface <= level.getMinBuildHeight()) {
             return false;
         }
         int least = minDepth.getAsInt();
         int most = Math.max(least, maxDepth.getAsInt());
         int y = surface - least - random.nextInt(most - least + 1);
-        if (y <= level.getMinY()) {
+        if (y <= level.getMinBuildHeight()) {
             return false;
         }
         BlockPos pos = new BlockPos(x, y, z);

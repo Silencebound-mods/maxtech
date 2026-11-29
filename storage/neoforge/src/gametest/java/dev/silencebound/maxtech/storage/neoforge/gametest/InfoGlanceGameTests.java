@@ -32,17 +32,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -52,7 +52,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class InfoGlanceGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String GLANCE = "info_glance_compact";
     private static final String DRIVE_CACHE = "info_glance_drive_cache";
     private static final BlockPos CORE = new BlockPos(1, 1, 5);
@@ -95,9 +95,10 @@ public final class InfoGlanceGameTests {
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
         EnergyCellGameTests.cell(helper, CELL, EnergyContent.TIER_1.get());
         helper.setBlock(PORT, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.NORTH));
-        if (!(helper.getBlockEntity(PART_CABLE, ConduitBlockEntity.class).conduit()
+        if (!(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, PART_CABLE, ConduitBlockEntity.class).conduit()
                 .state() instanceof CableParts parts)) {
-            throw helper.assertionException(Component.literal("Storage cable without parts state"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("Storage cable without parts state");
         }
         helper.assertTrue(parts.place(Direction.UP, TerminalContent.TERMINAL_PART, null,
                 new ItemStack(TerminalContent.TERMINAL_PART_ITEM.get())), "terminal part not placed");

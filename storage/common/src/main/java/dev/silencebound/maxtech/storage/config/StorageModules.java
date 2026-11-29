@@ -21,7 +21,7 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import net.minecraft.data.recipes.RecipeOutput;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -57,7 +57,7 @@ public final class StorageModules {
             return toggle;
         }
 
-        public Identifier id() {
+        public ResourceLocation id() {
             return toggle.id();
         }
 
@@ -86,7 +86,7 @@ public final class StorageModules {
     }
 
     /** Identity until Storage's datagen installs the loader's condition writer. */
-    private static volatile BiFunction<RecipeOutput, Identifier, RecipeOutput> gate = (output, toggle) -> output;
+    private static volatile BiFunction<RecipeOutput, ResourceLocation, RecipeOutput> gate = (output, toggle) -> output;
 
     private StorageModules() {
     }
@@ -123,7 +123,7 @@ public final class StorageModules {
      * Sets how {@link #gate} attaches the toggle condition, since recipe conditions are loader types common code cannot
      * name. Called by the loader's datagen before its providers run.
      */
-    public static void installGate(BiFunction<RecipeOutput, Identifier, RecipeOutput> writer) {
+    public static void installGate(BiFunction<RecipeOutput, ResourceLocation, RecipeOutput> writer) {
         gate = writer;
     }
 

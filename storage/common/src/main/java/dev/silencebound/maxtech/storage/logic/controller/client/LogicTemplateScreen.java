@@ -16,10 +16,10 @@ import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * shows a small form in place of the list, filled with the defaults, and a second Add sends them; Back leaves the form.
  * Client only.
  */
-public final class LogicTemplateScreen extends Screen {
+public final class LogicTemplateScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
     public static final int WIDTH = 260;
     public static final int HEIGHT = 204;
     private static final int PAD = 8;
@@ -167,7 +167,7 @@ public final class LogicTemplateScreen extends Screen {
     /** The server answered the add: back to the controller on success, else the line here. */
     void answered(boolean added, String message, List<String> args) {
         if (added) {
-            minecraft.setScreen(parent);
+            net.minecraft.client.Minecraft.getInstance().setScreen(parent);
         } else {
             status = Component.translatable(message, args.toArray());
         }
@@ -271,8 +271,10 @@ public final class LogicTemplateScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (minecraft.player == null || minecraft.player.containerMenu.containerId != parent.getMenu().containerId) {
-            minecraft.setScreen(null);
+        if (net.minecraft.client.Minecraft.getInstance().player == null
+                || net.minecraft.client.Minecraft.getInstance().player.containerMenu.containerId != parent
+                        .getMenu().containerId) {
+            net.minecraft.client.Minecraft.getInstance().setScreen(null);
             return;
         }
         // The server leaves a list asked too soon after the last unanswered (its rate limit): ask again.
@@ -284,7 +286,7 @@ public final class LogicTemplateScreen extends Screen {
     /** Escape and Back return to the controller screen. */
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        net.minecraft.client.Minecraft.getInstance().setScreen(parent);
     }
 
     @Override

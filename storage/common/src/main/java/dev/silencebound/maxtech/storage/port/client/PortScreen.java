@@ -28,14 +28,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -200,7 +200,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
             return super.mouseScrolled(x, y, scrollX, scrollY);
         }
         select(slot);
-        int step = Minecraft.getInstance().hasShiftDown() ? 64 : 1;
+        int step = net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 64 : 1;
         long next = (long) menu.keep(slot) + (scrollY > 0 ? step : -step);
         send(slot, (int) Math.clamp(next, 0, Integer.MAX_VALUE));
         sentKeep = -1;
@@ -212,7 +212,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
     public boolean keyPressed(KeyEvent event) {
         EditBox box = keepBox;
         if (box != null && box.isFocused() && box.visible && !event.isEscape()) {
-            box.keyPressed(event);
+            box.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
         return super.keyPressed(event);
@@ -260,7 +260,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
     }
 
     private @Nullable Component warning() {
-        Identifier research = menu.tier().research();
+        ResourceLocation research = menu.tier().research();
         if (menu.claimBlocked()) {
             return Component.translatable(NetworkInfo.CLAIM_BLOCKED_KEY);
         }
@@ -380,9 +380,11 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
      * blank filter, what a blank filter does; over a card slot in storage mode, that cards do nothing.
      */
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
         if (!menu.getCarried().isEmpty()) {
-            super.extractTooltip(graphics, mouseX, mouseY);
+            super.renderTooltip(portGraphics, mouseX, mouseY);
             return;
         }
         int at = filterSlotAt(mouseX, mouseY);
@@ -390,7 +392,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
             ScreenComponents.tooltip(graphics, font, filterLines(at), mouseX, mouseY);
             return;
         }
-        super.extractTooltip(graphics, mouseX, mouseY);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         Slot hovered = hoveredSlot;
         if (hovered instanceof UpgradeSlot && storage() && !hovered.hasItem()) {
             ScreenComponents.tooltip(graphics, font, List.of(Component.translatable(DeviceTabTexts.CARDS_IDLE_KEY)),
@@ -417,7 +419,7 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
         MatchMode mode = menu.match(slot);
         Component how = switch (mode) {
             case TAG -> {
-                Optional<Identifier> tag = menu.matchTag(slot);
+                Optional<ResourceLocation> tag = menu.matchTag(slot);
                 yield tag.isPresent()
                         ? Component.literal("#" + tag.get())
                         : Component.translatable(mode.translationKey());

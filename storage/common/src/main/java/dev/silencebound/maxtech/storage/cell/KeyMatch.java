@@ -34,28 +34,28 @@ public final class KeyMatch {
     // As above.
     @SuppressWarnings("deprecation")
     public static boolean fromMod(Item item, String mod) {
-        return item.builtInRegistryHolder().key().identifier().getNamespace().equals(mod);
+        return item.builtInRegistryHolder().key().location().getNamespace().equals(mod);
     }
 
     /** Whether {@code fluid}'s registry id has the namespace {@code mod}. */
     // As above.
     @SuppressWarnings("deprecation")
     public static boolean fluidFromMod(Fluid fluid, String mod) {
-        return fluid.builtInRegistryHolder().key().identifier().getNamespace().equals(mod);
+        return fluid.builtInRegistryHolder().key().location().getNamespace().equals(mod);
     }
 
     /** The namespace of {@code item}'s registry id. */
     // As above.
     @SuppressWarnings("deprecation")
     public static String mod(Item item) {
-        return item.builtInRegistryHolder().key().identifier().getNamespace();
+        return item.builtInRegistryHolder().key().location().getNamespace();
     }
 
     /** The namespace of {@code fluid}'s registry id. */
     // As above.
     @SuppressWarnings("deprecation")
     public static String mod(Fluid fluid) {
-        return fluid.builtInRegistryHolder().key().identifier().getNamespace();
+        return fluid.builtInRegistryHolder().key().location().getNamespace();
     }
 
     /**

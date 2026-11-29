@@ -14,7 +14,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -77,7 +77,21 @@ public final class WorldMenu extends AbstractContainerMenu implements LabelMenu 
             addSlot(new ToolSlot(tool, TOOL_X, TOOL_Y));
         }
         firstInventorySlot = slots.size();
-        addStandardInventorySlots(inventory, INVENTORY_X, INVENTORY_Y);
+        {
+            net.minecraft.world.Container portInventory = inventory;
+            int portLeft = INVENTORY_X;
+            int portTop = INVENTORY_Y;
+            for (int portRow = 0; portRow < 3; portRow++) {
+                for (int portColumn = 0; portColumn < 9; portColumn++) {
+                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
+                            portLeft + portColumn * 18, portTop + portRow * 18));
+                }
+            }
+            for (int portColumn = 0; portColumn < 9; portColumn++) {
+                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
+                        portTop + 58));
+            }
+        }
         addDataSlot(mode);
         addDataSlot(action);
         addDataSlot(researched);
@@ -188,18 +202,18 @@ public final class WorldMenu extends AbstractContainerMenu implements LabelMenu 
     }
 
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
         if (slotIndex >= 0 && slotIndex < WorldFilter.SIZE) {
             WorldDevice current = device;
             if (current == null || !NetworkAccess.canConfigure(player, current.holder())) {
                 return;
             }
             ItemStack carried = getCarried();
-            if (containerInput == ContainerInput.PICKUP && buttonNum == 1 && carried.isEmpty()) {
+            if (containerInput == ClickType.PICKUP && buttonNum == 1 && carried.isEmpty()) {
                 current.filter().cycleTag(slotIndex);
-            } else if (containerInput == ContainerInput.PICKUP) {
+            } else if (containerInput == ClickType.PICKUP) {
                 filter.setItem(slotIndex, carried.isEmpty() ? ItemStack.EMPTY : carried.copyWithCount(1));
-            } else if (containerInput == ContainerInput.QUICK_MOVE) {
+            } else if (containerInput == ClickType.QUICK_MOVE) {
                 filter.setItem(slotIndex, ItemStack.EMPTY);
             }
             return;

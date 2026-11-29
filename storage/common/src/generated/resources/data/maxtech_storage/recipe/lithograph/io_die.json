@@ -4,11 +4,15 @@
   "energy_per_tick": 12,
   "inputs": [
     {
-      "ingredient": "#maxtech_storage:doped_wafer"
+      "ingredient": {
+        "tag": "maxtech_storage:doped_wafer"
+      }
     },
     {
       "consumed": false,
-      "ingredient": "#maxtech_storage:io_mask"
+      "ingredient": {
+        "tag": "maxtech_storage:io_mask"
+      }
     }
   ],
   "mode": "print",

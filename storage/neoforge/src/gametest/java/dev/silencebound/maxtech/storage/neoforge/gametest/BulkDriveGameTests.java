@@ -28,13 +28,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -42,21 +42,20 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -109,14 +108,15 @@ public final class BulkDriveGameTests {
 
     static BulkDriveBlockEntity drive(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, BulkContent.BULK_DRIVE.get());
-        return helper.getBlockEntity(pos, BulkDriveBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                BulkDriveBlockEntity.class);
     }
 
     /** The drive's network once it has indexed the drive's store. */
-    private static NetworkState joined(GameTestHelper helper, BulkDriveBlockEntity drive) {
+    private static NetworkState joined(BulkDriveBlockEntity drive) {
         NetworkState network = drive.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the bulk drive is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the bulk drive is in no network");
         }
         return network;
     }
@@ -144,20 +144,20 @@ public final class BulkDriveGameTests {
     private static void lockAndClear(GameTestHelper helper) {
         controller(helper);
         BulkDriveBlockEntity drive = drive(helper, NetworkGameTests.at(2));
-        helper.startSequence().thenWaitUntil(() -> joined(helper, drive)).thenExecute(() -> {
-            NetworkState network = joined(helper, drive);
+        helper.startSequence().thenWaitUntil(() -> joined(drive)).thenExecute(() -> {
+            NetworkState network = joined(drive);
             helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 100), 100L, "cobblestone stored");
             helper.assertValueEqual(NetworkGameTests.insert(network, DIRT, 5), 0L, "dirt into a cobblestone drive");
             helper.assertValueEqual(insert(FluidKey.of(Fluids.WATER), 1000, drive.store()), 0L,
                     "water into a bulk drive");
             helper.assertValueEqual(network.contents().amount(COBBLE), 100L, "indexed cobblestone");
             helper.assertValueEqual(extract(network, COBBLE, 40), 40L, "cobblestone taken");
-            same(helper, drive.store().key(), COBBLE, "lock while items remain");
+            same(drive.store().key(), COBBLE, "lock while items remain");
             helper.assertValueEqual(extract(network, COBBLE, 1000), 60L, "the rest taken");
             helper.assertTrue(drive.store().key() == null, "still locked once empty");
             helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "indexed cobblestone once empty");
             helper.assertValueEqual(NetworkGameTests.insert(network, DIRT, 5), 5L, "dirt into the emptied drive");
-            same(helper, drive.store().key(), DIRT, "lock after refilling");
+            same(drive.store().key(), DIRT, "lock after refilling");
             helper.assertValueEqual(network.contents().amount(DIRT), 5L, "indexed dirt");
         }).thenSucceed();
     }
@@ -170,8 +170,8 @@ public final class BulkDriveGameTests {
         controller(helper);
         BulkDriveBlockEntity drive = drive(helper, NetworkGameTests.at(2));
         BulkStore store = drive.store();
-        helper.startSequence().thenWaitUntil(() -> joined(helper, drive)).thenExecute(() -> {
-            NetworkState network = joined(helper, drive);
+        helper.startSequence().thenWaitUntil(() -> joined(drive)).thenExecute(() -> {
+            NetworkState network = joined(drive);
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(store.insert(COBBLE, 10, transaction), 10L, "insert before the rollback");
             }
@@ -187,7 +187,7 @@ public final class BulkDriveGameTests {
                 helper.assertValueEqual(store.count(), 0L, "after a nested rollback");
             }
             helper.assertValueEqual(store.count(), 10L, "after the outer rollback");
-            same(helper, store.key(), COBBLE, "kind after the outer rollback");
+            same(store.key(), COBBLE, "kind after the outer rollback");
             helper.assertValueEqual(network.contents().amount(COBBLE), 10L, "indexed after the rollbacks");
         }).thenSucceed();
     }
@@ -213,10 +213,10 @@ public final class BulkDriveGameTests {
         high.setPriority(Integer.MAX_VALUE);
         helper.assertValueEqual(high.priority(), BulkDriveBlockEntity.MAX_PRIORITY, "full-range priority");
         helper.startSequence().thenWaitUntil(() -> {
-            joined(helper, low);
-            joined(helper, high);
+            joined(low);
+            joined(high);
         }).thenExecute(() -> {
-            NetworkState network = joined(helper, high);
+            NetworkState network = joined(high);
             helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 7), 7L, "cobblestone stored");
             helper.assertValueEqual(high.store().count(), 7L, "cobblestone in the high-priority drive");
             helper.assertValueEqual(low.store().count(), 0L, "cobblestone in the low-priority drive");
@@ -225,8 +225,7 @@ public final class BulkDriveGameTests {
             helper.assertValueEqual(low.store().count(), 2L, "dirt in the drive now first");
             CompoundTag saved = high.saveWithoutMetadata(helper.getLevel().registryAccess());
             BulkDriveBlockEntity copy = new BulkDriveBlockEntity(high.getBlockPos(), high.getBlockState());
-            copy.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(ProblemReporter.DISCARDING,
-                    helper.getLevel().registryAccess(), saved));
+            copy.loadWithComponents(saved, helper.getLevel().registryAccess());
             helper.assertValueEqual(copy.priority(), -3, "priority after a reload");
         }).thenSucceed();
     }
@@ -239,17 +238,17 @@ public final class BulkDriveGameTests {
         controller(helper);
         BlockPos pos = NetworkGameTests.at(2);
         BulkDriveBlockEntity drive = drive(helper, pos);
-        helper.startSequence().thenWaitUntil(() -> joined(helper, drive)).thenExecute(() -> {
-            NetworkState network = joined(helper, drive);
+        helper.startSequence().thenWaitUntil(() -> joined(drive)).thenExecute(() -> {
+            NetworkState network = joined(drive);
             NetworkGameTests.insert(network, COBBLE, 5_000);
             drive.setPriority(7);
             ServerLevel level = helper.getLevel();
             level.destroyBlock(helper.absolutePos(pos), true);
             ItemStack item = drops(helper, pos);
-            same(helper, item.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE, 5_000)),
+            same(item.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE, 5_000)),
                     "contents of the dropped drive");
-            same(helper, item.get(BulkContent.PRIORITY.get()), 7, "priority of the dropped drive");
-            helper.assertValueEqual(args(helper, tooltip(item), BulkTexts.HOLDS).get(0), "5,000", "tooltip count");
+            same(item.get(BulkContent.PRIORITY.get()), 7, "priority of the dropped drive");
+            helper.assertValueEqual(args(tooltip(item), BulkTexts.HOLDS).get(0), "5,000", "tooltip count");
             helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "indexed after breaking");
 
             helper.setBlock(pos.below(), Blocks.STONE);
@@ -260,11 +259,13 @@ public final class BulkDriveGameTests {
                     new BlockHitResult(Vec3.atCenterOf(below), Direction.UP, below, false)));
             helper.assertTrue(player.getMainHandItem().isEmpty(), "the drive item stayed in the hand");
         }).thenWaitUntil(() -> {
-            BulkDriveBlockEntity placed = helper.getBlockEntity(pos, BulkDriveBlockEntity.class);
-            NetworkState network = joined(helper, placed);
+            BulkDriveBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, pos, BulkDriveBlockEntity.class);
+            NetworkState network = joined(placed);
             helper.assertValueEqual(network.contents().amount(COBBLE), 5_000L, "indexed after placing again");
         }).thenExecute(() -> {
-            BulkDriveBlockEntity placed = helper.getBlockEntity(pos, BulkDriveBlockEntity.class);
+            BulkDriveBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, pos, BulkDriveBlockEntity.class);
             helper.assertValueEqual(placed.priority(), 7, "priority after placing again");
             Player creative = helper.makeMockPlayer(GameType.CREATIVE);
             // The mock player's abilities do not follow its game mode.
@@ -274,7 +275,7 @@ public final class BulkDriveGameTests {
             state.getBlock().playerWillDestroy(helper.getLevel(), absolute, state, creative);
             helper.getLevel().removeBlock(absolute, false);
             ItemStack item = drops(helper, pos);
-            same(helper, item.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE, 5_000)),
+            same(item.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE, 5_000)),
                     "contents of the drive broken in creative mode");
             List<ItemStack> empty = Block.getDrops(BulkContent.BULK_DRIVE.get().defaultBlockState(), helper.getLevel(),
                     absolute, drive(helper, pos));
@@ -309,7 +310,7 @@ public final class BulkDriveGameTests {
         helper.assertTrue(size <= one + 16, "a full drive saves " + size + " bytes, one item " + one);
         helper.assertTrue(size < 128, "a full drive saves " + size + " bytes: " + full);
         ItemStack item = drive.toItemStack();
-        same(helper, item.get(BulkContent.CONTENTS.get()),
+        same(item.get(BulkContent.CONTENTS.get()),
                 KeptValue.of(new BulkContents((ItemKey) COBBLE, StorageServerConfig.BULK_DRIVE_MAX_COUNT.getAsLong())),
                 "contents of the full drive's item");
         helper.succeed();
@@ -355,9 +356,10 @@ public final class BulkDriveGameTests {
         return out.size();
     }
 
-    private static void same(GameTestHelper helper, @Nullable Object actual, Object expected, String what) {
+    private static void same(@Nullable Object actual, Object expected, String what) {
         if (!expected.equals(actual)) {
-            throw helper.assertionException(Component.literal(what + ": expected " + expected + ", got " + actual));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    (what + ": expected " + expected + ", got " + actual));
         }
     }
 
@@ -387,9 +389,9 @@ public final class BulkDriveGameTests {
             ItemStack stack = player.getInventory().getItem(slot);
             if (stack.is(BulkContent.BULK_DRIVE.item().get())) {
                 drives += stack.getCount();
-                same(helper, stack.get(BulkContent.CONTENTS.get()),
-                        KeptValue.of(new BulkContents((ItemKey) COBBLE, 50)), "contents of the picked-up drive");
-                same(helper, stack.get(BulkContent.PRIORITY.get()), 9, "priority of the picked-up drive");
+                same(stack.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE, 50)),
+                        "contents of the picked-up drive");
+                same(stack.get(BulkContent.PRIORITY.get()), 9, "priority of the picked-up drive");
             }
         }
         helper.assertValueEqual(drives, 1, "bulk drives picked up");
@@ -398,17 +400,16 @@ public final class BulkDriveGameTests {
 
     private static List<Component> tooltip(ItemStack stack) {
         List<Component> lines = new ArrayList<>();
-        stack.getItem().appendHoverText(stack, Item.TooltipContext.EMPTY, TooltipDisplay.DEFAULT, lines::add,
-                TooltipFlag.NORMAL);
+        stack.getItem().appendHoverText(stack, Item.TooltipContext.EMPTY, lines, TooltipFlag.NORMAL);
         return lines;
     }
 
-    private static List<Object> args(GameTestHelper helper, List<Component> lines, String key) {
+    private static List<Object> args(List<Component> lines, String key) {
         for (Component line : lines) {
             if (line.getContents() instanceof TranslatableContents contents && contents.getKey().equals(key)) {
                 return List.of(contents.getArgs());
             }
         }
-        throw helper.assertionException(Component.literal("No tooltip line " + key + " in " + lines));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("No tooltip line " + key + " in " + lines));
     }
 }

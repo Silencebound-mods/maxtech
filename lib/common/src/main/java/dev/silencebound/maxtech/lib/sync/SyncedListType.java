@@ -7,7 +7,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.jspecify.annotations.Nullable;
@@ -22,7 +22,7 @@ public final class SyncedListType<E> {
     private final StreamCodec<RegistryFriendlyByteBuf, SyncedListUpdate<E>> codec;
     private final StreamCodec<? super RegistryFriendlyByteBuf, E> entryCodec;
 
-    private SyncedListType(Identifier id, StreamCodec<? super RegistryFriendlyByteBuf, E> entryCodec) {
+    private SyncedListType(ResourceLocation id, StreamCodec<? super RegistryFriendlyByteBuf, E> entryCodec) {
         this.type = new CustomPacketPayload.Type<>(id);
         this.codec = SyncedListUpdate.codec(type, entryCodec);
         this.entryCodec = entryCodec;
@@ -32,7 +32,7 @@ public final class SyncedListType<E> {
      * Makes a list kind and registers its payload under {@code modId}'s channel. {@code entryCodec} writes an entry's
      * definition server to client, so it may be a trusted codec.
      */
-    public static <E> SyncedListType<E> register(String modId, Identifier id,
+    public static <E> SyncedListType<E> register(String modId, ResourceLocation id,
             StreamCodec<? super RegistryFriendlyByteBuf, E> entryCodec) {
         SyncedListType<E> listType = new SyncedListType<>(id, entryCodec);
         Platform.get().network().registerToClient(modId, listType.type, listType.codec, listType::receive);
@@ -40,7 +40,8 @@ public final class SyncedListType<E> {
     }
 
     /** A list kind without a registered payload, for unit tests of the encoding. */
-    static <E> SyncedListType<E> unregistered(Identifier id, StreamCodec<? super RegistryFriendlyByteBuf, E> codec) {
+    static <E> SyncedListType<E> unregistered(ResourceLocation id,
+            StreamCodec<? super RegistryFriendlyByteBuf, E> codec) {
         return new SyncedListType<>(id, codec);
     }
 

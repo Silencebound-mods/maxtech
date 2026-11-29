@@ -9,7 +9,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
 import dev.silencebound.maxtech.lib.api.energy.EnergyScheduler;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 // PLATFORM-LEAK: the stores are NeoForge transfer handlers; tests drive them through their transactions.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.junit.jupiter.api.Test;
 
 /** The pooled totals stay exact through every kind of change, and fills and drains follow the water level. */

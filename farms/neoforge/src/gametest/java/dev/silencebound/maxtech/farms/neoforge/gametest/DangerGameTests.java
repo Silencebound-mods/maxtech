@@ -17,18 +17,18 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class DangerGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     /** Passes the fixed-seed test repeats. */
     private static final int PASSES = 16;
 
@@ -75,7 +75,8 @@ public final class DangerGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Case test : CASES) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.name()), test::test);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.name()), test::test);
         }
     }
 
@@ -85,10 +86,10 @@ public final class DangerGameTests {
         for (Case test : CASES) {
             Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(test.name()),
                     test.environment());
-            event.registerTest(MaxtechFarms.id(test.name()),
-                    new FunctionGameTestInstance(
-                            ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(test.name())),
-                            new TestData<>(environment, STRUCTURE, timeout, 0, true)));
+            event.registerTest(MaxtechFarms.id(test.name()), new FunctionGameTestInstance(
+                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechFarms.id(test.name())),
+                    new TestData<>(environment, STRUCTURE, timeout, 0, true)));
         }
     }
 
@@ -104,8 +105,8 @@ public final class DangerGameTests {
         expect(helper, EntityType.IRON_GOLEM, DangerClass.III);
         expect(helper, EntityType.WARDEN, DangerClass.V);
         helper.assertValueEqual(DangerClasses.score(EntityType.ZOMBIE), 32.0, "zombie score");
-        helper.assertValueEqual(DangerClasses.score(EntityType.OAK_BOAT), 0.0, "score without attributes");
-        expect(helper, EntityType.OAK_BOAT, DangerClass.I);
+        helper.assertValueEqual(DangerClasses.score(EntityType.BOAT), 0.0, "score without attributes");
+        expect(helper, EntityType.BOAT, DangerClass.I);
         helper.assertValueEqual(DangerClasses.of(EntityType.WITHER), Optional.empty(), "the wither's class");
         helper.assertValueEqual(DangerClasses.of(EntityType.ENDER_DRAGON), Optional.empty(), "the dragon's class");
         helper.succeed();

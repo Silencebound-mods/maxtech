@@ -6,7 +6,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
@@ -25,7 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * the server never needs more than this class.
  */
 public final class PartType {
-    private final Identifier id;
+    private final ResourceLocation id;
     private final Supplier<? extends Item> item;
     private final List<AABB> boxes;
     private final double depth;
@@ -48,7 +48,7 @@ public final class PartType {
      * @param factory
      *            makes the part's device
      */
-    public PartType(Identifier id, Supplier<? extends Item> item, List<AABB> boxes, Factory factory) {
+    public PartType(ResourceLocation id, Supplier<? extends Item> item, List<AABB> boxes, Factory factory) {
         if (boxes.isEmpty()) {
             throw new IllegalArgumentException("A part needs at least one box: " + id);
         }
@@ -73,7 +73,7 @@ public final class PartType {
         }
     }
 
-    public Identifier id() {
+    public ResourceLocation id() {
         return id;
     }
 

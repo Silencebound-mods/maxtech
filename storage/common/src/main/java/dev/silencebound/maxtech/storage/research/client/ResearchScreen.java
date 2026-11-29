@@ -15,14 +15,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -49,7 +49,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
     private static final int LOCKED_TEXT = 0xFF5E676C;
 
     private final List<Row> rows = new ArrayList<>();
-    private final Map<Identifier, ItemStack> icons = new HashMap<>();
+    private final Map<ResourceLocation, ItemStack> icons = new HashMap<>();
     /** Buttons drawn this frame, for clicks: position and the action they send. */
     private final List<Hit> hits = new ArrayList<>();
     private ResearchTree tree = ResearchTree.of(RegistryAccess.EMPTY);
@@ -374,14 +374,14 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
 
     private ItemStack icon(ResearchTree.Entry entry) {
         return icons.computeIfAbsent(entry.id(), id -> entry.node().icon()
-                .map(icon -> new ItemStack(BuiltInRegistries.ITEM.getValue(icon))).orElse(ItemStack.EMPTY));
+                .map(icon -> new ItemStack(BuiltInRegistries.ITEM.get(icon))).orElse(ItemStack.EMPTY));
     }
 
     private Component taskLine(ResearchOption.Task task, long target) {
         MutableComponent line = Component.translatable(ResearchTexts.task(task.task()), compact(target));
         if (task.item().isPresent()) {
             return Component.translatable(ResearchTexts.filter(), line,
-                    new ItemStack(BuiltInRegistries.ITEM.getValue(task.item().get())).getHoverName());
+                    new ItemStack(BuiltInRegistries.ITEM.get(task.item().get())).getHoverName());
         }
         if (task.tag().isPresent()) {
             return Component.translatable(ResearchTexts.filter(), line, "#" + task.tag().get().location());
@@ -393,7 +393,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
         return line;
     }
 
-    private static Component names(List<Identifier> ids, boolean unlocks) {
+    private static Component names(List<ResourceLocation> ids, boolean unlocks) {
         MutableComponent joined = Component.empty();
         for (int i = 0; i < ids.size(); i++) {
             if (i > 0) {

@@ -6,9 +6,9 @@ import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -38,7 +38,7 @@ public final class JobToastPanel {
         long now = Util.getMillis();
         if (toast.visible(now)) {
             // Above the slots and their items.
-            graphics.nextStratum();
+            graphics.graphics().pose().translate(0.0F, 0.0F, 200.0F);
             toast.draw(graphics, font, left + width - INSET, top + height - INSET, now);
         }
     }

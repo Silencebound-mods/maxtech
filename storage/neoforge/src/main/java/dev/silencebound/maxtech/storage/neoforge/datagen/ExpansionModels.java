@@ -6,18 +6,18 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionBlock;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionItem;
 import java.util.Set;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.MultiVariant;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.blockstates.PropertyDispatch;
-import net.minecraft.client.data.models.model.ModelLocationUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariant;
+import dev.silencebound.maxtech.storage.shim.models.MultiVariantGenerator;
+import dev.silencebound.maxtech.storage.shim.models.PropertyDispatch;
+import dev.silencebound.maxtech.storage.shim.models.ModelLocationUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class ExpansionModels {
     private static final TextureSlot GLOW = TextureSlot.create("glow");
-    private static final Identifier TOP = MaxtechStorage.id("block/storage_controller_side");
+    private static final ResourceLocation TOP = MaxtechStorage.id("block/storage_controller_side");
 
     private ExpansionModels() {
     }
@@ -37,7 +37,7 @@ final class ExpansionModels {
     static void generate(BlockModelGenerators blockModels) {
         for (var entry : ExpansionContent.ALL) {
             Block block = entry.get();
-            Identifier side = MaxtechStorage.id("block/controller/" + entry.get().kind().getSerializedName());
+            ResourceLocation side = MaxtechStorage.id("block/controller/" + entry.get().kind().getSerializedName());
             MultiVariant dark = BlockModelGenerators
                     .plainVariant(model(blockModels, ModelLocationUtils.getModelLocation(block), side, TOP, null));
             blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block)
@@ -46,7 +46,7 @@ final class ExpansionModels {
         for (var entry : ExpansionContent.DEVICES) {
             Block block = entry.get();
             String kind = entry.get().kind().getSerializedName();
-            Identifier side = MaxtechStorage.id("block/controller/" + kind);
+            ResourceLocation side = MaxtechStorage.id("block/controller/" + kind);
             MultiVariant idle = BlockModelGenerators.plainVariant(
                     model(blockModels, ModelLocationUtils.getModelLocation(block, "_load_0"), side, TOP, null));
             MultiVariant active = BlockModelGenerators
@@ -61,10 +61,10 @@ final class ExpansionModels {
      * A full cube with {@code side} on the four sides and {@code end} on top and bottom, and the full-bright
      * {@code glow} overlay on the sides only; no overlay for a null glow.
      */
-    private static Identifier model(BlockModelGenerators blockModels, Identifier id, Identifier side, Identifier end,
-            @Nullable Identifier glow) {
+    private static ResourceLocation model(BlockModelGenerators blockModels, ResourceLocation id, ResourceLocation side,
+            ResourceLocation end, @Nullable ResourceLocation glow) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(TextureSlot.SIDE)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(TextureSlot.SIDE)
                 .requiredTextureSlot(TextureSlot.END).requiredTextureSlot(TextureSlot.PARTICLE)
                 .element(element -> element.from(0, 0, 0).to(16, 16, 16)
                         .allFaces((face, faceBuilder) -> faceBuilder

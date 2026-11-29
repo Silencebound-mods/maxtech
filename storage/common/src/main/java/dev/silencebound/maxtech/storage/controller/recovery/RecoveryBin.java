@@ -14,10 +14,9 @@ import java.util.List;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
 // PLATFORM-LEAK: recovering moves items into the network in a NeoForge transfer transaction (CLAUDE.md).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -224,7 +223,7 @@ public final class RecoveryBin {
      * owner, or, on a network nobody owns, whoever has full access to it.
      */
     public static boolean mayUse(Player player, OwnerRecord owner, @Nullable NetworkState network) {
-        if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+        if (player.hasPermissions(2)) {
             return true;
         }
         if (owner.isOwned()) {

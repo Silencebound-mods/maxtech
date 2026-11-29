@@ -22,27 +22,26 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: the goggles charge through NeoForge's item energy capability, as chargers would.
-import net.neoforged.neoforge.transfer.access.ItemAccess;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * Seeing the network (M6e area B): the zone painter's borders and how routing honours them, the network goggles'
@@ -56,7 +55,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 @SuppressWarnings("ReferenceEquality")
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class NetworkToolsGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final String PAINT = "network_tools_zone_borders";
     private static final String CAP = "network_tools_border_past_cap";
     private static final String GOGGLES = "network_tools_goggles";
@@ -201,14 +200,14 @@ public final class NetworkToolsGameTests {
         }).thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.net(helper, device).isZoneBorder(border.asLong())
                 && NetworkGameTests.net(helper, device).zoneCount() == 2, "border not built yet")).thenExecute(() -> {
                     ItemStack goggles = new ItemStack(GogglesContent.NETWORK_GOGGLES.get());
-                    Equippable equippable = goggles.get(DataComponents.EQUIPPABLE);
-                    helper.assertTrue(equippable != null && equippable.slot() == EquipmentSlot.HEAD,
-                            "worn on the head");
+                    helper.assertTrue(goggles.getItem() instanceof net.minecraft.world.item.Equipable equipable
+                            && equipable.getEquipmentSlot() == EquipmentSlot.HEAD, "worn on the head");
                     player.setItemSlot(EquipmentSlot.HEAD, goggles);
                     EnergyHandler battery = ItemAccess.forPlayerSlot(player, 39)
                             .getCapability(Capabilities.Energy.ITEM);
                     if (battery == null) {
-                        throw helper.assertionException(Component.literal("no item energy capability on the goggles"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                "no item energy capability on the goggles");
                     }
                     int cost = NetworkGogglesItem.energyPerSecond();
                     helper.assertTrue(cost > 0, "the goggles cost FE");

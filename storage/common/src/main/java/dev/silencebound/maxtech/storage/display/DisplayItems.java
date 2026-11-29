@@ -4,15 +4,13 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
@@ -25,7 +23,7 @@ public final class DisplayItems {
     }
 
     /** The settings {@code components} carry, or null for a fresh item. */
-    static @Nullable DisplaySettings read(DataComponentGetter components) {
+    static @Nullable DisplaySettings read(DataComponentHolder components) {
         return components.get(ModDataComponents.DISPLAY_SETTINGS.get());
     }
 
@@ -55,9 +53,10 @@ public final class DisplayItems {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-                Consumer<Component> lines, TooltipFlag flag) {
-            super.appendHoverText(stack, context, display, lines, flag);
+        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+                TooltipFlag flag) {
+            Consumer<Component> lines = portLines::add;
+            super.appendHoverText(stack, context, portLines, flag);
             appendTooltip(stack, lines);
         }
     }
@@ -72,8 +71,13 @@ public final class DisplayItems {
         }
 
         @Override
-        public @Nullable ItemStackTemplate getCraftingRemainder(ItemInstance instance) {
-            return new ItemStackTemplate(CellContent.SMALL_CELL_CASING.get());
+        public boolean hasCraftingRemainingItem(net.minecraft.world.item.ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack stack) {
+            return new net.minecraft.world.item.ItemStack(CellContent.SMALL_CELL_CASING.get());
         }
     }
 }

@@ -7,7 +7,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 
 /**
@@ -25,11 +25,11 @@ public record ResearchView(int containerId, long points, int tokens, long tokenP
     public static final int MAX_NODES = 1024;
     public static final Type<ResearchView> TYPE = new Type<>(MaxtechStorage.id("research_view"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ResearchView> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, ResearchView::containerId, ByteBufCodecs.VAR_LONG, ResearchView::points,
-            ByteBufCodecs.VAR_INT, ResearchView::tokens, ByteBufCodecs.VAR_LONG, ResearchView::tokenProgress,
-            ByteBufCodecs.VAR_LONG, ResearchView::pointsPerToken, ByteBufCodecs.BOOL, ResearchView::off,
-            Node.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_NODES)), ResearchView::nodes, ResearchView::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ResearchView> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
+            .composite(ByteBufCodecs.VAR_INT, ResearchView::containerId, ByteBufCodecs.VAR_LONG, ResearchView::points,
+                    ByteBufCodecs.VAR_INT, ResearchView::tokens, ByteBufCodecs.VAR_LONG, ResearchView::tokenProgress,
+                    ByteBufCodecs.VAR_LONG, ResearchView::pointsPerToken, ByteBufCodecs.BOOL, ResearchView::off,
+                    Node.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_NODES)), ResearchView::nodes, ResearchView::new);
 
     /** A node's state for the team. */
     public enum State {
@@ -49,9 +49,9 @@ public record ResearchView(int containerId, long points, int tokens, long tokenP
      * target, a points option's team points and cost, a puzzle's 0 and 1) and whether it is offered (a task's item
      * exists, a puzzle is registered).
      */
-    public record Node(Identifier id, State state, List<Option> options) {
+    public record Node(ResourceLocation id, State state, List<Option> options) {
         static final StreamCodec<RegistryFriendlyByteBuf, Node> STREAM_CODEC = StreamCodec.composite(
-                Identifier.STREAM_CODEC, Node::id, ByteBufCodecs.VAR_INT.map(State::of, State::id), Node::state,
+                ResourceLocation.STREAM_CODEC, Node::id, ByteBufCodecs.VAR_INT.map(State::of, State::id), Node::state,
                 Option.STREAM_CODEC.apply(ByteBufCodecs.list(ResearchNode.MAX_ENTRIES)), Node::options, Node::new);
     }
 

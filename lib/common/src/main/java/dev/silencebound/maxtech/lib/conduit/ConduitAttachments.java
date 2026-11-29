@@ -88,14 +88,14 @@ public final class ConduitAttachments {
         int chunkX = SectionPos.blockToSectionCoord(x);
         int chunkZ = SectionPos.blockToSectionCoord(z);
         if ((x & 15) == 0) {
-            action.accept(ChunkPos.pack(chunkX - 1, chunkZ));
+            action.accept(ChunkPos.asLong(chunkX - 1, chunkZ));
         } else if ((x & 15) == 15) {
-            action.accept(ChunkPos.pack(chunkX + 1, chunkZ));
+            action.accept(ChunkPos.asLong(chunkX + 1, chunkZ));
         }
         if ((z & 15) == 0) {
-            action.accept(ChunkPos.pack(chunkX, chunkZ - 1));
+            action.accept(ChunkPos.asLong(chunkX, chunkZ - 1));
         } else if ((z & 15) == 15) {
-            action.accept(ChunkPos.pack(chunkX, chunkZ + 1));
+            action.accept(ChunkPos.asLong(chunkX, chunkZ + 1));
         }
     }
 

@@ -2,9 +2,9 @@ package dev.silencebound.maxtech.lib.energy;
 
 import dev.silencebound.maxtech.lib.platform.BlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type; Storage runs on it (PRD 7.2), the converters bridge it (5.1).
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 
 /**
  * NeoForge's FE block capability ({@code Capabilities.Energy.BLOCK}) as one of our lookups; {@link FeTransfer} moves FE
@@ -13,9 +13,9 @@ import net.neoforged.neoforge.transfer.energy.EnergyHandler;
  * thread only.
  */
 public final class FeLookups {
-    /** The sided FE handler of a block; {@code neoforge:energy_handler}. */
+    /** The sided FE handler of a block; {@code maxtech_lib:energy_handler}. */
     public static final BlockLookup<EnergyHandler> BLOCK = Platform.get().capabilities()
-            .sided(Identifier.fromNamespaceAndPath("neoforge", "energy_handler"), EnergyHandler.class);
+            .sided(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "energy_handler"), EnergyHandler.class);
 
     private FeLookups() {
     }

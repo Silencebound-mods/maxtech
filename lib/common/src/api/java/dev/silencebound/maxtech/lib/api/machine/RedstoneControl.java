@@ -4,8 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 
 /**
  * A machine's {@link RedstoneMode} and the signal it last read, composed into the machine's block entity. Nothing
@@ -163,9 +163,12 @@ public final class RedstoneControl {
      * Reads what {@link #save} wrote, without saving or waking; an unknown mode loads as {@link RedstoneMode#ALWAYS}.
      */
     public void load(ValueInput input) {
-        mode = RedstoneMode.byName(input.getStringOr(MODE, RedstoneMode.ALWAYS.serializedName()));
-        powered = input.getBooleanOr(POWERED, false);
-        pending = mode == RedstoneMode.PULSE ? Math.clamp(input.getIntOr(PULSES, 0), 0, MAX_PENDING) : 0;
+        mode = RedstoneMode.byName(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, MODE,
+                RedstoneMode.ALWAYS.serializedName()));
+        powered = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, POWERED, false);
+        pending = mode == RedstoneMode.PULSE
+                ? Math.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, PULSES, 0), 0, MAX_PENDING)
+                : 0;
     }
 
     /**

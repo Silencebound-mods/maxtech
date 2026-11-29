@@ -28,18 +28,18 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -50,7 +50,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class LogicMultiplayerGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final String CAPPED = "logic_multi_history_capped_and_saved";
@@ -101,9 +101,9 @@ public final class LogicMultiplayerGameTests {
         return new EditorPayloads.Save(id, index, name, LogicEditing.encode(helper.getLevel().registryAccess(), graph));
     }
 
-    private static <T> T present(GameTestHelper helper, @Nullable T value, String what) {
+    private static <T> T present(@Nullable T value, String what) {
         if (value == null) {
-            throw helper.assertionException(Component.literal("expected " + what));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected " + what));
         }
         return value;
     }
@@ -114,14 +114,14 @@ public final class LogicMultiplayerGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
-                .withPlayer(logician.getUUID(), logician.getGameProfile().name(), AccessLevel.LOGIC));
+                .withPlayer(logician.getUUID(), logician.getGameProfile().getName(), AccessLevel.LOGIC));
     }
 
     /** The live flags the menu sends its open editor now (a far later time, past the live interval). */
     private static int flags(GameTestHelper helper, LogicControllerMenu menu, long later) {
         CustomPacketPayload update = menu.editorUpdate(helper.getLevel().getGameTime() + later);
         if (!(update instanceof EditorPayloads.Live live)) {
-            throw helper.assertionException(Component.literal("expected live values, got " + update));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(("expected live values, got " + update));
         }
         return live.flags();
     }
@@ -133,7 +133,7 @@ public final class LogicMultiplayerGameTests {
     private static void assertEntry(GameTestHelper helper, HistoryEntry entry, ServerPlayer player, String key,
             String what) {
         helper.assertValueEqual(entry.player(), Optional.of(player.getUUID()), what + ": the player's UUID");
-        helper.assertValueEqual(entry.name(), player.getGameProfile().name(), what + ": the player's name");
+        helper.assertValueEqual(entry.name(), player.getGameProfile().getName(), what + ": the player's name");
         helper.assertValueEqual(entry.changes().getFirst().key(), key, what + ": " + entry.changes());
         helper.assertTrue(entry.realTime() > 0, what + ": the server's clock");
     }
@@ -156,13 +156,13 @@ public final class LogicMultiplayerGameTests {
             entity.worker().setGraph(0, "Shared", LogicControllerGameTests.crossesNotify(COBBLE, 10, "a"));
             menu(owner, 20, entity);
             second[0] = menu(logician, 21, entity);
-            helper.assertTrue(!present(helper, LogicEditing.open(owner, 20, 0), "first").readOnly(), "owner edits");
-            EditorPayloads.Graph seen = present(helper, LogicEditing.open(logician, 21, 0), "second");
+            helper.assertTrue(!present(LogicEditing.open(owner, 20, 0), "first").readOnly(), "owner edits");
+            EditorPayloads.Graph seen = present(LogicEditing.open(logician, 21, 0), "second");
             helper.assertTrue(seen.readOnly(), "the second only looks");
             helper.assertValueEqual(seen.editor(), "lm_first", "and sees who edits");
             helper.assertTrue((flags(helper, second[0], 0) & EditorPayloads.LIVE_LOCK_FREE) == 0,
                     "not free while the owner edits");
-            helper.assertTrue(!present(helper,
+            helper.assertTrue(!present(
                     LogicEditing.save(logician,
                             save(helper, 21, 0, "mine", LogicControllerGameTests.crossesNotify(COBBLE, 5, "b"))),
                     "an answer").saved(), "a viewer cannot save");
@@ -170,9 +170,9 @@ public final class LogicMultiplayerGameTests {
             helper.assertTrue((flags(helper, second[0], 100) & EditorPayloads.LIVE_LOCK_FREE) != 0,
                     "the viewer hears the editor left");
         }).thenIdle(LogicEditing.OPEN_INTERVAL + LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
-            helper.assertTrue(!present(helper, LogicEditing.open(logician, 21, 0), "edit now").readOnly(),
+            helper.assertTrue(!present(LogicEditing.open(logician, 21, 0), "edit now").readOnly(),
                     "edit now makes the viewer the editor");
-            helper.assertTrue(present(helper,
+            helper.assertTrue(present(
                     LogicEditing.save(logician,
                             save(helper, 21, 0, "Shared", LogicControllerGameTests.crossesNotify(COBBLE, 5, "b"))),
                     "an answer").saved(), "the new editor saves");
@@ -193,8 +193,8 @@ public final class LogicMultiplayerGameTests {
         LogicControllerMenu[] menus = new LogicControllerMenu[2];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             menus[0] = menu(owner, 30, entity);
-            present(helper, LogicEditing.open(owner, 30, 0), "the editor");
-            helper.assertTrue(present(helper,
+            present(LogicEditing.open(owner, 30, 0), "the editor");
+            helper.assertTrue(present(
                     LogicEditing.save(owner,
                             save(helper, 30, 0, "Rule", LogicControllerGameTests.crossesNotify(COBBLE, 100, "x"))),
                     "an answer").saved(), "created");
@@ -203,7 +203,7 @@ public final class LogicMultiplayerGameTests {
             helper.assertValueEqual(newest(worker, 0).changes().getFirst().args(), List.of(GraphChange.Arg.text("2")),
                     "created with 2 nodes");
         }).thenIdle(LogicEditing.SAVE_INTERVAL).thenExecute(() -> {
-            helper.assertTrue(present(helper,
+            helper.assertTrue(present(
                     LogicEditing.save(owner,
                             save(helper, 30, 0, "Renamed", LogicControllerGameTests.crossesNotify(COBBLE, 200, "x"))),
                     "an answer").saved(), "saved");
@@ -261,8 +261,7 @@ public final class LogicMultiplayerGameTests {
             BlockPos other = NetworkGameTests.at(8);
             helper.setBlock(other, LogicContent.CONTROLLER.get());
             LogicControllerBlockEntity loaded = LogicControllerGameTests.entity(helper, other);
-            loaded.loadCustomOnly(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+            loaded.loadCustomOnly(saved, helper.getLevel().registryAccess());
             helper.assertValueEqual(loaded.worker().history(0), worker.history(0), "the history survives a load");
             // A slot saved under a higher limit is cut to the configured one when it loads.
             List<HistoryEntry> five = new ArrayList<>();

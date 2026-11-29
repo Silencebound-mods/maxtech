@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.controller.module;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.Nullable;
 
@@ -132,7 +132,7 @@ public enum ModuleKind implements StringRepresentable {
      * The research unlock a player's team needs to place an expansion of this kind, or null when it needs none (the
      * four core modules).
      */
-    public @Nullable Identifier unlock() {
+    public @Nullable ResourceLocation unlock() {
         return switch (this) {
             case CHANNEL_ARRAY, CAPACITOR_BANK, BATCH_AMPLIFIER, DEVICE_BUS -> null;
             case EFFICIENCY_CORE -> ResearchGates.EFFICIENCY_CORE;

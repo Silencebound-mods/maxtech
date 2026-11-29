@@ -42,7 +42,7 @@ public final class DriveContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<DriveBlockEntity>> DRIVE_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("storage_drive", () -> new BlockEntityType<>(DriveBlockEntity::new, Set.of(DRIVE.get())));
+            .register("storage_drive", () -> new BlockEntityType<>(DriveBlockEntity::new, Set.of(DRIVE.get()), null));
 
     /** The drive's screen: its cell slots and the priority tab. */
     public static final RegistryEntry<MenuType<?>, MenuType<DriveMenu>> MENU = Platform.get().registry()

@@ -7,15 +7,15 @@ import java.util.function.Consumer;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementType;
-import net.minecraft.advancements.criterion.InventoryChangeTrigger;
-import net.minecraft.advancements.criterion.ItemPredicate;
+import net.minecraft.advancements.critereon.InventoryChangeTrigger;
+import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.advancements.AdvancementProvider;
 import net.minecraft.data.advancements.AdvancementSubProvider;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 
@@ -32,7 +32,7 @@ public final class StorageAdvancements implements AdvancementSubProvider {
      */
     public record Entry(int step, String item, String title, String description) {
         /** The advancement's id. */
-        public Identifier id() {
+        public ResourceLocation id() {
             return MaxtechStorage.id("guide/" + item);
         }
 
@@ -60,7 +60,8 @@ public final class StorageAdvancements implements AdvancementSubProvider {
             new Entry(50, "storage_controller", "Add a controller",
                     "Pick up a storage controller to run the network."));
 
-    private static final Identifier BACKGROUND = Identifier.withDefaultNamespace("gui/advancements/backgrounds/stone");
+    private static final ResourceLocation BACKGROUND = ResourceLocation
+            .withDefaultNamespace("gui/advancements/backgrounds/stone");
 
     private StorageAdvancements() {
     }
@@ -86,7 +87,7 @@ public final class StorageAdvancements implements AdvancementSubProvider {
                     Component.translatable(entry.descriptionKey()), parent == null ? BACKGROUND : null, frame, true,
                     true, false);
             builder.addCriterion("has_" + entry.item(),
-                    InventoryChangeTrigger.TriggerInstance.hasItems(ItemPredicate.Builder.item().of(items, item)));
+                    InventoryChangeTrigger.TriggerInstance.hasItems(ItemPredicate.Builder.item().of(item)));
             parent = builder.save(output, entry.id().toString());
         }
     }

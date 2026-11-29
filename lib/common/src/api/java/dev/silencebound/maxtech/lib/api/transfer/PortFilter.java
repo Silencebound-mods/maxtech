@@ -15,7 +15,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -43,24 +43,25 @@ public final class PortFilter<K> {
     private final Mode mode;
     private final List<K> keys;
     private final List<Tag> unknownKeys;
-    private final List<Identifier> tags;
+    private final List<ResourceLocation> tags;
     private final List<Predicate<K>> tagTests;
 
-    private PortFilter(ResourceKind<K> kind, Mode mode, List<K> keys, List<Tag> unknownKeys, List<Identifier> tags) {
+    private PortFilter(ResourceKind<K> kind, Mode mode, List<K> keys, List<Tag> unknownKeys,
+            List<ResourceLocation> tags) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.mode = Objects.requireNonNull(mode, "mode");
         this.keys = List.copyOf(keys);
         this.unknownKeys = List.copyOf(unknownKeys);
         this.tags = List.copyOf(tags);
         List<Predicate<K>> tests = new ArrayList<>(this.tags.size());
-        for (Identifier tag : this.tags) {
+        for (ResourceLocation tag : this.tags) {
             tests.add(KindTags.test(kind, tag).orElse(key -> false));
         }
         this.tagTests = List.copyOf(tests);
     }
 
     /** A filter of {@code kind} that allows or denies {@code keys} and members of {@code tags}. */
-    public static <K> PortFilter<K> of(ResourceKind<K> kind, Mode mode, List<K> keys, List<Identifier> tags) {
+    public static <K> PortFilter<K> of(ResourceKind<K> kind, Mode mode, List<K> keys, List<ResourceLocation> tags) {
         return new PortFilter<>(kind, mode, keys, List.of(), tags);
     }
 
@@ -70,7 +71,8 @@ public final class PortFilter<K> {
      * construction. The same as {@link KindTags#register}, which recipe inputs share. Throws
      * {@link IllegalArgumentException} if {@code kind} already has one. Any thread.
      */
-    public static <K> void registerTags(ResourceKind<K> kind, Function<Identifier, ? extends Predicate<K>> resolver) {
+    public static <K> void registerTags(ResourceKind<K> kind,
+            Function<ResourceLocation, ? extends Predicate<K>> resolver) {
         KindTags.register(kind, resolver);
     }
 
@@ -107,7 +109,7 @@ public final class PortFilter<K> {
     }
 
     /** The listed tag ids. */
-    public List<Identifier> tags() {
+    public List<ResourceLocation> tags() {
         return tags;
     }
 
@@ -126,10 +128,12 @@ public final class PortFilter<K> {
      * {@link ResourceKind#codec()}; give registry-aware ops for kinds whose keys carry components.
      */
     public static <K> Codec<PortFilter<K>> codec(ResourceKind<K> kind) {
-        return RecordCodecBuilder.create(filter -> filter.group(Mode.CODEC.fieldOf("mode").forGetter(PortFilter::mode),
-                keysCodec(kind.codec()).optionalFieldOf("keys", Pair.of(List.of(), List.of()))
-                        .forGetter(f -> Pair.of(f.keys, f.unknownKeys)),
-                Identifier.CODEC.listOf().optionalFieldOf("tags", List.of()).forGetter(PortFilter::tags)).apply(filter,
+        return RecordCodecBuilder.create(filter -> filter
+                .group(Mode.CODEC.fieldOf("mode").forGetter(PortFilter::mode),
+                        keysCodec(kind.codec()).optionalFieldOf("keys", Pair.of(List.of(), List.of())).forGetter(
+                                f -> Pair.of(f.keys, f.unknownKeys)),
+                        ResourceLocation.CODEC.listOf().optionalFieldOf("tags", List.of()).forGetter(PortFilter::tags))
+                .apply(filter,
                         (mode, keys, tags) -> new PortFilter<>(kind, mode, keys.getFirst(), keys.getSecond(), tags)));
     }
 

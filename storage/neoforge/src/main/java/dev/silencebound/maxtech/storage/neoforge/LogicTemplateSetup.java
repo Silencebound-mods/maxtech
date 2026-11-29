@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.storage.logic.controller.EachItems;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplateListener;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 /**
@@ -19,12 +19,15 @@ final class LogicTemplateSetup {
     }
 
     @SubscribeEvent
-    static void addReloadListeners(AddServerReloadListenersEvent event) {
-        event.addListener(LogicTemplateListener.ID, new LogicTemplateListener());
+    static void addReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(new LogicTemplateListener());
     }
 
     @SubscribeEvent
-    static void tagsUpdated(TagsUpdatedEvent.ServerDataLoad event) {
+    static void tagsUpdated(TagsUpdatedEvent event) {
+        if (event.getUpdateCause() != TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
+            return;
+        }
         EachItems.tagsChanged();
     }
 }

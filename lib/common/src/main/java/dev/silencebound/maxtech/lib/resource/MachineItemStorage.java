@@ -3,16 +3,16 @@ package dev.silencebound.maxtech.lib.resource;
 import java.util.function.Predicate;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 // Machine slots are NeoForge item handlers, so pipes, hoppers and other mods use them directly (ADR-0002).
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**

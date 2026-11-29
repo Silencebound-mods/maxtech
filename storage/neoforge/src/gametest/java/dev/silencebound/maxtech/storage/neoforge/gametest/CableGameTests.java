@@ -33,17 +33,17 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * M6d's storage cables: every tier carries its configured channels in every look (M7N), a smart cable's load bucket
@@ -52,9 +52,10 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class CableGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final List<String> NAMES = new ArrayList<>();
 
     static {
@@ -80,8 +81,9 @@ final class CableGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(env, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(env, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -149,9 +151,9 @@ final class CableGameTests {
      * while every listed look keeps both.
      */
     private static void glassRetired(GameTestHelper helper) {
-        Set<Identifier> recipes = new HashSet<>();
-        for (RecipeHolder<?> holder : helper.getLevel().recipeAccess().recipeMap().values()) {
-            recipes.add(holder.id().identifier());
+        Set<ResourceLocation> recipes = new HashSet<>();
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            recipes.add(holder.id());
         }
         CreativeModeTab tab = ModCreativeTabs.STORAGE.get();
         tab.buildContents(new CreativeModeTab.ItemDisplayParameters(helper.getLevel().enabledFeatures(), false,
@@ -163,7 +165,7 @@ final class CableGameTests {
         for (CableLook look : CableLook.values()) {
             for (int tier = 1; tier <= StorageCableConduitType.MAX_TIER; tier++) {
                 Item item = CableContent.cable(look, tier).item().get();
-                Identifier id = MaxtechStorage.id(look.name(tier));
+                ResourceLocation id = MaxtechStorage.id(look.name(tier));
                 helper.assertValueEqual(recipes.contains(id), look.listed(), id + " has a recipe");
                 helper.assertValueEqual(shown.contains(item), look.listed(), id + " in the creative tab");
             }
@@ -236,7 +238,8 @@ final class CableGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(state(helper, controller).nodeCount(), 4, "nodes"))
                 .thenExecute(() -> {
-                    ConduitBlockEntity cable = helper.getBlockEntity(at(2), ConduitBlockEntity.class);
+                    ConduitBlockEntity cable = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, at(2), ConduitBlockEntity.class);
                     BlockPos pos = helper.absolutePos(at(2));
                     helper.assertTrue(Facades.set(helper.getLevel(), pos, cable, Blocks.STONE.defaultBlockState()),
                             "facade refused");
@@ -247,7 +250,8 @@ final class CableGameTests {
                         () -> helper.assertValueEqual(state(helper, controller).nodeCount(), 4, "nodes with facade"))
                 .thenExecute(() -> {
                     helper.assertTrue(port.network() == state(helper, controller), "device cut off by the facade");
-                    ConduitBlockEntity cable = helper.getBlockEntity(at(2), ConduitBlockEntity.class);
+                    ConduitBlockEntity cable = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, at(2), ConduitBlockEntity.class);
                     helper.assertTrue(Facades.remove(helper.getLevel(), helper.absolutePos(at(2)), cable) != null,
                             "facade not removed");
                 }).thenWaitUntil(() -> helper.assertTrue(port.network() == state(helper, controller), "device"))
@@ -259,9 +263,10 @@ final class CableGameTests {
     }
 
     private static CableParts parts(GameTestHelper helper, int x) {
-        ConduitBlockEntity cable = helper.getBlockEntity(at(x), ConduitBlockEntity.class);
+        ConduitBlockEntity cable = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                at(x), ConduitBlockEntity.class);
         if (!(cable.conduit().state() instanceof CableParts parts)) {
-            throw helper.assertionException(Component.literal("No cable parts"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No cable parts");
         }
         return parts;
     }

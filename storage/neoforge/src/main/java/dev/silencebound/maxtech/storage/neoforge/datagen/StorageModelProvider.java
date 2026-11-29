@@ -1,16 +1,16 @@
 package dev.silencebound.maxtech.storage.neoforge.datagen;
 
-import dev.silencebound.maxtech.lib.neoforge.datagen.ContentModelProvider;
+import dev.silencebound.maxtech.storage.shim.models.PortModelProvider;
 import dev.silencebound.maxtech.storage.registry.ModContent;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.ItemModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.BlockModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.ItemModelGenerators;
 import net.minecraft.data.PackOutput;
 
 /**
  * Storage's block states and models: the declared ones, plus those the declarations cannot express (the controller's
  * per-status models, the machines' active look, the directional devices' facing, see FacingModels).
  */
-final class StorageModelProvider extends ContentModelProvider {
+final class StorageModelProvider extends PortModelProvider {
     StorageModelProvider(PackOutput output) {
         super(output, ModContent.CONTENT);
     }

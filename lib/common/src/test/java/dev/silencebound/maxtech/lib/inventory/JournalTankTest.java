@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 // PLATFORM-LEAK: the machine's tank view moves inside NeoForge transactions; tests drive them directly.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.junit.jupiter.api.Test;
 
 /** The machine's transactional tank view, with string keys (transactions run in plain JUnit). */

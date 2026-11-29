@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +48,7 @@ class ConduitUvTest {
         assertNull(new ConduitQuad(box, Direction.UP, ConduitTexture.FLAT, -1, false).uv());
         assertNull(new ConduitQuad(box, Direction.UP, ConduitTexture.FLAT, -1, false, ConduitLayer.CUTOUT).uv());
         assertNull(ConduitQuad
-                .ofSprite(box, Direction.UP, Identifier.parse("test:block/glass"), -1, false, ConduitLayer.AUTO).uv());
+                .ofSprite(box, Direction.UP, ResourceLocation.parse("test:block/glass"), -1, false, ConduitLayer.AUTO)
+                .uv());
     }
 }

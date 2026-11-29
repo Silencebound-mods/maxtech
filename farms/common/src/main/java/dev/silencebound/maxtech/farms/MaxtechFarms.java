@@ -12,7 +12,7 @@ import dev.silencebound.maxtech.farms.registry.FarmsCreativeTab;
 import dev.silencebound.maxtech.farms.vat.VatMenu;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public final class MaxtechFarms {
     public static final String MOD_ID = "maxtech_farms";
@@ -20,8 +20,8 @@ public final class MaxtechFarms {
     private MaxtechFarms() {
     }
 
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
     /** Called once from the loader entrypoint during mod construction. */

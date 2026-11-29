@@ -7,7 +7,7 @@ import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 // PLATFORM-LEAK: the interface stocks NeoForge fluid resources; its item keeps them as such.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 
 /**
  * One fluid stock tank's contents, as an interface's item keeps them ({@code maxtech_storage:interface_fluids}): the
@@ -34,7 +34,7 @@ public record FluidStock(FluidResource fluid, int amount) {
         }
         CompoundTag fluid = new CompoundTag();
         Tag amount = null;
-        for (String key : compound.keySet()) {
+        for (String key : compound.getAllKeys()) {
             Tag value = compound.get(key);
             if (value == null) {
                 continue;

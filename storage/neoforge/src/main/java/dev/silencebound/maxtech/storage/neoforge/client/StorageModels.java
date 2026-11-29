@@ -33,11 +33,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
@@ -60,8 +60,10 @@ final class StorageModels {
 
     @SubscribeEvent
     static void wrap(ModelEvent.ModifyBakingResult event) {
-        Map<BlockState, BlockStateModel> models = event.getBakingResult().blockStateModels();
-        Function<Identifier, TextureAtlasSprite> atlas = event.getTextureGetter();
+        Map<BlockState, BlockStateModel> models = dev.silencebound.maxtech.storage.shim.model.PortModels
+                .blockStateModels(event);
+        Function<ResourceLocation, TextureAtlasSprite> atlas = dev.silencebound.maxtech.storage.shim.model.PortModels
+                .atlas(event);
         StorageCableModel.Sprites cable = new StorageCableModel.Sprites(sprite(atlas, "cable/sleeve"),
                 sprite(atlas, "cable/sleeve_core"), sprite(atlas, "cable/covered"), sprite(atlas, "cable/covered_core"),
                 List.of(sprite(atlas, "cable/covered_core_tier_1"), sprite(atlas, "cable/covered_core_tier_2"),
@@ -70,7 +72,7 @@ final class StorageModels {
                 List.of(sprite(atlas, "cable/lane_core_tier_1"), sprite(atlas, "cable/lane_core_tier_2"),
                         sprite(atlas, "cable/lane_core_tier_3"), sprite(atlas, "cable/lane_core_tier_4")),
                 new Material.Baked(atlas.apply(MaxtechLib.id("block/conduit/flat")), false));
-        Map<Identifier, PartBaker> parts = partBakers(atlas);
+        Map<ResourceLocation, PartBaker> parts = partBakers(atlas);
         Map<LinkLook, Material.Baked> lines = linkLines(atlas);
         for (Block block : BuiltInRegistries.BLOCK) {
             if (block instanceof ConduitBlock conduit && conduit.type() instanceof StorageCableConduitType type) {
@@ -112,7 +114,7 @@ final class StorageModels {
     }
 
     /** The front line overlays ({@link LinkLook#overlayTexture()}) of every look but online, which needs none. */
-    private static Map<LinkLook, Material.Baked> linkLines(Function<Identifier, TextureAtlasSprite> atlas) {
+    private static Map<LinkLook, Material.Baked> linkLines(Function<ResourceLocation, TextureAtlasSprite> atlas) {
         Map<LinkLook, Material.Baked> lines = new EnumMap<>(LinkLook.class);
         for (LinkLook look : LinkLook.values()) {
             if (look != LinkLook.ONLINE) {
@@ -126,7 +128,7 @@ final class StorageModels {
      * The controller's face model: its 16 plates by edge mask, and per status the glow strips by phase, or the one
      * still glow plane while off.
      */
-    private static ControllerFaceModel controllerModel(Function<Identifier, TextureAtlasSprite> atlas) {
+    private static ControllerFaceModel controllerModel(Function<ResourceLocation, TextureAtlasSprite> atlas) {
         List<Material.Baked> plates = new ArrayList<>(16);
         for (int mask = 0; mask < 16; mask++) {
             plates.add(sprite(atlas, "controller/face/plate_" + mask));
@@ -161,7 +163,7 @@ final class StorageModels {
      * A crafting CPU block's connected model: {@code block/cpu/<name>} is the lone block (every edge framed), and
      * {@code block/cpu/<name>_<mask>} the other 15 edge masks.
      */
-    private static CpuClusterModel cpuModel(Function<Identifier, TextureAtlasSprite> atlas, String name) {
+    private static CpuClusterModel cpuModel(Function<ResourceLocation, TextureAtlasSprite> atlas, String name) {
         List<Material.Baked> sprites = new ArrayList<>(16);
         for (int mask = 0; mask < 16; mask++) {
             sprites.add(sprite(atlas, "cpu/" + name + (mask == ControllerFace.ALL ? "" : "_" + mask)));
@@ -170,8 +172,8 @@ final class StorageModels {
     }
 
     /** How each part type is drawn on a cable; a part type without an entry draws only its arm. */
-    private static Map<Identifier, PartBaker> partBakers(Function<Identifier, TextureAtlasSprite> atlas) {
-        Map<Identifier, PartBaker> bakers = new HashMap<>();
+    private static Map<ResourceLocation, PartBaker> partBakers(Function<ResourceLocation, TextureAtlasSprite> atlas) {
+        Map<ResourceLocation, PartBaker> bakers = new HashMap<>();
         bakers.put(TerminalContent.TERMINAL_PART.id(), PartBaker
                 .panel(new Material.Baked[]{sprite(atlas, "terminal/screen")}, sprite(atlas, "terminal/bezel"), true));
         for (PortTier tier : PortTier.values()) {
@@ -223,7 +225,7 @@ final class StorageModels {
     }
 
     /** The four tiers' lane sprites named {@code prefix} plus the tier, tier 1 first. */
-    private static Material.Baked sprite(Function<Identifier, TextureAtlasSprite> atlas, String name) {
+    private static Material.Baked sprite(Function<ResourceLocation, TextureAtlasSprite> atlas, String name) {
         return new Material.Baked(atlas.apply(MaxtechStorage.id("block/" + name)), false);
     }
 }

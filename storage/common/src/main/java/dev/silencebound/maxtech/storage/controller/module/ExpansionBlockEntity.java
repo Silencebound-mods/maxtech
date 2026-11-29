@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import dev.silencebound.maxtech.storage.network.ClusterNode;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
@@ -16,8 +16,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -154,9 +154,25 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     }
 
     /** Broken (not unloaded): the core finds its cluster again on the next tick. */
+    private boolean portUnloading;
+
     @Override
+    public void onChunkUnloaded() {
+        portUnloading = true;
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (!portUnloading && !isRemoved()
+                && !dev.silencebound.maxtech.lib.shim.saving.PortSaving.skippingSideEffects()) {
+            preRemoveSideEffects(worldPosition, getBlockState());
+        }
+        super.setRemoved();
+    }
+
+    /** Port: run by setRemoved. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
         ControllerBlockEntity entity = coreEntity();
         if (entity != null && level != null && !level.isClientSide()) {
             entity.requestDetect();
@@ -183,8 +199,10 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
-        super.applyImplicitComponents(components);
+    protected void applyImplicitComponents(
+            net.minecraft.world.level.block.entity.BlockEntity.DataComponentInput portInput) {
+        DataComponentHolder components = dev.silencebound.maxtech.lib.shim.misc.ComponentInputs.holder(portInput::get);
+        super.applyImplicitComponents(portInput);
         AlarmSettings settings = components.get(ModDataComponents.ALARM.get());
         if (settings != null && kind() == ModuleKind.ALARM_MODULE) {
             oldAlarm = settings;
@@ -192,8 +210,11 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+            net.minecraft.core.HolderLookup.Provider portRegistries) {
+        ValueOutput output = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+        super.saveAdditional(portTag, portRegistries);
         if (core != NO_CORE) {
             output.putLong(CORE, core);
         }
@@ -210,7 +231,7 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     @Override
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
-        core = input.getLongOr(CORE, NO_CORE);
+        core = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, CORE, NO_CORE);
         // Only an old alarm or ledger module holds these, until a controller takes them.
         oldAlarm = input.read(ALARM, AlarmSettings.CODEC).orElse(null);
         oldLedger = input.read(LEDGER, LEDGER_CODEC).filter(book -> book.rows() > 0 || book.unrecorded() > 0)

@@ -125,6 +125,7 @@
       ]
     }
   ],
+  "render_type": "minecraft:cutout",
   "textures": {
     "case": "maxtech_storage:block/storage_controller_side",
     "grid": "maxtech_storage:block/crafting_assembler",

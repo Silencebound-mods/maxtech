@@ -8,7 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 
 /**
  * A controller upgrade card (M7R item 2): installed in a controller's card slots, it changes the network the way its
@@ -29,9 +28,10 @@ public final class UpgradeCardItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         long limit = read(switch (kind) {
             case BATCH_AMPLIFIER -> StorageServerConfig.CARD_LIMIT_AMPLIFIERS::getAsInt;
             case EFFICIENCY_CORE -> StorageServerConfig.CARD_LIMIT_EFFICIENCY::getAsInt;

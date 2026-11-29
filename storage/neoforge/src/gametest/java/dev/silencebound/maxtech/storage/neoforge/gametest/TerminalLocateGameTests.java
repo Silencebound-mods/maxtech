@@ -22,13 +22,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -36,8 +36,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The terminal's locate action (M7C item 4): it names every block holding an item with the amount and, for a drive, the
@@ -47,7 +47,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class TerminalLocateGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String[] NAMES = {"terminal_locate_places", "terminal_locate_refused"};
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
 
@@ -71,8 +71,9 @@ public final class TerminalLocateGameTests {
                 .registerEnvironment(MaxtechStorage.id("terminal_locate"), StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -88,13 +89,14 @@ public final class TerminalLocateGameTests {
         BlockState state = TerminalContent.TERMINAL.get().defaultBlockState().setValue(TerminalBlock.FACING,
                 Direction.SOUTH);
         helper.setBlock(terminal, state);
-        return helper.getBlockEntity(terminal, TerminalBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, terminal,
+                TerminalBlockEntity.class);
     }
 
-    private static NetworkState net(GameTestHelper helper, TerminalBlockEntity terminal) {
+    private static NetworkState net(TerminalBlockEntity terminal) {
         NetworkState network = terminal.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("Terminal has no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("Terminal has no network");
         }
         return network;
     }
@@ -111,7 +113,8 @@ public final class TerminalLocateGameTests {
             CellGameTests.mounted(helper, drive, 1).insert(COBBLE, 30, transaction);
             transaction.commit();
         }
-        helper.getBlockEntity(NetworkGameTests.at(3), TestStorage.TestDevice.class).provider.setDirect(COBBLE, 50);
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                TestStorage.TestDevice.class).provider.setDirect(COBBLE, 50);
     }
 
     private static boolean outlined(GameTestHelper helper, HighlightRequest request, BlockPos relative) {
@@ -135,9 +138,9 @@ public final class TerminalLocateGameTests {
         ServerPlayer player = player(helper, "locate_user");
         helper.startSequence().thenWaitUntil(() -> {
             CellGameTests.mounted(helper, drive[0], 1);
-            net(helper, terminal);
+            net(terminal);
         }).thenExecute(() -> fill(helper, drive[0])).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+            NetworkState network = net(terminal);
             List<ItemLocator.Place> places = ItemLocator.places(network, COBBLE);
             helper.assertValueEqual(places.size(), 2, "two places");
             helper.assertValueEqual(places.get(0).pos(), helper.absolutePos(NetworkGameTests.at(3)), "device first");
@@ -194,9 +197,9 @@ public final class TerminalLocateGameTests {
                 new ItemStack(ControllerContent.CONTROLLER.item().get()));
         helper.startSequence().thenWaitUntil(() -> {
             CellGameTests.mounted(helper, drive[0], 1);
-            helper.assertTrue(net(helper, terminal).owner().isOwner(owner.getUUID()), "owner");
+            helper.assertTrue(net(terminal).owner().isOwner(owner.getUUID()), "owner");
         }).thenExecute(() -> fill(helper, drive[0])).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+            NetworkState network = net(terminal);
             int id = network.contents().keyId(COBBLE);
             TerminalMenu menu = TerminalMenu.server(1, stranger.getInventory(), terminal, update -> {
             });

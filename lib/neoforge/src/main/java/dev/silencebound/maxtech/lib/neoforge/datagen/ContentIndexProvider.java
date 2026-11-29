@@ -37,7 +37,7 @@ import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.tags.TagsProvider;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -69,7 +69,7 @@ public final class ContentIndexProvider implements DataProvider {
      * Adds the index provider for {@code content}. Call it last in the mod's data event handler: it takes the event's
      * registry lookup as it is at the call, so datapack entries added after it would be missing.
      */
-    public static void register(GatherDataEvent.Client event, Content content) {
+    public static void register(GatherDataEvent event, Content content) {
         event.createProvider(
                 (output, registries) -> new ContentIndexProvider(output, registries, content, event.getGenerator()));
     }
@@ -79,13 +79,13 @@ public final class ContentIndexProvider implements DataProvider {
         Recording recording = new Recording();
         List<CompletableFuture<?>> reruns = new ArrayList<>();
         for (DataProvider provider : generator.getProvidersView().values()) {
-            if (provider instanceof RecipeProvider.Runner || provider instanceof TagsProvider<?>) {
+            if (provider instanceof RecipeProvider || provider instanceof TagsProvider<?>) {
                 reruns.add(provider.run(recording));
             }
         }
         Path file = output.getOutputFolder().resolve(ContentIndex.path(content.modId()));
         return CompletableFuture.allOf(reruns.toArray(CompletableFuture[]::new))
-                .thenCombine(registries, (_, lookup) -> index(lookup, recording))
+                .thenCombine(registries, (unused0, lookup) -> index(lookup, recording))
                 .thenCompose(json -> DataProvider.saveStable(cache, json, file));
     }
 
@@ -96,7 +96,7 @@ public final class ContentIndexProvider implements DataProvider {
 
     private JsonObject index(HolderLookup.Provider lookup, Recording recording) {
         String modId = content.modId();
-        Set<Identifier> formItems = new HashSet<>();
+        Set<ResourceLocation> formItems = new HashSet<>();
         JsonObject materials = new JsonObject();
         SortedMap<String, String> formFolders = new TreeMap<>();
         // Materials belong to the mod that registers them; it fills their sections and claims their form items, which
@@ -124,7 +124,7 @@ public final class ContentIndexProvider implements DataProvider {
         }
         Set<String> fluids = new TreeSet<>();
         for (Fluid fluid : BuiltInRegistries.FLUID) {
-            Identifier id = BuiltInRegistries.FLUID.getKey(fluid);
+            ResourceLocation id = BuiltInRegistries.FLUID.getKey(fluid);
             // Material fluids (a liquid's flowing form too) are maxtech:'s whichever file declares them; each mod lists
             // those it declares, below.
             if (id.getNamespace().equals(modId) && !listedByExtension(fluid)) {
@@ -165,11 +165,11 @@ public final class ContentIndexProvider implements DataProvider {
         // Longest folder first, so worldgen/biome wins over a registry called worldgen.
         SortedMap<String, String> folders = new TreeMap<>(
                 Comparator.comparingInt(String::length).reversed().thenComparing(Comparator.naturalOrder()));
-        lookup.listRegistryKeys()
+        lookup.listRegistries()
                 .forEach(key -> folders.put(Registries.tagsDirPath(key) + "/",
-                        key.identifier().getNamespace().equals(Identifier.DEFAULT_NAMESPACE)
-                                ? key.identifier().getPath()
-                                : key.identifier().toString()));
+                        key.location().getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)
+                                ? key.location().getPath()
+                                : key.location().toString()));
         SortedMap<String, SortedMap<String, JsonArray>> tags = new TreeMap<>();
         for (Map.Entry<String, byte[]> file : recording.files(output, "tags/").entrySet()) {
             // <namespace>/tags/<registry>/<path>.json
@@ -180,7 +180,7 @@ public final class ContentIndexProvider implements DataProvider {
             for (Map.Entry<String, String> folder : folders.entrySet()) {
                 if (rest.startsWith(folder.getKey())) {
                     String path = rest.substring(folder.getKey().length(), rest.length() - ".json".length());
-                    tags.computeIfAbsent(folder.getValue(), _ -> new TreeMap<>()).put(namespace + ":" + path,
+                    tags.computeIfAbsent(folder.getValue(), unused1 -> new TreeMap<>()).put(namespace + ":" + path,
                             tagEntries(parse(file.getValue())));
                     break;
                 }
@@ -220,7 +220,7 @@ public final class ContentIndexProvider implements DataProvider {
                     + relative.substring(slash + 1 + folder.length(), relative.length() - ".json".length());
             JsonObject recipe = parse(file.getValue());
             String type = recipe.get("type").getAsString();
-            groups.computeIfAbsent(type, _ -> new TreeSet<>()).add(id);
+            groups.computeIfAbsent(type, unused2 -> new TreeSet<>()).add(id);
         }
         JsonObject json = new JsonObject();
         groups.forEach((group, ids) -> json.add(group, array(ids)));
@@ -230,15 +230,14 @@ public final class ContentIndexProvider implements DataProvider {
     /** The mod's entries in every datapack (dynamic) registry: veins, worldgen features, biome modifiers, fuels. */
     private JsonObject datapackEntries(HolderLookup.Provider lookup) {
         SortedMap<String, Set<String>> entries = new TreeMap<>();
-        lookup.listRegistries().forEach(registry -> {
-            ResourceKey<? extends Registry<?>> key = registry.key();
-            if (BuiltInRegistries.REGISTRY.containsKey(key.identifier())) {
+        lookup.listRegistries().forEach(key -> {
+            if (BuiltInRegistries.REGISTRY.containsKey(key.location())) {
                 return;
             }
-            registry.listElementIds().forEach(element -> {
-                if (element.identifier().getNamespace().equals(content.modId())) {
-                    entries.computeIfAbsent(key.identifier().toString(), _ -> new TreeSet<>())
-                            .add(element.identifier().toString());
+            lookup.lookupOrThrow(key).listElementIds().forEach(element -> {
+                if (element.location().getNamespace().equals(content.modId())) {
+                    entries.computeIfAbsent(key.location().toString(), unused3 -> new TreeSet<>())
+                            .add(element.location().toString());
                 }
             });
         });

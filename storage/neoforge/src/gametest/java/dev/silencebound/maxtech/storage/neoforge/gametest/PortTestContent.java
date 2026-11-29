@@ -27,14 +27,14 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -50,14 +50,15 @@ final class PortTestContent {
             .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, FlakyBlock> FLAKY = BLOCKS.register("test_flaky_inventory",
-            id -> new FlakyBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new FlakyBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<FlakyInventory>> FLAKY_TYPE = BLOCK_ENTITIES
-            .register("test_flaky_inventory", () -> new BlockEntityType<>(FlakyInventory::new, Set.of(FLAKY.get())));
+            .register("test_flaky_inventory",
+                    () -> new BlockEntityType<>(FlakyInventory::new, Set.of(FLAKY.get()), null));
     static final RegistryEntry<Block, ChestDeviceBlock> CHEST_DEVICE = BLOCKS.register("test_chest_storage_device",
-            id -> new ChestDeviceBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new ChestDeviceBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ChestDevice>> CHEST_DEVICE_TYPE = BLOCK_ENTITIES
             .register("test_chest_storage_device",
-                    () -> new BlockEntityType<>(ChestDevice::new, Set.of(CHEST_DEVICE.get())));
+                    () -> new BlockEntityType<>(ChestDevice::new, Set.of(CHEST_DEVICE.get()), null));
 
     private PortTestContent() {
     }

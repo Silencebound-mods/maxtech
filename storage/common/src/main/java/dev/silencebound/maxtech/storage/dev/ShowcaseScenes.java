@@ -83,7 +83,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 // PLATFORM-LEAK: transfer types to feed the monitoring scene's network; allowed in common (ADR-0002).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -311,7 +311,7 @@ public final class ShowcaseScenes {
     /** The scene's box at {@code origin} as a vanilla structure, without entities. */
     public static StructureTemplate capture(ServerLevel level, BlockPos origin) {
         StructureTemplate template = new StructureTemplate();
-        template.fillFromWorld(level, corner(origin), size(), false, List.of(Blocks.STRUCTURE_VOID));
+        template.fillFromWorld(level, corner(origin), size(), false, Blocks.STRUCTURE_VOID);
         return template;
     }
 

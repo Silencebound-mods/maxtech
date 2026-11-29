@@ -39,6 +39,7 @@ final class ResearchDatagen {
         @Override
         protected void start() {
             add("skip_token", SkipTokenLootModifier.create());
+            add("research_notes", dev.silencebound.maxtech.storage.neoforge.ResearchNotesLootModifier.create());
         }
     }
 }

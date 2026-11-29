@@ -21,12 +21,12 @@ import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.slf4j.Logger;
 
 /**
@@ -38,7 +38,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ChannelPerfGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_100x2x101");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_100x2x101");
     private static final String CHANGE = "perf_channels_cable_change_10k";
     private static final String TRANSFER = "perf_channels_transfer_no_route_work";
     /** As {@code perf_network_cable_change_10k}: the route patch's budget, which the channel recount must fit in. */
@@ -223,7 +223,7 @@ public final class ChannelPerfGameTests {
             PerfBudget.measureUnder(helper, TRANSFER, TRANSFER_BUDGET_NANOS, () -> {
                 StorageTransfer transfer = device.deviceLink().transfer();
                 if (transfer == null) {
-                    throw helper.assertionException(Component.literal("no transfer"));
+                    throw new net.minecraft.gametest.framework.GameTestAssertException("no transfer");
                 }
                 int moved = 0;
                 long started = System.nanoTime();

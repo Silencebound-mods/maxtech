@@ -20,25 +20,24 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.network.chat.Component;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The creative energy source: a network with only the source is online and powered however much it does, an adjacent FE
@@ -46,7 +45,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CreativeEnergyGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String[] NAMES = {"creative_energy_powers_network", "creative_energy_pulled_by_neighbours",
             "creative_energy_has_no_recipe", "creative_energy_pushes_into_machine",
             "creative_energy_push_survives_break_and_place"};
@@ -75,8 +74,9 @@ public final class CreativeEnergyGameTests {
                 .registerEnvironment(MaxtechStorage.id("creative_energy"), StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
@@ -109,7 +109,7 @@ public final class CreativeEnergyGameTests {
             EnergyHandler handler = helper.getLevel().getCapability(Capabilities.Energy.BLOCK,
                     helper.absolutePos(SOURCE), side);
             if (handler == null) {
-                throw helper.assertionException(Component.literal("no FE on " + side));
+                throw new net.minecraft.gametest.framework.GameTestAssertException(("no FE on " + side));
             }
             for (int call = 0; call < 3; call++) {
                 try (Transaction transaction = Transaction.openRoot()) {
@@ -124,9 +124,9 @@ public final class CreativeEnergyGameTests {
     }
 
     private static void noRecipe(GameTestHelper helper) {
-        Identifier item = MaxtechStorage.id("creative_energy_source");
-        for (RecipeHolder<?> holder : helper.getLevel().recipeAccess().recipeMap().values()) {
-            helper.assertTrue(!holder.id().identifier().equals(item), "recipe " + holder.id());
+        ResourceLocation item = MaxtechStorage.id("creative_energy_source");
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            helper.assertTrue(!holder.id().equals(item), "recipe " + holder.id());
         }
         helper.succeed();
     }
@@ -138,8 +138,10 @@ public final class CreativeEnergyGameTests {
     private static void pushesIntoMachine(GameTestHelper helper) {
         helper.setBlock(SOURCE, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
         helper.setBlock(SOURCE.east(), MachineContent.block(MachineKind.LITHOGRAPH));
-        CreativeEnergyBlockEntity source = helper.getBlockEntity(SOURCE, CreativeEnergyBlockEntity.class);
-        StorageMachineBlockEntity lithograph = helper.getBlockEntity(SOURCE.east(), StorageMachineBlockEntity.class);
+        CreativeEnergyBlockEntity source = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, SOURCE, CreativeEnergyBlockEntity.class);
+        StorageMachineBlockEntity lithograph = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, SOURCE.east(), StorageMachineBlockEntity.class);
         int[] runs = new int[1];
         helper.startSequence().thenExecute(() -> {
             helper.assertFalse(source.pushing(), "pushes by default");
@@ -162,10 +164,12 @@ public final class CreativeEnergyGameTests {
     /** Push mode is saved with the block and travels in the dropped item to the next block. */
     private static void pushSurvivesBreakAndPlace(GameTestHelper helper) {
         helper.setBlock(SOURCE, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
-        CreativeEnergyBlockEntity source = helper.getBlockEntity(SOURCE, CreativeEnergyBlockEntity.class);
+        CreativeEnergyBlockEntity source = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, SOURCE, CreativeEnergyBlockEntity.class);
         source.setPushing(true);
         CompoundTag saved = source.saveCustomOnly(helper.getLevel().registryAccess());
-        helper.assertTrue(saved.getBooleanOr("push", false), "push not saved");
+        helper.assertTrue(dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(saved, "push", false),
+                "push not saved");
         helper.getLevel().destroyBlock(helper.absolutePos(SOURCE), true);
         ItemStack item = ItemStack.EMPTY;
         for (ItemEntity drop : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
@@ -175,12 +179,14 @@ public final class CreativeEnergyGameTests {
             }
             drop.discard();
         }
-        TypedEntityData<BlockEntityType<?>> data = item.get(DataComponents.BLOCK_ENTITY_DATA);
+        net.minecraft.world.item.component.CustomData data = item.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
-            throw helper.assertionException(Component.literal("no block entity data on the dropped item"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException(
+                    "no block entity data on the dropped item");
         }
         helper.setBlock(SOURCE, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
-        CreativeEnergyBlockEntity again = helper.getBlockEntity(SOURCE, CreativeEnergyBlockEntity.class);
+        CreativeEnergyBlockEntity again = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, SOURCE, CreativeEnergyBlockEntity.class);
         helper.assertFalse(again.pushing(), "a fresh source pushes");
         data.loadInto(again, helper.getLevel().registryAccess());
         helper.assertTrue(again.pushing(), "push lost through the item");

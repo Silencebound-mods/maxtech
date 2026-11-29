@@ -8,12 +8,12 @@ import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the tank's own steps are root transactions on its journal (ADR-0002).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -179,7 +179,7 @@ public class LibResourceTank<K> implements ResourceTank<K> {
     @Override
     public final void load(ValueInput input) {
         unblock();
-        long amount = input.getLongOr(AMOUNT, 0);
+        long amount = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, AMOUNT, 0);
         Optional<Dynamic<?>> raw = amount > 0 ? input.read(RESOURCE, Codec.PASSTHROUGH) : Optional.empty();
         // Only a full success: a partial result would silently drop what did not decode (a removed mod's component
         // on a fluid, say), so anything less stays unknown as saved.

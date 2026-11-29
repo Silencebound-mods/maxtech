@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.smartlabel;
 
+import net.minecraft.world.ItemInteractionResult;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -17,7 +18,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -27,7 +27,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -108,12 +107,12 @@ public final class SmartLabelBlock extends StorageDeviceBlock {
 
     /** Pops off (and drops with its settings) when the block it sits on goes. */
     @Override
-    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
-            Direction directionToNeighbour, BlockPos neighbourPos, BlockState neighbourState, RandomSource random) {
+    protected BlockState updateShape(BlockState state, Direction directionToNeighbour, BlockState neighbourState,
+            net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
         if (directionToNeighbour == state.getValue(FACING).getOpposite() && !state.canSurvive(level, pos)) {
             return Blocks.AIR.defaultBlockState();
         }
-        return super.updateShape(state, level, ticks, pos, directionToNeighbour, neighbourPos, neighbourState, random);
+        return super.updateShape(state, directionToNeighbour, neighbourState, level, pos, neighbourPos);
     }
 
     @Override
@@ -133,8 +132,8 @@ public final class SmartLabelBlock extends StorageDeviceBlock {
 
     /** A block update names no position, so any may come from the block it sits on: read it again. */
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-            @Nullable Orientation orientation, boolean movedByPiston) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+            boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SmartLabelBlockEntity label) {
             label.worker().targetChanged();
@@ -156,21 +155,21 @@ public final class SmartLabelBlock extends StorageDeviceBlock {
      * each other; sneaking places blocks against the label as usual.
      */
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.isEmpty()) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (stack.is(asItem())) {
-            return InteractionResult.PASS;
+            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         }
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SmartLabelBlockEntity label
                 && NetworkAccess.canConfigure(player, label)) {
             label.setSettings(label.settings().withItem(stack.getItem()));
-            player.sendOverlayMessage(
-                    Component.translatable(SmartLabelContent.SHOWS_ITEM_KEY, stack.getItem().getName(stack)));
+            player.displayClientMessage(
+                    Component.translatable(SmartLabelContent.SHOWS_ITEM_KEY, stack.getItem().getName(stack)), true);
         }
-        return InteractionResult.SUCCESS;
+        return ItemInteractionResult.SUCCESS;
     }
 
     /** Empty-handed: switches to the next {@link LabelMode}. */
@@ -181,8 +180,9 @@ public final class SmartLabelBlock extends StorageDeviceBlock {
                 && NetworkAccess.canConfigure(player, label)) {
             LabelMode next = label.settings().mode().next();
             label.setSettings(label.settings().withMode(next));
-            player.sendOverlayMessage(
-                    Component.translatable(SmartLabelContent.SHOWS_KEY, Component.translatable(next.translationKey())));
+            player.displayClientMessage(
+                    Component.translatable(SmartLabelContent.SHOWS_KEY, Component.translatable(next.translationKey())),
+                    true);
         }
         return InteractionResult.SUCCESS;
     }

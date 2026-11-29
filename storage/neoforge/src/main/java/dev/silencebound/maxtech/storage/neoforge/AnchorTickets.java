@@ -63,7 +63,7 @@ final class AnchorTickets {
         }
         for (Map.Entry<BlockPos, TicketSet> entry : helper.getBlockTickets().entrySet()) {
             if (enabled) {
-                AnchorChunks.seed(level, entry.getKey(), entry.getValue().normal());
+                AnchorChunks.seed(level, entry.getKey(), entry.getValue().nonTicking());
             } else {
                 helper.removeAllTickets(entry.getKey());
             }

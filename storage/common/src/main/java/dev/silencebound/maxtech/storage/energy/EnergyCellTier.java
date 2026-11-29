@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.energy;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.Nullable;
 
@@ -46,7 +46,7 @@ public enum EnergyCellTier implements StringRepresentable {
     }
 
     /** The research unlock a player needs to place a cell of this tier; {@code null} for none. */
-    public @Nullable Identifier unlock() {
+    public @Nullable ResourceLocation unlock() {
         return switch (this) {
             case TIER_1 -> null;
             case TIER_2 -> ResearchGates.ENERGY_CELL_TIER_2;

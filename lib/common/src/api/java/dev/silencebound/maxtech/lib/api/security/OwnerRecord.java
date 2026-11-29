@@ -10,7 +10,7 @@ import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -71,7 +71,7 @@ public record OwnerRecord(UUID owner, String ownerName, List<UUID> trusted, bool
 
     /** Owned by {@code player}, nobody trusted yet, team access on. */
     public static OwnerRecord of(Player player) {
-        return new OwnerRecord(player.getUUID(), player.getGameProfile().name(), List.of(), true);
+        return new OwnerRecord(player.getUUID(), player.getGameProfile().getName(), List.of(), true);
     }
 
     /** Whether someone owns it; an unowned record grants everyone access. */

@@ -97,7 +97,8 @@
         "north": {
           "cullface": "north",
           "neoforge_data": {
-            "light_emission": 15
+            "block_light": 15,
+            "sky_light": 15
           },
           "texture": "#glow"
         }
@@ -114,6 +115,7 @@
       ]
     }
   ],
+  "render_type": "minecraft:cutout",
   "textures": {
     "front": "maxtech_storage:block/machine/lithograph_front",
     "glow": "maxtech_storage:block/machine/lithograph_front_active",

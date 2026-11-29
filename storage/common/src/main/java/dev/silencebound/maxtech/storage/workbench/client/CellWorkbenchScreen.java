@@ -16,7 +16,7 @@ import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import dev.silencebound.maxtech.storage.workbench.CellWorkbenchMenu;
 import dev.silencebound.maxtech.storage.workbench.WorkbenchContent;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -29,7 +29,9 @@ import org.jspecify.annotations.Nullable;
  * allow/deny buttons show only with a filter add-on, the clear-unknown button under the stats only while that filter
  * keeps entries of a removed mod. Everything it shows comes from the synced cell. Client only.
  */
-public final class CellWorkbenchScreen extends AbstractContainerScreen<CellWorkbenchMenu> {
+public final class CellWorkbenchScreen
+        extends
+            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<CellWorkbenchMenu> {
     private static final int STATS_X = 184;
     private static final int STATS_Y = 22;
     private static final int STATS_WIDTH = 64;
@@ -171,8 +173,10 @@ public final class CellWorkbenchScreen extends AbstractContainerScreen<CellWorkb
 
     /** Over a filter entry, names its tag; over the filter area with an empty cursor, says how it works. */
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        super.extractTooltip(graphics, mouseX, mouseY);
+    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
+                .of(portGraphics);
+        super.renderTooltip(portGraphics, mouseX, mouseY);
         CellData data = menu.data();
         if (data == null || !menu.filterShown() || !menu.getCarried().isEmpty()
                 || !ScreenComponents.isHovering(leftPos + CellWorkbenchMenu.FILTER_X,

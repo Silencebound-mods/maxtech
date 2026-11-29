@@ -13,8 +13,8 @@ import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorContent;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorProviderBlockEntity;
@@ -39,7 +39,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,7 +47,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Craft by redstone (M7C item 11): a generator provider set to cobblestone faces a chest that stands in for the machine
@@ -111,26 +111,28 @@ public final class GeneratorGameTests {
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
         helper.setBlock(NetworkGameTests.at(3), GeneratorContent.GENERATOR.get().defaultBlockState()
                 .setValue(GeneratorProviderBlock.FACING, Direction.EAST));
-        GeneratorProviderBlockEntity generator = helper.getBlockEntity(NetworkGameTests.at(3),
-                GeneratorProviderBlockEntity.class);
+        GeneratorProviderBlockEntity generator = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), GeneratorProviderBlockEntity.class);
         generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(COBBLE)));
         return generator;
     }
 
-    private static NetworkState network(GameTestHelper helper, GeneratorProviderBlockEntity generator) {
+    private static NetworkState network(GeneratorProviderBlockEntity generator) {
         NetworkState network = generator.network();
         if (network == null || !network.patterns().isCraftable(COBBLE)) {
-            throw helper.assertionException(Component.literal("the generator is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the generator is in no network");
         }
         return network;
     }
 
     private static TestStorage.TestDevice storage(GameTestHelper helper) {
-        return helper.getBlockEntity(NetworkGameTests.at(2), TestStorage.TestDevice.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                TestStorage.TestDevice.class);
     }
 
     private static ChestBlockEntity chest(GameTestHelper helper) {
-        return helper.getBlockEntity(NetworkGameTests.at(4), ChestBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                ChestBlockEntity.class);
     }
 
     /** Whether the chest gets a redstone signal from any side; only the generator gives one. */
@@ -166,8 +168,8 @@ public final class GeneratorGameTests {
     private static void planStepCollects(GameTestHelper helper) {
         GeneratorProviderBlockEntity generator = setUp(helper, true);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, generator)).thenExecute(() -> {
-            NetworkState network = network(helper, generator);
+        helper.startSequence().thenWaitUntil(() -> network(generator)).thenExecute(() -> {
+            NetworkState network = network(generator);
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 10);
             helper.assertTrue(plan.tree().complete(), "nothing missing: " + plan.tree().missing());
             PlanTree.Step<StackKey> root = plan.tree().steps().getFirst();
@@ -181,7 +183,7 @@ public final class GeneratorGameTests {
         }).thenWaitUntil(
                 () -> helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(id[0]) == null, "the job finished"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, generator);
+                    NetworkState network = network(generator);
                     helper.assertValueEqual(cobble(chest(helper)), 54, "exactly ten taken from the machine");
                     helper.assertValueEqual(network.contents().amount(COBBLE), 10L, "ten in storage");
                     helper.assertValueEqual(generator.logic().remaining(), 0L, "nothing owed");
@@ -194,10 +196,10 @@ public final class GeneratorGameTests {
     private static void nothingArrived(GameTestHelper helper) {
         GeneratorProviderBlockEntity generator = setUp(helper, true);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, generator))
-                .thenExecute(() -> id[0] = submit(network(helper, generator), 4))
+        helper.startSequence().thenWaitUntil(() -> network(generator))
+                .thenExecute(() -> id[0] = submit(network(generator), 4))
                 .thenWaitUntil(() -> helper.assertTrue(signal(helper), "signal on for the job")).thenWaitUntil(() -> {
-                    NetworkState network = network(helper, generator);
+                    NetworkState network = network(generator);
                     CraftingJob job = Objects.requireNonNull(CraftingJobs.get(helper.getLevel()).get(id[0]));
                     List<RequestPayloads.Stuck> stuck = CraftingSession.stuck(network, job,
                             JobQueue.progress(helper.getLevel(), id[0]));
@@ -216,14 +218,14 @@ public final class GeneratorGameTests {
      */
     private static void fullStorageNoDupe(GameTestHelper helper) {
         GeneratorProviderBlockEntity generator = setUp(helper, false);
-        helper.startSequence().thenWaitUntil(() -> network(helper, generator)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(generator)).thenExecute(() -> {
             // Storage with room for exactly three more, filled behind the network's back (no FE spent).
             storage(helper).provider.setDirect(STONE, TestStorage.DEVICE_CAPACITY - 3);
             chest(helper).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
             helper.assertValueEqual(generator.logic().order(UUID.randomUUID(), 10), 10L, "order taken");
         }).thenWaitUntil(() -> helper.assertTrue(generator.logic().stuck() == StuckReason.OUTPUT_BLOCKED,
                 "output blocked: " + generator.logic().stuck())).thenExecute(() -> {
-                    NetworkState network = network(helper, generator);
+                    NetworkState network = network(generator);
                     helper.assertValueEqual(network.contents().amount(COBBLE), 3L, "three stored");
                     helper.assertValueEqual(cobble(chest(helper)), 61, "the rest stays in the machine");
                     helper.assertValueEqual(generator.logic().remaining(), 7L, "seven owed");
@@ -232,7 +234,7 @@ public final class GeneratorGameTests {
                     generator.logic().targetChanged();
                 }).thenWaitUntil(() -> helper.assertValueEqual(generator.logic().remaining(), 0L, "all arrived"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, generator);
+                    NetworkState network = network(generator);
                     helper.assertValueEqual(network.contents().amount(COBBLE), 10L, "ten stored");
                     helper.assertValueEqual(cobble(chest(helper)), 54, "exactly ten taken");
                     helper.assertTrue(generator.logic().stuck() == null, "no longer stuck");
@@ -248,8 +250,8 @@ public final class GeneratorGameTests {
         generator.logic().setSettings(generator.logic().settings().withStrength(7));
         BlockPos at = helper.absolutePos(NetworkGameTests.at(3));
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, generator))
-                .thenExecute(() -> id[0] = submit(network(helper, generator), 5))
+        helper.startSequence().thenWaitUntil(() -> network(generator))
+                .thenExecute(() -> id[0] = submit(network(generator), 5))
                 .thenWaitUntil(() -> helper.assertTrue(signal(helper), "signal on for the job")).thenExecute(() -> {
                     helper.assertValueEqual(helper.getLevel().getSignal(at, Direction.WEST), 7, "strength 7");
                     helper.assertValueEqual(helper.getLevel().getSignal(at, Direction.UP), 0, "only the machine");
@@ -274,8 +276,8 @@ public final class GeneratorGameTests {
     private static void cancelMidRun(GameTestHelper helper) {
         GeneratorProviderBlockEntity generator = setUp(helper, true);
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> network(helper, generator))
-                .thenExecute(() -> id[0] = submit(network(helper, generator), 10))
+        helper.startSequence().thenWaitUntil(() -> network(generator))
+                .thenExecute(() -> id[0] = submit(network(generator), 10))
                 .thenWaitUntil(() -> helper.assertTrue(signal(helper), "signal on for the job")).thenExecute(() -> {
                     helper.assertValueEqual(generator.logic().owed(id[0]), 10L, "ten owed to the job");
                     helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancelled");
@@ -297,14 +299,13 @@ public final class GeneratorGameTests {
         GeneratorProviderBlockEntity generator = setUp(helper, false);
         UUID job = UUID.randomUUID();
         UUID other = UUID.randomUUID();
-        helper.startSequence().thenWaitUntil(() -> network(helper, generator)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> network(generator)).thenExecute(() -> {
             helper.assertValueEqual(generator.logic().order(job, 10), 10L, "order taken");
             helper.assertValueEqual(generator.logic().order(other, 4), 4L, "second order taken");
             CompoundTag saved = generator.saveWithoutMetadata(helper.getLevel().registryAccess());
             GeneratorProviderBlockEntity copy = new GeneratorProviderBlockEntity(generator.getBlockPos(),
                     generator.getBlockState());
-            copy.loadWithComponents(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+            copy.loadWithComponents(saved, helper.getLevel().registryAccess());
             helper.assertValueEqual(copy.logic().owed(job), 10L, "the job's order after a reload");
             helper.assertValueEqual(copy.logic().owed(other), 4L, "the other order after a reload");
             helper.assertValueEqual(copy.logic().remaining(), 14L, "everything owed");
@@ -324,7 +325,8 @@ public final class GeneratorGameTests {
         helper.setBlock(providerAt.north(), Blocks.FURNACE);
         helper.setBlock(providerAt, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.NORTH));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(providerAt, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, providerAt, PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0,
                 PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING, List.of(in(COBBLE), in(COAL)),
                         List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty())));
@@ -336,10 +338,10 @@ public final class GeneratorGameTests {
         provider.logic().slots().setItem(2, PatternItem.encode(cobbleFrom(ItemKey.of(Items.ANDESITE))));
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> {
-            NetworkState network = network(helper, generator);
+            NetworkState network = network(generator);
             helper.assertTrue(network.patterns().isCraftable(STONE), "the stone pattern is on the network");
         }).thenExecute(() -> {
-            NetworkState network = network(helper, generator);
+            NetworkState network = network(generator);
             helper.assertValueEqual(NetworkGameTests.insert(network, COAL, 2), 2L, "coal stored");
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STONE, 2);
             helper.assertTrue(plan.tree().complete(), "nothing missing: " + plan.tree().missing());
@@ -356,7 +358,7 @@ public final class GeneratorGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(id[0]) == null,
                         "the job finished"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, generator);
+                    NetworkState network = network(generator);
                     helper.assertValueEqual(network.contents().amount(STONE), 2L, "two stone stored");
                     helper.assertValueEqual(cobble(chest(helper)), 62, "two cobblestone taken");
                     helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "no cobblestone left over");
@@ -371,8 +373,8 @@ public final class GeneratorGameTests {
         GeneratorProviderBlockEntity generator = setUp(helper, true);
         UUID[] id = new UUID[1];
         UUID gone = UUID.randomUUID();
-        helper.startSequence().thenWaitUntil(() -> network(helper, generator))
-                .thenExecute(() -> id[0] = submit(network(helper, generator), 10))
+        helper.startSequence().thenWaitUntil(() -> network(generator))
+                .thenExecute(() -> id[0] = submit(network(generator), 10))
                 .thenWaitUntil(() -> helper.assertTrue(signal(helper), "signal on for the job")).thenExecute(() -> {
                     helper.assertValueEqual(generator.logic().order(gone, 5), 5L, "an order for an ended job");
                     generator.logic().start(helper.getLevel());
@@ -394,16 +396,16 @@ public final class GeneratorGameTests {
         helper.setBlock(providerAt.north(), Blocks.CHEST);
         helper.setBlock(providerAt, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.NORTH));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(providerAt, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, providerAt, PatternProviderBlockEntity.class);
         ItemStack fromGravel = PatternItem.encode(cobbleFrom(ItemKey.of(Items.GRAVEL)));
         PatternItem.setPriority(fromGravel, patternPriority);
         provider.logic().slots().setItem(0, fromGravel);
         helper.startSequence()
-                .thenWaitUntil(
-                        () -> helper.assertFalse(network(helper, generator).patterns().patternsFor(COBBLE).isEmpty(),
-                                "the pattern is on the network"))
+                .thenWaitUntil(() -> helper.assertFalse(network(generator).patterns().patternsFor(COBBLE).isEmpty(),
+                        "the pattern is on the network"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, generator);
+                    NetworkState network = network(generator);
                     helper.assertValueEqual(NetworkGameTests.insert(network, ItemKey.of(Items.GRAVEL), 4), 4L,
                             "gravel stored");
                     CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 4);
@@ -424,8 +426,7 @@ public final class GeneratorGameTests {
         CompoundTag saved = generator.saveWithoutMetadata(helper.getLevel().registryAccess());
         GeneratorProviderBlockEntity copy = new GeneratorProviderBlockEntity(generator.getBlockPos(),
                 generator.getBlockState());
-        copy.loadWithComponents(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        copy.loadWithComponents(saved, helper.getLevel().registryAccess());
         helper.assertValueEqual(copy.priority(), -42, "priority after a reload");
         GeneratorSettings kept = generator.collectComponents().getOrDefault(ModDataComponents.GENERATOR_SETTINGS.get(),
                 GeneratorSettings.DEFAULT);

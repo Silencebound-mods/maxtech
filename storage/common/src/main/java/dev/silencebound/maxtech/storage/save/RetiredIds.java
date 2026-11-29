@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.save;
 
 import java.util.Map;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Block and item ids that were retired and now name another entry. The loader adds each pair as a registry alias for
@@ -16,15 +16,16 @@ public final class RetiredIds {
      * share moves from the controller into the cell on the controller's first fill
      * ({@link StorageSaveFormats#CAPACITOR_BANKS_TO_CELLS}).
      */
-    public static final Identifier CAPACITOR_BANK = id("controller_capacitor_bank");
+    public static final ResourceLocation CAPACITOR_BANK = id("controller_capacitor_bank");
 
     /** Retired id to the id that replaces it, for blocks and items alike. */
-    public static final Map<Identifier, Identifier> BLOCKS_AND_ITEMS = Map.of(CAPACITOR_BANK, id("energy_cell_tier_1"));
+    public static final Map<ResourceLocation, ResourceLocation> BLOCKS_AND_ITEMS = Map.of(CAPACITOR_BANK,
+            id("energy_cell_tier_1"));
 
     private RetiredIds() {
     }
 
-    private static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath("maxtech_storage", path);
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath("maxtech_storage", path);
     }
 }

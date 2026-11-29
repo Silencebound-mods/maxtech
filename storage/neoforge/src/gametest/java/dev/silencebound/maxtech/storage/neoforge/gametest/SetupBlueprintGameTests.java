@@ -31,7 +31,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.NbtOps;
@@ -53,7 +53,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * Setup blueprints (M7C item 21): copying a group of devices onto the item, pasting it as a ghost, and devices placed
@@ -112,7 +112,7 @@ public final class SetupBlueprintGameTests {
         use(helper, player, item, NetworkGameTests.at(4).south(), Direction.UP, false);
         SetupBlueprint blueprint = item.get(SetupContent.BLUEPRINT.get());
         if (blueprint == null) {
-            throw helper.assertionException(Component.literal("Nothing copied"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("Nothing copied");
         }
         helper.assertValueEqual(blueprint.entries().size(), 4, "three cables and a port");
         helper.assertValueEqual(blueprint.size(), new Vec3i(3, 1, 2), "the box");
@@ -190,7 +190,8 @@ public final class SetupBlueprintGameTests {
         BlockPos builtPos = NetworkGameTests.at(9).south();
         helper.assertBlockPresent(PortContent.PORT.get(), builtPos);
         helper.startSequence().thenWaitUntil(() -> {
-            PortBlockEntity built = helper.getBlockEntity(builtPos, PortBlockEntity.class);
+            PortBlockEntity built = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                    builtPos, PortBlockEntity.class);
             helper.assertValueEqual(built.mode(), PortMode.EXPORT, "the built port's mode");
             helper.assertTrue(built.filter().getItem(0).is(Items.COBBLESTONE), "the built port's filter");
             helper.assertValueEqual(built.label(), DeviceLabel.of("ore", DyeColor.BLUE), "the built port's label");
@@ -217,7 +218,7 @@ public final class SetupBlueprintGameTests {
         NetworkGameTests.controllerEntity(helper, core).setOwner(OwnerRecord.of(owner));
         ControllerClusterGameTests.expansion(helper, core.above(), ExpansionContent.SECURITY_MODULE);
         NetworkGameTests.controllerEntity(helper, core).setSecurity(SecuritySettings.DEFAULT
-                .withPlayer(player.getUUID(), player.getGameProfile().name(), AccessLevel.NONE));
+                .withPlayer(player.getUUID(), player.getGameProfile().getName(), AccessLevel.NONE));
         NetworkGameTests.cables(helper, 2, 4, CableContent.STORAGE_CABLE_TIER_1.type().get());
 
         PortBlockEntity template = port(helper, new BlockPos(6, 1, 8));
@@ -247,10 +248,12 @@ public final class SetupBlueprintGameTests {
                             Vec3.atCenterOf(wall).relative(Direction.NORTH, 0.5), Direction.NORTH, wall, false)));
                     helper.assertBlockPresent(PortContent.PORT.get(), builtPos);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(helper.getBlockEntity(builtPos, PortBlockEntity.class)
+                .thenWaitUntil(() -> helper.assertTrue(dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                        .getBlockEntity(helper, builtPos, PortBlockEntity.class)
                         .network() == NetworkGameTests.state(helper, core), "port joined"))
                 .thenIdle(3).thenExecute(() -> {
-                    PortBlockEntity built = helper.getBlockEntity(builtPos, PortBlockEntity.class);
+                    PortBlockEntity built = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, builtPos, PortBlockEntity.class);
                     helper.assertTrue(!NetworkAccess.canConfigure(player, built), "the player may configure the port");
                     helper.assertValueEqual(built.mode(), PortMode.IMPORT, "the mode without access");
                     helper.assertTrue(built.filter().isBlank(), "the filter without access");
@@ -297,7 +300,7 @@ public final class SetupBlueprintGameTests {
         helper.assertValueEqual(cables[2].subtract(cables[0]), new Vec3i(0, 0, 2), "the row runs along z");
         CableParts parts = StorageCableBlock.parts(helper.getLevel(), cables[2]);
         if (parts == null) {
-            throw helper.assertionException(Component.literal("The last cable has no parts"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("The last cable has no parts");
         }
         useOn(player, new ItemStack(PortContent.PORT_PART_ITEM.get()), cables[2], Direction.NORTH);
         PortPart onNorth = (PortPart) parts.part(Direction.NORTH);
@@ -306,7 +309,7 @@ public final class SetupBlueprintGameTests {
         helper.assertValueEqual(ghosts.ghosts(player.getUUID()).size(), 1, "the ghost after the wrong face");
         useOn(player, new ItemStack(PortContent.PORT_PART_ITEM.get()), cables[2], Direction.EAST);
         if (!(parts.part(Direction.EAST) instanceof PortPart onEast)) {
-            throw helper.assertionException(Component.literal("No part on the turned face"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No part on the turned face");
         }
         helper.assertTrue(ghosts.ghosts(player.getUUID()).isEmpty(), "the finished ghost");
         helper.startSequence()
@@ -389,7 +392,7 @@ public final class SetupBlueprintGameTests {
     @SuppressWarnings("removal") // makeMockServerPlayerInLevel is the way to put a player on the player list
     private static void login(GameTestHelper helper) {
         // Joins through PlayerList.placeNewPlayer, which fires the login event with a connection that has no channels.
-        helper.makeMockServerPlayerInLevel();
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.makeMockServerPlayerInLevel(helper);
         helper.succeed();
     }
 
@@ -434,7 +437,8 @@ public final class SetupBlueprintGameTests {
     private static PortBlockEntity port(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.SOUTH)
                 .setValue(PortBlock.MODE, PortMode.IMPORT));
-        return helper.getBlockEntity(pos, PortBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                PortBlockEntity.class);
     }
 
     private static PortPart portPart(GameTestHelper helper, Player player, int x) {
@@ -443,7 +447,7 @@ public final class SetupBlueprintGameTests {
         if (PartGameTests.part(helper, parts, Direction.NORTH) instanceof PortPart port) {
             return port;
         }
-        throw helper.assertionException(Component.literal("Not a port part at x " + x));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("Not a port part at x " + x));
     }
 
     /** Uses {@code item} on the block at {@code pos} (relative) on {@code face}, as a player would. */

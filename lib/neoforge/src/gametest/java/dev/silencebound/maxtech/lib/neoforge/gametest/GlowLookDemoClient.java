@@ -4,9 +4,8 @@ import dev.silencebound.maxtech.lib.api.client.resource.ResourceLook;
 import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,7 +18,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
  */
 @EventBusSubscriber(modid = ConduitApiGameTests.MOD_ID, value = Dist.CLIENT)
 public final class GlowLookDemoClient {
-    private static final Identifier SPRITE = Identifier.withDefaultNamespace("block/glowstone");
+    private static final ResourceLocation SPRITE = ResourceLocation.withDefaultNamespace("block/glowstone");
     private static final int[] TINTS = {0xFFFFFFFF, 0xFFFF8040, 0xFF60C0FF, 0xFF80FF80};
 
     private GlowLookDemoClient() {
@@ -30,7 +29,8 @@ public final class GlowLookDemoClient {
         ResourceLooks.register(ConduitApiGameTests.TEST_KIND, new ResourceLook<>() {
             @Override
             public TextureAtlasSprite sprite(Integer glow) {
-                return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(SPRITE);
+                return Minecraft.getInstance().getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
+                        .apply(SPRITE);
             }
 
             @Override

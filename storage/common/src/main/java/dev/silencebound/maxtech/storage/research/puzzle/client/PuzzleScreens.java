@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The client side of puzzle play: the screen factory per puzzle id, opened when the server sends
@@ -19,7 +19,7 @@ import net.minecraft.resources.Identifier;
  * Storage's client entrypoint; nothing here loads on a dedicated server. Client thread.
  */
 public final class PuzzleScreens implements PuzzleSessions.ClientHandler {
-    private static final Map<Identifier, Function<PuzzlePayloads.Open, Screen>> FACTORIES = new HashMap<>();
+    private static final Map<ResourceLocation, Function<PuzzlePayloads.Open, Screen>> FACTORIES = new HashMap<>();
 
     private PuzzleScreens() {
     }
@@ -34,7 +34,7 @@ public final class PuzzleScreens implements PuzzleSessions.ClientHandler {
     }
 
     /** Adds the screen for puzzle {@code id}; another puzzle type registers its screen here. */
-    public static void register(Identifier id, Function<PuzzlePayloads.Open, Screen> factory) {
+    public static void register(ResourceLocation id, Function<PuzzlePayloads.Open, Screen> factory) {
         FACTORIES.put(id, factory);
     }
 

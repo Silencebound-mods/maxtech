@@ -1,24 +1,24 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import com.mojang.blaze3d.platform.Transparency;
+import dev.silencebound.maxtech.lib.shim.client.render.Transparency;
 import dev.silencebound.maxtech.storage.network.LinkLook;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import dev.silencebound.maxtech.storage.shim.model.QuadCopies;
+import net.minecraft.world.level.BlockAndTintGetter;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModelPart;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.SimpleModelWrapper;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.client.resources.model.geometry.QuadCollection;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.model.SimpleModelWrapper;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import dev.silencebound.maxtech.storage.shim.model.QuadCollection;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.DynamicBlockStateModel;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -58,7 +58,8 @@ final class LinkLineModel implements DynamicBlockStateModel {
             return base;
         }
         List<BlockStateModelPart> parts = new ArrayList<>();
-        base.collectParts(BlockAndTintGetter.EMPTY, BlockPos.ZERO, state, RandomSource.create(42L), parts);
+        base.collectParts(dev.silencebound.maxtech.storage.shim.model.PortLevels.EMPTY, BlockPos.ZERO, state,
+                RandomSource.create(42L), parts);
         BlockStateModelPart overlay = overlay(parts, line);
         return overlay == null ? base : new LinkLineModel(base, overlay, look);
     }
@@ -87,7 +88,7 @@ final class LinkLineModel implements DynamicBlockStateModel {
     }
 
     private static boolean front(BakedQuad quad) {
-        return LinkLook.isFront(quad.materialInfo().sprite().contents().name());
+        return LinkLook.isFront(quad.getSprite().contents().name());
     }
 
     /**
@@ -95,24 +96,7 @@ final class LinkLineModel implements DynamicBlockStateModel {
      * shading, each corner's UV moved to the same spot of the line's sprite, in the layer the line's pixels ask for.
      */
     static BakedQuad copy(BakedQuad quad, Material.Baked line) {
-        BakedQuad.MaterialInfo from = quad.materialInfo();
-        TextureAtlasSprite source = from.sprite();
-        TextureAtlasSprite target = line.sprite();
-        Transparency transparency = target.contents().transparency();
-        BakedQuad.MaterialInfo info = BakedQuad.MaterialInfo.of(line, transparency, from.tintIndex(), from.shade(),
-                from.lightEmission(), from.ambientOcclusion());
-        return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
-                move(quad.packedUV0(), source, target), move(quad.packedUV1(), source, target),
-                move(quad.packedUV2(), source, target), move(quad.packedUV3(), source, target), quad.direction(), info,
-                quad.bakedNormals(), quad.bakedColors());
-    }
-
-    /** {@code packed}, a UV on {@code source} in the atlas, moved to the same spot of {@code target}. */
-    private static long move(long packed, TextureAtlasSprite source, TextureAtlasSprite target) {
-        float u = (UVPair.unpackU(packed) - source.getU0()) / (source.getU1() - source.getU0());
-        float v = (UVPair.unpackV(packed) - source.getV0()) / (source.getV1() - source.getV0());
-        return UVPair.pack(target.getU0() + u * (target.getU1() - target.getU0()),
-                target.getV0() + v * (target.getV1() - target.getV0()));
+        return QuadCopies.copy(quad, line.sprite(), (u, v) -> new float[]{u, v});
     }
 
     @Override

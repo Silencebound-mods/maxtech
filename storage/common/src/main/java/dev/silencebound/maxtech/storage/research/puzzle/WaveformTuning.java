@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.research.puzzle;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Waveform tuning (signal and wireless nodes): turn the frequency, amplitude and (from medium up) phase dials until the
@@ -15,7 +15,7 @@ import net.minecraft.resources.Identifier;
  * {@link #SOLVED_ERROR}; the start is at least {@link #START_ERROR} away.
  */
 public final class WaveformTuning implements PuzzleType<WaveformTuning.Puzzle> {
-    public static final Identifier ID = MaxtechStorage.id("waveform_tuning");
+    public static final ResourceLocation ID = MaxtechStorage.id("waveform_tuning");
     public static final int DIALS = 3;
     public static final int FREQUENCY = 0;
     public static final int AMPLITUDE = 1;
@@ -28,7 +28,7 @@ public final class WaveformTuning implements PuzzleType<WaveformTuning.Puzzle> {
     private static final int[] PHASE_STEPS = {1, 8, 16};
 
     @Override
-    public Identifier id() {
+    public ResourceLocation id() {
         return ID;
     }
 

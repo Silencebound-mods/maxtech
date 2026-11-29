@@ -72,7 +72,7 @@ public final class RuleHistory {
     /** An entry by {@code player} at the current game time and server clock. */
     static HistoryEntry entry(Player player, List<GraphChange> changes) {
         return new HistoryEntry(player.level().getGameTime(), System.currentTimeMillis(), Optional.of(player.getUUID()),
-                player.getGameProfile().name(), changes);
+                player.getGameProfile().getName(), changes);
     }
 
     /**

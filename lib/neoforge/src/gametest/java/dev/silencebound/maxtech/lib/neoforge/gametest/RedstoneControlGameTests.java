@@ -13,14 +13,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -31,14 +31,13 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
-import net.minecraft.world.level.redstone.Orientation;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,17 +50,16 @@ public final class RedstoneControlGameTests {
     private static final String[] NAMES = {"redstone_control_modes", "redstone_control_pulse", "redstone_control_save",
             "redstone_control_wakes", "redstone_control_build_limit", "redstone_control_unloaded"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
-            Registries.TEST_FUNCTION);
+            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechLib.MOD_ID, Registries.BLOCK);
     static final RegistryEntry<Block, MachineBlock> BLOCK = BLOCKS.register("test_redstone_machine",
-            id -> new MachineBlock(
-                    BlockBehaviour.Properties.of().strength(1.5F).setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new MachineBlock(BlockBehaviour.Properties.of().strength(1.5F)));
     private static final Registrar<BlockEntityType<?>> ENTITIES = Registrars.create(MaxtechLib.MOD_ID,
             Registries.BLOCK_ENTITY_TYPE);
-    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineEntity>> ENTITY = ENTITIES
-            .register("test_redstone_machine", () -> new BlockEntityType<>(MachineEntity::new, Set.of(BLOCK.get())));
+    static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineEntity>> ENTITY = ENTITIES.register(
+            "test_redstone_machine", () -> new BlockEntityType<>(MachineEntity::new, Set.of(BLOCK.get()), null));
 
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
     private static final BlockPos MACHINE = new BlockPos(1, 0, 1);
     /** On the machine's east side, attached to it. */
     private static final BlockPos LEVER = MACHINE.east();
@@ -82,9 +80,12 @@ public final class RedstoneControlGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("redstone_control"));
         for (String name : NAMES) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, STRUCTURE, 20, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, STRUCTURE, 20, 0, true)));
         }
     }
 
@@ -94,7 +95,7 @@ public final class RedstoneControlGameTests {
         helper.setBlock(LEVER, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.WALL)
                 .setValue(LeverBlock.FACING, Direction.EAST));
         if (!(helper.getLevel().getBlockEntity(helper.absolutePos(MACHINE)) instanceof MachineEntity machine)) {
-            throw helper.assertionException("No machine block entity");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("No machine block entity");
         }
         helper.assertFalse(machine.redstone.powered(), "powered before the lever");
         return machine;
@@ -224,7 +225,7 @@ public final class RedstoneControlGameTests {
      */
     private static void buildLimit(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        int top = level.getMaxY() - helper.absolutePos(BlockPos.ZERO).getY();
+        int top = (level.getMaxBuildHeight() - 1) - helper.absolutePos(BlockPos.ZERO).getY();
         BlockPos machineRelative = new BlockPos(MACHINE.getX(), top, MACHINE.getZ());
         BlockPos leverRelative = machineRelative.east();
         helper.setBlock(machineRelative, BLOCK.get().defaultBlockState());
@@ -232,9 +233,11 @@ public final class RedstoneControlGameTests {
                 .setValue(LeverBlock.FACING, Direction.EAST));
         try {
             if (!(level.getBlockEntity(helper.absolutePos(machineRelative)) instanceof MachineEntity machine)) {
-                throw helper.assertionException("No machine block entity at the build limit");
+                throw new net.minecraft.gametest.framework.GameTestAssertException(
+                        "No machine block entity at the build limit");
             }
-            helper.assertValueEqual(helper.absolutePos(machineRelative).getY(), level.getMaxY(), "machine height");
+            helper.assertValueEqual(helper.absolutePos(machineRelative).getY(), (level.getMaxBuildHeight() - 1),
+                    "machine height");
             RedstoneControl control = machine.redstone;
             control.setMode(RedstoneMode.HIGH);
             helper.pullLever(leverRelative);
@@ -302,8 +305,8 @@ public final class RedstoneControlGameTests {
         }
 
         @Override
-        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
-                @Nullable Orientation orientation, boolean movedByPiston) {
+        protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos orientation,
+                boolean movedByPiston) {
             if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof MachineEntity machine) {
                 machine.redstone.neighbourChanged(level, pos);
             }
@@ -334,14 +337,20 @@ public final class RedstoneControlGameTests {
         }
 
         @Override
-        protected void saveAdditional(ValueOutput out) {
-            super.saveAdditional(out);
+        protected void saveAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueOutput out = dev.silencebound.maxtech.lib.shim.saving.TagValueOutput
+                    .wrap(dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.saveAdditional(portTag, portRegistries);
             redstone.save(out.child("redstone"));
         }
 
         @Override
-        protected void loadAdditional(ValueInput in) {
-            super.loadAdditional(in);
+        protected void loadAdditional(net.minecraft.nbt.CompoundTag portTag,
+                net.minecraft.core.HolderLookup.Provider portRegistries) {
+            ValueInput in = dev.silencebound.maxtech.lib.shim.saving.TagValueInput.create(
+                    dev.silencebound.maxtech.lib.shim.saving.PortSaving.reporter(this), portRegistries, portTag);
+            super.loadAdditional(portTag, portRegistries);
             in.child("redstone").ifPresent(redstone::load);
         }
     }

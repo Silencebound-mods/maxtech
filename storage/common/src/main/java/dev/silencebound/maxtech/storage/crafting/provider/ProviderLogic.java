@@ -48,12 +48,12 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
@@ -65,21 +65,21 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the provider puts inputs into machines and pulls outputs through NeoForge transfer handlers in
 // transactions (PRD 7.2: every transfer is a transaction against the real handlers).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above; FE is the transfer API's energy handler, read to tell a machine without power (M7C item 9).
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -117,7 +117,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ProviderLogic implements PatternProvider, PatternDispatch, PatternPriorities {
     /** The research unlock that opens the extra slots (area D's Crafting branch). */
-    public static final Identifier EXTRA_SLOTS_GATE = ResearchGates.PROVIDER_SLOTS;
+    public static final ResourceLocation EXTRA_SLOTS_GATE = ResearchGates.PROVIDER_SLOTS;
     public static final int BASE_SLOTS = 9;
     /** Slots the container has: nine, plus the most {@code crafting.providerExtraSlots} allows. */
     public static final int MAX_SLOTS = 36;
@@ -855,12 +855,11 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         int found = pattern.kind() == CraftingPattern.Kind.CRAFTING ? 1 : DEFAULT_TICKS;
         ServerLevel current = level;
         if (current != null && pattern.recipe().isPresent()) {
-            Optional<RecipeHolder<?>> holder = current.recipeAccess()
-                    .byKey(ResourceKey.create(Registries.RECIPE, pattern.recipe().get()));
+            Optional<RecipeHolder<?>> holder = current.getRecipeManager().byKey(pattern.recipe().get());
             if (holder.isPresent()) {
                 Recipe<?> recipe = holder.get().value();
                 found = switch (recipe) {
-                    case AbstractCookingRecipe cooking -> cooking.cookingTime();
+                    case AbstractCookingRecipe cooking -> cooking.getCookingTime();
                     case StorageMachineRecipe machine -> machine.duration();
                     case CraftingRecipe crafting -> 1;
                     default -> found;
@@ -1049,7 +1048,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         CachedBlockLookup<EnergyHandler> cache = machineEnergy;
         if (cache == null) {
             cache = Platform.get().capabilities()
-                    .sided(Identifier.fromNamespaceAndPath("neoforge", "energy_handler"), EnergyHandler.class)
+                    .sided(ResourceLocation.fromNamespaceAndPath("maxtech_lib", "energy_handler"), EnergyHandler.class)
                     .cache(current, target(), null, () -> !device.isRemoved(), () -> {
                     });
             machineEnergy = cache;
@@ -1277,7 +1276,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
 
     /** Writes the patterns, the blocking setting, the lock and the batches in flight. */
     public void save(ValueOutput output) {
-        ContainerHelper.saveAllItems(output.child(SLOTS), slots.getItems());
+        dev.silencebound.maxtech.lib.shim.saving.PortSaving.saveAllItems(output.child(SLOTS), slots.getItems());
         output.putBoolean(BLOCKING, blocking);
         if (lockMode != LockMode.NONE) {
             output.putInt(LOCK, lockMode.id());
@@ -1316,19 +1315,22 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     /** Reads what {@link #save} wrote, without saving or telling the network. */
     public void load(ValueInput input) {
         slots.getItems().clear();
-        input.child(SLOTS).ifPresent(child -> ContainerHelper.loadAllItems(child, slots.getItems()));
-        blocking = input.getBooleanOr(BLOCKING, true);
-        lockMode = LockMode.byId(input.getIntOr(LOCK, LockMode.NONE.id()));
-        lockPowered = input.getBooleanOr(LOCK_POWERED, false);
+        input.child(SLOTS).ifPresent(
+                child -> dev.silencebound.maxtech.lib.shim.saving.PortSaving.loadAllItems(child, slots.getItems()));
+        blocking = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, BLOCKING, true);
+        lockMode = LockMode
+                .byId(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(input, LOCK, LockMode.NONE.id()));
+        lockPowered = dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, LOCK_POWERED, false);
         lockStale = !lockMode.redstone();
-        awaitingPulse = lockMode == LockMode.UNTIL_PULSE && input.getBooleanOr(LOCK_PULSE, false);
+        awaitingPulse = lockMode == LockMode.UNTIL_PULSE
+                && dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(input, LOCK_PULSE, false);
         // A result whose key no longer loads (a removed mod) cannot come back: the lock is dropped.
         Expected result = lockMode == LockMode.UNTIL_RESULT
                 ? input.read(LOCK_RESULT, Expected.CODEC).orElse(null)
                 : null;
         resultKey = result == null ? null : result.key();
         resultOwed = result == null ? 0 : result.amount();
-        lastDispatch = input.getLongOr(LAST_DISPATCH, 0L);
+        lastDispatch = dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, LAST_DISPATCH, 0L);
         batches.clear();
         expected.clear();
         inFlight = 0;
@@ -1378,7 +1380,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /** Reads {@link #write}'s components (a placed item), replacing the patterns and the setting. */
-    public void read(DataComponentGetter components) {
+    public void read(DataComponentHolder components) {
         NonNullList<ItemStack> held = NonNullList.withSize(MAX_SLOTS, ItemStack.EMPTY);
         ItemContainerContents contents = components.get(DataComponents.CONTAINER);
         if (contents != null) {

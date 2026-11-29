@@ -2,11 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "D": "#maxtech_storage:display_glass",
-    "L": "#maxtech_storage:basic_logic_processor",
-    "O": "#maxtech_storage:oscillator",
-    "P": "#c:plates/signal_alloy",
-    "R": "#c:dusts/redstone"
+    "D": {
+      "tag": "maxtech_storage:display_glass"
+    },
+    "L": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    },
+    "O": {
+      "tag": "maxtech_storage:oscillator"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
   },
   "pattern": [
     "PDP",
@@ -14,6 +24,7 @@
     "PRP"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:logic_remote"
   }
 }

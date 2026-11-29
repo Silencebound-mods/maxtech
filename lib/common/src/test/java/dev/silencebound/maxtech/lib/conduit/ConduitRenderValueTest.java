@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.util.stream.Stream;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,7 +20,8 @@ class ConduitRenderValueTest {
     void nonZeroValuesRoundTrip() {
         for (int value : new int[]{1, -1, 0x3366CC, Integer.MIN_VALUE}) {
             CompoundTag tag = write(value);
-            assertEquals(value, tag.getIntOr("render_value", 0), "saved key");
+            assertEquals(value, dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(tag, "render_value", 0),
+                    "saved key");
             assertEquals(value, read(tag));
         }
     }

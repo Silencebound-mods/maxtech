@@ -34,8 +34,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -48,9 +48,9 @@ import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The pattern provider and the crafting assembler (M7c area B) against real machines, driven through
@@ -131,7 +131,8 @@ public final class ProviderGameTests {
             List<CraftingPattern> patterns) {
         helper.setBlock(pos,
                 ProviderContent.PROVIDER.get().defaultBlockState().setValue(PatternProviderBlock.FACING, facing));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(pos, PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, pos, PatternProviderBlockEntity.class);
         for (int i = 0; i < patterns.size(); i++) {
             provider.logic().slots().setItem(i, PatternItem.encode(patterns.get(i)));
         }
@@ -152,7 +153,8 @@ public final class ProviderGameTests {
     }
 
     private static <T extends BlockEntity> T machine(GameTestHelper helper, Class<T> type) {
-        return helper.getBlockEntity(NetworkGameTests.at(4), type);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                type);
     }
 
     /**
@@ -249,8 +251,8 @@ public final class ProviderGameTests {
         }
         CraftingPattern cake = new CraftingPattern(CraftingPattern.Kind.CRAFTING, cells,
                 List.of(new PatternOutput(ItemKey.of(Items.CAKE), 1, 1f)),
-                Optional.of(Identifier.withDefaultNamespace("crafting")),
-                Optional.of(Identifier.withDefaultNamespace("cake")));
+                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
+                Optional.of(ResourceLocation.withDefaultNamespace("cake")));
         helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
         PatternProviderBlockEntity provider = setUp(helper, List.of(cake));
         helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
@@ -277,8 +279,8 @@ public final class ProviderGameTests {
         StackKey log = ItemKey.of(Items.OAK_LOG);
         CraftingPattern planks = new CraftingPattern(CraftingPattern.Kind.CRAFTING, List.of(in(log, 1)),
                 List.of(new PatternOutput(ItemKey.of(Items.OAK_PLANKS), 4, 1f)),
-                Optional.of(Identifier.withDefaultNamespace("crafting")),
-                Optional.of(Identifier.withDefaultNamespace("oak_planks")));
+                Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
+                Optional.of(ResourceLocation.withDefaultNamespace("oak_planks")));
         long cost = StorageServerConfig.CRAFTING_ASSEMBLER_ENERGY_PER_CRAFT.getAsLong();
         helper.assertTrue(cost > 0, "the default costs FE");
         BlockPos core = NetworkGameTests.controller(helper, 1);
@@ -288,8 +290,8 @@ public final class ProviderGameTests {
         helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
         helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
             NetworkState network = network(helper, provider);
-            CraftingAssemblerBlockEntity assembler = helper.getBlockEntity(NetworkGameTests.at(4),
-                    CraftingAssemblerBlockEntity.class);
+            CraftingAssemblerBlockEntity assembler = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, NetworkGameTests.at(4), CraftingAssemblerBlockEntity.class);
             long before = network.storedEnergy();
             Object2LongOpenHashMap<StackKey> logs = inputs(log, 8);
             int sent = CraftingDispatcher.dispatch(network, planks, 8, logs, DispatchStrategy.FASTEST);
@@ -415,8 +417,10 @@ public final class ProviderGameTests {
                     "four more");
             helper.assertValueEqual(first.logic().inFlight(), 3, "fastest: the idle one takes three");
             helper.assertValueEqual(second.logic().inFlight(), 3, "fastest: the busy one takes one");
-            int inFurnaces = helper.getBlockEntity(firstFurnace, FurnaceBlockEntity.class).getItem(0).getCount()
-                    + helper.getBlockEntity(secondFurnace, FurnaceBlockEntity.class).getItem(0).getCount();
+            int inFurnaces = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, firstFurnace, FurnaceBlockEntity.class).getItem(0).getCount()
+                    + dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, secondFurnace, FurnaceBlockEntity.class).getItem(0).getCount();
             helper.assertValueEqual(inFurnaces, 8, "every raw iron in a furnace");
         }).thenSucceed();
     }
@@ -489,7 +493,8 @@ public final class ProviderGameTests {
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(3), InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = helper.getBlockEntity(NetworkGameTests.at(3), InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(3), InterfaceBlockEntity.class);
         long[] delivered = new long[1];
         CraftingDeliveries.Listener listener = new CraftingDeliveries.Listener() {
             @Override
@@ -536,7 +541,8 @@ public final class ProviderGameTests {
             helper.assertTrue(drop.get(DataComponents.CONTAINER) != null, "the patterns are in the item");
             BlockPos other = NetworkGameTests.at(5);
             helper.setBlock(other, ProviderContent.PROVIDER.get());
-            PatternProviderBlockEntity placed = helper.getBlockEntity(other, PatternProviderBlockEntity.class);
+            PatternProviderBlockEntity placed = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                    .getBlockEntity(helper, other, PatternProviderBlockEntity.class);
             placed.applyComponents(drop.getComponents(), DataComponentPatch.EMPTY);
             helper.assertTrue(pattern.equals(PatternItem.pattern(placed.logic().slots().getItem(0))),
                     "the pattern came back");

@@ -21,10 +21,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -86,7 +86,7 @@ final class SensorReading {
         // Signals are asked of the target with the direction from the sensor to it, as a neighbour's power is.
         redstone = level.getSignal(target, towards);
         hasComparator = state.hasAnalogOutputSignal();
-        comparator = hasComparator ? state.getAnalogOutputSignal(level, target, towards.getOpposite()) : 0;
+        comparator = hasComparator ? state.getAnalogOutputSignal(level, target) : 0;
         hasEnergy = energyHandler != null;
         // MU (MLE item 4): a Storage block's own, another mod's FE at Lib's rate.
         if (energyHandler instanceof FeView view) {
@@ -248,7 +248,7 @@ final class SensorReading {
         if (value instanceof Integer number) {
             return number;
         }
-        return property.getPossibleValues().indexOf(value);
+        return java.util.List.copyOf(property.getPossibleValues()).indexOf(value);
     }
 
     private static <T extends Comparable<T>> String stateText(BlockState state, Property<T> property) {

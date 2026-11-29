@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.port;
 
+import net.minecraft.world.ItemInteractionResult;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -17,8 +18,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -114,7 +115,7 @@ public final class PortPart extends CablePart implements PortDevice {
 
     @Override
     public boolean stillValid(Player player) {
-        return !isRemoved() && player.isWithinBlockInteractionRange(pos(), PortBlockEntity.RANGE_BUFFER);
+        return !isRemoved() && player.canInteractWithBlock(pos(), PortBlockEntity.RANGE_BUFFER);
     }
 
     @Override
@@ -147,14 +148,14 @@ public final class PortPart extends CablePart implements PortDevice {
 
     /** A wrench switches the mode, as on the block. */
     @Override
-    public InteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
+    public ItemInteractionResult useItemOn(ItemStack stack, Player player, InteractionHand hand) {
         if (!stack.is(ToolTags.ACTS_AS_WRENCH)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (!player.level().isClientSide() && NetworkAccess.canConfigure(player, this)) {
             setMode(mode.next());
         }
-        return InteractionResult.SUCCESS;
+        return ItemInteractionResult.SUCCESS;
     }
 
     /** The part's item with its filter, mode and speed cards ({@link PortItems}). */
@@ -183,7 +184,7 @@ public final class PortPart extends CablePart implements PortDevice {
     @Override
     protected void load(ValueInput input) {
         super.load(input);
-        mode = PortMode.byName(input.getStringOr(MODE, ""));
+        mode = PortMode.byName(dev.silencebound.maxtech.lib.shim.saving.Nbt.getStringOr(input, MODE, ""));
         worker.load(input);
     }
 }

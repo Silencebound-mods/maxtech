@@ -16,12 +16,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.RecipeBookCategory;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.SoundType;
@@ -54,11 +53,6 @@ public final class MachineContent {
     private static final Map<MachineKind, RegistryEntry<RecipeSerializer<?>, RecipeSerializer<StorageMachineRecipe>>> RECIPE_SERIALIZERS = new EnumMap<>(
             MachineKind.class);
 
-    /** Every Storage machine recipe reports this category; none shows in the vanilla recipe book. */
-    public static final RegistryEntry<RecipeBookCategory, RecipeBookCategory> BOOK_CATEGORY = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.RECIPE_BOOK_CATEGORY)
-            .register("machine", RecipeBookCategory::new);
-
     public static final BlockEntry<StorageMachineBlock, StorageMachineItem> FUEL_GENERATOR = machine(
             MachineKind.FUEL_GENERATOR, "Fuel Generator", "ICI", "IFI", "IRI");
     public static final BlockEntry<StorageMachineBlock, StorageMachineItem> LITHOGRAPH = machine(MachineKind.LITHOGRAPH,
@@ -75,11 +69,11 @@ public final class MachineContent {
                         Character.toUpperCase(mode.charAt(0)) + mode.substring(1));
             }
             if (kind.processes()) {
-                Identifier id = MaxtechStorage.id(kind.id());
+                ResourceLocation id = MaxtechStorage.id(kind.id());
                 RECIPE_TYPES.put(kind, TYPES.register(kind.id(), () -> RecipeType.simple(id)));
                 RECIPE_SERIALIZERS.put(kind,
-                        SERIALIZERS.register(kind.id(), () -> new RecipeSerializer<>(StorageMachineRecipe.codec(kind),
-                                StorageMachineRecipe.streamCodec(kind))));
+                        SERIALIZERS.register(kind.id(), () -> dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers
+                                .of(StorageMachineRecipe.codec(kind), StorageMachineRecipe.streamCodec(kind))));
             }
         }
         ModContent.CONTENT.itemTag(MASKS, MaterialTags.component("logic_mask"), MaterialTags.component("memory_mask"),
@@ -152,7 +146,7 @@ public final class MachineContent {
         BLOCKS.put(kind, entry);
         RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageMachineBlockEntity>> type = BLOCK_ENTITY_TYPES
                 .<BlockEntityType<StorageMachineBlockEntity>>register(kind.id(),
-                        () -> new BlockEntityType<>(MachineContent::create, Set.of(entry.get())));
+                        () -> new BlockEntityType<>(MachineContent::create, Set.of(entry.get()), null));
         BLOCK_ENTITIES.put(kind, type);
         return entry;
     }

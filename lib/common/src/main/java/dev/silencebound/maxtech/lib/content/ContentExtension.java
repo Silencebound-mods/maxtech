@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 
 /**
@@ -29,7 +29,7 @@ public interface ContentExtension {
      * sections leave them out. Called on the datagen thread once registries are frozen.
      */
     default void indexMaterials(String modId, JsonObject materials, Map<String, String> formFolders,
-            Set<Identifier> listed) {
+            Set<ResourceLocation> listed) {
     }
 
     /** Whether the index's {@value ContentIndex#FLUIDS} section leaves {@code fluid} to {@link #indexMaterials}. */

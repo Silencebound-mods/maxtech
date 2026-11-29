@@ -32,14 +32,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -60,7 +60,9 @@ import org.jspecify.annotations.Nullable;
  * toggles) asks for one edit of its filter. A definition with a side config ({@code MenuDefinition.Builder.sideConfig})
  * gets one side tab whose flyout holds that faces node. Lib binds it to each registered definition. Client only.
  */
-public final class ToolkitScreen<H> extends AbstractContainerScreen<DefinedMenu<H>> {
+public final class ToolkitScreen<H>
+        extends
+            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<DefinedMenu<H>> {
     /** Room between a status dot and its text. */
     private static final int DOT_GAP = 3;
     /** The side config tab's icon: a block net. */
@@ -432,7 +434,8 @@ public final class ToolkitScreen<H> extends AbstractContainerScreen<DefinedMenu<
                 if (tank.button() >= 0 && tank.widget().isMouseOver(event.x(), event.y())
                         && !menu.getCarried().isEmpty()) {
                     minecraft.gameMode.handleInventoryButtonClick(menu.containerId, tank.button());
-                    AbstractWidget.playButtonClickSound(minecraft.getSoundManager());
+                    dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget
+                            .playButtonClickSound(minecraft.getSoundManager());
                     return true;
                 }
             }

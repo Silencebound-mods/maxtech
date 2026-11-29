@@ -25,13 +25,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -43,7 +43,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -53,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class EnergyDiagnosticsGameTests {
-    private static final Identifier STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
     private static final String KNOWN = "energy_readout_known_setup";
     private static final String NO_WAKE = "energy_readout_never_wakes";
     private static final BlockPos MACHINE = new BlockPos(1, 1, 1);
@@ -61,14 +61,14 @@ public final class EnergyDiagnosticsGameTests {
     private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry().registrar(MaxtechLib.MOD_ID,
             Registries.BLOCK);
     private static final RegistryEntry<Block, EndpointBlock> ENDPOINT_BLOCK = BLOCKS.register("test_energy_endpoint",
-            id -> new EndpointBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id))));
+            id -> new EndpointBlock(BlockBehaviour.Properties.of()));
     private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
             .registrar(MaxtechLib.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
     private static final RegistryEntry<BlockEntityType<?>, BlockEntityType<EndpointEntity>> ENDPOINT_ENTITY = BLOCK_ENTITIES
             .register("test_energy_endpoint",
-                    () -> new BlockEntityType<>(EndpointEntity::new, Set.of(ENDPOINT_BLOCK.get())));
+                    () -> new BlockEntityType<>(EndpointEntity::new, Set.of(ENDPOINT_BLOCK.get()), null));
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechLib.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechLib.MOD_ID, dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         EnergyConfigEnvironment.init();
@@ -92,9 +92,12 @@ public final class EnergyDiagnosticsGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event
                 .registerEnvironment(MaxtechLib.id("energy_diagnostics"), new EnergyConfigEnvironment("", ""));
         for (String name : new String[]{KNOWN, NO_WAKE}) {
-            Identifier id = MaxtechLib.id(name);
-            event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id),
-                    new TestData<>(environment, STRUCTURE, 200, 0, true)));
+            ResourceLocation id = MaxtechLib.id(name);
+            event.registerTest(id,
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(
+                                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION, id),
+                            new TestData<>(environment, STRUCTURE, 200, 0, true)));
         }
     }
 
@@ -107,7 +110,8 @@ public final class EnergyDiagnosticsGameTests {
     /** The test machine at {@link #MACHINE}, its consumer demanding {@code demand} MU/t, joined to {@code network}. */
     private static EnergyEndpoint machine(GameTestHelper helper, EnergyNetwork network, long demand) {
         helper.setBlock(MACHINE, ENDPOINT_BLOCK.get());
-        EnergyEndpoint endpoint = helper.getBlockEntity(MACHINE, EndpointEntity.class).endpoint;
+        EnergyEndpoint endpoint = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                MACHINE, EndpointEntity.class).endpoint;
         endpoint.setDemand(demand);
         network.add(endpoint);
         return endpoint;

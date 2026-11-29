@@ -22,11 +22,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
-import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
-import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
-import dev.silencebound.maxtech.storage.display.client.DisplayPreviewRenderer;
-import dev.silencebound.maxtech.storage.display.client.DisplayPreviewState;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
  * The display panels' client glue: registers the panel block entity renderer, and draws display parts, which live in
@@ -46,12 +43,8 @@ final class DisplayClient {
 
     @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(DisplayContent.PANEL_BLOCK_ENTITY.get(), DisplayPanelRenderer::new);
-    }
-
-    @SubscribeEvent
-    static void registerPictures(RegisterPictureInPictureRenderersEvent event) {
-        event.register(DisplayPreviewState.class, DisplayPreviewRenderer::new);
+        event.registerBlockEntityRenderer(DisplayContent.PANEL_BLOCK_ENTITY.get(),
+                dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer.of(DisplayPanelRenderer::new));
     }
 
     @SubscribeEvent
@@ -62,8 +55,7 @@ final class DisplayClient {
 
     // A part of another level (the client switched dimensions) is skipped: levels are compared by identity.
     @SuppressWarnings("ReferenceEquality")
-    @SubscribeEvent
-    static void extract(ExtractLevelRenderStateEvent event) {
+    static void extract(RenderLevelStageEvent event) {
         // Last frame's quads are drawn by now; the panels' renderer and the parts reuse them this frame.
         ScreenPainter.beginFrame();
         VISIBLE.clear();
@@ -72,16 +64,17 @@ final class DisplayClient {
             return;
         }
         DisplayClientParts.prune(false);
-        Vec3 camera = event.getRenderState().cameraRenderState.pos;
-        long gameTime = event.getLevel().getGameTime();
-        time = gameTime + event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        Vec3 camera = event.getCamera().getPosition();
+        long gameTime = net.minecraft.client.Minecraft.getInstance().level.getGameTime();
+        time = gameTime + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (Reference2ObjectMap.Entry<DisplayPart, AABB> entry : Reference2ObjectMaps.fastIterable(parts)) {
             DisplayPart part = entry.getKey();
             AABB box = entry.getValue();
             double dx = box.minX + 0.5 - camera.x;
             double dy = box.minY + 0.5 - camera.y;
             double dz = box.minZ + 0.5 - camera.z;
-            if (part.host().level() != event.getLevel() || dx * dx + dy * dy + dz * dz >= VIEW_DISTANCE * VIEW_DISTANCE
+            if (part.host().level() != net.minecraft.client.Minecraft.getInstance().level
+                    || dx * dx + dy * dy + dz * dz >= VIEW_DISTANCE * VIEW_DISTANCE
                     || !event.getFrustum().isVisible(box)) {
                 continue;
             }
@@ -94,11 +87,15 @@ final class DisplayClient {
     }
 
     @SubscribeEvent
-    static void submit(SubmitCustomGeometryEvent event) {
+    static void submit(RenderLevelStageEvent event) {
+        if (!event.getStage().equals(RenderLevelStageEvent.Stage.AFTER_PARTICLES)) {
+            return;
+        }
+        extract(event);
         if (VISIBLE.isEmpty()) {
             return;
         }
-        Vec3 camera = event.getLevelRenderState().cameraRenderState.pos;
+        Vec3 camera = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         for (int i = 0; i < VISIBLE.size(); i++) {
             DisplayPart part = VISIBLE.get(i);
@@ -110,9 +107,12 @@ final class DisplayClient {
             double x = pos.getX() + 0.5 + face.getStepX() * 0.501 - PART_HALF * (right.getStepX() + up.getStepX());
             double y = pos.getY() + 0.5 + face.getStepY() * 0.501 - PART_HALF * (right.getStepY() + up.getStepY());
             double z = pos.getZ() + 0.5 + face.getStepZ() * 0.501 - PART_HALF * (right.getStepZ() + up.getStepZ());
-            ScreenPainter.submit(pose, event.getSubmitNodeCollector(), Minecraft.getInstance().font,
-                    new ScreenPainter.Frame(x - camera.x, y - camera.y, z - camera.z, face, 0.75F, 0.75F,
-                            ScreenPainter.PART_BEZEL),
+            ScreenPainter.submit(pose,
+                    dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector.of(
+                            net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource(),
+                            net.minecraft.client.Minecraft.getInstance().font, true),
+                    Minecraft.getInstance().font, new ScreenPainter.Frame(x - camera.x, y - camera.y, z - camera.z,
+                            face, 0.75F, 0.75F, ScreenPainter.PART_BEZEL),
                     part.view(), part.settings(), time);
         }
     }

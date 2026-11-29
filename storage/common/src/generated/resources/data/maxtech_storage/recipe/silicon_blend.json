@@ -2,10 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "#c:gems/lumen_quartz",
-    "#minecraft:coals"
+    {
+      "tag": "c:gems/lumen_quartz"
+    },
+    {
+      "tag": "minecraft:coals"
+    }
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:silicon_blend"
   }
 }

@@ -30,12 +30,12 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -484,7 +484,7 @@ public final class DeviceTabs {
         for (int i = 0; i < widgets.size(); i++) {
             AbstractWidget widget = widgets.get(i);
             if (box.contains(widget.getX(), widget.getY())) {
-                widget.extractRenderState(graphics, mouseX, mouseY, a);
+                widget.render(graphics.graphics(), mouseX, mouseY, a);
             }
         }
     }
@@ -509,7 +509,7 @@ public final class DeviceTabs {
         SideTabs.Rect box = current.flyoutBox();
         if (focused instanceof EditBox field && field.isFocused() && box != null
                 && box.contains(field.getX(), field.getY()) && !event.isEscape()) {
-            field.keyPressed(event);
+            field.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
         return current.keyPressed(event);

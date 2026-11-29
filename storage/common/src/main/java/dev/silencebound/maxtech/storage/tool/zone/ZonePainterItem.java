@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -24,7 +24,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
@@ -36,7 +35,7 @@ import net.minecraft.world.level.Level;
  */
 public final class ZonePainterItem extends Item {
     /** The painted borders highlight's channel. */
-    public static final Identifier CHANNEL = MaxtechStorage.id("zone_painter");
+    public static final ResourceLocation CHANNEL = MaxtechStorage.id("zone_painter");
     /** How far from the player painted borders are shown, per axis. */
     public static final int RADIUS = 32;
     /** Ticks the borders stay lit: 10 seconds. */
@@ -74,11 +73,11 @@ public final class ZonePainterItem extends Item {
         if (player == null) {
             return InteractionResult.PASS;
         }
-        if (player.getCooldowns().isOnCooldown(stack)) {
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) {
             return InteractionResult.FAIL;
         }
         if (context.getLevel() instanceof ServerLevel level && player instanceof ServerPlayer serverPlayer) {
-            player.getCooldowns().addCooldown(stack, COOLDOWN);
+            player.getCooldowns().addCooldown(stack.getItem(), COOLDOWN);
             Outcome outcome = paint(level, serverPlayer, context.getClickedPos(), StorageNetworks.ID);
             tell(serverPlayer, Component.translatable(outcome.key()));
             Highlights.send(serverPlayer, borders(level, player.blockPosition()));
@@ -87,7 +86,12 @@ public final class ZonePainterItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
+            Player player, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player), player.getItemInHand(hand));
+    }
+
+    private InteractionResult portUse(Level level, Player player) {
         if (level instanceof ServerLevel server && player instanceof ServerPlayer serverPlayer) {
             HighlightRequest request = borders(server, player.blockPosition());
             Highlights.send(serverPlayer, request);
@@ -101,7 +105,7 @@ public final class ZonePainterItem extends Item {
      * Paints the storage cable at {@code pos} as a zone border, or clears it if painted, for {@code player} in the
      * network type {@code networkId}. Server thread.
      */
-    public static Outcome paint(ServerLevel level, ServerPlayer player, BlockPos pos, Identifier networkId) {
+    public static Outcome paint(ServerLevel level, ServerPlayer player, BlockPos pos, ResourceLocation networkId) {
         if (!(level.getBlockEntity(pos) instanceof ConduitBlockEntity conduit)
                 || !(conduit.type() instanceof StorageCableConduitType)) {
             return Outcome.NOT_CABLE;
@@ -122,7 +126,7 @@ public final class ZonePainterItem extends Item {
     private static void tell(ServerPlayer player, Component message) {
         // A GameTest player has no connection to send the message to.
         if (player.connection != null) {
-            player.sendOverlayMessage(message);
+            player.displayClientMessage(message, true);
         }
     }
 
@@ -143,9 +147,10 @@ public final class ZonePainterItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(ZonePainterContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
     }
 }

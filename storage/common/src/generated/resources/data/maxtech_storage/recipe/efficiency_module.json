@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#maxtech_storage:tantalum_capacitor",
-    "E": "#c:gems/ember_quartz",
-    "P": "#maxtech_storage:advanced_io_processor",
-    "X": "#c:ingots/niobium"
+    "C": {
+      "tag": "maxtech_storage:tantalum_capacitor"
+    },
+    "E": {
+      "tag": "c:gems/ember_quartz"
+    },
+    "P": {
+      "tag": "maxtech_storage:advanced_io_processor"
+    },
+    "X": {
+      "tag": "c:ingots/niobium"
+    }
   },
   "pattern": [
     "EXE",
@@ -13,6 +21,7 @@
     "EXE"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:efficiency_module"
   }
 }

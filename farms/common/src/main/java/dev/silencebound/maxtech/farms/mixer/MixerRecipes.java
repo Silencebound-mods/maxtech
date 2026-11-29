@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
 
@@ -34,7 +34,7 @@ public final class MixerRecipes {
 
     /** Convention tag of water and flowing water; what the mixer's input tank takes. */
     public static final TagKey<Fluid> WATER = TagKey.create(Registries.FLUID,
-            Identifier.fromNamespaceAndPath("c", "water"));
+            ResourceLocation.fromNamespaceAndPath("c", "water"));
 
     private MixerRecipes() {
     }

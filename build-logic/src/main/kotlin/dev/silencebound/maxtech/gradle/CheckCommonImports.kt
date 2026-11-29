@@ -98,6 +98,8 @@ abstract class CheckCommonImports : DefaultTask() {
             "net.neoforged.neoforge.capabilities.",
             // A block entity can only hand render data to its model by overriding getModelData() (ADR-0002).
             "net.neoforged.neoforge.model.data.",
+            // The same package on NeoForge 21.1.
+            "net.neoforged.neoforge.client.model.data.",
         )
     }
 }

@@ -13,7 +13,7 @@ final class LibDataGenerators {
     }
 
     @SubscribeEvent
-    static void gatherData(GatherDataEvent.Client event) {
+    static void gatherData(GatherDataEvent event) {
         event.createProvider(LibLanguageProvider::new);
         event.createProvider(LibItemTagsProvider::new);
         event.createProvider(LibModelProvider::new);

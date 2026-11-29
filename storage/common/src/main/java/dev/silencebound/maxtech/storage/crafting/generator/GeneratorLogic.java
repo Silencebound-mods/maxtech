@@ -26,19 +26,19 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 // PLATFORM-LEAK: the generator pulls its machine's output through NeoForge transfer handlers in transactions
 // (PRD 7.2: every transfer is a transaction against the real handlers).
-import net.neoforged.neoforge.transfer.ResourceHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.resource.Resource;
+import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -449,7 +449,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     public void load(ValueInput input) {
         settings = input.read(SETTINGS, GeneratorSettings.CODEC).orElse(GeneratorSettings.DEFAULT);
         orders.load(input, ORDERS);
-        ticksPerThousand = Math.max(0, input.getLongOr(RATE, 0L));
+        ticksPerThousand = Math.max(0, dev.silencebound.maxtech.lib.shim.saving.Nbt.getLongOr(input, RATE, 0L));
     }
 
     /** Takes settings from a placed item; open orders are not kept in items. */

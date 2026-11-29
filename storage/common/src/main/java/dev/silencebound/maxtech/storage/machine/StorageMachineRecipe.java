@@ -11,12 +11,10 @@ import java.util.Optional;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeBookCategory;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
@@ -57,7 +55,7 @@ import net.minecraft.world.level.Level;
  */
 public record StorageMachineRecipe(MachineKind kind, Optional<String> mode, List<ItemInput> inputs,
         List<ItemOutput> outputs, int energyPerTick, int duration,
-        Optional<Identifier> research) implements Recipe<StorageMachineRecipe.Input>, RecipeMatcher.Requirements {
+        Optional<ResourceLocation> research) implements Recipe<StorageMachineRecipe.Input>, RecipeMatcher.Requirements {
 
     public StorageMachineRecipe {
         inputs = List.copyOf(inputs);
@@ -74,7 +72,8 @@ public record StorageMachineRecipe(MachineKind kind, Optional<String> mode, List
                                 ExtraCodecs.NON_NEGATIVE_INT.fieldOf("energy_per_tick")
                                         .forGetter(StorageMachineRecipe::energyPerTick),
                                 ExtraCodecs.POSITIVE_INT.fieldOf("duration").forGetter(StorageMachineRecipe::duration),
-                                Identifier.CODEC.optionalFieldOf("research").forGetter(StorageMachineRecipe::research))
+                                ResourceLocation.CODEC.optionalFieldOf("research")
+                                        .forGetter(StorageMachineRecipe::research))
                         .apply(i,
                                 (mode, inputs, outputs, energy, duration, research) -> new StorageMachineRecipe(kind,
                                         mode, inputs, outputs, energy, duration, research)))
@@ -87,7 +86,7 @@ public record StorageMachineRecipe(MachineKind kind, Optional<String> mode, List
                 ItemInput.STREAM_CODEC.apply(ByteBufCodecs.list()), StorageMachineRecipe::inputs,
                 ItemOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), StorageMachineRecipe::outputs,
                 ByteBufCodecs.VAR_INT, StorageMachineRecipe::energyPerTick, ByteBufCodecs.VAR_INT,
-                StorageMachineRecipe::duration, ByteBufCodecs.optional(Identifier.STREAM_CODEC),
+                StorageMachineRecipe::duration, ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC),
                 StorageMachineRecipe::research, (mode, inputs, outputs, energy, duration,
                         research) -> new StorageMachineRecipe(kind, mode, inputs, outputs, energy, duration, research));
     }
@@ -143,8 +142,19 @@ public record StorageMachineRecipe(MachineKind kind, Optional<String> mode, List
 
     /** The first output; machines use {@link #outputs} instead. */
     @Override
-    public ItemStack assemble(Input input) {
+    public ItemStack assemble(Input input, net.minecraft.core.HolderLookup.Provider registries) {
+        return getResultItem(registries);
+    }
+
+    @Override
+    public ItemStack getResultItem(net.minecraft.core.HolderLookup.Provider registries) {
         return outputs.getFirst().item().create();
+    }
+
+    /** A machine recipe has no grid. */
+    @Override
+    public boolean canCraftInDimensions(int width, int height) {
+        return false;
     }
 
     /** Machine recipes never appear in the vanilla recipe book. */
@@ -159,7 +169,7 @@ public record StorageMachineRecipe(MachineKind kind, Optional<String> mode, List
     }
 
     @Override
-    public String group() {
+    public String getGroup() {
         return "";
     }
 
@@ -171,16 +181,6 @@ public record StorageMachineRecipe(MachineKind kind, Optional<String> mode, List
     @Override
     public RecipeType<StorageMachineRecipe> getType() {
         return MachineContent.recipeType(kind);
-    }
-
-    @Override
-    public PlacementInfo placementInfo() {
-        return PlacementInfo.NOT_PLACEABLE;
-    }
-
-    @Override
-    public RecipeBookCategory recipeBookCategory() {
-        return MachineContent.BOOK_CATEGORY.get();
     }
 
     /**

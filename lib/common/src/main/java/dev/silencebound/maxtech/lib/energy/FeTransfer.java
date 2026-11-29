@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.lib.energy;
 
 // PLATFORM-LEAK: FE is NeoForge's energy transfer type (PRD 7.2).
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 // PLATFORM-LEAK: see above.
-import net.neoforged.neoforge.transfer.energy.EnergyHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandlerUtil;
 
 /** FE moves between two handlers, such as a buffer and a neighbour found through {@link FeLookups}. */
 public final class FeTransfer {

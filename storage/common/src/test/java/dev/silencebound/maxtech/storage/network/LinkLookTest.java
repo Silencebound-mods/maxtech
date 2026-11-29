@@ -9,7 +9,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import javax.imageio.ImageIO;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -46,10 +46,10 @@ class LinkLookTest {
             for (int x = 4; x <= 11; x++) {
                 assertEquals(0xff000000 | ACCENT, front.getRGB(x, 15), path + " line at x " + x);
             }
-            assertTrue(LinkLook.isFront(Identifier.fromNamespaceAndPath("maxtech_storage", path)), path);
+            assertTrue(LinkLook.isFront(ResourceLocation.fromNamespaceAndPath("maxtech_storage", path)), path);
         }
-        assertFalse(LinkLook.isFront(Identifier.fromNamespaceAndPath("maxtech_storage", "block/port/side")));
-        assertFalse(LinkLook.isFront(Identifier.fromNamespaceAndPath("other", "block/drive/front")));
+        assertFalse(LinkLook.isFront(ResourceLocation.fromNamespaceAndPath("maxtech_storage", "block/port/side")));
+        assertFalse(LinkLook.isFront(ResourceLocation.fromNamespaceAndPath("other", "block/drive/front")));
     }
 
     @Test

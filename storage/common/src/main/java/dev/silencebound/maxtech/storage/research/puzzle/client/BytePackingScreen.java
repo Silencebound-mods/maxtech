@@ -6,9 +6,9 @@ import dev.silencebound.maxtech.storage.research.puzzle.BytePacking;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleContent;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzlePayloads;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleTexts;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 

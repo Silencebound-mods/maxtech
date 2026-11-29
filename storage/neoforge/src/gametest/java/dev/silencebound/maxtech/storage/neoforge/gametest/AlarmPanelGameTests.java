@@ -46,20 +46,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The alarm panel (M7C item 16): low power raised, acknowledged on the controller's Alarms tab (who and when, deposit
@@ -120,16 +120,16 @@ public final class AlarmPanelGameTests {
         return NetworkGameTests.controllerEntity(helper, core);
     }
 
-    private static NetworkState network(GameTestHelper helper, ControllerBlockEntity core) {
+    private static NetworkState network(ControllerBlockEntity core) {
         NetworkState network = core.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the controller is in no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the controller is in no network");
         }
         return network;
     }
 
     private static void owned(GameTestHelper helper, ControllerBlockEntity core, ServerPlayer owner) {
-        helper.assertTrue(network(helper, core).owner().isOwner(owner.getUUID()), "the network is not owned yet");
+        helper.assertTrue(network(core).owner().isOwner(owner.getUUID()), "the network is not owned yet");
     }
 
     private static Optional<Alarm> alarm(ControllerBlockEntity core, AlarmKind kind) {
@@ -141,9 +141,9 @@ public final class AlarmPanelGameTests {
         return Optional.empty();
     }
 
-    private static Alarm present(GameTestHelper helper, ControllerBlockEntity core, AlarmKind kind) {
-        return alarm(core, kind)
-                .orElseThrow(() -> helper.assertionException(Component.literal("no " + kind + " alarm")));
+    private static Alarm present(ControllerBlockEntity core, AlarmKind kind) {
+        return alarm(core, kind).orElseThrow(
+                () -> new net.minecraft.gametest.framework.GameTestAssertException(("no " + kind + " alarm")));
     }
 
     private static int alarmNotices(NetworkState network) {
@@ -174,9 +174,9 @@ public final class AlarmPanelGameTests {
             helper.assertTrue(alarm(core, AlarmKind.LOW_POWER).filter(Alarm::active).isEmpty(),
                     "a full controller has no low power alarm");
             core.buffer().load(0);
-        }).thenWaitUntil(() -> helper.assertTrue(present(helper, core, AlarmKind.LOW_POWER).fresh(), "raised"))
+        }).thenWaitUntil(() -> helper.assertTrue(present(core, AlarmKind.LOW_POWER).fresh(), "raised"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(alarmNotices(network(helper, core)), 1, "one log line");
+                    helper.assertValueEqual(alarmNotices(network(core)), 1, "one log line");
                     menu[0] = ControllerMenu.server(3, core, owner, payload -> {
                     }, sent::add);
                     menu[0].broadcastChanges();
@@ -185,7 +185,7 @@ public final class AlarmPanelGameTests {
                     helper.assertTrue(!menu[0].clickMenuButton(stranger, ControllerMenu.ALARM_BUTTON),
                             "the stranger may not acknowledge");
                     helper.assertTrue(menu[0].clickMenuButton(owner, ControllerMenu.ALARM_BUTTON), "acknowledged");
-                    Alarm acked = present(helper, core, AlarmKind.LOW_POWER);
+                    Alarm acked = present(core, AlarmKind.LOW_POWER);
                     helper.assertValueEqual(acked.ackBy(), "alarm_owner", "who");
                     helper.assertTrue(acked.ackAt() > 0 && acked.active(), "when, and still active");
                     helper.assertTrue(!menu[0].clickMenuButton(owner, ControllerMenu.ALARM_BUTTON),
@@ -194,18 +194,15 @@ public final class AlarmPanelGameTests {
                 }).thenIdle(40).thenExecute(() -> {
                     helper.assertValueEqual(core.alarms().evaluations(), looks[0], "nothing polls while idle");
                     core.buffer().receive(1_000_000);
-                })
-                .thenWaitUntil(() -> helper.assertTrue(!present(helper, core, AlarmKind.LOW_POWER).active(), "cleared"))
+                }).thenWaitUntil(() -> helper.assertTrue(!present(core, AlarmKind.LOW_POWER).active(), "cleared"))
                 .thenExecute(() -> {
-                    Alarm cleared = present(helper, core, AlarmKind.LOW_POWER);
+                    Alarm cleared = present(core, AlarmKind.LOW_POWER);
                     helper.assertValueEqual(cleared.ackBy(), "alarm_owner", "who saw it stays");
                     helper.assertTrue(cleared.cleared() > 0, "when it cleared");
                     core.buffer().load(0);
-                })
-                .thenWaitUntil(
-                        () -> helper.assertTrue(present(helper, core, AlarmKind.LOW_POWER).fresh(), "raised again"))
+                }).thenWaitUntil(() -> helper.assertTrue(present(core, AlarmKind.LOW_POWER).fresh(), "raised again"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(alarmNotices(network(helper, core)), 1, "not announced again so soon");
+                    helper.assertValueEqual(alarmNotices(network(core)), 1, "not announced again so soon");
                     helper.assertValueEqual(core.alarms().alarms().size(), 1, "still one alarm");
                     menu[0].broadcastChanges();
                     helper.assertTrue(sent.getLast().alarms().getFirst().fresh(), "the tab shows it fresh again");
@@ -223,8 +220,7 @@ public final class AlarmPanelGameTests {
                     helper.assertTrue(core.alarms().acknowledge("low_power", "alarm_saver", now), "acknowledged");
                     CompoundTag saved = core.saveWithoutMetadata(helper.getLevel().registryAccess());
                     ControllerBlockEntity copy = new ControllerBlockEntity(core.getBlockPos(), core.getBlockState());
-                    copy.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
-                            helper.getLevel().registryAccess(), saved));
+                    copy.loadWithComponents(saved, helper.getLevel().registryAccess());
                     helper.assertValueEqual(copy.alarms().alarms(), core.alarms().alarms(), "after a reload");
                     helper.assertValueEqual(copy.alarms().alarms().getFirst().ackBy(), "alarm_saver", "who");
                 }).thenSucceed();
@@ -245,16 +241,17 @@ public final class AlarmPanelGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(alarm(core, AlarmKind.LOW_POWER).isPresent(), "raised"))
                 .thenExecute(() -> {
                     if (!(panel.worker().feed() instanceof AlarmFeed feed)) {
-                        throw helper.assertionException(Component.literal("the panel has no alarm feed"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException(
+                                "the panel has no alarm feed");
                     }
                     helper.assertTrue(feed.center() == core.alarms(), "the feed shows the core's");
-                    ScreenRows rows = feed.rows(network(helper, core), 0);
+                    ScreenRows rows = feed.rows(network(core), 0);
                     helper.assertValueEqual(rows.rows().getFirst().tone(), ScreenRows.BAD, "fresh is red");
                     lookAtRow(helper, owner, panel, 0);
                     helper.assertTrue(panel.clickRow(owner), "the click was taken");
-                    Alarm alarm = present(helper, core, AlarmKind.LOW_POWER);
+                    Alarm alarm = present(core, AlarmKind.LOW_POWER);
                     helper.assertValueEqual(alarm.ackBy(), "alarm_viewer", "acknowledged from the display");
-                    ScreenRows after = feed.rows(network(helper, core), 0);
+                    ScreenRows after = feed.rows(network(core), 0);
                     helper.assertValueEqual(after.rows().getFirst().tone(), ScreenRows.WARN, "seen is amber");
                 }).thenSucceed();
     }
@@ -274,12 +271,12 @@ public final class AlarmPanelGameTests {
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, logic)).thenExecute(() -> {
             helper.assertTrue(logic.worker().setGraph(0, "Broken", broken).orElseThrow().paused(), "paused");
             helper.assertValueEqual(logic.worker().pausedRules(), 1, "one paused rule");
-        }).thenWaitUntil(() -> helper.assertTrue(present(helper, core, AlarmKind.RULE_ERROR).fresh(), "raised"))
+        }).thenWaitUntil(() -> helper.assertTrue(present(core, AlarmKind.RULE_ERROR).fresh(), "raised"))
                 .thenExecute(() -> logic.worker().setGraph(0, "Fixed",
                         LogicControllerGameTests.crossesNotify(ItemKey.of(Items.COBBLESTONE), 10, "fine")))
-                .thenWaitUntil(() -> helper.assertTrue(!present(helper, core, AlarmKind.RULE_ERROR).active(),
-                        "cleared once fixed"))
-                .thenExecute(() -> helper.assertTrue(AlarmCenter.of(network(helper, core)) == core.alarms(),
+                .thenWaitUntil(
+                        () -> helper.assertTrue(!present(core, AlarmKind.RULE_ERROR).active(), "cleared once fixed"))
+                .thenExecute(() -> helper.assertTrue(AlarmCenter.of(network(core)) == core.alarms(),
                         "the network's panel is the core's"))
                 .thenSucceed();
     }
@@ -291,21 +288,22 @@ public final class AlarmPanelGameTests {
     private static void storageFull(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "alarm_filler");
         ControllerBlockEntity core = setUp(helper, owner);
-        TestStorage.TestDevice device = helper.getBlockEntity(NetworkGameTests.at(2), TestStorage.TestDevice.class);
+        TestStorage.TestDevice device = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(2), TestStorage.TestDevice.class);
         device.provider.countBytes();
         int[] looks = new int[1];
         helper.startSequence().thenWaitUntil(() -> owned(helper, core, owner))
                 .thenExecute(() -> fill(helper, core, device, 95_000))
-                .thenWaitUntil(
-                        () -> helper.assertTrue(present(helper, core, AlarmKind.STORAGE_FULL).fresh(), "raised at 95%"))
+                .thenWaitUntil(() -> helper.assertTrue(present(core, AlarmKind.STORAGE_FULL).fresh(), "raised at 95%"))
                 .thenIdle(110).thenExecute(() -> {
                     looks[0] = core.alarms().evaluations();
                     fill(helper, core, device, 87_000);
                 }).thenWaitUntil(() -> helper.assertTrue(core.alarms().evaluations() > looks[0], "looked at 87%"))
-                .thenExecute(() -> helper.assertTrue(present(helper, core, AlarmKind.STORAGE_FULL).active(),
+                .thenExecute(() -> helper.assertTrue(present(core, AlarmKind.STORAGE_FULL).active(),
                         "still held inside the clear margin"))
-                .thenIdle(110).thenExecute(() -> fill(helper, core, device, 80_000)).thenWaitUntil(() -> helper
-                        .assertTrue(!present(helper, core, AlarmKind.STORAGE_FULL).active(), "cleared at 80%"))
+                .thenIdle(110).thenExecute(() -> fill(helper, core, device, 80_000))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(!present(core, AlarmKind.STORAGE_FULL).active(), "cleared at 80%"))
                 .thenSucceed();
     }
 
@@ -317,7 +315,7 @@ public final class AlarmPanelGameTests {
             long amount) {
         device.provider.setDirect(COBBLE, amount - 1);
         core.buffer().receive(1_000_000);
-        helper.assertValueEqual(NetworkGameTests.insert(network(helper, core), COBBLE, 1), 1L, "the last one");
+        helper.assertValueEqual(NetworkGameTests.insert(network(core), COBBLE, 1), 1L, "the last one");
     }
 
     /** A cleared alarm kept past {@code alarms.clearedKeepTicks} is dropped on the next look; a fresher one stays. */
@@ -384,37 +382,40 @@ public final class AlarmPanelGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "alarm_crafter");
         ControllerBlockEntity core = setUp(helper, owner);
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(NetworkGameTests.at(4), ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(4), ChestBlockEntity.class);
         for (int i = 0; i < chest.getContainerSize(); i++) {
             chest.setItem(i, new ItemStack(Items.STONE, 64));
         }
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0,
                 PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                         List.of(new PatternInput(new PatternIngredient.Exact(RAW_IRON), 1, Optional.empty(), false)),
                         List.of(new PatternOutput(IRON, 1, 1f)), Optional.empty(), Optional.empty())));
         helper.setBlock(NetworkGameTests.at(2).above(), CpuContent.CORE_1.get());
         UUID[] id = new UUID[1];
-        helper.startSequence().thenWaitUntil(() -> owned(helper, core, owner)).thenWaitUntil(
-                () -> helper.assertTrue(network(helper, core).patterns().providerCount() > 0, "the provider joined"))
+        helper.startSequence().thenWaitUntil(() -> owned(helper, core, owner))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(network(core).patterns().providerCount() > 0, "the provider joined"))
                 .thenExecute(() -> {
-                    NetworkState network = network(helper, core);
+                    NetworkState network = network(core);
                     NetworkGameTests.insert(network, RAW_IRON, 1);
                     CraftingPlanner.Result plan = CraftingPlanner.planNow(network, IRON, 1);
                     id[0] = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                             JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
-                }).thenWaitUntil(() -> helper.assertTrue(present(helper, core, AlarmKind.CRAFT_STUCK).fresh(),
-                        "craft stuck raised"))
+                })
+                .thenWaitUntil(
+                        () -> helper.assertTrue(present(core, AlarmKind.CRAFT_STUCK).fresh(), "craft stuck raised"))
                 .thenExecute(() -> {
-                    helper.assertTrue(present(helper, core, AlarmKind.CRAFT_STUCK).key().endsWith("/MACHINE_FULL"),
+                    helper.assertTrue(present(core, AlarmKind.CRAFT_STUCK).key().endsWith("/MACHINE_FULL"),
                             "the machine is full");
                     chest.setItem(0, ItemStack.EMPTY);
                     helper.assertTrue(JobQueue.resume(helper.getLevel(), id[0]), "resumed");
                 })
-                .thenWaitUntil(() -> helper.assertTrue(!present(helper, core, AlarmKind.CRAFT_STUCK).active(),
+                .thenWaitUntil(() -> helper.assertTrue(!present(core, AlarmKind.CRAFT_STUCK).active(),
                         "cleared once the batch went in"))
                 .thenExecute(() -> JobQueue.cancel(helper.getLevel(), id[0])).thenSucceed();
     }

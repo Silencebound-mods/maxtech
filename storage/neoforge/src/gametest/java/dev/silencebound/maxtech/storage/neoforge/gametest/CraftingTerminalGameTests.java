@@ -18,10 +18,9 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemInstance;
-import net.minecraft.world.item.ItemStackTemplate;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
@@ -41,22 +40,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The crafting terminal (B09 item 13): taking the result crafts one and refills the grid from the network, shift-click
@@ -82,8 +81,8 @@ public final class CraftingTerminalGameTests {
      * A tool that wears down by one per craft (its remainder is itself, damaged) and records the crafting player it
      * saw; the gametest data's {@code maxtech_test:worn_tool_sticks} makes two sticks from it and an oak log.
      */
-    private static final RegistryEntry<Item, WornTool> WORN_TOOL = ITEMS.register("test_worn_tool", id -> new WornTool(
-            new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).durability(8).setNoCombineRepair()));
+    private static final RegistryEntry<Item, WornTool> WORN_TOOL = ITEMS.register("test_worn_tool",
+            id -> new WornTool(new Item.Properties().durability(8).setNoRepair()));
 
     static {
         register(NAMES[6], CraftingTerminalGameTests::remainderNetworkFull);
@@ -103,14 +102,17 @@ public final class CraftingTerminalGameTests {
         }
 
         @Override
-        public @Nullable ItemStackTemplate getCraftingRemainder(ItemInstance instance) {
+        public boolean hasCraftingRemainingItem(ItemStack instance) {
+            return true;
+        }
+
+        @Override
+        public ItemStack getCraftingRemainingItem(ItemStack instance) {
             lastCrafter = CommonHooks.getCraftingPlayer();
-            if (!(instance instanceof ItemStack stack)) {
-                return null;
-            }
+            ItemStack stack = instance;
             ItemStack worn = stack.copyWithCount(1);
             worn.setDamageValue(worn.getDamageValue() + 1);
-            return worn.getDamageValue() >= worn.getMaxDamage() ? null : ItemStackTemplate.fromNonEmptyStack(worn);
+            return worn.getDamageValue() >= worn.getMaxDamage() ? ItemStack.EMPTY : worn;
         }
     }
 
@@ -153,13 +155,14 @@ public final class CraftingTerminalGameTests {
         NetworkGameTests.device(helper, NetworkGameTests.at(TERMINAL_X));
         helper.setBlock(terminalPos(), CraftingTerminalContent.TERMINAL.get().defaultBlockState()
                 .setValue(CraftingTerminalBlock.FACING, Direction.SOUTH));
-        return helper.getBlockEntity(terminalPos(), CraftingTerminalBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, terminalPos(),
+                CraftingTerminalBlockEntity.class);
     }
 
-    private static NetworkState net(GameTestHelper helper, CraftingTerminal terminal) {
+    private static NetworkState net(CraftingTerminal terminal) {
         NetworkState network = terminal.network();
         if (network == null) {
-            throw helper.assertionException(Component.literal("the crafting terminal has no network"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the crafting terminal has no network");
         }
         return network;
     }
@@ -180,10 +183,10 @@ public final class CraftingTerminalGameTests {
         });
     }
 
-    private static CraftingPanel panel(GameTestHelper helper, TerminalMenu menu) {
+    private static CraftingPanel panel(TerminalMenu menu) {
         CraftingPanel panel = menu.craftingPanel();
         if (panel == null) {
-            throw helper.assertionException(Component.literal("the menu has no crafting panel"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the menu has no crafting panel");
         }
         return panel;
     }
@@ -242,28 +245,28 @@ public final class CraftingTerminalGameTests {
     private static void craftAndRefill(GameTestHelper helper) {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "craft_refill");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, PLANKS, 8);
             TerminalMenu menu = menu(terminal, player);
-            CraftingPanel panel = panel(helper, menu);
+            CraftingPanel panel = panel(menu);
             menu.receiveRecipe(player, table(), false);
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_PLANKS), 4, "the grid holds four planks");
             helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 4L, "taken from the network");
             helper.assertTrue(panel.result().is(Items.CRAFTING_TABLE), "the grid crafts a table");
 
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertTrue(menu.getCarried().is(Items.CRAFTING_TABLE) && menu.getCarried().getCount() == 1,
                     "a table on the cursor");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_PLANKS), 4, "the grid was refilled");
             helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 0L, "from the network");
             helper.assertTrue(panel.result().is(Items.CRAFTING_TABLE), "the refilled grid crafts again");
 
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertValueEqual(menu.getCarried().getCount(), 2, "two tables on the cursor");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_PLANKS), 0, "nothing left to refill");
             helper.assertTrue(panel.result().isEmpty(), "no result from an empty grid");
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertValueEqual(menu.getCarried().getCount(), 2, "an empty result makes nothing");
             long planks = stored(network, Items.OAK_PLANKS) + inGrid(terminal.grid(), Items.OAK_PLANKS)
                     + carried(player, Items.OAK_PLANKS) + 4L * menu.getCarried().getCount();
@@ -279,13 +282,13 @@ public final class CraftingTerminalGameTests {
     private static void shiftCraft(GameTestHelper helper) {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "shift_craft");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, PLANKS, 200);
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, cells("#..#.....", Items.OAK_PLANKS), false);
-            helper.assertTrue(panel(helper, menu).result().is(Items.STICK), "the grid crafts sticks");
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.QUICK_MOVE, player);
+            helper.assertTrue(panel(menu).result().is(Items.STICK), "the grid crafts sticks");
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.QUICK_MOVE, player);
             int crafts = CraftingPanel.MAX_SHIFT_CRAFTS;
             helper.assertValueEqual(carried(player, Items.STICK), 4 * crafts, "sticks of the capped crafts");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_PLANKS), 2, "the grid stays filled");
@@ -295,7 +298,7 @@ public final class CraftingTerminalGameTests {
 
             // Tables: 72 planks make 18, and then the network has none to refill with.
             menu.receiveRecipe(player, table(), false);
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.QUICK_MOVE, player);
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.QUICK_MOVE, player);
             helper.assertValueEqual(carried(player, Items.CRAFTING_TABLE), 18, "tables until the planks ran out");
             helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 0L, "the network is empty");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_PLANKS), 0, "so is the grid");
@@ -307,8 +310,8 @@ public final class CraftingTerminalGameTests {
     private static void remaindersToNetwork(GameTestHelper helper) {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "remainders");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, ItemKey.of(Items.MILK_BUCKET), 3);
             NetworkGameTests.insert(network, ItemKey.of(Items.SUGAR), 2);
             NetworkGameTests.insert(network, ItemKey.of(Items.EGG), 1);
@@ -316,8 +319,8 @@ public final class CraftingTerminalGameTests {
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, cells("#########", Items.MILK_BUCKET, Items.MILK_BUCKET, Items.MILK_BUCKET,
                     Items.SUGAR, Items.EGG, Items.SUGAR, Items.WHEAT), false);
-            helper.assertTrue(panel(helper, menu).result().is(Items.CAKE), "the grid crafts a cake");
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+            helper.assertTrue(panel(menu).result().is(Items.CAKE), "the grid crafts a cake");
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertTrue(menu.getCarried().is(Items.CAKE), "a cake on the cursor");
             helper.assertValueEqual(stored(network, Items.BUCKET), 3L, "the empty buckets went to the network");
             helper.assertTrue(terminal.grid().isEmpty(), "nothing stays in the grid");
@@ -333,15 +336,15 @@ public final class CraftingTerminalGameTests {
     private static void missingAndClear(GameTestHelper helper) {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "missing");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, PLANKS, 3);
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, table(), false);
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_PLANKS), 3, "three cells filled");
-            helper.assertTrue(panel(helper, menu).result().isEmpty(), "no result one plank short");
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.QUICK_MOVE, player);
+            helper.assertTrue(panel(menu).result().isEmpty(), "no result one plank short");
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.QUICK_MOVE, player);
             helper.assertTrue(menu.getCarried().isEmpty(), "nothing taken");
             helper.assertValueEqual(carried(player, Items.CRAFTING_TABLE), 0, "nothing crafted");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_PLANKS), 3, "the grid is untouched");
@@ -363,8 +366,8 @@ public final class CraftingTerminalGameTests {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "drops");
         NetworkGameTests.cables(helper, 6, 6, CableContent.STORAGE_CABLE_TIER_1.type().get());
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, PLANKS, 4);
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, table(), false);
@@ -374,8 +377,7 @@ public final class CraftingTerminalGameTests {
             CompoundTag saved = terminal.saveWithoutMetadata(helper.getLevel().registryAccess());
             CraftingTerminalBlockEntity copy = new CraftingTerminalBlockEntity(terminal.getBlockPos(),
                     terminal.getBlockState());
-            copy.loadWithComponents(
-                    TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+            copy.loadWithComponents(saved, helper.getLevel().registryAccess());
             helper.assertValueEqual(inGrid(copy.grid(), Items.OAK_PLANKS), 4, "the grid after a reload");
 
             helper.getLevel().destroyBlock(helper.absolutePos(terminalPos()), true);
@@ -388,7 +390,7 @@ public final class CraftingTerminalGameTests {
                     new ItemStack(CraftingTerminalContent.TERMINAL_PART_ITEM.get())), "part placed");
             CablePart part = PartGameTests.part(helper, parts, Direction.UP);
             if (!(part instanceof CraftingTerminal partTerminal)) {
-                throw helper.assertionException(Component.literal("not a crafting terminal part"));
+                throw new net.minecraft.gametest.framework.GameTestAssertException("not a crafting terminal part");
             }
             partTerminal.grid().setItem(0, new ItemStack(Items.OAK_PLANKS, 5));
             TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
@@ -413,8 +415,8 @@ public final class CraftingTerminalGameTests {
     private static void viewerTransfer(GameTestHelper helper) {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "viewer");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, PLANKS, 300);
             TerminalMenu menu = menu(terminal, player);
             player.containerMenu = menu;
@@ -423,7 +425,7 @@ public final class CraftingTerminalGameTests {
                     "the payload was taken");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_PLANKS), 4 * 64, "a stack in each cell");
             helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 300L - 4 * 64, "from the network");
-            helper.assertTrue(panel(helper, menu).result().is(Items.CRAFTING_TABLE), "the grid crafts a table");
+            helper.assertTrue(panel(menu).result().is(Items.CRAFTING_TABLE), "the grid crafts a table");
             helper.assertTrue(!CraftingGridMenus
                     .receive(new CraftingGridMenus.Transfer(menu.containerId, table(), false), player),
                     "a second payload in one tick");
@@ -458,8 +460,8 @@ public final class CraftingTerminalGameTests {
     private static void remainderNetworkFull(GameTestHelper helper) {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "network_full");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, ItemKey.of(Items.MILK_BUCKET), 3);
             NetworkGameTests.insert(network, ItemKey.of(Items.SUGAR), 2);
             NetworkGameTests.insert(network, ItemKey.of(Items.EGG), 1);
@@ -467,10 +469,10 @@ public final class CraftingTerminalGameTests {
             give(player, Items.MILK_BUCKET, 3);
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, cake(), false);
-            helper.assertTrue(panel(helper, menu).result().is(Items.CAKE), "the grid crafts a cake");
+            helper.assertTrue(panel(menu).result().is(Items.CAKE), "the grid crafts a cake");
             NetworkGameTests.insert(network, ItemKey.of(Items.COBBLESTONE), 10_000_000);
             helper.assertValueEqual(room(network, Items.BUCKET), 0L, "the network is full");
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertTrue(menu.getCarried().is(Items.CAKE), "a cake on the cursor");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.MILK_BUCKET), 3, "milk refilled from the inventory");
             helper.assertValueEqual(carried(player, Items.BUCKET), 3, "the buckets went to the inventory");
@@ -490,16 +492,16 @@ public final class CraftingTerminalGameTests {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer viewer = player(helper, "full_inventory");
         BlockPos controller = NetworkGameTests.at(1);
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             ControllerBlockEntity core = NetworkGameTests.controllerEntity(helper, controller);
             // A module's rules need an owned network: an unowned one lets everybody in.
             core.setOwner(OwnerRecord.of(player(helper, "room_owner")));
             ControllerClusterGameTests.expansion(helper, controller.above(), ExpansionContent.SECURITY_MODULE);
-            core.setSecurity(SecuritySettings.DEFAULT.withPlayer(viewer.getUUID(), viewer.getGameProfile().name(),
+            core.setSecurity(SecuritySettings.DEFAULT.withPlayer(viewer.getUUID(), viewer.getGameProfile().getName(),
                     AccessLevel.VIEW));
         }).thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.controllerEntity(helper, controller).secured(),
                 "module active")).thenExecute(() -> {
-                    NetworkState network = net(helper, terminal);
+                    NetworkState network = net(terminal);
                     viewer.getInventory().setItem(0, new ItemStack(Items.HONEY_BOTTLE, 16));
                     // Room for one craft's three sugar, and no free slot.
                     viewer.getInventory().setItem(1, new ItemStack(Items.SUGAR, 60));
@@ -508,8 +510,8 @@ public final class CraftingTerminalGameTests {
                     }
                     TerminalMenu menu = menu(terminal, viewer);
                     menu.receiveRecipe(viewer, cells("#........", Items.HONEY_BOTTLE), false);
-                    helper.assertTrue(panel(helper, menu).result().is(Items.SUGAR), "the grid crafts sugar");
-                    menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.QUICK_MOVE, viewer);
+                    helper.assertTrue(panel(menu).result().is(Items.SUGAR), "the grid crafts sugar");
+                    menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.QUICK_MOVE, viewer);
                     helper.assertValueEqual(carried(viewer, Items.SUGAR), 60, "no craft without a slot for the bottle");
                     helper.assertValueEqual(
                             inGrid(terminal.grid(), Items.HONEY_BOTTLE) + carried(viewer, Items.HONEY_BOTTLE), 16,
@@ -529,16 +531,16 @@ public final class CraftingTerminalGameTests {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer viewer = player(helper, "viewer_only");
         BlockPos controller = NetworkGameTests.at(1);
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             ControllerBlockEntity core = NetworkGameTests.controllerEntity(helper, controller);
             // A module's rules need an owned network: an unowned one lets everybody in.
             core.setOwner(OwnerRecord.of(player(helper, "network_owner")));
             ControllerClusterGameTests.expansion(helper, controller.above(), ExpansionContent.SECURITY_MODULE);
-            core.setSecurity(SecuritySettings.DEFAULT.withPlayer(viewer.getUUID(), viewer.getGameProfile().name(),
+            core.setSecurity(SecuritySettings.DEFAULT.withPlayer(viewer.getUUID(), viewer.getGameProfile().getName(),
                     AccessLevel.VIEW));
         }).thenWaitUntil(() -> helper.assertTrue(NetworkGameTests.controllerEntity(helper, controller).secured(),
                 "module active")).thenExecute(() -> {
-                    NetworkState network = net(helper, terminal);
+                    NetworkState network = net(terminal);
                     helper.assertTrue(terminal.canAccess(viewer) && !terminal.canDeposit(viewer), "view only");
                     give(viewer, Items.MILK_BUCKET, 6);
                     viewer.getInventory().add(new ItemStack(Items.SUGAR, 2));
@@ -546,8 +548,8 @@ public final class CraftingTerminalGameTests {
                     viewer.getInventory().add(new ItemStack(Items.WHEAT, 3));
                     TerminalMenu menu = menu(terminal, viewer);
                     menu.receiveRecipe(viewer, cake(), false);
-                    helper.assertTrue(panel(helper, menu).result().is(Items.CAKE), "filled from the inventory");
-                    menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, viewer);
+                    helper.assertTrue(panel(menu).result().is(Items.CAKE), "filled from the inventory");
+                    menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, viewer);
                     helper.assertTrue(menu.getCarried().is(Items.CAKE), "a cake on the cursor");
                     helper.assertValueEqual(stored(network, Items.BUCKET), 0L, "nothing deposited");
                     helper.assertValueEqual(carried(viewer, Items.BUCKET), 3, "the buckets are in the inventory");
@@ -564,15 +566,15 @@ public final class CraftingTerminalGameTests {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer player = player(helper, "worn_tool");
         Item tool = WORN_TOOL.get();
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, ItemKey.of(tool), 1);
             NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 2);
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, cells("##.......", tool, Items.OAK_LOG), false);
-            helper.assertTrue(panel(helper, menu).result().is(Items.STICK), "the grid crafts sticks");
+            helper.assertTrue(panel(menu).result().is(Items.STICK), "the grid crafts sticks");
             WornTool.lastCrafter = null;
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertValueEqual(menu.getCarried().getCount(), 2, "two sticks");
             helper.assertTrue(java.util.Objects.equals(WornTool.lastCrafter, player),
                     "the remainder saw the crafting player");
@@ -580,7 +582,7 @@ public final class CraftingTerminalGameTests {
             helper.assertTrue(kept.is(tool) && kept.getDamageValue() == 1, "the worn tool stays in its cell");
             helper.assertValueEqual(inGrid(terminal.grid(), Items.OAK_LOG), 1, "the log refilled");
             helper.assertValueEqual(stored(network, tool), 0L, "the tool did not go to the network");
-            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+            menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertValueEqual(menu.getCarried().getCount(), 4, "four sticks");
             helper.assertValueEqual(terminal.grid().getItem(0).getDamageValue(), 2, "worn once more");
             menu.removed(player);
@@ -595,8 +597,8 @@ public final class CraftingTerminalGameTests {
         CraftingTerminalBlockEntity terminal = network(helper);
         ServerPlayer first = player(helper, "first");
         ServerPlayer second = player(helper, "second");
-        helper.startSequence().thenWaitUntil(() -> net(helper, terminal)).thenExecute(() -> {
-            NetworkState network = net(helper, terminal);
+        helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
+            NetworkState network = net(terminal);
             NetworkGameTests.insert(network, PLANKS, 8);
             TerminalMenu one = TerminalMenu.server(1, first.getInventory(), terminal, update -> {
             });
@@ -604,17 +606,17 @@ public final class CraftingTerminalGameTests {
             });
             one.receiveRecipe(first, table(), false);
             two.broadcastChanges();
-            helper.assertTrue(panel(helper, two).result().is(Items.CRAFTING_TABLE), "the second sees the table");
+            helper.assertTrue(panel(two).result().is(Items.CRAFTING_TABLE), "the second sees the table");
             helper.assertTrue(TerminalGameTests.click(one, first, TerminalAction.Kind.GRID_CLEAR, -1), "cleared");
-            two.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, second);
+            two.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, second);
             helper.assertTrue(two.getCarried().isEmpty(), "no table from a cleared grid");
             helper.assertValueEqual(stored(network, Items.OAK_PLANKS), 8L, "all planks back");
 
             one.receiveRecipe(first, table(), false);
-            two.clicked(TerminalMenu.RESULT_SLOT, 0, ContainerInput.QUICK_MOVE, second);
+            two.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.QUICK_MOVE, second);
             helper.assertValueEqual(carried(second, Items.CRAFTING_TABLE), 2, "two tables from the shared grid");
             one.broadcastChanges();
-            helper.assertTrue(panel(helper, one).result().isEmpty(), "the first sees the empty grid");
+            helper.assertTrue(panel(one).result().isEmpty(), "the first sees the empty grid");
             helper.assertValueEqual(stored(network, Items.OAK_PLANKS) + inGrid(terminal.grid(), Items.OAK_PLANKS), 0L,
                     "planks used up");
             one.removed(first);

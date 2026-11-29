@@ -20,7 +20,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
@@ -42,8 +41,8 @@ public final class BulkDriveItem extends BlockItem {
         if (player != null && !ResearchUnlocks.isUnlocked(player, BulkContent.UNLOCK)) {
             // A GameTest player has no connection to send the message to.
             if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
-                serverPlayer.sendOverlayMessage(Component.translatable(BulkTexts.NEEDS_RESEARCH,
-                        Component.translatable(ResearchNode.unlockKey(BulkContent.UNLOCK))));
+                serverPlayer.displayClientMessage(Component.translatable(BulkTexts.NEEDS_RESEARCH,
+                        Component.translatable(ResearchNode.unlockKey(BulkContent.UNLOCK))), true);
             }
             return InteractionResult.FAIL;
         }
@@ -70,9 +69,10 @@ public final class BulkDriveItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
-            Consumer<Component> lines, TooltipFlag flag) {
-        super.appendHoverText(stack, context, display, lines, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+            TooltipFlag flag) {
+        Consumer<Component> lines = portLines::add;
+        super.appendHoverText(stack, context, portLines, flag);
         KeptValue<BulkContents> contents = stack.get(BulkContent.CONTENTS.get());
         BulkContents readable = contents == null ? null : contents.value();
         if (readable != null) {

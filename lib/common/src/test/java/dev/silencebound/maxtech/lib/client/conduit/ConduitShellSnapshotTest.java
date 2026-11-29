@@ -16,7 +16,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import org.jspecify.annotations.Nullable;
@@ -30,10 +30,10 @@ import org.junit.jupiter.api.Test;
 class ConduitShellSnapshotTest {
     private static final String SHA256 = "01c13c53aedfb194f12f7109d20d738dab520ca906e4c41099e246de67172899";
     private static final String FRAME_SHA256 = "0edccc74ebe1cf77e59e1d6c1c3c636ec362b6f97d9640c6dd83125671949316";
-    private static final Identifier GLASS = Identifier.fromNamespaceAndPath("test", "block/glass");
+    private static final ResourceLocation GLASS = ResourceLocation.fromNamespaceAndPath("test", "block/glass");
     private static final ConduitContentsGeometry.Paint PAINT = new ConduitContentsGeometry.Paint(
-            Identifier.fromNamespaceAndPath("test", "block/still"),
-            Identifier.fromNamespaceAndPath("test", "block/flow"), 0xFF3F76E4, 15);
+            ResourceLocation.fromNamespaceAndPath("test", "block/still"),
+            ResourceLocation.fromNamespaceAndPath("test", "block/flow"), 0xFF3F76E4, 15);
 
     @Test
     void shellsWithoutFrameBarsAreUnchanged() throws IOException, NoSuchAlgorithmException {
@@ -87,7 +87,7 @@ class ConduitShellSnapshotTest {
         StringBuilder dump = new StringBuilder();
         ConduitLook.Shell framed = ConduitLook.shell(GLASS).withBorderColour(0x2C3238).withBorder(1).withFrameBars();
         List<ConduitLook.Shell> looks = List.of(framed, framed.withBorder(2),
-                framed.withBarTexture(Identifier.fromNamespaceAndPath("test", "block/bar")));
+                framed.withBarTexture(ResourceLocation.fromNamespaceAndPath("test", "block/bar")));
         for (float thickness : new float[]{0.375F, 0.5F}) {
             ConduitType type = type(thickness);
             for (int l = 0; l < looks.size(); l++) {
@@ -112,7 +112,7 @@ class ConduitShellSnapshotTest {
     }
 
     private static ConduitType type(float thickness) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test", 0x4078D8, thickness,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"), "test", 0x4078D8, thickness,
                 () -> (ItemLike) () -> {
                     throw new UnsupportedOperationException();
                 });

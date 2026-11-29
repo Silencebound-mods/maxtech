@@ -15,7 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,10 +23,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /** A shell's {@link ConduitLook.Shell#barTexture}: the same borders and bars, drawn with the texture's sprite. */
 class ConduitBarTextureTest {
-    private static final Identifier GLASS = Identifier.fromNamespaceAndPath("test", "block/glass");
-    private static final Identifier BAR = Identifier.fromNamespaceAndPath("test", "block/bar");
-    private static final ConduitType TYPE = new ConduitType(Identifier.fromNamespaceAndPath("test", "net"), "test",
-            0x4078D8, 0.375F, () -> (ItemLike) () -> {
+    private static final ResourceLocation GLASS = ResourceLocation.fromNamespaceAndPath("test", "block/glass");
+    private static final ResourceLocation BAR = ResourceLocation.fromNamespaceAndPath("test", "block/bar");
+    private static final ConduitType TYPE = new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "net"),
+            "test", 0x4078D8, 0.375F, () -> (ItemLike) () -> {
                 throw new UnsupportedOperationException();
             });
 

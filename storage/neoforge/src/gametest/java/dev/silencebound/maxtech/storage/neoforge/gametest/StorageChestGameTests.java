@@ -23,29 +23,28 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The storage chest (M6a area 3): hoppers fill and empty it and an open terminal GUI follows every change; its list
@@ -54,7 +53,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class StorageChestGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String[] NAMES = {"storage_chest_hoppers_and_view", "storage_chest_search_and_sort",
             "storage_chest_keeps_contents", "storage_chest_recipe"};
     private static final BlockPos CHEST = new BlockPos(2, 2, 2);
@@ -80,14 +79,16 @@ public final class StorageChestGameTests {
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 400, 0, true)));
         }
     }
 
     private static StorageChestBlockEntity chest(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, StorageChestContent.STORAGE_CHEST.get());
-        return helper.getBlockEntity(pos, StorageChestBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                StorageChestBlockEntity.class);
     }
 
     private static void insert(StorageChestBlockEntity chest, ItemStack stack) {
@@ -124,14 +125,15 @@ public final class StorageChestGameTests {
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
         menu.broadcastChanges();
         helper.setBlock(CHEST.above(), Blocks.HOPPER);
-        HopperBlockEntity above = helper.getBlockEntity(CHEST.above(), HopperBlockEntity.class);
+        HopperBlockEntity above = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                CHEST.above(), HopperBlockEntity.class);
         above.setItem(0, new ItemStack(Items.COBBLESTONE, 10));
         helper.onEachTick(menu::broadcastChanges);
         StackKey cobble = ItemKey.of(Items.COBBLESTONE);
         helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(amount(chest, cobble), 10L, "filled"))
                 .thenIdle(6).thenExecute(() -> {
                     ClientSyncedList<StackKey> client = replay(sent);
-                    int id = idOf(helper, client, cobble);
+                    int id = idOf(client, cobble);
                     helper.assertValueEqual(client.count(id), 10L, "the GUI saw the hopper's items");
                     helper.assertTrue(menu.clickMenuButton(player,
                             new TerminalAction(TerminalAction.Kind.TAKE_HALF, id).buttonId()), "take half");
@@ -139,18 +141,19 @@ public final class StorageChestGameTests {
                     helper.assertValueEqual(amount(chest, cobble), 5L, "five left in the chest");
                     helper.setBlock(CHEST.below(), Blocks.HOPPER);
                 }).thenWaitUntil(() -> {
-                    Container below = helper.getBlockEntity(CHEST.below(), HopperBlockEntity.class);
+                    Container below = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                            CHEST.below(), HopperBlockEntity.class);
                     helper.assertValueEqual(below.countItem(Items.COBBLESTONE), 5, "the hopper below emptied it");
                 }).thenExecute(() -> helper.assertValueEqual(chest.usedSlots(), 0, "empty")).thenSucceed();
     }
 
-    private static int idOf(GameTestHelper helper, ClientSyncedList<StackKey> client, StackKey key) {
+    private static int idOf(ClientSyncedList<StackKey> client, StackKey key) {
         for (int id : client.ids()) {
             if (key.equals(client.entry(id))) {
                 return id;
             }
         }
-        throw helper.assertionException(Component.literal(key + " not in the list"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException((key + " not in the list"));
     }
 
     private static ClientSyncedList<StackKey> replay(List<SyncedListUpdate<StackKey>> sent) {
@@ -183,7 +186,7 @@ public final class StorageChestGameTests {
         ClientSyncedList<StackKey> client = replay(sent);
         SyncedListIndex<StackKey> index = new SyncedListIndex<>(client, StackKeyDescriber.INSTANCE);
         helper.assertValueEqual(client.size(), 5, "kinds, the cobblestone of two slots merged");
-        helper.assertValueEqual(client.count(idOf(helper, client, ItemKey.of(Items.COBBLESTONE))), 100L, "cobble");
+        helper.assertValueEqual(client.count(idOf(client, ItemKey.of(Items.COBBLESTONE))), 100L, "cobble");
         helper.assertValueEqual(names(client, index),
                 List.of("Cobblestone", "Iron Ingot", "Lumen Quartz", "Diamond", "Aardvark Stone"),
                 "by count, largest first");
@@ -228,15 +231,18 @@ public final class StorageChestGameTests {
         List<ItemStack> drops = Block.getDrops(helper.getBlockState(CHEST), helper.getLevel(),
                 helper.absolutePos(CHEST), chest, null, ItemStack.EMPTY);
         helper.assertValueEqual(drops.size(), 1, "drops");
-        TypedEntityData<?> data = drops.get(0).get(DataComponents.BLOCK_ENTITY_DATA);
+        net.minecraft.world.item.component.CustomData data = drops.get(0).get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
-            throw helper.assertionException(Component.literal("contents not kept on the item"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("contents not kept on the item");
         }
-        helper.assertValueEqual(data.copyTagWithoutId().getIntOr("used_slots", 0), 3, "used slots for the tooltip");
+        helper.assertValueEqual(
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(
+                        dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data), "used_slots", 0),
+                3, "used slots for the tooltip");
         BlockPos other = CHEST.east(3);
         StorageChestBlockEntity restored = chest(helper, other);
-        restored.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(),
-                data.copyTagWithoutId()));
+        restored.loadCustomOnly(dev.silencebound.maxtech.lib.shim.misc.TypedEntityData.copyTagWithoutId(data),
+                helper.getLevel().registryAccess());
         helper.assertValueEqual(amount(restored, ItemKey.of(Items.COBBLESTONE)), 100L, "cobblestone restored");
         helper.assertValueEqual(amount(restored, ItemKey.of(Items.DIAMOND)), 3L, "diamonds restored");
         helper.assertValueEqual(restored.usedSlots(), 3, "slots restored");

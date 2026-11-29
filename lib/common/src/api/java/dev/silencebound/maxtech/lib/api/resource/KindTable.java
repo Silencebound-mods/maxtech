@@ -10,7 +10,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The registered kinds behind {@link ResourceKinds}, separate so JUnit tests can build their own. Registration locks;
@@ -18,12 +18,12 @@ import net.minecraft.resources.Identifier;
  */
 final class KindTable {
     private volatile ResourceKind<?>[] byIndex = new ResourceKind<?>[0];
-    private volatile Map<Identifier, ResourceKind<?>> byId = Map.of();
+    private volatile Map<ResourceLocation, ResourceKind<?>> byId = Map.of();
     private volatile boolean frozen;
 
     /** A kind saved as its fields next to {@code kind}; refuses a field named {@code kind}. */
-    <K> ResourceKind<K> register(Identifier id, MapCodec<K> fields, StreamCodec<RegistryFriendlyByteBuf, K> streamCodec,
-            UnaryOperator<K> drawBase, AmountUnit unit) {
+    <K> ResourceKind<K> register(ResourceLocation id, MapCodec<K> fields,
+            StreamCodec<RegistryFriendlyByteBuf, K> streamCodec, UnaryOperator<K> drawBase, AmountUnit unit) {
         if (fields.keys(NbtOps.INSTANCE).anyMatch(StringTag.valueOf(KindKey.KIND_FIELD)::equals)) {
             throw new IllegalArgumentException("Resource kind " + id + " has a field named " + KindKey.KIND_FIELD
                     + ", which KindKey saves the kind id in; rename the field or register a Codec, saved under "
@@ -33,12 +33,12 @@ final class KindTable {
     }
 
     /** A kind saved under {@code value} next to {@code kind}. */
-    <K> ResourceKind<K> register(Identifier id, Codec<K> codec, StreamCodec<RegistryFriendlyByteBuf, K> streamCodec,
-            UnaryOperator<K> drawBase, AmountUnit unit) {
+    <K> ResourceKind<K> register(ResourceLocation id, Codec<K> codec,
+            StreamCodec<RegistryFriendlyByteBuf, K> streamCodec, UnaryOperator<K> drawBase, AmountUnit unit) {
         return add(id, codec, codec.fieldOf(KindKey.VALUE_FIELD), streamCodec, drawBase, unit);
     }
 
-    private synchronized <K> ResourceKind<K> add(Identifier id, Codec<K> codec, MapCodec<K> fields,
+    private synchronized <K> ResourceKind<K> add(ResourceLocation id, Codec<K> codec, MapCodec<K> fields,
             StreamCodec<RegistryFriendlyByteBuf, K> streamCodec, UnaryOperator<K> drawBase, AmountUnit unit) {
         if (frozen) {
             throw new IllegalStateException("Resource kind " + id + " registered after common setup");
@@ -54,7 +54,7 @@ final class KindTable {
         ResourceKind<?>[] grown = new ResourceKind<?>[old.length + 1];
         System.arraycopy(old, 0, grown, 0, old.length);
         grown[old.length] = kind;
-        Map<Identifier, ResourceKind<?>> ids = new HashMap<>(byId);
+        Map<ResourceLocation, ResourceKind<?>> ids = new HashMap<>(byId);
         ids.put(id, kind);
         byId = Map.copyOf(ids);
         byIndex = grown;
@@ -69,7 +69,7 @@ final class KindTable {
         return frozen;
     }
 
-    Optional<ResourceKind<?>> byId(Identifier id) {
+    Optional<ResourceKind<?>> byId(ResourceLocation id) {
         return Optional.ofNullable(byId.get(id));
     }
 

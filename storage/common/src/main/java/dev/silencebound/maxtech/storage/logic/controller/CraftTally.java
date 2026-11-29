@@ -41,7 +41,7 @@ final class CraftTally {
     /** Starts over from the level's jobs: those of {@code network} that wait or run. Walks every job; on binds only. */
     void reset(NetworkState network) {
         clear();
-        ServerLevel level = network.level();
+        ServerLevel level = (ServerLevel) network.level();
         for (CraftingJob job : CraftingJobs.get(level).all()) {
             changed(network, level, job);
         }

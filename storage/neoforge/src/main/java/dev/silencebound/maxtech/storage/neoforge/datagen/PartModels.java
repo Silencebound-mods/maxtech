@@ -19,19 +19,19 @@ import dev.silencebound.maxtech.storage.port.PortTier;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
-import net.minecraft.client.data.models.ItemModelGenerators;
-import net.minecraft.client.data.models.model.ItemModelUtils;
-import net.minecraft.client.data.models.model.TextureMapping;
-import net.minecraft.client.data.models.model.TextureSlot;
-import net.minecraft.client.resources.model.sprite.Material;
+import dev.silencebound.maxtech.storage.shim.models.ItemModelGenerators;
+import dev.silencebound.maxtech.storage.shim.models.ItemModelUtils;
+import dev.silencebound.maxtech.storage.shim.models.TextureMapping;
+import dev.silencebound.maxtech.storage.shim.models.TextureSlot;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import dev.silencebound.maxtech.storage.shim.models.ExtendedModelTemplateBuilder;
 
 /**
  * Item models of the cable parts: the part's own boxes (as {@link PartType#boxes()} gives them for the north face), the
@@ -116,7 +116,7 @@ final class PartModels {
     /** A port part's item: the import mode's steps as the cable model draws them, without the cable's arm. */
     private static void portItem(ItemModelGenerators itemModels, PortTier tier) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(PortModels.STEP)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(PortModels.STEP)
                 .requiredTextureSlot(PortModels.TIP).requiredTextureSlot(TextureSlot.PARTICLE);
         List<AABB> steps = PortShapes.partSteps(PortMode.IMPORT);
         PortModels.steps(builder, steps, centre(steps));
@@ -125,15 +125,15 @@ final class PartModels {
                 .put(PortModels.TIP, new Material(PortModels.STEP_TIP))
                 .put(TextureSlot.PARTICLE, new Material(PortModels.partStep(tier)));
         Item item = PortContent.partItem(tier).get();
-        Identifier model = builder.build().create(BuiltInRegistries.ITEM.getKey(item).withPrefix("item/"), textures,
-                itemModels.modelOutput);
+        ResourceLocation model = builder.build().create(BuiltInRegistries.ITEM.getKey(item).withPrefix("item/"),
+                textures, itemModels.modelOutput);
         itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
     }
 
-    private static void item(ItemModelGenerators itemModels, Item item, PartType type, Identifier front,
-            Identifier side, boolean glowing) {
+    private static void item(ItemModelGenerators itemModels, Item item, PartType type, ResourceLocation front,
+            ResourceLocation side, boolean glowing) {
         ExtendedModelTemplateBuilder builder = ExtendedModelTemplateBuilder.builder()
-                .parent(Identifier.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
+                .parent(ResourceLocation.withDefaultNamespace("block/block")).requiredTextureSlot(FRONT)
                 .requiredTextureSlot(SIDE).requiredTextureSlot(TextureSlot.PARTICLE);
         float[] shift = centre(type.boxes());
         display(builder);
@@ -155,8 +155,8 @@ final class PartModels {
         }
         TextureMapping textures = new TextureMapping().put(FRONT, new Material(front)).put(SIDE, new Material(side))
                 .put(TextureSlot.PARTICLE, new Material(side));
-        Identifier id = BuiltInRegistries.ITEM.getKey(item).withPrefix("item/");
-        Identifier model = builder.build().create(id, textures, itemModels.modelOutput);
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item).withPrefix("item/");
+        ResourceLocation model = builder.build().create(id, textures, itemModels.modelOutput);
         itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
     }
 }

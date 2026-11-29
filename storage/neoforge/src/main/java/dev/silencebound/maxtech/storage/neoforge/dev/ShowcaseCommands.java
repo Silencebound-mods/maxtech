@@ -32,7 +32,7 @@ public final class ShowcaseCommands {
 
     @SubscribeEvent
     static void register(RegisterCommandsEvent event) {
-        if (!FMLEnvironment.isProduction()) {
+        if (!FMLEnvironment.production) {
             event.getDispatcher().register(ShowcaseCommand.build());
         }
     }
@@ -50,7 +50,7 @@ public final class ShowcaseCommands {
     /** A right-click on a step wall lists its steps, with tick links for those ticked by hand. */
     @SubscribeEvent
     static void useWall(PlayerInteractEvent.RightClickBlock event) {
-        if (FMLEnvironment.isProduction() || !(event.getLevel() instanceof ServerLevel level)
+        if (FMLEnvironment.production || !(event.getLevel() instanceof ServerLevel level)
                 || !(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }

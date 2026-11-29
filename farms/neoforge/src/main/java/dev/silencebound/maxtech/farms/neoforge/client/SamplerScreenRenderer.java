@@ -1,42 +1,54 @@
+// port-override: base=45a4656dc57f4ec2
 package dev.silencebound.maxtech.farms.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
-import dev.silencebound.maxtech.farms.sampler.SamplerItem;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerScan;
 import dev.silencebound.maxtech.farms.sampler.SamplerScreen;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
-import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.special.SpecialModelRenderer;
-import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.client.model.BakedModelWrapper;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Draws the sampler's screen on the glass of the held tablet, in the first-person item model only (a special model next
- * to the tablet, so it follows every hand animation): coloured quads and vanilla text in a 320 by 200 canvas laid over
- * the screen face, full bright, at the screen's resolution rather than in the texture. Nothing is drawn while the glass
- * is clear. Layout follows the "Simple tablet" mockup. Client main thread only.
+ * Draws the sampler's screen on the glass of the held tablet, in first person only: coloured quads and vanilla text in
+ * a 320 by 200 canvas laid over the screen face, full bright, at the screen's resolution rather than in the texture.
+ * Nothing is drawn while the glass is clear. Layout follows the "Simple tablet" mockup. Client main thread only.
+ * <p>
+ * 1.21.1 port: 26.1 draws it as a special item model next to the tablet; 1.21.1 has none. Here the sampler's baked item
+ * model is wrapped ({@link ModelEvent.ModifyBakingResult}) so that in the two first-person contexts it reports a custom
+ * renderer, and this class, the item's {@link BlockEntityWithoutLevelRenderer}, draws the tablet's own first-person
+ * model and then the screen in the same pose, so the screen follows every hand animation as on 26.1.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID, value = Dist.CLIENT)
-public final class SamplerScreenRenderer implements SpecialModelRenderer<SamplerScreenState> {
-    private static final SamplerScreenRenderer INSTANCE = new SamplerScreenRenderer();
+public final class SamplerScreenRenderer extends BlockEntityWithoutLevelRenderer {
+    private static final ModelResourceLocation SAMPLER = ModelResourceLocation.inventory(MaxtechFarms.id("sampler"));
+    private static @Nullable SamplerScreenRenderer instance;
+    /** The tablet's first-person model {@link HeldModel} handed out last; drawn by {@link #renderByItem}. */
+    private static @Nullable BakedModel tablet;
 
     // The tablet's screen face in model pixels (SamplerModels): x 3.3 to 12.7, y 5.05 to 10.95, front at z 8.55.
     private static final float LEFT = 3.3F / 16;
@@ -59,17 +71,31 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
     private final Fills fills = new Fills();
     private final Text text = new Text();
 
-    private SamplerScreenRenderer() {
+    private SamplerScreenRenderer(Minecraft minecraft) {
+        super(minecraft.getBlockEntityRenderDispatcher(), minecraft.getEntityModels());
     }
 
     @SubscribeEvent
-    static void register(RegisterSpecialModelRendererEvent event) {
-        event.register(MaxtechFarms.id("sampler_screen"), Unbaked.MAP_CODEC);
+    static void registerItem(RegisterClientExtensionsEvent event) {
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                SamplerScreenRenderer renderer = instance;
+                if (renderer == null) {
+                    renderer = new SamplerScreenRenderer(Minecraft.getInstance());
+                    instance = renderer;
+                }
+                return renderer;
+            }
+        }, FarmsContent.SAMPLER.get());
     }
 
-    /** The special model for the sampler's item model (datagen). */
-    public static SpecialModelRenderer.Unbaked<?> model() {
-        return Unbaked.INSTANCE;
+    @SubscribeEvent
+    static void wrapModel(ModelEvent.ModifyBakingResult event) {
+        BakedModel model = event.getModels().get(SAMPLER);
+        if (model != null) {
+            event.getModels().put(SAMPLER, new HeldModel(model));
+        }
     }
 
     /** The colour of a trait's marker, as in the mockup. */
@@ -81,23 +107,32 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
         };
     }
 
+    /**
+     * Called by {@link ItemRenderer} in the first-person contexts only ({@link HeldModel}), with the context's
+     * transform applied and the pose at the model's corner: the tablet first, then the screen over its glass.
+     */
     @Override
-    public @Nullable SamplerScreenState extractArgument(ItemStack stack) {
+    public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
+            int light, int overlay) {
+        BakedModel model = tablet;
+        if (model != null) {
+            ItemRenderer items = Minecraft.getInstance().getItemRenderer();
+            for (BakedModel pass : model.getRenderPasses(stack, true)) {
+                for (RenderType type : pass.getRenderTypes(stack, true)) {
+                    items.renderModelLists(pass, stack, light, overlay, pose,
+                            ItemRenderer.getFoilBufferDirect(buffers, type, true, stack.hasFoil()));
+                }
+            }
+        }
         SamplerScreenState state = SamplerScreenState.INSTANCE;
-        return state.frame() ? state : null;
-    }
-
-    @Override
-    public void submit(@Nullable SamplerScreenState state, PoseStack pose, SubmitNodeCollector collector,
-            int lightCoords, int overlayCoords, boolean hasFoil, int outlineColor) {
-        if (state == null) {
+        if (!state.frame()) {
             return;
         }
         pose.pushPose();
         pose.translate(LEFT, TOP, FRONT);
         pose.scale(UNIT, -UNIT, UNIT);
-        collector.submitCustomGeometry(pose, RenderTypes.textBackground(), fills);
-        Text text = this.text.start(pose, collector, state.alpha);
+        fills.render(pose.last(), buffers.getBuffer(RenderType.textBackground()));
+        Text text = this.text.start(pose, buffers, state.alpha);
         switch (state.state) {
             case TARGETING -> targetingText(state, text);
             case SCANNING -> scanningText(state, text);
@@ -106,12 +141,8 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
             case EMPTY -> {
             }
         }
+        text.end();
         pose.popPose();
-    }
-
-    @Override
-    public void getExtents(Consumer<Vector3fc> output) {
-        // Only drawn in first person; the tablet model gives the extents.
     }
 
     private static void targetingText(SamplerScreenState s, Text t) {
@@ -200,14 +231,19 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
     /** Text placement in canvas units; the pose is the canvas (y down). Reused for every submit. */
     private static final class Text {
         private @Nullable PoseStack pose;
-        private @Nullable SubmitNodeCollector collector;
+        private @Nullable MultiBufferSource buffers;
         private float alpha;
 
-        Text start(PoseStack canvas, SubmitNodeCollector target, float opacity) {
+        Text start(PoseStack canvas, MultiBufferSource target, float opacity) {
             pose = canvas;
-            collector = target;
+            buffers = target;
             alpha = opacity;
             return this;
+        }
+
+        void end() {
+            pose = null;
+            buffers = null;
         }
 
         void left(SamplerScreenState.Line line, float x, float y, float scale, int rgb) {
@@ -225,31 +261,30 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
         private void draw(SamplerScreenState.Line line, float x, float y, float scale, int rgb, float fade) {
             float a = alpha * fade;
             PoseStack pose = this.pose;
-            SubmitNodeCollector collector = this.collector;
-            if (a < 0.02F || line.width == 0 || pose == null || collector == null) {
+            MultiBufferSource buffers = this.buffers;
+            if (a < 0.02F || line.width == 0 || pose == null || buffers == null) {
                 return;
             }
             pose.pushPose();
             pose.translate(x, y, TEXT_LIFT);
             pose.scale(scale, scale, scale);
-            collector.submitText(pose, 0, 0, line.sequence, true, Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT,
-                    argb(rgb, a), 0, 0);
+            Minecraft.getInstance().font.drawInBatch(line.sequence, 0, 0, argb(rgb, a), true, pose.last().pose(),
+                    buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
             pose.popPose();
         }
     }
 
     /**
-     * The screen's quads (brackets, bars, pips, the ring, the helix), drawn into the text background buffer in the
-     * feature pass. Reads {@link SamplerScreenState#INSTANCE}; reuses its vectors, so nothing is allocated per frame.
+     * The screen's quads (brackets, bars, pips, the ring, the helix), drawn into the text background buffer. Reads
+     * {@link SamplerScreenState#INSTANCE}; reuses its vectors, so nothing is allocated per frame.
      */
-    private static final class Fills implements SubmitNodeCollector.CustomGeometryRenderer {
+    private static final class Fills {
         private final Vector3f vertex = new Vector3f();
         private @Nullable Matrix4f matrix;
         private @Nullable VertexConsumer buffer;
         private float alpha;
 
-        @Override
-        public void render(PoseStack.Pose pose, VertexConsumer target) {
+        void render(PoseStack.Pose pose, VertexConsumer target) {
             SamplerScreenState s = SamplerScreenState.INSTANCE;
             matrix = pose.pose();
             buffer = target;
@@ -272,12 +307,11 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
 
         private void scanning(SamplerScreenState s, float t) {
             LocalPlayer player = Minecraft.getInstance().player;
-            float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
             float progress = player == null || !player.isUsingItem()
                     ? 1
-                    : Mth.clamp(
-                            player.getTicksUsingItem(partial) / Math.max(1, player.getUseItem().getUseDuration(player)),
-                            0, 1);
+                    : Mth.clamp((player.getTicksUsingItem() + partial)
+                            / Math.max(1, player.getUseItem().getUseDuration(player)), 0, 1);
             ring(60, 95, 31, 37, progress);
             SamplerScan scan = s.scan;
             pips(180, 46, scan == null ? Specimen.MIN_VALUE : scan.generation(), Specimen.MAX_GENERATION, CYAN);
@@ -412,23 +446,52 @@ public final class SamplerScreenRenderer implements SpecialModelRenderer<Sampler
                 return;
             }
             pose.transformPosition(x, y, 0, vertex);
-            target.addVertex(vertex.x(), vertex.y(), vertex.z()).setColor(color).setLight(LightCoordsUtil.FULL_BRIGHT);
+            target.addVertex(vertex.x(), vertex.y(), vertex.z()).setColor(color).setLight(LightTexture.FULL_BRIGHT);
         }
     }
 
-    /** The {@code maxtech_farms:sampler_screen} special model; it has no settings. */
-    record Unbaked() implements SpecialModelRenderer.Unbaked<SamplerScreenState> {
-        static final Unbaked INSTANCE = new Unbaked();
-        static final MapCodec<Unbaked> MAP_CODEC = MapCodec.unit(INSTANCE);
+    /**
+     * The sampler's item model. In first person it gives {@link ItemRenderer} a custom-renderer stand-in for the
+     * transformed tablet model, so {@link #renderByItem} draws the tablet and the screen.
+     */
+    private static final class HeldModel extends BakedModelWrapper<BakedModel> {
+        /** The stand-in for the last first-person model; a new one only when that model changes (a reload). */
+        private @Nullable FirstPerson firstPerson;
 
-        @Override
-        public SpecialModelRenderer<SamplerScreenState> bake(SpecialModelRenderer.BakingContext context) {
-            return SamplerScreenRenderer.INSTANCE;
+        HeldModel(BakedModel model) {
+            super(model);
         }
 
         @Override
-        public MapCodec<Unbaked> type() {
-            return MAP_CODEC;
+        @SuppressWarnings("ReferenceEquality") // the same baked model, not an equal one
+        public BakedModel applyTransform(ItemDisplayContext context, PoseStack pose, boolean leftHand) {
+            BakedModel model = originalModel.applyTransform(context, pose, leftHand);
+            if (!context.firstPerson()) {
+                return model;
+            }
+            FirstPerson standIn = firstPerson;
+            if (standIn == null || standIn.tablet() != model) {
+                standIn = new FirstPerson(model);
+                firstPerson = standIn;
+            }
+            tablet = model;
+            return standIn;
+        }
+    }
+
+    /** The tablet's first-person model as a custom renderer, so {@link ItemRenderer} calls {@link #renderByItem}. */
+    private static final class FirstPerson extends BakedModelWrapper<BakedModel> {
+        FirstPerson(BakedModel tablet) {
+            super(tablet);
+        }
+
+        BakedModel tablet() {
+            return originalModel;
+        }
+
+        @Override
+        public boolean isCustomRenderer() {
+            return true;
         }
     }
 }

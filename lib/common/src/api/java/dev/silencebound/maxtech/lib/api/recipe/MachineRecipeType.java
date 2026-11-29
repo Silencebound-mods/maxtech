@@ -14,9 +14,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
-import net.minecraft.world.item.crafting.RecipeBookCategory;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import org.jetbrains.annotations.ApiStatus;
@@ -32,16 +31,15 @@ import org.jetbrains.annotations.ApiStatus;
 public final class MachineRecipeType {
     private static final List<MachineRecipeType> DEFINED = new CopyOnWriteArrayList<>();
 
-    private final Identifier id;
+    private final ResourceLocation id;
     private final MachineRecipeShape shape;
     private final MapCodec<MachineRecipe> codec;
     private final StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> streamCodec;
     private final RegistryEntry<RecipeType<?>, RecipeType<MachineRecipe>> type;
     private final RegistryEntry<RecipeSerializer<?>, RecipeSerializer<MachineRecipe>> serializer;
-    private final RegistryEntry<RecipeBookCategory, RecipeBookCategory> bookCategory;
 
     private MachineRecipeType(String modId, String name, MachineRecipeShape shape) {
-        this.id = Identifier.fromNamespaceAndPath(modId, name);
+        this.id = ResourceLocation.fromNamespaceAndPath(modId, name);
         this.shape = shape;
         this.codec = RecordCodecBuilder.<MachineRecipe>mapCodec(i -> i
                 .group(Codec.STRING.optionalFieldOf("mode").forGetter(MachineRecipe::mode),
@@ -60,15 +58,16 @@ public final class MachineRecipeType {
                         (mode, inputs, tankInputs, outputs, tankOutputs, energy, duration) -> new MachineRecipe(this,
                                 mode, inputs, tankInputs, outputs, tankOutputs, energy, duration)))
                 .validate(this::validate);
-        StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> fields = StreamCodec.composite(
-                ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8), MachineRecipe::mode,
-                ItemInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::inputs,
-                KindInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankInputs,
-                ItemOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::outputs,
-                KindOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankOutputs, ByteBufCodecs.VAR_INT,
-                MachineRecipe::energyPerTick, ByteBufCodecs.VAR_INT, MachineRecipe::duration,
-                (mode, inputs, tankInputs, outputs, tankOutputs, energy, duration) -> new MachineRecipe(this, mode,
-                        inputs, tankInputs, outputs, tankOutputs, energy, duration));
+        StreamCodec<RegistryFriendlyByteBuf, MachineRecipe> fields = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
+                .composite(ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8), MachineRecipe::mode,
+                        ItemInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::inputs,
+                        KindInput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankInputs,
+                        ItemOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::outputs,
+                        KindOutput.STREAM_CODEC.apply(ByteBufCodecs.list()), MachineRecipe::tankOutputs,
+                        ByteBufCodecs.VAR_INT, MachineRecipe::energyPerTick, ByteBufCodecs.VAR_INT,
+                        MachineRecipe::duration,
+                        (mode, inputs, tankInputs, outputs, tankOutputs, energy, duration) -> new MachineRecipe(this,
+                                mode, inputs, tankInputs, outputs, tankOutputs, energy, duration));
         this.streamCodec = StreamCodec.of(fields, buffer -> {
             try {
                 return fields.decode(buffer);
@@ -79,9 +78,7 @@ public final class MachineRecipeType {
         });
         this.type = Registrars.create(modId, Registries.RECIPE_TYPE).register(name, () -> RecipeType.simple(id));
         this.serializer = Registrars.create(modId, Registries.RECIPE_SERIALIZER).register(name,
-                () -> new RecipeSerializer<>(codec, streamCodec));
-        this.bookCategory = Registrars.create(modId, Registries.RECIPE_BOOK_CATEGORY).register(name,
-                RecipeBookCategory::new);
+                () -> dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers.of(codec, streamCodec));
         DEFINED.add(this);
     }
 
@@ -105,7 +102,7 @@ public final class MachineRecipeType {
     }
 
     /** The type's id, which is also the {@code "type"} in its recipes' JSON. */
-    public Identifier id() {
+    public ResourceLocation id() {
         return id;
     }
 
@@ -134,11 +131,6 @@ public final class MachineRecipeType {
     /** The registered serializer; throws until registration has run. */
     public RecipeSerializer<MachineRecipe> serializer() {
         return serializer.get();
-    }
-
-    /** The registered recipe book category every recipe of the type reports; none shows in the recipe book. */
-    public RecipeBookCategory bookCategory() {
-        return bookCategory.get();
     }
 
     @Override

@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The puzzle types by id. Research nodes name a puzzle by this id; a node whose id is not registered falls back to its
@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
  * so the map is never written once the game runs.
  */
 public final class PuzzleTypes {
-    private static final Map<Identifier, PuzzleType<?>> TYPES = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, PuzzleType<?>> TYPES = new LinkedHashMap<>();
 
     private PuzzleTypes() {
     }
@@ -27,7 +27,7 @@ public final class PuzzleTypes {
     }
 
     /** The type with {@code id}, or empty when none is registered. */
-    public static Optional<PuzzleType<?>> get(Identifier id) {
+    public static Optional<PuzzleType<?>> get(ResourceLocation id) {
         return Optional.ofNullable(TYPES.get(id));
     }
 

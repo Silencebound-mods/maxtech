@@ -3,7 +3,9 @@
   "mode": "a",
   "inputs": [
     {
-      "ingredient": "minecraft:cobblestone",
+      "ingredient": {
+        "item": "minecraft:cobblestone"
+      },
       "count": 2
     }
   ],

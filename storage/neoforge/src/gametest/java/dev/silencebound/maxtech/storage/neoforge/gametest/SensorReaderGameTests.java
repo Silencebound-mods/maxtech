@@ -40,10 +40,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -56,8 +56,8 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.fluid.FluidResource;
 
 /**
  * Pack readers and the new automatic values (M7L2): slots on a chest, tanks on a two-tank block, the furnace's lit
@@ -68,7 +68,7 @@ import net.neoforged.neoforge.transfer.fluid.FluidResource;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class SensorReaderGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final List<String> NAMES = new ArrayList<>();
     private static final String RELOAD = "sensor_reader_reload_replaces";
     private static final String TANK_READER = "maxtech_storage:test/sensor_tank";
@@ -115,26 +115,28 @@ public final class SensorReaderGameTests {
         SensorGameTests.ownNetwork(helper, controller);
         helper.setBlock(NetworkGameTests.at(2),
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        return helper.getBlockEntity(NetworkGameTests.at(2), SensorBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(2),
+                SensorBlockEntity.class);
     }
 
     /** The test tank at x 3. */
     private static SensorTestContent.Tank tank(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(3), SensorTestContent.TANK.get());
-        return helper.getBlockEntity(NetworkGameTests.at(3), SensorTestContent.Tank.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
+                SensorTestContent.Tank.class);
     }
 
     private static void assertValue(GameTestHelper helper, SensorWorker sensor, String id, long expected) {
         helper.assertValueEqual(sensor.value(id), expected, id);
     }
 
-    private static SensorValue listed(GameTestHelper helper, List<SensorValue> values, String id) {
+    private static SensorValue listed(List<SensorValue> values, String id) {
         for (SensorValue value : values) {
             if (value.id().equals(id)) {
                 return value;
             }
         }
-        throw helper.assertionException(Component.literal(id + " is not listed"));
+        throw new net.minecraft.gametest.framework.GameTestAssertException((id + " is not listed"));
     }
 
     private static List<String> ids(List<SensorValue> values) {
@@ -150,7 +152,8 @@ public final class SensorReaderGameTests {
         SensorWorker sensor = sensor(helper).sensor();
         BlockPos pos = NetworkGameTests.at(3);
         helper.setBlock(pos, Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(pos, ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ChestBlockEntity.class);
         chest.setItem(0, new ItemStack(Items.DIRT, 5));
         chest.setItem(4, new ItemStack(Items.COBBLESTONE, 64));
         chest.setItem(9, new ItemStack(Items.COBBLESTONE, 1));
@@ -194,7 +197,8 @@ public final class SensorReaderGameTests {
         SensorWorker sensor = sensor(helper).sensor();
         BlockPos pos = NetworkGameTests.at(3);
         helper.setBlock(pos, Blocks.FURNACE);
-        FurnaceBlockEntity furnace = helper.getBlockEntity(pos, FurnaceBlockEntity.class);
+        FurnaceBlockEntity furnace = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                pos, FurnaceBlockEntity.class);
         furnace.setItem(0, new ItemStack(Items.RAW_IRON, 4));
         furnace.setItem(1, new ItemStack(Items.COAL, 2));
         furnace.setChanged();
@@ -203,7 +207,7 @@ public final class SensorReaderGameTests {
                 .thenWaitUntil(() -> assertValue(helper, sensor, "data.cook_total", 200)).thenExecute(() -> {
                     assertValue(helper, sensor, "data.burn_total", 1_600);
                     helper.assertTrue(sensor.value("data.burn_left") > 0, "burn time left");
-                    SensorValue cook = listed(helper, sensor.values(), "data.cook_total");
+                    SensorValue cook = listed(sensor.values(), "data.cook_total");
                     helper.assertValueEqual(cook.group(), "maxtech_storage:minecraft/furnace", "reader");
                     helper.assertValueEqual(cook.text(), "ticks", "unit");
                     helper.assertValueEqual(SensorTexts.formatValue(cook).getString(), "200 ticks", "shown");
@@ -242,18 +246,18 @@ public final class SensorReaderGameTests {
             List<String> ids = ids(values);
             int first = ids.indexOf("data.level");
             helper.assertTrue(first > ids.indexOf("fluids.capacity"), "reader values after the automatic ones");
-            helper.assertValueEqual(listed(helper, values, "data.level").group(), TANK_READER, "group");
-            helper.assertValueEqual(listed(helper, values, "fluids.total").group(), "", "automatic group");
-            SensorValue mode = listed(helper, values, "data.mode");
+            helper.assertValueEqual(listed(values, "data.level").group(), TANK_READER, "group");
+            helper.assertValueEqual(listed(values, "fluids.total").group(), "", "automatic group");
+            SensorValue mode = listed(values, "data.mode");
             helper.assertValueEqual(mode.unit(), SensorUnit.TEXT, "text unit");
             helper.assertValueEqual(SensorTexts.formatValue(mode).getString(), "turbo", "text shown");
-            helper.assertValueEqual(SensorTexts.formatValue(listed(helper, values, "data.stored")).getString(),
-                    "12 kFE", "unit shown");
-            Component active = SensorTexts.formatValue(listed(helper, values, "data.active"));
+            helper.assertValueEqual(SensorTexts.formatValue(listed(values, "data.stored")).getString(), "12 kFE",
+                    "unit shown");
+            Component active = SensorTexts.formatValue(listed(values, "data.active"));
             helper.assertTrue(
                     active.getContents() instanceof TranslatableContents yes && yes.getKey().equals(SensorTexts.YES),
                     "yes shown");
-            SensorValue missing = listed(helper, values, "data.missing");
+            SensorValue missing = listed(values, "data.missing");
             helper.assertFalse(missing.found(), "missing found on the screen");
             Component shown = SensorTexts.formatValue(missing);
             helper.assertTrue(shown.getContents() instanceof TranslatableContents translatable
@@ -334,7 +338,8 @@ public final class SensorReaderGameTests {
         SensorGameTests.ownNetwork(helper, core);
         helper.setBlock(NetworkGameTests.at(2),
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.EAST));
-        SensorBlockEntity sensor = helper.getBlockEntity(NetworkGameTests.at(2), SensorBlockEntity.class);
+        SensorBlockEntity sensor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(2), SensorBlockEntity.class);
         sensor.setLabel(DeviceLabel.of("tank", null));
         SensorTestContent.Tank tank = tank(helper);
         tank.fill = 3;
@@ -353,8 +358,8 @@ public final class SensorReaderGameTests {
             LogicControllerGameTests.network(helper, entity);
             assertValue(helper, sensor.sensor(), "data.level", 3);
         }).thenExecute(() -> entity.worker().setGraph(0, "Tank", graph)).thenWaitUntil(() -> {
-            LogicEvaluator<LogicKey> evaluator = entity.worker().evaluator(0)
-                    .orElseThrow(() -> helper.assertionException(Component.literal("graph 0 is paused")));
+            LogicEvaluator<LogicKey> evaluator = entity.worker().evaluator(0).orElseThrow(
+                    () -> new net.minecraft.gametest.framework.GameTestAssertException("graph 0 is paused"));
             helper.assertTrue(evaluator.runs() > 0, "not run");
             RunTrace trace = evaluator.trace();
             int missing = trace.find(1);
@@ -395,10 +400,8 @@ public final class SensorReaderGameTests {
         }).thenWaitUntil(() -> helper.assertTrue(reloads.get(0).isDone(), "clean-up reload running"))
                 .thenExecute(sensor::refresh).thenWaitUntil(() -> assertValue(helper, sensor, "data.marker", 5))
                 .thenExecute(() -> {
-                    write(pack.resolve("pack.mcmeta"),
-                            "{\"pack\": {\"description\": \"reader test\", \"min_format\": "
-                                    + SharedConstants.DATA_PACK_FORMAT_MAJOR + ", \"max_format\": "
-                                    + SharedConstants.DATA_PACK_FORMAT_MAJOR + "}}");
+                    write(pack.resolve("pack.mcmeta"), "{\"pack\": {\"description\": \"reader test\", \"pack_format\": "
+                            + SharedConstants.DATA_PACK_FORMAT + "}}");
                     write(pack.resolve("data/maxtech_storage/maxtech_storage/readers/test/reload.json"),
                             "{\"blocks\": [\"maxtech_storage:test_sensor_tank\"], "
                                     + "\"values\": {\"marker\": \"Energy.stored\"}}");
@@ -410,7 +413,7 @@ public final class SensorReaderGameTests {
                     helper.assertTrue(packs.getSelectedIds().contains(id), "the test pack is not on");
                     sensor.refresh();
                 }).thenWaitUntil(() -> assertValue(helper, sensor, "data.marker", 77)).thenExecute(() -> {
-                    helper.assertValueEqual(listed(helper, sensor.values(), "data.marker").group(),
+                    helper.assertValueEqual(listed(sensor.values(), "data.marker").group(),
                             "maxtech_storage:test/reload", "same file id");
                     delete(pack);
                     packs.reload();

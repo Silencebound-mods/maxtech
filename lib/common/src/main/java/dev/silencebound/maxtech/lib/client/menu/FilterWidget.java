@@ -14,18 +14,18 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -38,7 +38,7 @@ import org.jspecify.annotations.Nullable;
  * checks (see {@code MenuDefinition.Builder.filter}); the tooltip names the item or tag and how to change it. Client
  * thread.
  */
-final class FilterWidget extends AbstractWidget {
+final class FilterWidget extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
     /** How long a tag slot shows each of its items. */
     private static final long TAG_ITEM_MILLIS = 1000;
     private static final int HOVER = 0x80FFFFFF;
@@ -48,7 +48,7 @@ final class FilterWidget extends AbstractWidget {
     private final DefinedMenu<?> menu;
     private final AccentTheme theme;
     /** The items of each tag shown so far; tags do not change while a screen is open. */
-    private final Map<Identifier, List<ItemStack>> tagItems = new HashMap<>();
+    private final Map<ResourceLocation, List<ItemStack>> tagItems = new HashMap<>();
 
     FilterWidget(int x, int y, Layout.Filter node, DefinedMenu<?> menu, AccentTheme theme) {
         super(x, y, node.width(), node.buttonsY() - Layout.SMALL_GAP, Component.translatable(FilterTexts.NAME_KEY));
@@ -95,7 +95,7 @@ final class FilterWidget extends AbstractWidget {
             int ix = getX() + node.tagX(t) + 1;
             int iy = getY() + node.tagY(t) + 1;
             Accent.slot(graphics, ix, iy);
-            Optional<Identifier> tag = filter.tag(t);
+            Optional<ResourceLocation> tag = filter.tag(t);
             if (tag.isPresent()) {
                 List<ItemStack> items = items(tag.get());
                 if (!items.isEmpty()) {
@@ -113,7 +113,7 @@ final class FilterWidget extends AbstractWidget {
         }
     }
 
-    private List<ItemStack> items(Identifier tag) {
+    private List<ItemStack> items(ResourceLocation tag) {
         return tagItems.computeIfAbsent(tag, id -> {
             List<ItemStack> out = new ArrayList<>();
             for (Holder<Item> item : BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, id))) {
@@ -126,7 +126,7 @@ final class FilterWidget extends AbstractWidget {
     private List<Component> tooltip(SlotFilter<ItemKey> filter, Hit hit) {
         List<Component> lines = new ArrayList<>();
         if (hit.tag()) {
-            Optional<Identifier> tag = filter.tag(hit.index());
+            Optional<ResourceLocation> tag = filter.tag(hit.index());
             lines.add(tag.<Component>map(id -> Component.translatable(FilterTexts.TAG_NAME_KEY, id.toString()))
                     .orElseGet(() -> Component.translatable(FilterTexts.TAG_KEY)));
             lines.add(Component.translatable(FilterTexts.TAG_HINT_KEY));

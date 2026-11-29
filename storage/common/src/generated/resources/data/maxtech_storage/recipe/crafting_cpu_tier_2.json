@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "C": "#maxtech_storage:crafting_cpu_tier_1",
-    "D": "#c:gems/data_crystal",
-    "E": "#maxtech_storage:elite_logic_processor"
+    "C": {
+      "tag": "maxtech_storage:crafting_cpu_tier_1"
+    },
+    "D": {
+      "tag": "c:gems/data_crystal"
+    },
+    "E": {
+      "tag": "maxtech_storage:elite_logic_processor"
+    }
   },
   "pattern": [
     "DED",
@@ -12,6 +18,7 @@
     "DED"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:crafting_cpu_tier_2"
   }
 }

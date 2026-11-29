@@ -90,7 +90,7 @@ public final class SignalContent {
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<AntennaBlockEntity>> ANTENNA_BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("antenna", () -> new BlockEntityType<>(AntennaBlockEntity::new,
-                    Set.of(ANTENNA_TIER_1.get(), ANTENNA_TIER_2.get(), ANTENNA_TIER_3.get())));
+                    Set.of(ANTENNA_TIER_1.get(), ANTENNA_TIER_2.get(), ANTENNA_TIER_3.get()), null));
 
     // A terminal made portable: an advanced I/O processor for the link and an oscillator for the carrier.
     public static final RegistryEntry<Item, WirelessTerminalItem> WIRELESS_TERMINAL = ModContent.CONTENT

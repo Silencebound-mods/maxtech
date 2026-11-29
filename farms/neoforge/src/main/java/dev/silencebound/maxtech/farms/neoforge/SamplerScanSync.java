@@ -29,7 +29,8 @@ public final class SamplerScanSync {
 
     @SubscribeEvent
     static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(SamplerScan.TYPE, SamplerScan.STREAM_CODEC);
+        event.registrar("1").playToClient(SamplerScan.TYPE, SamplerScan.STREAM_CODEC,
+                dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads::handle);
     }
 
     /**

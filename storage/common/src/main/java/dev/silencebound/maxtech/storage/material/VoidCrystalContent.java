@@ -93,7 +93,7 @@ public final class VoidCrystalContent {
     /** A bud or the cluster, shaped and lit as amethyst's stage of the same size; models and loot are datagen's. */
     private static BlockEntry<AmethystClusterBlock, BlockItem> cluster(String name, String english, float height,
             float width, int light, SoundType sound) {
-        return ModContent.CONTENT.block(name, p -> new AmethystClusterBlock(height, width, p))
+        return ModContent.CONTENT.block(name, p -> new AmethystClusterBlock(height, (16.0F - width) / 2.0F, p))
                 .properties(p -> p.mapColor(MapColor.COLOR_PURPLE).forceSolidOn().noOcclusion().sound(sound)
                         .strength(1.5F).lightLevel(state -> light).pushReaction(PushReaction.DESTROY))
                 .simpleItem().lang(english).tag(BlockTags.MINEABLE_WITH_PICKAXE).creativeTab().register();

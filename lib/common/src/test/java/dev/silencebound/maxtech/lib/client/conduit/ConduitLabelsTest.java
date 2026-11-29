@@ -20,7 +20,7 @@ import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.phys.AABB;
@@ -187,7 +187,7 @@ class ConduitLabelsTest {
     }
 
     private static ConduitType type() {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", "labels"), "basic", 0x808080, CABLE,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", "labels"), "basic", 0x808080, CABLE,
                 ConduitLabelsTest::noItem);
     }
 

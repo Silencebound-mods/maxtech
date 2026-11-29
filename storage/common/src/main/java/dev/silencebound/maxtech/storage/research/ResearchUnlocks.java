@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.research;
 
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -22,18 +22,18 @@ public final class ResearchUnlocks {
      * Whether {@code player}'s team has {@code unlock}. Authoritative on the server; on the client it answers true, so
      * client-side predictions (slot placement) never refuse what the server allows.
      */
-    public static boolean isUnlocked(Player player, Identifier unlock) {
+    public static boolean isUnlocked(Player player, ResourceLocation unlock) {
         if (!(player instanceof ServerPlayer serverPlayer) || !Research.active()) {
             return true;
         }
-        return isUnlocked(serverPlayer.level().getServer(), Research.team(serverPlayer, false), unlock);
+        return isUnlocked(serverPlayer.serverLevel().getServer(), Research.team(serverPlayer, false), unlock);
     }
 
     /**
      * Whether the team of {@code owner} (a machine's or network's owner) has {@code unlock}. Unowned things are treated
      * as unlocked only when research is off, so a machine nobody placed cannot bypass research. Server thread.
      */
-    public static boolean isUnlocked(ServerLevel level, OwnerRecord owner, Identifier unlock) {
+    public static boolean isUnlocked(ServerLevel level, OwnerRecord owner, ResourceLocation unlock) {
         if (!owner.isOwned() || !Research.active()) {
             return true;
         }
@@ -43,7 +43,7 @@ public final class ResearchUnlocks {
     }
 
     /** Whether {@code team} has {@code unlock}: the node itself, or any node listing it, is complete. */
-    public static boolean isUnlocked(MinecraftServer server, ResearchTeam team, Identifier unlock) {
+    public static boolean isUnlocked(MinecraftServer server, ResearchTeam team, ResourceLocation unlock) {
         if (!Research.active()) {
             return true;
         }

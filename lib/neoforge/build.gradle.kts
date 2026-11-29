@@ -1,26 +1,26 @@
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+
 plugins {
     id("maxtech.neoforge")
 }
 
-neoForge {
-    // JUnit for the Jade-free parts of compat code (BlockInfoLines) touches Minecraft types.
-    addModdingDependenciesTo(sourceSets.test.get())
-}
+val common = project(":lib:common")
 
 dependencies {
     // GuideME draws every MaxTech mod's guide (lib.neoforge.api.guide.Guides) and is required. It is bundled in Lib's
     // jar (NeoForge jar-in-jar), so players install nothing extra; when another mod (AE2) brings a newer GuideME, FML
-    // loads only the newest one. The range is GuideME's 26.1 line, the versions that support 26.1.2. Mods above Lib get
-    // it on their dev runtime classpath from maxtech.neoforge.
+    // loads only the newest one. The range is GuideME's 1.21.1 line. Mods above Lib get it on their dev runtime
+    // classpath from maxtech.neoforge.
     implementation(libs.guideme)
     jarJar(libs.guideme) {
         version {
-            strictly("[26.1.15-beta,26.2-)")
+            strictly("[21.1,21.2)")
             prefer(libs.versions.guideme.get())
         }
     }
-    // JEI is optional (compat.jei, the categories of machine recipe types); only its API is compiled against.
-    compileOnly(libs.jei.common.api)
+    // The vendored transfer api's own LGPL-2.1 jar (lib/common's transferJar, lib/common/NOTICE-transfer.md).
+    jarJar(project(common.path, "transferElements"))
     // KubeJS is optional (compat.kubejs, shared schema helpers); compile against it only, never bundled.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)
@@ -32,5 +32,58 @@ dependencies {
     // transitive, since only its API classes are used; it stays out of dev runs because it needs FTB Library.
     compileOnly(libs.ftb.teams.neoforge) { isTransitive = false }
     // main sees common only as compileOnly (it loads through fml.modFolders); unit tests need it on their classpath.
-    testImplementation(project(":lib:common"))
+    testImplementation(project(common.path))
 }
+
+// Common's tests that need the game's registries (the legacy transfer bridge's, the saving shims') skip themselves in
+// common's plain JUnit run and run here, inside FML. Common's test classes join this test source set's output, which
+// ModDevGradle adds to the tested mod, so FML loads them in the game layer next to the code they test. Common's test
+// resources stay out: their Platform service (the config outline) would replace NeoForge's in the mod.
+evaluationDependsOn(common.path)
+val commonTest = common.the<SourceSetContainer>()["test"]
+sourceSets.test {
+    output.dir(mapOf("builtBy" to common.tasks.named(commonTest.classesTaskName)), commonTest.java.destinationDirectory)
+}
+tasks.test {
+    testClassesDirs += commonTest.output.classesDirs
+    include("dev/silencebound/maxtech/lib/neoforge/**", "dev/silencebound/maxtech/lib/shim/transfer/bridge/legacy/**",
+        "dev/silencebound/maxtech/lib/shim/saving/**")
+}
+
+// The vendored transfer api is common's transferJar, nested; only Lib's legacy bridge stays in Lib's own jar.
+tasks.jar {
+    val transferRoot = "dev/silencebound/maxtech/lib/shim/transfer/"
+    exclude { !it.isDirectory && it.path.startsWith(transferRoot) && !it.path.startsWith("${transferRoot}bridge/legacy/") }
+    includeEmptyDirs = false
+    from(common.files("NOTICE-transfer.md")) { into("META-INF") }
+}
+
+// The sources jar holds common's sources, the vendored transfer api's among them, so its licence travels with them.
+tasks.named<Jar>("sourcesJar") {
+    from(common.files("NOTICE-transfer.md", "LICENSE-transfer.txt")) { into("META-INF") }
+    from(rootProject.files("LICENSE", "COPYING", "COPYING.LESSER")) { into("META-INF") }
+}
+
+// FML loads Lib and the nested transfer jar into one module layer, which refuses a package that both jars hold.
+val checkTransferJar = tasks.register("checkTransferJar") {
+    group = "verification"
+    description = "Fails when Lib's jar and its nested transfer jar share a package."
+    val libJar = tasks.jar.flatMap { it.archiveFile }
+    inputs.file(libJar)
+    doLast {
+        val packages = { entries: Sequence<String> ->
+            entries.filter { it.endsWith(".class") }.map { it.substringBeforeLast('/') }.toSet()
+        }
+        ZipFile(libJar.get().asFile).use { lib ->
+            val nestedEntry = lib.entries().asSequence().single { it.name.contains("maxtech_lib-transfer") }
+            val nested = ZipInputStream(lib.getInputStream(nestedEntry)).use { zip ->
+                packages(generateSequence { zip.nextEntry }.map { it.name }.toList().asSequence())
+            }
+            val shared = packages(lib.entries().asSequence().map { it.name }) intersect nested
+            if (shared.isNotEmpty()) {
+                throw GradleException("Packages in both Lib's jar and the nested transfer jar: $shared")
+            }
+        }
+    }
+}
+tasks.check { dependsOn(checkTransferJar) }

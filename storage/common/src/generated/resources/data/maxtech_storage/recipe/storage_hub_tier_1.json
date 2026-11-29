@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": "#maxtech_storage:storage_cable_tier_1",
-    "P": "#maxtech_storage:basic_logic_processor"
+    "C": {
+      "tag": "maxtech_storage:storage_cable_tier_1"
+    },
+    "P": {
+      "tag": "maxtech_storage:basic_logic_processor"
+    }
   },
   "pattern": [
     " C ",
@@ -11,6 +15,7 @@
     " C "
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:storage_hub_tier_1"
   }
 }

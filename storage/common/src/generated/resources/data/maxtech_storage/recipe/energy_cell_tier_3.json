@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "A": "#maxtech_storage:advanced_memory_processor",
-    "E": "#maxtech_storage:energy_cell_tier_2",
-    "S": "#maxtech_storage:superconductor_wire"
+    "A": {
+      "tag": "maxtech_storage:advanced_memory_processor"
+    },
+    "E": {
+      "tag": "maxtech_storage:energy_cell_tier_2"
+    },
+    "S": {
+      "tag": "maxtech_storage:superconductor_wire"
+    }
   },
   "pattern": [
     "ESE",
@@ -12,6 +18,7 @@
     "ESE"
   ],
   "result": {
+    "count": 1,
     "id": "maxtech_storage:energy_cell_tier_3"
   }
 }

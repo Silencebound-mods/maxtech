@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "M": "#maxtech_storage:basic_memory_processor",
-    "P": "#c:plates/signal_alloy",
-    "W": "#c:wires/copper"
+    "M": {
+      "tag": "maxtech_storage:basic_memory_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "c:wires/copper"
+    }
   },
   "pattern": [
     "PMP",

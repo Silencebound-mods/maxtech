@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -37,27 +37,27 @@ public final class ResearchTree {
     private final @Nullable Registry<ResearchNode> registry;
 
     private final List<Entry> entries;
-    private final Map<Identifier, Entry> byId = new HashMap<>();
-    private final Map<Identifier, List<Entry>> byUnlock = new HashMap<>();
+    private final Map<ResourceLocation, Entry> byId = new HashMap<>();
+    private final Map<ResourceLocation, List<Entry>> byUnlock = new HashMap<>();
     private final List<String> branches = new ArrayList<>();
     private final Object2IntOpenHashMap<String> counterIndex = new Object2IntOpenHashMap<>();
     private final List<Counter> counters = new ArrayList<>();
 
     /** One node with its place in the tree. */
     public static final class Entry {
-        private final Identifier id;
+        private final ResourceLocation id;
         private final ResearchNode node;
         private final List<Entry> dependants = new ArrayList<>();
         /** The counter each option reads; -1 for options that are no task. */
         private final int[] optionCounters;
 
-        Entry(Identifier id, ResearchNode node) {
+        Entry(ResourceLocation id, ResearchNode node) {
             this.id = id;
             this.node = node;
             this.optionCounters = new int[node.anyOf().size()];
         }
 
-        public Identifier id() {
+        public ResourceLocation id() {
             return id;
         }
 
@@ -69,7 +69,7 @@ public final class ResearchTree {
          * Whether completing this node can grant {@code unlock} ({@link ResearchUnlocks#isUnlocked}): it is that node
          * or lists it among its unlocks.
          */
-        public boolean grants(Identifier unlock) {
+        public boolean grants(ResourceLocation unlock) {
             return id.equals(unlock) || node.unlocks().contains(unlock);
         }
 
@@ -105,7 +105,7 @@ public final class ResearchTree {
         this.registry = registry;
         List<Entry> all = new ArrayList<>();
         for (Map.Entry<ResourceKey<ResearchNode>, ResearchNode> e : nodes) {
-            all.add(new Entry(e.getKey().identifier(), e.getValue()));
+            all.add(new Entry(e.getKey().location(), e.getValue()));
         }
         all.sort(Comparator.comparingInt((Entry e) -> branchRank(e.node.branch())).thenComparing(e -> e.node.branch())
                 .thenComparingInt(e -> e.node.order()).thenComparing(e -> e.id));
@@ -116,7 +116,7 @@ public final class ResearchTree {
             if (!branches.contains(entry.node.branch())) {
                 branches.add(entry.node.branch());
             }
-            for (Identifier unlock : entry.node.unlocks()) {
+            for (ResourceLocation unlock : entry.node.unlocks()) {
                 byUnlock.computeIfAbsent(unlock, u -> new ArrayList<>()).add(entry);
             }
             List<ResearchOption> options = entry.node.anyOf();
@@ -127,7 +127,7 @@ public final class ResearchTree {
             }
         }
         for (Entry entry : entries) {
-            for (Identifier required : entry.node.requires()) {
+            for (ResourceLocation required : entry.node.requires()) {
                 Entry parent = byId.get(required);
                 if (parent == null) {
                     LOGGER.warn("Research node {} requires unknown node {}; the requirement is ignored", entry.id,
@@ -160,7 +160,7 @@ public final class ResearchTree {
     // Registries are compared by identity: each server and client holds its own instance.
     @SuppressWarnings("ReferenceEquality")
     public static ResearchTree of(RegistryAccess access) {
-        Registry<ResearchNode> registry = access.lookup(ResearchNode.REGISTRY).orElse(null);
+        Registry<ResearchNode> registry = access.registry(ResearchNode.REGISTRY).orElse(null);
         if (registry == null) {
             return EMPTY;
         }
@@ -185,12 +185,12 @@ public final class ResearchTree {
         return branches;
     }
 
-    public @Nullable Entry node(Identifier id) {
+    public @Nullable Entry node(ResourceLocation id) {
         return byId.get(id);
     }
 
     /** The nodes granting {@code unlock}; empty when none does. */
-    public List<Entry> granting(Identifier unlock) {
+    public List<Entry> granting(ResourceLocation unlock) {
         return byUnlock.getOrDefault(unlock, List.of());
     }
 

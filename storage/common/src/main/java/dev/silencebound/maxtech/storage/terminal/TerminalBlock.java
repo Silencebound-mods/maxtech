@@ -74,7 +74,7 @@ public final class TerminalBlock extends StorageDeviceBlock {
             if (terminal.canAccess(serverPlayer)) {
                 TerminalMenu.open(serverPlayer, terminal, pos, getName());
             } else {
-                serverPlayer.sendOverlayMessage(Component.translatable(TerminalContent.DENIED_KEY));
+                serverPlayer.displayClientMessage(Component.translatable(TerminalContent.DENIED_KEY), true);
             }
         }
         return InteractionResult.SUCCESS;

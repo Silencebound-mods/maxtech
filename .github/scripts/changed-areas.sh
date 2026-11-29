@@ -2,25 +2,21 @@
 # Classifies the files a CI run has to cover and prints flags as key=value lines (also appended to $GITHUB_OUTPUT).
 # Usage: changed-areas.sh [base [head]]. Defaults: base HEAD^1, head HEAD. On a pull_request the checkout is the merge
 # of the PR into its base and on a push to main it is the squash commit, so HEAD^1 is the base in both cases.
-# Flags: docs_only, port, lib, lib_client, storage, farms, all, ae2, rs. `all` implies every module flag.
-# port: the diff touches port/** (the 1.21.1 backport tree). It needs no mod build, so port/** counts like docs; the
-# workflow runs port/convert.py --check for it. Any other unrecognised path still sets `all`.
+# Flags: docs_only, lib, lib_client, storage, farms, all. `all` implies every module flag. An unrecognised path sets
+# `all`.
 # lib_client: the Lib change touches only client code (render, screens, models), its hand-made assets or its unit
 # tests, and no non-client source imports a changed client class. GameTests run on a headless server and never load
 # that code, so it gets the build (unit tests) and Lib's datagen check but no GameTests. `./gradlew build` still compiles and unit-tests it on every run.
-# ae2 and rs flag the bridge GameTests against the real mods (-PwithAe2, -PwithRs): every nightly and manual run, and on
-# a PR only when it touches that compat package, the shared bridge code, the bridge GameTests or Storage's NeoForge build
-# script (which declares the mods). A lib or build-logic change alone does not run them; the nightly does.
 set -euo pipefail
 
 base="${1:-HEAD^1}"
 head="${2:-HEAD}"
 event="${GITHUB_EVENT_NAME:-}"
 
-docs_only=false port=false lib=false lib_client=false storage=false farms=false all=false ae2=false rs=false
+docs_only=false lib=false lib_client=false storage=false farms=false all=false
 
 case "$event" in
-  workflow_dispatch | schedule) all=true ae2=true rs=true ;;
+  workflow_dispatch | schedule) all=true ;;
   *)
     if ! git rev-parse -q --verify "$base^{commit}" > /dev/null; then
       # Shallow checkout: fetch the one parent we need.
@@ -50,15 +46,8 @@ case "$event" in
         lib/* | build-logic/* | gradle/* | *.gradle.kts | gradle.properties | settings.gradle.kts | .github/*) all=true ;;
         storage/*) storage=true ;;
         farms/*) farms=true ;;
-        port/*) port=true ;;
         *.md | docs/* | .claude/* | scripts/* | LICENSE* | README*) ;;
         *) other=true ;; # unknown path (gradlew, .editorconfig, ...): be safe and run everything
-      esac
-      case "$path" in
-        storage/*/compat/ae2/* | storage/*/gametest/Ae2*GameTests.java) ae2=true ;;
-        storage/*/compat/refinedstorage/* | storage/*/gametest/Rs*GameTests.java) rs=true ;;
-        storage/*/storage/bridge/* | storage/*/gametest/BridgeGameTests.java | storage/neoforge/build.gradle.kts)
-          ae2=true rs=true ;;
       esac
     done <<< "$changed"
     if $other; then all=true; fi
@@ -83,13 +72,10 @@ fi
 if $lib; then lib_client=false; fi
 
 out="docs_only=$docs_only
-port=$port
 lib=$lib
 lib_client=$lib_client
 storage=$storage
 farms=$farms
-all=$all
-ae2=$ae2
-rs=$rs"
+all=$all"
 echo "$out"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "$out" >> "$GITHUB_OUTPUT"; fi

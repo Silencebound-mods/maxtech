@@ -17,19 +17,19 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
@@ -39,13 +39,14 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class PuzzleSessionGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_7x2x3");
     private static final String[] NAMES = {"puzzle_payload_round_trip", "puzzle_server_validates",
             "puzzle_real_types_validate"};
-    private static final Identifier NODE = MaxtechStorage.id("test_node");
+    private static final ResourceLocation NODE = MaxtechStorage.id("test_node");
     private static final List<Solved> SOLVED = new ArrayList<>();
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
     private static final PuzzleType<Integer> GUESS = PuzzleTypes.register(new GuessPuzzle());
 
     static {
@@ -64,8 +65,9 @@ public final class PuzzleSessionGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("puzzle"));
         for (String name : NAMES) {
             event.registerTest(MaxtechStorage.id(name),
-                    new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(name)),
-                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+                    new FunctionGameTestInstance(ResourceKey.create(
+                            dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                            MaxtechStorage.id(name)), new TestData<>(environment, STRUCTURE, 100, 0, true)));
         }
     }
 
@@ -178,13 +180,13 @@ public final class PuzzleSessionGameTests {
         return codec.decode(buf);
     }
 
-    private record Solved(ServerPlayer player, Identifier node, Identifier puzzle, int difficulty) {
+    private record Solved(ServerPlayer player, ResourceLocation node, ResourceLocation puzzle, int difficulty) {
     }
 
     /** Guess the number derived from the seed; the answer differs per difficulty. */
     private static final class GuessPuzzle implements PuzzleType<Integer> {
         @Override
-        public Identifier id() {
+        public ResourceLocation id() {
             return MaxtechStorage.id("test_guess");
         }
 

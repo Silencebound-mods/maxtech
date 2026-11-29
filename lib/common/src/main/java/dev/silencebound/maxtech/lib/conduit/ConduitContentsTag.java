@@ -16,10 +16,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import org.slf4j.Logger;
 
 /**
@@ -84,8 +84,8 @@ final class ConduitContentsTag {
      * per session: conduit contents are only a display, and the addon sets them again when its network next recomputes
      * them. A fill out of range is clamped; without a resource it is 0.
      */
-    static ConduitContents load(ValueInput input, Function<Identifier, Optional<Fluid>> fluids,
-            Function<Identifier, Optional<ResourceKind<?>>> kinds, Consumer<String> warn) {
+    static ConduitContents load(ValueInput input, Function<ResourceLocation, Optional<Fluid>> fluids,
+            Function<ResourceLocation, Optional<ResourceKind<?>>> kinds, Consumer<String> warn) {
         Optional<ValueInput> found = input.child(KEY);
         if (found.isEmpty()) {
             return ConduitContents.EMPTY;
@@ -95,7 +95,7 @@ final class ConduitContentsTag {
         Optional<String> kindName = child.getString(KIND);
         Optional<String> fluidName = child.getString(FLUID);
         if (kindName.isPresent()) {
-            Identifier id = Identifier.tryParse(kindName.get());
+            ResourceLocation id = ResourceLocation.tryParse(kindName.get());
             Optional<ResourceKind<?>> kind = id == null ? Optional.empty() : kinds.apply(id);
             if (kind.isEmpty()) {
                 if (WARNED.add("kind " + kindName.get())) {
@@ -114,7 +114,7 @@ final class ConduitContentsTag {
             }
             resource = Optional.of(read.getOrThrow());
         } else if (fluidName.isPresent()) {
-            Identifier id = Identifier.tryParse(fluidName.get());
+            ResourceLocation id = ResourceLocation.tryParse(fluidName.get());
             Optional<Fluid> fluid = id == null ? Optional.empty() : fluids.apply(id);
             if (fluid.isEmpty() || fluid.get().defaultFluidState().isEmpty()) {
                 if (WARNED.add("fluid " + fluidName.get())) {
@@ -125,9 +125,12 @@ final class ConduitContentsTag {
             }
             resource = Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.get())));
         }
-        int fill = resource.isEmpty() ? 0 : Math.clamp(child.getIntOr(FILL, 0), 0, ConduitContents.FULL);
+        int fill = resource.isEmpty()
+                ? 0
+                : Math.clamp(dev.silencebound.maxtech.lib.shim.saving.Nbt.getIntOr(child, FILL, 0), 0,
+                        ConduitContents.FULL);
         return new ConduitContents(resource, fill, child.read(UPSTREAM, Direction.CODEC),
-                child.getBooleanOr(LANE, false));
+                dev.silencebound.maxtech.lib.shim.saving.Nbt.getBooleanOr(child, LANE, false));
     }
 
     private static <K> void storeKey(ValueOutput child, KindKey<K> resource) {

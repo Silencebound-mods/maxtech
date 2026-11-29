@@ -17,20 +17,20 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
@@ -40,7 +40,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RateGameTests {
-    private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("rate_boost_speed_and_cost", RateGameTests::boostSpeedAndCost),
             Map.entry("rate_auto_switches_by_fill", RateGameTests::autoSwitchesByFill),
@@ -54,10 +54,11 @@ public final class RateGameTests {
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
         for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(test.getKey()), test::getValue);
+            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                    MaxtechFarms.id(test.getKey()), test::getValue);
         }
-        event.register(Registries.TEST_FUNCTION, MaxtechFarms.id(LOCKED),
-                () -> (Consumer<GameTestHelper>) RateGameTests::lockedHidesSwitch);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                MaxtechFarms.id(LOCKED), () -> (Consumer<GameTestHelper>) RateGameTests::lockedHidesSwitch);
     }
 
     @SubscribeEvent
@@ -75,7 +76,9 @@ public final class RateGameTests {
     private static void register(RegisterGameTestsEvent event, Holder<TestEnvironmentDefinition<?>> environment,
             String name) {
         event.registerTest(MaxtechFarms.id(name),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechFarms.id(name)),
                         new TestData<>(environment, STRUCTURE, 3 * RollGameTests.cycle() + 200, 0, true)));
     }
 
@@ -140,7 +143,8 @@ public final class RateGameTests {
         long before = rolls.rolled();
         rolls.setNextRolls(now);
         rolls.runNow(now);
-        GelVatBlockEntity vat = helper.getBlockEntity(RollGameTests.VAT, GelVatBlockEntity.class);
+        GelVatBlockEntity vat = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                RollGameTests.VAT, GelVatBlockEntity.class);
         helper.assertValueEqual(rolls.rolled() - before, 1L, what + ": rolled");
         helper.assertValueEqual(amount - hub.storage().tank().amount(), paid, what + ": nutrient paid");
         helper.assertValueEqual(vat.isBoosting(), boosting, what + ": boosting next");
@@ -153,10 +157,11 @@ public final class RateGameTests {
         VatMenu screen = VatMenu.SWITCH;
         CycleAction<RateMode> action = screen.rateSwitch;
         if (action == null) {
-            throw helper.assertionException("no rate switch");
+            throw new net.minecraft.gametest.framework.GameTestAssertException("no rate switch");
         }
         helper.assertValueEqual(VatMenu.current(), VatMenu.SWITCH, "the screen with the switch");
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .makeMockServerPlayerInLevel(helper);
         try (MenuTesting.Session<GelVatBlockEntity> session = MenuTesting.open(screen.definition, player, vat)) {
             session.tick();
             int normalCycle = session.clientValues().get(screen.cycleSeconds);
@@ -186,9 +191,9 @@ public final class RateGameTests {
         CompoundTag saved = vat.saveCustomOnly(helper.getLevel().registryAccess());
         helper.setBlock(RollGameTests.VAT, Blocks.AIR);
         helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
-        GelVatBlockEntity loaded = helper.getBlockEntity(RollGameTests.VAT, GelVatBlockEntity.class);
-        loaded.loadWithComponents(
-                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+        GelVatBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                RollGameTests.VAT, GelVatBlockEntity.class);
+        loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
         helper.assertValueEqual(loaded.rateMode(), RateMode.AUTO, "rate after the load");
         helper.assertTrue(loaded.isBoosting(), "boosting after the load");
         helper.succeed();

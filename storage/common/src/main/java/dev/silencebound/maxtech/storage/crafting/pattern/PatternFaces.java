@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PotionItem;
@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class PatternFaces {
     /** JEI's brewing page id; brewing has no vanilla recipe type. */
-    public static final Identifier BREWING = Identifier.withDefaultNamespace("brewing");
+    public static final ResourceLocation BREWING = ResourceLocation.withDefaultNamespace("brewing");
 
     /** The faces of one machine kind. */
     public enum Rule {
@@ -64,11 +64,11 @@ public final class PatternFaces {
     }
 
     /** The rule for patterns from recipe type {@code recipeType}, or null when it is not a known machine's. */
-    public static @Nullable Rule forRecipeType(Identifier recipeType) {
+    public static @Nullable Rule forRecipeType(ResourceLocation recipeType) {
         if (recipeType.getNamespace().equals(MaxtechStorage.MOD_ID)) {
             return Rule.ANY_FACE;
         }
-        if (!recipeType.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) {
+        if (!recipeType.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE)) {
             return null;
         }
         return switch (recipeType.getPath()) {

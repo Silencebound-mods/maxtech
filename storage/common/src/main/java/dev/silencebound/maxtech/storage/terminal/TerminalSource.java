@@ -8,7 +8,7 @@ import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 // PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**

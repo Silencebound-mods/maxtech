@@ -1,36 +1,38 @@
+// port-override: base=1684c270d4a8b994
 package dev.silencebound.maxtech.lib.neoforge.datagen;
 
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.facade.FacadeContent;
 import dev.silencebound.maxtech.lib.neoforge.client.FacadeItemModel;
-import java.util.stream.Stream;
-import net.minecraft.client.data.models.BlockModelGenerators;
-import net.minecraft.client.data.models.ItemModelGenerators;
-import net.minecraft.client.data.models.ModelProvider;
-import net.minecraft.core.Holder;
+import java.util.List;
+import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.client.model.generators.CustomLoaderBuilder;
+import net.neoforged.neoforge.client.model.generators.ItemModelBuilder;
+import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
-/** The facade's custom item model, Lib's only item. GameTest entries in Lib's namespace never ship and have none. */
-final class LibModelProvider extends ModelProvider {
+/**
+ * The facade's custom item model, Lib's only item: {@code maxtech_lib:item/facade} naming the {@link FacadeItemModel}
+ * loader (26.1 names the item model type in an item model definition instead). GameTest entries in Lib's namespace
+ * never ship and have none.
+ */
+final class LibModelProvider extends ItemModelProvider {
     LibModelProvider(PackOutput output) {
-        super(output, MaxtechLib.MOD_ID);
+        // Validation off, as 26.1's model provider has none.
+        super(output, MaxtechLib.MOD_ID, new ExistingFileHelper(List.of(), Set.of(), false, null, null));
     }
 
     @Override
-    protected Stream<? extends Holder<Block>> getKnownBlocks() {
-        return Stream.empty();
+    protected void registerModels() {
+        getBuilder(BuiltInRegistries.ITEM.getKey(FacadeContent.FACADE.get()).withPrefix("item/").toString())
+                .customLoader(FacadeLoader::new);
     }
 
-    @Override
-    protected Stream<? extends Holder<Item>> getKnownItems() {
-        return Stream.of(BuiltInRegistries.ITEM.wrapAsHolder(FacadeContent.FACADE.get()));
-    }
-
-    @Override
-    protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
-        itemModels.itemModelOutput.accept(FacadeContent.FACADE.get(), new FacadeItemModel.Unbaked());
+    private static final class FacadeLoader extends CustomLoaderBuilder<ItemModelBuilder> {
+        FacadeLoader(ItemModelBuilder parent, ExistingFileHelper files) {
+            super(FacadeItemModel.Unbaked.ID, parent, files, false);
+        }
     }
 }

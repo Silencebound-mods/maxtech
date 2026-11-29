@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.lib.api.conduit;
 
 import java.util.Optional;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.ApiStatus;
@@ -25,7 +25,7 @@ public interface ConduitHost extends ConduitView {
      * {@code networkType}; only that network type's logic should call this. Draws arms and rings towards those sides,
      * and syncs only when the mask changed.
      */
-    void setBlockFaces(Identifier networkType, int blockFaces);
+    void setBlockFaces(ResourceLocation networkType, int blockFaces);
 
     /**
      * Sets one face. Towards a conduit it could link with a face takes only {@link ConduitFaceMode#BOTH} or

@@ -34,11 +34,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -58,7 +58,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * M6d materials: ember quartz in the Nether's netherrack within its configured heights; deep data geodes in Overworld
@@ -75,10 +75,11 @@ public final class DeepMaterialGameTests {
     private static final BlockPos LITHOGRAPH = new BlockPos(1, 1, 1);
     private static final BlockPos FABRICATOR = new BlockPos(3, 1, 1);
     private static final BlockPos ASSEMBLER = new BlockPos(5, 1, 1);
-    private static final Identifier FARM_STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final ResourceLocation FARM_STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String FARM = "material_data_crystal_grows_and_farms";
     private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.TEST_FUNCTION);
+            .registrar(MaxtechStorage.MOD_ID,
+                    dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION);
 
     static {
         StorageTests.function("worldgen_ember_quartz_in_nether", DeepMaterialGameTests::emberInNether);
@@ -106,21 +107,23 @@ public final class DeepMaterialGameTests {
         Holder<TestEnvironmentDefinition<?>> farm = event.registerEnvironment(MaxtechStorage.id("deep_material_farm"),
                 StorageTestEnvironment.plain());
         event.registerTest(MaxtechStorage.id(FARM),
-                new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechStorage.id(FARM)),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechStorage.id(FARM)),
                         new TestData<>(farm, FARM_STRUCTURE, 400, 0, true)));
     }
 
     private static void emberInNether(GameTestHelper helper) {
-        Registry<Biome> biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
-        PlacedFeature ore = helper.getLevel().registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
-                .getValueOrThrow(WorldgenContent.EMBER_QUARTZ_ORE_PLACED);
+        Registry<Biome> biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
+        PlacedFeature ore = helper.getLevel().registryAccess().registryOrThrow(Registries.PLACED_FEATURE)
+                .getOrThrow(WorldgenContent.EMBER_QUARTZ_ORE_PLACED);
         for (ResourceKey<Biome> key : List.of(Biomes.NETHER_WASTES, Biomes.BASALT_DELTAS, Biomes.CRIMSON_FOREST)) {
-            helper.assertTrue(biomes.getValueOrThrow(key).getGenerationSettings().hasFeature(ore),
-                    "ember quartz in " + key.identifier());
+            helper.assertTrue(biomes.getOrThrow(key).getGenerationSettings().hasFeature(ore),
+                    "ember quartz in " + key.location());
         }
         for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.THE_END)) {
-            helper.assertFalse(biomes.getValueOrThrow(key).getGenerationSettings().hasFeature(ore),
-                    "no ember quartz in " + key.identifier());
+            helper.assertFalse(biomes.getOrThrow(key).getGenerationSettings().hasFeature(ore),
+                    "no ember quartz in " + key.location());
         }
         helper.succeed();
     }
@@ -134,8 +137,8 @@ public final class DeepMaterialGameTests {
         int minY = StorageServerConfig.EMBER_QUARTZ_MIN_Y.getAsInt();
         int maxY = StorageServerConfig.EMBER_QUARTZ_MAX_Y.getAsInt();
         int reach = StorageServerConfig.EMBER_QUARTZ_VEIN_SIZE.getAsInt() / 2 + 3;
-        int bottom = Math.max(level.getMinY(), minY - MARGIN);
-        int top = Math.min(level.getMaxY(), maxY + MARGIN);
+        int bottom = Math.max(level.getMinBuildHeight(), minY - MARGIN);
+        int top = Math.min((level.getMaxBuildHeight() - 1), maxY + MARGIN);
         int x0 = CHUNK_X * CHUNK;
         int z0 = CHUNK_Z * CHUNK;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -175,23 +178,23 @@ public final class DeepMaterialGameTests {
 
     /** Geodes go to Overworld biomes through the biome tag and only to the Overworld's dimension type. */
     private static void geodeWhere(GameTestHelper helper) {
-        Registry<Biome> biomes = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME);
-        PlacedFeature geode = helper.getLevel().registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
-                .getValueOrThrow(WorldgenContent.DEEP_DATA_GEODE_PLACED);
+        Registry<Biome> biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
+        PlacedFeature geode = helper.getLevel().registryAccess().registryOrThrow(Registries.PLACED_FEATURE)
+                .getOrThrow(WorldgenContent.DEEP_DATA_GEODE_PLACED);
         for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DEEP_DARK)) {
-            helper.assertTrue(biomes.getValueOrThrow(key).getGenerationSettings().hasFeature(geode),
-                    "geodes in " + key.identifier());
+            helper.assertTrue(biomes.getOrThrow(key).getGenerationSettings().hasFeature(geode),
+                    "geodes in " + key.location());
         }
         for (ResourceKey<Biome> key : List.of(Biomes.NETHER_WASTES, Biomes.THE_END)) {
-            helper.assertFalse(biomes.getValueOrThrow(key).getGenerationSettings().hasFeature(geode),
-                    "no geodes in " + key.identifier());
+            helper.assertFalse(biomes.getOrThrow(key).getGenerationSettings().hasFeature(geode),
+                    "no geodes in " + key.location());
         }
-        Registry<DimensionType> types = helper.getLevel().registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE);
+        Registry<DimensionType> types = helper.getLevel().registryAccess().registryOrThrow(Registries.DIMENSION_TYPE);
         helper.assertTrue(
-                types.getOrThrow(BuiltinDimensionTypes.OVERWORLD).is(WorldgenContent.DEEP_DATA_GEODE_DIMENSIONS),
+                types.getHolderOrThrow(BuiltinDimensionTypes.OVERWORLD).is(WorldgenContent.DEEP_DATA_GEODE_DIMENSIONS),
                 "the Overworld may hold geodes");
         helper.assertFalse(
-                types.getOrThrow(BuiltinDimensionTypes.NETHER).is(WorldgenContent.DEEP_DATA_GEODE_DIMENSIONS),
+                types.getHolderOrThrow(BuiltinDimensionTypes.NETHER).is(WorldgenContent.DEEP_DATA_GEODE_DIMENSIONS),
                 "the Nether may not");
         helper.succeed();
     }
@@ -253,7 +256,8 @@ public final class DeepMaterialGameTests {
         BlockPos budding = NetworkGameTests.at(6);
         helper.setBlock(device,
                 WorldContent.BREAKER.get().defaultBlockState().setValue(WorldDeviceBlock.FACING, Direction.EAST));
-        WorldWorker breaker = helper.getBlockEntity(device, WorldDeviceBlockEntity.class).worker();
+        WorldWorker breaker = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, device, WorldDeviceBlockEntity.class).worker();
         helper.setBlock(budding, DataCrystalContent.BUDDING_DATA_CRYSTAL.get());
         ItemKey shard = ItemKey.of(DataCrystalContent.DATA_CRYSTAL.get());
         helper.startSequence().thenWaitUntil(() -> NetworkGameTests.state(helper, NetworkGameTests.at(4)))
@@ -335,14 +339,14 @@ public final class DeepMaterialGameTests {
     }
 
     static String research(GameTestHelper helper, MachineKind kind, String name) {
-        Identifier id = MaxtechStorage.id(kind.id() + "/" + name);
-        for (RecipeHolder<StorageMachineRecipe> holder : helper.getLevel().recipeAccess().recipeMap()
-                .byType(MachineContent.recipeType(kind))) {
-            if (holder.id().identifier().equals(id)) {
-                return holder.value().research().map(Identifier::toString).orElse("none");
+        ResourceLocation id = MaxtechStorage.id(kind.id() + "/" + name);
+        for (RecipeHolder<StorageMachineRecipe> holder : helper.getLevel().getRecipeManager()
+                .getAllRecipesFor(MachineContent.recipeType(kind))) {
+            if (holder.id().equals(id)) {
+                return holder.value().research().map(ResourceLocation::toString).orElse("none");
             }
         }
-        throw helper.assertionException(net.minecraft.network.chat.Component.literal("No recipe " + id));
+        throw new net.minecraft.gametest.framework.GameTestAssertException(("No recipe " + id));
     }
 
     /**
@@ -378,7 +382,7 @@ public final class DeepMaterialGameTests {
         }).thenExecute(() -> {
             helper.assertValueEqual(start[0] - lithograph.energy().stored(), 2400L, "FE with the speed module");
             helper.assertTrue(ticks[0] <= 70, "a fast run took " + ticks[0] + " ticks");
-            lithograph.modules().set(0, net.neoforged.neoforge.transfer.item.ItemResource.EMPTY, 0);
+            lithograph.modules().set(0, dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource.EMPTY, 0);
             TierTwoMachineGameTests.insert(lithograph.modules(), new ItemStack(ModuleContent.EFFICIENCY_MODULE.get()));
             MachineChainGameTests.feed(lithograph, "slice", new ItemStack(MaterialContent.SILICON.get()));
             start[0] = lithograph.energy().stored();

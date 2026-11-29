@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The ghost blocks a client shows: one {@link GhostSet} per channel, kept until the channel is shown again or cleared
@@ -19,7 +19,7 @@ public final class GhostBlocks {
     public static final int MAX_CHANNELS = 16;
     private static final GhostBlocks CLIENT = new GhostBlocks();
 
-    private final Map<Identifier, GhostSet> channels = new LinkedHashMap<>();
+    private final Map<ResourceLocation, GhostSet> channels = new LinkedHashMap<>();
     private final List<GhostSet> shown = new ArrayList<>();
     private final List<GhostSet> view = Collections.unmodifiableList(shown);
 
@@ -29,7 +29,7 @@ public final class GhostBlocks {
     }
 
     /** Shows {@code set} on {@code channel}, replacing what it showed; an empty set clears the channel. */
-    public void show(Identifier channel, GhostSet set) {
+    public void show(ResourceLocation channel, GhostSet set) {
         channels.remove(channel);
         if (!set.isEmpty()) {
             if (channels.size() >= MAX_CHANNELS) {
@@ -41,7 +41,7 @@ public final class GhostBlocks {
     }
 
     /** Removes what {@code channel} shows. */
-    public void clear(Identifier channel) {
+    public void clear(ResourceLocation channel) {
         if (channels.remove(channel) != null) {
             refresh();
         }
@@ -54,7 +54,7 @@ public final class GhostBlocks {
     }
 
     /** What {@code channel} shows, or {@link GhostSet#EMPTY}. */
-    public GhostSet get(Identifier channel) {
+    public GhostSet get(ResourceLocation channel) {
         return channels.getOrDefault(channel, GhostSet.EMPTY);
     }
 

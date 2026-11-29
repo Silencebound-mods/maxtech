@@ -60,7 +60,8 @@ public final class MaxtechJadePlugin implements IWailaPlugin {
      * Runs every client tick: with the default options the flag already matches, so it returns before any lookup; the
      * provider lookup is cached per targeted block and side, and a copy is made only when an option overrides the key.
      */
-    private static Accessor<?> withDetailLevel(IWailaClientRegistration registration, Accessor<?> accessor) {
+    private static @Nullable Accessor<?> withDetailLevel(IWailaClientRegistration registration,
+            @Nullable Accessor<?> accessor) {
         if (!(accessor instanceof BlockAccessor block)) {
             return accessor;
         }

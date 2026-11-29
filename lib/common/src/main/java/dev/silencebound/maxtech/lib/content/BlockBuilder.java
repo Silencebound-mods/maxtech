@@ -118,8 +118,8 @@ public final class BlockBuilder<B extends Block, I extends Item> {
     public BlockEntry<B, I> register() {
         Function<BlockBehaviour.Properties, ? extends B> make = factory;
         UnaryOperator<BlockBehaviour.Properties> adjust = properties;
-        RegistryEntry<Block, B> block = content.blockRegistrar().register(name, id -> make
-                .apply(adjust.apply(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, id)))));
+        RegistryEntry<Block, B> block = content.blockRegistrar().register(name,
+                id -> make.apply(adjust.apply(BlockBehaviour.Properties.of())));
         content.declare(new BlockDeclaration<>(block, model, lang, loot, List.copyOf(tags)));
         BiFunction<? super B, Item.Properties, ? extends I> makeItem = itemFactory;
         if (makeItem == null) {
@@ -128,8 +128,8 @@ public final class BlockBuilder<B extends Block, I extends Item> {
             }
             return new BlockEntry<>(block, null);
         }
-        RegistryEntry<Item, I> item = content.itemRegistrar().register(name, id -> makeItem.apply(block.get(),
-                new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).useBlockDescriptionPrefix()));
+        RegistryEntry<Item, I> item = content.itemRegistrar().register(name,
+                id -> makeItem.apply(block.get(), new Item.Properties()));
         content.declare(new ItemDeclaration<>(item, null, null, List.copyOf(itemTags), List.copyOf(recipes)),
                 creativeTab);
         return new BlockEntry<>(block, item);

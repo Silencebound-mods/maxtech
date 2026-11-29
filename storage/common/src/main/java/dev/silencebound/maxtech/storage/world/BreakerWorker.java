@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 // PLATFORM-LEAK: the drops go into the network in a NeoForge transaction before the block is broken (PRD 7.2).
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The breaker port (PRD 7.2, Devices): breaks the block it faces and stores the drops in its network. It breaks any

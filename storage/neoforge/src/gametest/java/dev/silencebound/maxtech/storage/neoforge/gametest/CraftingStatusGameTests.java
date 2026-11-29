@@ -30,7 +30,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,7 +41,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 
 /**
  * The crafting status display source: a job held up by a full machine shows as a stuck row with its item, and the rows
@@ -83,7 +83,8 @@ public final class CraftingStatusGameTests {
         NetworkGameTests.power(helper, controller, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         helper.setBlock(NetworkGameTests.at(4), Blocks.CHEST);
-        ChestBlockEntity chest = helper.getBlockEntity(NetworkGameTests.at(4), ChestBlockEntity.class);
+        ChestBlockEntity chest = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                NetworkGameTests.at(4), ChestBlockEntity.class);
         if (full) {
             for (int i = 0; i < chest.getContainerSize(); i++) {
                 chest.setItem(i, new ItemStack(Items.STONE, 64));
@@ -91,8 +92,8 @@ public final class CraftingStatusGameTests {
         }
         helper.setBlock(NetworkGameTests.at(3), ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.EAST));
-        PatternProviderBlockEntity provider = helper.getBlockEntity(NetworkGameTests.at(3),
-                PatternProviderBlockEntity.class);
+        PatternProviderBlockEntity provider = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3), PatternProviderBlockEntity.class);
         provider.logic().slots().setItem(0,
                 PatternItem.encode(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                         List.of(new PatternInput(new PatternIngredient.Exact(RAW_IRON), 1, Optional.empty(), false)),
@@ -106,9 +107,9 @@ public final class CraftingStatusGameTests {
         return network;
     }
 
-    private static CraftingFeed feed(GameTestHelper helper, DisplayPanelBlockEntity panel) {
+    private static CraftingFeed feed(DisplayPanelBlockEntity panel) {
         if (!(panel.worker().feed() instanceof CraftingFeed feed)) {
-            throw helper.assertionException(Component.literal("the panel has no crafting status feed"));
+            throw new net.minecraft.gametest.framework.GameTestAssertException("the panel has no crafting status feed");
         }
         return feed;
     }
@@ -136,13 +137,13 @@ public final class CraftingStatusGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(
                         panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
                 .thenExecute(() -> {
-                    ScreenRows empty = feed(helper, panel).rows(network(helper), 0);
+                    ScreenRows empty = feed(panel).rows(network(helper), 0);
                     helper.assertValueEqual(empty.rows().size(), 1, "one line");
                     helper.assertTrue(key(empty.rows().getFirst().text()).equals(CraftingTexts.EMPTY),
                             "no jobs says so");
                     id[0] = submit(helper);
                 }).thenWaitUntil(() -> {
-                    ScreenRows shown = feed(helper, panel).rows(network(helper), 0);
+                    ScreenRows shown = feed(panel).rows(network(helper), 0);
                     helper.assertValueEqual(shown.rows().size(), 1, "the job's row");
                     ScreenRows.Row row = shown.rows().getFirst();
                     helper.assertValueEqual(row.tone(), ScreenRows.BAD, "stuck is red");
@@ -152,7 +153,7 @@ public final class CraftingStatusGameTests {
                     helper.assertTrue(!panel.clickRow(owner), "a click on a row is not taken");
                     helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancelled");
                 }).thenWaitUntil(() -> {
-                    ScreenRows shown = feed(helper, panel).rows(network(helper), 0);
+                    ScreenRows shown = feed(panel).rows(network(helper), 0);
                     helper.assertTrue(key(shown.rows().getFirst().text()).equals(CraftingTexts.EMPTY),
                             "the finished job is gone");
                 }).thenSucceed();
@@ -175,7 +176,7 @@ public final class CraftingStatusGameTests {
                         panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
                 .thenExecute(() -> id[0] = submit(helper)).thenIdle(100).thenExecute(() -> {
                     helper.assertValueEqual(panel.worker().rowSends(), 0, "nobody sees it, nothing sent");
-                    DisplayViewers.watch(helper.getLevel(), owner, ChunkPos.pack(panel.getBlockPos()));
+                    DisplayViewers.watch(helper.getLevel(), owner, ChunkPos.asLong(panel.getBlockPos()));
                 }).thenIdle(15).thenExecute(() -> {
                     sends[0] = panel.worker().rowSends();
                     helper.assertTrue(sends[0] > 0, "a viewer gets the rows");
@@ -183,7 +184,8 @@ public final class CraftingStatusGameTests {
                 }).thenIdle(15)
                 .thenExecute(() -> helper.assertTrue(panel.worker().rowSends() > sends[0],
                         "the viewer gets the rows within the refresh interval when the job ends"))
-                .thenExecute(() -> DisplayViewers.unwatch(helper.getLevel(), owner, ChunkPos.pack(panel.getBlockPos())))
+                .thenExecute(
+                        () -> DisplayViewers.unwatch(helper.getLevel(), owner, ChunkPos.asLong(panel.getBlockPos())))
                 .thenSucceed();
     }
 

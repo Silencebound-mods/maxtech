@@ -1,7 +1,6 @@
 {
   "pack": {
     "description": "MaxTech Farms GameTest data (GameTest server only)",
-    "min_format": 101,
-    "max_format": 101
+    "pack_format": 48
   }
 }

@@ -63,16 +63,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import org.slf4j.Logger;
 
 /**
@@ -97,7 +97,7 @@ public final class LogicCostBenchGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = "1".equals(System.getenv("MAXTECH_BENCH"));
     private static final String NAME = "bench_logic_actions";
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
     private static final int WARM = 500;
@@ -214,7 +214,8 @@ public final class LogicCostBenchGameTests {
     private static SensorBlockEntity sensor(GameTestHelper helper, BlockPos pos, OwnerRecord owner) {
         helper.setBlock(pos,
                 SensorContent.SENSOR.get().defaultBlockState().setValue(SensorBlock.FACING, Direction.SOUTH));
-        SensorBlockEntity sensor = helper.getBlockEntity(pos, SensorBlockEntity.class);
+        SensorBlockEntity sensor = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                pos, SensorBlockEntity.class);
         sensor.setOwner(owner);
         return sensor;
     }
@@ -236,13 +237,15 @@ public final class LogicCostBenchGameTests {
         BlockPos portPos = NetworkGameTests.at(4);
         helper.setBlock(portPos, PortContent.PORT.get().defaultBlockState().setValue(PortBlock.FACING, Direction.EAST)
                 .setValue(PortBlock.MODE, PortMode.EXPORT));
-        PortBlockEntity port = helper.getBlockEntity(portPos, PortBlockEntity.class);
+        PortBlockEntity port = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                portPos, PortBlockEntity.class);
         port.setLabel(DeviceLabel.of("box", null));
         helper.setBlock(NetworkGameTests.at(5), Blocks.CHEST);
 
         BlockPos switchPos = NetworkGameTests.at(1).above();
         helper.setBlock(switchPos, ConditionContent.SWITCH.get());
-        ConditionSwitchBlockEntity lamp = helper.getBlockEntity(switchPos, ConditionSwitchBlockEntity.class);
+        ConditionSwitchBlockEntity lamp = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, switchPos, ConditionSwitchBlockEntity.class);
         lamp.setOwner(owner);
         lamp.worker().setSettings(ConditionSettings.DEFAULT.withType(ConditionType.LOGIC));
         lamp.setLabel(DeviceLabel.of("lamp", null));
@@ -261,13 +264,14 @@ public final class LogicCostBenchGameTests {
         BlockPos providerPos = NetworkGameTests.at(1).south();
         helper.setBlock(providerPos, ProviderContent.PROVIDER.get().defaultBlockState()
                 .setValue(PatternProviderBlock.FACING, Direction.SOUTH));
-        helper.getBlockEntity(providerPos, PatternProviderBlockEntity.class).logic().slots().setItem(0,
-                PatternItem.encode(smelt));
+        dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, providerPos, PatternProviderBlockEntity.class).logic().slots()
+                .setItem(0, PatternItem.encode(smelt));
         helper.setBlock(providerPos.south(), Blocks.FURNACE);
         helper.setBlock(NetworkGameTests.at(2).south(), CpuContent.CORE_1.get());
         helper.setBlock(NetworkGameTests.at(3).south(), StockKeeperContent.KEEPER.get());
-        StockKeeperBlockEntity keeper = helper.getBlockEntity(NetworkGameTests.at(3).south(),
-                StockKeeperBlockEntity.class);
+        StockKeeperBlockEntity keeper = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                .getBlockEntity(helper, NetworkGameTests.at(3).south(), StockKeeperBlockEntity.class);
         keeper.setOwner(owner);
         keeper.setLabel(DeviceLabel.of("keeper", null));
         // Keeps 0, so the keeper never asks for a craft while its rule is edited.

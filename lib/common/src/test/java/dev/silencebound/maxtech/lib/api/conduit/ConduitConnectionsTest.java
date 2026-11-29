@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ItemLike;
 import org.junit.jupiter.api.Test;
@@ -55,7 +55,7 @@ class ConduitConnectionsTest {
     }
 
     private static ConduitType type(String network, String tier) {
-        return new ConduitType(Identifier.fromNamespaceAndPath("test", network), tier, 0xFFFFFF,
+        return new ConduitType(ResourceLocation.fromNamespaceAndPath("test", network), tier, 0xFFFFFF,
                 ConduitConnectionsTest::noItem);
     }
 

@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -26,7 +26,7 @@ import net.minecraft.world.level.material.MapColor;
 public final class CrafterContent {
     /** Crafting tables by NeoForge's common tag. */
     private static final TagKey<Item> CRAFTING_TABLES = TagKey.create(Registries.ITEM,
-            Identifier.fromNamespaceAndPath("c", "player_workstations/crafting_tables"));
+            ResourceLocation.fromNamespaceAndPath("c", "player_workstations/crafting_tables"));
 
     public static final BlockEntry<CrafterBlock, ProviderItems.ProviderBlockItem> CRAFTER = ModContent.CONTENT
             .block("crafter", CrafterBlock::new)
@@ -48,7 +48,7 @@ public final class CrafterContent {
 
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CrafterBlockEntity>> BLOCK_ENTITY = Platform
             .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("crafter", () -> new BlockEntityType<>(CrafterBlockEntity::new, Set.of(CRAFTER.get())));
+            .register("crafter", () -> new BlockEntityType<>(CrafterBlockEntity::new, Set.of(CRAFTER.get()), null));
 
     /** "Crafting: Stone Slab", at a glance while it crafts. */
     public static final String INFO_CRAFTING = info("crafting");

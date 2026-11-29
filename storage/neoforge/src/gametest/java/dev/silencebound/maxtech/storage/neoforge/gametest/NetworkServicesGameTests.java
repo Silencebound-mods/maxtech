@@ -29,9 +29,9 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
@@ -39,8 +39,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
 /**
  * The network services of M6e area G: the controller's ledger (built in since M7R item 3) records what went in and out
@@ -53,7 +53,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 // Networks are compared by identity.
 @SuppressWarnings("ReferenceEquality")
 public final class NetworkServicesGameTests {
-    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_42x4x27");
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final StackKey DIRT = ItemKey.of(Items.DIRT);
     private static final String LEDGER = "services_ledger_records_moves";
@@ -87,7 +87,8 @@ public final class NetworkServicesGameTests {
     }
 
     private static ServiceBlockEntity service(GameTestHelper helper, BlockPos pos) {
-        return helper.getBlockEntity(pos, ServiceBlockEntity.class);
+        return dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper, pos,
+                ServiceBlockEntity.class);
     }
 
     private static long extract(NetworkState network, StackKey key, long amount) {
@@ -198,8 +199,7 @@ public final class NetworkServicesGameTests {
                     var saved = entity.saveWithoutMetadata(helper.getLevel().registryAccess());
                     ControllerBlockEntity copy = new ControllerBlockEntity(entity.getBlockPos(),
                             entity.getBlockState());
-                    copy.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(
-                            net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved));
+                    copy.loadCustomOnly(saved, helper.getLevel().registryAccess());
                     LedgerBook<StackKey> book = copy.recorders().ledger().saved();
                     long[] cobble = today(helper, book, LedgerBook.AUTOMATION, COBBLE);
                     helper.assertValueEqual(cobble[0], 64L, "in after a reload");
@@ -236,13 +236,13 @@ public final class NetworkServicesGameTests {
                     NetworkState network = NetworkGameTests.state(helper, core);
                     FeBuffer buffer = network.energyBuffer();
                     if (buffer == null) {
-                        throw helper.assertionException(Component.literal("no energy buffer"));
+                        throw new net.minecraft.gametest.framework.GameTestAssertException("no energy buffer");
                     }
                     long before = buffer.stored();
                     SimpleContainer outbox = new SimpleContainer(9);
                     outbox.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     outbox.setItem(4, new ItemStack(Items.DIRT, 3));
-                    String name = recipient.getGameProfile().name();
+                    String name = recipient.getGameProfile().getName();
                     helper.assertValueEqual(
                             MailService.send(sender, network, name.toUpperCase(java.util.Locale.ROOT), outbox),
                             MailService.Result.SENT, "sent, any case");
@@ -277,10 +277,11 @@ public final class NetworkServicesGameTests {
                     SimpleContainer outbox = new SimpleContainer(9);
                     outbox.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     outbox.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
-                    String name = recipient.getGameProfile().name();
+                    String name = recipient.getGameProfile().getName();
                     helper.assertValueEqual(MailService.send(sender, network, "nob_" + suffix, outbox),
                             MailService.Result.UNKNOWN, "unknown name");
-                    helper.assertValueEqual(MailService.send(sender, network, sender.getGameProfile().name(), outbox),
+                    helper.assertValueEqual(
+                            MailService.send(sender, network, sender.getGameProfile().getName(), outbox),
                             MailService.Result.UNKNOWN, "own name");
                     helper.assertValueEqual(MailService.send(sender, network, name, outbox),
                             MailService.Result.NO_POWER, "no FE");
