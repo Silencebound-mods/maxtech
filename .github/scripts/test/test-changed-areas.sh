@@ -49,6 +49,8 @@ out=$(flags storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neof
 expect "ae2 compat" "$out" ae2=true rs=false storage=true
 out=$(flags storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/RsGameTests.java)
 expect "rs tests" "$out" ae2=false rs=true storage=true
+out=$(flags storage/neoforge/src/gametest/java/dev/silencebound/maxtech/storage/neoforge/gametest/BridgeStacks.java)
+expect "bridge fixtures" "$out" ae2=true rs=true
 out=$(flags storage/common/src/main/java/dev/silencebound/maxtech/storage/bridge/B.java)
 expect "shared bridge" "$out" ae2=true rs=true
 out=$(flags lib/common/src/main/java/Foo.java)

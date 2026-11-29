@@ -1495,6 +1495,11 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   joins the network: the root storage stays empty and inserts return 0, although the disk has its
   `refinedstorage:storage_reference`. Put in once the network is there, it works (`rs_showcase_bridges`, the showcase's
   RS builder). On 26.1 with RS 3.2.1 the early insert worked.
+- Data components survive both bridges both ways (`ae2_bridge_components_*`, `rs_components_*`: a renamed and
+  enchanted sword, a written book, a potion, named water), and both read amounts above `Integer.MAX_VALUE`. Moves stay
+  within the bridge rate (an int per second). AE2 cells cannot hold that much, so AE2 is tested only reading Storage.
+  An insert into an RS network's root storage also fills a mounted Storage export (up to the bridge rate), so a test
+  that wants items only on an RS disk inserts into the `StorageImpl` before `addSource`.
 
 ## Refined Storage 3.2.1 (M7b item 3; verified 2026-10-10 in the refinedstorage2 `v3.2.1` sources, by compiling and by the `rs_*` GameTests with `-PwithRs=true`)
 

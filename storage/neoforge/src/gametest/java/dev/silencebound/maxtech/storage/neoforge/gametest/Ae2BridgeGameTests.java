@@ -47,7 +47,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -87,6 +89,8 @@ public final class Ae2BridgeGameTests {
             // Two polls (bridges.pollIntervalTicks) and AE2's boot after each grid change.
             register("ae2_bridge_grid_merge_split", 1200, helper -> WithAe2.mergeSplit(helper));
             register("ae2_showcase_bridges", 400, helper -> WithAe2.showcase(helper));
+            register("ae2_bridge_components_round_trip", 400, helper -> WithAe2.componentsRoundTrip(helper));
+            register("ae2_bridge_components_large", 400, helper -> WithAe2.componentsLarge(helper));
         }
     }
 
@@ -259,6 +263,107 @@ public final class Ae2BridgeGameTests {
                 helper.assertValueEqual(amount(grid, IRON), 5L, "stored in AE2 at the commit");
                 helper.assertValueEqual(network.contents().amount(IRON), 5L, "iron in the totals once");
                 helper.assertValueEqual(bridge.getFirst().storage().heldTotal(), 0L, "nothing held");
+            }).thenSucceed();
+        }
+
+        /** AE2's key for {@code stack} with all its components, built by AE2 from the stack itself. */
+        private static AEKey ae(ItemStack stack) {
+            return Objects.requireNonNull(AEItemKey.of(stack));
+        }
+
+        /** AE2's key for {@code fluid} with its components, built by hand from a fluid stack. */
+        private static AEKey aeFluid(FluidKey fluid) {
+            return Objects.requireNonNull(
+                    AEFluidKey.of(new FluidStack(fluid.fluid().builtInRegistryHolder(), 1, fluid.components())));
+        }
+
+        /**
+         * Items and a fluid with data components go from Storage into AE2's cells under AE2's keys for the exact
+         * stacks, show in Storage's totals as those stacks, and come back out with every component and the count.
+         */
+        static void componentsRoundTrip(GameTestHelper helper) {
+            BlockPos controller = layout(helper);
+            List<ItemStack> stacks = BridgeStacks.all(helper);
+            long[] counts = {3, 2, 5};
+            FluidKey water = BridgeStacks.namedWater();
+            List<BridgeBlockEntity> bridge = new ArrayList<>();
+            helper.startSequence().thenWaitUntil(() -> grid(helper)).thenExecute(() -> bridge.add(bridge(helper)))
+                    .thenWaitUntil(() -> helper.assertTrue(bridge.getFirst().isMounted(), "bridge mounted"))
+                    .thenExecute(() -> {
+                        NetworkGameTests.power(helper, controller, 100_000);
+                        NetworkState network = NetworkGameTests.state(helper, controller);
+                        MEStorage grid = grid(helper);
+                        for (int i = 0; i < stacks.size(); i++) {
+                            ItemStack stack = stacks.get(i);
+                            helper.assertValueEqual(NetworkGameTests.insert(network, ItemKey.of(stack), counts[i]),
+                                    counts[i], "store " + stack);
+                            helper.assertValueEqual(grid.getAvailableStacks().get(ae(stack)), counts[i],
+                                    "AE2 holds " + stack + " with its components");
+                            helper.assertValueEqual(grid.getAvailableStacks().get(AEItemKey.of(stack.getItem())), 0L,
+                                    "AE2 holds no " + stack.getItem() + " without components");
+                        }
+                        helper.assertValueEqual(NetworkGameTests.insert(network, water, 2500), 2500L, "store water");
+                        helper.assertValueEqual(grid.getAvailableStacks().get(aeFluid(water)), 2500L,
+                                "AE2 holds the named water");
+                        helper.assertValueEqual(grid.getAvailableStacks().get(AEFluidKey.of(Fluids.WATER)), 0L,
+                                "AE2 holds no plain water");
+                    }).thenWaitUntil(() -> {
+                        NetworkState network = NetworkGameTests.state(helper, controller);
+                        for (int i = 0; i < stacks.size(); i++) {
+                            BridgeStacks.assertHolds(helper, network.contents(), stacks.get(i), counts[i],
+                                    "read back from AE2");
+                        }
+                        BridgeStacks.assertHolds(helper, network.contents(), water, 2500, "read back from AE2");
+                    }).thenExecute(() -> {
+                        NetworkState network = NetworkGameTests.state(helper, controller);
+                        MEStorage grid = grid(helper);
+                        for (int i = 0; i < stacks.size(); i++) {
+                            ItemStack stack = stacks.get(i);
+                            helper.assertValueEqual(take(network, ItemKey.of(stack), counts[i]), counts[i],
+                                    "take back " + stack);
+                            helper.assertValueEqual(grid.getAvailableStacks().get(ae(stack)), 0L, stack + " left AE2");
+                        }
+                        helper.assertValueEqual(take(network, water, 2500), 2500L, "take back the water");
+                        helper.assertValueEqual(grid.getAvailableStacks().get(aeFluid(water)), 0L, "water left AE2");
+                        helper.assertValueEqual(bridge.getFirst().storage().heldTotal(), 0L, "nothing held");
+                    }).thenSucceed();
+        }
+
+        /**
+         * AE2 reads amounts above {@link Integer#MAX_VALUE} of keys with components from the Storage network under its
+         * keys for the exact stacks, and takes from them. Moves stay within the bridge's rate (an int per second), so
+         * only the reads go above int max; AE2's own cells cannot hold that much for the other direction.
+         */
+        static void componentsLarge(GameTestHelper helper) {
+            BlockPos controller = layout(helper);
+            TestStorage.TestDevice device = NetworkGameTests.device(helper, new BlockPos(2, 1, 2));
+            ItemStack book = BridgeStacks.book();
+            ItemKey bookKey = ItemKey.of(book);
+            FluidKey water = BridgeStacks.namedWater();
+            IActionSource source = IActionSource.empty();
+            List<BridgeBlockEntity> bridge = new ArrayList<>();
+            helper.startSequence().thenWaitUntil(() -> grid(helper)).thenExecute(() -> {
+                device.provider.setDirect(bookKey, BridgeStacks.LARGE);
+                device.provider.setDirect(water, BridgeStacks.LARGE);
+                bridge.add(bridge(helper));
+            }).thenWaitUntil(() -> {
+                helper.assertTrue(bridge.getFirst().isMounted(), "bridge mounted");
+                MEStorage grid = grid(helper);
+                helper.assertValueEqual(grid.getAvailableStacks().get(ae(book)), BridgeStacks.LARGE,
+                        "AE2 reads the books with their components");
+                helper.assertValueEqual(grid.getAvailableStacks().get(aeFluid(water)), BridgeStacks.LARGE,
+                        "AE2 reads the named water");
+            }).thenExecute(() -> {
+                NetworkGameTests.power(helper, controller, 100_000);
+                MEStorage grid = grid(helper);
+                helper.assertValueEqual(grid.extract(ae(book), 100, Actionable.MODULATE, source), 100L,
+                        "AE2 takes books");
+                helper.assertValueEqual(device.provider.amount(bookKey), BridgeStacks.LARGE - 100,
+                        "taken out of Storage");
+                helper.assertValueEqual(grid.extract(aeFluid(water), 1000, Actionable.MODULATE, source), 1000L,
+                        "AE2 takes named water");
+                helper.assertValueEqual(device.provider.amount(water), BridgeStacks.LARGE - 1000,
+                        "water taken out of Storage");
             }).thenSucceed();
         }
 

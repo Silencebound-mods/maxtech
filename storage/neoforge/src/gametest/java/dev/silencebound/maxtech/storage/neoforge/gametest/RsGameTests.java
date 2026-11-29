@@ -8,7 +8,11 @@ import com.refinedmods.refinedstorage.api.storage.StorageImpl;
 import com.refinedmods.refinedstorage.api.storage.composite.PriorityStorage;
 import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
 import com.refinedmods.refinedstorage.common.api.support.network.NetworkNodeContainerProvider;
+import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
+import com.refinedmods.refinedstorage.api.resource.ResourceKey;
+import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import com.refinedmods.refinedstorage.neoforge.api.RefinedStorageNeoForgeApi;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
@@ -39,7 +43,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -79,6 +85,8 @@ public final class RsGameTests {
             register("rs_unmount_on_break", helper -> WithRs.unmountOnBreak(helper));
             register("rs_merge_split", helper -> WithRs.mergeSplit(helper));
             register("rs_showcase_bridges", helper -> WithRs.showcase(helper));
+            register("rs_components_round_trip", helper -> WithRs.componentsRoundTrip(helper));
+            register("rs_components_large", helper -> WithRs.componentsLarge(helper));
         }
     }
 
@@ -163,9 +171,113 @@ public final class RsGameTests {
             return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("refinedstorage", name));
         }
 
-        private static ItemResource rs(StackKey key) {
+        private static ResourceKey rs(StackKey key) {
+            if (key instanceof FluidKey fluid) {
+                return new FluidResource(fluid.fluid(), fluid.components());
+            }
             ItemKey item = (ItemKey) key;
             return new ItemResource(item.item(), item.components());
+        }
+
+        private static long onDisk(StorageImpl disk, ResourceKey resource) {
+            long amount = 0;
+            for (ResourceAmount stored : disk.getAll()) {
+                if (stored.resource().equals(resource)) {
+                    amount += stored.amount();
+                }
+            }
+            return amount;
+        }
+
+        /** RS's resource for {@code stack} with all its components, built from the stack itself. */
+        private static ResourceKey rs(ItemStack stack) {
+            return new ItemResource(stack.getItem(), stack.getComponentsPatch());
+        }
+
+        /**
+         * Items and a fluid with data components go from Storage into an RS disk under RS's resources for the exact
+         * stacks, show in Storage's totals as those stacks, and come back out with every component and the count.
+         */
+        static void componentsRoundTrip(GameTestHelper helper) {
+            StorageImpl disk = new StorageImpl();
+            BlockPos controller = layout(helper);
+            List<ItemStack> stacks = BridgeStacks.all(helper);
+            long[] counts = {3, 2, 5};
+            FluidKey water = BridgeStacks.namedWater();
+            helper.startSequence().thenWaitUntil(() -> root(helper).addSource(disk))
+                    .thenWaitUntil(() -> mounted(helper, controller)).thenExecute(() -> {
+                        NetworkGameTests.power(helper, controller, 100_000);
+                        NetworkState network = NetworkGameTests.state(helper, controller);
+                        StorageNetworkComponent root = root(helper);
+                        for (int i = 0; i < stacks.size(); i++) {
+                            ItemStack stack = stacks.get(i);
+                            helper.assertValueEqual(NetworkGameTests.insert(network, ItemKey.of(stack), counts[i]),
+                                    counts[i], "store " + stack);
+                            helper.assertValueEqual(root.get(rs(stack)), counts[i],
+                                    "RS holds " + stack + " with its components");
+                            helper.assertValueEqual(root.get(rs(ItemKey.of(stack.getItem()))), 0L,
+                                    "RS holds no " + stack.getItem() + " without components");
+                        }
+                        helper.assertValueEqual(NetworkGameTests.insert(network, water, 2500), 2500L, "store water");
+                        helper.assertValueEqual(root.get(rs(water)), 2500L, "RS holds the named water");
+                        helper.assertValueEqual(root.get(rs(FluidKey.of(Fluids.WATER))), 0L, "RS holds no plain water");
+                    }).thenWaitUntil(() -> {
+                        NetworkState network = NetworkGameTests.state(helper, controller);
+                        for (int i = 0; i < stacks.size(); i++) {
+                            BridgeStacks.assertHolds(helper, network.contents(), stacks.get(i), counts[i],
+                                    "read back from RS");
+                        }
+                        BridgeStacks.assertHolds(helper, network.contents(), water, 2500, "read back from RS");
+                    }).thenExecute(() -> {
+                        NetworkState network = NetworkGameTests.state(helper, controller);
+                        StorageNetworkComponent root = root(helper);
+                        for (int i = 0; i < stacks.size(); i++) {
+                            ItemStack stack = stacks.get(i);
+                            helper.assertValueEqual(extract(network, ItemKey.of(stack), counts[i]), counts[i],
+                                    "take back " + stack);
+                            helper.assertValueEqual(root.get(rs(stack)), 0L, stack + " left RS");
+                        }
+                        helper.assertValueEqual(extract(network, water, 2500), 2500L, "take back the water");
+                        helper.assertValueEqual(root.get(rs(water)), 0L, "water left RS");
+                        helper.assertValueEqual(bridge(helper).storage().heldTotal(), 0L, "nothing held");
+                    }).thenSucceed();
+        }
+
+        /**
+         * Amounts above {@link Integer#MAX_VALUE} of keys with components: Storage reads an RS disk's swords as the
+         * exact stack, RS reads the Storage network's potions under its resource for the exact stack, and both take
+         * from them. Moves stay within the bridge's rate (an int per second), so only the reads go above int max.
+         */
+        static void componentsLarge(GameTestHelper helper) {
+            StorageImpl disk = new StorageImpl();
+            BlockPos controller = layout(helper);
+            TestStorage.TestDevice device = NetworkGameTests.device(helper, new BlockPos(2, 1, 2));
+            ItemStack sword = BridgeStacks.sword(helper);
+            ItemStack potion = BridgeStacks.potion();
+            ItemKey potionKey = ItemKey.of(potion);
+            helper.startSequence().thenWaitUntil(() -> {
+                StorageNetworkComponent root = root(helper);
+                // Onto the disk before RS sees it: RS would give the mounted export its share of a root insert.
+                helper.assertValueEqual(disk.insert(rs(sword), BridgeStacks.LARGE, Action.EXECUTE, ACTOR),
+                        BridgeStacks.LARGE, "swords on the RS disk");
+                root.addSource(disk);
+                device.provider.setDirect(potionKey, BridgeStacks.LARGE);
+            }).thenWaitUntil(() -> {
+                NetworkState network = mounted(helper, controller);
+                BridgeStacks.assertHolds(helper, network.contents(), sword, BridgeStacks.LARGE, "RS swords in Storage");
+                helper.assertValueEqual(root(helper).get(rs(potion)), BridgeStacks.LARGE, "Storage potions in RS");
+            }).thenExecute(() -> {
+                NetworkGameTests.power(helper, controller, 100_000);
+                NetworkState network = NetworkGameTests.state(helper, controller);
+                StorageNetworkComponent root = root(helper);
+                helper.assertValueEqual(extract(network, ItemKey.of(sword), 100), 100L, "Storage takes swords");
+                helper.assertValueEqual(onDisk(disk, rs(sword)), BridgeStacks.LARGE - 100, "taken off the RS disk");
+                helper.assertValueEqual(device.provider.amount(ItemKey.of(sword)), 0L,
+                        "none came through Storage's own storage");
+                helper.assertValueEqual(root.extract(rs(potion), 100, Action.EXECUTE, ACTOR), 100L, "RS takes potions");
+                helper.assertValueEqual(device.provider.amount(potionKey), BridgeStacks.LARGE - 100,
+                        "taken out of Storage");
+            }).thenSucceed();
         }
 
         private static NetworkState mounted(GameTestHelper helper, BlockPos controller) {
