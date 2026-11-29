@@ -5,9 +5,11 @@ import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabRolls;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import java.util.Arrays;
 import java.util.List;
@@ -28,6 +30,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Danger classes and the success curve in a lab (Farms PRD 5.4, 9): vanilla mobs land in the class their stats give, a
@@ -56,7 +59,15 @@ public final class DangerGameTests {
             new Case("rolls_failed_cycle_pays", DangerGameTests::failedCyclePays,
                     new FarmsConfigEnvironment("failed", "success.curve", "1=0")),
             new Case("rolls_fixed_seed", DangerGameTests::fixedSeed,
-                    new FarmsConfigEnvironment("fixed_seed", "success.curve;success.maxPercent", "1=50;90")));
+                    new FarmsConfigEnvironment("fixed_seed", "success.curve;success.maxPercent", "1=50;90")),
+            new Case("rolls_medium_basic_band", DangerGameTests::basicBand,
+                    FarmsConfigEnvironment.alwaysSucceeds("basic_band")),
+            new Case("rolls_medium_enriched_band", DangerGameTests::enrichedBand,
+                    FarmsConfigEnvironment.alwaysSucceeds("enriched_band")),
+            new Case("rolls_medium_advanced_band", DangerGameTests::advancedBand,
+                    FarmsConfigEnvironment.alwaysSucceeds("advanced_band")),
+            new Case("rolls_no_medium_runs_nothing", DangerGameTests::noMediumRunsNothing, new FarmsConfigEnvironment(
+                    "no_medium", "success.curve;success.maxPercent;rolls.nutrientPerRoll", "1=100;100;0")));
 
     private DangerGameTests() {
     }
@@ -70,7 +81,7 @@ public final class DangerGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        int timeout = 3 * FarmsServerConfig.rollsCycleTicks(DangerClass.II) + 200;
+        int timeout = 2 * FarmsServerConfig.rollsCycleTicks(DangerClass.V) + 200;
         for (Case test : CASES) {
             Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(test.name()),
                     test.environment());
@@ -205,6 +216,56 @@ public final class DangerGameTests {
             successes[pass] = rolls.succeeded() - before;
         }
         return successes;
+    }
+
+    /** Basic medium runs classes I-II: a ravager (III) does not roll, an enderman (II) does. */
+    private static void basicBand(GameTestHelper helper) {
+        band(helper, MediumTier.BASIC, "ravager", "enderman");
+    }
+
+    /** Enriched medium runs classes III-IV: a warden (V) does not roll, a ravager (III) does. */
+    private static void enrichedBand(GameTestHelper helper) {
+        band(helper, MediumTier.ENRICHED, "warden", "ravager");
+    }
+
+    /** Advanced medium runs class V: a warden rolls. */
+    private static void advancedBand(GameTestHelper helper) {
+        band(helper, MediumTier.ADVANCED, null, "warden");
+    }
+
+    /**
+     * A lab with {@code tier} medium: a vat of {@code refused} rolls and pays nothing for a whole cycle of its class;
+     * with {@code allowed} in the same vat instead, it rolls.
+     */
+    private static void band(GameTestHelper helper, MediumTier tier, @Nullable String refused, String allowed) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 5000);
+        hub.storage().tank().set(FluidKey.of(NutrientFluids.of(tier).source().get()), 1000);
+        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, refused == null ? allowed : refused);
+        int wait = refused == null ? 0 : FarmsServerConfig.rollsCycleTicks(DangerClass.V) + 20;
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenIdle(wait).thenExecute(() -> {
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L,
+                            refused + " rolls with " + tier + " medium");
+                    helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "medium paid");
+                    helper.assertValueEqual(hub.energy().stored(), 5000L, "MU paid");
+                    if (refused != null) {
+                        vat.setSpecimen(RollGameTests.specimen(allowed));
+                    }
+                }).thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L,
+                        allowed + " rolled with " + tier + " medium"))
+                .thenSucceed();
+    }
+
+    /** Without any medium nothing runs, not even a free roll. */
+    private static void noMediumRunsNothing(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 0, 5000);
+        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(vat.nextRoll() >= 0, "a cycle started"))
+                .thenIdle(FarmsServerConfig.rollsCycleTicks(DangerClass.I) + 20).thenExecute(() -> {
+                    helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 0L, "rolls without medium");
+                    helper.assertValueEqual(hub.energy().stored(), 5000L, "MU without medium");
+                    helper.assertValueEqual(RollGameTests.count(hub, Items.BEEF), 0, "beef without medium");
+                }).thenSucceed();
     }
 
     private static void expect(GameTestHelper helper, EntityType<?> type, DangerClass danger) {

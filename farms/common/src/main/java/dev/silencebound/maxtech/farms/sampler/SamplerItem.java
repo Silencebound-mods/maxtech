@@ -9,6 +9,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import dev.silencebound.maxtech.farms.hub.HubMenu;
+import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
+import dev.silencebound.maxtech.lib.api.text.TooltipSection;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +27,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,14 +38,16 @@ import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Takes a specimen from a living mob: hold use on the mob for {@link #USE_TICKS} ticks. Releasing, the mob dying or
- * despawning, or leaving reach cancels at no cost; completing spends {@code sampler.muPerSample} MU and gives a fresh
- * specimen, leaving the mob unharmed. Players, {@code c:bosses} and anything that is not a mob are refused, as is a
- * sampler without the charge for one sample. The charge is MU in {@link FarmsContent#SAMPLER_CHARGE}.
+ * Takes a specimen from a living mob: hold use on the mob for {@link #BASE_USE_TICKS} ticks (fewer with a scan speed
+ * upgrade). Releasing, the mob dying or despawning, or leaving reach cancels at no cost; completing spends
+ * {@code sampler.muPerSample} MU and one vial from the player's inventory and gives a fresh specimen, leaving the mob
+ * unharmed. Players, {@code c:bosses} and anything that is not a mob are refused, as is a sampler without the charge
+ * for one sample and a player without a vial. The charge is MU in {@link FarmsContent#SAMPLER_CHARGE}; the upgrades are
+ * tiers in {@link SamplerUpgrades}.
  */
 public class SamplerItem extends Item {
-    /** How long sampling takes. */
-    public static final int USE_TICKS = 40;
+    /** How long sampling takes without a scan speed upgrade. */
+    public static final int BASE_USE_TICKS = 40;
     /** The Farms accent, mint. */
     public static final int BAR_COLOR = 0x5fe08a;
     /** Mobs no sampler may sample. */
@@ -56,7 +64,7 @@ public class SamplerItem extends Item {
 
     /** Why a sample of {@code target} is refused, and the action bar message it shows, if any. */
     public enum Refusal {
-        PLAYER("player"), NOT_A_MOB(null), BOSS("boss"), NO_CHARGE("no_charge");
+        PLAYER("player"), NOT_A_MOB(null), BOSS("boss"), NO_CHARGE("no_charge"), NO_VIAL("no_vial");
 
         private final @Nullable String key;
 
@@ -92,8 +100,34 @@ public class SamplerItem extends Item {
         return FarmsServerConfig.samplerMuPerSample();
     }
 
+    /** Vials {@code player} carries, in any slot. */
+    public static int vials(Player player) {
+        Inventory inventory = player.getInventory();
+        int count = 0;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.is(FarmsContent.VIAL.get())) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /** Takes one vial from {@code player}'s inventory; false, taking nothing, when there is none. */
+    private static boolean takeVial(Player player) {
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.is(FarmsContent.VIAL.get())) {
+                stack.shrink(1);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Why {@code player} may not sample {@code target} with {@code sampler}, or null when they may. */
-    public static @Nullable Refusal refusal(ItemStack sampler, Entity target) {
+    public static @Nullable Refusal refusal(Player player, ItemStack sampler, Entity target) {
         if (target instanceof Player) {
             return Refusal.PLAYER;
         }
@@ -105,6 +139,9 @@ public class SamplerItem extends Item {
         }
         if (charge(sampler) < costPerSample()) {
             return Refusal.NO_CHARGE;
+        }
+        if (vials(player) < 1) {
+            return Refusal.NO_VIAL;
         }
         return null;
     }
@@ -129,7 +166,7 @@ public class SamplerItem extends Item {
         if (!(sampler.getItem() instanceof SamplerItem) || player.isUsingItem()) {
             return InteractionResult.PASS;
         }
-        Refusal refusal = refusal(sampler, target);
+        Refusal refusal = refusal(player, sampler, target);
         if (refusal != null) {
             String message = refusal.translationKey();
             if (notify && message != null && !player.level().isClientSide()) {
@@ -164,7 +201,7 @@ public class SamplerItem extends Item {
 
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity user) {
-        return USE_TICKS;
+        return SamplerUpgrades.useTicks(stack);
     }
 
     @Override
@@ -188,14 +225,15 @@ public class SamplerItem extends Item {
     }
 
     /**
-     * Finishes a sample: spends the MU and gives {@code player} a fresh specimen of the mob in reach, into the
-     * inventory or dropped at the player when it is full. Returns whether a specimen was given; nothing changes
+     * Finishes a sample: spends the MU and one vial and gives {@code player} a fresh specimen of the mob in reach, into
+     * the inventory or dropped at the player when it is full. Returns whether a specimen was given; nothing changes
      * otherwise.
      */
     public static boolean complete(Player player, ItemStack sampler) {
         LivingEntity target = currentTarget(player);
         targets(player.level()).remove(player.getUUID());
-        if (player.level().isClientSide() || target == null || refusal(sampler, target) != null) {
+        if (player.level().isClientSide() || target == null || refusal(player, sampler, target) != null
+                || !takeVial(player)) {
             return false;
         }
         setCharge(sampler, charge(sampler) - costPerSample());
@@ -235,11 +273,25 @@ public class SamplerItem extends Item {
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
             Consumer<Component> builder, TooltipFlag flag) {
-        builder.accept(Component.translatable("tooltip.maxtech_farms.sampler.charge", charge(stack), capacity())
-                .withStyle(ChatFormatting.GRAY));
-        builder.accept(Component.translatable("tooltip.maxtech_farms.sampler.cost", costPerSample())
-                .withStyle(ChatFormatting.GRAY));
-        builder.accept(Component.translatable("tooltip.maxtech_farms.sampler.usage").withStyle(ChatFormatting.GRAY));
+        long charge = charge(stack);
+        long capacity = capacity();
+        int rangeTier = SamplerUpgrades.tier(stack, SamplerUpgrades.Kind.RANGE);
+        int speedTier = SamplerUpgrades.tier(stack, SamplerUpgrades.Kind.SPEED);
+        Component none = Component.translatable("tooltip.maxtech_farms.sampler.none");
+        Tooltips.builder(HubMenu.THEME)
+                .bar(TooltipBar.ENERGY,
+                        Component.translatable("tooltip.maxtech_farms.sampler.charge", charge, capacity), charge,
+                        capacity)
+                .section(TooltipSection.STATS)
+                .stat(TooltipIcon.ENERGY, Component.translatable("tooltip.maxtech_farms.sampler.cost", costPerSample()))
+                .stat(TooltipIcon.RANGE, Component.translatable("tooltip.maxtech_farms.sampler.range"),
+                        rangeTier == 0 ? none : UpgradeItem.effect(SamplerUpgrades.Kind.RANGE, rangeTier))
+                .stat(TooltipIcon.KINDS, Component.translatable("tooltip.maxtech_farms.sampler.speed"),
+                        speedTier == 0 ? none : UpgradeItem.effect(SamplerUpgrades.Kind.SPEED, speedTier))
+                .section(TooltipSection.HINTS)
+                .line(Component.translatable("tooltip.maxtech_farms.sampler.usage").withStyle(ChatFormatting.GRAY))
+                .line(Component.translatable("tooltip.maxtech_farms.sampler.vial").withStyle(ChatFormatting.GRAY))
+                .appendTo(builder);
     }
 
     private static Map<UUID, Target> targets(Level level) {

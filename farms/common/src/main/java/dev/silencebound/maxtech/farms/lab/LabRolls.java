@@ -280,7 +280,11 @@ public final class LabRolls extends ScheduledTask {
         long mu = hub.energy().stored();
         long nutrientPerKill = FarmsServerConfig.rollsNutrientPerRoll();
         long muPerKill = FarmsServerConfig.rollsMuPerRoll();
-        DangerClass allowed = ClassGate.maxClass(medium);
+        // Without a medium nothing runs; the tier sets the highest class that does.
+        DangerClass allowed = ClassGate.maxClass(hub.storage().mediumTier().orElse(null));
+        if (medium == null || allowed == null) {
+            return;
+        }
         long nutrientCost = 0;
         long muCost = 0;
         for (int i = 0; i < due.size(); i++) {
@@ -306,8 +310,7 @@ public final class LabRolls extends ScheduledTask {
             return;
         }
         try (Transaction transaction = Transaction.openRoot()) {
-            if (nutrientCost > 0
-                    && (medium == null || !HubHandlers.extractExactly(tank, medium, nutrientCost, transaction))) {
+            if (nutrientCost > 0 && !HubHandlers.extractExactly(tank, medium, nutrientCost, transaction)) {
                 return;
             }
             transaction.commit();

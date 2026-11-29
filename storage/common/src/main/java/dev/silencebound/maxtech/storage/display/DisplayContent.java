@@ -242,6 +242,7 @@ public final class DisplayContent {
                 case CRAFTING_STATUS -> "Crafting status";
                 case TOP_ITEMS -> "Top items";
                 case STORAGE_KINDS -> "Storage by kind";
+                case ATTACHED -> "Block behind";
             });
         }
         ModContent.CONTENT.translation(DisplaySourceKind.HISTORY.unitKey(), "%s");
@@ -332,6 +333,7 @@ public final class DisplayContent {
         ModContent.CONTENT.translation(DisplaySourceKind.POWER_STORED.unitKey(), "%s MU");
         ModContent.CONTENT.translation(DisplaySourceKind.POWER_IN.unitKey(), "%s MU/t");
         ModContent.CONTENT.translation(DisplaySourceKind.BYTES_USED.unitKey(), "%s B");
+        ModContent.CONTENT.translation(DisplaySourceKind.ATTACHED.unitKey(), "%s%%");
         ModContent.CONTENT.translation(SHOWS_KEY, "Shows: %s (%s)");
         ModContent.CONTENT.translation(WINDOW_KEY, "Window: %s s");
         for (DisplayControls.Group group : DisplayControls.Group.values()) {

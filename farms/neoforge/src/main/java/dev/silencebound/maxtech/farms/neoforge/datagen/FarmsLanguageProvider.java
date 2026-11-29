@@ -31,6 +31,8 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.sampler_screen.error.no_charge", "NO CHARGE");
         add("gui.maxtech_farms.sampler_screen.error.no_charge.detail",
                 "Charge the sampler in a lab hub or an FE charger.");
+        add("gui.maxtech_farms.sampler_screen.error.no_vial", "NO VIAL");
+        add("gui.maxtech_farms.sampler_screen.error.no_vial.detail", "Craft vials from a glass bottle and a nugget.");
         add("gui.maxtech_farms.sampler_screen.error.not_samplable", "NOT SAMPLABLE");
         add("gui.maxtech_farms.sampler_screen.error.out_of_range", "OUT OF RANGE");
         add("gui.maxtech_farms.sampler_screen.error.out_of_range.detail", "Target is %s m away, range is %s m.");
@@ -50,6 +52,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.sampler_screen.scanning", "SCANNING");
         add("gui.maxtech_farms.sampler_screen.species", "Species: %s");
         add("gui.maxtech_farms.sampler_screen.stored", "Specimen stored");
+        add("gui.maxtech_farms.sampler_screen.stock", "Charge %s%%   Vials %s");
         add("gui.maxtech_farms.sampler_screen.strength", "Strength");
         add("gui.maxtech_farms.sampler_screen.summary", "Species: %s   Generation %s / %s");
         add("gui.maxtech_farms.sampler_screen.traits", "Traits");
@@ -69,7 +72,14 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("gui.maxtech_farms.lab_hub.status.running", "Running");
         add("gui.maxtech_farms.lab_hub.status.tank_empty", "Nutrient tank empty");
         add("item.maxtech_farms.sampler", "Sampler");
+        add("item.maxtech_farms.sampler_range_upgrade_1", "Sampler Range Upgrade I");
+        add("item.maxtech_farms.sampler_range_upgrade_2", "Sampler Range Upgrade II");
+        add("item.maxtech_farms.sampler_range_upgrade_3", "Sampler Range Upgrade III");
+        add("item.maxtech_farms.sampler_speed_upgrade_1", "Sampler Speed Upgrade I");
+        add("item.maxtech_farms.sampler_speed_upgrade_2", "Sampler Speed Upgrade II");
+        add("item.maxtech_farms.sampler_speed_upgrade_3", "Sampler Speed Upgrade III");
         add("item.maxtech_farms.specimen", "Specimen");
+        add("item.maxtech_farms.vial", "Vial");
         add("item.maxtech_farms.specimen.named", "%s Specimen");
         add("itemGroup.maxtech_farms", "MaxTech Farms");
         add("maxtech_farms.configuration.canister", "Canisters");
@@ -92,6 +102,15 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.danger.classVScore", "Class V from score");
         add("maxtech_farms.configuration.danger.classVScore.tooltip",
                 "Lowest danger score (health + 2 x attack + 3 x armour) of a class V mob; tags override it.");
+        add("maxtech_farms.configuration.danger.basicMaxClass", "Basic medium: highest class");
+        add("maxtech_farms.configuration.danger.basicMaxClass.tooltip",
+                "Highest danger class (1 for I to 5 for V) a lab cultures with basic medium in its hub's tank.");
+        add("maxtech_farms.configuration.danger.enrichedMaxClass", "Enriched medium: highest class");
+        add("maxtech_farms.configuration.danger.enrichedMaxClass.tooltip",
+                "Highest danger class (1 for I to 5 for V) a lab cultures with enriched medium in its hub's tank.");
+        add("maxtech_farms.configuration.danger.advancedMaxClass", "Advanced medium: highest class");
+        add("maxtech_farms.configuration.danger.advancedMaxClass.tooltip",
+                "Highest danger class (1 for I to 5 for V) a lab cultures with advanced medium in its hub's tank.");
         add("maxtech_farms.configuration.hub", "Lab hub");
         add("maxtech_farms.configuration.hub.energyCapacity", "Energy capacity (MU)");
         add("maxtech_farms.configuration.hub.energyCapacity.tooltip", "MU the lab hub stores.");
@@ -151,6 +170,24 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.sampler", "Sampler");
         add("maxtech_farms.configuration.sampler.capacityMu", "Capacity (MU)");
         add("maxtech_farms.configuration.sampler.capacityMu.tooltip", "MU a fully charged sampler holds.");
+        add("maxtech_farms.configuration.sampler.rangeBonusTier1", "Range upgrade I (%)");
+        add("maxtech_farms.configuration.sampler.rangeBonusTier1.tooltip",
+                "Extra reach of range upgrade 1, in percent of the interaction range.");
+        add("maxtech_farms.configuration.sampler.rangeBonusTier2", "Range upgrade II (%)");
+        add("maxtech_farms.configuration.sampler.rangeBonusTier2.tooltip",
+                "Extra reach of range upgrade 2, in percent of the interaction range.");
+        add("maxtech_farms.configuration.sampler.rangeBonusTier3", "Range upgrade III (%)");
+        add("maxtech_farms.configuration.sampler.rangeBonusTier3.tooltip",
+                "Extra reach of range upgrade 3, in percent of the interaction range.");
+        add("maxtech_farms.configuration.sampler.scanSpeedTier1", "Speed upgrade I (%)");
+        add("maxtech_farms.configuration.sampler.scanSpeedTier1.tooltip",
+                "Scan speed of speed upgrade 1, in percent; 200 scans in half the time.");
+        add("maxtech_farms.configuration.sampler.scanSpeedTier2", "Speed upgrade II (%)");
+        add("maxtech_farms.configuration.sampler.scanSpeedTier2.tooltip",
+                "Scan speed of speed upgrade 2, in percent; 200 scans in half the time.");
+        add("maxtech_farms.configuration.sampler.scanSpeedTier3", "Speed upgrade III (%)");
+        add("maxtech_farms.configuration.sampler.scanSpeedTier3.tooltip",
+                "Scan speed of speed upgrade 3, in percent; 200 scans in half the time.");
         add("maxtech_farms.configuration.sampler.screenOverlay", "Screen overlay");
         add("maxtech_farms.configuration.sampler.screenOverlay.tooltip",
                 "Show scan information on the sampler's screen while it targets a mob.");
@@ -161,30 +198,31 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.rolls.cycleTicksI.tooltip", "Ticks between two rolls of a class I specimen.");
         add("maxtech_farms.configuration.rolls.cycleTicksII", "Cycle, class II (ticks)");
         add("maxtech_farms.configuration.rolls.cycleTicksII.tooltip",
-                "Ticks between two rolls of a class II specimen.");
+                "Ticks between two rolls of a class II specimen. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.cycleTicksIII", "Cycle, class III (ticks)");
         add("maxtech_farms.configuration.rolls.cycleTicksIII.tooltip",
-                "Ticks between two rolls of a class III specimen.");
+                "Ticks between two rolls of a class III specimen. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.cycleTicksIV", "Cycle, class IV (ticks)");
         add("maxtech_farms.configuration.rolls.cycleTicksIV.tooltip",
-                "Ticks between two rolls of a class IV specimen.");
+                "Ticks between two rolls of a class IV specimen. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.cycleTicksV", "Cycle, class V (ticks)");
-        add("maxtech_farms.configuration.rolls.cycleTicksV.tooltip", "Ticks between two rolls of a class V specimen.");
+        add("maxtech_farms.configuration.rolls.cycleTicksV.tooltip",
+                "Ticks between two rolls of a class V specimen. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.costPercentI", "Cost, class I (%)");
         add("maxtech_farms.configuration.rolls.costPercentI.tooltip",
                 "Nutrient and MU per roll of a class I specimen, in percent of the base cost.");
         add("maxtech_farms.configuration.rolls.costPercentII", "Cost, class II (%)");
         add("maxtech_farms.configuration.rolls.costPercentII.tooltip",
-                "Nutrient and MU per roll of a class II specimen, in percent of the base cost.");
+                "Nutrient and MU per roll of a class II specimen, in percent of the base cost. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.costPercentIII", "Cost, class III (%)");
         add("maxtech_farms.configuration.rolls.costPercentIII.tooltip",
-                "Nutrient and MU per roll of a class III specimen, in percent of the base cost.");
+                "Nutrient and MU per roll of a class III specimen, in percent of the base cost. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.costPercentIV", "Cost, class IV (%)");
         add("maxtech_farms.configuration.rolls.costPercentIV.tooltip",
-                "Nutrient and MU per roll of a class IV specimen, in percent of the base cost.");
+                "Nutrient and MU per roll of a class IV specimen, in percent of the base cost. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.costPercentV", "Cost, class V (%)");
         add("maxtech_farms.configuration.rolls.costPercentV.tooltip",
-                "Nutrient and MU per roll of a class V specimen, in percent of the base cost.");
+                "Nutrient and MU per roll of a class V specimen, in percent of the base cost. Placeholder until the balance pass.");
         add("maxtech_farms.configuration.rolls.muPerRoll", "Energy per roll (MU)");
         add("maxtech_farms.configuration.rolls.muPerRoll.tooltip",
                 "MU one roll of one specimen takes from the hub's store; scales with the output.");
@@ -218,6 +256,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("message.maxtech_farms.fluid_port.no_hub", "No lab hub on these lab tubes");
         add("message.maxtech_farms.sampler.boss", "Bosses can't be sampled");
         add("message.maxtech_farms.sampler.no_charge", "The sampler needs charge");
+        add("message.maxtech_farms.sampler.no_vial", "The sampler needs a vial in your inventory");
         add("message.maxtech_farms.sampler.player", "Players can't be sampled");
         add("specimen.maxtech_farms.danger_class.i", "Class I");
         add("specimen.maxtech_farms.danger_class.ii", "Class II");
@@ -236,8 +275,16 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.canister.filled", "%s / %s mB %s");
         add("tooltip.maxtech_farms.sampler.charge", "Charge: %s / %s MU");
         add("tooltip.maxtech_farms.sampler.cost", "%s MU per sample");
+        add("tooltip.maxtech_farms.sampler.none", "none");
+        add("tooltip.maxtech_farms.sampler.range", "Range");
+        add("tooltip.maxtech_farms.sampler.range_value", "+%s%%");
+        add("tooltip.maxtech_farms.sampler.speed", "Scan speed");
+        add("tooltip.maxtech_farms.sampler.speed_value", "x%s");
         add("tooltip.maxtech_farms.sampler.usage", "Hold use on a mob to take a specimen");
         add("tooltip.maxtech_farms.specimen.danger_class", "Danger: %s");
+        add("tooltip.maxtech_farms.sampler.vial", "Uses one vial from your inventory per sample");
+        add("tooltip.maxtech_farms.upgrade.effect", "%s: %s");
+        add("tooltip.maxtech_farms.upgrade.usage", "Craft with a sampler to upgrade it");
         add("tooltip.maxtech_farms.specimen.generation", "Generation %s");
         add("tooltip.maxtech_farms.specimen.kind", "%s: %s");
         add("tooltip.maxtech_farms.specimen.no_traits", "none");
