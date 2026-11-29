@@ -2,13 +2,16 @@ package dev.silencebound.maxtech.farms.neoforge.gametest;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.neoforge.SamplerScanSync;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
+import dev.silencebound.maxtech.farms.sampler.SamplerScan;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.farms.neoforge.SamplerEnergyHandler;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,6 +40,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
@@ -57,7 +61,7 @@ public final class SamplerGameTests {
             SamplerGameTests::cancelCostsNothing, "sampler_fresh_specimens_stack",
             SamplerGameTests::freshSpecimensStack, "sampler_charges_from_fe", SamplerGameTests::chargesFromFe,
             "sampler_charges_at_uneven_rate", SamplerGameTests::chargesAtUnevenRate, "sampler_full_inventory_drops",
-            SamplerGameTests::fullInventoryDrops);
+            SamplerGameTests::fullInventoryDrops, "sampler_scan_payloads", SamplerGameTests::scanPayloads);
 
     private SamplerGameTests() {
     }
@@ -215,6 +219,46 @@ public final class SamplerGameTests {
         List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                 player.getBoundingBox().inflate(2), drop -> fresh.equals(SpecimenItem.data(drop.getItem())));
         helper.assertValueEqual(drops.size(), 1, "dropped specimens");
+        helper.succeed();
+    }
+
+    /**
+     * The screen's payloads go out only while sampling: five over one sample (every ten ticks, then the completing
+     * tick), the values found one by one and everything in the last; none before or after, or for a refused mob.
+     */
+    private static void scanPayloads(GameTestHelper helper) {
+        List<SamplerScan> sent = new ArrayList<>();
+        SamplerScanSync.sendTo((to, scan) -> sent.add(scan));
+        try {
+            Player player = player(helper);
+            Zombie zombie = zombie(helper);
+            EventHooks.onItemUseTick(player, sampler(player), SamplerItem.USE_TICKS);
+            helper.assertValueEqual(sent.size(), 0, "payloads before sampling");
+
+            start(helper, player, zombie);
+            for (int remaining = SamplerItem.USE_TICKS; remaining >= 1; remaining--) {
+                EventHooks.onItemUseTick(player, player.getUseItem(), remaining);
+            }
+            int id = zombie.getId();
+            helper.assertValueEqual(sent,
+                    List.of(new SamplerScan(id, 0, false, 1, 0, 0, 0, 0), new SamplerScan(id, 10, false, 1, 1, 0, 0, 0),
+                            new SamplerScan(id, 20, false, 1, 1, 1, 0, 0),
+                            new SamplerScan(id, 30, false, 1, 1, 1, 1, 0),
+                            new SamplerScan(id, SamplerItem.USE_TICKS, true, 1, 1, 1, 1, 0)),
+                    "payloads of one sample");
+
+            player.releaseUsingItem();
+            EventHooks.onItemUseTick(player, sampler(player), 10);
+            helper.assertValueEqual(sent.size(), 5, "payloads after releasing");
+
+            start(helper, player, zombie);
+            SamplerItem.setCharge(sampler(player), 0);
+            EventHooks.onItemUseTick(player, player.getUseItem(), 1);
+            helper.assertValueEqual(sent.size(), 5, "no completing payload for a sample that will fail");
+            player.stopUsingItem();
+        } finally {
+            SamplerScanSync.sendTo(null);
+        }
         helper.succeed();
     }
 

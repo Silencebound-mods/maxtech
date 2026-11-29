@@ -8,6 +8,28 @@
           "model": "maxtech_farms:item/sampler"
         },
         "when": "gui"
+      },
+      {
+        "model": {
+          "type": "minecraft:composite",
+          "models": [
+            {
+              "type": "minecraft:model",
+              "model": "maxtech_farms:item/sampler_tablet"
+            },
+            {
+              "type": "minecraft:special",
+              "base": "maxtech_farms:item/sampler_tablet",
+              "model": {
+                "type": "maxtech_farms:sampler_screen"
+              }
+            }
+          ]
+        },
+        "when": [
+          "firstperson_righthand",
+          "firstperson_lefthand"
+        ]
       }
     ],
     "fallback": {

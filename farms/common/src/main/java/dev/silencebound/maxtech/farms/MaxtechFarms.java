@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms;
 
+import dev.silencebound.maxtech.farms.config.FarmsClientConfig;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
@@ -25,6 +26,7 @@ public final class MaxtechFarms {
     /** Called once from the loader entrypoint during mod construction. */
     public static void init() {
         FarmsServerConfig.register();
+        FarmsClientConfig.register();
         FarmsContent.init();
         NutrientFluids.init();
         MixerRecipes.init();
