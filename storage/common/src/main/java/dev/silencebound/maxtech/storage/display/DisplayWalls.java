@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.display;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -110,6 +111,36 @@ public final class DisplayWalls {
             }
         }
         return DisplaySettings.DEFAULT;
+    }
+
+    /**
+     * Every panel of the wall {@code start} belongs to, as far as panels of its block touch in its plane and face the
+     * same way: all the screens of a wall cut into several by {@code display.maxWallSize}. Server thread; never loads a
+     * chunk.
+     */
+    static List<DisplayPanelBlockEntity> connected(ServerLevel level, DisplayPanelBlockEntity start) {
+        Direction facing = start.facing();
+        Block block = start.getBlockState().getBlock();
+        Direction right = right(facing);
+        Direction up = up(facing);
+        Long2ObjectOpenHashMap<DisplayPanelBlockEntity> group = new Long2ObjectOpenHashMap<>();
+        ArrayDeque<DisplayPanelBlockEntity> open = new ArrayDeque<>();
+        group.put(WallLayout.pack(along(start.getBlockPos(), right), along(start.getBlockPos(), up)), start);
+        open.add(start);
+        Direction[] steps = {right, right.getOpposite(), up, up.getOpposite()};
+        while (!open.isEmpty() && group.size() < MAX_GROUP) {
+            BlockPos pos = open.poll().getBlockPos();
+            for (Direction step : steps) {
+                BlockPos next = pos.relative(step);
+                long cell = WallLayout.pack(along(next, right), along(next, up));
+                DisplayPanelBlockEntity panel = group.containsKey(cell) ? null : panel(level, next, facing, block);
+                if (panel != null) {
+                    group.put(cell, panel);
+                    open.add(panel);
+                }
+            }
+        }
+        return new ArrayList<>(group.values());
     }
 
     /** A panel of {@code block} at {@code pos} facing {@code facing}, if its chunk is loaded; never loads a chunk. */
