@@ -530,6 +530,7 @@ public final class DisplayTemplate {
 
         /** Widget {@code name} with its words; only the problem when they are wrong. */
         private void widget(String name, String[] words, int column) {
+            int mark = slots.size();
             @Nullable
             Widget widget = switch (name) {
                 case "bar" -> words.length == 3 ? bar(words, column) : null;
@@ -537,17 +538,26 @@ public final class DisplayTemplate {
                 default -> words.length == 2 ? icon(words[1], column) : null;
             };
             if (widget == null) {
+                dropSlotsFrom(mark);
                 if (!lastProblemAt(column)) {
                     problems.add(new Problem(line, column, USAGE, name));
                 }
                 return;
             }
             if (!room(column)) {
+                dropSlotsFrom(mark);
                 return;
             }
             flush();
             (inRight ? right : left).add(widget);
             widgets++;
+        }
+
+        /** Removes the slots a rejected widget's placeholders took, so none is left orphaned. */
+        private void dropSlotsFrom(int mark) {
+            while (slots.size() > mark) {
+                slots.removeLast();
+            }
         }
 
         private @Nullable Widget bar(String[] words, int column) {
