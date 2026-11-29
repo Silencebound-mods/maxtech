@@ -23,7 +23,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import dev.silencebound.maxtech.storage.display.client.DisplayPreviewRenderer;
+import dev.silencebound.maxtech.storage.display.client.DisplayPreviewState;
 
 /**
  * The display panels' client glue: registers the panel block entity renderer, and draws display parts, which live in
@@ -44,6 +47,11 @@ final class DisplayClient {
     @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(DisplayContent.PANEL_BLOCK_ENTITY.get(), DisplayPanelRenderer::new);
+    }
+
+    @SubscribeEvent
+    static void registerPictures(RegisterPictureInPictureRenderersEvent event) {
+        event.register(DisplayPreviewState.class, DisplayPreviewRenderer::new);
     }
 
     @SubscribeEvent

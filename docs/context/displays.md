@@ -19,7 +19,9 @@ screens. Verified API facts: `.claude/skills/neoforge-26-1/storage-facts.md`.
 | `ScreenWorker` | Server side of one screen, a task on the network scheduler. Reads its source, sends only on change and at most every `display.updateTicks`. Sleeps (`StorageTask.WAIT`) with no viewer. |
 | `DisplaySync` | Sender of the payloads; GameTests swap it to count sends. |
 | `RowFeed`, `RowFeeds`, `ScreenRows` | List-screen framework (below). |
-| `client/DisplayScreen` | Settings GUI (menu buttons only); has a per-source hint `switch`. |
+| `DisplayPreset`, `DisplayControls` | The ten presets of the grid (source, style, window) and which controls and styles apply to a source and style. Pure logic; the menu and the screen share it. |
+| `client/DisplayScreen` | Settings GUI in three views (preset grid, settings with preview, source picker); menu buttons only (`SOURCE_BASE + id`, `PRESET_BASE + index`); has a per-source hint `switch`. |
+| `client/DisplayPreviewState`, `DisplayPreviewRenderer` | The preview: `ScreenPainter.submit` into a picture-in-picture (registered in `DisplayClient`). |
 | `client/ScreenPainter` | Hologram drawing with vanilla/Blaze3D quads; lays rows out with the same numbers as `ScreenRows.rowAt`. |
 | `client/TaskBoardScreen` | Task board editor opened over the display menu; the model for a source with its own editor. |
 | `smartlabel/` (`LabelWorker`, `SmartLabelBlockEntity`, `LabelMode`) | Small block on any face. `LabelWorker` mirrors `ScreenWorker`: counts pushed by a per-key listener, the block behind read through `MachineReader`, sleeps unwatched. `LabelMode` ids are saved. |
