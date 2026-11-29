@@ -3,24 +3,29 @@ package dev.silencebound.maxtech.storage.display.client;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.storage.display.DisplayStyles;
 import dev.silencebound.maxtech.storage.display.DisplayView;
+import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.StyleTexts;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
 import dev.silencebound.maxtech.storage.display.template.TemplateReader;
 import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
+import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A custom display's template ({@link DisplayTemplate}) laid out in font pixels with the slot values the client has:
  * one row per line, the part after {@code {right}} measured on its own so the painter puts it against the right edge.
+ * Text and values make text pieces; each widget is a piece of its own, sized in font pixels so it scales with the line.
  * The world's screens and the editor's preview draw the same layout through {@link ScreenPainter}. Built once per
  * template, value update and language, then only drawn. Client only.
  */
@@ -29,9 +34,65 @@ public final class TemplateLayout {
     public static final int ROW = 10;
     /** Least room between a row's left and right parts, in font pixels. */
     public static final int GAP = 6;
+    /** A bar's width, and its top and height below the row's top, in font pixels. */
+    public static final int BAR_WIDTH = 40;
+    public static final float BAR_TOP = 2;
+    public static final float BAR_HEIGHT = 4;
+    /** An icon's square, from the row's top, in font pixels. */
+    public static final int ICON = 8;
+    /** A light's diameter in font pixels; it is centred on the text's middle. */
+    public static final int LIGHT = 7;
+    /** The middle of the text below the row's top, in font pixels. */
+    public static final float MIDDLE = 4;
+    /** Room on each side of a widget, in font pixels. */
+    public static final int PAD = 1;
+    /** A bar's fill when a value is not known. */
+    public static final float NO_FILL = -1;
 
-    /** One row: its left and right parts and their widths in font pixels. */
-    public record Row(FormattedCharSequence left, int leftWidth, FormattedCharSequence right, int rightWidth) {
+    /**
+     * One piece of a row, {@code x} font pixels from its part's left edge: text, or a widget. A bar has its
+     * {@code fill} (0 to 1, {@link #NO_FILL} while a value is not known) and {@code colour} (RGB of its tag, -1 for the
+     * screen's accent); a light has its tone ({@link ScreenRows#GOOD} to {@link ScreenRows#BAD}, {@link ScreenRows#DIM}
+     * while not known) in {@code colour}; an icon has its stack and model.
+     */
+    public static final class Piece {
+        public final int x;
+        public final @Nullable FormattedCharSequence text;
+        public final DisplayTemplate.@Nullable Widget widget;
+        public final float fill;
+        public final int colour;
+        public final ItemStack icon;
+        /** The icon's model, filled by the renderer each frame; null for other pieces and unknown items. */
+        public final @Nullable ItemStackRenderState model;
+
+        Piece(int x, @Nullable FormattedCharSequence text, DisplayTemplate.@Nullable Widget widget, float fill,
+                int colour, ItemStack icon) {
+            this.x = x;
+            this.text = text;
+            this.widget = widget;
+            this.fill = fill;
+            this.colour = colour;
+            this.icon = icon;
+            this.model = icon.isEmpty() ? null : new ItemStackRenderState();
+        }
+    }
+
+    /** One row: its left and right pieces and their widths in font pixels. */
+    public record Row(List<Piece> left, int leftWidth, List<Piece> right, int rightWidth) {
+    }
+
+    /** Measures the text of runs {@code from} to {@code to} (no widgets among them) in font pixels. */
+    @FunctionalInterface
+    interface TextWidth {
+        int width(List<DisplayTemplate.Run> runs, int from, int to);
+    }
+
+    /** Runs {@code from} to {@code to} of a part placed at {@code x}, {@code width} font pixels wide. */
+    record Segment(int from, int to, int x, int width) {
+    }
+
+    /** A part's segments and its whole width in font pixels. */
+    record Placed(List<Segment> segments, int width) {
     }
 
     private final List<Row> rows;
@@ -56,30 +117,122 @@ public final class TemplateLayout {
         return rows.size() * ROW;
     }
 
+    /** A widget's width in font pixels, without its padding. */
+    static int width(DisplayTemplate.Widget widget) {
+        return switch (widget) {
+            case DisplayTemplate.Bar _ -> BAR_WIDTH;
+            case DisplayTemplate.Light _ -> LIGHT;
+            case DisplayTemplate.Icon _ -> ICON;
+        };
+    }
+
+    /**
+     * Places {@code runs} left to right: consecutive text and values make one segment as wide as {@code text} measures
+     * it, each widget one segment with {@link #PAD} on both sides. Pure.
+     */
+    static Placed place(List<DisplayTemplate.Run> runs, TextWidth text) {
+        List<Segment> out = new ArrayList<>(runs.size());
+        int x = 0;
+        int i = 0;
+        while (i < runs.size()) {
+            if (runs.get(i) instanceof DisplayTemplate.Widget widget) {
+                int w = width(widget);
+                out.add(new Segment(i, i + 1, x + PAD, w));
+                x += w + 2 * PAD;
+                i++;
+                continue;
+            }
+            int j = i;
+            while (j < runs.size() && !(runs.get(j) instanceof DisplayTemplate.Widget)) {
+                j++;
+            }
+            int w = text.width(runs, i, j);
+            out.add(new Segment(i, j, x, w));
+            x += w;
+            i = j;
+        }
+        return new Placed(List.copyOf(out), x);
+    }
+
     /** {@code template} laid out with the values of {@code view}. */
     public static TemplateLayout build(DisplayTemplate template, DisplayView view, Font font) {
         List<Row> rows = new ArrayList<>(template.lines().size());
         int width = 1;
         for (DisplayTemplate.Line line : template.lines()) {
-            MutableComponent left = runs(line.left(), template, view);
-            MutableComponent right = runs(line.right(), template, view);
-            int leftWidth = font.width(left);
-            int rightWidth = font.width(right);
-            rows.add(new Row(left.getVisualOrderText(), leftWidth, right.getVisualOrderText(), rightWidth));
-            width = Math.max(width, leftWidth + (rightWidth > 0 ? GAP + rightWidth : 0));
+            Part left = part(line.left(), template, view, font);
+            Part right = part(line.right(), template, view, font);
+            rows.add(new Row(left.pieces(), left.width(), right.pieces(), right.width()));
+            width = Math.max(width, left.width() + (right.width() > 0 ? GAP + right.width() : 0));
         }
         return new TemplateLayout(List.copyOf(rows), width);
     }
 
-    private static MutableComponent runs(List<DisplayTemplate.Run> runs, DisplayTemplate template, DisplayView view) {
-        MutableComponent out = Component.empty();
-        for (DisplayTemplate.Run run : runs) {
-            String text = run instanceof DisplayTemplate.Text plain
-                    ? plain.text()
-                    : run instanceof DisplayTemplate.Value value ? value(template, view, value.slot()) : "";
-            out.append(Component.literal(text).withStyle(style(run.style())));
+    private record Part(List<Piece> pieces, int width) {
+    }
+
+    private static Part part(List<DisplayTemplate.Run> runs, DisplayTemplate template, DisplayView view, Font font) {
+        List<FormattedCharSequence> texts = new ArrayList<>(2);
+        Placed placed = place(runs, (all, from, to) -> {
+            MutableComponent text = Component.empty();
+            for (int i = from; i < to; i++) {
+                DisplayTemplate.Run run = all.get(i);
+                String shown = run instanceof DisplayTemplate.Text plain
+                        ? plain.text()
+                        : run instanceof DisplayTemplate.Value value ? value(template, view, value.slot()) : "";
+                text.append(Component.literal(shown).withStyle(style(run.style())));
+            }
+            texts.add(text.getVisualOrderText());
+            return font.width(text);
+        });
+        List<Piece> pieces = new ArrayList<>(placed.segments().size());
+        int text = 0;
+        long[] values = view.templateValues();
+        for (Segment segment : placed.segments()) {
+            if (!(runs.get(segment.from()) instanceof DisplayTemplate.Widget widget)) {
+                pieces.add(new Piece(segment.x(), texts.get(text++), null, 0, 0, ItemStack.EMPTY));
+                continue;
+            }
+            pieces.add(switch (widget) {
+                case DisplayTemplate.Bar bar -> {
+                    long value = operand(bar.value(), values);
+                    long max = operand(bar.max(), values);
+                    float fill = known(value) && known(max) ? DisplayTemplate.fill(value, max) : NO_FILL;
+                    DisplayTemplate.Colour colour = bar.style().colour();
+                    yield new Piece(segment.x(), null, bar, fill, colour == null ? -1 : rgb(colour), ItemStack.EMPTY);
+                }
+                case DisplayTemplate.Light light -> {
+                    long value = operand(light.value(), values);
+                    long warn = operand(light.warn(), values);
+                    long bad = operand(light.bad(), values);
+                    int tone = known(value) && known(warn) && known(bad)
+                            ? DisplayTemplate.tone(value, warn, bad)
+                            : ScreenRows.DIM;
+                    yield new Piece(segment.x(), null, light, 0, tone, ItemStack.EMPTY);
+                }
+                case DisplayTemplate.Icon icon -> {
+                    @Nullable
+                    Item item = Templates.item(icon.item());
+                    yield new Piece(segment.x(), null, icon, 0, 0,
+                            item == null ? ItemStack.EMPTY : new ItemStack(item));
+                }
+            });
         }
-        return out;
+        return new Part(List.copyOf(pieces), placed.width());
+    }
+
+    /** A widget's number: its constant, or its slot's value ({@link DisplayView#NO_TEMPLATE_VALUE} before one). */
+    static long operand(DisplayTemplate.Operand operand, long[] values) {
+        if (operand.constant()) {
+            return operand.number();
+        }
+        return operand.slot() >= 0 && operand.slot() < values.length
+                ? values[operand.slot()]
+                : DisplayView.NO_TEMPLATE_VALUE;
+    }
+
+    /** Whether {@code value} is a number to draw, not "not sent yet" or "nothing to show". */
+    static boolean known(long value) {
+        return value != DisplayView.NO_TEMPLATE_VALUE && value != TemplateReader.NONE;
     }
 
     /** The vanilla style of a run: its colour from the Accent palette, bold. */

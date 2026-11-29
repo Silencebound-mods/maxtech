@@ -670,7 +670,7 @@ public final class ScreenWorker
         if (!sentAny || status != sentStatus) {
             send(status, 0, 0, true);
         }
-        reader.read(network, tagTotals, gameTime);
+        reader.read(network, tagTotals, gameTime, interval);
         if (sendTemplate(reader)) {
             nextSend = gameTime + interval;
         }

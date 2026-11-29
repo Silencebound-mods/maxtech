@@ -19,6 +19,9 @@ Api changes are marked **Api**.
 - Display panels: "Edit as text" turns a display into a custom one written as a template with placeholders (counts,
   rates, top items, bytes, power, time left, jobs, alarms) and colour tags, with an error line and a live preview;
   "Back to preset" undoes it. Old saves load unchanged.
+- Custom displays: bar, status light and item icon widgets inside the template text, autocomplete for names, items and
+  tags in the editor, and the server's reason on the error line when it refuses a save. A rate read again after nobody
+  saw the display shows a dash until it has a new span instead of a rate over the gap.
 - REI: entries can be dragged onto the pattern terminal's draft slots, the request board's request slot, port filter
   slots and the view filter, as with JEI.
 - Guide: 3D scenes on eleven pages (getting started, cables, drives, terminals, ports, pattern providers, crafting

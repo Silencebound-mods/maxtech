@@ -68,9 +68,18 @@ under the editor names the first mistake by line and column. Item ids without a 
 | `{eta full}`, `{eta empty}` | time until the cells are full or empty |
 | `{jobs running}`, `{job iron_ingot progress}`, `{alarms count}` | crafting jobs, a job's percent, active alarms |
 
+| Widget | Draws |
+| --- | --- |
+| `{bar {count iron_ingot} 10k}` | a bar filled to value over max |
+| `{light {alarms count} 1 3}` | a light: green, amber from the second number, red from the third; lower is worse when the third is smaller |
+| `{icon diamond}` | the item's icon |
+
+A widget's numbers are amounts (`500`, `1.5k`) or a placeholder in braces. Each widget counts toward the placeholder
+limit, as does each placeholder inside it.
+
 Tags: `{cyan}`, `{amber}`, `{green}`, `{red}`, `{gold}`, `{dim}`, `{bright}` and `{bold}`, each closed by `{/}`;
-`{right}` puts the rest of the line against the right edge. Write `\{` for a brace. Values are read only while someone
-sees the display.
+`{right}` puts the rest of the line against the right edge. Write `\{` for a brace. Typing inside braces suggests
+names, items and tags; Tab or Enter takes one. Values are read only while someone sees the display.
 
 ## History charts
 

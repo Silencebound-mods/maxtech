@@ -1158,6 +1158,22 @@ Parts, by topic. A new section goes at the end of the part it fits:
   (`CharacterEvent` is a record of the codepoint only). Paste (Ctrl+V) and line breaks work as typed.
   With a character limit set it draws its own "used/limit" count right-aligned just under the box (seen in a
   screenshot run of the template editor, 2026-11-29), so text placed right under the box overlaps it; leave about 10 px.
+- A box whose cursor you need (autocomplete): `MultilineTextField` itself is public with a public constructor
+  `(Font, width)`, `cursor()`, `insertText`, `seekCursor(Whence, int)`, `setSelecting`, `keyPressed(KeyEvent)`,
+  `seekCursorToPoint`, `getLineCount()`, `getLineAtCursor()`, `setCursorListener`; but its line type
+  `MultilineTextField.StringView` is a `protected record`, so `getLineView(i).beginIndex()` and `getSelected()` only
+  compile inside a subclass. Storage's `TemplateEditBox` extends `AbstractTextAreaWidget` around such a subclass and
+  draws like `MultiLineEditBox` (`TextCursorUtils.extractInsertCursor/extractAppendCursor/isCursorVisible`,
+  `graphics.textHighlight`, `IMEPreeditOverlay(event, font, 10)` and `graphics.setPreeditOverlay`, and
+  `Minecraft.getInstance().onTextInputFocusChange(this, focused)` in `setFocused`). Replacing a range: seek to its start
+  unselected, `setSelecting(true)`, seek to its end, `insertText`. Seen working in a screenshot run (2026-11-29); typing
+  through it not yet seen in a running client.
+- Key helpers on `KeyEvent` (`InputWithModifiers`): `isUp()`, `isDown()`, `isEscape()`, `isCycleFocus()` (Tab),
+  `isConfirmation()` (Enter, keypad Enter). `Screen.keyPressed` handles Escape before its children, so a popup that
+  wants Escape overrides the screen's `keyPressed`. `graphics.nextStratum()` draws what follows over the widgets.
+- The client's item tags: `BuiltInRegistries.ITEM.getTags()` (a `Stream<HolderSet.Named<Item>>`, `named.key()`).
+- `ComponentSerialization.TRUSTED_STREAM_CODEC` round-trips a translatable component with component arguments to an
+  equal one (`display_template_refusal_reason`).
 - `Registry#containsKey(Identifier)`, `getValue(Identifier)` (the defaulted item registry returns air for a missing id,
   so check `containsKey` first); `Item.getDescriptionId()` for a translatable name without a stack.
 - Error Prone: `List.remove(int)` on a `List<Integer>` is `ListRemoveAmbiguous` (write `remove(/* index */ i)`); a
