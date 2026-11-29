@@ -7,6 +7,10 @@ import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
+import dev.silencebound.maxtech.storage.display.DisplayMode;
+import dev.silencebound.maxtech.storage.display.DisplayStyles;
+import dev.silencebound.maxtech.storage.display.DisplayTargetSave;
+import dev.silencebound.maxtech.storage.display.StyleTexts;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmTexts;
@@ -41,6 +45,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     private static final int ROW_MODE = 18;
     private static final int ROW_SOURCE = 36;
     private static final int ROW_WINDOW = 80;
+    private static final int ROW_TARGET = 98;
     private static final int HEIGHT = 16;
 
     private @Nullable AccentButton nextTag;
@@ -52,6 +57,12 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     /** The chart value last sent or loaded, so closing the screen sends only a change. */
     private String sentChartValue = "";
     private boolean chartValueBad;
+    private @Nullable AccentButton window;
+    private @Nullable AccentButton light;
+    private @Nullable EditBox targetBox;
+    /** The target last sent or loaded, as typed. */
+    private String sentTarget = "";
+    private boolean targetBad;
 
     public DisplayScreen(DisplayMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, DisplayMenu.WIDTH, DisplayMenu.HEIGHT);
@@ -66,7 +77,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         add(112, ROW_MODE, 56, DisplayMenu.CYCLE_ACCENT, () -> Component.translatable(DisplayContent.ACCENT_KEY));
         add(8, ROW_SOURCE, 160, DisplayMenu.CYCLE_SOURCE, () -> Component.translatable(menu.source().translationKey()));
         nextTag = add(128, DisplayMenu.SLOT_Y, 40, DisplayMenu.NEXT_TAG, () -> Component.literal(">"));
-        add(8, ROW_WINDOW, 100, DisplayMenu.CYCLE_WINDOW,
+        window = add(8, ROW_WINDOW, 100, DisplayMenu.CYCLE_WINDOW,
                 () -> menu.source() == DisplaySourceKind.HISTORY
                         ? Component.translatable(DisplayContent.CHART_WINDOW_KEY, menu.chartHours())
                         : Component.translatable(DisplayContent.WINDOW_KEY, menu.windowSeconds()));
@@ -85,6 +96,41 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         box.setValue(sentChartValue);
         box.setResponder(text -> chartValueBad = !text.isBlank() && ChartValue.parse(text).isEmpty());
         chartValue = addRenderableWidget(box);
+        light = add(8, ROW_WINDOW, 160, DisplayMenu.CYCLE_LIGHT, () -> Component.translatable(StyleTexts.LIGHT,
+                menu.lightWarn(), menu.lightBad(),
+                Component.translatable(menu.lightLowBad() ? StyleTexts.LIGHT_EMPTYING : StyleTexts.LIGHT_FILLING)));
+        EditBox target = new EditBox(font, leftPos + 9, topPos + ROW_TARGET + 1, 158, 14, Component.empty());
+        target.setMaxLength(DisplayTargetSave.MAX_LENGTH);
+        target.setHint(Component.translatable(StyleTexts.TARGET_HINT));
+        target.setTooltip(Tooltip.create(Component.translatable(StyleTexts.TARGET_TIP)));
+        if (minecraft != null && minecraft.level != null) {
+            long amount = menu.clientSettings(minecraft.level).style().target();
+            sentTarget = amount == 0 ? "" : Long.toString(amount);
+        }
+        target.setValue(sentTarget);
+        target.setResponder(text -> targetBad = DisplayStyles.parseAmount(text) < 0);
+        targetBox = addRenderableWidget(target);
+    }
+
+    /** Whether the source draws in the chosen mode (the text, history, notices and list sources ignore it). */
+    private boolean shownMode() {
+        DisplaySourceKind source = menu.source();
+        return !source.rows() && source != DisplaySourceKind.TEXT && source != DisplaySourceKind.HISTORY
+                && source != DisplaySourceKind.LOGIC_NOTICES;
+    }
+
+    /** Sends the typed target if it changed and parses; the server checks it again. */
+    private void sendTarget() {
+        EditBox box = targetBox;
+        if (box == null || !shownMode() || !menu.mode().usesTarget()) {
+            return;
+        }
+        String text = box.getValue().strip();
+        if (text.equals(sentTarget) || DisplayStyles.parseAmount(text) < 0) {
+            return;
+        }
+        sentTarget = text;
+        Platform.get().network().sendToServer(new DisplayTargetSave(menu.containerId, text));
     }
 
     /** {@code ticks} as seconds or minutes. */
@@ -111,9 +157,13 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     @Override
     public boolean keyPressed(KeyEvent event) {
         EditBox box = chartValue;
+        if (box != null && !(box.isFocused() && box.visible)) {
+            box = targetBox;
+        }
         if (box != null && box.isFocused() && box.visible) {
             if (event.isConfirmation()) {
                 sendChartValue();
+                sendTarget();
                 box.setFocused(false);
                 setFocused(null);
                 return true;
@@ -130,6 +180,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     @Override
     public void removed() {
         sendChartValue();
+        sendTarget();
         super.removed();
     }
 
@@ -174,6 +225,21 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             box.visible = chart;
             box.setTextColor(chartValueBad ? 0xFFFF6060 : AccentFrame.TEXT);
         }
+        boolean styled = shownMode() && menu.mode().usesTarget();
+        EditBox target = targetBox;
+        if (target != null) {
+            target.visible = styled;
+            target.setTextColor(targetBad ? 0xFFFF6060 : AccentFrame.TEXT);
+        }
+        AccentButton windowButton = window;
+        if (windowButton != null) {
+            // The faces that compare with a target do not draw the window.
+            windowButton.visible = !styled;
+        }
+        AccentButton lightButton = light;
+        if (lightButton != null) {
+            lightButton.visible = shownMode() && menu.mode() == DisplayMode.LIGHT;
+        }
         AccentFrame.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY);
         for (Slot slot : menu.slots) {
             if (slot.isActive()) {
@@ -202,7 +268,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             AccentFrame.text(graphics, font, subject(), 30, DisplayMenu.SLOT_Y + 4, subjectRight - 30,
                     AccentFrame.LABEL, xm, ym);
         }
-        if (menu.graphsLocked()) {
+        if (!(shownMode() && menu.mode().usesTarget()) && menu.graphsLocked()) {
             AccentFrame.text(graphics, font, Component.translatable(DisplayContent.GRAPHS_LOCKED_KEY), 8,
                     ROW_WINDOW + 20, imageWidth - 16, AccentFrame.LABEL, xm, ym);
         }

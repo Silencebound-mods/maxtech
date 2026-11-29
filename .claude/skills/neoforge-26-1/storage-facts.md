@@ -1543,3 +1543,9 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - Adjacent panels in one plane merge into one wall (up to `display.maxWallSize`), so labels need a gap of one block; a label panel touching two networks (above a cable end and a subnet controller) joins them, so keep labels off the subnet controller.
 - A channel shortage names `LINK` rather than `CABLE` when a device also touches a second network block (a creative source beside a terminal); keep sources off the terminals' rows.
 - `GameTestHelper.assertValueEqual(actual, expected, name)` prints "Expected name to be <actual>: was <expected>".
+
+## Display styles (verified 2026-11-29 by reading NeoForge sources, compiling and the `display_menu_styles` GameTest; the faces are seen in a client only for progress, gauge and the big-number arrow)
+
+- A menu `DataSlot` is a short in vanilla's packet; NeoForge's `AdvancedContainerSetDataPayload` sends the full int for modded menus, but `DisplayMenu` still packs the light thresholds into 15 bits so it does not depend on that.
+- `debugQuads` takes quads counter-clockwise as the viewer sees them; `ScreenPainter.Quads.arc` draws ring segments (angle 0 at the top, growing clockwise) and `tri` a triangle (a quad with a repeated corner), both in that order.
+- A one-save-per-tick packet handler (`DisplayTargetSave.apply`) returns `TOO_SOON` for a second call in the same tick, so a GameTest of two saves idles a tick between them.
