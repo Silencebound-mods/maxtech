@@ -348,6 +348,7 @@ public final class LabNetwork {
             mixer.setLab(this, true);
             mixers.add(mixer);
         }
+        boolean hadVats = !vats.isEmpty();
         for (int i = 0; i < vats.size(); i++) {
             GelVatBlockEntity old = vats.get(i);
             if (!foundVats.contains(old)) {
@@ -363,7 +364,10 @@ public final class LabNetwork {
             }
         }
         successors.clear();
-        rolls.changed();
+        // A lab without vats has nothing to roll: its task stays asleep and costs the group nothing.
+        if (hadVats || !vats.isEmpty()) {
+            rolls.changed();
+        }
     }
 
     /**

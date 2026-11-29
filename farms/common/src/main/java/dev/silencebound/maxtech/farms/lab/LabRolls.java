@@ -31,9 +31,9 @@ import org.jetbrains.annotations.VisibleForTesting;
  * ({@code rolls.cycleTicks}). Each specimen rolls its mob's loot table once, as a kill by a generic damage source with
  * no player (so no player-kill drops, looting or XP); the pass takes {@link RollCost} from the hub's tank and MU store
  * and puts every drop into the hub's output buffer as stacks. The nutrient comes out in a transaction, the MU right
- * after its commit from a store checked before, then the drops go in; what does not fit waits in the hub's roll
- * overflow (saved with the hub), so no drop is lost. A lab short of nutrient or MU rolls as many specimens as it can
- * pay and tries again next cycle.
+ * after its commit from a store checked before; only then the specimens roll and their drops go in. What does not fit
+ * waits in the hub's roll overflow (saved with the hub), so no drop is lost. A lab short of nutrient or MU rolls as
+ * many specimens as it can pay and tries again next cycle.
  * <p>
  * Nothing runs between cycles: the task sleeps on a timer until the next roll. Without a hub or without specimens it
  * waits for an event (a vat or the hub joining, a specimen put in) with no timer. A full output, or drops waiting in
@@ -196,9 +196,6 @@ public final class LabRolls extends ScheduledTask {
         if (count == 0) {
             return;
         }
-        for (int i = 0; i < count; i++) {
-            roll(rolling.get(i));
-        }
         long kills = (long) count * KILLS_PER_SPECIMEN;
         long nutrientCost = RollCost.scaled(nutrientPerKill, kills);
         long muCost = RollCost.scaled(muPerKill, kills);
@@ -214,6 +211,10 @@ public final class LabRolls extends ScheduledTask {
             transaction.commit();
         }
         hub.useEnergy(muCost);
+        // Paid: only now the specimens roll, so a pass that could not pay never rolls.
+        for (int i = 0; i < count; i++) {
+            roll(rolling.get(i));
+        }
         mergeLoot();
         for (int i = 0; i < merged.size(); i++) {
             hub.storage().insertRollDrop(merged.get(i));
