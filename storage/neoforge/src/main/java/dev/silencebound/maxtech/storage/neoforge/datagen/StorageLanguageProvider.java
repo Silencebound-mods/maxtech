@@ -33,8 +33,6 @@ final class StorageLanguageProvider extends ContentLanguageProvider {
         for (StorageRecipeViews.Category category : StorageRecipeViews.categories()) {
             add(category.titleKey(), StorageRecipeViews.englishTitle(category.kind()));
         }
-        add(StorageRecipeViews.FE_PER_TICK_KEY, "%s MU/t");
-        add(StorageRecipeViews.TOTAL_FE_KEY, "Total: %s MU");
         add(StorageRecipeViews.RESEARCH_KEY, "Needs research: %s");
         // The built-in logic templates' names and descriptions, so a translation can replace the English in their
         // files.
