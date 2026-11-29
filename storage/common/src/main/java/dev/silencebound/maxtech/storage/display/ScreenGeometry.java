@@ -18,8 +18,14 @@ public record ScreenGeometry(Vec3 corner, Direction facing, float width, float h
 
     /** The wall anchored at {@code anchor} (its bottom-left panel), {@code width} by {@code height} panels. */
     public static ScreenGeometry wall(BlockPos anchor, Direction facing, int width, int height) {
-        // The panel model's glass sits 6 px behind the block's centre (DisplayPanelRenderer).
-        return of(anchor, facing, -6.0 / 16.0, 0.5, width, height, 2F / 16F);
+        return wall(anchor, facing, width, height, false);
+    }
+
+    /** As above; {@code full} for a wall of full-block displays, whose glass lies 1 px behind the block's face. */
+    public static ScreenGeometry wall(BlockPos anchor, Direction facing, int width, int height, boolean full) {
+        // The panel model's glass sits 6 px behind the block's centre, the full block's 7 px ahead of it
+        // (DisplayPanelRenderer).
+        return of(anchor, facing, full ? 7.0 / 16.0 : -6.0 / 16.0, 0.5, width, height, 2F / 16F);
     }
 
     /** The display part on face {@code face} of the cable at {@code pos}. */

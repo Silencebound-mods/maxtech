@@ -1,5 +1,11 @@
 package dev.silencebound.maxtech.storage.signal;
 
+import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
+import dev.silencebound.maxtech.lib.api.text.TooltipSection;
+import dev.silencebound.maxtech.lib.api.text.TooltipState;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.storage.config.StorageModules;
@@ -244,13 +250,19 @@ public final class WirelessTerminalItem extends Item {
             Consumer<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, lines, flag);
         GlobalPos link = stack.get(ModDataComponents.WIRELESS_LINK.get());
-        lines.accept(
-                (link == null
-                        ? Component.translatable(SignalContent.WIRELESS_TOOLTIP_UNBOUND_KEY)
-                        : Component.translatable(SignalContent.WIRELESS_TOOLTIP_KEY, link.pos().getX(),
-                                link.pos().getY(), link.pos().getZ(), link.dimension().identifier().toString()))
-                        .withStyle(ChatFormatting.GRAY));
-        lines.accept(Component.translatable(SignalContent.WIRELESS_ENERGY_TOOLTIP_KEY, energy(stack), capacity())
-                .withStyle(ChatFormatting.GRAY));
+        int energy = energy(stack);
+        int capacity = capacity();
+        TooltipBuilder tooltip = Tooltips.builder(AccentTheme.LIB).bar(TooltipBar.ENERGY,
+                Component.translatable(SignalContent.WIRELESS_ENERGY_TOOLTIP_KEY, energy, capacity)
+                        .withStyle(ChatFormatting.GRAY),
+                energy, capacity);
+        tooltip.section(TooltipSection.STATE);
+        if (link == null) {
+            tooltip.state(TooltipState.ACTION, Component.translatable(SignalContent.WIRELESS_TOOLTIP_UNBOUND_KEY));
+        } else {
+            tooltip.state(TooltipState.OK, Component.translatable(SignalContent.WIRELESS_TOOLTIP_KEY, link.pos().getX(),
+                    link.pos().getY(), link.pos().getZ(), link.dimension().identifier().toString()));
+        }
+        tooltip.appendTo(lines);
     }
 }

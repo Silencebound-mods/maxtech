@@ -123,6 +123,7 @@ public final class TaskBoardGameTests {
         NetworkGameTests.power(helper, core, 100_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        DisplayGameTests.rowCables(helper, Direction.SOUTH, 2, 3);
         panel.applyToWall(BOARD);
         panel.setOwner(OwnerRecord.of(owner));
         return panel;
@@ -355,6 +356,7 @@ public final class TaskBoardGameTests {
         helper.setBlock(NetworkGameTests.at(2).south(dz).above(), CpuContent.CORE_1.get());
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(5).south(dz),
                 Direction.NORTH);
+        DisplayGameTests.cableBox(helper, NetworkGameTests.at(2).south(dz + 1), NetworkGameTests.at(5).south(dz + 1));
         // Unowned networks have no team boards: the network's own board.
         panel.applyToWall(BOARD.withBoard(new TaskBoardRef("Crafting", true)));
         return new Crafter(host, terminal, panel);
@@ -504,6 +506,7 @@ public final class TaskBoardGameTests {
                 new ItemStack(ControllerContent.CONTROLLER.item().get()));
         NetworkGameTests.power(helper, otherCore, 100_000);
         DisplayPanelBlockEntity second = DisplayGameTests.panel(helper, otherCore.east(), Direction.NORTH);
+        DisplayGameTests.cableBox(helper, otherCore.south(), otherCore.east().south());
         second.applyToWall(BOARD);
         second.setOwner(OwnerRecord.of(owner));
         String[] ownKey = new String[1];
@@ -556,6 +559,7 @@ public final class TaskBoardGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "tb_logic");
         BlockPos controller = NetworkGameTests.at(3);
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(4), Direction.NORTH);
+        DisplayGameTests.rowCables(helper, Direction.SOUTH, 3, 4);
         panel.applyToWall(BOARD.withBoard(new TaskBoardRef("Base goals", true)));
         LogicGraph<LogicKey> setter = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)
                 .node(2, NodeTypes.SET_TASK, s -> s.withText("board", "Base goals").withText("task", "furnaces")

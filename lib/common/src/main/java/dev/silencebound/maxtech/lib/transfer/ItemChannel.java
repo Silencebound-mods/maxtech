@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.inventory.RoleView;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
+import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import java.util.Set;
@@ -32,8 +33,9 @@ import org.jspecify.annotations.Nullable;
  * beside it. Every operation is one root transaction: a push inserts into the target, then takes exactly what went in
  * from the port's slots; a pull inserts into the port's slots, then takes exactly that from the source in a nested
  * transaction per source index, which rolls back alone when the source gives less. Only committed amounts count. Item
- * handlers always take part in transactions, so the rule against two handlers without them never applies here. A
- * read-only look comes first, so a blocked port opens no transaction. Server thread only.
+ * handlers on 26.1 always take part in transactions; one that does not ({@link ItemHandlerSide}) is moved through
+ * {@link KindMoves} foreign side last, one step per operation. A read-only look comes first, so a blocked port opens no
+ * transaction. Server thread only.
  */
 final class ItemChannel extends PortChannel {
     /** {@link #push}/{@link #pull}: the port's side has nothing to do. */
@@ -51,6 +53,9 @@ final class ItemChannel extends PortChannel {
     /** The resource the filter last answered for, by identity, so a slot full of one item is tested once. */
     private @Nullable ItemResource tested;
     private boolean testedAllowed;
+    private final ItemHandlerSide handlerSide = new ItemHandlerSide();
+    private final SlotSide slotSide = new SlotSide();
+    private final PullSide pullSide = new PullSide();
 
     ItemChannel(RoleView[] buffers, boolean[] pushes, boolean[] pulls, Set<PortFaceMode> allowed, long ownerCap) {
         super(ResourceKinds.ITEM, allowed, ownerCap);
@@ -191,18 +196,27 @@ final class ItemChannel extends PortChannel {
             return REFUSED;
         }
         int moved = 0;
+        ItemHandlerSide foreign = port == null && target != null ? foreignSide(target, 0) : null;
+        boolean foreignMoved = false;
         try (Transaction root = Transaction.openRoot()) {
-            for (int b = 0; b < buffers.length && moved < amount; b++) {
+            for (int b = 0; b < buffers.length && moved < amount && !foreignMoved; b++) {
                 if (!pushes[b]) {
                     continue;
                 }
                 RoleView view = buffers[b];
-                for (int slot = 0; slot < view.size() && moved < amount; slot++) {
+                for (int slot = 0; slot < view.size() && moved < amount && !foreignMoved; slot++) {
                     ItemResource resource = pushable(view, slot, port);
                     if (resource == null) {
                         continue;
                     }
                     int offer = (int) Math.min(amount - moved, view.getAmountAsLong(slot));
+                    if (foreign != null) {
+                        // The target cannot roll back: it changes last, then the root commits with nothing in between.
+                        int step = (int) KindMoves.move(slotSide.over(view, slot), foreign, resource, offer, root);
+                        moved += step;
+                        foreignMoved = step > 0;
+                        continue;
+                    }
                     int put = port != null
                             ? port.insertPull(resource, offer, root)
                             : target != null ? insertStacking(target, resource, offer, root) : 0;
@@ -219,8 +233,24 @@ final class ItemChannel extends PortChannel {
             if (moved > 0) {
                 root.commit();
             }
+        } finally {
+            slotSide.view = null;
+            handlerSide.clear();
         }
         return moved > 0 ? moved : REFUSED;
+    }
+
+    /**
+     * {@link #handlerSide} over {@code handler} when the handler cannot roll back, else null; never on 26.1, where
+     * every item handler takes part in transactions ({@link ItemHandlerSide}).
+     */
+    private @Nullable ItemHandlerSide foreignSide(ResourceHandler<ItemResource> handler, int index) {
+        ItemHandlerSide side = handlerSide.over(handler, index);
+        if (side.transactional()) {
+            side.clear();
+            return null;
+        }
+        return side;
     }
 
     /** The resource in {@code slot} if it may be pushed (output role, filters of this port and {@code port}). */
@@ -275,6 +305,7 @@ final class ItemChannel extends PortChannel {
             return REFUSED;
         }
         int moved = 0;
+        ItemHandlerSide foreign = foreignSide(source, 0);
         try (Transaction root = Transaction.openRoot()) {
             for (int index = 0; index < size && moved < amount; index++) {
                 ItemResource resource = source.getResource(index);
@@ -283,6 +314,15 @@ final class ItemChannel extends PortChannel {
                 }
                 int offer = (int) Math.min(amount - moved, source.getAmountAsLong(index));
                 if (offer <= 0) {
+                    continue;
+                }
+                if (foreign != null) {
+                    // The source cannot roll back: it changes last, then the root commits with nothing in between.
+                    int step = (int) KindMoves.move(foreign.over(source, index), pullSide, resource, offer, root);
+                    moved += step;
+                    if (step > 0) {
+                        break;
+                    }
                     continue;
                 }
                 try (Transaction part = Transaction.open(root)) {
@@ -296,6 +336,8 @@ final class ItemChannel extends PortChannel {
             if (moved > 0) {
                 root.commit();
             }
+        } finally {
+            handlerSide.clear();
         }
         return moved > 0 ? moved : REFUSED;
     }
@@ -395,7 +437,7 @@ final class ItemChannel extends PortChannel {
      * Inserts into indices holding something first, then empty ones, all in {@code transaction}; like
      * {@code ResourceHandlerUtil.insertStacking} without its nested transaction, whose stack walk is costly.
      */
-    private static int insertStacking(ResourceHandler<ItemResource> handler, ItemResource resource, int amount,
+    static int insertStacking(ResourceHandler<ItemResource> handler, ItemResource resource, int amount,
             TransactionContext transaction) {
         int inserted = 0;
         int size = handler.size();
@@ -410,6 +452,109 @@ final class ItemChannel extends PortChannel {
             }
         }
         return inserted;
+    }
+
+    /** One pushing slot as the source of a {@link KindMoves} move; takes out only. Set per move. */
+    private static final class SlotSide implements KindStorage<ItemResource> {
+        @Nullable
+        RoleView view;
+        int slot;
+
+        SlotSide over(RoleView view, int slot) {
+            this.view = view;
+            this.slot = slot;
+            return this;
+        }
+
+        @Override
+        public int size() {
+            return 0;
+        }
+
+        @Override
+        public @Nullable ItemResource resourceAt(int index) {
+            return null;
+        }
+
+        @Override
+        public long amountAt(int index) {
+            return 0;
+        }
+
+        @Override
+        public long insert(ItemResource resource, long amount, TransactionContext transaction) {
+            return 0;
+        }
+
+        @Override
+        public long extract(ItemResource resource, long amount, TransactionContext transaction) {
+            RoleView current = view;
+            return current == null
+                    ? 0
+                    : current.extract(slot, resource, (int) Math.min(Integer.MAX_VALUE, amount), transaction);
+        }
+
+        @Override
+        public boolean transactional() {
+            return true;
+        }
+
+        @Override
+        public long simulateInsert(ItemResource resource, long amount, TransactionContext transaction) {
+            return 0;
+        }
+
+        @Override
+        public long simulateExtract(ItemResource resource, long amount, TransactionContext transaction) {
+            try (Transaction nested = Transaction.open(transaction)) {
+                return extract(resource, amount, nested);
+            }
+        }
+    }
+
+    /** The pulling buffers as the target of a {@link KindMoves} move ({@link #insertPull}); takes in only. */
+    private final class PullSide implements KindStorage<ItemResource> {
+        @Override
+        public int size() {
+            return 0;
+        }
+
+        @Override
+        public @Nullable ItemResource resourceAt(int index) {
+            return null;
+        }
+
+        @Override
+        public long amountAt(int index) {
+            return 0;
+        }
+
+        @Override
+        public long insert(ItemResource resource, long amount, TransactionContext transaction) {
+            return insertPull(resource, (int) Math.min(Integer.MAX_VALUE, amount), transaction);
+        }
+
+        @Override
+        public long extract(ItemResource resource, long amount, TransactionContext transaction) {
+            return 0;
+        }
+
+        @Override
+        public boolean transactional() {
+            return true;
+        }
+
+        @Override
+        public long simulateInsert(ItemResource resource, long amount, TransactionContext transaction) {
+            try (Transaction nested = Transaction.open(transaction)) {
+                return insert(resource, amount, nested);
+            }
+        }
+
+        @Override
+        public long simulateExtract(ItemResource resource, long amount, TransactionContext transaction) {
+            return 0;
+        }
     }
 
     /**

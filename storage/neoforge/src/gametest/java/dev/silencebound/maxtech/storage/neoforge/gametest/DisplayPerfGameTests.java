@@ -106,6 +106,9 @@ public final class DisplayPerfGameTests {
                 panels.add(panel);
             }
         }
+        // Panels link through their back: cables under the ones facing up and over the ones facing down.
+        DisplayGameTests.cableBox(helper, new BlockPos(1, 0, 1), new BlockPos(1 + SIDE, 0, SIDE));
+        DisplayGameTests.cableBox(helper, new BlockPos(1, 2, 1), new BlockPos(1 + SIDE, 2, SIDE));
         int[] stores = new int[1];
         StorageTask work = (transfer, gameTime) -> {
             try (Transaction transaction = Transaction.openRoot()) {
