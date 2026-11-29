@@ -16,7 +16,7 @@ Main builds for Minecraft 1.21.1, NeoForge 21.1.268 and Java 21 (`gradle/libs.ve
 3. This skill and `storage-facts.md`, searched with `rg`.
 4. `~/mc-reference/NeoForge` is on `26.1.x`, not 1.21.1: use it for what the shims copy from 26.1 and for the later move back, never as a fact about main. The other reference clones follow their 26.1 lines too.
 
-Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoForge 21.1.268 (range `[21.1,21.2)`), ModDevGradle 2.0.147, Gradle 9.8.0, Java 21, GuideME 21.1.22 (bundled in Lib's jar), Error Prone 2.50.0, NullAway 0.14.2. JSpecify is compile-only (26.1 ships it with Minecraft). JEI, REI and the AE2 and RS bridges are back (bridges: AE2 19.2.20, Refined Storage 2.0.9; `storage-facts.md`, "AE2 and Refined Storage on 1.21.1"). Other optional-mod compat (Curios, KubeJS, FTB Teams, CC: Tweaked) is not in main and returns later as normal compat; the sections about those mods below describe their 26.1 versions.
+Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoForge 21.1.268 (range `[21.1,21.2)`), ModDevGradle 2.0.147, Gradle 9.8.0, Java 21, GuideME 21.1.22 (bundled in Lib's jar), Error Prone 2.50.0, NullAway 0.14.2. JSpecify is compile-only (26.1 ships it with Minecraft). JEI, REI, KubeJS (2101.7.2; `storage-facts.md`, "KubeJS schemas") and the AE2 and RS bridges are back (bridges: AE2 19.2.20, Refined Storage 2.0.9; `storage-facts.md`, "AE2 and Refined Storage on 1.21.1"). Other optional-mod compat (Curios, FTB Teams, CC: Tweaked) is not in main and returns later as normal compat; the sections about those mods below describe their 26.1 versions.
 
 ## The shim layer
 

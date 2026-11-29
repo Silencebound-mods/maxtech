@@ -12,10 +12,23 @@ dependencies {
     // REI is optional (compat.rei); only its API is compiled against. Its NeoForge jar also holds the default plugin and
     // the @REIPluginClient annotation.
     compileOnly(libs.rei.neoforge)
-    // KubeJS and FTB Teams are compiled against only, as Lib's optional compat; Storage's own compat packages for them
-    // (and for Curios, CC: Tweaked) are not on 1.21.1 yet, so those mods do not join its dev runs.
+    // KubeJS (LGPL-3.0) is optional (compat.kubejs: machine recipe schemas, logic script events and node types);
+    // compiled against only, never bundled.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)
+    // KubeJS and Rhino (with the Better Advanced Tooltips their POM brings) join the dev client and server only with
+    // withKubeJs=true (or withKubeJS), for trying script node types and events by hand; never the jar. Never GameTest
+    // or datagen: with KubeJS loaded, mock players get its kubejs:sync_server_data payload and fail, and its startup
+    // closes the script node registry the logic GameTests register into. The compat is tested through fakes instead.
+    val withKubeJs = (providers.gradleProperty("withKubeJs").orElse(providers.gradleProperty("withKubeJS")))
+        .map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("GameTest", ignoreCase = true) || it.contains("runData") }
+    if (withKubeJs) {
+        runtimeOnly(libs.kubejs)
+        runtimeOnly(libs.rhino)
+    }
+    // FTB Teams is compiled against only, as Lib's optional compat; Storage's own compat packages for it (and for
+    // Curios, CC: Tweaked) are not on 1.21.1 yet, so those mods do not join its dev runs.
     compileOnly(libs.ftb.teams.neoforge) { isTransitive = false }
     // JEI and Jade join the dev runs; never the jar.
     // With withRei=true, REI (plus the Architectury and Cloth Config it requires) replaces JEI in the dev runs, since two
