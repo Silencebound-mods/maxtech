@@ -177,6 +177,12 @@ public final class DisplayContent {
                 case GAUGE -> "Gauge";
                 case RING -> "Ring";
                 case SPARK -> "Sparkline";
+                case GRID -> "Icon grid";
+                case TABLE -> "Table";
+                case STACK -> "Stacked bar";
+                case ETA -> "Time left";
+                case HIST -> "Hourly bars";
+                case TICKER -> "Ticker";
             });
         }
         for (DisplaySourceKind source : DisplaySourceKind.values()) {
@@ -197,6 +203,8 @@ public final class DisplayContent {
                 case MATERIAL_LIST -> "Build material list";
                 case PRODUCTION -> "Production stats";
                 case CRAFTING_STATUS -> "Crafting status";
+                case TOP_ITEMS -> "Top items";
+                case STORAGE_KINDS -> "Storage by kind";
             });
         }
         ModContent.CONTENT.translation(DisplaySourceKind.HISTORY.unitKey(), "%s");

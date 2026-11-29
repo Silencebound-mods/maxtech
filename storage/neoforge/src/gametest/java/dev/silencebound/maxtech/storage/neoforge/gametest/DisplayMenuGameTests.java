@@ -139,7 +139,8 @@ public final class DisplayMenuGameTests {
         owner.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 1, 1))));
         owner.containerMenu = menu;
         DisplayMode[] order = {DisplayMode.BIG, DisplayMode.PROGRESS, DisplayMode.LIGHT, DisplayMode.GAUGE,
-                DisplayMode.RING, DisplayMode.SPARK, DisplayMode.VALUE};
+                DisplayMode.RING, DisplayMode.SPARK, DisplayMode.GRID, DisplayMode.TABLE, DisplayMode.STACK,
+                DisplayMode.ETA, DisplayMode.HIST, DisplayMode.TICKER, DisplayMode.VALUE};
         for (DisplayMode expected : order) {
             menu.clickMenuButton(owner, DisplayMenu.CYCLE_MODE);
             helper.assertValueEqual(panel.settings().mode(), expected, "mode in the cycle");

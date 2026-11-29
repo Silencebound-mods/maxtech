@@ -75,7 +75,18 @@ public enum DisplaySourceKind implements StringRepresentable {
      * Crafting status: the network's unfinished crafting jobs, newest first, with item, amount, progress and state
      * ({@link dev.silencebound.maxtech.storage.display.crafting}). The value is unused (0).
      */
-    CRAFTING_STATUS("crafting_status", 15, true, "jobs", true);
+    CRAFTING_STATUS("crafting_status", 15, true, "jobs", true),
+    /**
+     * The items the network stores most of, largest first, with their counts and, for the table, how fast each grows or
+     * shrinks ({@link dev.silencebound.maxtech.storage.display.top}). Sampled on the cadence while seen. The value is
+     * unused (0).
+     */
+    TOP_ITEMS("top_items", 16, false, "items", false),
+    /**
+     * The bytes the network's cells use, out of their capacity, like {@link #BYTES_USED}; the stacked bar also splits
+     * them into items, fluids and other.
+     */
+    STORAGE_KINDS("storage_kinds", 17, false, "bytes", false);
 
     private static final DisplaySourceKind[] VALUES = values();
     /** By network id; ids may have gaps (sources added independently), which read as {@link #ITEM_COUNT}. */
@@ -152,7 +163,7 @@ public enum DisplaySourceKind implements StringRepresentable {
 
     /** Whether the value has a maximum the screen shows next to it (stored FE, bytes). */
     public boolean hasMax() {
-        return this == POWER_STORED || this == BYTES_USED || this == BYTES_FREE;
+        return this == POWER_STORED || this == BYTES_USED || this == BYTES_FREE || this == STORAGE_KINDS;
     }
 
     public String translationKey() {

@@ -1549,3 +1549,9 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - A menu `DataSlot` is a short in vanilla's packet; NeoForge's `AdvancedContainerSetDataPayload` sends the full int for modded menus, but `DisplayMenu` still packs the light thresholds into 15 bits so it does not depend on that.
 - `debugQuads` takes quads counter-clockwise as the viewer sees them; `ScreenPainter.Quads.arc` draws ring segments (angle 0 at the top, growing clockwise) and `tri` a triangle (a quad with a repeated corner), both in that order.
 - A one-save-per-tick packet handler (`DisplayTargetSave.apply`) returns `TOO_SOON` for a second call in the same tick, so a GameTest of two saves idles a tick between them.
+
+## Display styles, second batch (verified 2026-11-29 by compiling, the `display_styles_*` GameTests and `perf_display_top_items`; the new faces are not yet seen in a running client)
+
+- `StorageIndex` totals are read for a pass with `CowSnapshot.read()` (the live map, main thread, no copy); `snapshot()` copies the whole map after a write. `TopKeys.select` walks it once with `Int2LongMaps.fastIterator` and a sorted buffer, so a top-N is O(keys) with one comparison per key, about 0.3 ms for 20,000 kinds.
+- `TestStorage.TestDevice` holds 100,000 items in total and a network without power refuses inserts, so a test with many kinds stores one item each behind a creative energy source.
+- `ProductionStats.lease`/`release` start and stop the any-key move listener for a screen that watches; `of` keeps it for good.

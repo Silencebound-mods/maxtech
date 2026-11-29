@@ -188,6 +188,17 @@ public final class ScreenPainter {
         float label = Math.clamp(0.09F * small, 0.07F, 0.3F);
         float top = h - margin - label * 1.6F;
         refreshLanguage();
+        if (settings.mode() == DisplayMode.TICKER && settings.mode().drawnFor(settings.source())) {
+            DataFaces.ticker(pose, collector, font, view, settings, margin, w, h, label, accent, (long) time,
+                    generation);
+            if (view.status() == DisplayUpdate.OFFLINE) {
+                text(pose, collector, font, offline, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
+                        w);
+            }
+            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            pose.popPose();
+            return;
+        }
         if (settings.source() == DisplaySourceKind.TEXT) {
             richText(pose, collector, font, view, settings, frame.bezel(), w, h, accent);
             if (view.status() == DisplayUpdate.OFFLINE) {
@@ -205,6 +216,13 @@ public final class ScreenPainter {
                 text(pose, collector, font, status, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
                         w);
             }
+            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            pose.popPose();
+            return;
+        }
+        if (settings.source() == DisplaySourceKind.HISTORY && settings.mode() == DisplayMode.HIST) {
+            DataFaces.hourly(pose, collector, font, quads, view, settings, margin, inner, w, h, label, accent, small,
+                    generation);
             collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
             pose.popPose();
             return;
@@ -229,6 +247,22 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
+        if (settings.source() == DisplaySourceKind.TOP_ITEMS
+                || (settings.mode() == DisplayMode.STACK && settings.mode().drawnFor(settings.source()))) {
+            // Above the OFFLINE or NO POWER line, while there is one.
+            float y0 = margin + label * (view.status() == DisplayUpdate.ONLINE ? 0.5F : 1.7F);
+            float y1 = top - label * 0.4F;
+            if (settings.source() == DisplaySourceKind.TOP_ITEMS) {
+                DataFaces.top(pose, collector, font, quads, view, settings.mode(), inner, y0, w - inner, y1, label, w,
+                        h, accent, generation);
+            } else {
+                DataFaces.stack(pose, collector, font, quads, view, inner, y0, w - inner, y1, label, accent,
+                        generation);
+            }
+            collector.submitCustomGeometry(pose, RenderTypes.debugQuads(), quads);
+            pose.popPose();
+            return;
+        }
         if (settings.mode().styled()) {
             StyleFaces.draw(pose, collector, font, quads, view, settings, margin, inner, w, label, top, accent, small,
                     generation);
@@ -237,7 +271,7 @@ public final class ScreenPainter {
             return;
         }
         FormattedCharSequence shown = valueText(view, settings.source());
-        if (settings.mode() == DisplayMode.VALUE) {
+        if (!settings.mode().isGraph()) {
             float big = Math.min(0.32F * h, (w - 2 * margin) * 0.8F / Math.max(1, font.width(shown)) * font.lineHeight);
             text(pose, collector, font, shown, w / 2, (h - big) / 2 + big * 0.1F, big, accent, true, w);
             if (view.max() > 0) {
@@ -628,7 +662,7 @@ public final class ScreenPainter {
      * A history chart's texts, made once per chart, value, state and language: the value reference as the title, the
      * newest value, the window, the lowest and highest point, and the state line (empty while recording with points).
      */
-    private record ChartLabels(int version, int generation, long value, long state, String reference,
+    record ChartLabels(int version, int generation, long value, long state, String reference,
             FormattedCharSequence title, FormattedCharSequence current, FormattedCharSequence window,
             FormattedCharSequence min, FormattedCharSequence max, FormattedCharSequence status, boolean hasStatus,
             long low, long high) {
@@ -641,7 +675,7 @@ public final class ScreenPainter {
 
     // The reference is the settings' own string, replaced and never changed, so identity says whether it is the same.
     @SuppressWarnings("ReferenceEquality")
-    private static ChartLabels chartLabels(DisplayView view, DisplaySettings settings) {
+    static ChartLabels chartLabels(DisplayView view, DisplaySettings settings) {
         String reference = settings.chart().value();
         if (view.cachedChartLabels(0) instanceof ChartLabels labels && labels.version() == view.historyVersion()
                 && labels.generation() == generation && labels.value() == view.value() && labels.state() == view.max()

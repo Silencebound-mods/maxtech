@@ -1,9 +1,12 @@
 package dev.silencebound.maxtech.storage.display;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.JsonOps;
 import com.google.gson.JsonObject;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import org.junit.jupiter.api.Test;
 
 class DisplayStylesTest {
@@ -102,6 +105,75 @@ class DisplayStylesTest {
         assertEquals(6, DisplayMode.GAUGE.id());
         assertEquals(7, DisplayMode.RING.id());
         assertEquals(8, DisplayMode.SPARK.id());
+        assertEquals(9, DisplayMode.GRID.id());
+        assertEquals(10, DisplayMode.TABLE.id());
+        assertEquals(11, DisplayMode.STACK.id());
+        assertEquals(12, DisplayMode.ETA.id());
+        assertEquals(13, DisplayMode.HIST.id());
+        assertEquals(14, DisplayMode.TICKER.id());
         assertEquals(DisplayMode.VALUE, DisplayMode.byId(99));
+    }
+
+    @Test
+    void sourceIdsAreStable() {
+        assertEquals(16, DisplaySourceKind.TOP_ITEMS.id());
+        assertEquals(17, DisplaySourceKind.STORAGE_KINDS.id());
+        assertEquals(DisplaySourceKind.TOP_ITEMS, DisplaySourceKind.byId(16));
+    }
+
+    @Test
+    void newModesBelongToTheirSources() {
+        assertTrue(DisplayMode.GRID.drawnFor(DisplaySourceKind.TOP_ITEMS));
+        assertFalse(DisplayMode.GRID.drawnFor(DisplaySourceKind.POWER_STORED));
+        assertTrue(DisplayMode.STACK.drawnFor(DisplaySourceKind.STORAGE_KINDS));
+        assertTrue(DisplayMode.HIST.drawnFor(DisplaySourceKind.HISTORY));
+        assertFalse(DisplayMode.HIST.drawnFor(DisplaySourceKind.TEXT));
+        assertTrue(DisplayMode.TICKER.drawnFor(DisplaySourceKind.TEXT));
+        assertTrue(DisplayMode.TICKER.drawnFor(DisplaySourceKind.LOGIC_NOTICES));
+        assertFalse(DisplayMode.TICKER.drawnFor(DisplaySourceKind.PRODUCTION));
+        assertTrue(DisplayMode.GAUGE.drawnFor(DisplaySourceKind.POWER_STORED));
+        assertFalse(DisplayMode.GAUGE.drawnFor(DisplaySourceKind.TOP_ITEMS));
+        assertTrue(DisplayMode.ETA.usesTarget());
+    }
+
+    @Test
+    void etaCountsDownToTheReferenceOrToEmpty() {
+        // 100 more in 200 ticks: 400 left to a reference of 500 from 100 takes 800 ticks.
+        assertEquals(800, DisplayStyles.eta(0, 100, 200, 100, 500));
+        // Falling by 50 in 100 ticks from 100: empty in 200 ticks.
+        assertEquals(-200, DisplayStyles.eta(150, 100, 100, 100, 0));
+        assertEquals(0, DisplayStyles.eta(100, 101, 200, 101, 500));
+        assertEquals(0, DisplayStyles.eta(0, 100, 0, 100, 500));
+        // Rising without a reference, or already past it.
+        assertEquals(0, DisplayStyles.eta(0, 100, 200, 100, 0));
+        assertEquals(0, DisplayStyles.eta(0, 100, 200, 600, 500));
+        // Further off than a hundred days reads as steady.
+        assertEquals(0, DisplayStyles.eta(0, 100, 20, 100, 1_000_000_000_000L));
+    }
+
+    @Test
+    void durationsPickTheirUnit() {
+        assertEquals(DisplayStyles.SECONDS, DisplayStyles.unit(20 * 59));
+        assertEquals(DisplayStyles.MINUTES, DisplayStyles.unit(-20 * 60));
+        assertEquals(DisplayStyles.HOURS, DisplayStyles.unit(72_000 * 3));
+        assertEquals(DisplayStyles.DAYS, DisplayStyles.unit(72_000 * 48));
+        assertEquals(3, DisplayStyles.amount(72_000 * 3, DisplayStyles.HOURS));
+        assertEquals(1, DisplayStyles.amount(5, DisplayStyles.SECONDS));
+        assertEquals(21, DisplayStyles.amount(-1200 * 20 - 1, DisplayStyles.MINUTES));
+    }
+
+    @Test
+    void hourlyBarsAverageTheirPoints() {
+        // Points every 30 minutes (36000 ticks), five of them: the newest two are the last hour's bar.
+        long[] sums = new long[3];
+        int[] counts = new int[3];
+        DisplayStyles.hourly(LongArrayList.of(10, 20, 30, 40, 50), 36_000, sums, counts);
+        assertEquals(10, sums[0]);
+        assertEquals(25, sums[1]);
+        assertEquals(45, sums[2]);
+        DisplayStyles.hourly(LongArrayList.of(10, 20), 36_000, sums, counts);
+        assertEquals(-1, sums[0]);
+        assertEquals(-1, sums[1]);
+        assertEquals(15, sums[2]);
     }
 }

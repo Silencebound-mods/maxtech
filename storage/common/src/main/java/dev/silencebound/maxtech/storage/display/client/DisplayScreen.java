@@ -113,11 +113,11 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         targetBox = addRenderableWidget(target);
     }
 
-    /** Whether the source draws in the chosen mode (the text, history, notices and list sources ignore it). */
+    /**
+     * Whether the source draws in the chosen mode (the text, history, notices and list sources ignore the older modes).
+     */
     private boolean shownMode() {
-        DisplaySourceKind source = menu.source();
-        return !source.rows() && source != DisplaySourceKind.TEXT && source != DisplaySourceKind.HISTORY
-                && source != DisplaySourceKind.LOGIC_NOTICES;
+        return menu.mode().drawnFor(menu.source());
     }
 
     /** Sends the typed target if it changed and parses; the server checks it again. */

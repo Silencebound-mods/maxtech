@@ -11,6 +11,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Optional;
+import java.util.function.IntPredicate;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -33,6 +34,7 @@ final class StorageIndex implements StorageContents {
     /** Every provider in the index, highest priority first. */
     private final ObjectArrayList<Entry> providers = new ObjectArrayList<>();
     private @Nullable Snapshot snapshot;
+    private final IntPredicate itemIds = this::isItem;
     private volatile @Nullable Snapshot published;
     /** Open terminals; usually empty, so a change costs one size check. */
     private final ObjectArrayList<ContentsWatcher> watchers = new ObjectArrayList<>();
@@ -254,6 +256,16 @@ final class StorageIndex implements StorageContents {
                 visitor.visit(key, sum.getLongValue());
             }
         }
+    }
+
+    private boolean isItem(int id) {
+        StackKey key = keys.key(id);
+        return key != null && key.kind() == StackKey.Kind.ITEM;
+    }
+
+    /** The item keys with the largest totals, see {@link NetworkState#topItems}. */
+    int top(int[] ids, long[] counts) {
+        return TopKeys.select(totals.read(), itemIds, ids, counts);
     }
 
     /** Items in every provider together. */

@@ -91,13 +91,44 @@ public final class ProductionStats implements ItemMoveListener {
     /** Pools by label text as written; spellings that differ in case point to one group. */
     private final Object2ObjectOpenHashMap<String, Group> pools = new Object2ObjectOpenHashMap<>();
     private int poolCount;
+    /** Screens that lease the stats ({@link #lease}); {@code pinned} once {@link #of} made them permanent. */
+    private int leases;
+    private boolean pinned;
 
     private ProductionStats(ServerLevel level) {
         this.level = level;
     }
 
-    /** The stats of {@code network}, listening to its moves from now on when they are new. */
+    /** The stats of {@code network}, listening to its moves from now on when they are new; they stay for good. */
     public static ProductionStats of(NetworkState network) {
+        ProductionStats stats = start(network);
+        stats.pinned = true;
+        return stats;
+    }
+
+    /**
+     * The stats of {@code network} for a screen that looks at them for a while: like {@link #of}, but the move listener
+     * is removed again when every lease is {@linkplain #release released}, unless something made the stats permanent.
+     * Counting starts with the lease, so rates need a moment to build up.
+     */
+    public static ProductionStats lease(NetworkState network) {
+        ProductionStats stats = start(network);
+        stats.leases++;
+        return stats;
+    }
+
+    /**
+     * Ends one {@link #lease}; the last one stops counting, which drops the history, unless the stats are permanent.
+     */
+    public static void release(NetworkState network) {
+        ProductionStats stats = ALL.get(network);
+        if (stats != null && stats.leases > 0 && --stats.leases == 0 && !stats.pinned) {
+            network.unlistenItemMoves(stats);
+            ALL.remove(network);
+        }
+    }
+
+    private static ProductionStats start(NetworkState network) {
         ProductionStats stats = ALL.get(network);
         if (stats == null) {
             stats = new ProductionStats(network.level());
@@ -236,6 +267,11 @@ public final class ProductionStats implements ItemMoveListener {
     /** The items going out of the network most, the highest first, at most {@link #TOP}. */
     public List<Top> topOut(long now) {
         return top(out, now);
+    }
+
+    /** Items per minute of {@code key} that came in minus those that went out, at {@code now}. */
+    public long netPerMinute(StackKey key, long now) {
+        return in.perMinute(key, now) - out.perMinute(key, now);
     }
 
     /** Items per minute coming into the network now, all items together. */

@@ -68,6 +68,7 @@ final class StyleFaces {
                     label, accent, small);
             case LIGHT -> light(pose, collector, font, quads, face, fraction, style, reference > 0, x0, y0, x1, y1,
                     label, accent);
+            case ETA -> eta(pose, collector, font, face, x0, y0, x1, y1, label, accent);
             case GAUGE -> gauge(pose, collector, font, quads, face, fraction, x0, y0, x1, y1, label, accent);
             case RING -> ring(pose, collector, font, quads, face, fraction, x0, y0, x1, y1, label, accent);
             default -> spark(pose, collector, font, quads, view, face, max, x0, y0, x1, y1, accent, small);
@@ -110,6 +111,26 @@ final class StyleFaces {
                                         .getVisualOrderText()
                                 : empty,
                         empty);
+            }
+            case ETA -> {
+                long span = (long) Math.max(0, view.samples() - 1)
+                        * Math.max(1, settings.windowSeconds() * 20 / DisplayView.SAMPLES);
+                long eta = DisplayStyles.eta(first, value, span, value, reference);
+                Component main;
+                if (view.samples() < 2) {
+                    main = Component.translatable(StyleTexts.ETA_MEASURING);
+                } else if (eta != 0) {
+                    int unitOf = DisplayStyles.unit(eta);
+                    Component time = Component.translatable(StyleTexts.unit(unitOf), DisplayStyles.amount(eta, unitOf));
+                    main = Component.translatable(eta > 0 ? StyleTexts.ETA_FULL : StyleTexts.ETA_EMPTY, time);
+                } else if (reference > 0 && value >= reference) {
+                    main = Component.translatable(StyleTexts.ETA_AT_FULL);
+                } else if (value <= 0) {
+                    main = Component.translatable(StyleTexts.ETA_AT_EMPTY);
+                } else {
+                    main = Component.translatable(StyleTexts.ETA_STEADY);
+                }
+                yield new Face(main.getVisualOrderText(), unit, empty);
             }
             case GAUGE -> new Face(unit, Component.literal("0").getVisualOrderText(),
                     Component.literal(AmountFormat.compact(reference)).getVisualOrderText());
@@ -157,6 +178,17 @@ final class StyleFaces {
         }
         float subHeight = Math.min(label * 0.9F, ah * 0.14F);
         ScreenPainter.text(pose, collector, font, face.sub(), (x0 + x1) / 2, y0 + ah * 0.08F,
+                fit(font, face.sub(), subHeight, aw), ScreenPainter.alpha(accent, 0xB0), true, 0);
+    }
+
+    private static void eta(PoseStack pose, SubmitNodeCollector collector, Font font, Face face, float x0, float y0,
+            float x1, float y1, float label, int accent) {
+        float aw = x1 - x0;
+        float ah = y1 - y0;
+        float height = fit(font, face.main(), ah * 0.4F, aw);
+        ScreenPainter.text(pose, collector, font, face.main(), (x0 + x1) / 2, y0 + ah * 0.38F, height, accent, true, 0);
+        float subHeight = Math.min(label * 0.9F, ah * 0.16F);
+        ScreenPainter.text(pose, collector, font, face.sub(), (x0 + x1) / 2, y0 + ah * 0.1F,
                 fit(font, face.sub(), subHeight, aw), ScreenPainter.alpha(accent, 0xB0), true, 0);
     }
 
