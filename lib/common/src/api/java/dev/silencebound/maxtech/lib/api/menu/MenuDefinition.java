@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
 import dev.silencebound.maxtech.lib.api.transfer.TransferPort;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -28,7 +29,10 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.Direction;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -428,15 +432,15 @@ public final class MenuDefinition<H> {
         /**
          * Applies edit {@code op} (see the constants) with {@code carried} the server's copy of the carried stack.
          * Returns false and changes nothing for an op outside the declared shape, a set with an empty hand, a tag
-         * position past the carried item's tags, or a host filter of another shape; true otherwise, also when the edit
-         * changes nothing (the setter is then not called). Server thread.
+         * position past the carried item's tags, an item refused by {@link #stored}, or a host filter of another shape;
+         * true otherwise, also when the edit changes nothing (the setter is then not called). Server thread.
          */
-        public boolean apply(H host, int op, ItemStack carried) {
+        public boolean apply(H host, int op, ItemStack carried, RegistryAccess registries) {
             SlotFilter<ItemKey> current = getter.apply(host);
             if (!current.hasShape(value.slots(), value.tags())) {
                 return false;
             }
-            SlotFilter<ItemKey> next = edit(current, op, carried);
+            SlotFilter<ItemKey> next = edit(current, op, carried, registries);
             if (next == null) {
                 return false;
             }
@@ -448,28 +452,55 @@ public final class MenuDefinition<H> {
 
         /**
          * Names {@code key} in ghost slot {@code slot}, as a recipe viewer's drag asks; false for a slot outside the
-         * shape or a host filter of another shape. Server thread.
+         * shape, a key refused by {@link #stored} or a host filter of another shape. Server thread.
          */
-        public boolean drop(H host, int slot, ItemKey key) {
+        public boolean drop(H host, int slot, ItemKey key, RegistryAccess registries) {
             SlotFilter<ItemKey> current = getter.apply(host);
             if (slot < 0 || slot >= value.slots() || !current.hasShape(value.slots(), value.tags())) {
                 return false;
             }
-            SlotFilter<ItemKey> next = current.withKey(slot, key);
+            ItemKey kept = stored(current, key, registries);
+            if (kept == null) {
+                return false;
+            }
+            SlotFilter<ItemKey> next = current.withKey(slot, kept);
             if (!next.equals(current)) {
                 setter.accept(host, next);
             }
             return true;
         }
 
-        private @Nullable SlotFilter<ItemKey> edit(SlotFilter<ItemKey> current, int op, ItemStack carried) {
+        /**
+         * What a ghost slot keeps of {@code key}, so a client cannot bloat saves and syncs: the plain item while
+         * {@code current} ignores components, else the key itself unless its encoded components take more than
+         * {@link FilterValue#MAX_COMPONENT_BYTES} (null: refused).
+         */
+        public static @Nullable ItemKey stored(SlotFilter<ItemKey> current, ItemKey key, RegistryAccess registries) {
+            if (!current.matchComponents() || !key.hasComponents()) {
+                return key.hasComponents() ? ItemKey.of(key.item()) : key;
+            }
+            RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+            try {
+                DataComponentPatch.STREAM_CODEC.encode(buf, key.components());
+                return buf.writerIndex() <= FilterValue.MAX_COMPONENT_BYTES ? key : null;
+            } finally {
+                buf.release();
+            }
+        }
+
+        private @Nullable SlotFilter<ItemKey> edit(SlotFilter<ItemKey> current, int op, ItemStack carried,
+                RegistryAccess registries) {
             int slots = value.slots();
             int tags = value.tags();
             if (op < SET) {
                 return null;
             }
             if (op < CLEAR) {
-                return op < slots && !carried.isEmpty() ? current.withKey(op, ItemKey.of(carried)) : null;
+                if (op >= slots || carried.isEmpty()) {
+                    return null;
+                }
+                ItemKey kept = stored(current, ItemKey.of(carried), registries);
+                return kept == null ? null : current.withKey(op, kept);
             }
             if (op < CLEAR_TAG) {
                 return op - CLEAR < slots ? current.withoutKey(op - CLEAR) : null;
@@ -720,15 +751,15 @@ public final class MenuDefinition<H> {
          * read every tick, and a filter of another shape throws {@link IllegalStateException} there);
          * {@link SlotFilter#codec SlotFilter.codec(ResourceKinds.ITEM, slots, tags)} saves it.
          * <p>
-         * No real item ever moves. A click on a ghost slot with an item on the cursor names that item (with its
-         * components) in the slot; a right click or a click with an empty hand clears it. A click on a tag slot with an
-         * item names the next of the item's tags ({@link FilterValue#tagChoices}; a right click the previous); with an
-         * empty hand it clears the slot. Each click names its result (slot and item, or tag position), so a click the
-         * server sees twice sets the same thing twice. The server reads the carried item from its own copy of the
-         * cursor, refuses slots outside the shape and tag positions past the item's tags, and only then calls
-         * {@code setter} with the edited filter, on the server thread; the setter should keep it, save the host
-         * ({@code setChanged}) and wake what the filter controls. A recipe viewer's drag (JEI, when installed) names
-         * the dragged item in a ghost slot the same way.
+         * No real item ever moves. A click on a ghost slot with an item on the cursor names that item in the slot (with
+         * its components only while the filter matches them, and only up to {@link FilterValue#MAX_COMPONENT_BYTES}); a
+         * right click or a click with an empty hand clears it. A click on a tag slot with an item names the next of the
+         * item's tags ({@link FilterValue#tagChoices}; a right click the previous); with an empty hand it clears the
+         * slot. Each click names its result (slot and item, or tag position), so a click the server sees twice sets the
+         * same thing twice. The server reads the carried item from its own copy of the cursor, refuses slots outside
+         * the shape and tag positions past the item's tags, and only then calls {@code setter} with the edited filter,
+         * on the server thread; the setter should keep it, save the host ({@code setChanged}) and wake what the filter
+         * controls. A recipe viewer's drag (JEI, when installed) names the dragged item in a ghost slot the same way.
          *
          * @throws IllegalArgumentException
          *             for a shape outside 0 to {@link SlotFilter#MAX_SLOTS} ghost slots and 0 to

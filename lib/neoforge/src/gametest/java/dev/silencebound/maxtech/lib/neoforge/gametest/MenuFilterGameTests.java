@@ -48,7 +48,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class MenuFilterGameTests {
     private static final String[] NAMES = {"menu_filter_slots", "menu_filter_tags", "menu_filter_toggles_save",
-            "menu_filter_drop"};
+            "menu_filter_drop", "menu_filter_components"};
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechLib.MOD_ID,
             Registries.TEST_FUNCTION);
     private static final int SLOTS = 4;
@@ -78,6 +78,7 @@ public final class MenuFilterGameTests {
         FUNCTIONS.register(NAMES[1], () -> MenuFilterGameTests::tags);
         FUNCTIONS.register(NAMES[2], () -> MenuFilterGameTests::togglesAndSave);
         FUNCTIONS.register(NAMES[3], () -> MenuFilterGameTests::drop);
+        FUNCTIONS.register(NAMES[4], () -> MenuFilterGameTests::components);
     }
 
     private MenuFilterGameTests() {
@@ -124,10 +125,11 @@ public final class MenuFilterGameTests {
             ItemStack diamond = namedDiamond();
             session.menu().setCarried(diamond);
             helper.assertTrue(session.clickFilterSlot(value, 2, false), "left click with an item");
-            helper.assertValueEqual(host.filter.key(2), Optional.of(ItemKey.of(diamond)), "slot 2 after the click");
+            helper.assertValueEqual(host.filter.key(2), Optional.of(ItemKey.of(Items.DIAMOND)),
+                    "slot 2 after the click, components off");
             helper.assertValueEqual(diamond.getCount(), 5, "carried count");
             session.tick();
-            helper.assertValueEqual(session.clientValues().filter(value).key(2), Optional.of(ItemKey.of(diamond)),
+            helper.assertValueEqual(session.clientValues().filter(value).key(2), Optional.of(ItemKey.of(Items.DIAMOND)),
                     "client's slot 2");
             helper.assertTrue(session.clickFilterSlot(value, 2, true), "right click with an item");
             helper.assertValueEqual(host.filter.key(2), Optional.empty(), "slot 2 after the right click");
@@ -198,12 +200,12 @@ public final class MenuFilterGameTests {
         Host host = new Host();
         ItemStack diamond = namedDiamond();
         inMenu(helper, host, (session, player) -> {
+            helper.assertTrue(session.pressFilterComponents(value, true), "components on");
             session.menu().setCarried(diamond);
             helper.assertTrue(session.clickFilterSlot(value, 0, false), "diamond in slot 0");
             session.menu().setCarried(new ItemStack(Items.OAK_LOG));
             helper.assertTrue(session.clickFilterTag(value, 0, false), "a log tag in tag slot 0");
             helper.assertTrue(session.pressFilterMode(value, true), "allow");
-            helper.assertTrue(session.pressFilterComponents(value, true), "components on");
             session.tick();
             SlotFilter<ItemKey> seen = session.clientValues().filter(value);
             helper.assertValueEqual(seen.mode(), PortFilter.Mode.ALLOW, "client's mode");
@@ -221,6 +223,36 @@ public final class MenuFilterGameTests {
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Tag saved = codec.encodeStart(ops, filter).getOrThrow();
         helper.assertValueEqual(codec.parse(ops, saved).getOrThrow(), filter, "filter loaded from its save");
+        helper.succeed();
+    }
+
+    /**
+     * Components a client sends are kept only while the filter matches them, and then only up to the size cap: a click
+     * or drop with components off stores the plain item, an oversized patch is refused with components on.
+     */
+    private static void components(GameTestHelper helper) {
+        FilterValue value = FILTER.get();
+        Host host = new Host();
+        ItemStack named = namedDiamond();
+        ItemStack huge = new ItemStack(Items.DIAMOND);
+        huge.set(DataComponents.CUSTOM_NAME, Component.literal("x".repeat(FilterValue.MAX_COMPONENT_BYTES + 100)));
+        inMenu(helper, host, (session, player) -> {
+            session.menu().setCarried(huge);
+            helper.assertTrue(session.clickFilterSlot(value, 0, false), "oversized click with components off");
+            helper.assertTrue(session.dropOnFilter(value, 1, ItemKey.of(named)), "named drop with components off");
+            helper.assertValueEqual(host.filter.key(0), Optional.of(ItemKey.of(Items.DIAMOND)),
+                    "slot 0, components off");
+            helper.assertValueEqual(host.filter.key(1), Optional.of(ItemKey.of(Items.DIAMOND)),
+                    "slot 1, components off");
+
+            helper.assertTrue(session.pressFilterComponents(value, true), "components on");
+            helper.assertFalse(session.clickFilterSlot(value, 2, false), "oversized click with components on");
+            helper.assertFalse(session.dropOnFilter(value, 3, ItemKey.of(huge)), "oversized drop with components on");
+            helper.assertValueEqual(host.filter.key(2), Optional.empty(), "slot 2 after the refused click");
+            helper.assertValueEqual(host.filter.key(3), Optional.empty(), "slot 3 after the refused drop");
+            helper.assertTrue(session.dropOnFilter(value, 3, ItemKey.of(named)), "small drop with components on");
+            helper.assertValueEqual(host.filter.key(3), Optional.of(ItemKey.of(named)), "slot 3 keeps its components");
+        });
         helper.succeed();
     }
 

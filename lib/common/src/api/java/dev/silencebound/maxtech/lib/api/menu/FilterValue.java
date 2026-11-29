@@ -32,6 +32,11 @@ public final class FilterValue extends MenuValue {
     public static final int BUTTON_STRIDE = 1 << 14;
     /** The most tags of one item a tag slot can pick from (in id order); later ones cannot be picked. */
     public static final int MAX_TAG_CHOICES = 256;
+    /**
+     * The most bytes an item's encoded components may take in a ghost slot of a filter that matches components; a
+     * larger item is refused, so a client cannot make saves and syncs grow.
+     */
+    public static final int MAX_COMPONENT_BYTES = 2048;
 
     private final int index;
     private final int slots;

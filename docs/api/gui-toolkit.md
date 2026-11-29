@@ -182,7 +182,7 @@ saves it with the filter's codec; the menu edits it:
 
 The node shows the ghost slots, the tag slots below them and two toggles: allow or deny, and match components (off by
 default, so a ghost slot matches every variant of its item). A new filter is an empty deny list and passes everything;
-an empty allow list passes nothing. A click on a ghost slot with an item names it, with its components; a right click
+an empty allow list passes nothing. A click on a ghost slot with an item names it (with its components only while the filter matches them, up to `FilterValue.MAX_COMPONENT_BYTES`, 2 KB; a larger item is refused); a right click
 or an empty hand clears it. A click on a tag slot with an item names the item's next tag in id order (a right click
 the previous one), an empty hand clears it; the slot shows the tag's items in turn. Nothing ever leaves the cursor.
 With JEI installed, an item dragged from it onto a ghost slot names itself there.

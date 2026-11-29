@@ -218,7 +218,7 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
         if (source == null || filterIndex < 0 || filterIndex >= filters.size() || !stillValid(player)) {
             return false;
         }
-        return filters.get(filterIndex).drop(source, slot, key);
+        return filters.get(filterIndex).drop(source, slot, key, player.level().registryAccess());
     }
 
     /**
@@ -233,7 +233,7 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
         }
         H source = host;
         if (id >= FILTER_BUTTONS) {
-            return source != null && clickFilter(source, id - FILTER_BUTTONS);
+            return source != null && clickFilter(source, player, id - FILTER_BUTTONS);
         }
         if (id >= PORT_BUTTONS) {
             return source != null && clickFace(source, id - PORT_BUTTONS);
@@ -247,11 +247,11 @@ public final class DefinedMenu<H> extends ToolkitMenu<H> {
         return cycles.get(index).apply(source, offset % CycleAction.MAX_CHOICES);
     }
 
-    private boolean clickFilter(H source, int offset) {
+    private boolean clickFilter(H source, Player player, int offset) {
         int index = offset / FilterValue.BUTTON_STRIDE;
         List<MenuDefinition.Filter<H>> filters = definition.filters();
-        return index < filters.size()
-                && filters.get(index).apply(source, offset % FilterValue.BUTTON_STRIDE, getCarried());
+        return index < filters.size() && filters.get(index).apply(source, offset % FilterValue.BUTTON_STRIDE,
+                getCarried(), player.level().registryAccess());
     }
 
     private boolean clickFace(H source, int offset) {
