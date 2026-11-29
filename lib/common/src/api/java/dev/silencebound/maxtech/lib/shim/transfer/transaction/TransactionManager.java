@@ -4,7 +4,8 @@
  */
 /*
  * Modified for MaxTech Lib's 1.21.1 build (lib/common/NOTICE-transfer.md): vendored from NeoForge 26.1.2, package
- * relocated to dev.silencebound.maxtech.lib.shim.transfer, adapted to Minecraft 1.21.1.
+ * relocated to dev.silencebound.maxtech.lib.shim.transfer, adapted to Minecraft 1.21.1. The opener's class is
+ * recorded only with -Dmaxtech_lib.transactionCallers=true.
  */
 
 package dev.silencebound.maxtech.lib.shim.transfer.transaction;
@@ -38,15 +39,16 @@ final class TransactionManager {
         return MANAGERS.get();
     }
 
-    Transaction open(@Nullable TransactionContext parent, Class<?> callerClass) {
+    Transaction open(@Nullable TransactionContext parent, @Nullable Class<?> callerClass) {
         if (parent != null) {
             Transaction parentImpl = (Transaction) parent;
             validateCurrentTransaction(parentImpl);
             parentImpl.validateOpen();
         } else if (currentDepth >= 0) {
             String currentRoot = getOpenTransaction(0).getDebugName();
-            throw new IllegalStateException("A root transaction of `" + currentRoot
-                    + "` is already active on this thread " + thread + " when `" + callerClass + "` tried to open.");
+            throw new IllegalStateException(
+                    "A root transaction of `" + currentRoot + "` is already active on this thread " + thread + " when `"
+                            + Transaction.debugName(callerClass) + "` tried to open.");
         }
 
         Transaction current;

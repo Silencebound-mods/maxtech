@@ -4,7 +4,8 @@
  */
 /*
  * Modified for MaxTech Lib's 1.21.1 build (lib/common/NOTICE-transfer.md): vendored from NeoForge 26.1.2, package
- * relocated to dev.silencebound.maxtech.lib.shim.transfer, adapted to Minecraft 1.21.1.
+ * relocated to dev.silencebound.maxtech.lib.shim.transfer, adapted to Minecraft 1.21.1. The opener's class is
+ * recorded only with -Dmaxtech_lib.transactionCallers=true.
  */
 
 package dev.silencebound.maxtech.lib.shim.transfer.transaction;
@@ -71,6 +72,11 @@ public final class Transaction implements AutoCloseable, TransactionContext {
      * {@link TransactionManager#validateCurrentTransaction}.
      */
     private static final StackWalker STACK_WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+    /**
+     * Whether opens record their caller for those messages. Off by default: {@code getCallerClass} costs about 0.4 µs
+     * per open on Java 21, a fifth of a one-item network operation, which opens several transactions.
+     */
+    static final boolean TRACK_CALLERS = Boolean.getBoolean("maxtech_lib.transactionCallers");
 
     /**
      * Opens a new transaction without a parent: a root transaction.
@@ -83,7 +89,8 @@ public final class Transaction implements AutoCloseable, TransactionContext {
      */
     public static Transaction openRoot() {
         // Don't delegate to other method due to getCallerClass()
-        return TransactionManager.getManagerForThread().open(null, STACK_WALKER.getCallerClass());
+        return TransactionManager.getManagerForThread().open(null,
+                TRACK_CALLERS ? STACK_WALKER.getCallerClass() : null);
     }
 
     /**
@@ -108,7 +115,8 @@ public final class Transaction implements AutoCloseable, TransactionContext {
      */
     public static Transaction open(@Nullable TransactionContext parent) {
         // Don't delegate to other method due to getCallerClass()
-        return TransactionManager.getManagerForThread().open(parent, STACK_WALKER.getCallerClass());
+        return TransactionManager.getManagerForThread().open(parent,
+                TRACK_CALLERS ? STACK_WALKER.getCallerClass() : null);
     }
 
     /**
@@ -197,9 +205,10 @@ public final class Transaction implements AutoCloseable, TransactionContext {
      */
     boolean open = false;
     final List<SnapshotJournal<?>> journalsToClose = new ArrayList<>();
+    @Nullable
     Class<?> callerClass;
 
-    Transaction(TransactionManager manager, int depth, Class<?> callerClass) {
+    Transaction(TransactionManager manager, int depth, @Nullable Class<?> callerClass) {
         this.manager = manager;
         this.depth = depth;
         this.callerClass = callerClass;
@@ -218,7 +227,13 @@ public final class Transaction implements AutoCloseable, TransactionContext {
      * as well.
      */
     String getDebugName() {
-        return callerClass.toString();
+        return debugName(callerClass);
+    }
+
+    static String debugName(@Nullable Class<?> callerClass) {
+        return callerClass != null
+                ? callerClass.toString()
+                : "an unrecorded caller (-Dmaxtech_lib.transactionCallers=true records it)";
     }
 
     /**

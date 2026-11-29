@@ -26,6 +26,7 @@ Shims are internal `shim` packages in each mod (`lib.shim`, `storage.shim`, `far
 - Never put new logic in a shim. A shim only adapts a 1.21.1 API to a 26.1 name; behaviour and features go in the normal packages.
 - Error Prone, NullAway, `-Werror`, doclint and the api Javadoc check skip the shim packages. Don't copy their style.
 - If a shim lacks a 26.1 name you need, add the smallest adapter and record here what it maps.
+- The vendored `lib.shim.transfer.transaction.Transaction` skips 26.1's `StackWalker.getCallerClass()` per `open`/`openRoot` unless the JVM runs with `-Dmaxtech_lib.transactionCallers=true`; it only names the opener in misuse messages. Measured 2026-11-29 on an M3 Pro: about 350 ns per call on JDK 21 (285 ns on JDK 25) at stack depth 30, while `System.nanoTime()` costs about 10 ns on both; dropping it took `perf_logic_item_moves_none` from about 1.8 to 0.8 µs per operation.
 
 # 26.1 (for the later move back)
 
