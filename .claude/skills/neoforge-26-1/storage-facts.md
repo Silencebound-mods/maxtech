@@ -1131,6 +1131,12 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - Block capability providers are asked in registration order and the first non-null answer wins (`BlockCapability.providers` is a list per block; `RegisterCapabilitiesEvent.registerBlock`/`registerBlockEntity` append). To take a side from a provider another class registers for the same blocks, register in a `@SubscribeEvent(priority = EventPriority.HIGH)` listener and return null where the other should answer (NeoForge 26.1.2.109 sources; P2P energy inputs over Storage's network FE input, `p2p_energy_loses_percent`).
 - `Level.getSignal(neighbourPos, direction)` with `direction` pointing from the asking block to `neighbourPos` is the signal that neighbour gives toward the asker (vanilla `hasNeighborSignal` asks `getSignal(pos.below(), DOWN)`), direct power through a conductor included; a block's own `getSignal(state, level, pos, direction)` receives that same direction, so a block that powers only its front `facing` answers when `direction == facing.getOpposite()` (patched 26.1.2.109 sources; `p2p_redstone_mirrors`).
 
+- Display link sides (2026-11-29; the `display_full_*` GameTests): a panel links through its back only (`linksOn`),
+  like a port; a full-block display (`full_display`, same block entity type and class family) links on every side but its
+  screen. A stale saved `links` mask with side bits is cleared on the next scan (`StorageConnectivity.deviceLinks`), so
+  old worlds re-form without a migration. `Item.getCraftingRemainder(ItemInstance)` on the full-block item returns the
+  casing, so the shapeless craft back to the panel leaves it in the grid (`CraftingRecipe.getRemainingItems`). Vanilla's `crafting_transmute` (`TransmuteRecipe`, `TransmuteRecipeBuilder.transmute(category, input, material, result)`) copies the `input` stack's component patch onto the result (`createWithOriginalComponents`); the full-block recipe uses it (panel input, casing material), so settings survive the way forward. It is a vanilla crafting recipe, so recipe viewers and KubeJS need nothing new.
+
 ## Rich text on displays (2026-10-07; verified in the patched 26.1.2.109 sources, compiled, and by the `display_text_*` and `display_notice_markup` GameTests; the client side not yet seen in a running client)
 
 - Items in the world from a renderer: `Minecraft.getInstance().getItemModelResolver().updateForTopItem(ItemStackRenderState,

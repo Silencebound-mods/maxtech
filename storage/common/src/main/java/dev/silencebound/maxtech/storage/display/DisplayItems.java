@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -7,7 +8,9 @@ import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
@@ -46,7 +49,7 @@ public final class DisplayItems {
     }
 
     /** The panel block's item, with the settings summary in its tooltip. */
-    public static final class PanelItem extends BlockItem {
+    public static class PanelItem extends BlockItem {
         public PanelItem(Block block, Item.Properties properties) {
             super(block, properties);
         }
@@ -56,6 +59,21 @@ public final class DisplayItems {
                 Consumer<Component> lines, TooltipFlag flag) {
             super.appendHoverText(stack, context, display, lines, flag);
             appendTooltip(stack, lines);
+        }
+    }
+
+    /**
+     * The full-block display's item. Crafting it back into a panel (a shapeless recipe) leaves the casing it was made
+     * with in the grid.
+     */
+    public static final class FullItem extends PanelItem {
+        public FullItem(Block block, Item.Properties properties) {
+            super(block, properties);
+        }
+
+        @Override
+        public @Nullable ItemStackTemplate getCraftingRemainder(ItemInstance instance) {
+            return new ItemStackTemplate(CellContent.SMALL_CELL_CASING.get());
         }
     }
 }

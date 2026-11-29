@@ -128,7 +128,7 @@ public final class CraftingStatusGameTests {
     private static void rows(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "crafting_status_owner");
         setUp(helper, true);
-        DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(1).above(), Direction.NORTH);
+        DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(1).above(), Direction.UP);
         panel.applyToWall(PANEL);
         panel.setOwner(OwnerRecord.of(owner));
         UUID[] id = new UUID[1];
@@ -165,7 +165,7 @@ public final class CraftingStatusGameTests {
     private static void unwatched(GameTestHelper helper) {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "crafting_status_viewer");
         setUp(helper, true);
-        DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(1).above(), Direction.NORTH);
+        DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(1).above(), Direction.UP);
         panel.applyToWall(PANEL);
         panel.setOwner(OwnerRecord.of(owner));
         UUID[] id = new UUID[1];

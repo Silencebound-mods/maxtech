@@ -238,6 +238,7 @@ public final class AlarmPanelGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "alarm_viewer");
         ControllerBlockEntity core = setUp(helper, owner);
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        DisplayGameTests.rowCables(helper, Direction.SOUTH, 2, 3);
         panel.applyToWall(PANEL);
         panel.setOwner(OwnerRecord.of(owner));
         helper.startSequence().thenWaitUntil(() -> owned(helper, core, owner)).thenExecute(() -> core.buffer().load(0))

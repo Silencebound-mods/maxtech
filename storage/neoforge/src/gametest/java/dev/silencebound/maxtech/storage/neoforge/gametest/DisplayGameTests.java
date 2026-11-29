@@ -161,6 +161,26 @@ public final class DisplayGameTests {
         }
     }
 
+    /**
+     * Storage cables at x {@code fromX} to {@code toX} one block to the {@code side} (north or south) of the test's
+     * device row ({@link NetworkGameTests#at}): behind panels in that row that face away from {@code side}. Panels link
+     * through their back only; the cables join a device of the row at {@code fromX}.
+     */
+    static void rowCables(GameTestHelper helper, Direction side, int fromX, int toX) {
+        for (int x = fromX; x <= toX; x++) {
+            ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(NetworkGameTests.at(x).relative(side)),
+                    CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+        }
+    }
+
+    /** Storage cables in every position of the box from {@code from} to {@code to}, both inclusive. */
+    static void cableBox(GameTestHelper helper, BlockPos from, BlockPos to) {
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            ConduitBlock.placeConduit(helper.getLevel(), helper.absolutePos(pos),
+                    CableContent.STORAGE_CABLE_TIER_1.type().get(), null);
+        }
+    }
+
     static DisplayPanelBlockEntity panel(GameTestHelper helper, BlockPos pos, Direction facing) {
         helper.setBlock(pos, DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING, facing));
         return helper.getBlockEntity(pos, DisplayPanelBlockEntity.class);
@@ -443,6 +463,7 @@ public final class DisplayGameTests {
         helper.setBlock(NetworkGameTests.at(1), CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
         DisplayPanelBlockEntity panel = panel(helper, NetworkGameTests.at(3), Direction.NORTH);
+        rowCables(helper, Direction.SOUTH, 2, 4);
         panel.applyToWall(settings);
         return panel;
     }
@@ -640,6 +661,8 @@ public final class DisplayGameTests {
         DisplayPanelBlockEntity notices = panel(helper, NetworkGameTests.at(4), Direction.NORTH);
         notices.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.LOGIC_NOTICES));
         DisplayPanelBlockEntity power = panel(helper, NetworkGameTests.at(5), Direction.SOUTH);
+        rowCables(helper, Direction.SOUTH, 3, 4);
+        rowCables(helper, Direction.NORTH, 3, 5);
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "viewer");
         List<Sent> sent = collect(viewer);
         LogicGraph<LogicKey> graph = new LogicControllerGameTests.Graph().node(1, NodeTypes.REDSTONE_CHANGES, s -> s)

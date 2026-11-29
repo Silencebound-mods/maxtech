@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.energy;
 
+import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.text.TooltipBar;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
@@ -74,7 +77,10 @@ public final class EnergyCellItem extends BlockItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
             Consumer<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, lines, flag);
-        lines.accept(Component.translatable(EnergyContent.STORED_KEY, InfoFormat.number(stored(stack)),
-                InfoFormat.number(tier.capacity())).withStyle(ChatFormatting.GRAY));
+        long stored = stored(stack);
+        Tooltips.builder(AccentTheme.LIB).bar(TooltipBar.ENERGY,
+                Component.translatable(EnergyContent.STORED_KEY, InfoFormat.number(stored),
+                        InfoFormat.number(tier.capacity())).withStyle(ChatFormatting.GRAY),
+                stored, tier.capacity()).appendTo(lines);
     }
 }

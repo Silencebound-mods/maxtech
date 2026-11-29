@@ -6,6 +6,7 @@ navigation:
 item_ids:
   - maxtech_storage:display_panel
   - maxtech_storage:display_panel_part
+  - maxtech_storage:full_display
   - maxtech_storage:smart_label
 ---
 
@@ -23,6 +24,18 @@ usage, power, text sign, task board, alarms, production, crafting status, top it
 the source, style and window, and the settings follow with a preview of the face. The settings show only what the
 source uses; the source button opens the sources by group (counts, rates, power, storage, text and lists), and the
 presets button goes back to the grid. Graphs need the Holographic Displays [research](research.md).
+
+A panel links to a [cable](cables.md) only through its back, where the plate sits against the block behind it, so run
+the cable behind the screen.
+
+## Full-block display
+
+A <ItemLink id="maxtech_storage:full_display" /> is a whole block with the screen on one face and the same settings,
+sources and styles as a panel. It joins walls only with other full-block displays and links to cables on its five sides
+without the screen. Craft it from a panel and a small cell casing; the settings come along. One shapeless craft turns it back into the
+panel with its settings and returns the casing.
+
+<RecipeFor id="maxtech_storage:full_display" />
 
 ## Styles
 

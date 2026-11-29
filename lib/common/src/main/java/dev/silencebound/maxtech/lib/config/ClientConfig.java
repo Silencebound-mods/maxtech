@@ -23,6 +23,7 @@ public final class ClientConfig {
     private static final BooleanSupplier CONDUIT_COLOR_LABELS;
     private static final Supplier<String> OVERLAY_DETAIL;
     private static final BooleanSupplier OVERLAY_SNEAK_DETAILS;
+    private static final BooleanSupplier TOOLTIP_ACCENT_FRAME;
 
     static {
         BUILDER.push("facades");
@@ -61,6 +62,13 @@ public final class ClientConfig {
                 .comment("Show every detail while Jade's \"show details\" key (sneak by default) is held. Only matters",
                         "with the compact detail level.")
                 .define("sneakForDetails", true);
+        BUILDER.pop();
+
+        BUILDER.push("tooltips");
+        TOOLTIP_ACCENT_FRAME = BUILDER
+                .comment("Draw MaxTech item tooltips in their mod's accent frame (graphite, cyan for Storage) instead",
+                        "of vanilla's purple frame. Off keeps the frame of vanilla or of a resource pack.")
+                .define("accentFrame", true);
         BUILDER.pop();
     }
 
@@ -105,6 +113,11 @@ public final class ClientConfig {
      */
     public static boolean overlaySneakForDetails() {
         return !FILE.isLoaded() || OVERLAY_SNEAK_DETAILS.getAsBoolean();
+    }
+
+    /** Whether themed MaxTech tooltips draw their accent frame; on by default. Client thread. */
+    public static boolean tooltipAccentFrame() {
+        return !FILE.isLoaded() || TOOLTIP_ACCENT_FRAME.getAsBoolean();
     }
 
     private static boolean validOverlayDetail(String value) {

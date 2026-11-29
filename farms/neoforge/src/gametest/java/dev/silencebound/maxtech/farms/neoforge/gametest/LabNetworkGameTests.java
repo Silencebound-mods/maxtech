@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity.LabLink;
 import dev.silencebound.maxtech.farms.lab.FluidPortBlockEntity;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceMode;
@@ -168,7 +169,7 @@ public final class LabNetworkGameTests {
         tubes(helper, 2, 2);
         BlockPos portPos = new BlockPos(3, 1, 1);
         FluidPortBlockEntity port = port(helper, portPos);
-        FluidResource water = FluidResource.of(Fluids.WATER);
+        FluidResource water = FluidResource.of(NutrientFluids.BASIC_SOURCE.get());
         int capacity = FarmsServerConfig.hubTankCapacity();
         helper.startSequence().thenWaitUntil(() -> helper
                 .assertTrue(port.lab().flatMap(LabNetwork::hub).orElse(null) == hub, "the port feeds the hub"))
@@ -199,8 +200,8 @@ public final class LabNetworkGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(port.lab().isPresent(), "the port is in a lab");
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(
-                        fluid(helper, portPos).insert(FluidResource.of(Fluids.WATER), 1000, transaction), 0,
+                helper.assertValueEqual(fluid(helper, portPos)
+                        .insert(FluidResource.of(NutrientFluids.BASIC_SOURCE.get()), 1000, transaction), 0,
                         "taken without a hub");
             }
         });
@@ -209,7 +210,7 @@ public final class LabNetworkGameTests {
     /** A port takes nothing while the hub's tank is full. */
     private static void portFullTank(GameTestHelper helper) {
         LabHubBlockEntity hub = hub(helper, HUB);
-        FluidResource water = FluidResource.of(Fluids.WATER);
+        FluidResource water = FluidResource.of(NutrientFluids.BASIC_SOURCE.get());
         try (Transaction transaction = Transaction.openRoot()) {
             hub.storage().fluidHandler().insert(water, FarmsServerConfig.hubTankCapacity(), transaction);
             transaction.commit();
@@ -366,7 +367,7 @@ public final class LabNetworkGameTests {
         BlockPos farPos = new BlockPos(6, 1, 1);
         port(helper, nearPos);
         FluidPortBlockEntity far = port(helper, farPos);
-        FluidResource water = FluidResource.of(Fluids.WATER);
+        FluidResource water = FluidResource.of(NutrientFluids.BASIC_SOURCE.get());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(far.lab().flatMap(LabNetwork::hub).orElse(null) == hub,
                         "the far port feeds the hub"))
@@ -387,7 +388,7 @@ public final class LabNetworkGameTests {
         tubes(helper, 2, 2);
         BlockPos portPos = new BlockPos(3, 1, 1);
         FluidPortBlockEntity port = port(helper, portPos);
-        FluidResource water = FluidResource.of(Fluids.WATER);
+        FluidResource water = FluidResource.of(NutrientFluids.BASIC_SOURCE.get());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(port.lab().flatMap(LabNetwork::hub).orElse(null) == hub,
                         "the port feeds the hub"))
@@ -413,7 +414,7 @@ public final class LabNetworkGameTests {
         BlockPos eastPort = new BlockPos(5, 1, 1);
         port(helper, westPort);
         FluidPortBlockEntity east = port(helper, eastPort);
-        FluidResource water = FluidResource.of(Fluids.WATER);
+        FluidResource water = FluidResource.of(NutrientFluids.BASIC_SOURCE.get());
         helper.startSequence().thenWaitUntil(
                 () -> helper.assertTrue(hub.lab() == lab(helper, new BlockPos(2, 1, 1)), "the west lab took the hub"))
                 .thenExecute(() -> tubes(helper, 4, 4)).thenWaitUntil(() -> {
