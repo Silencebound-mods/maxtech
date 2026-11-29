@@ -1,6 +1,14 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "maxtech_farms:item/sampler"
+  "base": {
+    "parent": "maxtech_farms:item/sampler_tablet"
+  },
+  "loader": "neoforge:separate_transforms",
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "maxtech_farms:item/sampler"
+      }
+    }
   }
 }

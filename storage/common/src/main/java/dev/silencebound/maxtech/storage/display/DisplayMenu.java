@@ -55,6 +55,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     public static final int CYCLE_LIGHT = 6;
     /** A tag count's icon: cycling through the tag's items, or the counted item only. */
     public static final int TOGGLE_ICON_PIN = 7;
+    /** Drops a custom display's template, so it shows its preset again. */
+    public static final int BACK_TO_PRESET = 8;
     /** Button ids from here to {@link #SOURCE_BASE} + 31 pick the source with that network id (the source picker). */
     public static final int SOURCE_BASE = 32;
     /** Button ids from here on apply the {@link DisplayPreset} at that index. */
@@ -81,6 +83,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     /** The task editor's board as the server last sent it; client side. */
     private @Nullable TaskBoardSync tasks;
     private int tasksVersion;
+    private @Nullable DisplayTemplateReply templateReply;
+    private int templateReplies;
     /** Whether the client's screen is in a view without the slots (presets, source picker); client side. */
     private boolean slotHidden;
 
@@ -147,6 +151,22 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     /** Counts the boards received; the editor rebuilds its list when it changed. */
     public int tasksVersion() {
         return tasksVersion;
+    }
+
+    /** Takes the server's answer to a template save; client side. */
+    public void acceptTemplateReply(DisplayTemplateReply reply) {
+        templateReply = reply;
+        templateReplies++;
+    }
+
+    /** The server's answer to the last template save, or null before the first; client side. */
+    public @Nullable DisplayTemplateReply templateReply() {
+        return templateReply;
+    }
+
+    /** Counts the template save answers received; the editor reacts when it changed. */
+    public int templateReplies() {
+        return templateReplies;
     }
 
     /** Whether this GUI configures a part rather than a panel wall. */
@@ -281,6 +301,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
             case CYCLE_LIGHT -> settings.withStyle(settings.style().nextLight());
             case TOGGLE_ICON_PIN -> settings.withStyle(settings.style().withPinIcon(!settings.style().pinIcon()));
             case CYCLE_ACCENT -> settings.withAccent((settings.accent() + 1) % DisplaySettings.ACCENTS.size());
+            case BACK_TO_PRESET -> settings.custom() ? settings.withTemplate("") : null;
             default -> pick(settings, id, player);
         };
         if (changed == null) {
@@ -294,7 +315,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     private static @Nullable DisplaySettings pick(DisplaySettings settings, int id, Player player) {
         if (id >= PRESET_BASE) {
             DisplayPreset preset = DisplayPreset.byIndex(id - PRESET_BASE);
-            return preset == null ? null : preset.apply(settings);
+            return preset == null ? null : preset.apply(settings).withTemplate("");
         }
         if (id >= SOURCE_BASE && id < PRESET_BASE) {
             DisplaySourceKind source = DisplaySourceKind.byId(id - SOURCE_BASE);
@@ -302,7 +323,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
             if (source.id() != id - SOURCE_BASE || (source == DisplaySourceKind.HISTORY && !graphsUnlocked(player))) {
                 return null;
             }
-            return settings.withSource(source).withMode(DisplayControls.modeFor(source, settings.mode()));
+            return settings.withSource(source).withMode(DisplayControls.modeFor(source, settings.mode()))
+                    .withTemplate("");
         }
         return null;
     }

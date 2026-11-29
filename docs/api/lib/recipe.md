@@ -14,3 +14,4 @@ Part of the [Lib api inventory](../lib-1.0.md); labels as defined there.
 | `MachineRecipeInput`, `MachineRecipePlan` | A machine's live view of its input and catalyst slots, input tanks and mode; where a matched run takes each input from. | experimental |
 | `MachineRecipeLookup` | One per machine: finds the matching recipe, checking the last one first without allocating; a datapack reload forgets it. | experimental |
 | `MachineRecipeBuilder` | Datagen: `c:` tag and item inputs, catalysts, fluid tag or exact tank inputs, outputs with chance, tank outputs; `build` checks the shape. | experimental |
+| `MachineRecipeViews` | `register(type, machine)` gives a `MachineRecipeType` a JEI category and recipe sync (Lib's plugin, no JEI code in the mod); `isRegistered`, `entries`. `MachineRecipeType.all()` lists every defined type; KubeJS schemas need no registration (Lib 0.17.0). | experimental |

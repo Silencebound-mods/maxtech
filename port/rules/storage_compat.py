@@ -59,8 +59,6 @@ RULES = [
         for (StorageRecipeViews.Category category : StorageRecipeViews.categories()) {
             add(category.titleKey(), StorageRecipeViews.englishTitle(category.kind()));
         }
-        add(StorageRecipeViews.FE_PER_TICK_KEY, "%s MU/t");
-        add(StorageRecipeViews.TOTAL_FE_KEY, "Total: %s MU");
         add(StorageRecipeViews.RESEARCH_KEY, "Needs research: %s");
 """, ""),
           ("""        // The network bridge's AE2 side; Ae2Lang holds no AE2 classes.

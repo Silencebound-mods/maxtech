@@ -227,6 +227,7 @@ public final class PortableCellSource implements TerminalSource {
         if (data != null) {
             stack.set(ModDataComponents.CELL.get(),
                     data.withStats(cell.usedBytes(), cell.totalBytes(), cell.kinds(), cell.keptKinds()));
+            StorageCellItem.setContents(stack, cell.summary());
         }
         storage.unmount(cell);
     }

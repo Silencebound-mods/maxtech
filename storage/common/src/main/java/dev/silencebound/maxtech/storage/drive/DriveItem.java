@@ -1,5 +1,9 @@
 package dev.silencebound.maxtech.storage.drive;
 
+import dev.silencebound.maxtech.lib.api.style.AccentTheme;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
+import dev.silencebound.maxtech.lib.api.text.TooltipIcon;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponents;
@@ -48,14 +52,16 @@ public final class DriveItem extends BlockItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
             Consumer<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, lines, flag);
+        TooltipBuilder tooltip = Tooltips.builder(AccentTheme.LIB);
         int cells = cells(stack);
         if (cells > 0) {
-            lines.accept(Component.translatable(CELLS_KEY, cells));
+            tooltip.stat(TooltipIcon.CELLS, Component.translatable(CELLS_KEY, cells));
         }
         int priority = priority(stack);
         if (priority != 0) {
-            lines.accept(PriorityControl.line(priority));
+            tooltip.stat(TooltipIcon.PRIORITY, PriorityControl.line(priority));
         }
+        tooltip.appendTo(lines);
     }
 
     /** The priority in a drive item's block entity data; 0 without data. */

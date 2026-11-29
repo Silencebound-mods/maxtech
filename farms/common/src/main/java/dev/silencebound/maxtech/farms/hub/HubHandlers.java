@@ -2,18 +2,22 @@ package dev.silencebound.maxtech.farms.hub;
 
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 // PLATFORM-LEAK: NeoForge's transfer types; Lib's handlers of its inventories are NeoForge handlers.
 import net.neoforged.neoforge.transfer.ResourceHandler;
 // PLATFORM-LEAK: see above.
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 // PLATFORM-LEAK: see above.
 import net.neoforged.neoforge.transfer.item.ItemResource;
+// PLATFORM-LEAK: see above.
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Lib's transactional handlers of Lib inventories ({@code lib.neoforge.api.inventory.Handlers}), which only Farms'
  * NeoForge project can see; it installs them here during construction, so Farms' common code (hand use, the fluid port,
- * the capabilities' item view) moves fluids and items through Lib's own handlers. Installed once; any thread.
+ * the capabilities' item view, a lab's rolls) moves fluids and items through Lib's own handlers. Installed once; any
+ * thread.
  */
 public final class HubHandlers {
     private static volatile @Nullable Bridge bridge;
@@ -33,8 +37,14 @@ public final class HubHandlers {
         return bridge().items(slots);
     }
 
-    static ResourceHandler<FluidResource> fluids(FluidTank tank) {
+    /** Lib's handler of {@code tank}; public for the mixer, which builds its own fluid view. */
+    public static ResourceHandler<FluidResource> fluids(FluidTank tank) {
         return bridge().fluids(tank);
+    }
+
+    /** Takes exactly {@code amount} of {@code key} out of {@code tank} in {@code transaction}, or nothing. */
+    public static boolean extractExactly(FluidTank tank, FluidKey key, long amount, TransactionContext transaction) {
+        return bridge().extractExactly(tank, key, amount, transaction);
     }
 
     private static Bridge bridge() {
@@ -52,5 +62,8 @@ public final class HubHandlers {
 
         /** {@code Handlers.fluids(tank)}. */
         ResourceHandler<FluidResource> fluids(FluidTank tank);
+
+        /** {@code Handlers.machineTank(tank).extractExactly(key, amount, transaction)}. */
+        boolean extractExactly(FluidTank tank, FluidKey key, long amount, TransactionContext transaction);
     }
 }

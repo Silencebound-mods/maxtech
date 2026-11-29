@@ -41,6 +41,12 @@ public final class DisplaySync {
                 DisplayTopUpdate.STREAM_CODEC, DisplayTopUpdate::handle);
         Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, DisplayHeldUpdate.TYPE,
                 DisplayHeldUpdate.STREAM_CODEC, DisplayHeldUpdate::handle);
+        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, DisplayTemplateUpdate.TYPE,
+                DisplayTemplateUpdate.STREAM_CODEC, DisplayTemplateUpdate::handle);
+        Platform.get().network().registerToClient(MaxtechStorage.MOD_ID, DisplayTemplateReply.TYPE,
+                DisplayTemplateReply.STREAM_CODEC, DisplayTemplateReply::handle);
+        Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, DisplayTemplateSave.TYPE,
+                DisplayTemplateSave.STREAM_CODEC, DisplayTemplateSave::handle);
         Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, DisplayTextSave.TYPE,
                 DisplayTextSave.STREAM_CODEC, DisplayTextSave::handle);
         Platform.get().network().registerToServer(MaxtechStorage.MOD_ID, DisplayChartSave.TYPE,

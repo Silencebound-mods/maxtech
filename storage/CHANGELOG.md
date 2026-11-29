@@ -7,12 +7,21 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Content previews: with Shift, a storage cell's tooltip shows a grid of its twelve biggest kinds with their amounts and "+N more"; a bulk drive item and a storage chest item show what they hold the same way. A cell writes this summary (new item component `maxtech_storage:cell_contents`, keys without their components) whenever it writes its stats; an unreadable summary reads as none.
+- Comparison: holding a storage cell or energy cell (on the cursor, or in the main hand) over another shows the difference in capacity, green or red, and a "Compared with held" line.
+- Tooltips of storage cells, drives, energy cells and the wireless terminal use Lib's tooltip builder: bars for bytes and energy, icons, coloured state lines and the Accent frame. A cell's parts (memory modules, add-ons, filter) show while Shift is held; the words are unchanged.
 - Display panels: big number with a trend arrow, progress, status light, gauge, ring and sparkline faces, with a target
   amount and light thresholds in the settings screen. Old saves load unchanged.
 - Display panels: item icon grid and table (new Top items source), stacked bar by kind (new Storage by kind source),
   time left, hourly bars and a scrolling ticker. Old saves load unchanged.
 - Display panels: a new panel opens on ten presets, the source button opens a grouped picker, the settings show only the
   controls the source uses and a live preview draws the face.
+- Display panels: "Edit as text" turns a display into a custom one written as a template with placeholders (counts,
+  rates, top items, bytes, power, time left, jobs, alarms) and colour tags, with an error line and a live preview;
+  "Back to preset" undoes it. Old saves load unchanged.
+- Custom displays: bar, status light and item icon widgets inside the template text, autocomplete for names, items and
+  tags in the editor, and the server's reason on the error line when it refuses a save. A rate read again after nobody
+  saw the display shows a dash until it has a new span instead of a rate over the gap.
 - REI: entries can be dragged onto the pattern terminal's draft slots, the request board's request slot, port filter
   slots and the view filter, as with JEI.
 - Guide: 3D scenes on eleven pages (getting started, cables, drives, terminals, ports, pattern providers, crafting

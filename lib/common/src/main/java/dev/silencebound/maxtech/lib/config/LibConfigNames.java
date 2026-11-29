@@ -34,7 +34,8 @@ public final class LibConfigNames {
             Map.entry("accessibility", "Accessibility"),
             Map.entry("accessibility.conduitColorLabels", "Cable colour labels"), Map.entry("overlay", "Jade overlay"),
             Map.entry("overlay.detailLevel", "Detail level"),
-            Map.entry("overlay.sneakForDetails", "Show details while sneaking"));
+            Map.entry("overlay.sneakForDetails", "Show details while sneaking"), Map.entry("tooltips", "Tooltips"),
+            Map.entry("tooltips.accentFrame", "Accent frame"));
 
     private LibConfigNames() {
     }

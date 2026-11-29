@@ -199,6 +199,8 @@
   "logic.crossNetworkActionPoints": 4,
   "logic.maxImportLength": 16384,
   "logic.displayWriteTicks": 20,
+  "display.templateLines": 24,
+  "display.templatePlaceholders": 32,
   "logic.maxVariables": 32,
   "logic.maxRuleDepth": 8,
   "logic.playerCheckTicks": 20,

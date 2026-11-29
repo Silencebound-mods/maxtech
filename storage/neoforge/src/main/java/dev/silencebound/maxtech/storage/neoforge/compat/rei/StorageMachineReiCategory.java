@@ -115,10 +115,10 @@ final class StorageMachineReiCategory implements DisplayCategory<StorageMachineD
         widgets.add(Widgets.createArrow(new Point(left + layout.arrowX(), top + layout.arrowY()))
                 .animationDurationTicks(recipe.duration()));
         line(widgets, left, top, 0,
-                Component.translatable(StorageRecipeViews.FE_PER_TICK_KEY, InfoFormat.number(recipe.energyPerTick())));
+                Component.translatable(RecipeViewText.ENERGY_PER_TICK_KEY, InfoFormat.number(recipe.energyPerTick())));
         line(widgets, left, top, 1, Component.translatable(RecipeViewText.DURATION_KEY,
                 InfoFormat.seconds(recipe.duration()), InfoFormat.number(recipe.duration())));
-        line(widgets, left, top, 2, Component.translatable(StorageRecipeViews.TOTAL_FE_KEY,
+        line(widgets, left, top, 2, Component.translatable(RecipeViewText.TOTAL_ENERGY_KEY,
                 InfoFormat.number((long) recipe.energyPerTick() * recipe.duration())));
         if (recipe.mode().isPresent()) {
             line(widgets, left, top, 3, Component.translatable(RecipeViewText.MODE_KEY,

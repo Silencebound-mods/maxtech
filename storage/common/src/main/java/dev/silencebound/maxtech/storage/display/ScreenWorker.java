@@ -23,10 +23,13 @@ import dev.silencebound.maxtech.storage.sensor.SensorRef;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
 import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.display.top.TopStored;
+import dev.silencebound.maxtech.storage.display.template.TemplateReader;
+import dev.silencebound.maxtech.storage.display.template.Templates;
 import java.util.ArrayList;
 import java.util.Arrays;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -56,6 +59,8 @@ public final class ScreenWorker
             RowFeed.Screen {
     /** Marks a key whose tag membership is known, so a member of no tag is not 0 (unknown). */
     private static final int KNOWN = 1 << 31;
+    /** Most tags one screen sums: one bit each below {@link #KNOWN}; a template's further tags read 0. */
+    private static final int MAX_TAGS = 31;
 
     /** What the screen belongs to. */
     public interface Host {
@@ -143,6 +148,27 @@ public final class ScreenWorker
     private @Nullable ProductionStats leasedStats;
     private @Nullable TopItems sentTop;
     private int topSends;
+    /** A custom display's template reading, null for other settings. */
+    private @Nullable TemplateReader template;
+    private long @Nullable [] sentTemplateValues;
+    private @Nullable Item @Nullable [] sentTemplateItems;
+    private int templateSends;
+    private final TemplateReader.Wiring templateWiring = new TemplateReader.Wiring() {
+        @Override
+        public void listen(StackKey key) {
+            ScreenWorker.this.listen(key);
+        }
+
+        @Override
+        public int tag(TagKey<Item> tag) {
+            int index = tags.indexOf(tag);
+            if (index < 0 && tags.size() < MAX_TAGS) {
+                index = tags.size();
+                tags.add(tag);
+            }
+            return index;
+        }
+    };
     /** The stacked bar's bytes by kind: items, fluids, other. */
     private final long[] kindBytes = new long[3];
     private long @Nullable [] sentKindBytes;
@@ -287,6 +313,8 @@ public final class ScreenWorker
     private void resend() {
         sentAny = false;
         sentTextValues = null;
+        sentTemplateValues = null;
+        sentTemplateItems = null;
         sentTop = null;
         sentHeld = null;
         heldDirty = true;
@@ -302,6 +330,15 @@ public final class ScreenWorker
 
     private void subscribe(@Nullable NetworkState network) {
         DisplaySettings settings = host.settings();
+        if (settings.custom()) {
+            // A custom display reads its template instead of the source underneath.
+            template = new TemplateReader(Templates.parse(settings.template()), templateWiring);
+            tagTotals = new long[tags.size()];
+            if (!tags.isEmpty()) {
+                watchTag(network);
+            }
+            return;
+        }
         if (settings.source() == DisplaySourceKind.ITEM_COUNT && settings.item().isPresent()) {
             listen(settings.item().get());
         }
@@ -379,6 +416,9 @@ public final class ScreenWorker
         textSlots.clear();
         textValues = new long[0];
         textSampled = false;
+        template = null;
+        sentTemplateValues = null;
+        sentTemplateItems = null;
         unwatchNotices();
         releaseRates();
         RowFeed current = feed;
@@ -535,6 +575,10 @@ public final class ScreenWorker
         int interval = StorageServerConfig.DISPLAY_UPDATE_TICKS.getAsInt();
         NetworkState network = transfer.network();
         DisplaySettings settings = host.settings();
+        TemplateReader reader = template;
+        if (reader != null) {
+            return runTemplate(reader, network, interval, gameTime);
+        }
         DisplaySourceKind source = settings.source();
         DisplayHistory history = DisplayHistory.current();
         // A watched count that never changes would never run again; the history may want a call to keep recording it.
@@ -613,6 +657,76 @@ public final class ScreenWorker
             return keepAlive > 0 ? keepAlive : WAIT;
         }
         return interval;
+    }
+
+    /**
+     * One run of a custom display while someone sees it: the network's status, then every slot read and the changed
+     * ones sent. Pushed (counts only) templates sleep until a count changes; others run on the cadence.
+     */
+    private int runTemplate(TemplateReader reader, NetworkState network, int interval, long gameTime) {
+        int status = network.status() == StorageNetwork.Status.ONLINE && network.isPowered()
+                ? DisplayUpdate.ONLINE
+                : DisplayUpdate.STOPPED;
+        if (!sentAny || status != sentStatus) {
+            send(status, 0, 0, true);
+        }
+        reader.read(network, tagTotals, gameTime, interval);
+        if (sendTemplate(reader)) {
+            nextSend = gameTime + interval;
+        }
+        return reader.sampled() ? reader.refreshTicks(interval) : WAIT;
+    }
+
+    /** Sends the template's changed slots (all of them after a resend); returns whether it sent anything. */
+    private boolean sendTemplate(TemplateReader reader) {
+        ServerLevel current = level;
+        if (current == null) {
+            return false;
+        }
+        long[] values = reader.values();
+        @Nullable
+        Item[] items = reader.items();
+        long[] sent = sentTemplateValues;
+        @Nullable
+        Item[] sentItems = sentTemplateItems;
+        boolean full = sent == null || sentItems == null || sent.length != values.length;
+        List<DisplayTemplateUpdate.Entry> entries = new ArrayList<>(full ? values.length : 4);
+        for (int i = 0; i < values.length; i++) {
+            if (sent == null || sentItems == null || sent.length != values.length || sent[i] != values[i]
+                    || !Objects.equals(sentItems[i], items[i])) {
+                entries.add(new DisplayTemplateUpdate.Entry(i, values[i], Optional.ofNullable(items[i])));
+            }
+        }
+        if (!full && entries.isEmpty()) {
+            return false;
+        }
+        sentTemplateValues = values.clone();
+        sentTemplateItems = items.clone();
+        List<ServerPlayer> players = DisplayViewers.players(current, chunk);
+        if (players.isEmpty()) {
+            return true;
+        }
+        DisplayTemplateUpdate update = new DisplayTemplateUpdate(host.pos(), host.side(), values.length, full, entries);
+        for (int i = 0; i < players.size(); i++) {
+            DisplaySync.send(players.get(i), update);
+        }
+        templateSends++;
+        return true;
+    }
+
+    /** Template updates sent so far (one per change, whatever the number of viewers); for tests. */
+    public int templateSends() {
+        return templateSends;
+    }
+
+    /** The template's values last sent, null before the first; for tests. */
+    public long @Nullable [] sentTemplateValues() {
+        return sentTemplateValues;
+    }
+
+    /** The custom template's reading, null for other settings; for tests. */
+    public @Nullable TemplateReader template() {
+        return template;
     }
 
     /**

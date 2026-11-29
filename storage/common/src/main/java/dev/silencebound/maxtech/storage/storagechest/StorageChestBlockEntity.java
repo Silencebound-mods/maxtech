@@ -56,7 +56,7 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     public static final int SLOTS = 54;
     /** How far beyond block reach the menu stays usable, as for vanilla containers. */
     private static final double RANGE_BUFFER = 4.0;
-    private static final String ITEMS = "items";
+    static final String ITEMS = "items";
     private static final String USED_SLOTS = "used_slots";
 
     private final Slots items = new Slots();

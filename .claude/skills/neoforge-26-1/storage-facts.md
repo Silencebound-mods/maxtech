@@ -1131,6 +1131,12 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - Block capability providers are asked in registration order and the first non-null answer wins (`BlockCapability.providers` is a list per block; `RegisterCapabilitiesEvent.registerBlock`/`registerBlockEntity` append). To take a side from a provider another class registers for the same blocks, register in a `@SubscribeEvent(priority = EventPriority.HIGH)` listener and return null where the other should answer (NeoForge 26.1.2.109 sources; P2P energy inputs over Storage's network FE input, `p2p_energy_loses_percent`).
 - `Level.getSignal(neighbourPos, direction)` with `direction` pointing from the asking block to `neighbourPos` is the signal that neighbour gives toward the asker (vanilla `hasNeighborSignal` asks `getSignal(pos.below(), DOWN)`), direct power through a conductor included; a block's own `getSignal(state, level, pos, direction)` receives that same direction, so a block that powers only its front `facing` answers when `direction == facing.getOpposite()` (patched 26.1.2.109 sources; `p2p_redstone_mirrors`).
 
+- Display link sides (2026-11-29; the `display_full_*` GameTests): a panel links through its back only (`linksOn`),
+  like a port; a full-block display (`full_display`, same block entity type and class family) links on every side but its
+  screen. A stale saved `links` mask with side bits is cleared on the next scan (`StorageConnectivity.deviceLinks`), so
+  old worlds re-form without a migration. `Item.getCraftingRemainder(ItemInstance)` on the full-block item returns the
+  casing, so the shapeless craft back to the panel leaves it in the grid (`CraftingRecipe.getRemainingItems`). Vanilla's `crafting_transmute` (`TransmuteRecipe`, `TransmuteRecipeBuilder.transmute(category, input, material, result)`) copies the `input` stack's component patch onto the result (`createWithOriginalComponents`); the full-block recipe uses it (panel input, casing material), so settings survive the way forward. It is a vanilla crafting recipe, so recipe viewers and KubeJS need nothing new.
+
 ## Rich text on displays (2026-10-07; verified in the patched 26.1.2.109 sources, compiled, and by the `display_text_*` and `display_notice_markup` GameTests; the client side not yet seen in a running client)
 
 - Items in the world from a renderer: `Minecraft.getInstance().getItemModelResolver().updateForTopItem(ItemStackRenderState,
@@ -1150,6 +1156,24 @@ Parts, by topic. A new section goes at the end of the part it fits:
   `getValue()`. Its `MultilineTextField` is private, so there is no public "insert at cursor": `charTyped(new
   CharacterEvent(codepoint))` while the box is focused inserts at the cursor through the normal input path
   (`CharacterEvent` is a record of the codepoint only). Paste (Ctrl+V) and line breaks work as typed.
+  With a character limit set it draws its own "used/limit" count right-aligned just under the box (seen in a
+  screenshot run of the template editor, 2026-11-29), so text placed right under the box overlaps it; leave about 10 px.
+- A box whose cursor you need (autocomplete): `MultilineTextField` itself is public with a public constructor
+  `(Font, width)`, `cursor()`, `insertText`, `seekCursor(Whence, int)`, `setSelecting`, `keyPressed(KeyEvent)`,
+  `seekCursorToPoint`, `getLineCount()`, `getLineAtCursor()`, `setCursorListener`; but its line type
+  `MultilineTextField.StringView` is a `protected record`, so `getLineView(i).beginIndex()` and `getSelected()` only
+  compile inside a subclass. Storage's `TemplateEditBox` extends `AbstractTextAreaWidget` around such a subclass and
+  draws like `MultiLineEditBox` (`TextCursorUtils.extractInsertCursor/extractAppendCursor/isCursorVisible`,
+  `graphics.textHighlight`, `IMEPreeditOverlay(event, font, 10)` and `graphics.setPreeditOverlay`, and
+  `Minecraft.getInstance().onTextInputFocusChange(this, focused)` in `setFocused`). Replacing a range: seek to its start
+  unselected, `setSelecting(true)`, seek to its end, `insertText`. Seen working in a screenshot run (2026-11-29); typing
+  through it not yet seen in a running client.
+- Key helpers on `KeyEvent` (`InputWithModifiers`): `isUp()`, `isDown()`, `isEscape()`, `isCycleFocus()` (Tab),
+  `isConfirmation()` (Enter, keypad Enter). `Screen.keyPressed` handles Escape before its children, so a popup that
+  wants Escape overrides the screen's `keyPressed`. `graphics.nextStratum()` draws what follows over the widgets.
+- The client's item tags: `BuiltInRegistries.ITEM.getTags()` (a `Stream<HolderSet.Named<Item>>`, `named.key()`).
+- `ComponentSerialization.TRUSTED_STREAM_CODEC` round-trips a translatable component with component arguments to an
+  equal one (`display_template_refusal_reason`).
 - `Registry#containsKey(Identifier)`, `getValue(Identifier)` (the defaulted item registry returns air for a missing id,
   so check `containsKey` first); `Item.getDescriptionId()` for a translatable name without a stack.
 - Error Prone: `List.remove(int)` on a `List<Integer>` is `ListRemoveAmbiguous` (write `remove(/* index */ i)`); a
@@ -1310,6 +1334,7 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - `ItemAccessEnergyHandler.getAmountFrom(ItemResource)` and `update(ItemResource, int)` are protected, as are `validItem` and `energyComponent`: a subclass can convert the stored number on read (an item saved in FE read as MU) and set a marker component on write (`ItemResource.with(type, value)` twice); `ItemResource.getOrDefault(type, default)` reads the marker.
 - `ChunkMap.save(ChunkAccess)` returns at once when `chunk.tryMarkSaved()` is false (the chunk is clean), also on unload, so a block entity whose saved value changes without a call on it (an energy network's flow into an endpoint-backed buffer, what an FE edge holds) must mark its chunk each tick it changes (`Level.blockEntityChanged(pos)`, which is `getChunkAt(pos).markUnsaved()` when loaded), or the save after the last mark keeps an old value. `ChunkAccess.isUnsaved()` and `tryMarkSaved()` are public, so a GameTest can clear the mark and look again.
 - `GameTestHelper.assertValueEqual(N value, N expected, String name)` reports "Expected <name> to be <value>: was <expected>" (`test.error.value_not_equal` with value first): the message reads the right way round only with the expected value first, which some Storage tests do on purpose.
+- At a level's tick end Lib runs the task schedulers before the energy passes (`LevelTasks.bootstrap` registers its `onServerLevelTickEnd` before `LevelEnergy.bootstrap`), both on `level.getGameTime()`. A pass at tick T settles buffers to T and sets the flow, which a buffer pays for ticks T+1 on, whether or not the consumer's task ran: a `MachineProcess` step the budget deferred must still count those ticks (`machine_process_deferred_energy`, 2026-11-29). A `TaskGroup` from `LevelTasks.of(level).newGroup(() -> 0L, () -> 1)` with a task that always returns `NEXT_TICK` runs its members in turn, one per tick.
 - Error Prone rejects `if (true)` and `false && ...` (`ComplexBooleanConstant`) even for a deliberate break while checking that a test can fail; `Boolean.getBoolean("some.property")` is false at run time without a constant and compiles.
 
 # Config, servers and multiplayer

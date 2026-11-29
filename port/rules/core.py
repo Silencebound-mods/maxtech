@@ -67,11 +67,24 @@ CONTRACTS = [
 _UNNAMED =re.compile(r"(?<![\w$])_(?![\w$])")
 
 
+# `case A _, B _ -> expr;` (Java 22): Java 21 allows one pattern per case label, so each gets its own case.
+_MULTI_CASE = re.compile(r"^( *)case ((?:[\w.]+ _\s*,\s*)+[\w.]+ _)\s*->([^;{}\n]*;)$", re.MULTILINE)
+
+
+def split_pattern_cases(text: str) -> str:
+    def one(m: re.Match[str]) -> str:
+        labels = [label.strip() for label in m.group(2).split(",")]
+        return "\n".join(f"{m.group(1)}case {label} ->{m.group(3)}" for label in labels)
+
+    return _MULTI_CASE.sub(one, text)
+
+
 def unnamed_variables(text: str, rel: str) -> str:
     """Java 21 has no unnamed variables (`_`, final in 22); each becomes unused<N>, numbered per file so no two clash.
 
     `_` is a keyword since Java 9, so a lone `_` token in code is always an unnamed variable or pattern.
     """
+    text = split_pattern_cases(text)
     counter = iter(range(1_000_000))
     return map_parts(text, ("code",), lambda t: _UNNAMED.sub(lambda m: f"unused{next(counter)}", t))
 

@@ -67,10 +67,18 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
         return PowerPriority.OPTIONAL;
     }
 
-    /** Links on every side but its screen. */
+    /**
+     * A panel links through its back only, where a cable's arm meets its plate; a full-block display links on every
+     * side but its screen.
+     */
     @Override
     public boolean linksOn(Direction side) {
-        return side != facing();
+        return isFull() ? side != facing() : side == facing().getOpposite();
+    }
+
+    /** Whether this is a full-block display ({@link DisplayFullBlock}) rather than a panel. */
+    public boolean isFull() {
+        return getBlockState().getBlock() instanceof DisplayPanelBlock block && block.isFull();
     }
 
     public Direction facing() {
@@ -137,7 +145,8 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
                 || !(level.getBlockEntity(anchor()) instanceof DisplayPanelBlockEntity first)) {
             return false;
         }
-        int row = ScreenGeometry.wall(first.worldPosition, first.facing(), first.width, first.height).rowAt(player);
+        int row = ScreenGeometry.wall(first.worldPosition, first.facing(), first.width, first.height, first.isFull())
+                .rowAt(player);
         return row >= 0 && first.worker.clickRow(player, row);
     }
 
@@ -176,7 +185,7 @@ public final class DisplayPanelBlockEntity extends StorageDeviceBlockEntity
         for (int dv = 0; dv < first.height; dv++) {
             for (int du = 0; du < first.width; du++) {
                 BlockPos pos = anchor.relative(right, du).relative(up, dv);
-                DisplayPanelBlockEntity panel = DisplayWalls.panel(level, pos, facing());
+                DisplayPanelBlockEntity panel = DisplayWalls.panel(level, pos, facing(), getBlockState().getBlock());
                 if (panel != null) {
                     panel.setSettings(settings);
                 }

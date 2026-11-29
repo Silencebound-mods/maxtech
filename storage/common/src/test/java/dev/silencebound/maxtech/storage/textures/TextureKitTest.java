@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
  */
 class TextureKitTest {
     static final List<String> SCRIPTS = List.of("texture_kit.py", "mtx_controller.py", "mtx_storage_blocks.py",
-            "mtx_screens.py", "mtx_devices.py", "mtx_ports.py", "mtx_info.py");
+            "mtx_screens.py", "mtx_devices.py", "mtx_ports.py", "mtx_info.py", "mtx_tooltip.py");
     // python3 is a Microsoft Store stub on Windows and python is missing on some Linux images: take the first that
     // runs.
     private static final List<String> PYTHONS = List.of("python3", "python", "py");

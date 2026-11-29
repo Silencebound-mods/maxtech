@@ -1,11 +1,16 @@
 package dev.silencebound.maxtech.farms.hub;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.nutrient.NutrientTags;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -77,6 +82,8 @@ public final class HubStorage {
     }
 
     private static final String PENDING_REMAINDER = "pending_remainder";
+    private static final String ROLL_OVERFLOW = "roll_overflow";
+    private static final String ROLL_OVERFLOW_UNKNOWN = "roll_overflow_unknown";
 
     private final ItemSlots slots;
     private final FluidTank tank;
@@ -84,6 +91,10 @@ public final class HubStorage {
     private ItemStack pendingRemainder = ItemStack.EMPTY;
     /** A saved pending remainder that no longer loads (its mod was removed), kept as saved; null when none. */
     private @Nullable Dynamic<?> unknownRemainder;
+    /** Rolled drops that found no room in the output; saved, and they go into the output before the lab rolls again. */
+    private final ObjectArrayList<ItemStack> rollOverflow = new ObjectArrayList<>();
+    /** Saved roll overflow entries that no longer load (their mod was removed), kept as saved. */
+    private final ObjectArrayList<Dynamic<?>> unknownOverflow = new ObjectArrayList<>();
     private @Nullable ResourceHandler<FluidResource> fluidHandler;
     private @Nullable HubItemHandler itemHandler;
 
@@ -95,7 +106,7 @@ public final class HubStorage {
             Level current = level.get();
             return current != null && burnTime(current.fuelValues(), stack) > 0;
         }).build(slot -> slotChanged(listener, slot));
-        tank = FluidTank.create(FarmsServerConfig.hubTankCapacity(), () -> {
+        tank = FluidTank.create(FarmsServerConfig.hubTankCapacity(), key -> key.fluid().is(NutrientTags.MEDIA), () -> {
             listener.changed();
             listener.tankChanged();
         });
@@ -127,9 +138,20 @@ public final class HubStorage {
         clientFuels = Objects.requireNonNull(source, "source");
     }
 
-    /** The nutrient tank, for any fluid; capacity {@code hub.tankCapacity} when the hub was made. */
+    /**
+     * The nutrient tank, for nutrient media only ({@link NutrientTags#MEDIA}); capacity {@code hub.tankCapacity} when
+     * the hub was made.
+     */
     public FluidTank tank() {
         return tank;
+    }
+
+    /**
+     * The tier of the medium in the tank, or empty while the tank is empty (or holds an unknown fluid). The tank holds
+     * one medium at a time, so this is the tier that sets the allowed danger class of the hub's lab.
+     */
+    public Optional<MediumTier> mediumTier() {
+        return tank.resource().flatMap(key -> MediumTier.of(key.fluid()));
     }
 
     /** The fuel slot, output buffer and sampler slot; see the slot constants. */
@@ -160,7 +182,7 @@ public final class HubStorage {
     /** Whether tank, slots, the slots' overflow and the pending fuel remainder are all empty. */
     public boolean isEmpty() {
         if (tank.amount() > 0 || tank.unknown() || !slots.overflow().isEmpty() || !pendingRemainder.isEmpty()
-                || unknownRemainder != null) {
+                || unknownRemainder != null || !rollOverflow.isEmpty() || !unknownOverflow.isEmpty()) {
             return false;
         }
         for (int slot = 0; slot < SIZE; slot++) {
@@ -276,6 +298,57 @@ public final class HubStorage {
         return pendingRemainder.isEmpty();
     }
 
+    /**
+     * Puts a rolled drop into the output buffer; what does not fit waits in the roll overflow
+     * ({@link #rollOverflow()}), so no drop is ever lost. {@code stack} is not changed.
+     */
+    public void insertRollDrop(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        int inserted = insertOutput(stack, false);
+        if (inserted < stack.getCount()) {
+            rollOverflow.add(stack.copyWithCount(stack.getCount() - inserted));
+            listener.changed();
+        }
+    }
+
+    /**
+     * Rolled drops waiting for room in the output, oldest first; read only. Saved, carried by the dropped hub and
+     * counted by {@link #isEmpty()}.
+     */
+    public List<ItemStack> rollOverflow() {
+        return Collections.unmodifiableList(rollOverflow);
+    }
+
+    /** Whether rolled drops wait for room in the output. */
+    public boolean hasRollOverflow() {
+        return !rollOverflow.isEmpty();
+    }
+
+    /** Moves what it can of the roll overflow into the output; returns whether none is left. */
+    public boolean flushRollOverflow() {
+        boolean changed = false;
+        for (int i = 0; i < rollOverflow.size();) {
+            ItemStack stack = rollOverflow.get(i);
+            int inserted = insertOutput(stack, false);
+            if (inserted >= stack.getCount()) {
+                rollOverflow.remove(i);
+                changed = true;
+            } else {
+                if (inserted > 0) {
+                    rollOverflow.set(i, stack.copyWithCount(stack.getCount() - inserted));
+                    changed = true;
+                }
+                i++;
+            }
+        }
+        if (changed) {
+            listener.changed();
+        }
+        return rollOverflow.isEmpty();
+    }
+
     private void extractOutput(ItemStack stack, int amount) {
         int left = amount;
         for (int slot = OUTPUT_FIRST; slot < SAMPLER && left > 0; slot++) {
@@ -315,6 +388,18 @@ public final class HubStorage {
         } else if (!pendingRemainder.isEmpty()) {
             out.store(PENDING_REMAINDER, ItemStack.CODEC, pendingRemainder);
         }
+        if (!rollOverflow.isEmpty()) {
+            ValueOutput.TypedOutputList<ItemStack> list = out.list(ROLL_OVERFLOW, ItemStack.CODEC);
+            for (int i = 0; i < rollOverflow.size(); i++) {
+                list.add(rollOverflow.get(i));
+            }
+        }
+        if (!unknownOverflow.isEmpty()) {
+            ValueOutput.TypedOutputList<Dynamic<?>> list = out.list(ROLL_OVERFLOW_UNKNOWN, Codec.PASSTHROUGH);
+            for (int i = 0; i < unknownOverflow.size(); i++) {
+                list.add(unknownOverflow.get(i));
+            }
+        }
     }
 
     void load(ValueInput in) {
@@ -331,6 +416,23 @@ public final class HubStorage {
                 pendingRemainder = stack.get();
             } else {
                 unknownRemainder = raw.get();
+            }
+        }
+        rollOverflow.clear();
+        unknownOverflow.clear();
+        // Each entry on its own, like the pending remainder: one that no longer loads is kept as saved and tried again
+        // on the next load.
+        loadOverflow(in.read(ROLL_OVERFLOW, Codec.PASSTHROUGH.listOf()).orElse(List.of()));
+        loadOverflow(in.read(ROLL_OVERFLOW_UNKNOWN, Codec.PASSTHROUGH.listOf()).orElse(List.of()));
+    }
+
+    private void loadOverflow(List<Dynamic<?>> entries) {
+        for (Dynamic<?> entry : entries) {
+            Optional<ItemStack> stack = ItemStack.CODEC.parse(entry).result();
+            if (stack.isPresent() && !stack.get().isEmpty()) {
+                rollOverflow.add(stack.get());
+            } else {
+                unknownOverflow.add(entry);
             }
         }
     }

@@ -8,15 +8,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Merges panel blocks into wall screens (PRD 7.2, Devices): panels that touch in one plane and face the same way form a
- * group, which {@link WallLayout} cuts into rectangles of at most {@code display.maxWallSize} panels a side. Each
- * rectangle is one screen whose bottom-left panel (as the viewer sees it) is the anchor: it shows the wall and owns its
- * {@link ScreenWorker}. Each panel's block state carries the edges of its screen it lies on, so the model draws the
- * frame around the screen only, not between its panels. Recomputed only when a panel is placed or broken, one group at
- * a time, never per tick.
+ * Merges panel blocks into wall screens (PRD 7.2, Devices): panels that touch in one plane, face the same way and are
+ * the same block (a full-block display only merges with full-block displays) form a group, which {@link WallLayout}
+ * cuts into rectangles of at most {@code display.maxWallSize} panels a side. Each rectangle is one screen whose
+ * bottom-left panel (as the viewer sees it) is the anchor: it shows the wall and owns its {@link ScreenWorker}. Each
+ * panel's block state carries the edges of its screen it lies on, so the model draws the frame around the screen only,
+ * not between its panels. Recomputed only when a panel is placed or broken, one group at a time, never per tick.
  */
 public final class DisplayWalls {
     /** A group larger than this is cut off; a performance bound on one reform, not a balance value. */
@@ -53,6 +54,7 @@ public final class DisplayWalls {
             return;
         }
         Direction facing = first.facing();
+        Block block = first.getBlockState().getBlock();
         Direction right = right(facing);
         Direction up = up(facing);
         Long2ObjectOpenHashMap<DisplayPanelBlockEntity> group = new Long2ObjectOpenHashMap<>();
@@ -65,7 +67,7 @@ public final class DisplayWalls {
             for (Direction step : steps) {
                 BlockPos next = pos.relative(step);
                 long cell = WallLayout.pack(along(next, right), along(next, up));
-                DisplayPanelBlockEntity panel = group.containsKey(cell) ? null : panel(level, next, facing);
+                DisplayPanelBlockEntity panel = group.containsKey(cell) ? null : panel(level, next, facing, block);
                 if (panel != null) {
                     group.put(cell, panel);
                     open.add(panel);
@@ -110,18 +112,20 @@ public final class DisplayWalls {
         return DisplaySettings.DEFAULT;
     }
 
-    /** A panel at {@code pos} facing {@code facing}, if its chunk is loaded; never loads a chunk. */
-    static @Nullable DisplayPanelBlockEntity panel(Level level, BlockPos pos, Direction facing) {
+    /** A panel of {@code block} at {@code pos} facing {@code facing}, if its chunk is loaded; never loads a chunk. */
+    static @Nullable DisplayPanelBlockEntity panel(Level level, BlockPos pos, Direction facing, Block block) {
         return level.isLoaded(pos) && level.getBlockEntity(pos) instanceof DisplayPanelBlockEntity panel
-                && panel.facing() == facing && !panel.isRemoved() ? panel : null;
+                && panel.facing() == facing && panel.getBlockState().is(block) && !panel.isRemoved() ? panel : null;
     }
 
-    /** The panels a removed panel at {@code pos} touched in its plane re-form, on their next block tick. */
-    static void removed(ServerLevel level, BlockPos pos, Direction facing) {
+    /**
+     * The panels of {@code block} a removed one at {@code pos} touched in its plane re-form, on their next block tick.
+     */
+    static void removed(ServerLevel level, BlockPos pos, Direction facing, Block block) {
         for (Direction step : new Direction[]{right(facing), right(facing).getOpposite(), up(facing),
                 up(facing).getOpposite()}) {
             BlockPos next = pos.relative(step);
-            DisplayPanelBlockEntity panel = panel(level, next, facing);
+            DisplayPanelBlockEntity panel = panel(level, next, facing, block);
             if (panel != null) {
                 level.scheduleTick(next, panel.getBlockState().getBlock(), 1);
             }

@@ -1,14 +1,22 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
+import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.mixer.MixerRecipes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeBuilder;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.common.Tags;
 
 /** Farms' crafting recipes; inputs by {@code c:} tags where one exists. */
@@ -35,6 +43,41 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .define('I', Tags.Items.INGOTS_IRON).define('T', LabTubes.TUBE.item().get())
                 .define('C', Tags.Items.INGOTS_COPPER).define('B', Tags.Items.BUCKETS_EMPTY)
                 .unlockedBy("has_lab_tube", has(LabTubes.TUBE.item().get())).save(output);
+        shaped(RecipeCategory.MISC, FarmsContent.MIXER_ITEM.get()).pattern("IGI").pattern("CBC").pattern("IRI")
+                .define('I', Tags.Items.INGOTS_IRON).define('G', Tags.Items.GLASS_BLOCKS)
+                .define('C', Tags.Items.INGOTS_COPPER).define('B', Tags.Items.BUCKETS_EMPTY)
+                .define('R', Tags.Items.DUSTS_REDSTONE).unlockedBy("has_copper", has(Tags.Items.INGOTS_COPPER))
+                .save(output);
+        shaped(RecipeCategory.MISC, FarmsContent.GEL_VAT_ITEM.get()).pattern("GSG").pattern("GTG").pattern("III")
+                .define('G', Tags.Items.GLASS_BLOCKS).define('S', Tags.Items.SLIME_BALLS)
+                .define('T', LabTubes.TUBE.item().get()).define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_lab_tube", has(LabTubes.TUBE.item().get())).save(output);
+        canister(FarmsContent.CANISTER_SMALL.get(), Tags.Items.INGOTS_IRON);
+        canister(FarmsContent.CANISTER_MEDIUM.get(), Tags.Items.INGOTS_GOLD);
+        canister(FarmsContent.CANISTER_LARGE.get(), Tags.Items.GEMS_DIAMOND);
+        // Each medium is water plus one additive of its dimension: bone meal (basic), magma cream or nether wart
+        // (enriched, Nether), chorus fruit (advanced, End). The recipe says what is mixed; the amounts, the time and
+        // the MU shown here are the defaults, while the mixer's numbers come from Farms' server config (MixerNumbers),
+        // so keep them equal to the preset defaults.
+        medium(registries, output, Items.BONE_MEAL, NutrientFluids.BASIC_SOURCE.get(), 100, 10, "basic_medium");
+        medium(registries, output, Items.MAGMA_CREAM, NutrientFluids.ENRICHED_SOURCE.get(), 200, 20,
+                "enriched_medium_magma_cream");
+        medium(registries, output, Items.NETHER_WART, NutrientFluids.ENRICHED_SOURCE.get(), 200, 20,
+                "enriched_medium_nether_wart");
+        medium(registries, output, Items.CHORUS_FRUIT, NutrientFluids.ADVANCED_SOURCE.get(), 400, 40,
+                "advanced_medium");
+    }
+
+    private void medium(HolderLookup.Provider registries, RecipeOutput output, Item additive, Fluid medium, int ticks,
+            int muPerTick, String name) {
+        MachineRecipeBuilder.of(MixerRecipes.TYPE, registries.lookupOrThrow(Registries.ITEM)).input(additive, 1)
+                .tankInput(MixerRecipes.WATER, 1000).tankOutput(medium, 1000).energyPerTick(muPerTick).duration(ticks)
+                .save(output, MaxtechFarms.id("mixer/" + name));
+    }
+
+    private void canister(Item canister, TagKey<Item> material) {
+        shaped(RecipeCategory.MISC, canister).pattern(" M ").pattern("MPM").pattern(" M ").define('M', material)
+                .define('P', Tags.Items.GLASS_PANES).unlockedBy("has_material", has(material)).save(output);
     }
 
     /** Runs the provider in {@code runData}. */

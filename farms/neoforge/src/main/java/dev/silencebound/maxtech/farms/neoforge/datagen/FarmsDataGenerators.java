@@ -31,6 +31,7 @@ final class FarmsDataGenerators {
         event.createProvider(FarmsModelProvider::new);
         event.createProvider(FarmsBlockTagsProvider::new);
         event.createProvider(FarmsRecipeProvider.Runner::new);
+        event.createProvider(FarmsFluidTagsProvider::new);
         event.createProvider((output, registries) -> new LootTableProvider(output, Set.of(),
                 List.of(new LootTableProvider.SubProviderEntry(BlockLoot::new, LootContextParamSets.BLOCK)),
                 registries));
@@ -51,11 +52,18 @@ final class FarmsDataGenerators {
             add(hub, LootTable.lootTable()
                     .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(hub))));
             dropSelf(FarmsContent.FLUID_PORT.get());
+            // Like the hub, the mixer adds what it holds in its own getDrops.
+            add(FarmsContent.MIXER.get(), LootTable.lootTable().withPool(LootPool.lootPool()
+                    .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(FarmsContent.MIXER.get()))));
+            // The vat adds its specimen in its own getDrops.
+            add(FarmsContent.GEL_VAT.get(), LootTable.lootTable().withPool(LootPool.lootPool()
+                    .setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(FarmsContent.GEL_VAT.get()))));
         }
 
         @Override
         protected Iterable<Block> getKnownBlocks() {
-            return List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get());
+            return List.of(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(), FarmsContent.MIXER.get(),
+                    FarmsContent.GEL_VAT.get());
         }
     }
 }

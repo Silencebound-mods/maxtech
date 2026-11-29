@@ -1,10 +1,12 @@
-// port-override: base=22e6a07def791385
+// port-override: base=7e868329fb9c1a0d
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitItemModels;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
@@ -41,6 +43,17 @@ final class FarmsModelProvider {
             // The lab tube's block state comes from Lib, which draws every conduit.
             cube(FarmsContent.LAB_HUB.get());
             cube(FarmsContent.FLUID_PORT.get());
+            cube(FarmsContent.MIXER.get());
+            cube(FarmsContent.GEL_VAT.get());
+            // 26.1's particle-only blocks: a fluid block draws nothing of its own, its particle is water's.
+            fluid(NutrientFluids.BASIC_BLOCK.get());
+            fluid(NutrientFluids.ENRICHED_BLOCK.get());
+            fluid(NutrientFluids.ADVANCED_BLOCK.get());
+        }
+
+        private void fluid(Block fluid) {
+            simpleBlock(fluid, models().getBuilder(BuiltInRegistries.BLOCK.getKey(fluid).getPath())
+                    .texture("particle", mcLoc("block/water_still")));
         }
 
         private void cube(Block block) {
@@ -57,8 +70,14 @@ final class FarmsModelProvider {
         protected void registerModels() {
             // A straight piece of the tube as the world draws it.
             ConduitItemModels.shell(this, LabTubes.TUBE, LabTubes.LOOK);
-            basicItem(FarmsContent.SAMPLER.get());
+            SamplerModels.generate(this);
             basicItem(FarmsContent.SPECIMEN.get());
+            basicItem(FarmsContent.CANISTER_SMALL.get());
+            basicItem(FarmsContent.CANISTER_MEDIUM.get());
+            basicItem(FarmsContent.CANISTER_LARGE.get());
+            basicItem(NutrientFluids.BASIC_BUCKET.get());
+            basicItem(NutrientFluids.ENRICHED_BUCKET.get());
+            basicItem(NutrientFluids.ADVANCED_BUCKET.get());
         }
     }
 }

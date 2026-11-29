@@ -3,10 +3,12 @@ package dev.silencebound.maxtech.lib.api.machine;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.inventory.ResourceTank;
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipe;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeType;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import java.util.function.Function;
 import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.ApiStatus;
@@ -74,11 +76,13 @@ public final class MachineProcessFactory {
      *            the status listener
      * @param onChange
      *            the save listener
+     * @param adjuster
+     *            changes each recipe before it is matched; null for none
      */
     @ApiStatus.Internal
     public record Spec(MachineRecipeType type, @Nullable ItemSlots slots, int firstInput, int firstOutput,
             List<ResourceTank<?>> inputTanks, List<ResourceTank<?>> outputTanks, @Nullable EnergyEndpoint energy,
             @Nullable RedstoneControl redstone, @Nullable Function<ServerLevel, TaskGroup> tasks,
-            Consumer<MachineStatus> onStatus, Runnable onChange) {
+            Consumer<MachineStatus> onStatus, Runnable onChange, @Nullable UnaryOperator<MachineRecipe> adjuster) {
     }
 }

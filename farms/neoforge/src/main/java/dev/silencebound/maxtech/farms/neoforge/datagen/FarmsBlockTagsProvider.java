@@ -8,7 +8,7 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.tags.BlockTags;
 import net.neoforged.neoforge.common.data.BlockTagsProvider;
 
-/** Mining tags: the hub needs a pickaxe. */
+/** Mining tags: the hub, the port, the mixer and the gel vat need a pickaxe. */
 final class FarmsBlockTagsProvider extends BlockTagsProvider {
     FarmsBlockTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
         super(output, registries, MaxtechFarms.MOD_ID);
@@ -16,6 +16,7 @@ final class FarmsBlockTagsProvider extends BlockTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider registries) {
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get());
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(FarmsContent.LAB_HUB.get(), FarmsContent.FLUID_PORT.get(),
+                FarmsContent.MIXER.get(), FarmsContent.GEL_VAT.get());
     }
 }

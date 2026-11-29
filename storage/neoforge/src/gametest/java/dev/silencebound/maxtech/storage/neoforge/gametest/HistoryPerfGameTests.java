@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
-import dev.silencebound.maxtech.lib.neoforge.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
@@ -90,6 +90,9 @@ public final class HistoryPerfGameTests {
                 panels.add(panel);
             }
         }
+        // Panels link through their back: cables under the ones facing up and over the ones facing down.
+        DisplayGameTests.cableBox(helper, new BlockPos(1, 0, 1), new BlockPos(1 + COLUMNS, 0, ROWS));
+        DisplayGameTests.cableBox(helper, new BlockPos(1, 2, 1), new BlockPos(1 + COLUMNS, 2, ROWS));
         String[] values = {"count:minecraft:cobblestone", "energy", "items", "bytes"};
         NetworkGraph graph = NetworkManager.get(helper.getLevel()).graph(StorageNetworks.TYPE);
         long[] total = new long[1];

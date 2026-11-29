@@ -124,7 +124,7 @@ _NBT_GETTERS = ("getBooleanOr", "getByteOr", "getShortOr", "getIntOr", "getLongO
 
 _GAMETEST = f"{_SHIM}.gametest"
 GAMETEST_FILES = tuple(p for p in OWN if "/src/gametest/" in p)
-_PERF_BUDGET = ("lib/neoforge/src/main/java/dev/silencebound/maxtech/lib/neoforge/perf/PerfBudget.java",)
+_PERF_BUDGET = ("lib/neoforge/src/api/java/dev/silencebound/maxtech/lib/neoforge/api/perf/PerfBudget.java",)
 _ASSERT = "net.minecraft.gametest.framework.GameTestAssertException"
 
 

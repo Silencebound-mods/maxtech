@@ -1,0 +1,28 @@
+{
+  "type": "maxtech_farms:mixer",
+  "duration": 100,
+  "energy_per_tick": 10,
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "minecraft:bone_meal"
+      }
+    }
+  ],
+  "tank_inputs": [
+    {
+      "amount": 1000,
+      "kind": "maxtech_lib:fluid",
+      "tag": "c:water"
+    }
+  ],
+  "tank_outputs": [
+    {
+      "amount": 1000,
+      "resource": {
+        "id": "maxtech_farms:basic_medium",
+        "kind": "maxtech_lib:fluid"
+      }
+    }
+  ]
+}

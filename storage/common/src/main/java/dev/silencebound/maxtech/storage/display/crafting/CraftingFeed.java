@@ -97,13 +97,7 @@ public final class CraftingFeed implements RowFeed {
 
     private static ScreenRows.Row row(NetworkState network, CraftingJob job) {
         JobRun run = JobQueue.progress(network.level(), job.id());
-        long crafts = 0;
-        long left = 0;
-        for (int i = 0; i < job.steps().size(); i++) {
-            crafts += Math.max(0, job.steps().get(i).crafts());
-            left += left(job, run, i);
-        }
-        int fill = ScreenRows.perMille(crafts - left, crafts);
+        int fill = fill(job, run);
         Component text = Component.translatable(CraftingTexts.ROW, JobToastPayload.name(job.key()),
                 AmountFormat.compact(job.amount()));
         ScreenRows.Row row;
@@ -127,6 +121,21 @@ public final class CraftingFeed implements RowFeed {
         }
         row = row.withFill(fill);
         return job.key() instanceof ItemKey item ? row.withIcon(item.item()) : row;
+    }
+
+    /**
+     * How far job {@code job} is, in per mille of its crafts whose output came back ({@link ScreenRows#perMille}), as
+     * the job view counts it; {@link ScreenRows#NO_FILL} for a job without crafts. Custom display templates read it
+     * too.
+     */
+    public static int fill(CraftingJob job, @Nullable JobRun run) {
+        long crafts = 0;
+        long left = 0;
+        for (int i = 0; i < job.steps().size(); i++) {
+            crafts += Math.max(0, job.steps().get(i).crafts());
+            left += left(job, run, i);
+        }
+        return ScreenRows.perMille(crafts - left, crafts);
     }
 
     /** Crafts step {@code step} still has to run: its crafts less those whose output came back (as the job view). */
