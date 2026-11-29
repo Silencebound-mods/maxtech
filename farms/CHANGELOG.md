@@ -7,6 +7,13 @@ Api changes are marked **Api**.
 
 ### Added
 - Enriched and advanced nutrient media (`enriched_medium`, `advanced_medium`, with buckets, in `maxtech_farms:nutrient_media`), made in the mixer from 1000 mB water and one additive of their dimension: magma cream or nether wart (Nether) for enriched, chorus fruit (End) for advanced. Each tier has its own mixer numbers in config (`mixer.enriched*`, `mixer.advanced*`; defaults 200 / 400 ticks at 20 / 40 MU per tick). The lab hub's tank holds one medium at a time and reports its tier (`HubStorage#mediumTier`); canisters carry any medium. Colours are placeholder tints.
+- Danger classes I to V for mobs, from health + 2 x attack + 3 x armour of the mob type's default attributes, cut at
+  `danger.classIIScore` to `classVScore` (40, 100, 200, 400); entity type tags `maxtech_farms:danger_class/i` to `/v`
+  override it. Specimen tooltips show the class. Each class has its own cycle (`rolls.cycleTicksI` to `V`: 400, 500,
+  600, 800, 1000 ticks) and cost (`rolls.costPercentI` to `V`: 100 to 400 % of the per-roll nutrient and MU).
+- Cycles succeed with a chance: `success.curve` (generation=percent table, default `1=25, 5=50, 10=75`) for class I,
+  shifted down for higher classes (`success.startII` to `V`: 20, 15, 10, 5 %), at most `success.maxPercent` (90). A
+  failed cycle pays and drops nothing. Each vat keeps its own cycle; `rolls.cycleTicks` is gone.
 - Gel vat (`maxtech_farms:gel_vat`, FM1's minimal specimen block): holds one mob specimen (click to put one in,
   sneak with an empty hand to take it out, empty hand shows its state), drops with it. Beside a lab tube it joins the
   lab: every `rolls.cycleTicks` (400) the lab rolls all its specimens' mob loot tables in one pass into the hub's

@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.farms.lab.LabRolls;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
@@ -61,8 +62,8 @@ public final class RollGameTests {
     private static final Identifier STRUCTURE = MaxtechFarms.id("empty_7x2x3");
     private static final BlockPos HUB = new BlockPos(1, 1, 1);
     private static final BlockPos TUBE = new BlockPos(2, 1, 1);
-    private static final BlockPos VAT = new BlockPos(3, 1, 1);
-    private static final BlockPos VAT_2 = new BlockPos(2, 1, 2);
+    static final BlockPos VAT = new BlockPos(3, 1, 1);
+    static final BlockPos VAT_2 = new BlockPos(2, 1, 2);
     /** Ticks a sleeping lab is watched for runs. */
     private static final int QUIET = 60;
     private static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
@@ -89,7 +90,8 @@ public final class RollGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("rolls"));
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("rolls"),
+                FarmsConfigEnvironment.alwaysSucceeds("rolls"));
         for (String name : TESTS.keySet()) {
             event.registerTest(MaxtechFarms.id(name),
                     new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
@@ -286,6 +288,16 @@ public final class RollGameTests {
                     loaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
                             helper.getLevel().registryAccess(), saved));
                     helper.assertValueEqual(loaded.nextRoll(), due[0], "next roll after the load");
+                    // The vat keeps its own cycle across a save too.
+                    GelVatBlockEntity vat = helper.getBlockEntity(VAT, GelVatBlockEntity.class);
+                    helper.assertValueEqual(vat.nextRoll(), due[0], "the vat's next roll");
+                    CompoundTag savedVat = vat.saveCustomOnly(helper.getLevel().registryAccess());
+                    helper.setBlock(VAT, Blocks.AIR);
+                    helper.setBlock(VAT, FarmsContent.GEL_VAT.get());
+                    GelVatBlockEntity loadedVat = helper.getBlockEntity(VAT, GelVatBlockEntity.class);
+                    loadedVat.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING,
+                            helper.getLevel().registryAccess(), savedVat));
+                    helper.assertValueEqual(loadedVat.nextRoll(), due[0], "the vat's next roll after the load");
                 }).thenWaitUntil(() -> helper.assertValueEqual(rolls(helper).rolled(), 1L, "rolled after the load"))
                 .thenExecute(() -> {
                     long now = helper.getLevel().getGameTime();
@@ -324,6 +336,7 @@ public final class RollGameTests {
     /** A broken vat drops itself with its specimen, which comes back when it is placed again. */
     private static void vatDropsSpecimen(GameTestHelper helper) {
         GelVatBlockEntity vat = vatAt(helper, VAT, "cow");
+        vat.setNextRoll(helper.getLevel().getGameTime() + 100);
         helper.getLevel().destroyBlock(helper.absolutePos(VAT), true);
         List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                 new AABB(helper.absolutePos(VAT)).inflate(3),
@@ -342,15 +355,16 @@ public final class RollGameTests {
         GelVatBlockEntity placed = helper.getBlockEntity(place, GelVatBlockEntity.class);
         helper.assertTrue(ItemStack.isSameItemSameComponents(placed.specimen(), specimen("cow")),
                 "the specimen came back");
+        helper.assertValueEqual(placed.nextRoll(), -1L, "a placed vat starts a fresh cycle");
         helper.succeed();
     }
 
     static int cycle() {
-        return FarmsServerConfig.rollsCycleTicks();
+        return FarmsServerConfig.rollsCycleTicks(DangerClass.I);
     }
 
     /** A hub at {@link #HUB} with {@code nutrient} mB of basic medium and {@code mu} MU, and a tube beside it. */
-    private static LabHubBlockEntity lab(GameTestHelper helper, long nutrient, long mu) {
+    static LabHubBlockEntity lab(GameTestHelper helper, long nutrient, long mu) {
         helper.setBlock(HUB, FarmsContent.LAB_HUB.get());
         LabHubBlockEntity hub = helper.getBlockEntity(HUB, LabHubBlockEntity.class);
         hub.storage().tank().set(FluidKey.of(NutrientFluids.BASIC_SOURCE.get()), nutrient);
@@ -373,7 +387,7 @@ public final class RollGameTests {
         return SpecimenItem.of(Specimen.fresh(SpecimenKind.MOB, Identifier.withDefaultNamespace(mob)));
     }
 
-    private static LabRolls rolls(GameTestHelper helper) {
+    static LabRolls rolls(GameTestHelper helper) {
         LabNetwork lab = LabNetwork.at(helper.getLevel(), helper.absolutePos(TUBE)).orElse(null);
         if (lab == null) {
             throw helper.assertionException("no lab network at the tube");

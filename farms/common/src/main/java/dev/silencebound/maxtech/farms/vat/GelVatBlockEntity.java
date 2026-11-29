@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -33,6 +34,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GelVatBlockEntity extends BlockEntity {
     private static final String SPECIMEN = "specimen";
+    private static final String NEXT_ROLL = "next_roll";
 
     private ItemStack specimen = ItemStack.EMPTY;
     private @Nullable LabNetwork lab;
@@ -45,6 +47,11 @@ public final class GelVatBlockEntity extends BlockEntity {
      * Whether {@link #rollEntity} was looked up for the current specimen, so a mob that cannot be made is not retried.
      */
     private boolean rollEntityKnown;
+    /**
+     * Game time of the specimen's next roll, or -1 before its first cycle starts. Saved with the vat so a reload goes
+     * on mid-cycle, but never put on the vat's dropped item: a placed vat starts a fresh cycle.
+     */
+    private long nextRoll = -1;
 
     public GelVatBlockEntity(BlockPos pos, BlockState state) {
         super(FarmsContent.GEL_VAT_ENTITY.get(), pos, state);
@@ -86,6 +93,7 @@ public final class GelVatBlockEntity extends BlockEntity {
         specimen = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         rollEntity = null;
         rollEntityKnown = false;
+        nextRoll = -1;
         setChanged();
         LabNetwork current = lab;
         if (current != null && current.isAlive()) {
@@ -121,6 +129,20 @@ public final class GelVatBlockEntity extends BlockEntity {
         }
         return BuiltInRegistries.ENTITY_TYPE.getOptional(data.target())
                 .filter(type -> !type.builtInRegistryHolder().is(SamplerItem.BOSSES));
+    }
+
+    /** Game time of the specimen's next roll, or -1 before its first cycle; for the lab's rolls. */
+    public long nextRoll() {
+        return nextRoll;
+    }
+
+    /** Sets the next roll's game time (-1: no cycle yet); called by the lab's rolls and GameTests only. */
+    public void setNextRoll(long gameTime) {
+        long value = Math.max(-1, gameTime);
+        if (value != nextRoll) {
+            nextRoll = value;
+            setChanged();
+        }
     }
 
     /** The lab network the vat belongs to, or empty while none took it. */
@@ -165,8 +187,10 @@ public final class GelVatBlockEntity extends BlockEntity {
     /** Puts the specimen on {@code stack} (its block entity data); nothing for an empty vat. */
     public void writeContents(ItemStack stack, HolderLookup.Provider registries) {
         if (!isPristine()) {
-            stack.set(DataComponents.BLOCK_ENTITY_DATA,
-                    TypedEntityData.<BlockEntityType<?>>of(getType(), saveCustomOnly(registries)));
+            CompoundTag data = saveCustomOnly(registries);
+            // A placed vat starts a fresh cycle, so breaking and placing it never makes a roll due early.
+            data.remove(NEXT_ROLL);
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.<BlockEntityType<?>>of(getType(), data));
         }
     }
 
@@ -183,12 +207,16 @@ public final class GelVatBlockEntity extends BlockEntity {
         if (!specimen.isEmpty()) {
             out.store(SPECIMEN, ItemStack.CODEC, specimen);
         }
+        if (nextRoll >= 0) {
+            out.putLong(NEXT_ROLL, nextRoll);
+        }
     }
 
     @Override
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         specimen = in.read(SPECIMEN, ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        nextRoll = in.getLongOr(NEXT_ROLL, -1);
         rollEntity = null;
         rollEntityKnown = false;
     }

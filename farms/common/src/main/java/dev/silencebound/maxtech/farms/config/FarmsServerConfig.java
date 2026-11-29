@@ -5,12 +5,15 @@ import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.config.Configs;
 import dev.silencebound.maxtech.lib.api.config.PresetConfig;
+import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -44,9 +47,22 @@ public final class FarmsServerConfig {
      * The enriched and the advanced mixer recipes' numbers, as five suppliers each (items, water, medium, ticks, MU).
      */
     private static final IntSupplier[][] MIXER_TIERS = new IntSupplier[2][];
-    private static final IntSupplier ROLLS_CYCLE_TICKS;
     private static final LongSupplier ROLLS_NUTRIENT_PER_ROLL;
     private static final LongSupplier ROLLS_MU_PER_ROLL;
+    /** Per danger class, by {@link DangerClass#level()} - 1. */
+    private static final String[] CYCLE_PATHS = perClass("rolls.cycleTicks", "");
+    private static final String[] COST_PATHS = perClass("rolls.costPercent", "");
+    private static final String[] SCORE_PATHS = perClass("danger.class", "Score");
+    private static final String[] START_PATHS = perClass("success.start", "");
+    private static final IntSupplier[] ROLLS_CYCLE_TICKS = new IntSupplier[5];
+    private static final IntSupplier[] ROLLS_COST_PERCENT = new IntSupplier[5];
+    /** Classes II to V; class I has no cut or start of its own. */
+    private static final IntSupplier[] DANGER_SCORES = new IntSupplier[5];
+    private static final IntSupplier[] SUCCESS_START = new IntSupplier[5];
+    private static final Supplier<String> SUCCESS_CURVE;
+    private static final IntSupplier SUCCESS_MAX_PERCENT;
+    /** The last parsed {@code success.curve}, with the text it came from. */
+    private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
     private static volatile @Nullable ConfigFile file;
 
@@ -95,14 +111,52 @@ public final class FarmsServerConfig {
         MIXER_TIERS[1] = mixerTier("advanced", "End ingredient");
         BUILDER.pop();
         BUILDER.push("rolls");
-        ROLLS_CYCLE_TICKS = BUILDER.comment("Ticks between a lab's batched rolls of its specimens.")
-                .defineInRange("cycleTicks", CONFIG.intDefault("rolls.cycleTicks"), 20, 72_000);
         ROLLS_NUTRIENT_PER_ROLL = BUILDER
                 .comment("Nutrient one roll of one specimen takes from the hub's tank, in mB; scales with the output.")
                 .defineInRange("nutrientPerRoll", CONFIG.longDefault("rolls.nutrientPerRoll"), 0L, 1_000_000L);
         ROLLS_MU_PER_ROLL = BUILDER
                 .comment("MU one roll of one specimen takes from the hub's store; scales with the output.")
                 .defineInRange("muPerRoll", CONFIG.longDefault("rolls.muPerRoll"), 0L, 1L << 30);
+        for (DangerClass danger : DangerClass.values()) {
+            String name = danger.name();
+            ROLLS_CYCLE_TICKS[danger.level() - 1] = BUILDER
+                    .comment("Ticks between two rolls of a class " + name + " specimen.")
+                    .defineInRange("cycleTicks" + name, CONFIG.intDefault(CYCLE_PATHS[danger.level() - 1]), 20, 72_000);
+        }
+        for (DangerClass danger : DangerClass.values()) {
+            String name = danger.name();
+            ROLLS_COST_PERCENT[danger.level() - 1] = BUILDER
+                    .comment("Nutrient and MU per roll of a class " + name + " specimen, in percent of the base cost.")
+                    .defineInRange("costPercent" + name, CONFIG.intDefault(COST_PATHS[danger.level() - 1]), 0, 100_000);
+        }
+        BUILDER.pop();
+        BUILDER.push("danger");
+        for (DangerClass danger : DangerClass.values()) {
+            if (danger != DangerClass.I) {
+                String name = danger.name();
+                DANGER_SCORES[danger.level() - 1] = BUILDER
+                        .comment("Lowest danger score (health + 2 x attack + 3 x armour) of a class " + name
+                                + " mob; tags override it.")
+                        .defineInRange("class" + name + "Score", CONFIG.intDefault(SCORE_PATHS[danger.level() - 1]), 0,
+                                1_000_000);
+            }
+        }
+        BUILDER.pop();
+        BUILDER.push("success");
+        SUCCESS_CURVE = BUILDER.comment(
+                "Chance a class I specimen's cycle succeeds, by generation: generation=percent pairs, linear between.")
+                .define("curve", CONFIG.stringDefault("success.curve"), SuccessCurve::isValid);
+        SUCCESS_MAX_PERCENT = BUILDER.comment("Highest chance in percent a cycle can have.").defineInRange("maxPercent",
+                CONFIG.intDefault("success.maxPercent"), 0, 100);
+        for (DangerClass danger : DangerClass.values()) {
+            if (danger != DangerClass.I) {
+                String name = danger.name();
+                SUCCESS_START[danger.level() - 1] = BUILDER
+                        .comment("Chance in percent of a generation 1 class " + name
+                                + " specimen; the curve shifts by its distance to the curve's first point.")
+                        .defineInRange("start" + name, CONFIG.intDefault(START_PATHS[danger.level() - 1]), 0, 100);
+            }
+        }
         BUILDER.pop();
     }
 
@@ -195,9 +249,107 @@ public final class FarmsServerConfig {
                 loadedInt(v[3], "mixer." + name + "DurationTicks"), loadedInt(v[4], "mixer." + name + "MuPerTick"));
     }
 
-    /** Ticks between a lab's rolls ({@code rolls.cycleTicks}); the preset default while none is loaded. */
-    public static int rollsCycleTicks() {
-        return loadedInt(ROLLS_CYCLE_TICKS, "rolls.cycleTicks");
+    /**
+     * Ticks between two rolls of a {@code danger} specimen ({@code rolls.cycleTicksI} to {@code V}); the preset default
+     * while none is loaded.
+     */
+    public static int rollsCycleTicks(DangerClass danger) {
+        return loadedInt(ROLLS_CYCLE_TICKS[danger.level() - 1], CYCLE_PATHS[danger.level() - 1]);
+    }
+
+    /**
+     * A {@code danger} specimen's cost per roll in percent of the base cost ({@code rolls.costPercentI} to {@code V});
+     * the preset default while none is loaded.
+     */
+    public static int rollsCostPercent(DangerClass danger) {
+        return loadedInt(ROLLS_COST_PERCENT[danger.level() - 1], COST_PATHS[danger.level() - 1]);
+    }
+
+    /** Lowest danger score of class II ({@code danger.classIIScore}); the preset default while none is loaded. */
+    public static int dangerClassIIScore() {
+        return dangerScore(DangerClass.II);
+    }
+
+    /** Lowest danger score of class III ({@code danger.classIIIScore}); the preset default while none is loaded. */
+    public static int dangerClassIIIScore() {
+        return dangerScore(DangerClass.III);
+    }
+
+    /** Lowest danger score of class IV ({@code danger.classIVScore}); the preset default while none is loaded. */
+    public static int dangerClassIVScore() {
+        return dangerScore(DangerClass.IV);
+    }
+
+    /** Lowest danger score of class V ({@code danger.classVScore}); the preset default while none is loaded. */
+    public static int dangerClassVScore() {
+        return dangerScore(DangerClass.V);
+    }
+
+    /**
+     * The class I success curve ({@code success.curve}), parsed once per change of the text; the preset default while
+     * none is loaded or the text is not a table.
+     */
+    public static SuccessCurve successCurve() {
+        String text = loadedString(SUCCESS_CURVE, "success.curve");
+        ParsedCurve last = curve;
+        if (last.text().equals(text) && last.curve() != null) {
+            return last.curve();
+        }
+        SuccessCurve parsed = SuccessCurve.parse(text)
+                .orElseGet(() -> SuccessCurve.parse(CONFIG.stringDefault("success.curve")).orElseThrow());
+        curve = new ParsedCurve(text, parsed);
+        return parsed;
+    }
+
+    /** The highest chance in percent ({@code success.maxPercent}); the preset default while none is loaded. */
+    public static int successMaxPercent() {
+        return loadedInt(SUCCESS_MAX_PERCENT, "success.maxPercent");
+    }
+
+    /**
+     * A generation 1 {@code danger} specimen's chance in percent ({@code success.startII} to {@code V}); for class I
+     * the curve's first point. The preset default while none is loaded.
+     */
+    public static int successStart(DangerClass danger) {
+        if (danger == DangerClass.I) {
+            return successCurve().basisPoints(1) / 100;
+        }
+        return loadedInt(SUCCESS_START[danger.level() - 1], START_PATHS[danger.level() - 1]);
+    }
+
+    /** The loaded config file, for GameTests that set values for a batch; null before registration. */
+    @VisibleForTesting
+    public static @Nullable ConfigFile configFile() {
+        return file;
+    }
+
+    private static int dangerScore(DangerClass danger) {
+        return loadedInt(DANGER_SCORES[danger.level() - 1], SCORE_PATHS[danger.level() - 1]);
+    }
+
+    /** {@code prefix + numeral + suffix} for each class, by {@link DangerClass#level()} - 1. */
+    private static String[] perClass(String prefix, String suffix) {
+        DangerClass[] classes = DangerClass.values();
+        String[] paths = new String[classes.length];
+        for (DangerClass danger : classes) {
+            paths[danger.level() - 1] = prefix + danger.name() + suffix;
+        }
+        return paths;
+    }
+
+    private static String loadedString(Supplier<String> value, String path) {
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return value.get();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.stringDefault(path);
+    }
+
+    private record ParsedCurve(String text, @Nullable SuccessCurve curve) {
     }
 
     /**

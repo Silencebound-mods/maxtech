@@ -77,7 +77,8 @@ public final class RollPerfGameTests {
     }
 
     private static void register(RegisterGameTestsEvent event, String name, int maxTicks) {
-        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(name));
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id(name),
+                FarmsConfigEnvironment.alwaysSucceeds(name));
         event.registerTest(MaxtechFarms.id(name),
                 new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, MaxtechFarms.id(name)),
                         new TestData<>(environment, STRUCTURE, maxTicks, 0, true)));
@@ -96,7 +97,7 @@ public final class RollPerfGameTests {
                 for (int round = 0; round < ROUNDS; round++) {
                     refill(hub);
                     long now = helper.getLevel().getGameTime();
-                    hub.setNextRoll(now);
+                    rolls.setNextRolls(now);
                     long before = rolls.rolled();
                     long start = System.nanoTime();
                     rolls.runNow(now);
@@ -149,7 +150,7 @@ public final class RollPerfGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(lab(helper).vatCount(), VATS, "vats in the lab");
             helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
-        }).thenExecute(() -> hub.setNextRoll(helper.getLevel().getGameTime() + 100_000))
+        }).thenExecute(() -> lab(helper).rolls().setNextRolls(helper.getLevel().getGameTime() + 100_000))
                 .thenExecute(() -> lab(helper).rolls().wake()).thenIdle(SETTLE_TICKS)
                 .thenWaitUntil(PerfBudget.measureTicks(helper, IDLE, MEASURED_TICKS, IDLE_BUDGET_NANOS, measurement,
                         mean -> VATS + " specimens between cycles take " + millis(mean) + " ms per tick, over the "
