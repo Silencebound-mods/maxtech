@@ -6,6 +6,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- The sampler's screen shows scan information while it targets a mob: the target (name, health, distance), live readouts while sampling (generation, then Growth, Gain and Strength as they are found), the finished sample, and why a mob can't be sampled (out of range, no charge, players and bosses). The glass stays clear otherwise. Client option `sampler.screenOverlay` turns it off.
 - Mixer numbers in config (`mixer.boneMealPerRun`, `waterPerRun`, `mediumPerRun`, `durationTicks`, `muPerTick`, defaults in both presets): the recipe says what is mixed, the config how much, how long and at what MU cost. Recipe viewers show the configured numbers (the defaults until the server's config reaches the client).
 - Basic nutrient medium (`maxtech_farms:basic_medium`): a pale green fluid with source, flowing, liquid block and
   bucket, in the fluid tag `maxtech_farms:nutrient_media`. The lab hub's tank now takes only nutrient media (water and

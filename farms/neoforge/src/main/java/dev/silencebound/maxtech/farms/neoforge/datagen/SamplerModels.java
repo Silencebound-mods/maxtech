@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.neoforge.datagen;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.neoforge.client.SamplerScreenRenderer;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import java.util.List;
 import net.minecraft.client.data.models.ItemModelGenerators;
@@ -8,6 +9,7 @@ import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
+import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.properties.select.DisplayContext;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
@@ -58,9 +60,15 @@ final class SamplerModels {
 
         var icon = ModelTemplates.FLAT_ITEM.create(MaxtechFarms.id("item/sampler"),
                 TextureMapping.layer0(new Material(MaxtechFarms.id("item/sampler"))), itemModels.modelOutput);
-        itemModels.itemModelOutput.accept(FarmsContent.SAMPLER.get(),
-                ItemModelUtils.select(new DisplayContext(), ItemModelUtils.plainModel(tablet),
-                        ItemModelUtils.when(List.of(ItemDisplayContext.GUI), ItemModelUtils.plainModel(icon))));
+        // In first person the screen overlay is drawn over the glass by a special model beside the tablet.
+        ItemModel.Unbaked withScreen = ItemModelUtils.composite(ItemModelUtils.plainModel(tablet),
+                ItemModelUtils.specialModel(tablet, SamplerScreenRenderer.model()));
+        itemModels.itemModelOutput.accept(FarmsContent.SAMPLER.get(), ItemModelUtils.select(new DisplayContext(),
+                ItemModelUtils.plainModel(tablet),
+                ItemModelUtils.when(List.of(ItemDisplayContext.GUI), ItemModelUtils.plainModel(icon)),
+                ItemModelUtils.when(
+                        List.of(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, ItemDisplayContext.FIRST_PERSON_LEFT_HAND),
+                        withScreen)));
     }
 
     private static void box(net.neoforged.neoforge.client.model.generators.template.ElementBuilder e, float x0,
