@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
+import dev.silencebound.maxtech.lib.api.filter.SlotFilter;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
@@ -62,4 +64,10 @@ public interface MenuValueView {
 
     /** Capacity in the resource's unit. */
     long capacity(TankValue value);
+
+    /**
+     * The item filter; an empty filter of the declared shape before the first values arrive. On the client a ghost slot
+     * whose saved key no longer loads is {@linkplain SlotFilter#isUnknown unknown} without its saved data.
+     */
+    SlotFilter<ItemKey> filter(FilterValue value);
 }

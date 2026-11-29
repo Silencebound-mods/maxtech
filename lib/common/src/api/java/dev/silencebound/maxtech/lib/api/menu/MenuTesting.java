@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.api.menu;
 
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
 import net.minecraft.core.Direction;
@@ -104,6 +105,42 @@ public final class MenuTesting {
          */
         @ApiStatus.Experimental
         boolean pressFace(PortValue port, ResourceKind<?> kind, Direction face, PortFaceMode mode);
+
+        /**
+         * Clicks ghost slot {@code slot} of {@code filter} as the screen does, with the menu's carried stack
+         * ({@code menu().setCarried}): a left click with an item names it, a right click or an empty hand clears the
+         * slot. Returns whether the server took the click; the setter runs at once. Throws
+         * {@link IllegalArgumentException} for a filter of another definition and {@link IndexOutOfBoundsException} for
+         * a slot outside it.
+         */
+        @ApiStatus.Experimental
+        boolean clickFilterSlot(FilterValue filter, int slot, boolean right);
+
+        /**
+         * Clicks tag slot {@code slot} of {@code filter} as the screen does: with an item on the cursor the item's tag
+         * after (left) or before (right) the one {@link #clientValues} shows, with an empty hand a clear; returns
+         * whether the server took it (false for an item without tags). Call {@link #tick} after each click before the
+         * next, so the client values show the last one. Throws as {@link #clickFilterSlot}.
+         */
+        @ApiStatus.Experimental
+        boolean clickFilterTag(FilterValue filter, int slot, boolean right);
+
+        /** Clicks {@code filter}'s allow/deny toggle asking for {@code allow}; returns whether the server took it. */
+        @ApiStatus.Experimental
+        boolean pressFilterMode(FilterValue filter, boolean allow);
+
+        /**
+         * Clicks {@code filter}'s components toggle asking for {@code match}; returns whether the server took it.
+         */
+        @ApiStatus.Experimental
+        boolean pressFilterComponents(FilterValue filter, boolean match);
+
+        /**
+         * Drops {@code key} on ghost slot {@code slot} of {@code filter}, as a recipe viewer's drag does (the drop
+         * payload, handled on the server); returns whether the filter took it: false for a slot outside the filter.
+         */
+        @ApiStatus.Experimental
+        boolean dropOnFilter(FilterValue filter, int slot, ItemKey key);
 
         /**
          * Shift-clicks slot {@code index} (0 based) of {@code group}, as a player does on that slot of the machine

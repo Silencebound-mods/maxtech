@@ -98,6 +98,7 @@ public record LayoutPlan(int panelWidth, int panelHeight, List<Box> boxes, List<
             case Layout.Status status -> "status " + status.value().index();
             case Layout.CycleButton button -> "cycle button " + button.action().index();
             case Layout.Faces faces -> "faces " + faces.port().index();
+            case Layout.Filter filter -> "filter " + filter.value().filterIndex();
             case Layout.Spacer spacer -> "spacer";
             case Layout.PlayerInventory inventory -> "player inventory";
         };

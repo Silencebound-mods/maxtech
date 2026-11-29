@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.lib.api.resource;
 
 import com.mojang.serialization.Codec;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
@@ -14,6 +15,12 @@ public final class TestKinds {
     /** Keys are ints, saved under {@code value}. */
     public static final ResourceKind<Integer> NUMBER = TABLE.register(Identifier.fromNamespaceAndPath("test", "number"),
             Codec.INT, ByteBufCodecs.VAR_INT.cast(), key -> key, AmountUnit.MILLIBUCKETS);
+    /**
+     * Keys are strings whose base for drawing is the lower-case string, so "Apple" is a variant of "apple" (as an item
+     * with components is of the plain item); saved under {@code value}.
+     */
+    public static final ResourceKind<String> WORD = TABLE.register(Identifier.fromNamespaceAndPath("test", "word"),
+            Codec.STRING, ByteBufCodecs.STRING_UTF8.cast(), key -> key.toLowerCase(Locale.ROOT), AmountUnit.ITEMS);
 
     private TestKinds() {
     }

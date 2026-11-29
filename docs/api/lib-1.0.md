@@ -33,6 +33,7 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.api.conduit.model`](lib/conduit.model.md)
 - [`lib.api.config`](lib/config.md)
 - [`lib.api.energy`](lib/energy.md)
+- [`lib.api.filter`](lib/filter.md)
 - [`lib.api.guide`](lib/guide.md)
 - [`lib.api.info`](lib/info.md)
 - [`lib.api.inventory`, `lib.neoforge.api.inventory`](lib/inventory.md)
