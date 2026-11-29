@@ -39,6 +39,7 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.api.machine`](lib/machine.md)
 - [`lib.api.menu`](lib/menu.md)
 - [`lib.api.network`](lib/network.md)
+- [`lib.neoforge.api.perf`](lib/perf.md)
 - [`lib.api.recipe`](lib/recipe.md)
 - [`lib.api.registry`](lib/registry.md)
 - [`lib.api.resource`](lib/resource.md)
@@ -72,7 +73,7 @@ on 2026-10-15.
 | `lib.config` | Lib's own configs and the preset machinery behind `lib.api.config`. | 10 | internal |
 | `lib.save` | Save versions and migrations. | 8 | internal |
 | `lib.facade`, `lib.tool`, `lib.registry`, `lib.viewer`, `lib.concurrent` | Smaller helpers. | 2-5 each | internal |
-| `lib.neoforge.perf`, `.datagen`, `.platform`, `.compat` | Perf budgets for GameTests, datagen providers, loader glue. | 25 | internal |
+| `lib.neoforge.datagen`, `.platform`, `.compat` | Datagen providers, loader glue (the perf budgets became `lib.neoforge.api.perf` in Lib 0.17.0). | 25 | internal |
 
 ## Conduits from other mods
 
