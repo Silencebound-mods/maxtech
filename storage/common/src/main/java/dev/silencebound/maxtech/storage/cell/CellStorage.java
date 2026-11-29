@@ -294,6 +294,12 @@ public final class CellStorage extends SavedData {
         return cell == null || keyId < 0 ? 0 : cell.counts.count(keyId);
     }
 
+    /** The content summary of the cell {@code id} for its item's tooltip; empty for an unknown cell. */
+    public CellContents summary(long id) {
+        StoredCell cell = cells.get(id);
+        return cell == null ? CellContents.EMPTY : CellContents.of(cell.counts.view(), keys);
+    }
+
     /** Kinds the cell {@code id} holds, kept entries ({@link #keptKinds}) included; 0 for an unknown cell. */
     public int kinds(long id) {
         StoredCell cell = cells.get(id);

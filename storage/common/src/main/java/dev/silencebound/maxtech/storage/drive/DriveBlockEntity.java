@@ -456,7 +456,10 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         updateBands();
     }
 
-    /** Writes the mounted cell's stats into its item, so the item's tooltip is current when it leaves. */
+    /**
+     * Writes the mounted cell's stats and content summary into its item, so the item's tooltip is current when it
+     * leaves.
+     */
     private void refreshStats(int slot) {
         CellInventory inventory = mounted[slot];
         ItemStack stack = cells.stack(slot);
@@ -466,6 +469,9 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
                         || data.kinds() != inventory.kinds() || data.kept() != inventory.keptKinds())) {
             stack.set(ModDataComponents.CELL.get(), data.withStats(inventory.usedBytes(), inventory.totalBytes(),
                     inventory.kinds(), inventory.keptKinds()));
+        }
+        if (inventory != null && data != null && data.id() == inventory.id() && inventory.takeSummaryChange()) {
+            StorageCellItem.setContents(stack, inventory.summary());
         }
     }
 

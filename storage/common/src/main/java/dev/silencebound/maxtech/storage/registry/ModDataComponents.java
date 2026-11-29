@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.registry;
 
+import dev.silencebound.maxtech.storage.cell.CellContents;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorSettings;
 import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
@@ -332,6 +333,14 @@ public final class ModDataComponents {
             .register("crafter_buffer",
                     () -> DataComponentType.<ItemContainerContents>builder().persistent(ItemContainerContents.CODEC)
                             .networkSynchronized(ItemContainerContents.STREAM_CODEC).build());
+
+    /**
+     * A storage cell's content summary for its tooltip's preview: the biggest kinds, written with its stats. Synced for
+     * the tooltip.
+     */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<CellContents>> CELL_CONTENTS = COMPONENTS
+            .register("cell_contents", () -> DataComponentType.<CellContents>builder().persistent(CellContents.CODEC)
+                    .networkSynchronized(CellContents.STREAM_CODEC).build());
 
     private ModDataComponents() {
     }

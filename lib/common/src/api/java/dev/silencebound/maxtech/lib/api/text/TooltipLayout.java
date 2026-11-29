@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.ApiStatus;
@@ -23,9 +24,18 @@ public final class TooltipLayout implements TooltipComponent {
     private final List<Component> texts;
     private final Map<TooltipSection, Component> headers;
     private final @Nullable AccentTheme theme;
+    private final @Nullable Identifier compareGroup;
+    private final List<Comparison> comparisons;
 
     TooltipLayout(List<Entry> entries, Map<TooltipSection, Component> headers, @Nullable AccentTheme theme) {
+        this(entries, headers, theme, null, List.of());
+    }
+
+    TooltipLayout(List<Entry> entries, Map<TooltipSection, Component> headers, @Nullable AccentTheme theme,
+            @Nullable Identifier compareGroup, List<Comparison> comparisons) {
         this.entries = List.copyOf(entries);
+        this.compareGroup = compareGroup;
+        this.comparisons = List.copyOf(comparisons);
         List<Component> lines = new ArrayList<>(entries.size());
         for (Entry entry : this.entries) {
             lines.add(entry.text());
@@ -48,6 +58,51 @@ public final class TooltipLayout implements TooltipComponent {
     /** The accent the tooltip is drawn in; empty for the vanilla frame. */
     public Optional<AccentTheme> theme() {
         return Optional.ofNullable(theme);
+    }
+
+    /**
+     * The group of items this tooltip compares with ({@link TooltipBuilder#comparesAs}); empty when it compares none.
+     */
+    public Optional<Identifier> compareGroup() {
+        return Optional.ofNullable(compareGroup);
+    }
+
+    /** The stats that compare, in the order they were added; empty without a {@link #compareGroup()}. */
+    public List<Comparison> comparisons() {
+        return compareGroup == null ? List.of() : comparisons;
+    }
+
+    /**
+     * How this tooltip's stats differ from {@code other}'s: one {@link Difference} per stat both have that is not
+     * equal, in this tooltip's order. Empty unless both have the same {@link #compareGroup()}.
+     */
+    public List<Difference> differences(TooltipLayout other) {
+        if (compareGroup == null || !Optional.of(compareGroup).equals(other.compareGroup())) {
+            return List.of();
+        }
+        List<Difference> out = new ArrayList<>(comparisons.size());
+        for (Comparison own : comparisons) {
+            for (Comparison theirs : other.comparisons) {
+                if (own.stat().equals(theirs.stat())) {
+                    long delta = difference(own.value(), theirs.value());
+                    if (delta != 0) {
+                        out.add(new Difference(own.row(), delta, own.higherIsBetter() == delta > 0));
+                    }
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** {@code a - b}, saturated at the ends of {@code long}. */
+    static long difference(long a, long b) {
+        long delta = a - b;
+        // Overflow only when the operands have different signs and the result's sign differs from a's.
+        if (((a ^ b) & (a ^ delta)) < 0) {
+            return a < 0 ? Long.MIN_VALUE : Long.MAX_VALUE;
+        }
+        return delta;
     }
 
     /**
@@ -74,7 +129,8 @@ public final class TooltipLayout implements TooltipComponent {
         List<Row> rows = new ArrayList<>(entries.size() + 5);
         last = null;
         for (Entry entry : entries) {
-            if (entry.level() > level) {
+            Row row = entry.row();
+            if (entry.level() > level || row == null) {
                 continue;
             }
             if (withHeaders && entry.section() != last) {
@@ -82,7 +138,7 @@ public final class TooltipLayout implements TooltipComponent {
                 rows.add(new Header(header != null ? header : Component.translatable(entry.section().headerKey())));
             }
             last = entry.section();
-            rows.add(entry.row());
+            rows.add(row);
         }
         if (hiddenShift && level < TooltipDetail.SHIFT.level()) {
             rows.add(new Hint(TooltipDetail.SHIFT));
@@ -100,15 +156,55 @@ public final class TooltipLayout implements TooltipComponent {
      * @param level
      *            the detail level it shows from
      * @param row
-     *            what a drawn tooltip shows
+     *            what a drawn tooltip shows; null for a text line the row before draws too (a preview's lines)
      * @param text
      *            what a text-only view shows
      */
-    record Entry(TooltipSection section, int level, Row row, Component text) {
+    record Entry(TooltipSection section, int level, @Nullable Row row, Component text) {
+    }
+
+    /**
+     * A stat that compares with the same stat of another item of the group.
+     *
+     * @param stat
+     *            the stat's name, matched between the two tooltips
+     * @param value
+     *            the number compared
+     * @param higherIsBetter
+     *            whether more is the better side (green)
+     * @param row
+     *            the row the difference is drawn on
+     */
+    public record Comparison(String stat, long value, boolean higherIsBetter, Row row) {
+    }
+
+    /**
+     * How one stat of the hovered item differs from the other item's.
+     *
+     * @param row
+     *            the hovered item's row it is drawn on
+     * @param delta
+     *            hovered minus other, never 0
+     * @param better
+     *            whether the hovered item is the better one for it
+     */
+    public record Difference(Row row, long delta, boolean better) {
     }
 
     /** What one row of a drawn tooltip shows. */
-    public sealed interface Row permits Text, IconLine, Pair, Bar, FluidBar, Tier, Header, Hint {
+    public sealed interface Row permits Text, IconLine, Pair, Bar, FluidBar, Tier, Preview, Header, Hint {
+    }
+
+    /**
+     * A grid of item icons and fluid sprites with their amounts, {@link TooltipBuilder#PREVIEW_COLUMNS} to a row, then
+     * a line for the kinds not shown.
+     *
+     * @param stacks
+     *            the cells, at most {@link TooltipBuilder#PREVIEW_MAX}
+     * @param more
+     *            the "+N more" line; null when everything is shown
+     */
+    public record Preview(List<TooltipStack> stacks, @Nullable Component more) implements Row {
     }
 
     /**
