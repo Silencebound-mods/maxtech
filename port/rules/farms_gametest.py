@@ -21,4 +21,10 @@ RULES = [
     # NBT: CompoundTag.keySet() is getAllKeys(); StringTag.value() is getAsString()
     Regex(r"\btag\.keySet\(\)", "tag.getAllKeys()", files=GT),
     Regex(r"\bstring\.value\(\)", "string.getAsString()", files=GT),
+    # 26.1 has a boat type per wood; 1.21.1 one BOAT with a variant
+    Regex(r"\bEntityType\.OAK_BOAT\b", "EntityType.BOAT", files=GT),
+    # 26.1's ServerModLoader.isGameTestServer() is NeoForge 21.1's GameTestHooks.isGametestServer()
+    Regex(r"\bServerModLoader\.isGameTestServer\(\)", "GameTestHooks.isGametestServer()", files=GT),
+    ImportMove("net.neoforged.neoforge.server.loading.ServerModLoader", "net.neoforged.neoforge.gametest.GameTestHooks",
+               files=GT),
 ]

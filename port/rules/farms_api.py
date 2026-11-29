@@ -58,12 +58,14 @@ def _recipes(text: str, rel: str) -> str:
     out = out.replace("protected void buildRecipes() {",
                       "protected void buildRecipes(RecipeOutput output, HolderLookup.Provider registries) {")
     # 26.1's provider holds the output; 1.21.1's helpers get it passed
-    out = re.sub(r"private void canister\(Item canister,", "private void canister(RecipeOutput output, Item canister,", out)
-    out = re.sub(r"(?m)^(\s+)canister\(", r"\1canister(output, ", out)
+    out = re.sub(r"private void (canister|vial|upgrade)\(", r"private void \1(RecipeOutput output, ", out)
+    out = re.sub(r"(?m)^(\s+)(canister|vial|upgrade)\(", r"\1\2(output, ", out)
     out = re.sub(r"(?<![\w.])shaped\(", "ShapedRecipeBuilder.shaped(", out)
+    out = re.sub(r"(?<![\w.])shapeless\(", "ShapelessRecipeBuilder.shapeless(", out)
     return out.replace("import net.minecraft.data.recipes.RecipeProvider;\n",
                        "import net.minecraft.data.recipes.RecipeProvider;\n"
-                       "import net.minecraft.data.recipes.ShapedRecipeBuilder;\n")
+                       "import net.minecraft.data.recipes.ShapedRecipeBuilder;\n"
+                       "import net.minecraft.data.recipes.ShapelessRecipeBuilder;\n")
 
 
 RULES = [
@@ -101,6 +103,10 @@ RULES = [
     Regex(r"\bmob\.getLootTable\(\)\.orElse\(null\)",
           "(mob instanceof net.minecraft.world.entity.LivingEntity living ? living.getLootTable() : null)",
           files=(_C + "lab/LabRolls.java",)),
+    # --- danger classes (#141): 26.1's TagsUpdatedEvent has a subclass per cause; 1.21.1's one event carries the cause
+    Regex(r"\n\s*NeoForge\.EVENT_BUS\.addListener\(TagsUpdatedEvent\.ClientPacketReceived\.class, [^\n]*\);", "",
+          scope="all", files=(_N + "MaxtechFarmsNeoForge.java",)),
+    Regex(r"\bTagsUpdatedEvent\.ServerDataLoad\.class\b", "TagsUpdatedEvent.class", files=(_N + "MaxtechFarmsNeoForge.java",)),
     # --- client-bound payloads: NeoForge 21.1's playToClient takes the handler; the client sets it at setup ----------
     Regex(r"\.playToClient\(SamplerScan\.TYPE, SamplerScan\.STREAM_CODEC\)",
           ".playToClient(SamplerScan.TYPE, SamplerScan.STREAM_CODEC, "
