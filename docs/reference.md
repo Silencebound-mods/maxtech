@@ -6,7 +6,7 @@
 
 | Directory | What it is | Use it for |
 |-----------|------------|------------|
-| `NeoForge/` | NeoForge sources, `26.1.x` branch | The truth for any NeoForge API question |
+| `NeoForge/` | NeoForge sources, `26.1.x` branch | The 26.1 API (shims, later move back); not 1.21.1: use the 21.1.268 sources jar and `Documentation/versioned_docs/version-1.21.1` for main |
 | `Documentation/` | NeoForge docs (Markdown) | Concepts, examples, migration notes |
 | `ModDevGradle/` | Build plugin | Run configs, vanilla mode, multi-project |
 | `EnderIO/` | EnderIO | Cable (EnderIO "conduit") model, rendering, interaction; its bundle block is not ours (ADR-0012) |
@@ -27,7 +27,7 @@ A worktree-isolated agent's Bash call is refused when it could run `git` in a fo
 
 Read the actual sources first (see CLAUDE.md, "Toolchain facts").
 
-## Minecraft 26.1 / NeoForge
+## Minecraft 1.21.1 and 26.1 / NeoForge (main is 1.21.1; the links below are mostly 26.1)
 - NeoForge docs: https://docs.neoforged.net/ — select the 26.1 version in the version picker. Registries, capabilities, transfer API, networking, datagen, config.
 - NeoForge news/blog: https://neoforged.net/ — release posts for each version line list breaking changes; read the 26.1 post and the 21.9 transfer-API migration post.
 - NeoForge GitHub: https://github.com/neoforged/NeoForge — search `src/main/java/net/neoforged/neoforge` on the `26.1.x` branch for real usages.

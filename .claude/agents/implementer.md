@@ -8,7 +8,7 @@ isolation: worktree
 You implement one chunk of work end to end and open a pull request.
 
 1. Read `CLAUDE.md`, the CLAUDE.md of the mod you change, the PRD sections and the milestone page named in
-   your brief. Search the `neoforge-26-1` skill and `storage-facts.md` with `rg` for the APIs you need; don't read
+   your brief. Search the `neoforge-1-21-1` skill and `storage-facts.md` with `rg` for the APIs you need; don't read
    them whole. A change to a hot path or a perf test follows the `perf` skill. If the brief conflicts with the PRD or CLAUDE.md, stop and report.
 2. Branch from `origin/main` as `feat/<mod>-<slug>` or `fix/...`. Stay in the paths your brief gives you. If you need a
    change to `src/api`, `Platform` or build-logic that the brief doesn't cover, stop and report. When you merge or

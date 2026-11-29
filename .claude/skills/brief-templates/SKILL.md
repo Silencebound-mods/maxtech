@@ -101,7 +101,7 @@ When it finishes, forward its final report to me unchanged.
 
 ```
 Check <what> in the dev client.
-Worktree: <path> (branch <branch>). Run: ./gradlew :storage:neoforge:runClient   <add -PwithAe2=true if needed>
+Worktree: <path> (branch <branch>). Run: ./gradlew :storage:neoforge:runClient
 In game: <command, e.g. /maxtech_storage showcase <station> here>
 Look at: <two or three things>. Expected: <one line>. Tell me what looks wrong; screenshots are welcome.
 ```

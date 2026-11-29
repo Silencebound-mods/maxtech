@@ -1,9 +1,35 @@
 ---
-name: neoforge-26-1
-description: Verified facts about Minecraft 26.1.2, NeoForge 26.1.2.x, FML and ModDevGradle for this repo. Read before using any loader, build or Minecraft API you are not sure about; add or correct an entry whenever you verify or disprove something.
+name: neoforge-1-21-1
+description: Verified facts about Minecraft 1.21.1, NeoForge 21.1.x and ModDevGradle for this repo, the shim layer, and (marked) 26.1.2 facts for the later move back. Read before using any loader, build or Minecraft API you are not sure about; add or correct an entry whenever you verify or disprove something.
 ---
 
-> Search this file with `rg -n '<class or topic>' .claude/skills/neoforge-26-1/` instead of reading it whole; sections are by topic (ModDevGradle, mods.toml, NeoForge APIs, transfer, blocks, datagen, client). Storage-specific facts are in `storage-facts.md`.
+> Search this file with `rg -n '<class or topic>' .claude/skills/neoforge-1-21-1/` instead of reading it whole; sections are by topic (ModDevGradle, mods.toml, NeoForge APIs, transfer, blocks, datagen, client). Storage-specific facts are in `storage-facts.md`.
+
+# 1.21.1 (main version)
+
+Main builds for Minecraft 1.21.1, NeoForge 21.1.268 and Java 21 (`gradle/libs.versions.toml`, PR #152). The code was written for 26.1.2 first and converted; shims keep the 26.1 names. **Most entries below were verified on 26.1.2 (their headings say "26.1.2", "patched 26.1.2.109" or "`26.1.x`") and have not been re-verified on 1.21.1.** Treat them as a hint for what to look for, not as a fact about 1.21.1. Fix or replace an entry when you verify it on 1.21.1.
+
+## Where to look on 1.21.1
+
+1. Sources jars in the Gradle cache (`~/.gradle/caches/modules-2/files-2.1/net.neoforged/neoforge/21.1.268/*/neoforge-21.1.268-sources.jar`, read with `unzip -p`); the userdev jar's `config.json` has run types and libraries.
+2. `~/mc-reference/Documentation/versioned_docs/version-1.21.1` (NeoForged docs for 1.21.1) and `~/mc-reference/ModDevGradle/`.
+3. This skill and `storage-facts.md`, searched with `rg`.
+4. `~/mc-reference/NeoForge` is on `26.1.x`, not 1.21.1: use it for what the shims copy from 26.1 and for the later move back, never as a fact about main. The other reference clones follow their 26.1 lines too.
+
+Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoForge 21.1.268 (range `[21.1,21.2)`), ModDevGradle 2.0.147, Gradle 9.8.0, Java 21, GuideME 21.1.22 (bundled in Lib's jar), Error Prone 2.50.0, NullAway 0.14.2. JSpecify is compile-only (26.1 ships it with Minecraft). Optional-mod compat (JEI, REI, AE2 and RS bridges, Curios, KubeJS, FTB Teams, CC: Tweaked) is not in main and returns later as normal compat; the sections about those mods below describe their 26.1 versions.
+
+## The shim layer
+
+Shims are internal `shim` packages in each mod (`lib.shim`, `storage.shim`, `farms.shim` and the `neoforge.shim` ones) that give 1.21.1 the class and method names of 26.1. Example: NeoForge's transfer api, which 1.21.1 lacks, is vendored under `lib.shim.transfer` and shipped as a nested LGPL-2.1 jar (`lib/common/NOTICE-transfer.md`). Code written for 26.1 then compiles unchanged, and the later move to 26.1 stays small.
+
+- New code may call shim names; it follows the 26.1 API shape.
+- Never put new logic in a shim. A shim only adapts a 1.21.1 API to a 26.1 name; behaviour and features go in the normal packages.
+- Error Prone, NullAway, `-Werror`, doclint and the api Javadoc check skip the shim packages. Don't copy their style.
+- If a shim lacks a 26.1 name you need, add the smallest adapter and record here what it maps.
+
+# 26.1 (for the later move back)
+
+Everything below was verified on Minecraft 26.1.2 and NeoForge 26.1.2.109 and describes 26.1, not main ("patched 26.1.2.109 sources" and "NeoForge `26.1.x`" are the 26.1 trees). Facts about vanilla or NeoForge behaviour may still hold on 1.21.1; check before relying on one.
 
 # NeoForge 26.1.2 facts (verified)
 

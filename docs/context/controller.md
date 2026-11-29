@@ -4,7 +4,7 @@ Orientation for the multiblock controller (M7R), its cards and built-in recorder
 the network event hooks. Paths are
 under `storage/common/src/main/java/dev/silencebound/maxtech/storage/`. Feature details:
 `milestones/M7C/state.md` (milestone notes) (alarm panel, production stats), `milestones/M7R.md` (milestone notes) and `storage/PRD.md` §7.2. Verified API facts:
-`.claude/skills/neoforge-26-1/storage-facts.md`.
+`.claude/skills/neoforge-1-21-1/storage-facts.md`.
 
 ## Types
 
