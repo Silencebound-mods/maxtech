@@ -2,12 +2,14 @@ package dev.silencebound.maxtech.storage.tool.blueprint;
 
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -86,10 +88,8 @@ public final class BlueprintCardItem extends Item {
 
     /** Sneak-use in the air empties the card. */
     @Override
-    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
-            Player player, InteractionHand hand) {
-        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player, hand),
-                player.getItemInHand(hand));
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return new InteractionResultHolder<>(portUse(level, player, hand), player.getItemInHand(hand));
     }
 
     private InteractionResult portUse(Level level, Player player, InteractionHand hand) {
@@ -105,8 +105,7 @@ public final class BlueprintCardItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         Blueprint held = stack.get(BlueprintContent.BLUEPRINT.get());
         if (held == null) {

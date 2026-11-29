@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.logic;
 
 import dev.silencebound.maxtech.storage.crafting.provider.DispatchSplit;
 import dev.silencebound.maxtech.storage.crafting.provider.DispatchStrategy;
+import java.util.Arrays;
 
 /**
  * Machine pools (M7L2 row 17): the ports and interfaces sharing a label are one pool of machines, and a send shares
@@ -103,7 +104,7 @@ public final class Pools {
          */
         public void plan(int strategy, long amount, int members, boolean[] candidate, long[] held, int cursor) {
             grow(members);
-            java.util.Arrays.fill(share, 0, members, 0);
+            Arrays.fill(share, 0, members, 0);
             count = 0;
             int start = members <= 0 ? 0 : Math.floorMod(cursor, members);
             boolean rotate = strategy == ROUND_ROBIN || strategy == SPREAD_EVENLY;

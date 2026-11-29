@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.storageblock;
 
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.recovery.CellRecovery;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -34,8 +35,7 @@ public final class StorageBlockItem extends BlockItem {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
         StorageBlockData data = stack.get(StorageBlockContent.DATA.get());

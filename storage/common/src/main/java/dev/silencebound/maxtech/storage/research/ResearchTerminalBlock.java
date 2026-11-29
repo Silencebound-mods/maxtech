@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.research;
 
-import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
 import dev.silencebound.maxtech.lib.neoforge.platform.NeoForgeBlockLookup;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
@@ -10,7 +11,6 @@ import net.minecraft.core.Direction;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 

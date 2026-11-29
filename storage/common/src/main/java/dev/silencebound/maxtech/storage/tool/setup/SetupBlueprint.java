@@ -129,8 +129,8 @@ public record SetupBlueprint(Vec3i size, List<Entry> entries) {
                     .apply(i, (version, size, entries) -> new SetupBlueprint(size, entries)))
             .validate(SetupBlueprint::check);
     private static final StreamCodec<RegistryFriendlyByteBuf, SetupBlueprint> INNER = StreamCodec.composite(
-            net.minecraft.network.codec.StreamCodec.composite(ByteBufCodecs.VAR_INT, Vec3i::getX, ByteBufCodecs.VAR_INT,
-                    Vec3i::getY, ByteBufCodecs.VAR_INT, Vec3i::getZ, Vec3i::new),
+            StreamCodec.composite(ByteBufCodecs.VAR_INT, Vec3i::getX, ByteBufCodecs.VAR_INT, Vec3i::getY,
+                    ByteBufCodecs.VAR_INT, Vec3i::getZ, Vec3i::new),
             SetupBlueprint::size, Entry.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_ENTRIES)), SetupBlueprint::entries,
             SetupBlueprint::new);
     public static final StreamCodec<RegistryFriendlyByteBuf, SetupBlueprint> STREAM_CODEC = new StreamCodec<>() {

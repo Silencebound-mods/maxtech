@@ -1,13 +1,15 @@
 package dev.silencebound.maxtech.storage.tool.goggles;
 
-import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.network.AnalyzerItem;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.shim.TickSlots;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -16,12 +18,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
@@ -35,15 +42,14 @@ import org.jspecify.annotations.Nullable;
  * something; looking at anything else costs nothing. Taken off, the last overlay fades within {@link #OVERLAY_TICKS}
  * ticks.
  */
-public final class NetworkGogglesItem extends Item implements net.minecraft.world.item.Equipable {
+public final class NetworkGogglesItem extends Item implements Equipable {
     @Override
     public EquipmentSlot getEquipmentSlot() {
         return EquipmentSlot.HEAD;
     }
 
     @Override
-    public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level,
-            net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         return swapWithEquipmentSlot(this, level, player, hand);
     }
 
@@ -84,13 +90,12 @@ public final class NetworkGogglesItem extends Item implements net.minecraft.worl
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, net.minecraft.world.level.Level portLevel, Entity owner, int portSlot,
-            boolean portSelected) {
+    public void inventoryTick(ItemStack stack, Level portLevel, Entity owner, int portSlot, boolean portSelected) {
         if (!(portLevel instanceof ServerLevel level)) {
             return;
         }
         @Nullable
-        EquipmentSlot slot = dev.silencebound.maxtech.storage.shim.TickSlots.of(portSlot, portSelected);
+        EquipmentSlot slot = TickSlots.of(portSlot, portSelected);
         if (slot == EquipmentSlot.HEAD && owner instanceof ServerPlayer player
                 && (level.getGameTime() + player.getId()) % INTERVAL == 0) {
             show(stack, level, player);
@@ -169,8 +174,7 @@ public final class NetworkGogglesItem extends Item implements net.minecraft.worl
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(GogglesContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));

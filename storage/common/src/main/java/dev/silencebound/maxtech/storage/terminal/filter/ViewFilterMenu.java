@@ -13,6 +13,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -59,18 +60,17 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
             addSlot(new EntrySlot(i, ENTRY_X + (i % 3) * 18, ENTRY_Y + (i / 3) * 18));
         }
         {
-            net.minecraft.world.Container portInventory = inventory;
+            Container portInventory = inventory;
             int portLeft = INVENTORY_X;
             int portTop = INVENTORY_Y;
             for (int portRow = 0; portRow < 3; portRow++) {
                 for (int portColumn = 0; portColumn < 9; portColumn++) {
-                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
-                            portLeft + portColumn * 18, portTop + portRow * 18));
+                    addSlot(new Slot(portInventory, portColumn + (portRow + 1) * 9, portLeft + portColumn * 18,
+                            portTop + portRow * 18));
                 }
             }
             for (int portColumn = 0; portColumn < 9; portColumn++) {
-                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
-                        portTop + 58));
+                addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, portTop + 58));
             }
         }
     }

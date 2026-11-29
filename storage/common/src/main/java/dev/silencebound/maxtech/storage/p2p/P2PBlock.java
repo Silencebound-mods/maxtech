@@ -1,14 +1,15 @@
 package dev.silencebound.maxtech.storage.p2p;
 
-import net.minecraft.world.ItemInteractionResult;
-import dev.silencebound.maxtech.storage.network.LinkLook;
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.storage.network.LinkLook;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
+import dev.silencebound.maxtech.storage.shim.ItemResults;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -100,7 +101,7 @@ public final class P2PBlock extends StorageDeviceBlock {
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof P2PLinkerItem && level.getBlockEntity(pos) instanceof P2PBlockEntity entity) {
-            return dev.silencebound.maxtech.storage.shim.ItemResults.item(P2PLinkerItem.use(entity, player, stack));
+            return ItemResults.item(P2PLinkerItem.use(entity, player, stack));
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.job;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
@@ -13,7 +14,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.UUIDUtil;
-import dev.silencebound.maxtech.storage.network.NetworkState;
 import org.jspecify.annotations.Nullable;
 
 /**

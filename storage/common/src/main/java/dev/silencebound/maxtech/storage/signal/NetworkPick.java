@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 // PLATFORM-LEAK: the pick runs in a NeoForge transaction, like every Storage transfer (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import net.minecraft.world.phys.BlockHitResult;
 
 /**
  * Pick block from the network (M7C item 7): a survival player who middle-clicks a block they do not carry, while
@@ -100,8 +102,8 @@ public final class NetworkPick {
         }
         LAST.put(player, now);
         BlockState state = level.getBlockState(pos);
-        ItemStack clone = state.getCloneItemStack(new net.minecraft.world.phys.BlockHitResult(pos.getCenter(),
-                net.minecraft.core.Direction.UP, pos, false), level, pos, player);
+        ItemStack clone = state.getCloneItemStack(new BlockHitResult(pos.getCenter(), Direction.UP, pos, false), level,
+                pos, player);
         if (clone.isEmpty()) {
             return Outcome.IGNORED;
         }

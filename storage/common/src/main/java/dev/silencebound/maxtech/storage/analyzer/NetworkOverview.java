@@ -1,14 +1,14 @@
 package dev.silencebound.maxtech.storage.analyzer;
 
-import dev.silencebound.maxtech.storage.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.api.StorageDevice;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.cluster.ClusterNeeds;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.network.DeviceLabel;
-import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.display.production.ProductionFeed;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
+import dev.silencebound.maxtech.storage.logic.NetworkRef;
+import dev.silencebound.maxtech.storage.network.DeviceLabel;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkHistory;
 import dev.silencebound.maxtech.storage.network.NetworkLabels;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import java.util.ArrayList;
@@ -54,14 +55,13 @@ public record JobToastPayload(UUID job, JobNotice notice, boolean toast, StackKe
     private static final StreamCodec<RegistryFriendlyByteBuf, CraftingPlanner.Root> ROOT = StreamCodec.composite(
             StackKey.STREAM_CODEC, CraftingPlanner.Root::key, ByteBufCodecs.VAR_LONG, CraftingPlanner.Root::amount,
             CraftingPlanner.Root::new);
-    public static final StreamCodec<RegistryFriendlyByteBuf, JobToastPayload> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-            .composite(UUIDUtil.STREAM_CODEC, JobToastPayload::job, JobNotice.STREAM_CODEC.cast(),
-                    JobToastPayload::notice, ByteBufCodecs.BOOL, JobToastPayload::toast, StackKey.STREAM_CODEC,
-                    JobToastPayload::key, ByteBufCodecs.VAR_LONG, JobToastPayload::amount,
-                    ROOT.apply(ByteBufCodecs.list(MORE)), JobToastPayload::more, ByteBufCodecs.VAR_INT,
-                    JobToastPayload::total, ByteBufCodecs.optional(ROOT).cast(), JobToastPayload::missing,
-                    ByteBufCodecs.stringUtf8(NAME_LENGTH), JobToastPayload::by, ByteBufCodecs.stringUtf8(NAME_LENGTH),
-                    JobToastPayload::requester, JobToastPayload::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, JobToastPayload> STREAM_CODEC = StreamCodecs.composite(
+            UUIDUtil.STREAM_CODEC, JobToastPayload::job, JobNotice.STREAM_CODEC.cast(), JobToastPayload::notice,
+            ByteBufCodecs.BOOL, JobToastPayload::toast, StackKey.STREAM_CODEC, JobToastPayload::key,
+            ByteBufCodecs.VAR_LONG, JobToastPayload::amount, ROOT.apply(ByteBufCodecs.list(MORE)),
+            JobToastPayload::more, ByteBufCodecs.VAR_INT, JobToastPayload::total, ByteBufCodecs.optional(ROOT).cast(),
+            JobToastPayload::missing, ByteBufCodecs.stringUtf8(NAME_LENGTH), JobToastPayload::by,
+            ByteBufCodecs.stringUtf8(NAME_LENGTH), JobToastPayload::requester, JobToastPayload::new);
 
     public JobToastPayload {
         more = List.copyOf(more);

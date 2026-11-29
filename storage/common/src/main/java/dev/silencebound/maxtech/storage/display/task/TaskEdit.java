@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -96,7 +97,7 @@ public record TaskEdit(int containerId, int op, int task, String text, TaskGoal 
     }
 
     private static String change(ServerPlayer player, DisplayDevice device, TaskEdit edit) {
-        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
+        MinecraftServer server = Objects.requireNonNull(player.level().getServer());
         if (edit.op == BOARD) {
             DisplaySettings settings = device.settings();
             device.applySettings(settings.withBoard(new TaskBoardRef(edit.text, edit.network)));

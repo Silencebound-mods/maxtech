@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.analyzer;
 
-import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
+import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
 import dev.silencebound.maxtech.lib.info.EnergyInfo;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;

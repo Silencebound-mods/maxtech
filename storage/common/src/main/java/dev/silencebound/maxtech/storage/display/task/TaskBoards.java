@@ -11,9 +11,9 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.Util;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.Util;
 import org.jspecify.annotations.Nullable;
 
 /**

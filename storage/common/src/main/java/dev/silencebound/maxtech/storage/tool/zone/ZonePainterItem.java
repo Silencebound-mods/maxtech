@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.ZoneBorders;
 import it.unimi.dsi.fastutil.longs.LongIterator;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -20,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -86,9 +88,8 @@ public final class ZonePainterItem extends Item {
     }
 
     @Override
-    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
-            Player player, InteractionHand hand) {
-        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player), player.getItemInHand(hand));
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return new InteractionResultHolder<>(portUse(level, player), player.getItemInHand(hand));
     }
 
     private InteractionResult portUse(Level level, Player player) {
@@ -147,8 +148,7 @@ public final class ZonePainterItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(ZonePainterContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));

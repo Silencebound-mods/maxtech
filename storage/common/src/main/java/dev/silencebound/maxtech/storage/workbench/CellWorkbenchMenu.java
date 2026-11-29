@@ -115,18 +115,17 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
             addSlot(new PartSlot(FIRST_FILTER + i, FILTER_X + (i % 3) * 18, FILTER_Y + (i / 3) * 18));
         }
         {
-            net.minecraft.world.Container portInventory = inventory;
+            Container portInventory = inventory;
             int portLeft = INVENTORY_X;
             int portTop = INVENTORY_Y;
             for (int portRow = 0; portRow < 3; portRow++) {
                 for (int portColumn = 0; portColumn < 9; portColumn++) {
-                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
-                            portLeft + portColumn * 18, portTop + portRow * 18));
+                    addSlot(new Slot(portInventory, portColumn + (portRow + 1) * 9, portLeft + portColumn * 18,
+                            portTop + portRow * 18));
                 }
             }
             for (int portColumn = 0; portColumn < 9; portColumn++) {
-                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
-                        portTop + 58));
+                addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, portTop + 58));
             }
         }
         addDataSlot(notice);

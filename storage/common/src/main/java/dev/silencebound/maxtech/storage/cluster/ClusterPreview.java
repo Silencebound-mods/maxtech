@@ -4,8 +4,8 @@ import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
-import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.ControllerBlock;
+import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCluster;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuPart;
@@ -14,14 +14,15 @@ import dev.silencebound.maxtech.storage.crafting.cpu.CpuStats;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import io.netty.handler.codec.DecoderException;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
-import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
@@ -203,7 +204,7 @@ public final class ClusterPreview {
 
     /** Sends {@code player} the preview for what they hold, at most once per {@link #REQUEST_TICKS}. */
     static void answer(ServerPlayer player) {
-        long now = java.util.Objects.requireNonNull(player.level().getServer()).getTickCount();
+        long now = Objects.requireNonNull(player.level().getServer()).getTickCount();
         Long last = LAST.get(player);
         // A little slack, so a client asking exactly every REQUEST_TICKS is never turned away.
         if (last != null && now - last < REQUEST_TICKS / 2) {

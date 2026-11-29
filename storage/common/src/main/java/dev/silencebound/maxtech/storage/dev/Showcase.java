@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.dev;
 
+import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
@@ -545,10 +546,9 @@ public final class Showcase {
                             container.clearContent();
                         }
                         {
-                            net.minecraft.core.BlockPos portPos = pos;
-                            dev.silencebound.maxtech.lib.shim.saving.PortSaving
-                                    .withoutSideEffects(() -> level.setBlock(portPos, Blocks.AIR.defaultBlockState(),
-                                            Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS));
+                            BlockPos portPos = pos;
+                            PortSaving.withoutSideEffects(() -> level.setBlock(portPos, Blocks.AIR.defaultBlockState(),
+                                    Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS));
                         }
                     }
                 }

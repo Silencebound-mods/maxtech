@@ -1,10 +1,11 @@
 package dev.silencebound.maxtech.storage.controller;
 
-import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
+import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -19,8 +20,7 @@ public final class ControllerItem extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
         long stored = ItemEnergy.get(stack, ModDataComponents.CONTROLLER_ENERGY.get());

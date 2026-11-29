@@ -4,7 +4,9 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardSync;
+import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import java.util.List;
@@ -27,8 +29,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
-import dev.silencebound.maxtech.storage.label.LabelMenu;
-import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import org.jspecify.annotations.Nullable;
 
 /**

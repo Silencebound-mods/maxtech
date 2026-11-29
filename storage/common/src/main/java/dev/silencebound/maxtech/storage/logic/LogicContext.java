@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic;
 
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -199,7 +200,7 @@ public interface LogicContext<K> {
      * Adds the items a For each node goes through for {@code key} to {@code out}, while it holds fewer than
      * {@code max}: each item of an item tag in the tag's order, or the item itself. By default the key itself.
      */
-    default void eachItem(K key, java.util.List<K> out, int max) {
+    default void eachItem(K key, List<K> out, int max) {
         if (out.size() < max) {
             out.add(key);
         }
@@ -210,7 +211,7 @@ public interface LogicContext<K> {
      * order, only those the keeper runs: within {@code crafting.stockKeeperRules} and not switched off) to {@code out},
      * while it holds fewer than {@code max}. None by default.
      */
-    default void stockItems(String label, java.util.List<K> out, int max) {
+    default void stockItems(String label, List<K> out, int max) {
     }
 
     /** Most items one run goes through over all its For each nodes ({@code logic.forEachMaxItems}). */

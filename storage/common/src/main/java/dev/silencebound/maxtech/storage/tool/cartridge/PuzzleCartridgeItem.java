@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -22,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -74,9 +76,8 @@ public final class PuzzleCartridgeItem extends Item {
     }
 
     @Override
-    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
-            Player player, InteractionHand hand) {
-        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return new InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
     }
 
     private InteractionResult portUse(Player player, InteractionHand hand) {
@@ -140,8 +141,8 @@ public final class PuzzleCartridgeItem extends Item {
                 stack.shrink(1);
                 long points = CartridgeCredit.points(Research.pointsPerToken(),
                         StorageServerConfig.CARTRIDGE_CREDIT_PERCENT.getAsInt());
-                Research.addPoints(java.util.Objects.requireNonNull(player.level().getServer()),
-                        Research.team(player, false), points);
+                Research.addPoints(Objects.requireNonNull(player.level().getServer()), Research.team(player, false),
+                        points);
                 player.sendSystemMessage(Component.translatable(SOLVED_KEY, points));
                 return;
             }
@@ -149,8 +150,7 @@ public final class PuzzleCartridgeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> builder = portLines::add;
         builder.accept(Component.translatable(DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));
         CartridgeData data = stack.get(ModDataComponents.CARTRIDGE.get());

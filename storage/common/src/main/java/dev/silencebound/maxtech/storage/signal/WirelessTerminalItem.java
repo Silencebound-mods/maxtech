@@ -1,16 +1,16 @@
 package dev.silencebound.maxtech.storage.signal;
 
+import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBar;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipSection;
 import dev.silencebound.maxtech.lib.api.text.TooltipState;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
-import dev.silencebound.maxtech.storage.energy.ItemEnergy;
-import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
@@ -18,16 +18,19 @@ import dev.silencebound.maxtech.storage.research.ResearchNode;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import dev.silencebound.maxtech.storage.terminal.NetworkTerminal;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -135,7 +138,7 @@ public final class WirelessTerminalItem extends Item {
      * loaded.
      */
     public static @Nullable ControllerBlockEntity core(ServerPlayer player, GlobalPos link) {
-        ServerLevel level = java.util.Objects.requireNonNull(player.level().getServer()).getLevel(link.dimension());
+        ServerLevel level = Objects.requireNonNull(player.level().getServer()).getLevel(link.dimension());
         BlockPos pos = link.pos();
         return level != null && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ControllerBlockEntity block
                 ? block.primary()
@@ -176,9 +179,8 @@ public final class WirelessTerminalItem extends Item {
     }
 
     @Override
-    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
-            Player player, InteractionHand hand) {
-        return new net.minecraft.world.InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return new InteractionResultHolder<>(portUse(player, hand), player.getItemInHand(hand));
     }
 
     private InteractionResult portUse(Player player, InteractionHand hand) {
@@ -250,8 +252,7 @@ public final class WirelessTerminalItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
         GlobalPos link = stack.get(ModDataComponents.WIRELESS_LINK.get());

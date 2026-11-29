@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
+import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -11,11 +12,13 @@ import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.TeamCaps;
+import dev.silencebound.maxtech.storage.shim.NameCache;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
@@ -186,7 +189,7 @@ public final class JobNotices {
      */
     public static void loggedIn(ServerPlayer player) {
         UUID id = player.getUUID();
-        for (ServerLevel level : java.util.Objects.requireNonNull(player.level().getServer()).getAllLevels()) {
+        for (ServerLevel level : Objects.requireNonNull(player.level().getServer()).getAllLevels()) {
             for (CraftingJob job : CraftingJobs.get(level).all()) {
                 if (!job.requester().filter(id::equals).isPresent() || job.state().finished()) {
                     continue;
@@ -212,7 +215,7 @@ public final class JobNotices {
      */
     public static void loggedOut(ServerPlayer player) {
         UUID id = player.getUUID();
-        for (ServerLevel level : java.util.Objects.requireNonNull(player.level().getServer()).getAllLevels()) {
+        for (ServerLevel level : Objects.requireNonNull(player.level().getServer()).getAllLevels()) {
             Object2ObjectOpenHashMap<UUID, JobNotice> last = LAST.get(level);
             if (last == null) {
                 continue;
@@ -290,8 +293,7 @@ public final class JobNotices {
         if (player != null) {
             return player.getGameProfile().getName();
         }
-        return dev.silencebound.maxtech.storage.shim.NameCache.of(level.getServer()).get(id)
-                .map(com.mojang.authlib.GameProfile::getName).orElse(id.toString().substring(0, 8));
+        return NameCache.of(level.getServer()).get(id).map(GameProfile::getName).orElse(id.toString().substring(0, 8));
     }
 
     private static void send(ServerPlayer player, JobToastPayload payload) {

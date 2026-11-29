@@ -15,11 +15,11 @@ import dev.silencebound.maxtech.storage.research.puzzle.PuzzleSessions;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleType;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleTypes;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
-import org.jspecify.annotations.Nullable;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -27,6 +27,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The research rules (PRD 7.2, Research; owner decisions 2026-10-03): a node completes by any one of its options once
@@ -120,7 +121,7 @@ public final class Research {
 
     /** {@code player}'s team; see {@link ResearchData#team(ServerPlayer, boolean)}. */
     public static ResearchTeam team(ServerPlayer player, boolean recheck) {
-        return data(java.util.Objects.requireNonNull(player.level().getServer())).team(player, recheck);
+        return data(Objects.requireNonNull(player.level().getServer())).team(player, recheck);
     }
 
     /** Whether {@code entry} is complete for {@code team}. */
@@ -307,7 +308,7 @@ public final class Research {
      * player's team.
      */
     public static Result startPuzzle(ServerPlayer player, ResourceLocation node, int option) {
-        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
+        MinecraftServer server = Objects.requireNonNull(player.level().getServer());
         ResearchTeam team = team(player, false);
         ResearchTree.Entry entry = tree(server).node(node);
         Result refused = refusal(server, team, entry);
@@ -342,7 +343,7 @@ public final class Research {
     /** A solved puzzle completes its node when the node still offers that puzzle at that difficulty. */
     private static void puzzleSolved(ServerPlayer player, ResourceLocation node, ResourceLocation puzzle,
             int difficulty) {
-        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
+        MinecraftServer server = Objects.requireNonNull(player.level().getServer());
         ResearchTeam team = team(player, false);
         ResearchTree.Entry entry = tree(server).node(node);
         if (refusal(server, team, entry) != null || entry == null) {
@@ -377,7 +378,7 @@ public final class Research {
         if (!active()) {
             return;
         }
-        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
+        MinecraftServer server = Objects.requireNonNull(player.level().getServer());
         ResearchTeam team = team(player, false);
         if (team.advancements.add(id)) {
             team.dirty();

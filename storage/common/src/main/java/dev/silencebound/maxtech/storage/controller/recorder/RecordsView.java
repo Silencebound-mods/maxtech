@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.controller.recorder;
 
+import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -13,6 +14,7 @@ import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkHistory;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
+import dev.silencebound.maxtech.storage.shim.NameCache;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.ArrayList;
@@ -212,8 +214,7 @@ public record RecordsView(int flags, int page, Telemetry telemetry, Ledger ledge
             if (online != null) {
                 return online.getGameProfile().getName();
             }
-            Optional<com.mojang.authlib.GameProfile> cached = dev.silencebound.maxtech.storage.shim.NameCache.of(server)
-                    .get(player);
+            Optional<GameProfile> cached = NameCache.of(server).get(player);
             if (cached.isPresent()) {
                 return cached.get().getName();
             }

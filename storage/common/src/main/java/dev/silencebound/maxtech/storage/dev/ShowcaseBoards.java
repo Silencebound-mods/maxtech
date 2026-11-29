@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.dev;
 
-import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
-import dev.silencebound.maxtech.storage.display.DisplayText;
 import dev.silencebound.maxtech.storage.dev.ShowcaseSteps.Check;
 import dev.silencebound.maxtech.storage.dev.ShowcaseSteps.Step;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
+import dev.silencebound.maxtech.storage.display.DisplayText;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -212,14 +212,11 @@ public final class ShowcaseBoards {
                 boolean done = board.states[i] == Check.DONE;
                 String command = "/maxtech_storage steps tick " + board.panel.getX() + " " + board.panel.getY() + " "
                         + board.panel.getZ() + " " + (i + 1);
-                line = Component.empty()
-                        .append(Component.translatable(done ? Showcase.Messages.UNTICK : Showcase.Messages.TICK)
-                                .withStyle(style -> style.withColor(ChatFormatting.GOLD)
-                                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
-                                                net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, command))
-                                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
-                                                net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
-                                                Component.literal(command)))))
+                line = Component.empty().append(Component
+                        .translatable(done ? Showcase.Messages.UNTICK : Showcase.Messages.TICK)
+                        .withStyle(style -> style.withColor(ChatFormatting.GOLD)
+                                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command)).withHoverEvent(
+                                        new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(command)))))
                         .append(" ").append(line);
             }
             lines.add(line);

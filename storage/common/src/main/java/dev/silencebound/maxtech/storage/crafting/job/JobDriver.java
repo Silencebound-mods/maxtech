@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDispatcher;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
+import dev.silencebound.maxtech.storage.shim.Remainders;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.List;
@@ -468,8 +469,7 @@ public final class JobDriver {
             } else if (PatternTable.hasRemainders(pattern)) {
                 for (Object2LongMap.Entry<StackKey> entry : sent.object2LongEntrySet()) {
                     if (entry.getKey() instanceof ItemKey item && input.ingredient().matches(item)) {
-                        ItemStackTemplate remainder = dev.silencebound.maxtech.storage.shim.Remainders
-                                .of(item.toStack(1));
+                        ItemStackTemplate remainder = Remainders.of(item.toStack(1));
                         if (remainder != null) {
                             run.extras.addTo(ItemKey.of(remainder.item().value(), remainder.components()),
                                     saturated(remainder.count(), saturated(input.amount(), crafts)));

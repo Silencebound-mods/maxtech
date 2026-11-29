@@ -1,110 +1,113 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
-import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
-import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
-import it.unimi.dsi.fastutil.objects.Object2LongMap;
-import it.unimi.dsi.fastutil.objects.Object2LongSortedMap;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.energy.FeBuffer;
-import dev.silencebound.maxtech.storage.crafting.job.JobState;
-import dev.silencebound.maxtech.storage.network.ByteCapacity;
-import dev.silencebound.maxtech.storage.network.EnergyWatcher;
-import dev.silencebound.maxtech.storage.network.NetworkController;
-import dev.silencebound.maxtech.storage.network.NetworkEnergyCell;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
+import dev.silencebound.maxtech.lib.energy.FeBuffer;
+import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
+import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
 import dev.silencebound.maxtech.storage.condition.ConditionDevice;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
+import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
+import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
+import dev.silencebound.maxtech.storage.crafting.job.JobState;
+import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafts;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperWorker;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
-import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
-import dev.silencebound.maxtech.storage.storageblock.StorageBlockEntity;
-import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
-import dev.silencebound.maxtech.storage.port.PortDevice;
-import dev.silencebound.maxtech.storage.port.PortFilter;
-import dev.silencebound.maxtech.storage.port.PortMode;
 import dev.silencebound.maxtech.storage.display.DisplayDevice;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayText;
-import dev.silencebound.maxtech.storage.network.AccessLevel;
-import dev.silencebound.maxtech.storage.network.NetworkAccess;
-import dev.silencebound.maxtech.storage.world.WorldActors;
-import java.util.WeakHashMap;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.storage.logic.LogicLang;
-import dev.silencebound.maxtech.storage.logic.NetworkRef;
-import dev.silencebound.maxtech.storage.network.NetworkNames;
-import dev.silencebound.maxtech.storage.network.LogicMover;
-import dev.silencebound.maxtech.storage.network.NetworkNotices;
-import dev.silencebound.maxtech.storage.priority.PriorityControl;
-import dev.silencebound.maxtech.storage.priority.Prioritized;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.display.task.TaskBoards;
 import dev.silencebound.maxtech.storage.display.task.TaskNames;
-import net.minecraft.server.MinecraftServer;
-import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
-import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
-import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
+import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.logic.CompileResult;
 import dev.silencebound.maxtech.storage.logic.CompiledGraph;
-import dev.silencebound.maxtech.storage.sensor.SensorTexts;
+import dev.silencebound.maxtech.storage.logic.GraphChange;
 import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicCompiler;
-import dev.silencebound.maxtech.storage.logic.SettingSpec;
 import dev.silencebound.maxtech.storage.logic.LogicContext;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
+import dev.silencebound.maxtech.storage.logic.LogicLang;
 import dev.silencebound.maxtech.storage.logic.LogicMemory;
-import dev.silencebound.maxtech.storage.logic.RuleCalls;
-import dev.silencebound.maxtech.storage.logic.GraphChange;
-import dev.silencebound.maxtech.storage.logic.Parameters;
-import dev.silencebound.maxtech.storage.logic.SettingValue;
-import dev.silencebound.maxtech.storage.network.ItemMoveListener;
-import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import dev.silencebound.maxtech.storage.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
+import dev.silencebound.maxtech.storage.logic.Parameters;
 import dev.silencebound.maxtech.storage.logic.Pools;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import dev.silencebound.maxtech.storage.logic.RuleCalls;
+import dev.silencebound.maxtech.storage.logic.SettingSpec;
+import dev.silencebound.maxtech.storage.logic.SettingValue;
 import dev.silencebound.maxtech.storage.logic.Watch;
 import dev.silencebound.maxtech.storage.logic.WatchKind;
+import dev.silencebound.maxtech.storage.network.AccessLevel;
+import dev.silencebound.maxtech.storage.network.ByteCapacity;
 import dev.silencebound.maxtech.storage.network.ContentsWatcher;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
+import dev.silencebound.maxtech.storage.network.EnergyWatcher;
+import dev.silencebound.maxtech.storage.network.ItemMoveListener;
 import dev.silencebound.maxtech.storage.network.KeyListener;
+import dev.silencebound.maxtech.storage.network.LogicMover;
+import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import dev.silencebound.maxtech.storage.network.NetworkController;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
-import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.NetworkEnergyCell;
+import dev.silencebound.maxtech.storage.network.NetworkNames;
+import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkProfiler;
-import dev.silencebound.maxtech.storage.network.ProfileTally;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.PowerPriority;
+import dev.silencebound.maxtech.storage.network.ProfileTally;
 import dev.silencebound.maxtech.storage.network.RedstoneChannels;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.network.SwitchSource;
+import dev.silencebound.maxtech.storage.port.PortDevice;
+import dev.silencebound.maxtech.storage.port.PortFilter;
+import dev.silencebound.maxtech.storage.port.PortMode;
+import dev.silencebound.maxtech.storage.priority.Prioritized;
+import dev.silencebound.maxtech.storage.priority.PriorityControl;
+import dev.silencebound.maxtech.storage.sensor.SensorTexts;
+import dev.silencebound.maxtech.storage.storageblock.StorageBlockEntity;
+import dev.silencebound.maxtech.storage.world.WorldActors;
 import it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongSortedMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -792,7 +795,7 @@ public final class LogicWorker
     /** A random rule id, not 0 and not used by any of {@code rows}. */
     private static long freshId(List<GraphSlot> rows) {
         while (true) {
-            long id = java.util.concurrent.ThreadLocalRandom.current().nextLong();
+            long id = ThreadLocalRandom.current().nextLong();
             if (id != 0 && !idTaken(rows, -1, id)) {
                 return id;
             }
@@ -901,7 +904,7 @@ public final class LogicWorker
         if (from.instance().isPresent()) {
             link = from.instance().get();
         } else if (Parameters.any(from.graph())) {
-            link = new RuleInstance(index, from.id(), java.util.Map.of());
+            link = new RuleInstance(index, from.id(), Map.of());
         } else {
             return -1;
         }
@@ -2317,7 +2320,7 @@ public final class LogicWorker
                 out.put(entry.getKey(), entry.getLongValue());
             }
         }
-        return new java.util.TreeMap<>(out);
+        return new TreeMap<>(out);
     }
 
     private boolean ruleHere(String key) {
@@ -3401,7 +3404,7 @@ public final class LogicWorker
                 key instanceof ItemKey item && item.item().builtInRegistryHolder().is(items.tag());
             case LogicKey.FluidTag fluids ->
                 key instanceof FluidKey fluid && fluid.fluid().builtInRegistryHolder().is(fluids.tag());
-            case LogicKey.Stack unused0 -> false;
+            case LogicKey.Stack stack -> false;
         };
     }
 
@@ -3494,7 +3497,7 @@ public final class LogicWorker
                 }
             }
             // A fluid tag names no items to go through.
-            case LogicKey.FluidTag unused1 -> {
+            case LogicKey.FluidTag fluidTag -> {
             }
         }
     }
@@ -4776,7 +4779,7 @@ public final class LogicWorker
         editStock(label, item, rule -> StockLogic.withAmount(rule, field, amount));
     }
 
-    private void editStock(String label, @Nullable LogicKey item, java.util.function.UnaryOperator<StockRule> edit) {
+    private void editStock(String label, @Nullable LogicKey item, UnaryOperator<StockRule> edit) {
         boolean any = false;
         int denied = 0;
         int rules = 0;

@@ -13,6 +13,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Rotation;
+import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 /**
  * The setup blueprint (M7C item 21): the item, its components and texts, and the ghost payload. The components live
@@ -32,12 +33,9 @@ public final class SetupContent {
             .register("setup_corner", () -> DataComponentType.<GlobalPos>builder().persistent(GlobalPos.CODEC)
                     .networkSynchronized(GlobalPos.STREAM_CODEC).build());
     /** How the next paste is turned; absent means not turned. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Rotation>> ROTATION = COMPONENTS.register(
-            "setup_rotation",
-            () -> DataComponentType.<Rotation>builder().persistent(Rotation.CODEC)
-                    .networkSynchronized(
-                            net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs.enumCodec(Rotation.class))
-                    .build());
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Rotation>> ROTATION = COMPONENTS
+            .register("setup_rotation", () -> DataComponentType.<Rotation>builder().persistent(Rotation.CODEC)
+                    .networkSynchronized(NeoForgeStreamCodecs.enumCodec(Rotation.class)).build());
 
     public static final RegistryEntry<Item, SetupBlueprintItem> ITEM = ModContent.CONTENT
             .item("setup_blueprint", SetupBlueprintItem::new)

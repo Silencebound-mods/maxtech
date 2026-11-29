@@ -13,9 +13,10 @@ import dev.silencebound.maxtech.storage.crafting.terminal.PatternDraft;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.part.CablePart;
+import dev.silencebound.maxtech.storage.part.CableParts;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -29,6 +30,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -119,16 +121,15 @@ public final class MachineExport {
     /** One recipe input as a draft input: the tag it came from, else its first item; a catalyst comes back. */
     private static PatternDraft.@Nullable Input input(ItemInput input) {
         Optional<Holder<Item>> holder = (input.ingredient().hasNoItems()
-                ? Optional.<net.minecraft.world.item.ItemStack>empty()
-                : java.util.Arrays.stream(input.ingredient().getItems()).findFirst())
-                .map(net.minecraft.world.item.ItemStack::getItemHolder);
+                ? Optional.<ItemStack>empty()
+                : Arrays.stream(input.ingredient().getItems()).findFirst()).map(ItemStack::getItemHolder);
         if (holder.isEmpty()) {
             return null;
         }
         Item first = holder.get().value();
         Optional<PatternIngredient> tag = Optional.empty();
-        if (input.ingredient().getValues().length == 1 && input.ingredient()
-                .getValues()[0] instanceof net.minecraft.world.item.crafting.Ingredient.TagValue(TagKey<Item> key)) {
+        if (input.ingredient().getValues().length == 1
+                && input.ingredient().getValues()[0] instanceof Ingredient.TagValue(TagKey<Item> key)) {
             tag = Optional.of(new PatternIngredient.ItemTag(key));
         }
         return new PatternDraft.Input(ItemKey.of(first), input.count(), tag, false, Optional.empty(),

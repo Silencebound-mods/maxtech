@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem.Reach;
+import java.util.Locale;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.world.inventory.MenuType;
@@ -109,7 +110,7 @@ public final class RemoteContent {
 
     /** The screen's subtitle for a remote that does not reach its network for {@code reach}. */
     public static String subtitleKey(Reach reach) {
-        return gui("subtitle." + reach.name().toLowerCase(java.util.Locale.ROOT));
+        return gui("subtitle." + reach.name().toLowerCase(Locale.ROOT));
     }
 
     private static String gui(String path) {

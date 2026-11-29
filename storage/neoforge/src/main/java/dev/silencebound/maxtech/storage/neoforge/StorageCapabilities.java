@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
 import dev.silencebound.maxtech.lib.info.InfoLookups;
 import dev.silencebound.maxtech.lib.neoforge.platform.NeoForgeBlockLookup;
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
@@ -16,7 +17,6 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import org.jspecify.annotations.Nullable;
 

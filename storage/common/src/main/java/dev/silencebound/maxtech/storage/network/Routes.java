@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import java.util.Arrays;
 
 /**
  * A network's routes: Lib's widest-path {@link RouteTree} from the last full rebuild, plus the nodes routed since then
@@ -265,9 +266,9 @@ final class Routes {
 
         void push(long p, long w, int d) {
             if (size == pos.length) {
-                pos = java.util.Arrays.copyOf(pos, size * 2);
-                width = java.util.Arrays.copyOf(width, size * 2);
-                depth = java.util.Arrays.copyOf(depth, size * 2);
+                pos = Arrays.copyOf(pos, size * 2);
+                width = Arrays.copyOf(width, size * 2);
+                depth = Arrays.copyOf(depth, size * 2);
             }
             int i = size++;
             set(i, p, w, d);

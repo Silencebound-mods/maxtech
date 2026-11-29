@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.iface.InterfaceCrafting;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.research.Research;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.registries.Registries;
@@ -74,7 +75,7 @@ public final class StockKeeperContent {
 
         @Override
         @SuppressWarnings("deprecation") // overriding is how items add tooltip lines; only calling it is deprecated
-        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines,
                 TooltipFlag flag) {
             Consumer<Component> lines = portLines::add;
             super.appendHoverText(stack, context, portLines, flag);

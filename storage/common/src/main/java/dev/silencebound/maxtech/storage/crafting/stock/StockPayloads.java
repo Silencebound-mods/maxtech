@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
@@ -42,12 +43,12 @@ public final class StockPayloads {
     private StockPayloads() {
     }
 
-    static final StreamCodec<RegistryFriendlyByteBuf, StockRule> RULE_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-            .composite(ByteBufCodecs.optional(StackKey.STREAM_CODEC), StockRule::key, ByteBufCodecs.VAR_LONG,
-                    StockRule::keep, ByteBufCodecs.VAR_LONG, StockRule::restart, ByteBufCodecs.VAR_LONG,
-                    StockRule::batch, ByteBufCodecs.VAR_INT, StockRule::priority, ByteBufCodecs.VAR_INT,
-                    StockRule::cpuTier, ByteBufCodecs.VAR_INT.map(StockRule.Redstone::byId, StockRule.Redstone::id),
-                    StockRule::redstone, ByteBufCodecs.BOOL, StockRule::switchedOff, StockRule::new);
+    static final StreamCodec<RegistryFriendlyByteBuf, StockRule> RULE_CODEC = StreamCodecs.composite(
+            ByteBufCodecs.optional(StackKey.STREAM_CODEC), StockRule::key, ByteBufCodecs.VAR_LONG, StockRule::keep,
+            ByteBufCodecs.VAR_LONG, StockRule::restart, ByteBufCodecs.VAR_LONG, StockRule::batch, ByteBufCodecs.VAR_INT,
+            StockRule::priority, ByteBufCodecs.VAR_INT, StockRule::cpuTier,
+            ByteBufCodecs.VAR_INT.map(StockRule.Redstone::byId, StockRule.Redstone::id), StockRule::redstone,
+            ByteBufCodecs.BOOL, StockRule::switchedOff, StockRule::new);
 
     /** Client to server: send the keepers of terminal menu {@code containerId}'s network. */
     public record Watch(int containerId) implements CustomPacketPayload {

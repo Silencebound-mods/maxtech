@@ -1,36 +1,39 @@
 package dev.silencebound.maxtech.storage.controller.module;
 
+import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
+import dev.silencebound.maxtech.storage.shim.NameCache;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringUtil;
-import net.minecraft.Util;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.scores.PlayerTeam;
-import dev.silencebound.maxtech.storage.label.LabelMenu;
 import net.minecraft.world.level.Level;
-import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import net.minecraft.world.scores.PlayerTeam;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -180,8 +183,7 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
         if (online != null) {
             return online.getGameProfile().getName();
         }
-        return dev.silencebound.maxtech.storage.shim.NameCache.of(server).get(id)
-                .map(com.mojang.authlib.GameProfile::getName).orElse(id.toString().substring(0, 8));
+        return NameCache.of(server).get(id).map(GameProfile::getName).orElse(id.toString().substring(0, 8));
     }
 
     /** Opens {@code core}'s security screen for {@code player}, who clicked the module at {@code module}. */
@@ -279,7 +281,7 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
         if (current == null || !StringUtil.isValidPlayerName(name) || !stillValid(player)) {
             return;
         }
-        MinecraftServer server = java.util.Objects.requireNonNull(player.level().getServer());
+        MinecraftServer server = Objects.requireNonNull(player.level().getServer());
         ServerPlayer online = server.getPlayerList().getPlayerByName(name);
         if (online != null) {
             addRule(player, online.getUUID(), online.getGameProfile().getName());
@@ -289,12 +291,11 @@ public final class SecurityMenu extends AbstractContainerMenu implements LabelMe
         if (!LOOKUPS.add(requester)) {
             return;
         }
-        dev.silencebound.maxtech.storage.shim.NameCache names = dev.silencebound.maxtech.storage.shim.NameCache
-                .of(server);
+        NameCache names = NameCache.of(server);
         // The cache asks Mojang's profile service for a name it does not know, which blocks: never on the server
         // thread. The answer is applied on the server thread, and only while this screen is still open.
         // The handler takes the lookup's failure as "no such player"; nothing else is left to report.
-        CompletableFuture<?> unused0 = CompletableFuture.supplyAsync(() -> names.get(name), Util.nonCriticalIoPool())
+        CompletableFuture<?> unused = CompletableFuture.supplyAsync(() -> names.get(name), Util.nonCriticalIoPool())
                 .whenCompleteAsync((found, error) -> {
                     LOOKUPS.remove(requester);
                     if (player.containerMenu != this) {

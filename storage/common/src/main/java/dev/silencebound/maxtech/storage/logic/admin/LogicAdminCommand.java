@@ -175,10 +175,8 @@ public final class LogicAdminCommand {
             }
         }
         if (shown < pages) {
-            Component next = link(Component.translatable(NEXT_KEY), ChatFormatting.AQUA,
-                    new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,
-                            "/maxtech logic list " + sort.id() + " " + (shown + 1)),
-                    null);
+            Component next = link(Component.translatable(NEXT_KEY), ChatFormatting.AQUA, new ClickEvent(
+                    ClickEvent.Action.RUN_COMMAND, "/maxtech logic list " + sort.id() + " " + (shown + 1)), null);
             source.sendSuccess(() -> next, false);
         }
         return rows.size();
@@ -195,31 +193,26 @@ public final class LogicAdminCommand {
         String at = "/execute in " + row.dimension() + " run ";
         String target = row.pos().getX() + " " + row.pos().getY() + " " + row.pos().getZ() + " " + (row.graph() + 1);
         line.append(" ").append(link(Component.translatable(TELEPORT_KEY), ChatFormatting.AQUA,
-                new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,
+                new ClickEvent(ClickEvent.Action.RUN_COMMAND,
                         at + "tp @s " + row.pos().getX() + " " + (row.pos().getY() + 1) + " " + row.pos().getZ()),
                 Component.translatable(TELEPORT_TIP_KEY)));
         line.append(" ")
                 .append(link(Component.translatable(INFO_KEY), ChatFormatting.AQUA,
-                        new net.minecraft.network.chat.ClickEvent(
-                                net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,
-                                at + "maxtech logic info " + target),
+                        new ClickEvent(ClickEvent.Action.RUN_COMMAND, at + "maxtech logic info " + target),
                         Component.translatable(INFO_TIP_KEY)));
         boolean off = status == LogicWorker.Status.DISABLED;
-        line.append(" ").append(link(Component.translatable(off ? RESUME_KEY : PAUSE_KEY), ChatFormatting.GOLD,
-                new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
-                        at + "maxtech logic " + (off ? "resume " : "pause ") + target),
-                Component.translatable(SWITCH_TIP_KEY)));
+        line.append(" ")
+                .append(link(Component.translatable(off ? RESUME_KEY : PAUSE_KEY), ChatFormatting.GOLD,
+                        new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND,
+                                at + "maxtech logic " + (off ? "resume " : "pause ") + target),
+                        Component.translatable(SWITCH_TIP_KEY)));
         return line;
     }
 
     private static MutableComponent link(Component text, ChatFormatting colour, ClickEvent click,
             @Nullable Component tip) {
-        return text.copy()
-                .withStyle(style -> style.withColor(colour).withClickEvent(click)
-                        .withHoverEvent(tip == null
-                                ? null
-                                : new net.minecraft.network.chat.HoverEvent(
-                                        net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, tip)));
+        return text.copy().withStyle(style -> style.withColor(colour).withClickEvent(click)
+                .withHoverEvent(tip == null ? null : new HoverEvent(HoverEvent.Action.SHOW_TEXT, tip)));
     }
 
     private static ChatFormatting colour(LogicWorker.Status status) {

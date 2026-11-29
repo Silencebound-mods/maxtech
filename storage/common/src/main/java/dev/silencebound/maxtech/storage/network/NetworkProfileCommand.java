@@ -157,11 +157,12 @@ public final class NetworkProfileCommand {
                     time(report, row.nanos()), share(report, row.nanos()), InfoFormat.number(row.runs()));
             teleport(line, row.dimension(), row.pos());
             BlockPos pos = row.pos();
-            line.append(" ").append(link(Component.translatable(INFO_KEY),
-                    new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,
-                            "/execute in " + row.dimension() + " run maxtech logic info " + pos.getX() + " "
-                                    + pos.getY() + " " + pos.getZ() + " " + (row.rule() + 1)),
-                    Component.translatable(INFO_TIP_KEY)));
+            line.append(" ")
+                    .append(link(Component.translatable(INFO_KEY),
+                            new ClickEvent(ClickEvent.Action.RUN_COMMAND,
+                                    "/execute in " + row.dimension() + " run maxtech logic info " + pos.getX() + " "
+                                            + pos.getY() + " " + pos.getZ() + " " + (row.rule() + 1)),
+                            Component.translatable(INFO_TIP_KEY)));
             send(source, line);
         }
     }
@@ -176,18 +177,16 @@ public final class NetworkProfileCommand {
 
     /** Appends a link that teleports the reader to just above {@code pos} in {@code dimension}. */
     private static MutableComponent teleport(MutableComponent line, String dimension, BlockPos pos) {
-        return line.append(" ").append(link(Component.translatable(TELEPORT_KEY),
-                new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND,
-                        "/execute in " + dimension + " run tp @s " + pos.getX() + " " + (pos.getY() + 1) + " "
-                                + pos.getZ()),
-                Component.translatable(TELEPORT_TIP_KEY)));
+        return line.append(" ")
+                .append(link(Component.translatable(TELEPORT_KEY),
+                        new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/execute in " + dimension + " run tp @s "
+                                + pos.getX() + " " + (pos.getY() + 1) + " " + pos.getZ()),
+                        Component.translatable(TELEPORT_TIP_KEY)));
     }
 
     private static MutableComponent link(Component text, ClickEvent click, Component tip) {
-        return text.copy()
-                .withStyle(style -> style.withColor(ChatFormatting.AQUA).withClickEvent(click)
-                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
-                                net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, tip)));
+        return text.copy().withStyle(style -> style.withColor(ChatFormatting.AQUA).withClickEvent(click)
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, tip)));
     }
 
     private static String time(NetworkProfiler.Report report, long nanos) {

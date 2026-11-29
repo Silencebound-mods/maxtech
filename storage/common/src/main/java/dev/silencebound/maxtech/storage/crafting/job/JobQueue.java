@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import it.unimi.dsi.fastutil.objects.Object2LongSortedMap;
 import it.unimi.dsi.fastutil.objects.Object2LongSortedMaps;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;

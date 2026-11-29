@@ -1,13 +1,14 @@
 package dev.silencebound.maxtech.storage.crafting.request;
 
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
+import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -153,12 +154,11 @@ public final class RequestPayloads {
             boolean mine, long cpu, int cpuTier) {
         /** {@link #cpu} of a job no CPU runs. */
         public static final long NO_CPU = Long.MIN_VALUE;
-        public static final StreamCodec<RegistryFriendlyByteBuf, JobSummary> CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(UUIDUtil.STREAM_CODEC, JobSummary::id, StackKey.STREAM_CODEC, JobSummary::key,
-                        ByteBufCodecs.VAR_LONG, JobSummary::amount, STATE_CODEC, JobSummary::state,
-                        ByteBufCodecs.VAR_LONG, JobSummary::crafts, ByteBufCodecs.VAR_LONG, JobSummary::remaining,
-                        ByteBufCodecs.BOOL, JobSummary::mine, ByteBufCodecs.VAR_LONG, JobSummary::cpu,
-                        ByteBufCodecs.VAR_INT, JobSummary::cpuTier, JobSummary::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, JobSummary> CODEC = StreamCodecs.composite(
+                UUIDUtil.STREAM_CODEC, JobSummary::id, StackKey.STREAM_CODEC, JobSummary::key, ByteBufCodecs.VAR_LONG,
+                JobSummary::amount, STATE_CODEC, JobSummary::state, ByteBufCodecs.VAR_LONG, JobSummary::crafts,
+                ByteBufCodecs.VAR_LONG, JobSummary::remaining, ByteBufCodecs.BOOL, JobSummary::mine,
+                ByteBufCodecs.VAR_LONG, JobSummary::cpu, ByteBufCodecs.VAR_INT, JobSummary::cpuTier, JobSummary::new);
 
         /** Whether a CPU runs it. */
         public boolean onCpu() {

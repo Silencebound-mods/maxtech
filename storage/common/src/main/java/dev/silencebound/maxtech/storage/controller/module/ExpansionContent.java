@@ -16,7 +16,9 @@ import dev.silencebound.maxtech.storage.energy.EnergyCellBlockEntity;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -181,16 +183,16 @@ public final class ExpansionContent {
         return new ExpansionBlockEntity(pos, state);
     }
 
-    private static java.util.Set<Block> devices() {
-        java.util.Set<Block> blocks = new java.util.LinkedHashSet<>();
+    private static Set<Block> devices() {
+        Set<Block> blocks = new LinkedHashSet<>();
         for (BlockEntry<ServiceDeviceBlock, ExpansionItem> entry : DEVICES) {
             blocks.add(entry.get());
         }
         return blocks;
     }
 
-    private static java.util.Set<Block> blocks() {
-        java.util.Set<Block> blocks = new java.util.LinkedHashSet<>();
+    private static Set<Block> blocks() {
+        Set<Block> blocks = new LinkedHashSet<>();
         for (BlockEntry<ExpansionBlock, ExpansionItem> entry : ALL) {
             blocks.add(entry.get());
         }

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.probe;
 
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -27,12 +28,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record ProbeSamplePayload(int containerId, int load, long rate, boolean energy, long supply, long demand,
         long received) implements CustomPacketPayload {
     public static final Type<ProbeSamplePayload> TYPE = new Type<>(MaxtechStorage.id("probe_sample"));
-    public static final StreamCodec<FriendlyByteBuf, ProbeSamplePayload> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-            .composite(ByteBufCodecs.VAR_INT, ProbeSamplePayload::containerId, ByteBufCodecs.VAR_INT,
-                    ProbeSamplePayload::load, ByteBufCodecs.VAR_LONG, ProbeSamplePayload::rate, ByteBufCodecs.BOOL,
-                    ProbeSamplePayload::energy, ByteBufCodecs.VAR_LONG, ProbeSamplePayload::supply,
-                    ByteBufCodecs.VAR_LONG, ProbeSamplePayload::demand, ByteBufCodecs.VAR_LONG,
-                    ProbeSamplePayload::received, ProbeSamplePayload::new);
+    public static final StreamCodec<FriendlyByteBuf, ProbeSamplePayload> STREAM_CODEC = StreamCodecs.composite(
+            ByteBufCodecs.VAR_INT, ProbeSamplePayload::containerId, ByteBufCodecs.VAR_INT, ProbeSamplePayload::load,
+            ByteBufCodecs.VAR_LONG, ProbeSamplePayload::rate, ByteBufCodecs.BOOL, ProbeSamplePayload::energy,
+            ByteBufCodecs.VAR_LONG, ProbeSamplePayload::supply, ByteBufCodecs.VAR_LONG, ProbeSamplePayload::demand,
+            ByteBufCodecs.VAR_LONG, ProbeSamplePayload::received, ProbeSamplePayload::new);
 
     @Override
     public Type<ProbeSamplePayload> type() {

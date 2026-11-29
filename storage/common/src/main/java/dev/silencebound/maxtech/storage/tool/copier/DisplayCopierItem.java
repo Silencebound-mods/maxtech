@@ -2,23 +2,25 @@ package dev.silencebound.maxtech.storage.tool.copier;
 
 import dev.silencebound.maxtech.storage.display.DisplayCopy;
 import dev.silencebound.maxtech.storage.display.DisplayItems;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplayPick;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
-import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.level.Level;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 
 /**
  * The display copier (display second round): sneak-use on a display copies its settings into the tool, plain use on a
@@ -32,9 +34,8 @@ public final class DisplayCopierItem extends Item {
 
     /** Sneak-use in the air starts or ends the pick mode (see the class comment). */
     @Override
-    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(Level level,
-            Player player, InteractionHand hand) {
-        return new net.minecraft.world.InteractionResultHolder<>(portUse(level, player), player.getItemInHand(hand));
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return new InteractionResultHolder<>(portUse(level, player), player.getItemInHand(hand));
     }
 
     private InteractionResult portUse(Level level, Player player) {
@@ -124,8 +125,7 @@ public final class DisplayCopierItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
-            TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines, TooltipFlag flag) {
         Consumer<Component> lines = portLines::add;
         super.appendHoverText(stack, context, portLines, flag);
         lines.accept(Component.translatable(CopierContent.DESCRIPTION_KEY).withStyle(ChatFormatting.GRAY));

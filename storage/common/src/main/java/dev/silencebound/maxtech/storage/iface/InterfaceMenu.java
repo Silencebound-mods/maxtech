@@ -1,12 +1,14 @@
 package dev.silencebound.maxtech.storage.iface;
 
-import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
 import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
+import dev.silencebound.maxtech.storage.label.LabelMenu;
+import dev.silencebound.maxtech.storage.network.NetworkAccess;
+import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.redstone.RedstoneSync;
-import java.util.function.BooleanSupplier;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -23,8 +25,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
-import dev.silencebound.maxtech.storage.label.LabelMenu;
-import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -79,18 +79,17 @@ public final class InterfaceMenu extends AbstractContainerMenu implements LabelM
         // Shown in the screen's upgrades flyout (B09 item 21b).
         addSlot(new CardSlot(card, DeviceTabLayout.slotX(WIDTH, 0), DeviceTabLayout.slotY(0), cardShown));
         {
-            net.minecraft.world.Container portInventory = inventory;
+            Container portInventory = inventory;
             int portLeft = INVENTORY_X;
             int portTop = INVENTORY_Y;
             for (int portRow = 0; portRow < 3; portRow++) {
                 for (int portColumn = 0; portColumn < 9; portColumn++) {
-                    addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn + (portRow + 1) * 9,
-                            portLeft + portColumn * 18, portTop + portRow * 18));
+                    addSlot(new Slot(portInventory, portColumn + (portRow + 1) * 9, portLeft + portColumn * 18,
+                            portTop + portRow * 18));
                 }
             }
             for (int portColumn = 0; portColumn < 9; portColumn++) {
-                addSlot(new net.minecraft.world.inventory.Slot(portInventory, portColumn, portLeft + portColumn * 18,
-                        portTop + 58));
+                addSlot(new Slot(portInventory, portColumn, portLeft + portColumn * 18, portTop + 58));
             }
         }
         for (int i = 0; i < amounts.length; i++) {

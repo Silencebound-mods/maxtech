@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.content.RecipeContext;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -71,9 +72,8 @@ public final class MachineContent {
             if (kind.processes()) {
                 ResourceLocation id = MaxtechStorage.id(kind.id());
                 RECIPE_TYPES.put(kind, TYPES.register(kind.id(), () -> RecipeType.simple(id)));
-                RECIPE_SERIALIZERS.put(kind,
-                        SERIALIZERS.register(kind.id(), () -> dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers
-                                .of(StorageMachineRecipe.codec(kind), StorageMachineRecipe.streamCodec(kind))));
+                RECIPE_SERIALIZERS.put(kind, SERIALIZERS.register(kind.id(), () -> RecipeSerializers
+                        .of(StorageMachineRecipe.codec(kind), StorageMachineRecipe.streamCodec(kind))));
             }
         }
         ModContent.CONTENT.itemTag(MASKS, MaterialTags.component("logic_mask"), MaterialTags.component("memory_mask"),

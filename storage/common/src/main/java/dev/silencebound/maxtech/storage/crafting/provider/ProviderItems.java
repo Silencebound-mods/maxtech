@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -17,9 +18,7 @@ public final class ProviderItems {
     /** How many patterns the item holds, whether blocking is off and its lock mode. */
     public static void appendTooltip(ItemStack stack, Consumer<Component> lines) {
         ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
-        long held = contents == null
-                ? 0
-                : contents.nonEmptyStream().map(net.minecraft.world.item.ItemStack::copy).count();
+        long held = contents == null ? 0 : contents.nonEmptyStream().map(ItemStack::copy).count();
         if (held > 0) {
             lines.accept(Component.translatable(ProviderContent.TOOLTIP_PATTERNS_KEY, held));
         }
@@ -40,7 +39,7 @@ public final class ProviderItems {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines,
                 TooltipFlag flag) {
             Consumer<Component> lines = portLines::add;
             super.appendHoverText(stack, context, portLines, flag);

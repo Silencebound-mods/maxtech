@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.overview;
 
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
@@ -126,11 +127,11 @@ public final class CrafterManager {
      */
     public record Provider(BlockPos pos, Direction facing, boolean part, DeviceLabel label, int usable,
             boolean editable, List<StackKey> outputs) {
-        static final StreamCodec<RegistryFriendlyByteBuf, Provider> CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(BlockPos.STREAM_CODEC, Provider::pos, Direction.STREAM_CODEC, Provider::facing,
-                        ByteBufCodecs.BOOL, Provider::part, DeviceLabel.STREAM_CODEC, Provider::label,
-                        ByteBufCodecs.VAR_INT, Provider::usable, ByteBufCodecs.BOOL, Provider::editable,
-                        StackKey.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_OUTPUTS)), Provider::outputs, Provider::new);
+        static final StreamCodec<RegistryFriendlyByteBuf, Provider> CODEC = StreamCodecs.composite(
+                BlockPos.STREAM_CODEC, Provider::pos, Direction.STREAM_CODEC, Provider::facing, ByteBufCodecs.BOOL,
+                Provider::part, DeviceLabel.STREAM_CODEC, Provider::label, ByteBufCodecs.VAR_INT, Provider::usable,
+                ByteBufCodecs.BOOL, Provider::editable, StackKey.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_OUTPUTS)),
+                Provider::outputs, Provider::new);
 
         /** Whether this row names the provider at {@code pos} facing {@code facing}. */
         public boolean is(BlockPos at, Direction side) {

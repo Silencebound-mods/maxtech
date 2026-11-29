@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.priority.Prioritized;
 import dev.silencebound.maxtech.storage.registry.ModContent;
+import dev.silencebound.maxtech.storage.shim.ComponentPatches;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
 import dev.silencebound.maxtech.storage.tool.blueprint.DeviceSettings;
@@ -104,8 +105,8 @@ public final class LabelCopy {
         Blueprint blueprint = null;
         if (source instanceof SettingsCopyable copyable) {
             DeviceSettings settings = copyable.copyableSettings();
-            blueprint = new Blueprint(settings.kind(), dev.silencebound.maxtech.storage.shim.ComponentPatches
-                    .set(DataComponentPatch.builder(), settings.copy().get()).build());
+            blueprint = new Blueprint(settings.kind(),
+                    ComponentPatches.set(DataComponentPatch.builder(), settings.copy().get()).build());
         }
         boolean hasPriority = source instanceof Prioritized;
         int priority = source instanceof Prioritized prioritized ? prioritized.priority() : 0;

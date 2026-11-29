@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -37,7 +38,7 @@ final class ShareLimits {
         }
         long[] times = last.computeIfAbsent(player, ignored -> {
             long[] fresh = new long[KINDS];
-            java.util.Arrays.fill(fresh, Long.MIN_VALUE / 2);
+            Arrays.fill(fresh, Long.MIN_VALUE / 2);
             return fresh;
         });
         if (now >= times[kind] && now - times[kind] < interval) {

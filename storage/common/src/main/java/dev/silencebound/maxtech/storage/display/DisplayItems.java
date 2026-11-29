@@ -1,7 +1,9 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentHolder;
@@ -9,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
@@ -53,7 +54,7 @@ public final class DisplayItems {
         }
 
         @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> portLines,
+        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> portLines,
                 TooltipFlag flag) {
             Consumer<Component> lines = portLines::add;
             super.appendHoverText(stack, context, portLines, flag);
@@ -71,13 +72,13 @@ public final class DisplayItems {
         }
 
         @Override
-        public boolean hasCraftingRemainingItem(net.minecraft.world.item.ItemStack stack) {
+        public boolean hasCraftingRemainingItem(ItemStack stack) {
             return true;
         }
 
         @Override
-        public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack stack) {
-            return new net.minecraft.world.item.ItemStack(CellContent.SMALL_CELL_CASING.get());
+        public ItemStack getCraftingRemainingItem(ItemStack stack) {
+            return new ItemStack(CellContent.SMALL_CELL_CASING.get());
         }
     }
 }

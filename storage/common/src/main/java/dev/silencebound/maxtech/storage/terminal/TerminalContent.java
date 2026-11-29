@@ -1,7 +1,5 @@
 package dev.silencebound.maxtech.storage.terminal;
 
-import dev.silencebound.maxtech.storage.terminal.export.ExportOutputs;
-
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
@@ -11,10 +9,11 @@ import dev.silencebound.maxtech.lib.sync.SyncedListType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
-import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.part.PartItem;
 import dev.silencebound.maxtech.storage.part.PartType;
 import dev.silencebound.maxtech.storage.part.PartTypes;
+import dev.silencebound.maxtech.storage.registry.ModContent;
+import dev.silencebound.maxtech.storage.terminal.export.ExportOutputs;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.registries.Registries;

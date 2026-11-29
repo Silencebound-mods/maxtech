@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.sensor;
 
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -34,11 +35,11 @@ public record SensorValue(String id, Component name, long value, SensorUnit unit
     public static final int MAX_TEXT = 256;
     private static final StreamCodec<ByteBuf, SensorUnit> UNIT_CODEC = ByteBufCodecs.VAR_INT.map(SensorUnit::byId,
             SensorUnit::id);
-    public static final StreamCodec<RegistryFriendlyByteBuf, SensorValue> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-            .composite(ByteBufCodecs.stringUtf8(MAX_TEXT), SensorValue::id, ComponentSerialization.STREAM_CODEC,
-                    SensorValue::name, ByteBufCodecs.VAR_LONG, SensorValue::value, UNIT_CODEC, SensorValue::unit,
-                    ByteBufCodecs.stringUtf8(MAX_TEXT), SensorValue::text, ByteBufCodecs.stringUtf8(MAX_TEXT),
-                    SensorValue::group, ByteBufCodecs.BOOL, SensorValue::found, SensorValue::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, SensorValue> STREAM_CODEC = StreamCodecs.composite(
+            ByteBufCodecs.stringUtf8(MAX_TEXT), SensorValue::id, ComponentSerialization.STREAM_CODEC, SensorValue::name,
+            ByteBufCodecs.VAR_LONG, SensorValue::value, UNIT_CODEC, SensorValue::unit,
+            ByteBufCodecs.stringUtf8(MAX_TEXT), SensorValue::text, ByteBufCodecs.stringUtf8(MAX_TEXT),
+            SensorValue::group, ByteBufCodecs.BOOL, SensorValue::found, SensorValue::new);
 
     /** A value every block of its kind gets (not from a pack reader); always found. */
     public static SensorValue of(String id, Component name, long value, SensorUnit unit, String text) {

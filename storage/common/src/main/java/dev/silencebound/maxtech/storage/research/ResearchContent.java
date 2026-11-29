@@ -8,21 +8,22 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
-import dev.silencebound.maxtech.storage.registry.ModContent;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Rarity;
 import dev.silencebound.maxtech.storage.part.PartItem;
 import dev.silencebound.maxtech.storage.part.PartType;
 import dev.silencebound.maxtech.storage.part.PartTypes;
+import dev.silencebound.maxtech.storage.registry.ModContent;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
@@ -103,7 +104,7 @@ public final class ResearchContent {
                     "Tier " + tier + ": " + DraftTree.TIERS.get(tier));
             ModContent.CONTENT.translation(ResearchNode.tierMaterialKey(tier), DraftTree.TIER_MATERIALS.get(tier));
         }
-        java.util.Set<ResourceLocation> unlocks = new java.util.LinkedHashSet<>();
+        Set<ResourceLocation> unlocks = new LinkedHashSet<>();
         for (DraftTree.Draft draft : DraftTree.NODES) {
             unlocks.addAll(draft.node().unlocks());
         }

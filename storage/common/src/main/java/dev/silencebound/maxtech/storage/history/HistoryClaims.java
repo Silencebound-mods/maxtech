@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.history;
 
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectIterator;
 
 /**
  * The recorded series of one network, counted against {@code history.maxSeriesPerNetwork} so a network's history memory

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -56,7 +57,7 @@ public record LogicAction(int graph, Kind kind, String label, Optional<LogicKey>
     /** One line for logs and tests, such as {@code "switch_device lamps 1"}. */
     public String describe() {
         StringBuilder out = new StringBuilder(simulated ? "would " : "");
-        out.append(kind.name().toLowerCase(java.util.Locale.ROOT));
+        out.append(kind.name().toLowerCase(Locale.ROOT));
         if (!label.isEmpty()) {
             out.append(' ').append(label);
         }

@@ -2,10 +2,10 @@ package dev.silencebound.maxtech.storage.terminal.filter;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import java.util.List;
 import net.minecraft.nbt.Tag;
-import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 
 /**
  * The view filters an item terminal carries (#322): the {@code maxtech_storage:view_filters} component of a wireless

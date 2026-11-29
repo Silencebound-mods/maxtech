@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.GraphText;
 import dev.silencebound.maxtech.storage.logic.Parameters;
@@ -146,15 +147,13 @@ public final class SharePayloads {
      */
     public record TemplateInfo(ResourceLocation id, String name, String description, String category,
             Optional<ResourceLocation> icon, int nodes, List<ParamInfo> params) {
-        public static final StreamCodec<ByteBuf, TemplateInfo> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-                .composite(ResourceLocation.STREAM_CODEC, TemplateInfo::id,
-                        ByteBufCodecs.stringUtf8(LogicTemplate.MAX_NAME), TemplateInfo::name,
-                        ByteBufCodecs.stringUtf8(LogicTemplate.MAX_DESCRIPTION), TemplateInfo::description,
-                        ByteBufCodecs.stringUtf8(LogicTemplate.MAX_CATEGORY), TemplateInfo::category,
-                        ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), TemplateInfo::icon,
-                        ByteBufCodecs.VAR_INT, TemplateInfo::nodes,
-                        ParamInfo.STREAM_CODEC.apply(ByteBufCodecs.list(Parameters.MAX)), TemplateInfo::params,
-                        TemplateInfo::new);
+        public static final StreamCodec<ByteBuf, TemplateInfo> STREAM_CODEC = StreamCodecs.composite(
+                ResourceLocation.STREAM_CODEC, TemplateInfo::id, ByteBufCodecs.stringUtf8(LogicTemplate.MAX_NAME),
+                TemplateInfo::name, ByteBufCodecs.stringUtf8(LogicTemplate.MAX_DESCRIPTION), TemplateInfo::description,
+                ByteBufCodecs.stringUtf8(LogicTemplate.MAX_CATEGORY), TemplateInfo::category,
+                ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), TemplateInfo::icon, ByteBufCodecs.VAR_INT,
+                TemplateInfo::nodes, ParamInfo.STREAM_CODEC.apply(ByteBufCodecs.list(Parameters.MAX)),
+                TemplateInfo::params, TemplateInfo::new);
 
         public TemplateInfo {
             params = List.copyOf(params);

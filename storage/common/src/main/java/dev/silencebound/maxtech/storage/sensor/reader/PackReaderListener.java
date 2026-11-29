@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.storage.sensor.reader;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.shim.CodecJsonReloadListener;
 import java.util.Map;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import dev.silencebound.maxtech.storage.shim.CodecJsonReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.Logger;
 

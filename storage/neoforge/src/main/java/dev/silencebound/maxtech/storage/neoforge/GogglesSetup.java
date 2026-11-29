@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge;
 
+import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -7,7 +8,6 @@ import dev.silencebound.maxtech.storage.tool.goggles.GogglesContent;
 import dev.silencebound.maxtech.storage.tool.goggles.NetworkGogglesItem;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 

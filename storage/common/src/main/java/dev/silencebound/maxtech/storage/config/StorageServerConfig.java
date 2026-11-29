@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.config;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
-import dev.silencebound.maxtech.lib.api.config.Configs;
-import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
+import dev.silencebound.maxtech.lib.api.config.Configs;
+import dev.silencebound.maxtech.lib.api.config.PresetConfig;
+import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingMode;
@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.storage.logic.controller.SharedVariable;
 import dev.silencebound.maxtech.storage.network.ChannelMode;
 import dev.silencebound.maxtech.storage.network.Channels;
 import dev.silencebound.maxtech.storage.port.PortCards;
+import dev.silencebound.maxtech.storage.research.ResearchPreset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,12 +27,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
-import net.minecraft.resources.ResourceLocation;
-import dev.silencebound.maxtech.storage.research.ResearchPreset;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import net.minecraft.resources.ResourceLocation;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
