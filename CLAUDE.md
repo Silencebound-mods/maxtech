@@ -15,6 +15,7 @@ builds on Lib's public api only; its rules: `farms/CLAUDE.md`.
 ./gradlew :storage:neoforge:runGameTestServer -Pgametest='maxtech_storage:foo_*'   # only your tests while iterating
 ./gradlew :storage:neoforge:runData              # datagen (same for lib); commit the generated files
 ./gradlew :storage:neoforge:runClient            # dev client; /maxtech_storage showcase [<station> [here]|list|clear|reset-steps]
+./gradlew :storage:neoforge:runSuiteClient       # dev client with Storage and Farms together
 ./gradlew spotlessApply                          # format before committing
 scripts/pr.sh merge <pr>                         # wait for green CI and squash-merge (run in the background)
 ```

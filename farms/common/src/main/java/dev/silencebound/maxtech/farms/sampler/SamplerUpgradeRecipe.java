@@ -1,6 +1,12 @@
 package dev.silencebound.maxtech.farms.sampler;
 
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.resources.ResourceLocation;
 import dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,11 +23,13 @@ import org.jspecify.annotations.Nullable;
  * and the other upgrade. Only a higher tier than the sampler has applies, so an upgrade is never wasted. The grid's
  * items are consumed as for any recipe; the sampler comes back as the result, never twice.
  * <p>
- * Custom recipes have no recipe displays, so the upgrade shows none in recipe viewers.
+ * Custom recipes describe nothing to recipe viewers on 1.21.1, so Farms' JEI and REI plugins draw one page per upgrade
+ * item from {@link #displays()}.
  */
 public final class SamplerUpgradeRecipe extends CustomRecipe {
     public static final RecipeSerializer<SamplerUpgradeRecipe> SERIALIZER = RecipeSerializers
-            .of(MapCodec.unit(SamplerUpgradeRecipe::new), StreamCodec.unit(new SamplerUpgradeRecipe()));
+            .of(MapCodec.unit(SamplerUpgradeRecipe::new), StreamCodec.of((buf, recipe) -> {
+            }, buf -> new SamplerUpgradeRecipe()));
 
     public SamplerUpgradeRecipe() {
         this(CraftingBookCategory.MISC);
@@ -84,6 +92,26 @@ public final class SamplerUpgradeRecipe extends CustomRecipe {
     @Override
     public RecipeSerializer<SamplerUpgradeRecipe> getSerializer() {
         return SERIALIZER;
+    }
+
+    /** One upgrade as a recipe viewer shows it: a plain sampler plus the upgrade item makes {@code result}. */
+    public record Display(ResourceLocation id, ItemStack sampler, ItemStack upgrade, ItemStack result) {
+    }
+
+    /** One display per upgrade item, in kind then tier order. Items must be registered. */
+    public static List<Display> displays() {
+        List<Display> displays = new ArrayList<>();
+        for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
+            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+                ItemStack result = new ItemStack(FarmsContent.SAMPLER.get());
+                SamplerUpgrades.setTier(result, kind, tier);
+                ResourceLocation id = MaxtechFarms
+                        .id("sampler_upgrade/" + kind.name().toLowerCase(Locale.ROOT) + "_" + tier);
+                displays.add(new Display(id, new ItemStack(FarmsContent.SAMPLER.get()),
+                        new ItemStack(FarmsContent.upgrade(kind, tier).get()), result));
+            }
+        }
+        return displays;
     }
 
     private record Plan(ItemStack sampler, UpgradeItem upgrade) {
