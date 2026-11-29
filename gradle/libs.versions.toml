@@ -32,6 +32,9 @@ guideme = "21.1.22"
 # FTB Teams for 1.21.1 (optional team compat). All Rights Reserved: compileOnly against FTB's maven only, never
 # bundled, shaded or copied, and not in dev runs (it needs FTB Library at runtime).
 ftb-teams = "2101.1.12"
+# CC: Tweaked for 1.21.1 (optional computer peripheral, owner decision 2026-11-29). Its API is under CCPL/MPL-2.0: compiled
+# against only, never bundled; dev runtime (the mod itself) only with -PwithCc=true. From its own maven (squiddev.cc).
+cc-tweaked = "1.122.0"
 
 [libraries]
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
@@ -51,6 +54,8 @@ rhino = { module = "maven.modrinth:rhino", version.ref = "rhino" }
 jade-neoforge = { module = "maven.modrinth:jade", version.ref = "jade" }
 guideme = { module = "org.appliedenergistics:guideme", version.ref = "guideme" }
 ftb-teams-neoforge = { module = "dev.ftb.mods:ftb-teams-neoforge", version.ref = "ftb-teams" }
+cc-tweaked-api = { module = "cc.tweaked:cc-tweaked-1.21.1-forge-api", version.ref = "cc-tweaked" }
+cc-tweaked = { module = "cc.tweaked:cc-tweaked-1.21.1-forge", version.ref = "cc-tweaked" }
 
 # Plugin artifacts, consumed by build-logic.
 moddev-gradle = { module = "net.neoforged:moddev-gradle", version.ref = "moddev" }

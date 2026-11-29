@@ -13,7 +13,7 @@ dependencies {
     // the @REIPluginClient annotation.
     compileOnly(libs.rei.neoforge)
     // KubeJS and FTB Teams are compiled against only, as Lib's optional compat; Storage's own compat packages for them
-    // (and for Curios, CC: Tweaked) are not on 1.21.1 yet, so those mods do not join its dev runs.
+    // (and for Curios) are not on 1.21.1 yet, so those mods do not join its dev runs.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)
     compileOnly(libs.ftb.teams.neoforge) { isTransitive = false }
@@ -58,6 +58,15 @@ dependencies {
         gradle.startParameter.taskNames.none { it.contains("runData") }
     if (withRs) {
         runtimeOnly(refinedStorage)
+    }
+    // CC: Tweaked is optional (compat.computercraft, the computer peripheral); its API is compiled against only, never
+    // bundled. The mod itself joins the dev client, server and GameTest runs only with withCc=true (-PwithCc=true runs
+    // the cc_* GameTests, with Storage's whole suite since -Pgametest picks a namespace only); never the jar or datagen.
+    compileOnly(libs.cc.tweaked.api)
+    val withCc = providers.gradleProperty("withCc").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withCc) {
+        runtimeOnly(libs.cc.tweaked)
     }
     // Unit tests run inside FML with both mods loaded; they compile against both.
     testImplementation(project(":storage:common"))

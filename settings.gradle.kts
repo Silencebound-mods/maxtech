@@ -41,6 +41,11 @@ dependencyResolutionManagement {
             forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
             filter { includeGroup("maven.modrinth") }
         }
+        // CC: Tweaked (optional peripheral compat in Storage, compileOnly); limited to its group.
+        exclusiveContent {
+            forRepository { maven("https://maven.squiddev.cc") { name = "SquidDev" } }
+            filter { includeGroup("cc.tweaked") }
+        }
         // FTB Teams (optional team compat in Lib, compileOnly); limited to FTB's group.
         exclusiveContent {
             forRepository { maven("https://maven.ftb.dev/releases") { name = "FTB" } }
