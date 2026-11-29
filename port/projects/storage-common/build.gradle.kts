@@ -34,6 +34,8 @@ neoForge {
     version = libs.versions.neoforge.asProvider().get()
     addModdingDependenciesTo(apiSourceSet)
     addModdingDependenciesTo(sourceSets.test.get())
+    // Storage's access transformer (shim FurnaceData); it ships in neoforge's resources with the mods.toml entry.
+    accessTransformers.from(rootProject.file("out/storage/neoforge/src/main/resources/META-INF/accesstransformer.cfg"))
 }
 
 dependencies {

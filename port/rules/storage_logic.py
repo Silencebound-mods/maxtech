@@ -52,3 +52,12 @@ RULES = [
           r"net.minecraft.resources.ResourceLocation.STREAM_CODEC.map(portId -> TagKey.create(\1, portId), "
           r"TagKey::location)", files=STORAGE),
 ]
+
+# The sensor reads a block entity's saved data; a 1.21.1 furnace does not save its fuel total, so it is added from the
+# live block entity under 26.1's name (shim/FurnaceData, through Storage's access transformer).
+RULES += [
+    Regex(r"return entity\.saveWithoutMetadata\(level\.registryAccess\(\)\);",
+          "return dev.silencebound.maxtech.storage.shim.FurnaceData.withUnsaved(entity, "
+          "entity.saveWithoutMetadata(level.registryAccess()));",
+          files=(S + "sensor/SensorWorker.java",)),
+]

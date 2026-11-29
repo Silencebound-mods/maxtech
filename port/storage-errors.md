@@ -25,7 +25,7 @@ GameTests: 1,166 of 1,166 pass (1,161 with #102 merged; step 2: 1,099; this step
 The data run fixed the 26.1-format recipes, loot tables and modifiers and machine data. The last five: the hand-written
 test recipe `maxtech_test:worn_tool_sticks` goes through `rules/resources.py` like Lib's; machine export skips an
 empty tag's "Empty Tag" barrier (`hasNoItems`); the provider's no-power check asks `maxtech_lib:energy_handler` (as
-`FeLookups`); the furnace reader reads 1.21.1's NBT names (README); and the GameTest teardown clears containers before
+`FeLookups`); the furnace reader reads 1.21.1's NBT names plus the unsaved fuel total (README); and the GameTest teardown clears containers before
 removing them, so a barrel's spilled contents no longer keep a later test's collector awake. Nothing of the models and renderers has been seen in a running client.
 
 Main-seam candidates: none needed for a rule; `ScreenPainter` could draw through a Lib render api on both versions.

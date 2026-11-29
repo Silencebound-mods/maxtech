@@ -99,6 +99,8 @@ neoForge {
     version = libs.versions.neoforge.asProvider().get()
     addModdingDependenciesTo(gametest)
     addModdingDependenciesTo(sourceSets.test.get())
+    // Storage's access transformer (shim FurnaceData), from the generated resources (not this project's src)
+    accessTransformers.from(gen.resolve("main/resources/META-INF/accesstransformer.cfg"))
 
     mods {
         register("maxtech_lib") {

@@ -194,3 +194,16 @@ RULES = [
     # NeoForge 21.1's TicketSet(nonTicking, ticking); Storage's anchors ask for the non-ticking kind on both
     Regex(r"entry\.getValue\(\)\.normal\(\)", "entry.getValue().nonTicking()", files=(N + "AnchorTickets.java",)),
 ]
+
+
+def _access_transformer(text: str, rel: str) -> str:
+    if "[[accessTransformers]]" in text:
+        return text
+    return text.rstrip("\n") + '\n\n[[accessTransformers]]\nfile = "META-INF/accesstransformer.cfg"\n'
+
+
+# Storage's access transformer (shim/storage/neoforge/.../META-INF/accesstransformer.cfg, for shim/FurnaceData)
+RULES += [
+    Transform(_access_transformer, "mods.toml access transformer",
+              files=("storage/neoforge/src/main/resources/META-INF/neoforge.mods.toml",)),
+]

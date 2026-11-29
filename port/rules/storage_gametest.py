@@ -276,12 +276,6 @@ RULES = [
           r"net.minecraft.world.entity.Entity::discard);", files=GT),
 ]
 
-# the furnace reader has no burn_total on 1.21.1 (storage_datagen.py)
-RULES += [
-    Regex(r'assertValue\(helper, sensor, "data\.burn_total", 1_600\);',
-          'helper.assertFalse(sensor.found("data.burn_total"), "burn total read");', scope="all",
-          files=(G + "SensorReaderGameTests.java",)),
-]
 
 # The batch teardown clears its tests' areas with 26.1's UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS, which also keeps vanilla
 # containers from dropping their contents. Lib's withoutSideEffects (storage_api.py) only reaches Storage's own blocks,

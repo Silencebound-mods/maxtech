@@ -9,6 +9,10 @@
       "path": "BurnTime",
       "unit": "ticks"
     },
+    "burn_total": {
+      "path": "lit_total_time",
+      "unit": "ticks"
+    },
     "cook_time": {
       "path": "CookTime",
       "unit": "ticks"
