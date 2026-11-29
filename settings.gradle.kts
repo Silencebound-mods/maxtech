@@ -16,6 +16,26 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
         mavenCentral()
+        // JEI, limited to its groups so nothing else resolves from here (its runtime jar depends on mezz_config).
+        exclusiveContent {
+            forRepository { maven("https://maven.blamejared.com") { name = "BlameJared" } }
+            filter {
+                includeGroup("mezz.jei")
+                includeGroup("net.mezzdev.config")
+            }
+        }
+        // Roughly Enough Items and Cloth Config, from shedaniel's maven; Architectury from its own.
+        exclusiveContent {
+            forRepository { maven("https://maven.shedaniel.me") { name = "Shedaniel" } }
+            filter {
+                includeGroup("me.shedaniel")
+                includeGroup("me.shedaniel.cloth")
+            }
+        }
+        exclusiveContent {
+            forRepository { maven("https://maven.architectury.dev") { name = "Architectury" } }
+            filter { includeGroup("dev.architectury") }
+        }
         // Jade (M3 task 11), published on Modrinth's maven; limited to its group.
         exclusiveContent {
             forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }

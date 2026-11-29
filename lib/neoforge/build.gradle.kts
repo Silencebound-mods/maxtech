@@ -21,6 +21,8 @@ dependencies {
     }
     // The vendored transfer api's own LGPL-2.1 jar (lib/common's transferJar, lib/common/NOTICE-transfer.md).
     jarJar(project(common.path, "transferElements"))
+    // JEI is optional (compat.jei, the categories of machine recipe types); only its API is compiled against.
+    compileOnly(libs.jei.common.api)
     // KubeJS is optional (compat.kubejs, shared schema helpers); compile against it only, never bundled.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)
