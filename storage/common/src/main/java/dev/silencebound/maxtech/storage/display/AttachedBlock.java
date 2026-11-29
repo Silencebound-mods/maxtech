@@ -1,27 +1,35 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.lib.api.machine.MachineStatus;
+import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.sensor.MachineReader;
 import dev.silencebound.maxtech.storage.sensor.SensorRef;
+import it.unimi.dsi.fastutil.objects.Reference2LongMap;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
- * What a {@link DisplaySourceKind#ATTACHED} screen reads of the block behind it, through the screen's
- * {@link MachineReader} (cached lookups, the sensor claim check and the team budget): a block with a lit state is a
- * machine and shows whether it works, else its items, fluids or energy show how full it is. The value is a percentage
- * out of 100, so every kind fits one unit and the bar, gauge, ring and light faces. Pure apart from the reader.
+ * What an attached screen reads of the block behind it, through the screen's {@link MachineReader} (cached lookups, the
+ * sensor claim check and the team budget): a block with a lit state is a machine and shows what it does
+ * ({@link DisplaySourceKind#ATTACHED_STATUS}), an inventory lists its items ({@link DisplaySourceKind#ATTACHED_ITEMS}),
+ * a tank and an energy store show how full they are in percent ({@link DisplaySourceKind#ATTACHED}). Pure apart from
+ * the reader.
  */
 public final class AttachedBlock {
-    /** The scale of the value the screen sends. */
+    /** The scale of the percentage the {@link DisplaySourceKind#ATTACHED} screen sends. */
     public static final long PERCENT = 100;
 
     /** What the block behind shows as. */
     public enum Kind {
         /** Nothing a screen can show (air, a cable, a block without handlers or a lit state). */
         NONE,
-        /** A machine: {@link #PERCENT} while it is lit, else 0. */
+        /** A machine: what it does. */
         STATUS,
-        /** An inventory: its slots' fill. */
+        /** An inventory: its items, and its slots' fill. */
         ITEMS,
         /** A tank: its fluid against its capacity. */
         FLUIDS,
@@ -49,11 +57,35 @@ public final class AttachedBlock {
         return Kind.NONE;
     }
 
-    /** The percentage {@code kind} reads at the reader's last reading. */
-    public static long percent(MachineReader reader, BlockState target, Kind kind) {
+    /**
+     * What a machine does, as far as a block shows it: working while lit; else without charge when it holds energy and
+     * none is stored; else idle.
+     */
+    public static MachineStatus status(MachineReader reader, BlockState target) {
+        if (target.hasProperty(BlockStateProperties.LIT) && target.getValue(BlockStateProperties.LIT)) {
+            return MachineStatus.RUNNING;
+        }
+        if (reader.value(SensorRef.ENERGY_CAPACITY) > 0 && reader.value(SensorRef.ENERGY_STORED) <= 0) {
+            return MachineStatus.NO_ENERGY;
+        }
+        return MachineStatus.IDLE;
+    }
+
+    /** The number a status travels as: its place among {@link MachineStatus#values()}. */
+    public static long statusId(MachineStatus status) {
+        return List.of(MachineStatus.values()).indexOf(status);
+    }
+
+    /** The lang key of the status with ordinal {@code ordinal}; an unknown one reads as idle. */
+    public static String statusKey(long ordinal) {
+        MachineStatus[] all = MachineStatus.values();
+        return all[(int) Mth.clamp(ordinal, 0, all.length - 1)].translationKey();
+    }
+
+    /** The percentage the block with {@code kind} reads at the reader's last reading; 0 for a machine or nothing. */
+    public static long percent(MachineReader reader, Kind kind) {
         return switch (kind) {
-            case NONE -> 0;
-            case STATUS -> target.getValue(BlockStateProperties.LIT) ? PERCENT : 0;
+            case NONE, STATUS -> 0;
             case ITEMS -> reader.itemFill() * PERCENT / MachineReader.FILL_SCALE;
             case FLUIDS -> share(reader.value(SensorRef.FLUIDS_TOTAL), reader.value(SensorRef.FLUIDS_CAPACITY));
             case ENERGY -> share(reader.value(SensorRef.ENERGY_STORED), reader.value(SensorRef.ENERGY_CAPACITY));
@@ -68,9 +100,40 @@ public final class AttachedBlock {
         return Math.min(PERCENT, (long) ((double) part * PERCENT / whole));
     }
 
-    /** The settings a fresh display gets on a block of {@code kind}: its face fits the kind. */
+    /**
+     * The items of the reader's last item reading, most first, at most {@link TopItems#MAX}; ties keep no fixed order
+     * but the list is the same for the same contents, so an unchanged chest sends nothing.
+     */
+    public static TopItems topItems(MachineReader reader) {
+        Reference2LongMap<Item> amounts = reader.itemAmounts();
+        List<TopItems.Entry> best = new ArrayList<>(TopItems.MAX + 1);
+        for (Reference2LongMap.Entry<Item> each : amounts.reference2LongEntrySet()) {
+            int at = best.size();
+            while (at > 0 && better(each.getKey(), each.getLongValue(), best.get(at - 1))) {
+                at--;
+            }
+            if (at < TopItems.MAX) {
+                best.add(at, new TopItems.Entry(each.getKey(), each.getLongValue(), 0));
+                if (best.size() > TopItems.MAX) {
+                    best.removeLast();
+                }
+            }
+        }
+        return new TopItems(best);
+    }
+
+    private static boolean better(Item item, long count, TopItems.Entry other) {
+        return count > other.count()
+                || (count == other.count() && item.toString().compareTo(other.item().toString()) < 0);
+    }
+
+    /** The settings a fresh display gets on a block of {@code kind}: its source and face fit the kind. */
     public static DisplaySettings settingsFor(Kind kind) {
-        return DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ATTACHED)
-                .withMode(kind == Kind.STATUS ? DisplayMode.LIGHT : DisplayMode.RING);
+        return switch (kind) {
+            case STATUS -> DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ATTACHED_STATUS);
+            case ITEMS ->
+                DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ATTACHED_ITEMS).withMode(DisplayMode.GRID);
+            default -> DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ATTACHED).withMode(DisplayMode.RING);
+        };
     }
 }

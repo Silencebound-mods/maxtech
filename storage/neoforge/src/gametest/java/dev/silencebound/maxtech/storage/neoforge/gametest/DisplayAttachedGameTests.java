@@ -1,6 +1,10 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.machine.MachineStatus;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.display.DisplayTopUpdate;
+import dev.silencebound.maxtech.storage.display.top.TopItems;
+import net.minecraft.world.item.Item;
 import dev.silencebound.maxtech.storage.display.AttachedBlock;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
@@ -42,6 +46,7 @@ public final class DisplayAttachedGameTests {
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
+        register("display_attached_chest_items", DisplayAttachedGameTests::chestItems);
         register("display_attached_chest_fill", DisplayAttachedGameTests::chestFill);
         register("display_attached_machine_status", DisplayAttachedGameTests::machineStatus);
         register("display_attached_plain_block_keeps_defaults", DisplayAttachedGameTests::plainBlock);
@@ -92,7 +97,53 @@ public final class DisplayAttachedGameTests {
         helper.assertValueEqual(last.max(), AttachedBlock.PERCENT, "max");
     }
 
-    /** A full chest shows 100 as a ring, and 0 once emptied; nothing is sent before a viewer. */
+    private static List<DisplayTopUpdate> tops(List<DisplayGameTests.Sent> sent, DisplayPanelBlockEntity panel) {
+        List<DisplayTopUpdate> out = new ArrayList<>();
+        for (DisplayGameTests.Sent each : sent) {
+            if (each.payload() instanceof DisplayTopUpdate update && update.pos().equals(panel.getBlockPos())) {
+                out.add(update);
+            }
+        }
+        return out;
+    }
+
+    private static void assertTop(GameTestHelper helper, List<DisplayGameTests.Sent> sent,
+            DisplayPanelBlockEntity panel, Item first, long count, int size) {
+        List<DisplayTopUpdate> all = tops(sent, panel);
+        helper.assertTrue(!all.isEmpty(), "no item list sent");
+        TopItems top = all.get(all.size() - 1).top();
+        helper.assertValueEqual(top.entries().size(), size, "listed items " + top);
+        helper.assertValueEqual(top.entries().get(0).item(), first, "first item in " + top);
+        helper.assertValueEqual(top.entries().get(0).count(), count, "first count");
+    }
+
+    /** A chest behind a panel shows its items, most first, as the icon grid; nothing is sent before a viewer. */
+    private static void chestItems(GameTestHelper helper) {
+        BlockPos chestPos = new BlockPos(3, 1, 3);
+        helper.setBlock(chestPos, Blocks.CHEST);
+        ChestBlockEntity chest = helper.getBlockEntity(chestPos, ChestBlockEntity.class);
+        chest.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        chest.setItem(1, new ItemStack(Items.COBBLESTONE, 10));
+        chest.setItem(2, new ItemStack(Items.IRON_INGOT, 5));
+        chest.setItem(3, new ItemStack(Items.DIAMOND, 64));
+        chest.setItem(4, new ItemStack(Items.DIAMOND, 64));
+        DisplayPanelBlockEntity panel = place(helper, chestPos.south());
+        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_viewer");
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ATTACHED_ITEMS, "source");
+        helper.assertValueEqual(panel.settings().mode(), DisplayMode.GRID, "mode");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted(), "not started"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(tops(sent, panel).size(), 0, "sent without a viewer");
+                    DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, chestPos));
+                }).thenWaitUntil(() -> assertTop(helper, sent, panel, Items.DIAMOND, 128, 3)).thenExecute(() -> {
+                    chest.setItem(3, ItemStack.EMPTY);
+                    chest.setItem(4, ItemStack.EMPTY);
+                    chest.setChanged();
+                }).thenWaitUntil(() -> assertTop(helper, sent, panel, Items.COBBLESTONE, 74, 2)).thenSucceed();
+    }
+
+    /** A chest behind a panel set to the percentage source shows its fill: 100 when full, 0 once emptied. */
     private static void chestFill(GameTestHelper helper) {
         BlockPos chestPos = new BlockPos(3, 1, 3);
         helper.setBlock(chestPos, Blocks.CHEST);
@@ -101,36 +152,40 @@ public final class DisplayAttachedGameTests {
             chest.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         }
         DisplayPanelBlockEntity panel = place(helper, chestPos.south());
-        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_viewer");
+        panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ATTACHED).withMode(DisplayMode.RING));
+        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_fill_viewer");
         List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
-        helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ATTACHED, "source");
-        helper.assertValueEqual(panel.settings().mode(), DisplayMode.RING, "mode");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted(), "not started"))
-                .thenExecute(() -> {
-                    helper.assertValueEqual(updates(sent, panel).size(), 0, "sent without a viewer");
-                    DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, chestPos));
-                }).thenWaitUntil(() -> assertLast(helper, sent, panel, 100)).thenExecute(() -> {
+                .thenExecute(
+                        () -> DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, chestPos)))
+                .thenWaitUntil(() -> assertLast(helper, sent, panel, 100)).thenExecute(() -> {
                     chest.clearContent();
                     chest.setChanged();
                 }).thenWaitUntil(() -> assertLast(helper, sent, panel, 0)).thenSucceed();
     }
 
-    /** A lit furnace behind a panel shows a light at 100, and 0 when it goes out. */
+    private static void assertStatus(GameTestHelper helper, List<DisplayGameTests.Sent> sent,
+            DisplayPanelBlockEntity panel, MachineStatus status) {
+        List<DisplayUpdate> all = updates(sent, panel);
+        helper.assertTrue(!all.isEmpty(), "nothing sent");
+        helper.assertValueEqual(all.get(all.size() - 1).value(), AttachedBlock.statusId(status), "status");
+    }
+
+    /** A lit furnace behind a panel reads as running, and as idle when it goes out. */
     private static void machineStatus(GameTestHelper helper) {
         BlockPos furnace = new BlockPos(3, 1, 3);
         helper.setBlock(furnace, Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.LIT, true));
         DisplayPanelBlockEntity panel = place(helper, furnace.south());
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_machine_viewer");
         List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
-        helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ATTACHED, "source");
-        helper.assertValueEqual(panel.settings().mode(), DisplayMode.LIGHT, "mode");
+        helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ATTACHED_STATUS, "source");
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted(), "not started"))
                 .thenExecute(
                         () -> DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, furnace)))
-                .thenWaitUntil(() -> assertLast(helper, sent, panel, 100))
+                .thenWaitUntil(() -> assertStatus(helper, sent, panel, MachineStatus.RUNNING))
                 .thenExecute(() -> helper.setBlock(furnace,
                         Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.LIT, false)))
-                .thenWaitUntil(() -> assertLast(helper, sent, panel, 0)).thenSucceed();
+                .thenWaitUntil(() -> assertStatus(helper, sent, panel, MachineStatus.IDLE)).thenSucceed();
     }
 
     /** Against stone the panel keeps the defaults, and a later choice in the settings sticks. */

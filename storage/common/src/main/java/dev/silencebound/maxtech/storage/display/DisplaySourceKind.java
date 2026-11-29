@@ -92,7 +92,18 @@ public enum DisplaySourceKind implements StringRepresentable {
      * or whether a machine works, as a percentage. Sampled on the cadence while seen. A fresh display on such a block
      * starts with this source.
      */
-    ATTACHED("attached", 18, false, "percent", false);
+    ATTACHED("attached", 18, false, "percent", false),
+    /**
+     * The items in the inventory behind the screen, most first, as the top items' icon grid or table
+     * ({@link AttachedBlock}); a fresh display on a chest starts with it. Read on the cadence while seen, from the
+     * block's cached item handler. The value is unused (0).
+     */
+    ATTACHED_ITEMS("attached_items", 19, false, "items", false),
+    /**
+     * What the machine behind the screen does, as a {@link dev.silencebound.maxtech.lib.api.machine.MachineStatus}
+     * word; the value is the status' ordinal. A fresh display on a machine starts with it.
+     */
+    ATTACHED_STATUS("attached_status", 20, false, "status", false);
 
     private static final DisplaySourceKind[] VALUES = values();
     /** By network id; ids may have gaps (sources added independently), which read as {@link #ITEM_COUNT}. */
@@ -171,6 +182,11 @@ public enum DisplaySourceKind implements StringRepresentable {
     public boolean hasMax() {
         return this == POWER_STORED || this == BYTES_USED || this == BYTES_FREE || this == STORAGE_KINDS
                 || this == ATTACHED;
+    }
+
+    /** Whether the screen draws the icon list of top items: the network's own or the block behind's. */
+    public boolean listsTop() {
+        return this == TOP_ITEMS || this == ATTACHED_ITEMS;
     }
 
     public String translationKey() {
