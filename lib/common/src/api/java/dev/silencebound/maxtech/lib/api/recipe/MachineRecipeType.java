@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import io.netty.handler.codec.DecoderException;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -29,6 +30,8 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public final class MachineRecipeType {
+    private static final List<MachineRecipeType> DEFINED = new CopyOnWriteArrayList<>();
+
     private final Identifier id;
     private final MachineRecipeShape shape;
     private final MapCodec<MachineRecipe> codec;
@@ -79,6 +82,7 @@ public final class MachineRecipeType {
                 () -> new RecipeSerializer<>(codec, streamCodec));
         this.bookCategory = Registrars.create(modId, Registries.RECIPE_BOOK_CATEGORY).register(name,
                 RecipeBookCategory::new);
+        DEFINED.add(this);
     }
 
     /**
@@ -90,6 +94,14 @@ public final class MachineRecipeType {
      */
     public static MachineRecipeType define(String modId, String name, MachineRecipeShape shape) {
         return new MachineRecipeType(modId, name, shape);
+    }
+
+    /**
+     * Every type defined so far, in definition order, whichever mod defined it. Recipe viewer and script integrations
+     * read it to cover each type; the list is a snapshot, safe from any thread.
+     */
+    public static List<MachineRecipeType> all() {
+        return List.copyOf(DEFINED);
     }
 
     /** The type's id, which is also the {@code "type"} in its recipes' JSON. */

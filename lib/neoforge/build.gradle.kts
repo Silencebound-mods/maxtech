@@ -19,6 +19,8 @@ dependencies {
             prefer(libs.versions.guideme.get())
         }
     }
+    // JEI is optional (compat.jei, the categories of machine recipe types); only its API is compiled against.
+    compileOnly(libs.jei.common.api)
     // KubeJS is optional (compat.kubejs, shared schema helpers); compile against it only, never bundled.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)

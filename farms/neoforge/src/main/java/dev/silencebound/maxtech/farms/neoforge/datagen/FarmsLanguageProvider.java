@@ -18,6 +18,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("block.maxtech_farms.lab_tube", "Lab Tube");
         add("block.maxtech_farms.mixer", "Mixer");
         add("container.maxtech_farms.mixer", "Mixer");
+        add("recipe_category.maxtech_farms.mixer", "Mixing");
         add("fluid_type.maxtech_farms.basic_medium", "Basic Medium");
         add("gui.maxtech_farms.mixer.inventory", "Inventory");
         add("item.maxtech_farms.basic_medium_bucket", "Basic Medium Bucket");
