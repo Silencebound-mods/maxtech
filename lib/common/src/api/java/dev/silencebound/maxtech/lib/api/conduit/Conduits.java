@@ -44,11 +44,12 @@ public final class Conduits {
      * since the type is built before items register. Call during mod construction, like any registrar.
      * <p>
      * Lib's conduit model draws the block. With a {@link Builder#look look}, Lib supplies the block state file
-     * ({@code assets/<modid>/blockstates/<name>.json}) and the item model definition
-     * ({@code assets/<modid>/items/<name>.json}, naming the model {@code <modid>:item/<name>}) from a built-in client
-     * pack below the mods' own resources, so a file the addon ships still wins. The addon ships that item model and the
-     * English name; a loot table ({@code data/<modid>/loot_table/blocks/<name>.json}) only if the conduit should drop
-     * something other than its item, which Lib drops without one (a facade drops on its own either way).
+     * ({@code assets/<modid>/blockstates/<name>.json}) and the block model
+     * ({@code assets/<modid>/models/block/<name>.json}, Lib's conduit loader with the look) from a built-in client pack
+     * below the mods' own resources, so a file the addon ships still wins. The addon ships the item model
+     * ({@code assets/<modid>/models/item/<name>.json}) and the English name; a loot table
+     * ({@code data/<modid>/loot_table/blocks/<name>.json}) only if the conduit should drop something other than its
+     * item, which Lib drops without one (a facade drops on its own either way).
      */
     public static <T extends ConduitType> Builder<T> builder(String modId, String name,
             Function<Supplier<ItemLike>, T> type) {
@@ -152,7 +153,7 @@ public final class Conduits {
         }
 
         /**
-         * How the block is drawn. Lib then supplies the conduit's block state file and item model definition (see
+         * How the block is drawn. Lib then supplies the conduit's block state file and block model (see
          * {@link Conduits#builder}); without a look the addon ships both itself.
          */
         public Builder<T> look(ConduitLook look) {

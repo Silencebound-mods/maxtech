@@ -13,13 +13,13 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * The client resources Lib writes for addons' conduits that set a look ({@code Conduits.Builder#look}): the block state
- * file naming Lib's conduit model with the look, as datagen writes it for Storage's cables, and the item model
- * definition naming {@code <modid>:item/<name>}. Lib's loader side serves them from a built-in pack. Conduits are added
- * during parallel mod construction; the files are read when the client builds its packs.
+ * file naming the block model {@code <modid>:block/<name>}, and that model, Lib's conduit loader with the look, as
+ * datagen writes it for Storage's cables. Lib's loader side serves them from a built-in pack. Conduits are added during
+ * parallel mod construction; the files are read when the client builds its packs.
  */
 public final class ConduitAssets {
-    /** Lib's conduit model type, as block state files name it. */
-    static final String MODEL_TYPE = "maxtech_lib:conduit";
+    /** Lib's conduit model loader, as block model files name it. */
+    static final String LOADER = "maxtech_lib:conduit";
 
     private static final List<Entry> ENTRIES = new CopyOnWriteArrayList<>();
 
@@ -36,20 +36,16 @@ public final class ConduitAssets {
         Map<ResourceLocation, byte[]> files = new LinkedHashMap<>();
         for (Entry entry : ENTRIES) {
             ResourceLocation id = entry.id();
-            files.put(id.withPath("blockstates/" + id.getPath() + ".json"), bytes(blockState(entry.look())));
-            files.put(id.withPath("items/" + id.getPath() + ".json"), bytes(itemDefinition(id)));
+            files.put(id.withPath("blockstates/" + id.getPath() + ".json"), bytes(blockState(id)));
+            files.put(id.withPath("models/block/" + id.getPath() + ".json"), bytes(blockModel(entry.look())));
         }
         return files;
     }
 
-    /** A block state file with one variant for every state, Lib's conduit model drawn in {@code look}. */
-    static JsonObject blockState(ConduitLook look) {
+    /** A block state file with one variant for every state, drawing the model {@code <namespace>:block/<path>}. */
+    static JsonObject blockState(ResourceLocation id) {
         JsonObject model = new JsonObject();
-        model.addProperty("type", MODEL_TYPE);
-        JsonElement fields = ConduitLook.CODEC.codec().encodeStart(JsonOps.INSTANCE, look).getOrThrow();
-        for (Map.Entry<String, JsonElement> field : fields.getAsJsonObject().entrySet()) {
-            model.add(field.getKey(), field.getValue());
-        }
+        model.addProperty("model", id.withPath("block/" + id.getPath()).toString());
         JsonObject variants = new JsonObject();
         variants.add("", model);
         JsonObject state = new JsonObject();
@@ -57,14 +53,15 @@ public final class ConduitAssets {
         return state;
     }
 
-    /** An item model definition drawing the model {@code <namespace>:item/<path>}. */
-    static JsonObject itemDefinition(ResourceLocation id) {
+    /** A block model drawn by Lib's conduit loader in {@code look}. */
+    static JsonObject blockModel(ConduitLook look) {
         JsonObject model = new JsonObject();
-        model.addProperty("type", "minecraft:model");
-        model.addProperty("model", id.withPath("item/" + id.getPath()).toString());
-        JsonObject definition = new JsonObject();
-        definition.add("model", model);
-        return definition;
+        model.addProperty("loader", LOADER);
+        JsonElement fields = ConduitLook.CODEC.codec().encodeStart(JsonOps.INSTANCE, look).getOrThrow();
+        for (Map.Entry<String, JsonElement> field : fields.getAsJsonObject().entrySet()) {
+            model.add(field.getKey(), field.getValue());
+        }
+        return model;
     }
 
     private static byte[] bytes(JsonObject json) {
