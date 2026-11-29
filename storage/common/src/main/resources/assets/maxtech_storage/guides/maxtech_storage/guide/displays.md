@@ -19,7 +19,7 @@ A <ItemLink id="maxtech_storage:display_panel" /> shows one value of its network
 
 Touching panels merge into a wall, up to <Config key="display.maxWallSize" /> by
 <Config key="display.maxWallSize" />. Use a panel empty-handed to pick its source: counts, power, bytes, logic notices,
-your own text (colour and `{count:...}` markup), task board, build list or production stats. Graphs need the
+your own text (colour and `{count:...}` markup), task board, build list, production stats or crafting status. Graphs need the
 Holographic Displays [research](research.md).
 
 ## Styles
@@ -37,3 +37,8 @@ Records one value over 1, 4 or 24 hours, up to <Config key="history.maxSeriesPer
 ## Alarm panel
 
 Lists the controller's [alarms](controller.md#alarms); right-click a new one to acknowledge it.
+
+## Crafting status
+
+Lists the network's unfinished crafting jobs, newest first: item, amount, a progress bar and whether the job waits for a CPU,
+runs, waits for ingredients or is stuck (and why). Up to 32 rows.

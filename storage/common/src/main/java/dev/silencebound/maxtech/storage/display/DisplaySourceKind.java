@@ -70,7 +70,12 @@ public enum DisplaySourceKind implements StringRepresentable {
      * with a short history, and the items moving in and out most
      * ({@link dev.silencebound.maxtech.storage.display.production}). The value is unused (0).
      */
-    PRODUCTION("production", 14, true, "items_per_minute", true);
+    PRODUCTION("production", 14, true, "items_per_minute", true),
+    /**
+     * Crafting status: the network's unfinished crafting jobs, newest first, with item, amount, progress and state
+     * ({@link dev.silencebound.maxtech.storage.display.crafting}). The value is unused (0).
+     */
+    CRAFTING_STATUS("crafting_status", 15, true, "jobs", true);
 
     private static final DisplaySourceKind[] VALUES = values();
     /** By network id; ids may have gaps (sources added independently), which read as {@link #ITEM_COUNT}. */

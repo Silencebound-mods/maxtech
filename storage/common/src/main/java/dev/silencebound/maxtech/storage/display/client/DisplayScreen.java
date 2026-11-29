@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.storage.display.crafting.CraftingTexts;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
@@ -289,6 +290,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             case ALARMS -> Component.translatable(AlarmTexts.HINT);
             case MATERIAL_LIST -> Component.translatable(MaterialTexts.HINT);
             case PRODUCTION -> Component.translatable(ProductionTexts.HINT);
+            case CRAFTING_STATUS -> Component.translatable(CraftingTexts.HINT);
             default -> Component.empty();
         };
     }
