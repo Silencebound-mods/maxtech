@@ -30,14 +30,15 @@ import org.jetbrains.annotations.VisibleForTesting;
  * A lab's rolls: one task in Farms' task group that rolls every specimen of the lab in one batched pass per cycle
  * ({@code rolls.cycleTicks}). Each specimen rolls its mob's loot table once, as a kill by a generic damage source with
  * no player (so no player-kill drops, looting or XP); the pass takes {@link RollCost} from the hub's tank and MU store
- * and puts every drop into the hub's output buffer as stacks. Nutrient out and drops in run in one transaction, all or
- * nothing; the MU follows right after the commit, on the same thread, from a store checked inside it. A lab short of
- * nutrient or MU rolls as many specimens as it can pay and tries again next cycle.
+ * and puts every drop into the hub's output buffer as stacks. The nutrient comes out in a transaction, the MU right
+ * after its commit from a store checked before, then the drops go in; what does not fit waits in the hub's roll
+ * overflow (saved with the hub), so no drop is lost. A lab short of nutrient or MU rolls as many specimens as it can
+ * pay and tries again next cycle.
  * <p>
  * Nothing runs between cycles: the task sleeps on a timer until the next roll. Without a hub or without specimens it
- * waits for an event (a vat or the hub joining, a specimen put in) with no timer. A full output pauses the lab: it does
- * not roll at all, and the pass that found no room for its drops is dropped with nothing taken; the task then waits for
- * the output to change (an extraction), never polling. The next roll's game time lives on the hub
+ * waits for an event (a vat or the hub joining, a specimen put in) with no timer. A full output, or drops waiting in
+ * the roll overflow, pause the lab: it does not roll at all and waits for the output to change (an extraction), never
+ * polling; the overflow goes into the output before the next roll. The next roll's game time lives on the hub
  * ({@link LabHubBlockEntity#nextRoll()}), so it is saved with the hub and a reload goes on mid-cycle. Server thread
  * only.
  */
@@ -50,6 +51,8 @@ public final class LabRolls extends ScheduledTask {
     private final ObjectArrayList<GelVatBlockEntity> rolling = new ObjectArrayList<>();
     private final ObjectArrayList<ItemStack> loot = new ObjectArrayList<>();
     private final Consumer<ItemStack> collect = loot::add;
+    /** The pass's drops merged into full stacks, so the output is searched once per stack, not once per drop. */
+    private final ObjectArrayList<ItemStack> merged = new ObjectArrayList<>();
     private boolean paused;
     /** Set while the task runs, so its own output changes do not wake it. */
     private boolean working;
@@ -119,6 +122,12 @@ public final class LabRolls extends ScheduledTask {
                 }
                 return WAIT;
             }
+            if (hub.storage().hasRollOverflow() && !hub.storage().flushRollOverflow()) {
+                // Drops of an earlier pass still wait for room: no roll until they are all in the output.
+                paused = true;
+                return WAIT;
+            }
+            paused = false;
             int cycle = FarmsServerConfig.rollsCycleTicks();
             long next = hub.nextRoll();
             if (next < 0) {
@@ -128,16 +137,19 @@ public final class LabRolls extends ScheduledTask {
             if (gameTime < next) {
                 return (int) Math.min(next - gameTime, Integer.MAX_VALUE);
             }
-            if (outputFull(hub.storage().slots()) || !rollBatch(hub, group)) {
+            if (outputFull(hub.storage().slots())) {
                 paused = true;
                 return WAIT;
             }
-            paused = false;
+            rollBatch(hub, group);
             hub.setNextRoll(gameTime + cycle);
-            return cycle;
+            // Drops that did not fit wait in the hub's roll overflow; the lab pauses until they are in.
+            paused = hub.storage().hasRollOverflow();
+            return paused ? WAIT : cycle;
         } finally {
             rolling.clear();
             loot.clear();
+            merged.clear();
             working = false;
         }
     }
@@ -166,10 +178,10 @@ public final class LabRolls extends ScheduledTask {
     }
 
     /**
-     * Rolls the specimens the lab can pay and moves cost and drops; false when the drops found no room (nothing was
-     * taken), true otherwise, also when the lab could pay for none.
+     * Rolls the specimens the lab can pay, takes their cost and puts every drop into the hub's output; drops that do
+     * not fit go to the hub's roll overflow, never lost. Nothing happens when the lab can pay for none.
      */
-    private boolean rollBatch(LabHubBlockEntity hub, TaskGroup group) {
+    private void rollBatch(LabHubBlockEntity hub, TaskGroup group) {
         FluidTank tank = hub.storage().tank();
         FluidKey medium = tank.resource().filter(key -> key.fluid().is(NutrientTags.MEDIA)).orElse(null);
         long nutrient = medium == null ? 0 : tank.amount();
@@ -178,7 +190,7 @@ public final class LabRolls extends ScheduledTask {
         int count = RollCost.affordable(rolling.size(), KILLS_PER_SPECIMEN, nutrientPerKill, nutrient, muPerKill,
                 hub.energy().stored());
         if (count == 0) {
-            return true;
+            return;
         }
         for (int i = 0; i < count; i++) {
             roll(rolling.get(i));
@@ -187,23 +199,42 @@ public final class LabRolls extends ScheduledTask {
         long nutrientCost = RollCost.scaled(nutrientPerKill, kills);
         long muCost = RollCost.scaled(muPerKill, kills);
         group.spendOps(count);
+        if (hub.energy().stored() < muCost) {
+            return;
+        }
         try (Transaction transaction = Transaction.openRoot()) {
             if (nutrientCost > 0
                     && (medium == null || !HubHandlers.extractExactly(tank, medium, nutrientCost, transaction))) {
-                return true;
-            }
-            if (!HubHandlers.insertAll(hub.storage().slots(), HubStorage.OUTPUT_FIRST, HubStorage.SAMPLER, loot,
-                    transaction)) {
-                return false;
-            }
-            if (hub.energy().stored() < muCost) {
-                return true;
+                return;
             }
             transaction.commit();
         }
         hub.useEnergy(muCost);
+        mergeLoot();
+        for (int i = 0; i < merged.size(); i++) {
+            hub.storage().insertRollDrop(merged.get(i));
+        }
         rolled += count;
-        return true;
+    }
+
+    /** Fills {@link #merged} with {@link #loot}, same items and components stacked up to their max size. */
+    private void mergeLoot() {
+        for (int i = 0; i < loot.size(); i++) {
+            ItemStack drop = loot.get(i);
+            int left = drop.getCount();
+            for (int j = 0; j < merged.size() && left > 0; j++) {
+                ItemStack into = merged.get(j);
+                int room = into.getMaxStackSize() - into.getCount();
+                if (room > 0 && ItemStack.isSameItemSameComponents(into, drop)) {
+                    int moved = Math.min(room, left);
+                    into.grow(moved);
+                    left -= moved;
+                }
+            }
+            if (left > 0) {
+                merged.add(drop.copyWithCount(left));
+            }
+        }
     }
 
     /** Rolls {@code vat}'s mob loot table once into {@link #loot}. */

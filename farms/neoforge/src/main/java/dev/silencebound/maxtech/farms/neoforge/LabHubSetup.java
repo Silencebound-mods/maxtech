@@ -11,9 +11,7 @@ import dev.silencebound.maxtech.lib.api.inventory.FluidTank;
 import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
-import java.util.List;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.BlockCapability;
@@ -50,12 +48,6 @@ final class LabHubSetup {
             @Override
             public ResourceHandler<FluidResource> fluids(FluidTank tank) {
                 return Handlers.fluids(tank);
-            }
-
-            @Override
-            public boolean insertAll(ItemSlots slots, int from, int to, List<ItemStack> stacks,
-                    TransactionContext transaction) {
-                return Handlers.insertAll(Handlers.machineItems(slots), from, to, stacks, transaction);
             }
 
             @Override

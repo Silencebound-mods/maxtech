@@ -71,6 +71,7 @@ public final class RollGameTests {
             Map.entry("rolls_short_rolls_what_it_can_pay", RollGameTests::shortRollsWhatItCanPay),
             Map.entry("rolls_idle_sleeps", RollGameTests::idleSleeps),
             Map.entry("rolls_pause_when_full", RollGameTests::pauseWhenFull),
+            Map.entry("rolls_full_hub_loses_nothing", RollGameTests::fullHubLosesNothing),
             Map.entry("rolls_save_mid_cycle", RollGameTests::saveMidCycle),
             Map.entry("rolls_vat_hand_use", RollGameTests::vatHandUse),
             Map.entry("rolls_vat_drops_specimen", RollGameTests::vatDropsSpecimen));
@@ -202,6 +203,71 @@ public final class RollGameTests {
                     helper.assertValueEqual(hub.storage().tank().amount(),
                             1000 - FarmsServerConfig.rollsNutrientPerRoll(), "nutrient for the roll");
                 }).thenSucceed();
+    }
+
+    /**
+     * Drops that do not fit wait in the hub's saved roll overflow instead of being lost: with room for one beef only, a
+     * cow's roll keeps the rest, the lab pauses and runs nothing, the overflow survives a save, and taking stone out
+     * moves every waiting drop into the output and lets the lab go on.
+     */
+    private static void fullHubLosesNothing(GameTestHelper helper) {
+        LabHubBlockEntity hub = lab(helper, 1000, 5000);
+        hub.storage().slots().set(HubStorage.OUTPUT_FIRST, new ItemStack(Items.BEEF, 63));
+        for (int slot = HubStorage.OUTPUT_FIRST + 1; slot < HubStorage.SAMPLER; slot++) {
+            hub.storage().slots().set(slot, new ItemStack(Items.STONE, 64));
+        }
+        vatAt(helper, VAT, "cow");
+        long[] runs = new long[1];
+        int[] beef = new int[1];
+        int[] leather = new int[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(rolls(helper).rolled(), 1L, "the cow rolled"))
+                .thenExecute(() -> {
+                    beef[0] = count(hub, Items.BEEF) + overflow(hub, Items.BEEF);
+                    leather[0] = count(hub, Items.LEATHER) + overflow(hub, Items.LEATHER);
+                    helper.assertTrue(beef[0] >= 64 && beef[0] <= 66, "63 beef plus 1 to 3 rolled: " + beef[0]);
+                    helper.assertValueEqual(count(hub, Items.BEEF), 64, "beef in the output");
+                    helper.assertTrue(hub.storage().hasRollOverflow(), "the rest waits in the overflow");
+                    helper.assertTrue(rolls(helper).isPaused(), "the lab pauses");
+                    helper.assertValueEqual(hub.storage().tank().amount(),
+                            1000 - FarmsServerConfig.rollsNutrientPerRoll(), "nutrient for the one roll");
+                    // The overflow is saved with the hub.
+                    BlockPos spare = new BlockPos(5, 1, 1);
+                    helper.setBlock(spare, FarmsContent.LAB_HUB.get());
+                    LabHubBlockEntity copy = helper.getBlockEntity(spare, LabHubBlockEntity.class);
+                    copy.loadWithComponents(
+                            TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(),
+                                    hub.saveCustomOnly(helper.getLevel().registryAccess())));
+                    helper.assertValueEqual(overflow(copy, Items.BEEF) + overflow(copy, Items.LEATHER),
+                            overflow(hub, Items.BEEF) + overflow(hub, Items.LEATHER), "overflow after a load");
+                    helper.setBlock(spare, Blocks.AIR);
+                    runs[0] = rolls(helper).runs();
+                }).thenIdle(QUIET).thenExecute(() -> {
+                    helper.assertValueEqual(rolls(helper).runs(), runs[0], "runs while drops wait");
+                    helper.assertValueEqual(rolls(helper).rolled(), 1L, "no second roll while drops wait");
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        for (int slot = HubStorage.OUTPUT_FIRST + 1; slot < HubStorage.OUTPUT_FIRST + 3; slot++) {
+                            hub.storage().itemHandler().extract(slot, ItemResource.of(Items.STONE), 64, transaction);
+                        }
+                        transaction.commit();
+                    }
+                }).thenExecuteAfter(2, () -> {
+                    helper.assertFalse(hub.storage().hasRollOverflow(), "the overflow went into the output");
+                    helper.assertFalse(rolls(helper).isPaused(), "the lab goes on");
+                    helper.assertValueEqual(count(hub, Items.BEEF), beef[0], "no beef lost");
+                    helper.assertValueEqual(count(hub, Items.LEATHER), leather[0], "no leather lost");
+                    helper.assertTrue(hub.nextRoll() > helper.getLevel().getGameTime(), "the next cycle is pending");
+                }).thenSucceed();
+    }
+
+    private static int overflow(LabHubBlockEntity hub, Item item) {
+        int total = 0;
+        for (ItemStack stack : hub.storage().rollOverflow()) {
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
     }
 
     /** A hub saved mid-cycle and loaded again rolls at the saved time, not a full cycle after the load. */
