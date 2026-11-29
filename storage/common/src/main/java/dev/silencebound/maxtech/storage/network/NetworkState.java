@@ -2533,6 +2533,11 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return own == null || parent == null || parent == this ? own : backed.bind(own, parent);
     }
 
+    /** Whether a {@link NetworkPowerSource} (the creative energy source) powers the network without limit. O(1). */
+    public boolean powerLimitless() {
+        return powerSources > 0;
+    }
+
     /** The controller's or the ad-hoc buffer, without the cells. */
     private @Nullable FeBuffer primaryBuffer() {
         if (active != null) {

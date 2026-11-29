@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
+import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.network.Glance;
@@ -57,6 +58,7 @@ public final class InfoGlanceGameTests {
     private static final BlockPos CORE = new BlockPos(1, 1, 5);
     private static final BlockPos DRIVE = new BlockPos(3, 1, 6);
     private static final BlockPos CELL = new BlockPos(3, 1, 4);
+    private static final BlockPos CREATIVE = new BlockPos(4, 1, 6);
     private static final BlockPos PORT = new BlockPos(4, 1, 4);
     private static final BlockPos PART_CABLE = new BlockPos(2, 1, 5);
     private static final BlockPos END_CABLE = new BlockPos(5, 1, 5);
@@ -126,7 +128,10 @@ public final class InfoGlanceGameTests {
             BlockPos abs = helper.absolutePos(PART_CABLE);
             check(helper, PART_CABLE, abs.getCenter().add(0, 0.5, 0),
                     List.of(InfoEntry.Kind.STATUS, InfoEntry.Kind.TEXT), NetworkInfo.NETWORK_KEY);
-        }).thenSucceed();
+            // A creative source: the controller's bar says "∞" instead of a huge number.
+            helper.setBlock(CREATIVE, CreativeEnergyContent.CREATIVE_ENERGY_SOURCE.get());
+        }).thenWaitUntil(() -> helper.assertValueEqual(key(compact(helper, CORE, null).get(2)),
+                EnergyInfo.UNLIMITED_KEY, "the controller's energy bar with a creative source")).thenSucceed();
     }
 
     /**

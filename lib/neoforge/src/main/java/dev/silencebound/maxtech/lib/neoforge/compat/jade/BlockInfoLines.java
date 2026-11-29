@@ -39,6 +39,14 @@ public final class BlockInfoLines {
     private BlockInfoLines() {
     }
 
+    /**
+     * Whether Jade's own energy bar is hidden on {@code block}: on every block of a MaxTech mod ({@code maxtech_lib},
+     * {@code maxtech_storage}, ...), whose lines show MU instead. Blocks of other mods keep it.
+     */
+    public static boolean hidesJadeEnergy(Identifier block) {
+        return block.getNamespace().startsWith("maxtech_");
+    }
+
     /** Jade's "show details" state (sneak by default) picks FULL; the plain overlay gets BRIEF. */
     public static BlockInfoRequest.Detail detail(boolean showDetails) {
         return showDetails ? BlockInfoRequest.Detail.FULL : BlockInfoRequest.Detail.BRIEF;
@@ -65,7 +73,11 @@ public final class BlockInfoLines {
         if (provider != null) {
             provider.addInfo(request, entries);
         }
-        EnergyInfo.addLines(request, entries);
+        // A provider that shows its own stored-energy bar (the controller's, for its whole network) replaces the
+        // endpoint's.
+        if (!EnergyInfo.hasBar(entries.entries())) {
+            EnergyInfo.addLines(request, entries);
+        }
         return entries.entries().isEmpty() ? List.of() : cap(entries.entries());
     }
 
