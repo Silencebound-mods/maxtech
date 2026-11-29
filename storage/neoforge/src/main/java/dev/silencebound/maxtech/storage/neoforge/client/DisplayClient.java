@@ -9,6 +9,8 @@ import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayView;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
 import dev.silencebound.maxtech.storage.display.client.ScreenPainter;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectMaps;
@@ -22,7 +24,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
@@ -44,7 +45,7 @@ final class DisplayClient {
     @SubscribeEvent
     static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(DisplayContent.PANEL_BLOCK_ENTITY.get(),
-                dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer.of(DisplayPanelRenderer::new));
+                BlockEntityRenderer.of(DisplayPanelRenderer::new));
     }
 
     @SubscribeEvent
@@ -65,7 +66,7 @@ final class DisplayClient {
         }
         DisplayClientParts.prune(false);
         Vec3 camera = event.getCamera().getPosition();
-        long gameTime = net.minecraft.client.Minecraft.getInstance().level.getGameTime();
+        long gameTime = Minecraft.getInstance().level.getGameTime();
         time = gameTime + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (Reference2ObjectMap.Entry<DisplayPart, AABB> entry : Reference2ObjectMaps.fastIterable(parts)) {
             DisplayPart part = entry.getKey();
@@ -73,7 +74,7 @@ final class DisplayClient {
             double dx = box.minX + 0.5 - camera.x;
             double dy = box.minY + 0.5 - camera.y;
             double dz = box.minZ + 0.5 - camera.z;
-            if (part.host().level() != net.minecraft.client.Minecraft.getInstance().level
+            if (part.host().level() != Minecraft.getInstance().level
                     || dx * dx + dy * dy + dz * dz >= VIEW_DISTANCE * VIEW_DISTANCE
                     || !event.getFrustum().isVisible(box)) {
                 continue;
@@ -108,9 +109,8 @@ final class DisplayClient {
             double y = pos.getY() + 0.5 + face.getStepY() * 0.501 - PART_HALF * (right.getStepY() + up.getStepY());
             double z = pos.getZ() + 0.5 + face.getStepZ() * 0.501 - PART_HALF * (right.getStepZ() + up.getStepZ());
             ScreenPainter.submit(pose,
-                    dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector.of(
-                            net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource(),
-                            net.minecraft.client.Minecraft.getInstance().font, true),
+                    SubmitNodeCollector.of(Minecraft.getInstance().renderBuffers().bufferSource(),
+                            Minecraft.getInstance().font, true),
                     Minecraft.getInstance().font, new ScreenPainter.Frame(x - camera.x, y - camera.y, z - camera.z,
                             face, 0.75F, 0.75F, ScreenPainter.PART_BEZEL),
                     part.view(), part.settings(), time);

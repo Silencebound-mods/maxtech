@@ -1,17 +1,18 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
+import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.crafting.request.PlanView;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -24,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  * storage" (amber tile), "Crafting" (in flight), "Scheduled" (still to send) and "Stored" (held in the CPU). The
  * tooltip has every line; the wheel scrolls. Client only.
  */
-public final class TileGridWidget extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget {
+public final class TileGridWidget extends ExtractWidget {
     static final int TILE_HEIGHT = 30;
     private static final int LINES = 3;
 

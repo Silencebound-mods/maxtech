@@ -4,15 +4,16 @@ import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzlePayloads;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleTexts;
 import dev.silencebound.maxtech.storage.research.puzzle.PuzzleType;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -24,7 +25,7 @@ import net.minecraft.network.chat.Component;
  * @param <S>
  *            the puzzle the type generates
  */
-public abstract class PuzzleScreen<S> extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public abstract class PuzzleScreen<S> extends ExtractScreen {
     protected static final int MARGIN = 8;
     protected static final int LIT = 0xFF7FD6E4;
     protected static final int DIM = 0xFF5A6067;

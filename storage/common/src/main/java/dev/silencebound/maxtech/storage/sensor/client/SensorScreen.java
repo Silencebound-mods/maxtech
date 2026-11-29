@@ -1,18 +1,19 @@
 package dev.silencebound.maxtech.storage.sensor.client;
 
-import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
-import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
+import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.sensor.SensorMenu;
 import dev.silencebound.maxtech.storage.sensor.SensorTexts;
 import dev.silencebound.maxtech.storage.sensor.SensorValue;
 import java.util.ArrayList;
 import java.util.List;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import org.jspecify.annotations.Nullable;
@@ -142,9 +143,8 @@ public final class SensorScreen extends DeviceScreen<SensorMenu> {
     }
 
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         if (menu.claimBlocked() || !menu.loaded()) {
             return;

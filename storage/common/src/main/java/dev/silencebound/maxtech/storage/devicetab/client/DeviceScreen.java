@@ -1,13 +1,14 @@
 package dev.silencebound.maxtech.storage.devicetab.client;
 
 import dev.silencebound.maxtech.lib.client.gui.accent.SideTabs;
-import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
-import java.util.List;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
+import java.util.List;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -22,9 +23,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
  * {@link #extractPanel} and call {@code super} in {@code init}, {@code keyPressed} and {@code mouseClicked}. Client
  * only.
  */
-public abstract class DeviceScreen<M extends AbstractContainerMenu>
-        extends
-            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<M> {
+public abstract class DeviceScreen<M extends AbstractContainerMenu> extends ExtractContainerScreen<M> {
     protected final DeviceTabs tabs;
 
     protected DeviceScreen(M menu, Inventory inventory, Component title, int width, int height) {

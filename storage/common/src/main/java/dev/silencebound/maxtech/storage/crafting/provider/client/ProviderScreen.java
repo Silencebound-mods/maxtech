@@ -1,18 +1,18 @@
 package dev.silencebound.maxtech.storage.crafting.provider.client;
 
-import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
-import net.minecraft.network.chat.CommonComponents;
-import dev.silencebound.maxtech.storage.machine.client.MenuClick;
-import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.client.gui.Accent;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.crafting.provider.LockMode;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderMenu;
+import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;

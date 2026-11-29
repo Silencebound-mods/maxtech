@@ -1,12 +1,13 @@
 package dev.silencebound.maxtech.storage.tool.probe.client;
 
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeContent;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeMenu;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeSampler;
 import dev.silencebound.maxtech.storage.tool.probe.ProbeSeries;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -17,7 +18,7 @@ import net.minecraft.world.entity.player.Inventory;
  * network (delivered of demanded MU per tick, and supply) when it has one. A sample with no signal leaves a gap. Client
  * only.
  */
-public final class ProbeScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<ProbeMenu> {
+public final class ProbeScreen extends ExtractContainerScreen<ProbeMenu> {
     private static final int GRAPH_X = 8;
     private static final int GRAPH_Y = 40;
     private static final int GRAPH_HEIGHT = 64;

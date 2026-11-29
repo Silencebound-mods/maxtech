@@ -1,8 +1,10 @@
 package dev.silencebound.maxtech.storage.research.client;
 
-import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.research.ResearchAction;
 import dev.silencebound.maxtech.storage.research.ResearchMenu;
@@ -14,9 +16,8 @@ import dev.silencebound.maxtech.storage.research.ResearchView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -428,7 +429,7 @@ public final class ResearchScreen extends DeviceScreen<ResearchMenu> {
 
     private static String compact(long value) {
         if (value >= 1_000_000) {
-            return String.format(java.util.Locale.ROOT, "%.1fM", value / 1_000_000.0);
+            return String.format(Locale.ROOT, "%.1fM", value / 1_000_000.0);
         }
         if (value >= 10_000) {
             return value / 1000 + "k";

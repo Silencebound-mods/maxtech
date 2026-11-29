@@ -1,20 +1,20 @@
 package dev.silencebound.maxtech.storage.crafting.stock.client;
 
-import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperMenu;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
+import dev.silencebound.maxtech.storage.crafting.stock.StockTexts;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTab;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.devicetab.client.SettingsFlyout;
-import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
-import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperMenu;
-import dev.silencebound.maxtech.storage.crafting.stock.StockTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
-import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.storage.machine.client.MenuClick;
+import dev.silencebound.maxtech.storage.redstone.RedstoneTexts;
 import java.util.List;
 import java.util.function.Supplier;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;

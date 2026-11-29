@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.display.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.crafting.order.ListCode;
 import dev.silencebound.maxtech.storage.crafting.order.OrderList;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
@@ -11,7 +13,6 @@ import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.material.MaterialTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.function.Supplier;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -23,7 +24,7 @@ import org.jspecify.annotations.Nullable;
  * list, a paste button for the clipboard, and what it understood. Saving sends {@link DisplayListSave}; the server
  * reads the list again. Escape goes back to the settings. Client only.
  */
-public final class MaterialListScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public final class MaterialListScreen extends ExtractScreen {
     private static final int WIDTH = 248;
     private static final int HEIGHT = 128;
     private static final int PAD = 8;

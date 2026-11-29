@@ -2,16 +2,17 @@ package dev.silencebound.maxtech.storage.condition.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.condition.ConditionTexts;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
+import dev.silencebound.maxtech.storage.label.client.LabelTab;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.research.ResearchNode;
 import java.util.List;
 import java.util.function.Supplier;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -27,9 +28,7 @@ import org.jspecify.annotations.Nullable;
  * the tag or research node next to it, the side and threshold with step buttons, and the output. Everything it shows
  * comes from the menu's synced data; every button is a menu button click. Client only.
  */
-public final class ConditionScreen
-        extends
-            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<ConditionMenu> {
+public final class ConditionScreen extends ExtractContainerScreen<ConditionMenu> {
     private static final int ROW_TYPE = 18;
     private static final int ROW_SIDE = 62;
     private static final int ROW_STEPS = 80;

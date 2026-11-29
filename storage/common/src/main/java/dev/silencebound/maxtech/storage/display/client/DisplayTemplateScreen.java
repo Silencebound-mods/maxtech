@@ -2,6 +2,11 @@ package dev.silencebound.maxtech.storage.display.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.CharacterEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
@@ -18,12 +23,8 @@ import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.CharacterEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -45,7 +46,7 @@ import org.jspecify.annotations.Nullable;
  * the settings when saved, the server's reason on the error line when refused. Escape goes back to the settings. What
  * the frame draws is made on input, updates and ticks, not per frame. Client only.
  */
-public final class DisplayTemplateScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public final class DisplayTemplateScreen extends ExtractScreen {
     public static final int WIDTH = 320;
     public static final int HEIGHT = 206;
     private static final int PAD = 8;

@@ -1,9 +1,11 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.client.gui.Accent;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.storage.logic.CardEdits;
 import dev.silencebound.maxtech.storage.logic.LogicNode;
 import dev.silencebound.maxtech.storage.logic.NetworkRef;
@@ -18,10 +20,9 @@ import dev.silencebound.maxtech.storage.logic.controller.EditorTexts;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
@@ -236,8 +237,8 @@ final class CardPopup {
                 NodeType type = rows.get(scroll + i);
                 if (type == null) {
                     NodeCategory category = headings.get(scroll + i);
-                    TextScale.text(graphics, font, I18n.get(category.nameKey()).toUpperCase(java.util.Locale.ROOT),
-                            left, rowY, Accent.DIM, false);
+                    TextScale.text(graphics, font, I18n.get(category.nameKey()).toUpperCase(Locale.ROOT), left, rowY,
+                            Accent.DIM, false);
                     continue;
                 }
                 boolean over = Accent.contains(left, rowY - 1, inner, step, mouseX, mouseY);
@@ -266,7 +267,7 @@ final class CardPopup {
         }
         int rowY = boxY + step + 4;
         if (shown == Kind.LABEL) {
-            String typed = shownBox == null ? "" : shownBox.getValue().strip().toLowerCase(java.util.Locale.ROOT);
+            String typed = shownBox == null ? "" : shownBox.getValue().strip().toLowerCase(Locale.ROOT);
             int listed = 0;
             for (EditorPayloads.LabelInfo info : labels) {
                 if (listed == 6 || rowY + step > y + height - PAD - step) {

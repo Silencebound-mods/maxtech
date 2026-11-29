@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.workbench.client;
 
-import net.minecraft.network.chat.CommonComponents;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
-import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.cell.CellAssembly;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellCasingItem;
@@ -12,12 +12,14 @@ import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.cell.CellTypes;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import dev.silencebound.maxtech.storage.workbench.CellWorkbenchMenu;
 import dev.silencebound.maxtech.storage.workbench.WorkbenchContent;
 import java.util.List;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -29,9 +31,7 @@ import org.jspecify.annotations.Nullable;
  * allow/deny buttons show only with a filter add-on, the clear-unknown button under the stats only while that filter
  * keeps entries of a removed mod. Everything it shows comes from the synced cell. Client only.
  */
-public final class CellWorkbenchScreen
-        extends
-            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<CellWorkbenchMenu> {
+public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbenchMenu> {
     private static final int STATS_X = 184;
     private static final int STATS_Y = 22;
     private static final int STATS_WIDTH = 64;
@@ -173,9 +173,8 @@ public final class CellWorkbenchScreen
 
     /** Over a filter entry, names its tag; over the filter area with an empty cursor, says how it works. */
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         CellData data = menu.data();
         if (data == null || !menu.filterShown() || !menu.getCarried().isEmpty()

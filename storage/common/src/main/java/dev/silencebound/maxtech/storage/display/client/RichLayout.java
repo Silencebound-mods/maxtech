@@ -2,11 +2,11 @@ package dev.silencebound.maxtech.storage.display.client;
 
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.display.DisplayText;
+import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;

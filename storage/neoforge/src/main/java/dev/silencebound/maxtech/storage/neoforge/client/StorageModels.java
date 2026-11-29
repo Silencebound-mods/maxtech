@@ -1,16 +1,18 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
-import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
-import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
-import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
-import dev.silencebound.maxtech.storage.condition.ConditionContent;
-import dev.silencebound.maxtech.storage.sensor.SensorContent;
-import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
+import dev.silencebound.maxtech.storage.condition.ConditionContent;
+import dev.silencebound.maxtech.storage.controller.ControllerContent;
+import dev.silencebound.maxtech.storage.controller.ControllerFace;
+import dev.silencebound.maxtech.storage.controller.ControllerStatus;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlock;
+import dev.silencebound.maxtech.storage.crafting.cpu.CpuPartBlock;
+import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
+import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
+import dev.silencebound.maxtech.storage.display.DisplayContent;
 import dev.silencebound.maxtech.storage.drive.DriveBays;
 import dev.silencebound.maxtech.storage.drive.DriveContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
@@ -20,22 +22,21 @@ import dev.silencebound.maxtech.storage.p2p.P2PKind;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortTier;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
+import dev.silencebound.maxtech.storage.sensor.SensorContent;
+import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
+import dev.silencebound.maxtech.storage.shim.model.PortModels;
+import dev.silencebound.maxtech.storage.shim.render.Material;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
+import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
+import dev.silencebound.maxtech.storage.togglebus.ToggleBusContent;
 import dev.silencebound.maxtech.storage.world.WorldContent;
-import dev.silencebound.maxtech.storage.controller.ControllerContent;
-import dev.silencebound.maxtech.storage.controller.ControllerFace;
-import dev.silencebound.maxtech.storage.controller.ControllerStatus;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlock;
-import dev.silencebound.maxtech.storage.crafting.cpu.CpuPartBlock;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import dev.silencebound.maxtech.storage.shim.model.BlockStateModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import dev.silencebound.maxtech.storage.shim.render.Material;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
@@ -60,10 +61,8 @@ final class StorageModels {
 
     @SubscribeEvent
     static void wrap(ModelEvent.ModifyBakingResult event) {
-        Map<BlockState, BlockStateModel> models = dev.silencebound.maxtech.storage.shim.model.PortModels
-                .blockStateModels(event);
-        Function<ResourceLocation, TextureAtlasSprite> atlas = dev.silencebound.maxtech.storage.shim.model.PortModels
-                .atlas(event);
+        Map<BlockState, BlockStateModel> models = PortModels.blockStateModels(event);
+        Function<ResourceLocation, TextureAtlasSprite> atlas = PortModels.atlas(event);
         StorageCableModel.Sprites cable = new StorageCableModel.Sprites(sprite(atlas, "cable/sleeve"),
                 sprite(atlas, "cable/sleeve_core"), sprite(atlas, "cable/covered"), sprite(atlas, "cable/covered_core"),
                 List.of(sprite(atlas, "cable/covered_core_tier_1"), sprite(atlas, "cable/covered_core_tier_2"),

@@ -3,6 +3,12 @@ package dev.silencebound.maxtech.storage.neoforge.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderState;
+import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
+import dev.silencebound.maxtech.storage.shim.render.CameraRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
+import dev.silencebound.maxtech.storage.shim.render.ModelFeatureRenderer;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import dev.silencebound.maxtech.storage.smartlabel.LabelMode;
 import dev.silencebound.maxtech.storage.smartlabel.LabelSettings;
 import dev.silencebound.maxtech.storage.smartlabel.LabelUpdate;
@@ -14,20 +20,15 @@ import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
-import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import dev.silencebound.maxtech.storage.shim.render.BlockEntityRenderState;
-import dev.silencebound.maxtech.storage.shim.render.ModelFeatureRenderer;
-import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
-import dev.silencebound.maxtech.storage.shim.render.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -184,7 +185,7 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
         float barBottom = barTop - 0.05F;
         Bar bar = state.bar;
         bar.set(MARGIN, barBottom, WIDTH - MARGIN, barTop, MARGIN + (WIDTH - 2 * MARGIN) * fraction, colour);
-        collector.submitCustomGeometry(pose, net.minecraft.client.renderer.RenderType.debugQuads(), bar);
+        collector.submitCustomGeometry(pose, RenderType.debugQuads(), bar);
     }
 
     private void machine(State state, PoseStack pose, SubmitNodeCollector collector) {

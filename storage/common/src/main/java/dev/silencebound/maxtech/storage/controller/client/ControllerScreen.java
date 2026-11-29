@@ -1,11 +1,9 @@
 package dev.silencebound.maxtech.storage.controller.client;
 
-import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
-import java.util.function.Supplier;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
-import dev.silencebound.maxtech.storage.machine.client.MenuClick;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerReport;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerTexts;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
@@ -23,17 +21,20 @@ import dev.silencebound.maxtech.storage.controller.recovery.RecoveryBin;
 import dev.silencebound.maxtech.storage.controller.recovery.RecoveryTabPayload;
 import dev.silencebound.maxtech.storage.controller.recovery.RecoveryTexts;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
+import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.display.production.ProductionTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.network.Channels;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkLabels;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.storage.subnet.SubnetMode;
 import java.util.ArrayList;
 import java.util.List;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
+import java.util.function.Supplier;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -757,9 +758,8 @@ public final class ControllerScreen extends DeviceScreen<ControllerMenu> {
 
     /** Item tooltips as usual; an empty card slot says what goes in, a locked one how to open it. */
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         if (tab != TAB_CARDS || !menu.getCarried().isEmpty()) {
             return;

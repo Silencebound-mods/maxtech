@@ -1,21 +1,22 @@
 package dev.silencebound.maxtech.storage.label.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.label.LabelContent;
 import dev.silencebound.maxtech.storage.label.LabelCopy;
 import dev.silencebound.maxtech.storage.label.LabelPayloads;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import java.util.List;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.DyeColor;
@@ -28,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * ({@link LabelPayloads.Change}); the server trims the text and treats an empty one as no label. Escape, Enter and Back
  * return to the device's screen. Client only.
  */
-public final class LabelScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public final class LabelScreen extends ExtractScreen {
     public static final int WIDTH = 176;
     /** Tall enough for three lines of help above the Back button. */
     public static final int HEIGHT = 142;

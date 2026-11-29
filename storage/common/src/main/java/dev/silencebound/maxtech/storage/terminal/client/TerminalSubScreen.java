@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -13,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * container id; Escape and {@link #back()} return to the terminal screen. If the server closes the menu, the screen
  * goes away with it. Subclasses lay out inside the panel at ({@link #left}, {@link #top}). Client only.
  */
-public abstract class TerminalSubScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public abstract class TerminalSubScreen extends ExtractScreen {
     protected final TerminalMenu menu;
     private final @Nullable TerminalScreen parent;
     private final Component terminalTitle;

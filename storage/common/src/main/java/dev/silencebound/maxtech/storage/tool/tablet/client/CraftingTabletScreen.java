@@ -1,14 +1,16 @@
 package dev.silencebound.maxtech.storage.tool.tablet.client;
 
-import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletContent;
 import dev.silencebound.maxtech.storage.tool.tablet.CraftingTabletMenu;
 import dev.silencebound.maxtech.storage.tool.tablet.TabletJobs;
 import java.util.List;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -19,9 +21,7 @@ import net.minecraft.world.inventory.Slot;
  * the "request missing" button under the result and the jobs button above it. Everything it shows comes from the menu's
  * slots and data slots. Client only.
  */
-public final class CraftingTabletScreen
-        extends
-            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<CraftingTabletMenu> {
+public final class CraftingTabletScreen extends ExtractContainerScreen<CraftingTabletMenu> {
     private static final int ENERGY_X = 12;
     private static final int ENERGY_Y = CraftingTabletMenu.GRID_Y;
     private static final int ENERGY_WIDTH = 8;
@@ -74,9 +74,8 @@ public final class CraftingTabletScreen
     }
 
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         if (hoveredSlot != null || !menu.getCarried().isEmpty()) {
             return;

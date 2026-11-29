@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
-import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.PanView;
 import dev.silencebound.maxtech.lib.client.gui.PixelScale;
 import dev.silencebound.maxtech.lib.client.gui.RightAngleWire;
@@ -13,7 +14,10 @@ import dev.silencebound.maxtech.lib.client.gui.SidePanel;
 import dev.silencebound.maxtech.lib.client.gui.UndoStack;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.api.text.TextFit;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
+import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicCompiler;
@@ -23,11 +27,9 @@ import dev.silencebound.maxtech.storage.logic.NetworkRef;
 import dev.silencebound.maxtech.storage.logic.NodeSettings;
 import dev.silencebound.maxtech.storage.logic.NodeType;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.components.Tooltip;
 import dev.silencebound.maxtech.storage.logic.Port;
-import dev.silencebound.maxtech.storage.logic.Sequences;
 import dev.silencebound.maxtech.storage.logic.PortType;
+import dev.silencebound.maxtech.storage.logic.Sequences;
 import dev.silencebound.maxtech.storage.logic.SettingKind;
 import dev.silencebound.maxtech.storage.logic.SettingSpec;
 import dev.silencebound.maxtech.storage.logic.SettingValue;
@@ -49,9 +51,10 @@ import dev.silencebound.maxtech.storage.logic.editor.Palette;
 import dev.silencebound.maxtech.storage.logic.editor.SettingRules;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,11 +66,12 @@ import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -75,14 +79,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.Util;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluid;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -103,7 +105,7 @@ import org.jspecify.annotations.Nullable;
  * One player edits a graph at a time: others see it read-only with the editor's name. Save sends the whole graph; the
  * server checks and saves it, and a graph with errors is saved but paused. Client only.
  */
-public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractScreen {
+public final class LogicEditorScreen extends ExtractScreen {
     // Layout in units.
     /** The narrowest layout; a wide palette widens it, so text is never cut to fit a fixed size. */
     private static final int DESIGN_WIDTH = 400;
@@ -323,7 +325,7 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
 
     @Override
     protected void init() {
-        Window window = net.minecraft.client.Minecraft.getInstance().getWindow();
+        Window window = Minecraft.getInstance().getWindow();
         // Widths from the measured text first, then the largest scale at which that layout fits the window.
         // Sized for every node type, so switching between Common and All keeps the layout.
         List<String> paletteTexts = new ArrayList<>();
@@ -518,12 +520,11 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
 
     void receive(EditorPayloads.Graph payload) {
         if (payload.containerId() != menu.containerId || payload.index() != index
-                || net.minecraft.client.Minecraft.getInstance().level == null) {
+                || Minecraft.getInstance().level == null) {
             return;
         }
         LogicGraph<LogicKey> loaded = LogicEditing
-                .decode(net.minecraft.client.Minecraft.getInstance().level.registryAccess(), payload.graph())
-                .orElse(LogicGraph.empty());
+                .decode(Minecraft.getInstance().level.registryAccess(), payload.graph()).orElse(LogicGraph.empty());
         EditorGraph<LogicKey> current = graph;
         if (current == null) {
             graph = new EditorGraph<>(loaded);
@@ -629,7 +630,7 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
 
     private void save() {
         EditorGraph<LogicKey> current = graph;
-        if (current == null || readOnly || net.minecraft.client.Minecraft.getInstance().level == null) {
+        if (current == null || readOnly || Minecraft.getInstance().level == null) {
             return;
         }
         // Pins of nodes deleted since are dropped; the server checks again.
@@ -639,11 +640,8 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
                 kept.add(pins.getInt(i));
             }
         }
-        Platform.get().network()
-                .sendToServer(new EditorPayloads.Save(menu.containerId, index, DeviceLabel.clean(name),
-                        LogicEditing.encode(net.minecraft.client.Minecraft.getInstance().level.registryAccess(),
-                                current.snapshot()),
-                        kept));
+        Platform.get().network().sendToServer(new EditorPayloads.Save(menu.containerId, index, DeviceLabel.clean(name),
+                LogicEditing.encode(Minecraft.getInstance().level.registryAccess(), current.snapshot()), kept));
     }
 
     /** Whether the graph only simulates its actions, as the server last said. */
@@ -660,8 +658,8 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
 
     /** Switches simulate mode through the controller's menu, like its screen's button. */
     private void simulate() {
-        if (net.minecraft.client.Minecraft.getInstance().gameMode != null && index < menu.count()) {
-            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
+        if (Minecraft.getInstance().gameMode != null && index < menu.count()) {
+            Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
                     LogicControllerMenu.BUTTON_SIMULATE + index);
         }
     }
@@ -671,12 +669,12 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
      * (the server sends the graph again, replacing what is open here).
      */
     private void revert() {
-        if (net.minecraft.client.Minecraft.getInstance().gameMode == null || readOnly || !hasPrevious()) {
+        if (Minecraft.getInstance().gameMode == null || readOnly || !hasPrevious()) {
             return;
         }
         if (Util.getMillis() < revertUntil) {
             revertUntil = 0;
-            net.minecraft.client.Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
+            Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId,
                     LogicControllerMenu.BUTTON_REVERT + index);
         } else {
             revertUntil = Util.getMillis() + REVERT_MILLIS;
@@ -998,11 +996,10 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
         liveTips.clear();
         liveCountdown = false;
         EditorGraph<LogicKey> current = graph;
-        if (current == null || live == null || minecraft == null
-                || net.minecraft.client.Minecraft.getInstance().level == null) {
+        if (current == null || live == null || minecraft == null || Minecraft.getInstance().level == null) {
             return;
         }
-        long now = net.minecraft.client.Minecraft.getInstance().level.getGameTime();
+        long now = Minecraft.getInstance().level.getGameTime();
         for (LogicNode<LogicKey> node : current.nodes()) {
             Optional<LiveLine.Spec> found = LiveLine.of(node.type());
             Object2LongOpenHashMap<String> values = liveValues.get(node.id());
@@ -1483,9 +1480,9 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
                 }
             }
             case HELD -> {
-                ItemStack held = net.minecraft.client.Minecraft.getInstance().player == null
+                ItemStack held = Minecraft.getInstance().player == null
                         ? ItemStack.EMPTY
-                        : net.minecraft.client.Minecraft.getInstance().player.getMainHandItem();
+                        : Minecraft.getInstance().player.getMainHandItem();
                 if (!held.isEmpty()) {
                     setSetting(id, control.setting(), new SettingValue.Item<>(LogicKey.of(ItemKey.of(held.getItem()))),
                             false);
@@ -2479,9 +2476,9 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
     @SuppressWarnings("ReferenceEquality") // the menu holds a new history list after each change
     public void tick() {
         super.tick();
-        if (net.minecraft.client.Minecraft.getInstance().player == null
-                || net.minecraft.client.Minecraft.getInstance().player.containerMenu.containerId != menu.containerId) {
-            net.minecraft.client.Minecraft.getInstance().setScreen(null);
+        if (Minecraft.getInstance().player == null
+                || Minecraft.getInstance().player.containerMenu.containerId != menu.containerId) {
+            Minecraft.getInstance().setScreen(null);
             return;
         }
         if (liveCountdown) {
@@ -2508,7 +2505,7 @@ public final class LogicEditorScreen extends dev.silencebound.maxtech.lib.shim.c
             flash(Component.translatable(EditorTexts.LEAVE_UNSAVED), StatusPalette.warn());
             return;
         }
-        net.minecraft.client.Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().setScreen(parent);
     }
 
     @Override

@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableModeMarks;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
 import dev.silencebound.maxtech.storage.part.PartLook;
+import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
 import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayList;
@@ -21,7 +22,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -106,11 +107,9 @@ final class CableModeClient {
         }
         Vec3 camera = event.getCamera().getPosition();
         RENDERER.camera(camera.x, camera.y, camera.z);
-        SubmitNodeCollector collector = dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector.of(
-                net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource(),
-                net.minecraft.client.Minecraft.getInstance().font, true);
-        collector.submitCustomGeometry(event.getPoseStack(), net.minecraft.client.renderer.RenderType.debugQuads(),
-                RENDERER);
+        SubmitNodeCollector collector = SubmitNodeCollector.of(Minecraft.getInstance().renderBuffers().bufferSource(),
+                Minecraft.getInstance().font, true);
+        collector.submitCustomGeometry(event.getPoseStack(), RenderType.debugQuads(), RENDERER);
     }
 
     private static boolean holdsWrench(LocalPlayer player) {

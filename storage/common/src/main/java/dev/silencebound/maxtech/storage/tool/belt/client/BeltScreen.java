@@ -1,11 +1,13 @@
 package dev.silencebound.maxtech.storage.tool.belt.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.tool.belt.BeltContent;
 import dev.silencebound.maxtech.storage.tool.belt.BeltMarks;
 import dev.silencebound.maxtech.storage.tool.belt.BeltMenu;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,7 +18,7 @@ import net.minecraft.world.inventory.Slot;
  * item shown faintly when the slot is empty and the count to keep in its corner. Clicks go to the menu, which marks and
  * clears on the server; the wheel over a marked slot changes its count by one (16 with shift). Client only.
  */
-public final class BeltScreen extends dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<BeltMenu> {
+public final class BeltScreen extends ExtractContainerScreen<BeltMenu> {
     private static final int GHOST_SHADE = 0xA0101215;
 
     public BeltScreen(BeltMenu menu, Inventory inventory, Component title) {
@@ -70,7 +72,7 @@ public final class BeltScreen extends dev.silencebound.maxtech.lib.shim.client.g
         Slot slot = hoveredSlot;
         if (slot != null && scrollY != 0 && minecraft != null && minecraft.gameMode != null
                 && menu.marks().at(slot.getContainerSlot()) != null) {
-            int step = net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 16 : 1;
+            int step = Screen.hasShiftDown() ? 16 : 1;
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
                     BeltMenu.button(slot.getContainerSlot(), scrollY > 0 ? step : -step));
             return true;

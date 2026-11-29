@@ -1,10 +1,12 @@
 package dev.silencebound.maxtech.storage.terminal.filter.client;
 
+import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
+import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
-import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
@@ -12,7 +14,7 @@ import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterMenu;
 import dev.silencebound.maxtech.storage.workbench.WorkbenchContent;
 import java.util.List;
-import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -25,9 +27,7 @@ import org.jspecify.annotations.Nullable;
  * beside them, a clear-unknown button only while the list keeps entries of a removed mod, and the player's inventory.
  * Everything it shows comes from the held filter as the slot sync brought it. Client only.
  */
-public final class ViewFilterScreen
-        extends
-            dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen<ViewFilterMenu> {
+public final class ViewFilterScreen extends ExtractContainerScreen<ViewFilterMenu> {
     private static final int BUTTON_X = ViewFilterMenu.ENTRY_X + 3 * 18 + 8;
     private static final int BUTTON_WIDTH = ViewFilterMenu.WIDTH - 8 - BUTTON_X;
 
@@ -101,9 +101,8 @@ public final class ViewFilterScreen
 
     /** Over a tag entry, names its tag; over an empty entry with an empty cursor, says how entries work. */
     @Override
-    protected void renderTooltip(net.minecraft.client.gui.GuiGraphics portGraphics, int mouseX, int mouseY) {
-        GuiGraphicsExtractor graphics = dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor
-                .of(portGraphics);
+    protected void renderTooltip(GuiGraphics portGraphics, int mouseX, int mouseY) {
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.of(portGraphics);
         super.renderTooltip(portGraphics, mouseX, mouseY);
         int index = entryAt(mouseX, mouseY);
         if (index < 0 || !menu.getCarried().isEmpty()) {
