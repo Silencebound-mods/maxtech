@@ -86,7 +86,13 @@ public enum DisplaySourceKind implements StringRepresentable {
      * The bytes the network's cells use, out of their capacity, like {@link #BYTES_USED}; the stacked bar also splits
      * them into items, fluids and other.
      */
-    STORAGE_KINDS("storage_kinds", 17, false, "bytes", false);
+    STORAGE_KINDS("storage_kinds", 17, false, "bytes", false),
+    /**
+     * The block behind the screen ({@link AttachedBlock}): how full an inventory or tank is, an energy store's charge,
+     * or whether a machine works, as a percentage. Sampled on the cadence while seen. A fresh display on such a block
+     * starts with this source.
+     */
+    ATTACHED("attached", 18, false, "percent", false);
 
     private static final DisplaySourceKind[] VALUES = values();
     /** By network id; ids may have gaps (sources added independently), which read as {@link #ITEM_COUNT}. */
@@ -163,7 +169,8 @@ public enum DisplaySourceKind implements StringRepresentable {
 
     /** Whether the value has a maximum the screen shows next to it (stored FE, bytes). */
     public boolean hasMax() {
-        return this == POWER_STORED || this == BYTES_USED || this == BYTES_FREE || this == STORAGE_KINDS;
+        return this == POWER_STORED || this == BYTES_USED || this == BYTES_FREE || this == STORAGE_KINDS
+                || this == ATTACHED;
     }
 
     public String translationKey() {
