@@ -17,7 +17,7 @@ screens. Verified API facts: `.claude/skills/neoforge-26-1/storage-facts.md`.
 | `DisplayWalls`, `WallLayout`, `ScreenGeometry` | Wall merging; the view ray against the glass (used for row clicks). |
 | `DisplayViewers` | Who sees which screen, from chunk watch events; no polling. |
 | `ScreenWorker` | Server side of one screen, a task on the network scheduler. Reads its source, sends only on change and at most every `display.updateTicks`. Sleeps (`StorageTask.WAIT`) with no viewer. |
-| `DisplaySync` | Sender of the payloads; GameTests swap it to count sends. |
+| `DisplaySync` | Sender of the payloads; GameTests swap it to count sends (`DisplayGameTests.collect(helper, viewer)`: per viewer, only screens inside the test area, since tests share chunks and so viewers; watch the panel's own chunk). |
 | `RowFeed`, `RowFeeds`, `ScreenRows` | List-screen framework (below). |
 | `DisplayPreset`, `DisplayControls` | The ten presets of the grid (source, style, window) and which controls and styles apply to a source and style. Pure logic; the menu and the screen share it. |
 | `client/DisplayScreen` | Settings GUI in three views (preset grid, settings with preview, source picker); menu buttons only (`SOURCE_BASE + id`, `PRESET_BASE + index`); has a per-source hint `switch`. |

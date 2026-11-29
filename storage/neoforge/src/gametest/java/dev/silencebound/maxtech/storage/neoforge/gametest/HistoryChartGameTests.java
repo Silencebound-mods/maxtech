@@ -96,7 +96,6 @@ public final class HistoryChartGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        // Its own batch: the viewer test swaps the payload sender.
         Holder<TestEnvironmentDefinition<?>> plain = event.registerEnvironment(MaxtechStorage.id("history"),
                 StorageTestEnvironment.plain());
         test(event, RECORDS, plain);
@@ -193,24 +192,10 @@ public final class HistoryChartGameTests {
                 }).thenSucceed();
     }
 
-    private static final Map<UUID, List<CustomPacketPayload>> SENT = new ConcurrentHashMap<>();
-
-    private static List<CustomPacketPayload> collect(ServerPlayer viewer) {
-        List<CustomPacketPayload> sent = new CopyOnWriteArrayList<>();
-        SENT.put(viewer.getUUID(), sent);
-        DisplaySync.setSender((player, payload) -> {
-            List<CustomPacketPayload> target = SENT.get(player.getUUID());
-            if (target != null) {
-                target.add(payload);
-            }
-        });
-        return sent;
-    }
-
-    private static List<DisplayHistoryUpdate> charts(List<CustomPacketPayload> sent) {
+    private static List<DisplayHistoryUpdate> charts(List<DisplayGameTests.Sent> sent) {
         List<DisplayHistoryUpdate> out = new ArrayList<>();
-        for (CustomPacketPayload payload : sent) {
-            if (payload instanceof DisplayHistoryUpdate update) {
+        for (DisplayGameTests.Sent each : sent) {
+            if (each.payload() instanceof DisplayHistoryUpdate update) {
                 out.add(update);
             }
         }
@@ -230,7 +215,7 @@ public final class HistoryChartGameTests {
         ServerPlayer[] typist = {NetworkGameTests.player(helper.getLevel(), "chart_typist")};
         typist[0].setPos(Vec3.atCenterOf(helper.absolutePos(NetworkGameTests.at(3))));
         typist[0].containerMenu = DisplayMenu.forDevice(5, typist[0].getInventory(), panel);
-        List<CustomPacketPayload> sent = collect(viewer);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
         long chunk = ChunkPos.pack(helper.absolutePos(NetworkGameTests.at(3)));
         int[] before = new int[1];
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.network() != null, "in a network"))
@@ -247,8 +232,8 @@ public final class HistoryChartGameTests {
                     helper.assertValueEqual(last.ticksPerSample(), 1200, "ticks per point");
                 }).thenExecute(() -> {
                     boolean recording = false;
-                    for (CustomPacketPayload payload : sent) {
-                        if (payload instanceof DisplayUpdate update && update.max() == ChartRecorder.RECORDING
+                    for (DisplayGameTests.Sent each : sent) {
+                        if (each.payload() instanceof DisplayUpdate update && update.max() == ChartRecorder.RECORDING
                                 && update.value() == 9) {
                             recording = true;
                         }
