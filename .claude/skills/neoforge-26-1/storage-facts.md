@@ -1663,6 +1663,16 @@ Parts, by topic. A new section goes at the end of the part it fits:
   `(PackOutput)` or a `(PackOutput, lookup)` factory; `getExistingFileHelper()` gives the run's helper.
 - 26.1's zombie is `monster.zombie.Zombie`, 1.21.1's `monster.Zombie`; 1.21.1's `EntityType.create(Level)` has no spawn
   reason; 1.21.1's `InteractionResult` is an enum (26.1's `InteractionResult.Pass` is a record type).
+- 1.21.1 has no special item models. `ItemRenderer.render` applies `ClientHooks.handleCameraTransforms` (the baked
+  model's `applyTransform(context, pose, leftHand)`, which returns the context's model) and then, if that returned
+  model's `isCustomRenderer()` is true, calls `IClientItemExtensions.of(stack).getCustomRenderer().renderByItem(stack,
+  context, pose, buffers, light, overlay)` with the pose already transformed and moved by -0.5 (model corner at 0).
+  So a `BakedModelWrapper` installed in `ModelEvent.ModifyBakingResult` (key `ModelResourceLocation.inventory(id)`)
+  can hand out a custom-renderer stand-in in chosen contexts only; the renderer draws the real model with the public
+  `ItemRenderer.renderModelLists(model, stack, light, overlay, pose, consumer)` and
+  `ItemRenderer.getFoilBufferDirect(buffers, type, true, foil)` (verified in neoforge-21.1.268-sources, 2026-11-29).
+- 1.21.1 text in a world pose: `Font.drawInBatch(FormattedCharSequence, x, y, argb, shadow, Matrix4f, buffers,
+  DisplayMode, background, light)`; `Minecraft.getTimer()` is 26.1's `getDeltaTracker()`.
 
 ## Showcase labels (2026-11-29; verified by `showcase_builds_every_station`, which checks every label is on a network)
 
