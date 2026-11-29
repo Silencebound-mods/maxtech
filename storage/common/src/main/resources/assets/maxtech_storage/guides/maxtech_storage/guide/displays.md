@@ -36,6 +36,9 @@ the cable behind the screen.
 The <ItemLink id="maxtech_storage:display_copier" /> copies a display's settings: sneak-use on a display copies them,
 use on another display pastes them on its whole wall. Displays you have no full access to keep their settings.
 
+Sneak-use in the air starts the pick mode: use on a display, then on a drive, an energy cell, a chest, a tank or a
+machine, and the display shows it. A chest, tank or machine can be up to <Config key="display.pickRange" /> blocks away.
+
 <RecipeFor id="maxtech_storage:display_copier" />
 
 ## Full-block display

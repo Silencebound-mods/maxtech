@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Display copier pick mode: sneak-use in the air, click a display, then a drive, energy cell, chest, tank or machine, and the display shows it (a chest, tank or machine up to `display.pickRange` blocks away). `DisplaySettings` gains an optional `target` position (saved as `target`, sent in the settings packet).
 - Display panels: a new panel placed against a chest, tank, energy store or machine starts showing that block: a chest its items as the icon grid, a machine what it does (running, idle, no energy), a tank or energy store its fill or charge in percent ("Block behind"); against anything else it keeps the power default. The settings still override it.
 - Display copier: sneak-use on a display copies its settings, use on a display pastes them on its whole wall (every screen of it); panels you may not configure keep theirs.
 - Display panels: a new panel placed against a chest, tank, energy store or machine starts showing that block (how full it is, its charge, whether it works) as the new "Block behind" source; against anything else it keeps the power default. The settings still override it.

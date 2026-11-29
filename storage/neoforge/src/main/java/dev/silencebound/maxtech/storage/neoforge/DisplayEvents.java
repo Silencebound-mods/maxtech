@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge;
 
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.display.DisplayTerminal;
+import dev.silencebound.maxtech.storage.tool.copier.DisplayPickState;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -37,6 +38,7 @@ final class DisplayEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             DisplayViewers.forget(player, null);
             DisplayTerminal.forget(player.getUUID());
+            DisplayPickState.forget(player.getUUID());
         }
     }
 
