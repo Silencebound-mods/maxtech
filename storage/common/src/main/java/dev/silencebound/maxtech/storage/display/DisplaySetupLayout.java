@@ -62,9 +62,20 @@ public final class DisplaySetupLayout {
 
     /** The grid's button past the presets, to the settings. */
     public static Box other() {
-        return new Box("other settings", 8, PRESET_TOP + (DisplayPreset.values().length + 1) / 2 * PRESET_STEP + 4, 160,
+        return new Box("other settings", 8, PRESET_TOP + (DisplayPreset.values().length + 1) / 2 * PRESET_STEP + 4, 78,
                 BUTTON_HEIGHT);
     }
+
+    /** The grid's "Edit as text" button, beside {@link #other()}: the template editor from the settings now. */
+    public static Box asText() {
+        Box other = other();
+        return new Box("edit as text", 90, other.y(), 78, BUTTON_HEIGHT);
+    }
+
+    /** A custom display's settings: its template editor in the source's place. */
+    public static final Box EDIT_TEMPLATE = new Box("edit template", 8, ROW_SOURCE, 108, BUTTON_HEIGHT);
+    /** A custom display's way back to its preset, in the style's place. */
+    public static final Box BACK_TO_PRESET = new Box("back to preset", 8, ROW_MODE, 100, BUTTON_HEIGHT);
 
     /** The preset grid's buttons. */
     public static List<Box> presets() {
@@ -73,6 +84,7 @@ public final class DisplaySetupLayout {
             out.add(preset(i));
         }
         out.add(other());
+        out.add(asText());
         return out;
     }
 
@@ -138,6 +150,9 @@ public final class DisplaySetupLayout {
         DisplaySourceKind source = settings.source();
         boolean chart = DisplayControls.isChart(settings);
         boolean target = DisplayControls.usesTarget(settings);
+        if (settings.custom()) {
+            return List.of(EDIT_TEMPLATE, PRESETS, BACK_TO_PRESET, ACCENT);
+        }
         List<Box> out = new ArrayList<>(List.of(SOURCE, PRESETS, ACCENT));
         if (DisplayControls.hasModes(source)) {
             out.add(MODE);

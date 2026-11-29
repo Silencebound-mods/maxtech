@@ -25,6 +25,8 @@ screens. Verified API facts: `.claude/skills/neoforge-26-1/storage-facts.md`.
 | `client/ScreenPainter` | Hologram drawing with vanilla/Blaze3D quads; lays rows out with the same numbers as `ScreenRows.rowAt`. |
 | `client/ScreenIcon`, `client/IconLayout` | Item icon of an item_count or tag_count screen: beside the value on value, big, progress and light, in the title row on the other modes (not the ticker); a tag count cycles through the held members `ScreenWorker` sends (`DisplayHeldUpdate`) unless `StyleSettings.pinIcon`. Drawn by `ScreenPainter.item`; layout math is pure. |
 | `client/TaskBoardScreen` | Task board editor opened over the display menu; the model for a source with its own editor. |
+| `template/` (`DisplayTemplate`, `TemplateReader`, `Templates`, `RateWindow`) | Custom displays: the pure template parser both sides share, the server's reading of its slots, "Edit as text" templates from settings and the config limits. `DisplaySettings.template` non-empty means custom; the source settings stay underneath ("Back to preset" clears it, `DisplayMenu.BACK_TO_PRESET`). |
+| `client/DisplayTemplateScreen`, `client/TemplateLayout` | The template editor (box, error line, preview through `DisplayPreviewState`) and the face's layout that `ScreenPainter.template` draws. |
 | `smartlabel/` (`LabelWorker`, `SmartLabelBlockEntity`, `LabelMode`) | Small block on any face. `LabelWorker` mirrors `ScreenWorker`: counts pushed by a per-key listener, the block behind read through `MachineReader`, sleeps unwatched. `LabelMode` ids are saved. |
 
 Source ids in use: 0 item_count, 1 tag_count, 2 throughput, 3 power_stored, 4 power_in, 5 power_out, 6 bytes_used,
@@ -42,6 +44,16 @@ Source ids in use: 0 item_count, 1 tag_count, 2 throughput, 3 power_stored, 4 po
 - `RowFeed.work` is the one thing that runs unwatched, and only after the feed called `screen.workDue()`.
 - Clients get `DisplayRowsUpdate` only when the rows `equals` the last sent ones, so keep `ScreenRows` content stable.
 - Client code is Blaze3D/vanilla only (no raw GL) and lives in `display/client`.
+
+## Custom displays
+
+`ScreenWorker` builds a `TemplateReader` instead of the source's subscriptions when the settings are custom. Item counts
+listen per key and tag counts use the worker's tag sums (pushed); every other slot is read on the cadence while
+watched: rates from `RateWindow`s over those counts (no move listener), bytes and power from the network's stats, the
+top items from the shared `TopStored` pass, jobs from `JobQueue.jobsOn`, alarms from `AlarmCenter`. Only changed slots
+go out (`DisplayTemplateUpdate`; a full list after a resend). Saves come through `DisplayTemplateSave` and must parse
+under the server's limits. Tests: `DisplayTemplateTest`, `RateWindowTest`, `DisplayTemplateGameTests`,
+`perf_display_template_placeholders`, and custom panels in `perf_display_unseen_screens`.
 
 ## List screens
 

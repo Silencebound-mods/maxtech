@@ -1150,6 +1150,8 @@ Parts, by topic. A new section goes at the end of the part it fits:
   `getValue()`. Its `MultilineTextField` is private, so there is no public "insert at cursor": `charTyped(new
   CharacterEvent(codepoint))` while the box is focused inserts at the cursor through the normal input path
   (`CharacterEvent` is a record of the codepoint only). Paste (Ctrl+V) and line breaks work as typed.
+  With a character limit set it draws its own "used/limit" count right-aligned just under the box (seen in a
+  screenshot run of the template editor, 2026-11-29), so text placed right under the box overlaps it; leave about 10 px.
 - `Registry#containsKey(Identifier)`, `getValue(Identifier)` (the defaulted item registry returns air for a missing id,
   so check `containsKey` first); `Item.getDescriptionId()` for a translatable name without a stack.
 - Error Prone: `List.remove(int)` on a `List<Integer>` is `ListRemoveAmbiguous` (write `remove(/* index */ i)`); a
