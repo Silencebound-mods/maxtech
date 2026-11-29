@@ -35,7 +35,7 @@ patches and recounts, terminal deltas, display updates, saves of changed cells.
 
 ## Writing a perf GameTest
 
-Every budget goes through `lib.neoforge.perf.PerfBudget` (Lib), named `perf_<area>_<what>` and kept in a
+Every budget goes through `lib.neoforge.api.perf.PerfBudget` (Lib), named `perf_<area>_<what>` and kept in a
 `*PerfGameTests` class. Pick the method by how the measurement runs:
 
 | Method | Use when | Must allow |

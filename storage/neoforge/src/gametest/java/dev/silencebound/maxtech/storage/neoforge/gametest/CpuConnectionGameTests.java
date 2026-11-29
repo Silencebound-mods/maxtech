@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.neoforge.perf.PerfBudget;
+import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuConnections;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;

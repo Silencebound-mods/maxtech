@@ -361,6 +361,7 @@ public final class ShowcaseScenes {
                     CellData data = cell.get(ModDataComponents.CELL.get());
                     if (data != null) {
                         cell.set(ModDataComponents.CELL.get(), data.withId(CellData.NO_ID).withStats(0, 0, 0, 0));
+                        cell.remove(ModDataComponents.CELL_CONTENTS.get());
                     }
                     drive.insertCell(cell);
                 }
