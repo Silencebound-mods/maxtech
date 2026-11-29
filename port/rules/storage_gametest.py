@@ -77,9 +77,33 @@ _ANCHOR_TICKETS = """    private static boolean blockTicket(ServerLevel level, l
     }
 """
 
-_NO_TRADE = """    private static void trade(GameTestHelper helper) {
-        throw new net.minecraft.gametest.framework.GameTestAssertException(
-                "the librarian's research notes trade is not ported to 1.21.1 (no villager trade registry)");
+_TRADE = """    private static void trade(GameTestHelper helper) {
+        java.util.List<net.minecraft.world.entity.npc.VillagerTrades.ItemListing> trades = java.util.List.of(
+                net.minecraft.world.entity.npc.VillagerTrades.TRADES
+                        .get(net.minecraft.world.entity.npc.VillagerProfession.LIBRARIAN)
+                        .get(dev.silencebound.maxtech.storage.neoforge.shim.ResearchTrades.LEVEL));
+        helper.assertTrue(trades.contains(dev.silencebound.maxtech.storage.neoforge.shim.ResearchTrades.NOTES),
+                "notes trade in the librarian's level-3 set");
+        helper.assertTrue(trades.size() > 1, "vanilla's level-3 trades kept");
+        net.minecraft.world.entity.npc.Villager villager = helper.spawn(EntityType.VILLAGER, MACHINE);
+        try {
+            MerchantOffer offer = dev.silencebound.maxtech.storage.neoforge.shim.ResearchTrades.NOTES.getOffer(villager,
+                    villager.getRandom());
+            if (offer == null) {
+                throw new net.minecraft.gametest.framework.GameTestAssertException("the notes trade made no offer");
+            }
+            helper.assertTrue(offer.getResult().is(SourceContent.RESEARCH_NOTES.get()), "sells notes");
+            helper.assertTrue(offer.getCostA().is(Items.EMERALD), "for emeralds");
+            helper.assertValueEqual(offer.getCostA().getCount(), 5, "5 emeralds");
+            helper.assertTrue(offer.getCostB().isEmpty(), "no second cost");
+            helper.assertValueEqual(offer.getResult().getCount(), 1, "one note");
+            helper.assertValueEqual(offer.getMaxUses(), 4, "4 uses");
+            helper.assertValueEqual(offer.getXp(), 10, "10 XP");
+            helper.assertValueEqual(offer.getPriceMultiplier(), 0.05F, "the reputation discount");
+        } finally {
+            villager.discard();
+        }
+        helper.succeed();
     }
 """
 
@@ -96,12 +120,22 @@ RULES = [
     Regex(r"    private static boolean blockTicket\(ServerLevel level, long chunk\) \{\n.*?\n    \}\n", _ANCHOR_TICKETS,
           flags=re.S, scope="all", files=(G + "ControllerAnchorGameTests.java",)),
     _drop_import("net.minecraft.world.level.TicketStorage"),
-    # The research notes trade has no 1.21.1 form yet (owner decision, port/storage-errors.md): its test fails
-    Regex(r"    private static void trade\(GameTestHelper helper\) \{\n.*?\n    \}\n", _NO_TRADE, flags=re.S, scope="all",
+    # The research notes trade is code on 1.21.1 (shim ResearchTrades, owner 2026-11-29): the test checks its listing in
+    # the librarian's level-3 trades, its offer and main's numbers (ResearchSourceDatagen)
+    Regex(r"    private static void trade\(GameTestHelper helper\) \{\n.*?\n    \}\n", _TRADE, flags=re.S, scope="all",
           files=(G + "ResearchSourceGameTests.java",)),
     *[_drop_import(c) for c in ("net.minecraft.world.entity.npc.villager.Villager",
                                 "net.minecraft.world.item.trading.TradeSets",
                                 "net.minecraft.world.item.trading.VillagerTrade")],
+    # 1.21.1's netherite sword recipe takes the ingot itself, and vanilla has no netherite_tool_materials tag yet: the
+    # smithing pattern tests name NeoForge's c:ingots/netherite instead, which holds the ingot (PatternTableGameTests)
+    Regex(r'ResourceLocation\.withDefaultNamespace\("netherite_tool_materials"\)',
+          'ResourceLocation.fromNamespaceAndPath("c", "ingots/netherite")', scope="all",
+          files=(G + "PatternTableGameTests.java",)),
+    # the guide scenes are 1.21.1 structures (README, "Differences from 26.1"): write mode writes the port's copy
+    Regex(r'GUIDE_FOLDER = "storage/common/src/main/resources/',
+          'GUIDE_FOLDER = "port/shim/storage/common/src/main/resources/', scope="all",
+          files=(G + "GuideSceneGameTests.java",)),
     Transform(load_custom_only, name="loadCustomOnly(TagValueInput) -> (tag, registries)", files=GT),
     # tooltips: 1.21.1's appendHoverText takes the list itself
     Regex(r"TooltipDisplay\.DEFAULT,\s*(\w+)::add,", r"\1,", files=GT),

@@ -31,6 +31,11 @@ sourceSets {
         java.setSrcDirs(listOf(gen.resolve("gametest/java")))
         resources.setSrcDirs(listOf(gen.resolve("gametest/resources")))
     }
+    // The port's own unit tests (shim/storage/neoforge/src/test), inside FML for the game's registries.
+    test {
+        java.setSrcDirs(listOf(gen.resolve("test/java")))
+        resources.setSrcDirs(listOf(gen.resolve("test/resources")))
+    }
 }
 val gametest = sourceSets["gametest"]
 
@@ -47,6 +52,13 @@ dependencies {
     // source set in Lib; Lib's GameTests themselves stay out of sight, as on main.
     "gametestCompileOnly"(libGametestShim.output)
     compileOnly(libs.jspecify)
+    testCompileOnly(libs.jspecify)
+    testImplementation(project(common.path))
+    testImplementation(project(":lib:neoforge"))
+    testImplementation(project(":lib:common"))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
     // Lib's guide api and the guide_guideme_* GameTests name GuideME's types (bundled in Lib's jar on main).
     compileOnly(libs.guideme)
     compileOnly(libs.kubejs)
@@ -87,6 +99,7 @@ tasks.processResources {
 neoForge {
     version = libs.versions.neoforge.asProvider().get()
     addModdingDependenciesTo(gametest)
+    addModdingDependenciesTo(sourceSets.test.get())
 
     mods {
         register("maxtech_lib") {
@@ -102,6 +115,13 @@ neoForge {
             sourceSet(common.the<SourceSetContainer>()["main"])
             sourceSet(common.the<SourceSetContainer>()["api"])
         }
+    }
+
+    // JUnit inside FML (ModDevGradle's unit test support), as Lib's, so tests can bootstrap the game's registries.
+    unitTest {
+        enable()
+        testedMod = mods["maxtech_storage"]
+        loadedMods = setOf(mods["maxtech_lib"], mods["maxtech_storage"])
     }
 
     runs {
@@ -129,6 +149,10 @@ evaluationDependsOn(common.path)
 tasks.matching { it.name == "runGameTestServer" }.configureEach {
     val world = rootProject.file("run/storage-gameTestServer/world")
     doFirst { world.deleteRecursively() }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 
 tasks.withType<JavaCompile>().configureEach {

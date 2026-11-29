@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.port;
 
+import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
@@ -11,6 +12,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
+import org.slf4j.Logger;
 
 /**
  * Port only (1.21.1): {@link PortTransfers}' moves when the inventory is a 1.21.1 handler without transactions that
@@ -21,17 +23,19 @@ import dev.silencebound.maxtech.storage.network.StorageTransfer;
  * nested transaction, the handler at once, and the network keeps exactly what the handler really moved; then the root
  * commits with nothing in between.
  *
- * <p>Each move is one network operation ({@link StorageTransfer#insert}/{@link StorageTransfer#extract} pay for
- * themselves), so the multi-slot operations move one resource per call here instead of several in one paid operation:
- * the operation's payment comes after its moves on 26.1 and could roll back a move the handler already made. A move
- * takes the resource from or puts it into any of the handler's slots, not one index. Server thread, outside any
- * transaction, like {@link PortTransfers}.
+ * <p>{@link #pull} and {@link #push} are one network operation each ({@link StorageTransfer#insert}/
+ * {@link StorageTransfer#extract} pay for themselves). The multi-slot moves are one operation over several resources,
+ * paid once at the end, as on 26.1 (M7E decision 4); since the handler cannot roll back, a payment that fails after
+ * the moves keeps them unpaid instead of rolling them back. A move takes the resource from or puts it into any of the
+ * handler's slots, not one index. Server thread, outside any transaction, like {@link PortTransfers}.
  *
  * <p>The storage bus ({@link PortStorage}) moves inside its network's transactions, so its 1.21.1 side cannot go last:
  * {@link #busInsert} and {@link #busExtract} move a direct handler at once through a {@link LegacyDirectJournal}, which
  * undoes exactly what moved if the transaction rolls back.
  */
 final class PortDirectMoves {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     private PortDirectMoves() {
     }
 
@@ -120,39 +124,75 @@ final class PortDirectMoves {
     }
 
     /**
-     * {@link PortTransfers#pullMany} on a direct handler: the first resource, from {@code start} on, that the filter
-     * accepts and the network takes, up to one batch.
+     * {@link PortTransfers#pullMany} on a direct handler: one paid operation over the indices, from {@code start} on,
+     * that the filter accepts, up to the operation's budget, as on 26.1. Each index moves foreign side last inside the
+     * operation (no cost of its own), so the handler has really given what the network kept; the operation is paid at
+     * the end. The handler cannot roll back, so if that payment fails after something moved (the energy dropped during
+     * the moves; {@link StorageTransfer#beginOperation} capped the budget at what it paid for), the moves stand unpaid
+     * rather than lose or duplicate the items.
      */
     static <T extends Resource> long pullMany(LegacyDirect<T> direct, ResourceHandler<T> source, int start,
             PortFilter filter, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
+        long moved = pullSlots(direct, source, start, filter, amount, kind, transfer, moves);
+        if (moved > 0) {
+            moves.reportTo(transfer.network());
+        }
+        return moved;
+    }
+
+    /** {@link #pullMany} without the report to the network's observer (the part a unit test can reach). */
+    static <T extends Resource> long pullSlots(LegacyDirect<T> direct, ResourceHandler<T> source, int start,
+            PortFilter filter, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
         moves.clear();
         int size = source.size();
-        if (amount <= 0 || size == 0 || !transfer.canOperate()) {
+        if (amount <= 0 || size == 0) {
             return 0;
         }
         int first = start < size ? start : 0;
-        int limit = (int) Math.min(amount, transfer.batchLimit(kind));
-        for (int n = 0; n < size; n++) {
-            int index = first + n < size ? first + n : first + n - size;
+        int from = 0;
+        for (; from < size; from++) {
+            int index = first + from < size ? first + from : first + from - size;
             T resource = source.getResource(index);
-            if (resource.isEmpty() || source.getAmountAsLong(index) <= 0 || !filter.accepts(resource)) {
-                continue;
-            }
-            StackKey key = StackKeys.of(resource);
-            int moved = from(direct, resource, key, limit, transfer);
-            if (moved > 0) {
-                moves.add(key, moved, index);
-                moves.reportTo(transfer.network());
-                return moved;
+            if (!resource.isEmpty() && source.getAmountAsLong(index) > 0 && filter.accepts(resource)) {
+                break;
             }
         }
-        return 0;
+        if (from == size) {
+            return 0;
+        }
+        long budget = Math.min(amount, transfer.beginOperation(kind));
+        if (budget <= 0) {
+            return 0;
+        }
+        long moved = 0;
+        try (Transaction root = Transaction.openRoot()) {
+            try {
+                for (int n = from; n < size && moved < budget; n++) {
+                    int index = first + n < size ? first + n : first + n - size;
+                    T resource = source.getResource(index);
+                    if (resource.isEmpty() || source.getAmountAsLong(index) <= 0 || !filter.accepts(resource)) {
+                        continue;
+                    }
+                    StackKey key = StackKeys.of(resource);
+                    int part = LegacyForeignLast.from(direct, new Network<>(key, transfer), resource,
+                            (int) Math.min(budget - moved, Integer.MAX_VALUE), root);
+                    if (part > 0) {
+                        moved += part;
+                        moves.add(key, part, index);
+                    }
+                }
+            } finally {
+                settle(kind, moved, transfer, root);
+            }
+        }
+        return moved;
     }
 
     /**
-     * {@link PortTransfers#pushMany} on a direct handler: the first key of {@code list}, from {@code start} on, that the
-     * network holds and the target takes, up to one batch and its entry's room; at most {@code maxTries} keys that may
-     * fit are tried.
+     * {@link PortTransfers#pushMany} on a direct handler: one paid operation over the keys of {@code list}, from
+     * {@code start} on, that the network holds and the target may take, up to the operation's budget and each entry's
+     * room; at most {@code maxTries} keys that may fit are tried. Each key moves foreign side last inside the
+     * operation; payment as {@link #pullMany}.
      */
     @SuppressWarnings("unchecked") // the list of a kind holds resources of the target's kind only
     static <T extends Resource> long pushMany(LegacyDirect<T> direct, ResourceHandler<T> target, PortExports list,
@@ -160,39 +200,72 @@ final class PortDirectMoves {
             OperationMoves moves) {
         moves.clear();
         int size = list.size();
-        if (amount <= 0 || size == 0 || !transfer.canOperate()) {
+        if (amount <= 0 || size == 0) {
             return 0;
         }
-        long budget = Math.min(amount, transfer.batchLimit(kind));
-        int first = start >= 0 && start < size ? start : 0;
-        int tries = 0;
-        int looks = 0;
-        int maxLooks = PortTransfers.looksFor(maxTries);
-        for (int n = 0; n < size && tries < maxTries && looks < maxLooks; n++) {
-            int i = first + n < size ? first + n : first + n - size;
-            int entry = list.entry(i);
-            long allowed = Math.min(budget, room[entry]);
-            if (allowed <= 0) {
-                continue;
-            }
-            StackKey key = list.key(i);
-            if (transfer.network().contents().amount(key) <= 0) {
-                continue;
-            }
-            looks++;
-            T resource = (T) list.resource(i);
-            if (!PortTransfers.mayFit(target, resource)) {
-                continue;
-            }
-            tries++;
-            int moved = into(direct, resource, key, (int) Math.min(allowed, Integer.MAX_VALUE), transfer);
-            if (moved > 0) {
-                room[entry] -= moved;
-                moves.add(key, moved, i);
-                moves.reportTo(transfer.network());
-                return moved;
+        long budget = Math.min(amount, transfer.beginOperation(kind));
+        if (budget <= 0) {
+            return 0;
+        }
+        long moved = 0;
+        try (Transaction root = Transaction.openRoot()) {
+            try {
+                int first = start >= 0 && start < size ? start : 0;
+                int tries = 0;
+                int looks = 0;
+                int maxLooks = PortTransfers.looksFor(maxTries);
+                for (int n = 0; n < size && moved < budget && tries < maxTries && looks < maxLooks; n++) {
+                    int i = first + n < size ? first + n : first + n - size;
+                    int entry = list.entry(i);
+                    long allowed = Math.min(budget - moved, room[entry]);
+                    if (allowed <= 0) {
+                        continue;
+                    }
+                    StackKey key = list.key(i);
+                    if (transfer.network().contents().amount(key) <= 0) {
+                        continue;
+                    }
+                    looks++;
+                    T resource = (T) list.resource(i);
+                    if (!PortTransfers.mayFit(target, resource)) {
+                        continue;
+                    }
+                    tries++;
+                    int part = LegacyForeignLast.into(new Network<>(key, transfer), direct, resource,
+                            (int) Math.min(allowed, Integer.MAX_VALUE), root);
+                    if (part > 0) {
+                        moved += part;
+                        room[entry] -= part;
+                        moves.add(key, part, i);
+                    }
+                }
+            } finally {
+                settle(kind, moved, transfer, root);
             }
         }
-        return 0;
+        if (moved > 0) {
+            moves.reportTo(transfer.network());
+        }
+        return moved;
+    }
+
+    /**
+     * Ends the operation {@link #pullMany} or {@link #pushMany} opened: pays for {@code moved}, then commits
+     * {@code root}, whatever happened before (it runs in a {@code finally}). Every slot that moved has already changed
+     * the 1.21.1 handler for real and its network side sits in {@code root}, so the root must commit even when a later
+     * slot threw; aborting it would lose (pulled) or duplicate (pushed) what the earlier slots moved. One root for the
+     * whole operation (not one per slot) keeps it one paid operation. A failed payment after real moves is logged and
+     * the moves stay unpaid; that is practically unreachable (the budget is capped by the energy
+     * {@link StorageTransfer#beginOperation} found affordable), and then the transfer is free, never a loss or a dupe.
+     */
+    static void settle(StackKey.Kind kind, long moved, StorageTransfer transfer, Transaction root) {
+        try {
+            if (!transfer.finishOperation(kind, moved, root) && moved > 0) {
+                LOGGER.warn("Port operation of {} x {} moved without a transaction but could not be paid; kept unpaid",
+                        moved, kind);
+            }
+        } finally {
+            root.commit();
+        }
     }
 }

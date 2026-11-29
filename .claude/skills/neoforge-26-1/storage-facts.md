@@ -1559,6 +1559,16 @@ Parts, by topic. A new section goes at the end of the part it fits:
   transaction already marked closed, so a `revertToSnapshot` must not open a transaction; a journal that first changed
   in a nested transaction moves to the parent's list on commit. `onRootCommit` runs after the root closed
   (`isInTransaction()` false), unless a root opened from another journal's `onRootCommit` enlisted it again.
+- 1.21.1 villager trades (verified 2026-11-29 in neoforge-21.1.268-sources): `VillagerTradingManager` posts one
+  `VillagerTradesEvent` per profession on the game bus from `TagsUpdatedEvent` (cause `SERVER_DATA_LOAD`), with fresh
+  lists for levels 1 to 5 copied from vanilla's trades each time, and writes them back into `VillagerTrades.TRADES`;
+  so a listing added in the event is there once per data load. FML 4.0.45's `@EventBusSubscriber` defaults to
+  `Bus.GAME`. `BasicItemListing` exists, but a lambda `ItemListing` returning `new MerchantOffer(ItemCost, ItemStack,
+  maxUses, xp, priceMultiplier)` does the same.
+- 1.21.1's `netherite_sword_smithing` (and the other netherite upgrades) takes `{"item": "minecraft:netherite_ingot"}`
+  as addition; vanilla 1.21.1 has no `netherite_tool_materials` tag. NeoForge 21.1's `c:ingots/netherite` holds the
+  ingot.
+
 
 ## 1.21.1 client glue the port maps (verified 2026-11-29 in neoforge-21.1.268-sources and FML 4.0.45)
 
