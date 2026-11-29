@@ -25,6 +25,7 @@ import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.display.top.TopStored;
 import java.util.ArrayList;
 import java.util.Arrays;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -97,6 +98,10 @@ public final class ScreenWorker
     private final Int2IntOpenHashMap tagMembers = new Int2IntOpenHashMap();
     private final Int2LongOpenHashMap tagCounts = new Int2LongOpenHashMap();
     private long[] tagTotals = new long[0];
+    /** A tag count's held members changed (one went to or from zero) since they were last read for sending. */
+    private boolean heldDirty = true;
+    private @Nullable List<Item> sentHeld;
+    private final IntArrayList heldIds = new IntArrayList();
     /** A text screen's placeholders in their order, resolved with the settings. */
     private final ObjectArrayList<TextSlot> textSlots = new ObjectArrayList<>();
     private long[] textValues = new long[0];
@@ -104,6 +109,7 @@ public final class ScreenWorker
     /** Whether some placeholder reads a sensor, so the screen samples on the cadence while seen. */
     private boolean textSampled;
     private int valueSends;
+    private int heldSends;
     private @Nullable NetworkState rateNetwork;
     private long rateCounter;
     private long rateTime = Long.MIN_VALUE;
@@ -282,6 +288,8 @@ public final class ScreenWorker
         sentAny = false;
         sentTextValues = null;
         sentTop = null;
+        sentHeld = null;
+        heldDirty = true;
         sentKindBytes = null;
         sentRows = null;
         rowsDue = true;
@@ -455,7 +463,11 @@ public final class ScreenWorker
         if (member == KNOWN) {
             return false;
         }
-        long delta = total - tagCounts.put(id, total);
+        long before = tagCounts.put(id, total);
+        if ((before == 0) != (total == 0)) {
+            heldDirty = true;
+        }
+        long delta = total - before;
         addToTags(member, delta);
         return true;
     }
@@ -573,6 +585,14 @@ public final class ScreenWorker
                 return interval;
             }
         }
+        if (source == DisplaySourceKind.TAG_COUNT && !settings.style().pinIcon() && (heldDirty || sentHeld == null)) {
+            heldDirty = false;
+            List<Item> held = heldMembers(network);
+            if (!held.equals(sentHeld)) {
+                sendHeld(held);
+                nextSend = gameTime + interval;
+            }
+        }
         if (source == DisplaySourceKind.TOP_ITEMS) {
             TopItems top = topItems(network, settings.mode() == DisplayMode.TABLE, gameTime);
             if (!top.equals(sentTop)) {
@@ -620,6 +640,56 @@ public final class ScreenWorker
             }
         }
         return new TopItems(entries);
+    }
+
+    /**
+     * The tag's items the network holds, at most {@link DisplayHeldUpdate#MAX}, in key id order so the same set always
+     * reads the same. Walks only the tag's own counted keys, and only after one of them went to or from zero.
+     */
+    private List<Item> heldMembers(NetworkState network) {
+        heldIds.clear();
+        for (Int2LongMap.Entry entry : tagCounts.int2LongEntrySet()) {
+            if (entry.getLongValue() > 0 && (tagMembers.get(entry.getIntKey()) & 1) != 0) {
+                heldIds.add(entry.getIntKey());
+            }
+        }
+        heldIds.sort(null);
+        StorageContents contents = network.contents();
+        ObjectArrayList<Item> items = new ObjectArrayList<>();
+        for (int i = 0; i < heldIds.size() && items.size() < DisplayHeldUpdate.MAX; i++) {
+            if (contents.key(heldIds.getInt(i)) instanceof ItemKey key && !items.contains(key.item())) {
+                items.add(key.item());
+            }
+        }
+        return List.copyOf(items);
+    }
+
+    /** Sends the held tag members to the players who see the screen. */
+    private void sendHeld(List<Item> held) {
+        ServerLevel current = level;
+        if (current == null) {
+            return;
+        }
+        sentHeld = held;
+        List<ServerPlayer> players = DisplayViewers.players(current, chunk);
+        if (players.isEmpty()) {
+            return;
+        }
+        DisplayHeldUpdate update = new DisplayHeldUpdate(host.pos(), host.side(), held);
+        for (int i = 0; i < players.size(); i++) {
+            DisplaySync.send(players.get(i), update);
+        }
+        heldSends++;
+    }
+
+    /** Held-member lists sent so far (one per change, whatever the number of viewers); for tests. */
+    public int heldSends() {
+        return heldSends;
+    }
+
+    /** The held members last sent, null before the first; for tests. */
+    public @Nullable List<Item> sentHeld() {
+        return sentHeld;
     }
 
     /** Sends the top list to the players who see the screen. */

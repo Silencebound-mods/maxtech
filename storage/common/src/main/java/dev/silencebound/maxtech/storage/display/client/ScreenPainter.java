@@ -233,8 +233,20 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
-        text(pose, collector, font, sourceName(settings.source()), margin + label * 0.6F, top, label,
-                alpha(accent, 0xC0), false, w);
+        ScreenIcon icon = ScreenIcon.of(view, settings, time);
+        IconLayout.Place place = icon == null
+                ? IconLayout.Place.NONE
+                : IconLayout.place(settings.mode(), settings.source());
+        float nameX = margin + label * 0.6F;
+        if (icon != null && place == IconLayout.Place.LABEL) {
+            float size = IconLayout.labelSize(label, w - 2 * margin);
+            icon.draw(pose, collector, nameX, IconLayout.y(top, label, size), size);
+            nameX += IconLayout.reserve(size);
+        }
+        if (place != IconLayout.Place.VALUE) {
+            icon = null;
+        }
+        text(pose, collector, font, sourceName(settings.source()), nameX, top, label, alpha(accent, 0xC0), false, w);
         if (view.status() != DisplayUpdate.ONLINE) {
             FormattedCharSequence status = view.status() == DisplayUpdate.OFFLINE ? offline : stopped;
             text(pose, collector, font, status, w / 2, margin + label * 0.6F, label, OFFLINE_COLOUR, true, w);
@@ -263,7 +275,6 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
-        ScreenIcon icon = ScreenIcon.of(view, settings);
         if (settings.mode().styled()) {
             StyleFaces.draw(pose, collector, font, quads, view, settings, margin, inner, w, label, top, accent, small,
                     generation, icon);

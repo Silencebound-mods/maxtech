@@ -50,6 +50,7 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     private static final int HEIGHT = 16;
 
     private @Nullable AccentButton nextTag;
+    private @Nullable AccentButton iconPin;
     private @Nullable AccentButton editText;
     private @Nullable AccentButton editTasks;
     private @Nullable AccentButton editList;
@@ -82,6 +83,9 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
                 () -> menu.source() == DisplaySourceKind.HISTORY
                         ? Component.translatable(DisplayContent.CHART_WINDOW_KEY, menu.chartHours())
                         : Component.translatable(DisplayContent.WINDOW_KEY, menu.windowSeconds()));
+        iconPin = add(112, ROW_WINDOW, 56, DisplayMenu.TOGGLE_ICON_PIN, () -> Component
+                .translatable(menu.iconPinned() ? DisplayContent.ICON_PINNED_KEY : DisplayContent.ICON_CYCLE_KEY));
+        iconPin.setTooltip(Tooltip.create(Component.translatable(DisplayContent.ICON_TIP_KEY)));
         editText = edit(Component.translatable(DisplayContent.EDIT_TEXT_KEY), () -> new DisplayTextScreen(menu, this));
         editTasks = edit(Component.translatable(TaskTexts.EDIT_TASKS), () -> new TaskBoardScreen(menu, this));
         editList = edit(Component.translatable(MaterialTexts.EDIT), () -> new MaterialListScreen(menu, this));
@@ -204,6 +208,10 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         if (button != null) {
             button.visible = menu.source() == DisplaySourceKind.TAG_COUNT;
         }
+        AccentButton pin = iconPin;
+        if (pin != null) {
+            pin.visible = menu.source() == DisplaySourceKind.TAG_COUNT;
+        }
         AccentButton edit = editText;
         if (edit != null) {
             edit.visible = menu.source() == DisplaySourceKind.TEXT;
@@ -240,6 +248,8 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         AccentButton lightButton = light;
         if (lightButton != null) {
             lightButton.visible = shownMode() && menu.mode() == DisplayMode.LIGHT;
+            // A tag count's icon button sits at the right of this row.
+            lightButton.setWidth(menu.source() == DisplaySourceKind.TAG_COUNT ? 100 : 160);
         }
         AccentFrame.panel(graphics, font, leftPos, topPos, imageWidth, imageHeight, title, mouseX, mouseY);
         for (Slot slot : menu.slots) {

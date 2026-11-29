@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongLists;
 import java.util.List;
+import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,6 +42,7 @@ public final class DisplayView {
     private List<NetworkNotices.Notice> notices = List.of();
     private @Nullable Object noticeText;
     private @Nullable Object icon;
+    private List<Item> held = List.of();
     private int noticeKey;
     private LongList values = LongLists.EMPTY_LIST;
     private int valuesVersion;
@@ -123,6 +125,16 @@ public final class DisplayView {
     public void rows(ScreenRows rows) {
         this.rows = rows;
         rowsVersion++;
+    }
+
+    /** Takes the tag members the network holds, the server sent (a tag count's icon cycles through them). */
+    public void held(List<Item> held) {
+        this.held = held;
+    }
+
+    /** The tag members the network holds, sorted as the server sent them; empty before the first. */
+    public List<Item> held() {
+        return held;
     }
 
     /** A list screen's rows; empty before the first. */

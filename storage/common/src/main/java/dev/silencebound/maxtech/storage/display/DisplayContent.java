@@ -132,6 +132,9 @@ public final class DisplayContent {
     public static final String ITEM_COUNT_TIP_KEY = text("item_count_tip");
     public static final String TAG_COUNT_KEY = text("tag_count");
     public static final String TAG_COUNT_TIP_KEY = text("tag_count_tip");
+    public static final String ICON_CYCLE_KEY = text("icon_cycle");
+    public static final String ICON_PINNED_KEY = text("icon_pinned");
+    public static final String ICON_TIP_KEY = text("icon_tip");
     public static final String SENSOR_KEY = text("sensor");
     public static final String SENSOR_TIP_KEY = text("sensor_tip");
     public static final String MARKUP_TIP_KEY = text("markup_tip");
@@ -248,6 +251,10 @@ public final class DisplayContent {
         ModContent.CONTENT.translation(ITEM_COUNT_TIP_KEY,
                 "Insert a live count of the item in the settings slot (or stone, to change)");
         ModContent.CONTENT.translation(TAG_COUNT_KEY, "Tag count");
+        ModContent.CONTENT.translation(ICON_CYCLE_KEY, "Icon: cycle");
+        ModContent.CONTENT.translation(ICON_PINNED_KEY, "Icon: this item");
+        ModContent.CONTENT.translation(ICON_TIP_KEY,
+                "Cycle the icon through the tag's items the network holds, or show the item in the slot only.");
         ModContent.CONTENT.translation(TAG_COUNT_TIP_KEY,
                 "Insert a live count of the tag picked in the settings (or a tag to change)");
         ModContent.CONTENT.translation(SENSOR_KEY, "Sensor value");
