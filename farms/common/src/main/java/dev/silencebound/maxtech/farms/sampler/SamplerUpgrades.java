@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.sampler;
 
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import java.math.BigDecimal;
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.util.Mth;
@@ -76,7 +77,7 @@ public final class SamplerUpgrades {
         int percent = scanSpeedPercent(tier);
         return percent % 100 == 0
                 ? Integer.toString(percent / 100)
-                : java.math.BigDecimal.valueOf(percent, 2).stripTrailingZeros().toPlainString();
+                : BigDecimal.valueOf(percent, 2).stripTrailingZeros().toPlainString();
     }
 
     /** Ticks a scan of {@code baseTicks} takes at {@code speedPercent}, at least 1. */

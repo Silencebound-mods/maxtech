@@ -24,6 +24,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -405,7 +406,7 @@ public final class LabRolls extends ScheduledTask {
         Entity mob = vat.rollEntity(level);
         ResourceKey<LootTable> key = mob == null
                 ? null
-                : (mob instanceof net.minecraft.world.entity.LivingEntity living ? living.getLootTable() : null);
+                : (mob instanceof LivingEntity living ? living.getLootTable() : null);
         if (mob == null || key == null) {
             return;
         }

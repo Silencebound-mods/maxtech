@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.specimen;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -55,7 +56,7 @@ public class SpecimenItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> portLines,
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> portLines,
             TooltipFlag flag) {
         Consumer<Component> builder = portLines::add;
         Specimen specimen = data(stack);

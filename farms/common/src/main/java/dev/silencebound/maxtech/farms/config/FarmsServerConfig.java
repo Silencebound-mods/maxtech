@@ -1,17 +1,17 @@
 package dev.silencebound.maxtech.farms.config;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
-import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
-import dev.silencebound.maxtech.lib.api.config.ConfigFile;
-import dev.silencebound.maxtech.lib.api.config.Configs;
-import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.vat.RateLock;
-import java.util.Locale;
+import dev.silencebound.maxtech.lib.api.config.ConfigBuilder;
+import dev.silencebound.maxtech.lib.api.config.ConfigFile;
+import dev.silencebound.maxtech.lib.api.config.Configs;
+import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;

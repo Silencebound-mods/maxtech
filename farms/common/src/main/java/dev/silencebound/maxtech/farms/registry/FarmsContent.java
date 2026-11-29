@@ -86,12 +86,12 @@ public final class FarmsContent {
                     .persistent(SimpleFluidContent.CODEC).networkSynchronized(SimpleFluidContent.STREAM_CODEC).build());
 
     public static final RegistryEntry<Item, SpecimenItem> SPECIMEN = ITEMS.register("specimen",
-            (ResourceLocation id) -> new SpecimenItem(properties(id).stacksTo(SpecimenItem.MAX_STACK)));
+            (ResourceLocation id) -> new SpecimenItem(new Item.Properties().stacksTo(SpecimenItem.MAX_STACK)));
     public static final RegistryEntry<Item, SamplerItem> SAMPLER = ITEMS.register("sampler",
-            (ResourceLocation id) -> new SamplerItem(properties(id).stacksTo(1)));
+            (ResourceLocation id) -> new SamplerItem(new Item.Properties().stacksTo(1)));
 
     public static final RegistryEntry<Item, VialItem> VIAL = ITEMS.register("vial",
-            (ResourceLocation id) -> new VialItem(properties(id)));
+            (ResourceLocation id) -> new VialItem(new Item.Properties()));
     private static final Map<SamplerUpgrades.Kind, List<RegistryEntry<Item, UpgradeItem>>> UPGRADES = new EnumMap<>(
             SamplerUpgrades.Kind.class);
     static {
@@ -101,7 +101,7 @@ public final class FarmsContent {
             for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
                 int fixedTier = tier;
                 tiers.add(ITEMS.register("sampler_" + kind.id() + "_upgrade_" + tier,
-                        (ResourceLocation id) -> new UpgradeItem(properties(id).stacksTo(16), kind, fixedTier)));
+                        (ResourceLocation id) -> new UpgradeItem(new Item.Properties().stacksTo(16), kind, fixedTier)));
             }
         }
     }
@@ -113,7 +113,7 @@ public final class FarmsContent {
             (ResourceLocation id) -> new LabHubBlock(
                     BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5F).sound(SoundType.METAL)));
     public static final RegistryEntry<Item, BlockItem> LAB_HUB_ITEM = ITEMS.register("lab_hub",
-            (ResourceLocation id) -> new BlockItem(LAB_HUB.get(), properties(id)));
+            (ResourceLocation id) -> new BlockItem(LAB_HUB.get(), new Item.Properties()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<LabHubBlockEntity>> LAB_HUB_ENTITY = BLOCK_ENTITIES
             .register("lab_hub", () -> new BlockEntityType<>(LabHubBlockEntity::new, Set.of(LAB_HUB.get()), null));
 
@@ -121,7 +121,7 @@ public final class FarmsContent {
             (ResourceLocation id) -> new FluidPortBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
                     .strength(3.5F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
     public static final RegistryEntry<Item, BlockItem> FLUID_PORT_ITEM = ITEMS.register("fluid_port",
-            (ResourceLocation id) -> new BlockItem(FLUID_PORT.get(), properties(id)));
+            (ResourceLocation id) -> new BlockItem(FLUID_PORT.get(), new Item.Properties()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<FluidPortBlockEntity>> FLUID_PORT_ENTITY = BLOCK_ENTITIES
             .register("fluid_port",
                     () -> new BlockEntityType<>(FluidPortBlockEntity::new, Set.of(FLUID_PORT.get()), null));
@@ -134,7 +134,7 @@ public final class FarmsContent {
             (ResourceLocation id) -> new MixerBlock(
                     BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5F).sound(SoundType.METAL)));
     public static final RegistryEntry<Item, BlockItem> MIXER_ITEM = ITEMS.register("mixer",
-            (ResourceLocation id) -> new BlockItem(MIXER.get(), properties(id)));
+            (ResourceLocation id) -> new BlockItem(MIXER.get(), new Item.Properties()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MixerBlockEntity>> MIXER_ENTITY = BLOCK_ENTITIES
             .register("mixer", () -> new BlockEntityType<>(MixerBlockEntity::new, Set.of(MIXER.get()), null));
 
@@ -142,7 +142,7 @@ public final class FarmsContent {
             (ResourceLocation id) -> new GelVatBlock(
                     BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5F).sound(SoundType.METAL)));
     public static final RegistryEntry<Item, BlockItem> GEL_VAT_ITEM = ITEMS.register("gel_vat",
-            (ResourceLocation id) -> new BlockItem(GEL_VAT.get(), properties(id)));
+            (ResourceLocation id) -> new BlockItem(GEL_VAT.get(), new Item.Properties()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<GelVatBlockEntity>> GEL_VAT_ENTITY = BLOCK_ENTITIES
             .register("gel_vat", () -> new BlockEntityType<>(GelVatBlockEntity::new, Set.of(GEL_VAT.get()), null));
 
@@ -160,11 +160,7 @@ public final class FarmsContent {
 
     private static RegistryEntry<Item, CanisterItem> canister(CanisterTier tier) {
         return ITEMS.register(tier.id(),
-                (ResourceLocation id) -> new CanisterItem(properties(id).stacksTo(CanisterItem.EMPTY_STACK), tier));
-    }
-
-    @SuppressWarnings("UnusedVariable") // 26.1 sets the id on the properties; 1.21.1 takes it from the registry
-    private static Item.Properties properties(ResourceLocation id) {
-        return new Item.Properties();
+                (ResourceLocation id) -> new CanisterItem(new Item.Properties().stacksTo(CanisterItem.EMPTY_STACK),
+                        tier));
     }
 }

@@ -1,4 +1,3 @@
-// port-override: base=ecd1d5357086405f
 package dev.silencebound.maxtech.farms.sampler;
 
 import com.mojang.serialization.MapCodec;
@@ -18,8 +17,7 @@ import org.jspecify.annotations.Nullable;
  * and the other upgrade. Only a higher tier than the sampler has applies, so an upgrade is never wasted. The grid's
  * items are consumed as for any recipe; the sampler comes back as the result, never twice.
  * <p>
- * 1.21.1 port: 1.21.1's custom recipes take a book category and have no recipe displays, so the upgrade shows no
- * displays in recipe viewers (26.1 gives one per upgrade item).
+ * Custom recipes have no recipe displays, so the upgrade shows none in recipe viewers.
  */
 public final class SamplerUpgradeRecipe extends CustomRecipe {
     public static final RecipeSerializer<SamplerUpgradeRecipe> SERIALIZER = RecipeSerializers

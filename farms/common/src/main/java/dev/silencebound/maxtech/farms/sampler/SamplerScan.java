@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.sampler;
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
+import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -40,12 +41,11 @@ public record SamplerScan(int entityId, int ticksUsed, boolean done, int generat
 
     public static final CustomPacketPayload.Type<SamplerScan> TYPE = new CustomPacketPayload.Type<>(
             MaxtechFarms.id("sampler_scan"));
-    public static final StreamCodec<ByteBuf, SamplerScan> STREAM_CODEC = dev.silencebound.maxtech.lib.shim.misc.StreamCodecs
-            .composite(ByteBufCodecs.VAR_INT, SamplerScan::entityId, ByteBufCodecs.VAR_INT, SamplerScan::ticksUsed,
-                    ByteBufCodecs.BOOL, SamplerScan::done, ByteBufCodecs.VAR_INT, SamplerScan::generation,
-                    ByteBufCodecs.VAR_INT, SamplerScan::growth, ByteBufCodecs.VAR_INT, SamplerScan::gain,
-                    ByteBufCodecs.VAR_INT, SamplerScan::strength, ByteBufCodecs.VAR_INT, SamplerScan::traitMask,
-                    SamplerScan::new);
+    public static final StreamCodec<ByteBuf, SamplerScan> STREAM_CODEC = StreamCodecs.composite(ByteBufCodecs.VAR_INT,
+            SamplerScan::entityId, ByteBufCodecs.VAR_INT, SamplerScan::ticksUsed, ByteBufCodecs.BOOL, SamplerScan::done,
+            ByteBufCodecs.VAR_INT, SamplerScan::generation, ByteBufCodecs.VAR_INT, SamplerScan::growth,
+            ByteBufCodecs.VAR_INT, SamplerScan::gain, ByteBufCodecs.VAR_INT, SamplerScan::strength,
+            ByteBufCodecs.VAR_INT, SamplerScan::traitMask, SamplerScan::new);
 
     /** Ticks between two payloads in a sample of {@code total} ticks. */
     public static int interval(int total) {

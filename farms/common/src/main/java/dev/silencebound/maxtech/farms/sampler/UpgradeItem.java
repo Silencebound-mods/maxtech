@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.sampler;
 
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -33,7 +34,7 @@ public class UpgradeItem extends Item {
 
     @Override
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> portLines,
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> portLines,
             TooltipFlag flag) {
         Consumer<Component> builder = portLines::add;
         builder.accept(Component

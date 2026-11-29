@@ -4,12 +4,12 @@ import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.energy.FeRate;
-import java.util.function.Supplier;
 import dev.silencebound.maxtech.lib.shim.transfer.TransferPreconditions;
 import dev.silencebound.maxtech.lib.shim.transfer.access.ItemAccess;
 import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
+import java.util.function.Supplier;
 
 /**
  * The sampler's MU as NeoForge's FE item capability, at Lib's FE rate, so other mods' chargers fill it. Insert only:

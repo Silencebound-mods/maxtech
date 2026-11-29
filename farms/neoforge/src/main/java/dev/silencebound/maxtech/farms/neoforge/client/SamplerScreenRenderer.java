@@ -1,4 +1,3 @@
-// port-override: base=45a4656dc57f4ec2
 package dev.silencebound.maxtech.farms.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -38,10 +37,9 @@ import org.jspecify.annotations.Nullable;
  * a 320 by 200 canvas laid over the screen face, full bright, at the screen's resolution rather than in the texture.
  * Nothing is drawn while the glass is clear. Layout follows the "Simple tablet" mockup. Client main thread only.
  * <p>
- * 1.21.1 port: 26.1 draws it as a special item model next to the tablet; 1.21.1 has none. Here the sampler's baked item
- * model is wrapped ({@link ModelEvent.ModifyBakingResult}) so that in the two first-person contexts it reports a custom
- * renderer, and this class, the item's {@link BlockEntityWithoutLevelRenderer}, draws the tablet's own first-person
- * model and then the screen in the same pose, so the screen follows every hand animation as on 26.1.
+ * The sampler's baked item model is wrapped ({@link ModelEvent.ModifyBakingResult}) so that in the two first-person
+ * contexts it reports a custom renderer, and this class, the item's {@link BlockEntityWithoutLevelRenderer}, draws the
+ * tablet's own first-person model and then the screen in the same pose, so the screen follows every hand animation.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID, value = Dist.CLIENT)
 public final class SamplerScreenRenderer extends BlockEntityWithoutLevelRenderer {
