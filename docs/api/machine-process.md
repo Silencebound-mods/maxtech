@@ -71,8 +71,8 @@ The block forwards `neighborChanged` to `redstone.neighbourChanged(level, pos)`,
 signal matters. The endpoint joins whatever energy network the mod's host forms; the process takes over its listener
 and declares the recipe's `energy_per_tick` as demand only while a run needs it. Without `energy(...)` recipe energy
 is ignored. A run counts the energy of every tick the network delivered, also ticks on which the scheduler budget
-deferred its step; MU a run got beyond its need goes to the next run and is saved with the process. The counts of slots and tanks come from the type's `MachineRecipeShape`; `build()` refuses slots or tanks
-that do not cover it.
+deferred its step; MU a run got beyond its need goes to the next run and is saved with the process. The counts of
+slots and tanks come from the type's `MachineRecipeShape`; `build()` refuses slots or tanks that do not cover it.
 
 ## Menus
 
@@ -82,6 +82,6 @@ that do not cover it.
 
 ## Saves
 
-`save` writes the progress, the run's recipe id, the mode and MU paid but not yet used; `load` reads them back without waking. After a load the
-run keeps its progress only if the inputs match the same recipe again; a recipe a datapack removed resets the run, and
+`save` writes the progress, the run's recipe id, the mode and MU paid but not yet used; `load` reads them back without waking. After a load
+the run keeps its progress only if the inputs match the same recipe again; a recipe a datapack removed resets the run, and
 the items stay in their slots.
