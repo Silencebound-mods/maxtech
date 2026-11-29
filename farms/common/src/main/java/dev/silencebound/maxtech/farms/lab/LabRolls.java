@@ -142,7 +142,11 @@ public final class LabRolls extends ScheduledTask {
                 return WAIT;
             }
             rollBatch(hub, group);
-            hub.setNextRoll(gameTime + cycle);
+            // The cadence follows the schedule, so a run the scheduler deferred a tick does not shift later cycles;
+            // after
+            // a pause the next cycle counts from now.
+            long following = next + cycle;
+            hub.setNextRoll(following > gameTime ? following : gameTime + cycle);
             // Drops that did not fit wait in the hub's roll overflow; the lab pauses until they are in.
             paused = hub.storage().hasRollOverflow();
             return paused ? WAIT : cycle;
