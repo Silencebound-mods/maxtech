@@ -175,7 +175,7 @@ public final class DisplayPickGameTests {
         display.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ATTACHED_ITEMS)
                 .withMode(DisplayMode.GRID).withTarget(helper.absolutePos(chestPos)));
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "pick_viewer");
-        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(display.worker().isStarted(), "not started"))
                 .thenExecute(() -> DisplayViewers.watch(helper.getLevel(), viewer,
                         DisplayGameTests.chunk(helper, new BlockPos(3, 1, 3))))
