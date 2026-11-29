@@ -7,12 +7,28 @@ dependencies {
     // GameTests parse the pages with GuideME's own parser; at runtime Lib's GuideME is there.
     compileOnly(libs.guideme)
     "gametestCompileOnly"(libs.guideme)
+    // JEI is optional (compat.jei, the terminal's search sync); only its API is compiled against.
+    compileOnly(libs.jei.common.api)
+    // REI is optional (compat.rei); only its API is compiled against. Its NeoForge jar also holds the default plugin and
+    // the @REIPluginClient annotation.
+    compileOnly(libs.rei.neoforge)
     // KubeJS and FTB Teams are compiled against only, as Lib's optional compat; Storage's own compat packages for them
-    // (and for JEI, REI, Curios, CC: Tweaked) are not on 1.21.1 yet.
+    // (and for Curios, CC: Tweaked) are not on 1.21.1 yet, so those mods do not join its dev runs.
     compileOnly(libs.kubejs)
     compileOnly(libs.rhino)
     compileOnly(libs.ftb.teams.neoforge) { isTransitive = false }
-    // Jade joins the dev runs; never the jar.
+    // JEI and Jade join the dev runs; never the jar.
+    // With withRei=true, REI (plus the Architectury and Cloth Config it requires) replaces JEI in the dev runs, since two
+    // viewers would draw their overlays over each other. Never GameTest or datagen, never the jar.
+    val withRei = providers.gradleProperty("withRei").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("GameTest", ignoreCase = true) || it.contains("runData") }
+    if (withRei) {
+        runtimeOnly(libs.rei.neoforge)
+        runtimeOnly(libs.architectury.neoforge)
+        runtimeOnly(libs.cloth.config.neoforge)
+    } else {
+        runtimeOnly(libs.jei.neoforge)
+    }
     runtimeOnly(libs.jade.neoforge)
     // Applied Energistics 2 (LGPL-3.0) is optional (compat.ae2, the network bridge's AE2 side); compiled against only,
     // never bundled. From Maven Central, where AE2 publishes. The full jar, not the api classifier: the ae2_* GameTests
@@ -59,3 +75,7 @@ neoForge {
 }
 
 // Guide hot reload comes from maxtech.neoforge, since Storage has guide pages.
+
+// runSuiteClient: Storage and Farms in one dev client, to see them side by side on one Lib. Dev only; the other runs
+// keep loading Storage alone.
+maxtech.suiteClient(":farms")

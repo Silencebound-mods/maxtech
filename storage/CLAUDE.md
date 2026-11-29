@@ -17,7 +17,7 @@ Rules for the Storage addon (`maxtech_storage`). The root `CLAUDE.md` holds the 
 - Storage networks are limited by channels (1 device = 1 channel along its route; cable, hub and root-link capacities), counted on topology changes only, never per transfer or tick. Access is instant; only port and bus speed limit automation. One controller per network; a second one goes on standby.
 - Storage network: intern keys to int IDs, primitive maps only, palette-based cell persistence, delta sync to terminals, snapshot reads. See `storage/PRD.md` §7.2. Never store `ItemStack` objects in the index or serialise full stacks per slot.
 - Storage cell types go through the `CellType` registry; item/fluid/universal/void/creative in v1. Type limits are per-cell and config-gated (off by default); never bake a type cap into the data model.
-- AE2/RS bridges are a 1.0 requirement (M7b), on 1.21.1 against AE2 19.2.20 and Refined Storage 2.0.9. Bridge code lives in `storage.compat.<modid>` and follows the optional-dependency rules; bridges are read-through views, never copies of foreign storage.
+- AE2/RS bridges are a 1.0 requirement (M7b); they are not in main on 1.21.1 yet and return as normal compat. Bridge code lives in `storage.compat.<modid>` and follows the optional-dependency rules; bridges are read-through views, never copies of foreign storage.
 
 ## Autocrafting
 
@@ -29,4 +29,4 @@ Rules for the Storage addon (`maxtech_storage`). The root `CLAUDE.md` holds the 
 - Storage's GUI style is the Accent Frame (cyan on graphite, pixel art that fits Minecraft); the look and its widgets
   live in Lib's api (`lib.api.client.gui`, ADR-0016) and Storage uses them.
 - Storage has its own guide book (`maxtech_storage:guide`), drawn by GuideME through Lib (`Guides.register`); pages are short and concise like AE2's (rules and facts: the `guideme` skill).
-- Every Storage recipe type needs a JEI category (`compat.jei`) and a KubeJS schema (`compat.kubejs`, built on Lib's helpers); GameTests fail when one is missing (#308, #309). Returns with compat: JEI and KubeJS are not in main on 1.21.1 yet, so the rule is paused until they come back.
+- Every Storage recipe type needs a recipe viewer category (`compat.jei`, and `compat.rei` for REI) and a KubeJS schema (`compat.kubejs`, built on Lib's helpers); GameTests fail when one is missing (#308, #309). The viewer half is back on 1.21.1 (`recipe_types_have_viewer_categories`); the KubeJS half returns with Storage's KubeJS compat, which is not in main yet.
