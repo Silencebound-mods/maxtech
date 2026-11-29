@@ -25,3 +25,8 @@ storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/client/
 storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/*Models.java
 storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/ModelBoxes.java
 storage/neoforge/src/main/java/dev/silencebound/maxtech/storage/neoforge/datagen/StorageModelProvider.java
+
+# The guide's scene structures are 26.1 structure NBT (a newer DataVersion and 26.1's block entity data). The port ships
+# its own, built and captured by the 1.21.1 game (port/shim/storage/.../guide/*.nbt, README "Differences from 26.1");
+# guide_scene_build_* fails when main's scenes change and the port's copy no longer matches what 1.21.1 builds.
+storage/common/src/main/resources/assets/maxtech_storage/guides/maxtech_storage/guide/*.nbt

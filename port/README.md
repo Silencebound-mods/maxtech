@@ -206,8 +206,19 @@ Where the 1.21.1 build intentionally differs from main:
   recipes report no recipe book category (as Lib's); cooking recipes take 1.21.1's book category from the result;
   loot modifiers have no priority; the showcase's structure capture ignores one block (structure void, or air for
   guide scenes); 26.1's `UPDATE_SKIP_ON_PLACE` is dropped (onPlace runs; GameTests only).
-- The librarian's research notes trade is missing: 26.1's villager trades are a datapack registry that 1.21.1 lacks
-  (owner decision open), so its GameTest fails on purpose.
+- The librarian's research notes trade is code (`shim/storage/.../neoforge/shim/ResearchTrades`, owner 2026-11-29):
+  26.1's villager trades are a datapack registry that 1.21.1 lacks, so NeoForge's `VillagerTradesEvent` adds main's
+  trade (5 emeralds, 4 uses, 10 XP, 0.05 discount) to the level-3 librarian trades; a datapack cannot change it.
+- A port's multi-slot operation on a 1.21.1 handler without transactions (`PortDirectMoves`) is one paid operation, as
+  on 26.1, but moves each slot foreign side last; if its payment fails after the moves (energy that dropped during
+  them), the moves stay unpaid instead of rolling back, which the handler could not follow.
+- The smithing pattern GameTests name `c:ingots/netherite` where main names `minecraft:netherite_tool_materials`:
+  1.21.1's netherite recipes take the ingot itself and vanilla has no such tag yet.
+- Guide scenes (`guides/.../guide/*.nbt`) are the port's own, captured from the 1.21.1 game: main's are 26.1 structure
+  NBT (`exclude.txt`). After a scene changes on main, regenerate them with
+  `MAXTECH_GUIDE_SCENES=write ./gradlew -PwithStorage=true :storage:neoforge:runGameTestServer` (from `port/`, after
+  `convert.py --mod storage`), which writes `port/shim/storage/common/src/main/resources/.../guide/`; convert again and
+  rerun without it to check.
 - GuideME 21.1 has no website export, so `guide_guideme_web` is dropped; the texture unit tests (main's generators
   against main's textures) run on main only.
 
