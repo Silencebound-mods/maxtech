@@ -234,8 +234,8 @@ EOF
             failed=1
         fi
     done
-    if [ $# -gt 1 ] && ! grep -q '^ - guideme (jar(mods/maxtech_storage-' "$log"; then
-        echo "::error::$name: GuideME was not loaded from Storage's jar"
+    if [ $# -gt 1 ] && ! grep -q '^ - guideme (jar(mods/maxtech_lib-[^>]*> guideme-' "$log"; then
+        echo "::error::$name: GuideME was not loaded from the jar-in-jar of Lib's jar"
         failed=1
     fi
     # Warnings, errors, exceptions and client classes on the server, minus the allow-list. Stack frames and

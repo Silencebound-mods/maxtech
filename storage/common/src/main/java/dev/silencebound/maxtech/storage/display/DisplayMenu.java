@@ -53,6 +53,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     public static final int CYCLE_INTERVAL = 5;
     /** The status light's thresholds ({@link StyleSettings#nextLight}). */
     public static final int CYCLE_LIGHT = 6;
+    /** A tag count's icon: cycling through the tag's items, or the counted item only. */
+    public static final int TOGGLE_ICON_PIN = 7;
     /** Button ids from here to {@link #SOURCE_BASE} + 31 pick the source with that network id (the source picker). */
     public static final int SOURCE_BASE = 32;
     /** Button ids from here on apply the {@link DisplayPreset} at that index. */
@@ -67,7 +69,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     private static final int INTERVAL = 6;
     private static final int CHART_HOURS = 7;
     private static final int STYLE = 8;
-    private static final int SLOTS = 9;
+    private static final int ICON_PIN = 9;
+    private static final int SLOTS = 10;
 
     private final @Nullable DisplayDevice device;
     private final Container ghost;
@@ -227,6 +230,11 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         return (data[STYLE].get() >> 14 & 1) != 0;
     }
 
+    /** Whether a tag count's icon shows the counted item only instead of cycling. */
+    public boolean iconPinned() {
+        return data[ICON_PIN].get() != 0;
+    }
+
     /** Whether the graph modes wait for research. */
     public boolean graphsLocked() {
         return data[LOCKED].get() != 0;
@@ -271,6 +279,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
                     : settings.withWindow(nextWindow(settings.windowSeconds()));
             case CYCLE_INTERVAL -> settings.withChart(settings.chart().nextInterval());
             case CYCLE_LIGHT -> settings.withStyle(settings.style().nextLight());
+            case TOGGLE_ICON_PIN -> settings.withStyle(settings.style().withPinIcon(!settings.style().pinIcon()));
             case CYCLE_ACCENT -> settings.withAccent((settings.accent() + 1) % DisplaySettings.ACCENTS.size());
             default -> pick(settings, id, player);
         };
@@ -417,6 +426,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
                 case INTERVAL -> settings.chart().intervalTicks();
                 case CHART_HOURS -> settings.chart().windowHours();
                 case STYLE -> settings.style().packLight();
+                case ICON_PIN -> settings.style().pinIcon() ? 1 : 0;
                 default -> ResearchUnlocks.isUnlocked(player, DisplayContent.HOLO_GRAPHS) ? 0 : 1;
             };
         }

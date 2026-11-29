@@ -168,9 +168,14 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             chartValue = addRenderableWidget(box);
         }
         if (DisplayControls.usesLight(settings)) {
-            add(DisplaySetupLayout.LIGHT, DisplayMenu.CYCLE_LIGHT, () -> Component.translatable(StyleTexts.LIGHT,
-                    menu.lightWarn(), menu.lightBad(),
+            add(DisplaySetupLayout.light(settings), DisplayMenu.CYCLE_LIGHT, () -> Component.translatable(
+                    StyleTexts.LIGHT, menu.lightWarn(), menu.lightBad(),
                     Component.translatable(menu.lightLowBad() ? StyleTexts.LIGHT_EMPTYING : StyleTexts.LIGHT_FILLING)));
+        }
+        if (DisplayControls.usesIconPin(settings)) {
+            AccentButton pin = add(DisplaySetupLayout.icon(settings), DisplayMenu.TOGGLE_ICON_PIN, () -> Component
+                    .translatable(menu.iconPinned() ? DisplayContent.ICON_PINNED_KEY : DisplayContent.ICON_CYCLE_KEY));
+            pin.setTooltip(Tooltip.create(Component.translatable(DisplayContent.ICON_TIP_KEY)));
         }
         if (target) {
             EditBox box = editBox(DisplaySetupLayout.TARGET);

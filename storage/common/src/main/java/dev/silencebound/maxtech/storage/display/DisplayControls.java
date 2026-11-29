@@ -94,6 +94,15 @@ public final class DisplayControls {
                 && (mode.isGraph() || mode == DisplayMode.BIG || mode == DisplayMode.SPARK || mode == DisplayMode.ETA);
     }
 
+    /**
+     * Whether the settings draw an icon that a tag count can pin to the counted item instead of cycling (every face of
+     * a tag count but the ticker).
+     */
+    public static boolean usesIconPin(DisplaySettings settings) {
+        return settings.source() == DisplaySourceKind.TAG_COUNT
+                && !(settings.mode() == DisplayMode.TICKER && settings.mode().drawnFor(settings.source()));
+    }
+
     /** Whether the settings are a recorded chart, which has its own window, interval and value. */
     public static boolean isChart(DisplaySettings settings) {
         return settings.source() == DisplaySourceKind.HISTORY;
