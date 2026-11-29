@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Display panels: a new panel placed against a chest, tank, energy store or machine starts showing that block (how full it is, its charge, whether it works) as the new "Block behind" source; against anything else it keeps the power default. The settings still override it.
 - Content previews: with Shift, a storage cell's tooltip shows a grid of its twelve biggest kinds with their amounts and "+N more"; a bulk drive item and a storage chest item show what they hold the same way. A cell writes this summary (new item component `maxtech_storage:cell_contents`, keys without their components) whenever it writes its stats; an unreadable summary reads as none.
 - Comparison: holding a storage cell or energy cell (on the cursor, or in the main hand) over another shows the difference in capacity, green or red, and a "Compared with held" line.
 - Tooltips of storage cells, drives, energy cells and the wireless terminal use Lib's tooltip builder: bars for bytes and energy, icons, coloured state lines and the Accent frame. A cell's parts (memory modules, add-ons, filter) show while Shift is held; the words are unchanged.

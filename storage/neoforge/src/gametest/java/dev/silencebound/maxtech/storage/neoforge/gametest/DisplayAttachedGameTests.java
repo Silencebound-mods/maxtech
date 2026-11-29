@@ -1,0 +1,146 @@
+package dev.silencebound.maxtech.storage.neoforge.gametest;
+
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.display.AttachedBlock;
+import dev.silencebound.maxtech.storage.display.DisplayContent;
+import dev.silencebound.maxtech.storage.display.DisplayMode;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlock;
+import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
+import dev.silencebound.maxtech.storage.display.DisplaySettings;
+import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
+import dev.silencebound.maxtech.storage.display.DisplayUpdate;
+import dev.silencebound.maxtech.storage.display.DisplayViewers;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+
+/**
+ * Smart defaults of displays: a fresh panel placed against a chest, a machine or a plain block takes the face that fits
+ * it (or keeps the defaults), reads it only while watched and still lets the settings override.
+ */
+@EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
+public final class DisplayAttachedGameTests {
+    private static final Identifier STRUCTURE = MaxtechStorage.id("empty_16x12x16");
+    private static final List<String> NAMES = new ArrayList<>();
+
+    static {
+        TestStorage.init();
+        StorageTestEnvironment.init();
+        register("display_attached_chest_fill", DisplayAttachedGameTests::chestFill);
+        register("display_attached_machine_status", DisplayAttachedGameTests::machineStatus);
+        register("display_attached_plain_block_keeps_defaults", DisplayAttachedGameTests::plainBlock);
+    }
+
+    private DisplayAttachedGameTests() {
+    }
+
+    private static void register(String name, Consumer<GameTestHelper> test) {
+        NAMES.add(name);
+        StorageTests.function(name, StorageTestEnvironment.clearing(test));
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event
+                .registerEnvironment(MaxtechStorage.id("display_attached"), StorageTestEnvironment.plain());
+        for (String name : NAMES) {
+            StorageTests.test(event, environment, name, STRUCTURE, 400);
+        }
+    }
+
+    /** A panel at {@code pos} facing south (its back is the block to the north), placed as a player would. */
+    private static DisplayPanelBlockEntity place(GameTestHelper helper, BlockPos pos) {
+        BlockState state = DisplayContent.PANEL.get().defaultBlockState().setValue(DisplayPanelBlock.FACING,
+                Direction.SOUTH);
+        helper.setBlock(pos, state);
+        state.getBlock().setPlacedBy(helper.getLevel(), helper.absolutePos(pos), state, null, ItemStack.EMPTY);
+        return helper.getBlockEntity(pos, DisplayPanelBlockEntity.class);
+    }
+
+    private static List<DisplayUpdate> updates(List<DisplayGameTests.Sent> sent, DisplayPanelBlockEntity panel) {
+        List<DisplayUpdate> out = new ArrayList<>();
+        for (DisplayGameTests.Sent each : sent) {
+            if (each.payload() instanceof DisplayUpdate update && update.pos().equals(panel.getBlockPos())) {
+                out.add(update);
+            }
+        }
+        return out;
+    }
+
+    private static void assertLast(GameTestHelper helper, List<DisplayGameTests.Sent> sent,
+            DisplayPanelBlockEntity panel, long value) {
+        List<DisplayUpdate> all = updates(sent, panel);
+        helper.assertTrue(!all.isEmpty(), "nothing sent");
+        DisplayUpdate last = all.get(all.size() - 1);
+        helper.assertValueEqual(last.value(), value, "value");
+        helper.assertValueEqual(last.max(), AttachedBlock.PERCENT, "max");
+    }
+
+    /** A full chest shows 100 as a ring, and 0 once emptied; nothing is sent before a viewer. */
+    private static void chestFill(GameTestHelper helper) {
+        BlockPos chestPos = new BlockPos(3, 1, 3);
+        helper.setBlock(chestPos, Blocks.CHEST);
+        ChestBlockEntity chest = helper.getBlockEntity(chestPos, ChestBlockEntity.class);
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            chest.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        DisplayPanelBlockEntity panel = place(helper, chestPos.south());
+        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_viewer");
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ATTACHED, "source");
+        helper.assertValueEqual(panel.settings().mode(), DisplayMode.RING, "mode");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted(), "not started"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(updates(sent, panel).size(), 0, "sent without a viewer");
+                    DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, chestPos));
+                }).thenWaitUntil(() -> assertLast(helper, sent, panel, 100)).thenExecute(() -> {
+                    chest.clearContent();
+                    chest.setChanged();
+                }).thenWaitUntil(() -> assertLast(helper, sent, panel, 0)).thenSucceed();
+    }
+
+    /** A lit furnace behind a panel shows a light at 100, and 0 when it goes out. */
+    private static void machineStatus(GameTestHelper helper) {
+        BlockPos furnace = new BlockPos(3, 1, 3);
+        helper.setBlock(furnace, Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.LIT, true));
+        DisplayPanelBlockEntity panel = place(helper, furnace.south());
+        ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), "attached_machine_viewer");
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(viewer);
+        helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ATTACHED, "source");
+        helper.assertValueEqual(panel.settings().mode(), DisplayMode.LIGHT, "mode");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(panel.worker().isStarted(), "not started"))
+                .thenExecute(
+                        () -> DisplayViewers.watch(helper.getLevel(), viewer, DisplayGameTests.chunk(helper, furnace)))
+                .thenWaitUntil(() -> assertLast(helper, sent, panel, 100))
+                .thenExecute(() -> helper.setBlock(furnace,
+                        Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.LIT, false)))
+                .thenWaitUntil(() -> assertLast(helper, sent, panel, 0)).thenSucceed();
+    }
+
+    /** Against stone the panel keeps the defaults, and a later choice in the settings sticks. */
+    private static void plainBlock(GameTestHelper helper) {
+        BlockPos stone = new BlockPos(3, 1, 3);
+        helper.setBlock(stone, Blocks.STONE);
+        DisplayPanelBlockEntity panel = place(helper, stone.south());
+        helper.assertValueEqual(panel.settings(), DisplaySettings.DEFAULT, "settings against stone");
+        panel.applyToWall(DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_IN));
+        helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.POWER_IN, "chosen source");
+        helper.succeed();
+    }
+}

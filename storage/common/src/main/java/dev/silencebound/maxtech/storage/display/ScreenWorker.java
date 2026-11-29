@@ -18,6 +18,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.sensor.MachineReader;
 import dev.silencebound.maxtech.storage.sensor.SensorDevice;
 import dev.silencebound.maxtech.storage.sensor.SensorRef;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -80,6 +82,19 @@ public final class ScreenWorker
         /** The screen's recorded chart changed and should be saved ({@link ChartRecorder}). */
         default void recordChanged() {
         }
+
+        /**
+         * Refreshes {@code reader} on the block behind the screen (see {@link AttachedBlock}); false when the screen
+         * has none, or may not read it.
+         */
+        default boolean readAttached(MachineReader reader, ServerLevel level, long gameTime, long maxAge) {
+            return false;
+        }
+
+        /** The position of the block behind the screen, or null for a screen with none. */
+        default @Nullable BlockPos attachedPos() {
+            return null;
+        }
     }
 
     /** What one placeholder of a text screen reads. */
@@ -91,6 +106,8 @@ public final class ScreenWorker
     }
 
     private final Host host;
+    private @Nullable MachineReader attachedReader;
+    private long attachedPercent;
     private @Nullable ServerLevel level;
     private long chunk;
     /** The players who see the chunk, kept up to date by {@link DisplayViewers} while started; empty otherwise. */
@@ -264,6 +281,11 @@ public final class ScreenWorker
         host.deviceLink().cancel(this);
         host.deviceLink().cancel(chart);
         chart.release();
+        MachineReader reader = attachedReader;
+        if (reader != null) {
+            reader.close();
+            attachedReader = null;
+        }
     }
 
     public boolean isStarted() {
@@ -590,6 +612,9 @@ public final class ScreenWorker
             // The first sample only sets the rate's baseline.
             return interval;
         }
+        if (source == DisplaySourceKind.ATTACHED) {
+            readAttached(level, gameTime, interval);
+        }
         long value = value(network, settings);
         long max = max(network, source, chart);
         if (historyDue) {
@@ -898,7 +923,29 @@ public final class ScreenWorker
                 var ring = chart.ring();
                 yield ring == null ? 0 : ring.latest();
             }
+            case ATTACHED -> attachedPercent;
         };
+    }
+
+    /** Reads the block behind the screen into {@link #attachedPercent}; at most one read per {@code interval}. */
+    private void readAttached(@Nullable ServerLevel current, long gameTime, int interval) {
+        BlockPos at = host.attachedPos();
+        MachineReader reader = attachedReader;
+        if (current == null || at == null) {
+            attachedPercent = 0;
+            return;
+        }
+        if (reader == null) {
+            reader = new MachineReader(() -> {
+            });
+            attachedReader = reader;
+        }
+        if (host.readAttached(reader, current, gameTime, interval)) {
+            BlockState state = current.getBlockState(at);
+            attachedPercent = AttachedBlock.percent(reader, state, AttachedBlock.kind(reader, state));
+        } else {
+            attachedPercent = 0;
+        }
     }
 
     /** Reads the text's placeholder values into {@link #textValues}. */
@@ -1001,6 +1048,7 @@ public final class ScreenWorker
         return switch (source) {
             case POWER_STORED -> network.energyCapacity();
             case BYTES_USED, BYTES_FREE, STORAGE_KINDS -> network.totalBytes();
+            case ATTACHED -> AttachedBlock.PERCENT;
             // A chart has no maximum; the slot carries its state (recording, limit reached, nothing set).
             case HISTORY -> chart.state();
             default -> 0;
