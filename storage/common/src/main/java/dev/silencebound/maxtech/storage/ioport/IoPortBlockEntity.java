@@ -2,13 +2,13 @@ package dev.silencebound.maxtech.storage.ioport;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
-import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
@@ -18,7 +18,9 @@ import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.Glance;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
@@ -440,7 +442,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
 
     /** One input slot's pass: the keys it goes over, where it is, and whether anything moved since it started. */
     private static final class Pass {
-        final ObjectArrayList<StackKey> keys = new ObjectArrayList<>();
+        final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
         int cursor;
         boolean started;
         boolean moved;
@@ -472,7 +474,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     private final class Task implements StorageTask, StorageProvider.Visitor {
-        private ObjectArrayList<StackKey> collecting = new ObjectArrayList<>();
+        private ObjectArrayList<KindKey<?>> collecting = new ObjectArrayList<>();
         private int budget;
         private int scans;
 
@@ -489,7 +491,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
         }
 
         @Override
-        public void visit(StackKey key, long amount) {
+        public void visit(KindKey<?> key, long amount) {
             collecting.add(key);
         }
 
@@ -579,7 +581,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                 if (pass.cursor >= pass.keys.size()) {
                     boolean done = IoPortLogic.finished(mode, empty, full) || (pass.started && !pass.moved);
                     if (!done) {
-                        startPass(pass, cell, transfer.network().contents());
+                        startPass(pass, cell, transfer.network());
                         done = pass.keys.isEmpty();
                     }
                     if (done) {
@@ -594,7 +596,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                 if (budget <= 0 || scans <= 0) {
                     return Turn.SPENT;
                 }
-                StackKey key = pass.keys.get(pass.cursor);
+                KindKey<?> key = pass.keys.get(pass.cursor);
                 long count = mode == IoPortMode.UNLOAD ? unloadOne(cell, key, transfer) : loadOne(cell, key, transfer);
                 if (count > 0) {
                     budget--;
@@ -622,7 +624,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
             return Turn.PARKED;
         }
 
-        private void startPass(Pass pass, CellInventory cell, StorageContents contents) {
+        private void startPass(Pass pass, CellInventory cell, NetworkState network) {
             pass.keys.clear();
             pass.cursor = 0;
             pass.started = true;
@@ -632,9 +634,9 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                 cell.forEachStored(this);
                 return;
             }
-            IntIterator ids = contents.snapshot().totals().keySet().iterator();
+            IntIterator ids = network.contents().snapshot().totals().keySet().iterator();
             while (ids.hasNext()) {
-                StackKey key = contents.key(ids.nextInt());
+                KindKey<?> key = network.kindKey(ids.nextInt());
                 if (key != null) {
                     pass.keys.add(key);
                 }
@@ -647,13 +649,14 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
      * gives exactly that, in one root transaction. Returns what moved; 0 when the network took nothing, -1 when the
      * cell holds none.
      */
-    static long unloadOne(CellInventory cell, StackKey key, StorageTransfer transfer) {
-        long want = Math.min(cell.amount(key), transfer.batchLimit(key.kind()));
-        if (want <= 0) {
+    static long unloadOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
+        StackKey stack = StorageKeys.stack(key);
+        long want = stack == null ? 0 : Math.min(cell.amount(key), transfer.batchLimit(stack.kind()));
+        if (stack == null || want <= 0) {
             return -1;
         }
         try (Transaction root = Transaction.openRoot()) {
-            long stored = transfer.insert(key, want, root);
+            long stored = transfer.insert(stack, want, root);
             if (stored <= 0 || cell.extract(key, stored, root) != stored) {
                 return 0;
             }
@@ -668,14 +671,18 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
      * Measured by the cell's count, so a void-overflow cell never takes from the network what it would destroy. Returns
      * what moved; -1 when the cell takes none of {@code key}, 0 when the network gave none.
      */
-    static long loadOne(CellInventory cell, StackKey key, StorageTransfer transfer) {
-        long want = transfer.batchLimit(key.kind());
+    static long loadOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
+        StackKey stack = StorageKeys.stack(key);
+        if (stack == null) {
+            return -1;
+        }
+        long want = transfer.batchLimit(stack.kind());
         try (Transaction root = Transaction.openRoot()) {
             long room = room(cell, key, want, root);
             if (room <= 0) {
                 return -1;
             }
-            long taken = transfer.extract(key, room, root);
+            long taken = transfer.extract(stack, room, root);
             if (taken <= 0) {
                 return 0;
             }
@@ -689,7 +696,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
         }
     }
 
-    private static long room(CellInventory cell, StackKey key, long want, TransactionContext root) {
+    private static long room(CellInventory cell, KindKey<?> key, long want, TransactionContext root) {
         try (Transaction simulation = Transaction.open(root)) {
             long before = cell.amount(key);
             cell.insert(key, want, simulation);

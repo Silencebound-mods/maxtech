@@ -5,7 +5,7 @@ import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
@@ -158,19 +159,19 @@ public final class BridgeBlockEntity extends StorageDeviceBlockEntity implements
     }
 
     @Override
-    public long allowance(StackKey key) {
+    public long allowance(KindKey<?> key) {
         Level current = level;
         if (current == null) {
             return 0;
         }
-        boolean fluid = key.kind() == StackKey.Kind.FLUID;
+        boolean fluid = StorageKeys.fluid(key);
         return (fluid ? fluidRate : itemRate).available(current.getGameTime(), perSecond(fluid));
     }
 
     @Override
-    public void spend(StackKey key, long amount) {
+    public void spend(KindKey<?> key, long amount) {
         allowance(key);
-        (key.kind() == StackKey.Kind.FLUID ? fluidRate : itemRate).spend(amount);
+        (StorageKeys.fluid(key) ? fluidRate : itemRate).spend(amount);
     }
 
     private long perSecond(boolean fluid) {
@@ -219,7 +220,7 @@ public final class BridgeBlockEntity extends StorageDeviceBlockEntity implements
         storage.clearHeld();
         Level current = level;
         for (BridgeStorage.Held entry : held) {
-            if (current != null && entry.key() instanceof ItemKey item) {
+            if (current != null && entry.key().key() instanceof ItemKey item) {
                 long left = entry.amount();
                 while (left > 0) {
                     int count = (int) Math.min(left, item.toStack(1).getMaxStackSize());

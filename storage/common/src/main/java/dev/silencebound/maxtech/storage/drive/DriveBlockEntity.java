@@ -20,6 +20,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -319,7 +320,12 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         Object2LongOpenHashMap<StackKey> totals = new Object2LongOpenHashMap<>();
         for (CellInventory inventory : mounted) {
             if (inventory != null) {
-                inventory.forEachStored(totals::addTo);
+                inventory.forEachStored((key, amount) -> {
+                    StackKey stack = StorageKeys.stack(key);
+                    if (stack != null) {
+                        totals.addTo(stack, amount);
+                    }
+                });
             }
         }
         List<StackKey> keys = new ArrayList<>(GLANCE_STACKS + 1);

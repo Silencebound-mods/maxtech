@@ -33,6 +33,7 @@ import dev.silencebound.maxtech.storage.drive.DriveContent;
 import dev.silencebound.maxtech.storage.drive.DriveItem;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
@@ -198,7 +199,7 @@ public final class CellGameTests {
         helper.startSequence().thenWaitUntil(() -> mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory cell = mounted(helper, drive, 0);
             List<String> heard = new ArrayList<>();
-            cell.setListener((key, delta) -> heard.add(key + " " + delta));
+            cell.setListener((key, delta) -> heard.add(StorageKeys.stack(key) + " " + delta));
             try (Transaction root = Transaction.openRoot()) {
                 helper.assertValueEqual(cell.insert(COBBLE, 50, root), 50L, "simulated insert");
                 cell.insert(named("b"), 1, root);
@@ -333,8 +334,9 @@ public final class CellGameTests {
     }
 
     /**
-     * The save writes each cell's contents exactly as the palette codec writes them, for keys shared by several cells
-     * (one with components) and for a cell keeping a key of a removed mod, and every cell loads its shared keys.
+     * The save writes each cell's contents exactly as the palette codec writes them (next to it, each entry's bytes),
+     * for keys shared by several cells (one with components) and for a cell keeping a key of a removed mod, and every
+     * cell loads its shared keys.
      */
     private static void saveMatchesCodec(GameTestHelper helper) {
         RegistryOps<Tag> ops = ops(helper);
@@ -374,7 +376,9 @@ public final class CellGameTests {
                 throw new GameTestAssertException("a saved cell without contents");
             }
             KeyPalette<Dynamic<?>> palette = raw.parse(ops, contents).getOrThrow();
-            helper.assertValueEqual(raw.encodeStart(ops, palette).getOrThrow(), contents,
+            CompoundTag withoutBytes = ((CompoundTag) contents).copy();
+            withoutBytes.remove("bytes");
+            helper.assertValueEqual(raw.encodeStart(ops, palette).getOrThrow(), withoutBytes,
                     "contents as the palette codec writes them");
         }
 

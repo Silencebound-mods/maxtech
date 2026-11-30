@@ -1,9 +1,12 @@
 package dev.silencebound.maxtech.storage.bridge;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.NetworkView;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -49,10 +52,21 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     private static final byte EXTRACT = 1;
     private static final byte HELD = 2;
 
+    /**
+     * A held key, saved in {@link StackKey#CODEC}'s format as before kind keys: a bridge moves items and fluids only,
+     * so it never holds another kind.
+     */
+    static final Codec<KindKey<?>> HELD_KEY = StackKey.CODEC.flatComapMap(StorageKeys::of, key -> {
+        StackKey stack = StorageKeys.stack(key);
+        return stack == null
+                ? DataResult.error(() -> "A bridge holds items and fluids only, not " + key)
+                : DataResult.success(stack);
+    });
+
     /** One held key and amount, for saving. */
-    record Held(StackKey key, long amount) {
+    record Held(KindKey<?> key, long amount) {
         static final Codec<Held> CODEC = RecordCodecBuilder
-                .create(i -> i.group(StackKey.CODEC.fieldOf("key").forGetter(Held::key),
+                .create(i -> i.group(HELD_KEY.fieldOf("key").forGetter(Held::key),
                         Codec.LONG.fieldOf("amount").forGetter(Held::amount)).apply(i, Held::new));
     }
 
@@ -70,10 +84,10 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
         ForeignNetwork found();
 
         /** What the bridge's rate allows now for {@code key}'s kind: items, or mB of fluid. */
-        long allowance(StackKey key);
+        long allowance(KindKey<?> key);
 
         /** Takes {@code amount} of {@code key}'s kind off the bridge's rate. */
-        void spend(StackKey key, long amount);
+        void spend(KindKey<?> key, long amount);
 
         /** The held store changed: save, and offer it to the foreign network on the next pass. */
         void heldChanged();
@@ -87,13 +101,13 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
 
     private final Host host;
     /** The foreign contents as last read and since changed by this provider's committed moves. */
-    private Object2LongOpenHashMap<StackKey> seen = new Object2LongOpenHashMap<>();
+    private Object2LongOpenHashMap<KindKey<?>> seen = new Object2LongOpenHashMap<>();
     /** The next read, swapped with {@link #seen}. */
-    private Object2LongOpenHashMap<StackKey> fresh = new Object2LongOpenHashMap<>();
+    private Object2LongOpenHashMap<KindKey<?>> fresh = new Object2LongOpenHashMap<>();
     /** What the foreign network did not take or take back; part of this provider's contents. */
-    private final Object2LongOpenHashMap<StackKey> held = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<KindKey<?>> held = new Object2LongOpenHashMap<>();
     /** The moves of the open transactions, oldest first; a snapshot is the log's size. */
-    private final ObjectArrayList<StackKey> logKeys = new ObjectArrayList<>();
+    private final ObjectArrayList<KindKey<?>> logKeys = new ObjectArrayList<>();
     private final LongArrayList logAmounts = new LongArrayList();
     private final ByteArrayList logKinds = new ByteArrayList();
     /**
@@ -103,8 +117,8 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
      */
     private long logItems;
     private long logFluid;
-    private final Object2LongOpenHashMap<StackKey> logInserts = new Object2LongOpenHashMap<>();
-    private final Object2LongOpenHashMap<StackKey> logExtracts = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<KindKey<?>> logInserts = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<KindKey<?>> logExtracts = new Object2LongOpenHashMap<>();
     private final StorageProvider.Visitor collect = this::collect;
     private @Nullable Listener listener;
     /** Whether {@link #seen} is part of this provider's contents (a foreign network is mounted). */
@@ -117,10 +131,11 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     // --- StorageProvider -----------------------------------------------------------------------------------------
 
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         ForeignNetwork foreign = host.mounted();
-        if (amount == 0 || foreign == null || BridgeGuard.held() || !foreign.connected()) {
+        if (amount == 0 || foreign == null || StorageKeys.stack(key) == null || BridgeGuard.held()
+                || !foreign.connected()) {
             return 0;
         }
         long wanted = Math.min(amount, room(key));
@@ -145,9 +160,9 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     }
 
     @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        if (amount == 0 || BridgeGuard.held()) {
+        if (amount == 0 || StorageKeys.stack(key) == null || BridgeGuard.held()) {
             return 0;
         }
         long wanted = Math.min(amount, room(key));
@@ -189,18 +204,18 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     }
 
     @Override
-    public long amount(StackKey key) {
+    public long amount(KindKey<?> key) {
         return (showing ? seen.getLong(key) : 0) + held.getLong(key);
     }
 
     @Override
     public void forEachStored(Visitor visitor) {
         if (showing) {
-            for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(seen)) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(seen)) {
                 visitor.visit(entry.getKey(), entry.getLongValue() + held.getLong(entry.getKey()));
             }
         }
-        for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(held)) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(held)) {
             if (!showing || !seen.containsKey(entry.getKey())) {
                 visitor.visit(entry.getKey(), entry.getLongValue());
             }
@@ -219,19 +234,19 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     }
 
     /** What the rate still allows for {@code key}'s kind in the open transactions. */
-    private long room(StackKey key) {
-        return host.allowance(key) - (key.kind() == StackKey.Kind.FLUID ? logFluid : logItems);
+    private long room(KindKey<?> key) {
+        return host.allowance(key) - (StorageKeys.fluid(key) ? logFluid : logItems);
     }
 
-    private void addUsed(StackKey key, long amount) {
-        if (key.kind() == StackKey.Kind.FLUID) {
+    private void addUsed(KindKey<?> key, long amount) {
+        if (StorageKeys.fluid(key)) {
             logFluid += amount;
         } else {
             logItems += amount;
         }
     }
 
-    private void log(byte kind, StackKey key, long amount) {
+    private void log(byte kind, KindKey<?> key, long amount) {
         logKinds.add(kind);
         logKeys.add(key);
         logAmounts.add(amount);
@@ -253,7 +268,7 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
         } else {
             for (int i = logKeys.size() - 1; i >= size; i--) {
                 byte kind = logKinds.getByte(i);
-                StackKey key = logKeys.get(i);
+                KindKey<?> key = logKeys.get(i);
                 long amount = logAmounts.getLong(i);
                 addUsed(key, -amount);
                 if (kind == INSERT) {
@@ -269,19 +284,19 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     }
 
     /** Takes {@code amount} off {@code key}'s running sum, dropping the key at zero so the map stays small. */
-    private static void unlog(Object2LongOpenHashMap<StackKey> sums, StackKey key, long amount) {
+    private static void unlog(Object2LongOpenHashMap<KindKey<?>> sums, KindKey<?> key, long amount) {
         if (sums.addTo(key, -amount) - amount <= 0) {
             sums.removeLong(key);
         }
     }
 
-    private void addHeld(StackKey key, long delta) {
+    private void addHeld(KindKey<?> key, long delta) {
         if (held.addTo(key, delta) + delta <= 0) {
             held.removeLong(key);
         }
     }
 
-    private void addSeen(StackKey key, long delta) {
+    private void addSeen(KindKey<?> key, long delta) {
         if (seen.addTo(key, delta) + delta <= 0) {
             seen.removeLong(key);
         }
@@ -300,7 +315,7 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
         boolean heldChanged = false;
         for (int i = logKeys.size() - 1; i >= mark; i--) {
             byte kind = logKinds.getByte(i);
-            StackKey key = logKeys.get(i);
+            KindKey<?> key = logKeys.get(i);
             long amount = logAmounts.getLong(i);
             if (kind == HELD) {
                 addHeld(key, amount);
@@ -323,7 +338,7 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
         }
     }
 
-    private long putBack(StackKey key, long amount) {
+    private long putBack(KindKey<?> key, long amount) {
         ForeignNetwork foreign = host.found();
         if (foreign == null || !foreign.connected()) {
             return 0;
@@ -346,7 +361,7 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
         int size = logKeys.size();
         for (int i = 0; i < size; i++) {
             byte kind = logKinds.getByte(i);
-            StackKey key = logKeys.get(i);
+            KindKey<?> key = logKeys.get(i);
             long amount = logAmounts.getLong(i);
             long delta;
             if (kind == INSERT) {
@@ -381,7 +396,7 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     }
 
     /** The real insert of a committed store; 0 when the foreign network went away meanwhile. */
-    private long store(StackKey key, long amount) {
+    private long store(KindKey<?> key, long amount) {
         ForeignNetwork foreign = host.found();
         if (foreign == null || !foreign.connected()) {
             return 0;
@@ -418,24 +433,24 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
         }
         Listener current = showing ? listener : null;
         if (current != null) {
-            for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(fresh)) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(fresh)) {
                 long delta = entry.getLongValue() - seen.getLong(entry.getKey());
                 if (delta != 0) {
                     current.changed(entry.getKey(), delta);
                 }
             }
-            for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(seen)) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(seen)) {
                 if (!fresh.containsKey(entry.getKey())) {
                     current.changed(entry.getKey(), -entry.getLongValue());
                 }
             }
         }
-        Object2LongOpenHashMap<StackKey> last = seen;
+        Object2LongOpenHashMap<KindKey<?>> last = seen;
         seen = fresh;
         fresh = last;
     }
 
-    private void collect(StackKey key, long amount) {
+    private void collect(KindKey<?> key, long amount) {
         if (amount > 0) {
             fresh.addTo(key, amount);
         }
@@ -495,7 +510,7 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     /** The held store, for saving and drops. */
     List<Held> held() {
         List<Held> list = new ArrayList<>(held.size());
-        for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(held)) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(held)) {
             list.add(new Held(entry.getKey(), entry.getLongValue()));
         }
         return list;
@@ -517,14 +532,14 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     }
 
     /** The foreign amount of {@code key} as last read and since changed by committed moves, shown or not; for tests. */
-    public long lastRead(StackKey key) {
+    public long lastRead(KindKey<?> key) {
         return seen.getLong(key);
     }
 
     /** How many units the bridge holds; for info lines and tests. */
     public long heldTotal() {
         long sum = 0;
-        for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(held)) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(held)) {
             sum += entry.getLongValue();
         }
         return sum;

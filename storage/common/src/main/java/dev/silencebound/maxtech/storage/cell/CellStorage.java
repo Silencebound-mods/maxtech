@@ -27,6 +27,7 @@ import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -66,6 +67,11 @@ public final class CellStorage extends CodecSavedData {
     private static final String PALETTE_KEYS = "keys";
     private static final String PALETTE_INDICES = "indices";
     private static final String PALETTE_COUNTS = "counts";
+    /**
+     * Next to the palette, per entry the bytes it took when saved (-1 when not known), so a kept entry reserves exactly
+     * that ({@link KeptKeys}). Written since KindKey part b1; older saves and builds go without it.
+     */
+    private static final String PALETTE_BYTES = "bytes";
     private static final String NEXT_ID = "next_id";
     private static final String CELLS = "cells";
     private static final String ID = "id";
@@ -91,6 +97,8 @@ public final class CellStorage extends CodecSavedData {
     private final Long2ObjectOpenHashMap<StoredCell> cells = new Long2ObjectOpenHashMap<>();
     private long nextId = 1;
     private int lastEncoded;
+    /** Per entry bytes of the cell being encoded, reused across cells and saves; the ops copy it out. */
+    private long[] entryBytes = new long[16];
 
     /** An empty storage. The game's is the Overworld's ({@link #get}); others are for tests. */
     public CellStorage() {
@@ -123,6 +131,12 @@ public final class CellStorage extends CodecSavedData {
         /** The inventory of the drive slot the cell sits in, or {@code null} while it is in none. */
         @Nullable
         CellInventory mount;
+        /**
+         * The inventory the cell was last mounted in, whose byte rules its saved entry costs are counted by;
+         * {@code null} until it is mounted, and the costs of its items and fluids are then saved as not known.
+         */
+        @Nullable
+        CellInventory priced;
         /**
          * The dimension and position of the controller of the network the cell was last in (M7C item 20), where its
          * contents go when the cell item is destroyed; {@code null} while unknown.
@@ -242,7 +256,7 @@ public final class CellStorage extends CodecSavedData {
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(cell.counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            StackKey key = keys.stackKey(entry.getIntKey());
+            KindKey<?> key = keys.key(entry.getIntKey());
             if (key != null && entry.getLongValue() > 0) {
                 visitor.visit(key, entry.getLongValue());
             }
@@ -468,7 +482,7 @@ public final class CellStorage extends CodecSavedData {
         StoredCell cell = new StoredCell(id, new KeyCounts<>(keys.registry()));
         DataResult<KeyPalette<Dynamic<?>>> palette = RAW_PALETTE.parse(ops, contents);
         if (palette.isSuccess()) {
-            loadPalette(id, cell, palette.getOrThrow());
+            loadPalette(id, cell, palette.getOrThrow(), savedBytes(ops, contents, palette.getOrThrow().entries()));
             cell.saved = contents instanceof Tag tag ? tag : null;
         } else {
             LOGGER.error("Contents of storage cell {} could not be read and are kept unchanged: {}", id,
@@ -496,6 +510,12 @@ public final class CellStorage extends CodecSavedData {
         int size = held.size() + (kept == null ? 0 : kept.size());
         int[] indices = new int[size];
         long[] counts = new long[size];
+        if (entryBytes.length < size) {
+            entryBytes = new long[Math.max(size, entryBytes.length * 2)];
+        }
+        long[] bytes = entryBytes;
+        boolean anyBytes = false;
+        CellInventory priced = cell.priced;
         ListBuilder<T> list = ops.listBuilder();
         int i = 0;
         // The view's entry iterator allocates an entry each; its key iterator does not.
@@ -517,19 +537,43 @@ public final class CellStorage extends CodecSavedData {
             }
             list.add(encoded);
             indices[i] = i;
-            counts[i++] = held.get(id);
+            long count = held.get(id);
+            KindKey<?> key = keys.key(id);
+            bytes[i] = priced == null || key == null ? -1 : priced.savedBytes(key, count);
+            anyBytes |= bytes[i] >= 0;
+            counts[i++] = count;
         }
         if (kept != null) {
             for (int k = 0; k < kept.size(); k++) {
                 // As Codec.PASSTHROUGH writes a kept key's Dynamic.
                 list.add(new Dynamic<>(NbtOps.INSTANCE, kept.key(k).copy()).convert(ops).getValue());
                 indices[i] = i;
+                bytes[i] = kept.savedBytes(k);
+                anyBytes |= bytes[i] >= 0;
                 counts[i++] = kept.count(k);
             }
         }
-        return ops.mapBuilder().add(PALETTE_KEYS, list.build(ops.empty()))
+        RecordBuilder<T> builder = ops.mapBuilder().add(PALETTE_KEYS, list.build(ops.empty()))
                 .add(PALETTE_INDICES, ops.createIntList(IntStream.of(indices)))
-                .add(PALETTE_COUNTS, ops.createLongList(LongStream.of(counts))).build(ops.empty());
+                .add(PALETTE_COUNTS, ops.createLongList(LongStream.of(counts)));
+        if (anyBytes) {
+            builder.add(PALETTE_BYTES, ops.createLongList(Arrays.stream(bytes, 0, size)));
+        }
+        return builder.build(ops.empty());
+    }
+
+    /**
+     * The saved bytes of each of a palette's {@code entries} entries, or {@code null} for a save without them (before
+     * KindKey part b1) or with a list of another length.
+     */
+    private static <T> long @Nullable [] savedBytes(DynamicOps<T> ops, T contents, int entries) {
+        MapLike<T> map = ops.getMap(contents).result().orElse(null);
+        T saved = map == null ? null : map.get(PALETTE_BYTES);
+        if (saved == null) {
+            return null;
+        }
+        long[] bytes = ops.getLongStream(saved).result().map(LongStream::toArray).orElse(null);
+        return bytes != null && bytes.length == entries ? bytes : null;
     }
 
     private static <T> DataResult<KindKey<?>> decodeKey(Dynamic<T> saved) {
@@ -541,7 +585,7 @@ public final class CellStorage extends CodecSavedData {
      * the sum of their entries' counts. A key of a kind no loaded mod registers, or of a kind cells cannot hold yet, is
      * kept the same way, as saved.
      */
-    private void loadPalette(long id, StoredCell cell, KeyPalette<Dynamic<?>> raw) {
+    private void loadPalette(long id, StoredCell cell, KeyPalette<Dynamic<?>> raw, long @Nullable [] savedBytes) {
         List<Dynamic<?>> rawKeys = raw.keys();
         int[] slot = new int[rawKeys.size()];
         List<KindKey<?>> known = new ArrayList<>(rawKeys.size());
@@ -566,6 +610,9 @@ public final class CellStorage extends CodecSavedData {
             return;
         }
         long[] keptCounts = new long[keptKeys.size()];
+        long[] keptBytes = new long[keptKeys.size()];
+        // Without saved bytes for every entry of a kept key, the key's cost is not known (-1).
+        Arrays.fill(keptBytes, savedBytes == null ? -1 : 0);
         int knownEntries = 0;
         for (int index : raw.indices()) {
             if (slot[index] >= 0) {
@@ -582,11 +629,17 @@ public final class CellStorage extends CodecSavedData {
                 indices[next] = target;
                 counts[next++] = count;
             } else {
-                long sum = keptCounts[-1 - target] + count;
-                keptCounts[-1 - target] = sum < 0 ? Long.MAX_VALUE : sum;
+                int k = -1 - target;
+                long sum = keptCounts[k] + count;
+                keptCounts[k] = sum < 0 ? Long.MAX_VALUE : sum;
+                if (savedBytes != null && keptBytes[k] >= 0) {
+                    long entryBytes = savedBytes[i];
+                    long bytes = keptBytes[k] + entryBytes;
+                    keptBytes[k] = entryBytes < 0 ? -1 : bytes < 0 ? Long.MAX_VALUE : bytes;
+                }
             }
         }
         cell.counts.load(new KeyPalette<>(known, indices, counts));
-        cell.kept = new KeptKeys(keptKeys, keptCounts);
+        cell.kept = new KeptKeys(keptKeys, keptCounts, keptBytes);
     }
 }

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
+import dev.silencebound.maxtech.storage.network.StackStorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -17,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackKey>>
         implements
-            StorageProvider,
+            StackStorageProvider,
             ByteCapacity {
     private final Object2LongOpenHashMap<StackKey> amounts = new Object2LongOpenHashMap<>();
     private final long capacity;

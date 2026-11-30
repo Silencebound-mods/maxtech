@@ -5,7 +5,8 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import java.util.HashMap;
 import java.util.Map;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -25,33 +26,36 @@ final class Ae2Keys {
     /** Entries per direction before the cache starts over. */
     static final int LIMIT = 8192;
 
-    private final Map<StackKey, AEKey> toAe = new HashMap<>();
-    private final Map<AEKey, StackKey> toStorage = new HashMap<>();
+    private final Map<KindKey<?>, AEKey> toAe = new HashMap<>();
+    private final Map<AEKey, KindKey<?>> toStorage = new HashMap<>();
 
-    /** AE2's key for {@code key}, or null for an empty one. Not cached. */
-    static @Nullable AEKey ae(StackKey key) {
-        return switch (key) {
+    /** AE2's key for {@code key}, or null for an empty one and for kinds other than items and fluids. Not cached. */
+    static @Nullable AEKey ae(KindKey<?> key) {
+        return switch (key.key()) {
             // AE2 19 builds keys from stacks only (26.1's AE2 took transfer resources).
             case ItemKey item -> AEItemKey.of(item.toStack(1));
             case FluidKey fluid ->
                 AEFluidKey.of(new FluidStack(fluid.fluid().builtInRegistryHolder(), 1, fluid.components()));
+            default -> null;
         };
     }
 
     /** Storage's key for {@code key}, or null for a key type Storage does not hold. Not cached. */
-    static @Nullable StackKey storage(AEKey key) {
+    static @Nullable KindKey<?> storage(AEKey key) {
         if (key instanceof AEItemKey item) {
-            return ItemKey.of(item.getItem(), item.getReadOnlyStack().getComponentsPatch());
+            return new KindKey<>(ResourceKinds.ITEM,
+                    ItemKey.of(item.getItem(), item.getReadOnlyStack().getComponentsPatch()));
         }
         if (key instanceof AEFluidKey fluid) {
-            return FluidKey.of(fluid.getFluid(), fluid.toStack(1).getComponentsPatch());
+            return new KindKey<>(ResourceKinds.FLUID,
+                    FluidKey.of(fluid.getFluid(), fluid.toStack(1).getComponentsPatch()));
         }
         return null;
     }
 
-    /** {@link #ae(StackKey)}, cached. */
+    /** {@link #ae(KindKey)}, cached. */
     @Nullable
-    AEKey toAe(StackKey key) {
+    AEKey toAe(KindKey<?> key) {
         AEKey cached = toAe.get(key);
         if (cached == null) {
             cached = ae(key);
@@ -67,8 +71,8 @@ final class Ae2Keys {
 
     /** {@link #storage(AEKey)}, cached. */
     @Nullable
-    StackKey toStorage(AEKey key) {
-        StackKey cached = toStorage.get(key);
+    KindKey<?> toStorage(AEKey key) {
+        KindKey<?> cached = toStorage.get(key);
         if (cached == null) {
             cached = storage(key);
             if (cached != null) {

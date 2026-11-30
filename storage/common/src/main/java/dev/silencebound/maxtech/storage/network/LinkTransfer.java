@@ -88,12 +88,12 @@ final class LinkTransfer implements StorageTransfer {
 
     @Override
     public long insert(StackKey key, long amount, TransactionContext transaction) {
-        return bound().operate(true, key, amount, transaction, this);
+        return bound().operateStack(true, key, amount, transaction, this);
     }
 
     @Override
     public long extract(StackKey key, long amount, TransactionContext transaction) {
-        return bound().operate(false, key, amount, transaction, this);
+        return bound().operateStack(false, key, amount, transaction, this);
     }
 
     @Override

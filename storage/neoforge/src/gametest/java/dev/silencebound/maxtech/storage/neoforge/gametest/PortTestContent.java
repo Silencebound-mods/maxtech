@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.network.StackStorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -167,7 +168,7 @@ final class PortTestContent {
      */
     static final class ChestProvider extends SnapshotJournal<Object2LongOpenHashMap<StackKey>>
             implements
-                StorageProvider {
+                StackStorageProvider {
         private final ChestDevice device;
         private final Object2LongOpenHashMap<StackKey> pending = new Object2LongOpenHashMap<>();
         private @Nullable Listener listener;

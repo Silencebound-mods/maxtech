@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
@@ -67,6 +68,7 @@ import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.PowerPriority;
 import dev.silencebound.maxtech.storage.network.ProfileTally;
 import dev.silencebound.maxtech.storage.network.RedstoneChannels;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
@@ -317,9 +319,10 @@ public final class LogicWorker
         long sum;
 
         @Override
-        public void visit(StackKey key, long amount) {
+        public void visit(KindKey<?> key, long amount) {
             LogicKey current = tag;
-            if (current != null && inTag(key, current)) {
+            StackKey stack = StorageKeys.stack(key);
+            if (current != null && stack != null && inTag(stack, current)) {
                 sum += amount;
             }
         }

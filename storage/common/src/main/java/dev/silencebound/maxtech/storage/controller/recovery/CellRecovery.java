@@ -1,10 +1,12 @@
 package dev.silencebound.maxtech.storage.controller.recovery;
 
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -44,7 +46,12 @@ public final class CellRecovery {
         }
         CellStorage storage = CellStorage.get(level.getServer());
         ControllerBlockEntity core = home(level, storage, id);
-        return core != null && storage.takeAll(id, core::voided);
+        return core != null && storage.takeAll(id, (key, amount) -> {
+            StackKey stack = StorageKeys.stack(key);
+            if (stack != null) {
+                core.voided(stack, amount);
+            }
+        });
     }
 
     private static @Nullable ControllerBlockEntity home(ServerLevel level, CellStorage storage, long id) {

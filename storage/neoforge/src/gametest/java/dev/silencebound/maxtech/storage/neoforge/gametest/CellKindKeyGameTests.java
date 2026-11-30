@@ -26,6 +26,7 @@ import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.CellType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -43,6 +44,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Cells on Lib's kind keys (ADR-0017): a cell storage saved with stack keys loads with the same contents, the kind key
@@ -71,6 +73,13 @@ public final class CellKindKeyGameTests {
         test("kindkey_cell_counts_unchanged", CellKindKeyGameTests::countsUnchanged);
         test("kindkey_cell_unknown_kind_reserves_bytes", CellKindKeyGameTests::unknownKindReservesBytes);
         test("kindkey_cell_mixed_key_forms", CellKindKeyGameTests::mixedKeyForms);
+        test("kindkey_cell_saves_entry_bytes", CellKindKeyGameTests::savesEntryBytes);
+        test("kindkey_cell_unknown_reserves_saved_bytes", h -> unknownReservesSavedBytes(h, true));
+        test("kindkey_cell_unknown_plain_reserves_saved_bytes", h -> unknownReservesSavedBytes(h, false));
+        test("kindkey_cell_save_without_bytes_loads", CellKindKeyGameTests::saveWithoutBytesLoads);
+        test("kindkey_cell_bytes_of_wrong_length_ignored", CellKindKeyGameTests::bytesOfWrongLengthIgnored);
+        test("kindkey_cell_kept_bytes_mixed_entries", CellKindKeyGameTests::keptBytesMixedEntries);
+        test("kindkey_cell_mod_returns_within_capacity", CellKindKeyGameTests::modReturnsWithinCapacity);
     }
 
     private CellKindKeyGameTests() {
@@ -285,14 +294,14 @@ public final class CellKindKeyGameTests {
         helper.assertValueEqual(contentsOf(saved, id), Nbt.getCompoundOrEmpty(entry, "contents"),
                 "contents saved back byte for byte");
 
-        List<StackKey> handed = new ArrayList<>();
+        List<KindKey<?>> handed = new ArrayList<>();
         helper.assertTrue(storage.takeAll(id, (key, amount) -> handed.add(key)), "take all refused");
-        helper.assertValueEqual(handed, List.of(COBBLE), "only cobblestone handed out");
+        helper.assertValueEqual(handed, List.of(StorageKeys.of(COBBLE)), "only cobblestone handed out");
         helper.assertValueEqual(storage.keptKinds(id), 1, "the unknown kind stays after take all");
         CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
-        List<StackKey> shown = new ArrayList<>();
+        List<KindKey<?>> shown = new ArrayList<>();
         cell.forEachStored((key, amount) -> shown.add(key));
-        helper.assertValueEqual(shown, List.of(), "the unknown kind is in no view");
+        helper.assertValueEqual(shown, List.<KindKey<?>>of(), "the unknown kind is in no view");
         helper.assertValueEqual(cell.keptKinds(), 1, "mounted kept kinds");
         helper.assertValueEqual(cell.usedBytes(), reservedBytes(), "the unknown kind reserves its bytes");
         helper.assertValueEqual(CellGameTests.extract(cell, COBBLE, 1), 0L, "nothing else to extract");
@@ -407,6 +416,179 @@ public final class CellKindKeyGameTests {
         helper.assertValueEqual(CellGameTests.extract(cell, STONE, fits), fits, "all the stone back out");
         CompoundTag after = contentsOf((CompoundTag) codec.encodeStart(ops, storage).getOrThrow(), id);
         helper.assertValueEqual(after, Nbt.getCompoundOrEmpty(entry, "contents"), "the unknown kind alone, as loaded");
+        helper.succeed();
+    }
+
+    /** {@code entry} with per entry the saved {@code bytes}, as cells save since KindKey part b1. */
+    private static CompoundTag withBytes(CompoundTag entry, long[] bytes) {
+        Nbt.getCompoundOrEmpty(entry, "contents").putLongArray("bytes", bytes);
+        return entry;
+    }
+
+    /**
+     * A cell saves each entry's bytes with it, as the cell counts them: the saved bytes add up to the bytes it uses.
+     */
+    private static void savesEntryBytes(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        StackKey named = CellGameTests.named("bytes");
+        helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 100), 100L, "cobblestone inserted");
+        helper.assertValueEqual(CellGameTests.insert(cell, named, 3), 3L, "a named item inserted");
+        CompoundTag contents = contentsOf((CompoundTag) CellStorage.CODEC.encodeStart(ops, storage).getOrThrow(), id);
+        long[] bytes = Nbt.getLongArray(contents, "bytes").orElseThrow();
+        helper.assertValueEqual(bytes.length, 2, "bytes per entry");
+        helper.assertValueEqual(bytes[0] + bytes[1], cell.usedBytes(), "the saved bytes add up to the used bytes");
+        helper.assertTrue(bytes[0] != bytes[1], "each entry its own bytes: " + bytes[0] + ", " + bytes[1]);
+        helper.succeed();
+    }
+
+    /**
+     * An unknown kind's entry with saved bytes reserves exactly those, with components or without (saved without, it
+     * used to be reserved with the plain kind overhead and could overfill the cell when it came back with them); its
+     * bytes are saved back unchanged once the rest of the cell changed.
+     */
+    private static void unknownReservesSavedBytes(GameTestHelper helper, boolean components) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CompoundTag key = unknownKindKey();
+        if (!components) {
+            key.remove("components");
+        }
+        long saved = reservedBytes() + 40;
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        ListTag keys = new ListTag();
+        keys.add(key);
+        storage.loadSavedCellForTests(ops,
+                withBytes(entry(id, keys, new int[]{0}, new long[]{UNKNOWN_COUNT}), new long[]{saved}));
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        helper.assertValueEqual(cell.usedBytes(), saved, "the unknown kind reserves its saved bytes");
+        helper.assertValueEqual(cell.keptBytes(), saved, "kept bytes");
+        long fits = CellGameTests.insert(cell, STONE, Long.MAX_VALUE / 2);
+        helper.assertTrue(fits > 0, "stone fits next to the unknown kind");
+        helper.assertTrue(cell.usedBytes() <= cell.totalBytes(), "the cell is not overfilled");
+        CompoundTag contents = contentsOf((CompoundTag) CellStorage.CODEC.encodeStart(ops, storage).getOrThrow(), id);
+        ListTag savedKeys = Nbt.getListOrEmpty(contents, "keys");
+        long[] bytes = Nbt.getLongArray(contents, "bytes").orElseThrow();
+        int at = savedKeys.indexOf(key);
+        helper.assertTrue(at >= 0, "the unknown kind's key saved back: " + savedKeys);
+        helper.assertValueEqual(bytes[at], saved, "the unknown kind's bytes saved back");
+        CellStorage loaded = CellStorage.CODEC.parse(ops, CellStorage.CODEC.encodeStart(ops, storage).getOrThrow())
+                .getOrThrow();
+        CellInventory again = mount(loaded, id, CellContent.ITEM_TYPE.get());
+        helper.assertValueEqual(again.keptBytes(), saved, "reserved the same after a reload");
+        helper.succeed();
+    }
+
+    /**
+     * A save of version 2 from before cells saved bytes (KindKey part a) loads: its items as they were, its unknown
+     * kind reserved at the most it can need; the next save adds the items' bytes and marks the unknown kind's as not
+     * known, and loading that reserves the same again.
+     */
+    private static void saveWithoutBytesLoads(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        ListTag keys = new ListTag();
+        keys.add(KindKey.CODEC.encodeStart(ops, StorageKeys.of(COBBLE)).getOrThrow());
+        keys.add(unknownKindKey());
+        storage.loadSavedCellForTests(ops, entry(id, keys, new int[]{0, 1}, new long[]{64, UNKNOWN_COUNT}));
+        helper.assertValueEqual(storage.amount(id, COBBLE), 64L, "cobblestone of a save without bytes");
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        helper.assertValueEqual(cell.keptBytes(), reservedBytes(), "the unknown kind's estimate");
+        helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 1), 1L, "one more cobblestone");
+        CompoundTag contents = contentsOf((CompoundTag) CellStorage.CODEC.encodeStart(ops, storage).getOrThrow(), id);
+        long[] bytes = Nbt.getLongArray(contents, "bytes").orElseThrow();
+        ListTag savedKeys = Nbt.getListOrEmpty(contents, "keys");
+        int unknownAt = savedKeys.indexOf(unknownKindKey());
+        helper.assertValueEqual(bytes[unknownAt], -1L, "the unknown kind's bytes are not known");
+        helper.assertValueEqual(bytes[1 - unknownAt], cell.usedBytes() - reservedBytes(), "cobblestone's bytes");
+        CellStorage loaded = CellStorage.CODEC.parse(ops, CellStorage.CODEC.encodeStart(ops, storage).getOrThrow())
+                .getOrThrow();
+        CellInventory again = mount(loaded, id, CellContent.ITEM_TYPE.get());
+        helper.assertValueEqual(again.keptBytes(), reservedBytes(), "the estimate after a reload");
+        helper.assertValueEqual(again.amount(COBBLE), 65L, "cobblestone after a reload");
+        helper.succeed();
+    }
+
+    /**
+     * A cell entry of one key {@code key} over palette entries {@code indices} and {@code counts}, saved with
+     * {@code bytes} if not null.
+     */
+    private static CompoundTag unknownEntry(long id, CompoundTag key, int[] indices, long[] counts,
+            long @Nullable [] bytes) {
+        ListTag keys = new ListTag();
+        keys.add(key);
+        CompoundTag entry = entry(id, keys, indices, counts);
+        return bytes == null ? entry : withBytes(entry, bytes);
+    }
+
+    /** A saved {@code bytes} list of another length than the palette's entries is ignored: the estimate applies. */
+    private static void bytesOfWrongLengthIgnored(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        storage.loadSavedCellForTests(ops,
+                unknownEntry(id, unknownKindKey(), new int[]{0}, new long[]{UNKNOWN_COUNT}, new long[]{5, 6}));
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        helper.assertValueEqual(cell.keptBytes(), reservedBytes(), "the estimate, not a misread list");
+        helper.succeed();
+    }
+
+    /**
+     * A kept key over several palette entries reserves the sum of their saved bytes; when one of them has none (-1),
+     * the key's bytes are not known and the estimate applies to the key.
+     */
+    private static void keptBytesMixedEntries(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long known = storage.newId();
+        storage.loadSavedCellForTests(ops, unknownEntry(known, unknownKindKey(), new int[]{0, 0},
+                new long[]{UNKNOWN_COUNT - 100, 100}, new long[]{50, 30}));
+        long mixed = storage.newId();
+        storage.loadSavedCellForTests(ops, unknownEntry(mixed, unknownKindKey(), new int[]{0, 0},
+                new long[]{UNKNOWN_COUNT - 100, 100}, new long[]{50, -1}));
+        helper.assertValueEqual(mount(storage, known, CellContent.ITEM_TYPE.get()).keptBytes(), 80L,
+                "the sum of the entries' bytes");
+        helper.assertValueEqual(mount(storage, mixed, CellContent.ITEM_TYPE.get()).keptBytes(), reservedBytes(),
+                "the estimate when one entry has none");
+        helper.succeed();
+    }
+
+    /**
+     * An unknown kind saved without components but with its bytes (a kind with components costs more) reserves those;
+     * the cell fills up next to it, and when its mod returns and the key loads with its components, the cell is still
+     * within its capacity.
+     */
+    private static void modReturnsWithinCapacity(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellType type = CellContent.ITEM_TYPE.get();
+        StackKey returned = CellGameTests.named("returned");
+        long count = 1;
+        // What the key costs once its mod is back: a kind with components.
+        long cost = CellBytes.bytes(count, StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong(),
+                type.unitsPerByte(StackKey.Kind.ITEM));
+        CompoundTag missing = unknownKindKey();
+        missing.remove("components");
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        storage.loadSavedCellForTests(ops,
+                unknownEntry(id, missing, new int[]{0}, new long[]{count}, new long[]{cost}));
+        CellInventory cell = mount(storage, id, type);
+        helper.assertTrue(CellGameTests.insert(cell, STONE, Long.MAX_VALUE / 2) > 0, "stone fills the cell");
+        CompoundTag saved = (CompoundTag) CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
+        // The mod is back: the unknown key's tag is what its kind now reads as the named item.
+        ListTag keys = Nbt.getListOrEmpty(contentsOf(saved, id), "keys");
+        int at = keys.indexOf(missing);
+        helper.assertTrue(at >= 0, "the unknown key saved: " + keys);
+        keys.set(at, KindKey.CODEC.encodeStart(ops, StorageKeys.of(returned)).getOrThrow());
+        CellStorage back = CellStorage.CODEC.parse(ops, saved).getOrThrow();
+        CellInventory again = mount(back, id, type);
+        helper.assertValueEqual(again.keptKinds(), 0, "the key loads again");
+        helper.assertValueEqual(again.amount(returned), count, "its count");
+        helper.assertTrue(again.usedBytes() <= again.totalBytes(),
+                "within capacity: " + again.usedBytes() + " of " + again.totalBytes());
         helper.succeed();
     }
 

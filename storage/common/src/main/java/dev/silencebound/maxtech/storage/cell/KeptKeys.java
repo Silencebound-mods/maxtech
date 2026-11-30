@@ -11,7 +11,8 @@ import org.jspecify.annotations.Nullable;
  * Palette entries of a cell whose keys no longer load: an item or fluid of a removed mod, or with a data component that
  * is gone. Each is kept as its saved key tag and count and written back unchanged, so reinstalling the mod restores it.
  * Kept entries are in no view and cannot be extracted, but they still take the bytes and the kind they took when they
- * were stored, so the cell cannot be overfilled while they wait.
+ * were stored, so the cell cannot be overfilled while they wait. A cell saves each entry's bytes with it (since KindKey
+ * part b1), so a kept entry reserves exactly those; one saved without them is estimated ({@link #bytes}).
  *
  * <p>
  * Immutable; built when the cell loads. Server thread only.
@@ -19,14 +20,20 @@ import org.jspecify.annotations.Nullable;
 final class KeptKeys {
     private final List<Tag> keys;
     private final long[] counts;
+    private final long[] savedBytes;
 
-    /** {@code keys} (saved key tags, one per distinct key) and per key its count; both of the same length. */
-    KeptKeys(List<Tag> keys, long[] counts) {
-        if (keys.size() != counts.length) {
-            throw new IllegalArgumentException(keys.size() + " kept keys but " + counts.length + " counts");
+    /**
+     * {@code keys} (saved key tags, one per distinct key) and per key its count and its saved bytes (-1 when the save
+     * has none); all of the same length.
+     */
+    KeptKeys(List<Tag> keys, long[] counts, long[] savedBytes) {
+        if (keys.size() != counts.length || keys.size() != savedBytes.length) {
+            throw new IllegalArgumentException(keys.size() + " kept keys but " + counts.length + " counts and "
+                    + savedBytes.length + " byte costs");
         }
         this.keys = List.copyOf(keys);
         this.counts = counts;
+        this.savedBytes = savedBytes;
     }
 
     /** Distinct kept keys. */
@@ -44,14 +51,18 @@ final class KeptKeys {
         return counts[index];
     }
 
+    /** The bytes kept key {@code index} took when it was saved; -1 when its save did not say. */
+    long savedBytes(int index) {
+        return savedBytes[index];
+    }
+
     /**
-     * Bytes the kept entries take in a cell of {@code type}, with {@code kindBytes} per kind
-     * ({@code componentKindBytes} for keys saved with components). The kind and components are read from the saved tag
-     * ({@code KindKey.CODEC}'s {@code kind} and {@code components} fields, or {@code StackKey.CODEC}'s in a key saved
-     * before cells used kind keys). A key of a kind other than items and fluids (an unknown resource) takes one byte
-     * per unit, the most any kind can need, so it still fits when its mod returns and the rest of the cell stays
-     * usable. {@link Long#MAX_VALUE} when {@code type} stores another of the two kinds, so no capacity is enough.
-     * Saturates.
+     * Bytes the kept entries take in a cell of {@code type}: each its saved bytes when its save has them. Without, with
+     * {@code kindBytes} per kind ({@code componentKindBytes} for keys saved with components); the kind and components
+     * are read from the saved tag ({@code KindKey.CODEC}'s {@code kind} and {@code components} fields, or
+     * {@code StackKey.CODEC}'s in a key saved before cells used kind keys), and a key of a kind other than items and
+     * fluids (an unknown resource) takes one byte per unit, the most any kind can need. {@link Long#MAX_VALUE} when
+     * {@code type} stores another of the two kinds, so no capacity is enough. Saturates.
      */
     long bytes(CellType type, long kindBytes, long componentKindBytes) {
         long total = 0;
@@ -60,8 +71,10 @@ final class KeptKeys {
             if (kind != null && kind != type.kind()) {
                 return Long.MAX_VALUE;
             }
-            long bytes = CellBytes.bytes(counts[i], hasComponents(keys.get(i)) ? componentKindBytes : kindBytes,
-                    kind == null ? 1 : type.unitsPerByte(kind));
+            long bytes = savedBytes[i] >= 0
+                    ? savedBytes[i]
+                    : CellBytes.bytes(counts[i], hasComponents(keys.get(i)) ? componentKindBytes : kindBytes,
+                            kind == null ? 1 : type.unitsPerByte(kind));
             long sum = total + bytes;
             total = sum < total ? Long.MAX_VALUE : sum;
         }

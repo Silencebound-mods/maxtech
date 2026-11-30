@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.subnet;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
@@ -22,6 +23,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.NetworkView;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -465,35 +467,41 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
             return target();
         }
 
-        private void forward(StackKey key, long delta) {
+        /** Whether the filter lets {@code key} through; only items and fluids pass (the filter knows those). */
+        private boolean allows(KindKey<?> key) {
+            StackKey stack = StorageKeys.stack(key);
+            return stack != null && filter.allows(stack);
+        }
+
+        private void forward(KindKey<?> key, long delta) {
             StorageProvider.Listener current = listener;
-            if (current != null && filter.allows(key)) {
+            if (current != null && allows(key)) {
                 current.changed(key, delta);
             }
         }
 
         @Override
-        public long insert(StackKey key, long amount, TransactionContext transaction) {
+        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
             NetworkState target = target();
-            if (target == null || !mode.stores() || !filter.allows(key)) {
+            if (target == null || !mode.stores() || !allows(key)) {
                 return 0;
             }
             return target.nativeInsert(key, amount, transaction);
         }
 
         @Override
-        public long extract(StackKey key, long amount, TransactionContext transaction) {
+        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
             NetworkState target = target();
-            if (target == null || !filter.allows(key)) {
+            if (target == null || !allows(key)) {
                 return 0;
             }
             return target.nativeExtract(key, amount, transaction);
         }
 
         @Override
-        public long amount(StackKey key) {
+        public long amount(KindKey<?> key) {
             NetworkState target = target();
-            return target == null || !filter.allows(key) ? 0 : target.nativeAmount(key);
+            return target == null || !allows(key) ? 0 : target.nativeAmount(key);
         }
 
         @Override
@@ -501,7 +509,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
             NetworkState target = target();
             if (target != null) {
                 target.forEachNative((key, amount) -> {
-                    if (filter.allows(key)) {
+                    if (allows(key)) {
                         visitor.visit(key, amount);
                     }
                 });

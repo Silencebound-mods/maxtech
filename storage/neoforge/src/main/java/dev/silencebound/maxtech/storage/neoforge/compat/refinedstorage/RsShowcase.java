@@ -8,6 +8,7 @@ import com.refinedmods.refinedstorage.common.api.support.network.NetworkNodeCont
 import com.refinedmods.refinedstorage.common.storage.AbstractDiskContainerBlockEntity;
 import com.refinedmods.refinedstorage.neoforge.api.RefinedStorageNeoForgeApi;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import java.util.Objects;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import org.jspecify.annotations.Nullable;
 
@@ -74,8 +76,10 @@ final class RsShowcase {
                 }
                 return false;
             }
-            if (root.insert(RsKeys.resource(ShowcaseBridges.Foreign.REFINED_STORAGE.marker()), STOCK, Action.EXECUTE,
-                    RsKeys.ACTOR) <= 0) {
+            if (root.insert(
+                    Objects.requireNonNull(
+                            RsKeys.resource(StorageKeys.of(ShowcaseBridges.Foreign.REFINED_STORAGE.marker()))),
+                    STOCK, Action.EXECUTE, RsKeys.ACTOR) <= 0) {
                 // The disk is not in the network yet.
                 return false;
             }

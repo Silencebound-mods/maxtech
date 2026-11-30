@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.network;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.history.HistoryClaims;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
@@ -353,15 +354,16 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         index.observer = observer;
         index.voids = new StorageProvider.Listener() {
             @Override
-            public void changed(StackKey key, long delta) {
+            public void changed(KindKey<?> key, long delta) {
             }
 
             @Override
-            public void voided(StackKey key, long amount) {
+            public void voided(KindKey<?> key, long amount) {
                 NetworkController controller = activeController();
+                StackKey stack = StorageKeys.stack(key);
                 // An ad-hoc network has no recovery bin; the overflow is gone as before.
-                if (controller != null) {
-                    controller.voided(key, amount);
+                if (controller != null && stack != null) {
+                    controller.voided(stack, amount);
                 }
             }
         };
@@ -3166,20 +3168,48 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * the network does not work or cannot pay for a single item or fluid unit; a terminal checks {@link #canAccess}
      * first.
      */
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
-        return operate(true, key, amount, transaction, null);
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+        return operate(true, key, index.rawId(key), amount, transaction, null);
     }
 
-    /** Takes up to {@code amount} of {@code key} out for a player; see {@link #insert}. */
+    /**
+     * Takes up to {@code amount} of {@code key} out for a player; see
+     * {@link #insert(KindKey, long, TransactionContext)}.
+     */
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+        return operate(false, key, index.rawId(key), amount, transaction, null);
+    }
+
+    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    public long insert(StackKey key, long amount, TransactionContext transaction) {
+        return operateStack(true, key, amount, transaction, null);
+    }
+
+    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
     public long extract(StackKey key, long amount, TransactionContext transaction) {
-        return operate(false, key, amount, transaction, null);
+        return operateStack(false, key, amount, transaction, null);
+    }
+
+    /**
+     * {@link #operate} for a stack key: one lookup finds the id and the interned kind key; a key the network holds none
+     * of gets a kind key the index caches, so repeated tries allocate nothing.
+     */
+    long operateStack(boolean insert, StackKey key, long amount, TransactionContext transaction,
+            @Nullable LinkTransfer transfer) {
+        int id = index.rawId(key);
+        return operate(insert, index.kindKey(id, key), id, amount, transaction, transfer);
+    }
+
+    /** The kind key the network's index interned under {@code id}; {@code null} for an id not in use. */
+    public @Nullable KindKey<?> kindKey(int id) {
+        return index.kindKey(id);
     }
 
     /** {@link #insert} for {@code player}, who a ledger module records it for; see {@link NetworkActor}. */
     public long insert(StackKey key, long amount, TransactionContext transaction, Player player) {
         UUID previous = NetworkActor.begin(player);
         try {
-            return operate(true, key, amount, transaction, null);
+            return operateStack(true, key, amount, transaction, null);
         } finally {
             NetworkActor.end(previous);
         }
@@ -3189,7 +3219,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     public long extract(StackKey key, long amount, TransactionContext transaction, Player player) {
         UUID previous = NetworkActor.begin(player);
         try {
-            return operate(false, key, amount, transaction, null);
+            return operateStack(false, key, amount, transaction, null);
         } finally {
             NetworkActor.end(previous);
         }
@@ -3201,13 +3231,15 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * network does not work or the energy does not pay for one unit. No route work: a device in the network holds its
      * channels already (M7N), and only its own rate per cadence limits how often it calls.
      */
-    long operate(boolean insert, StackKey key, long amount, TransactionContext transaction,
+    long operate(boolean insert, KindKey<?> key, int id, long amount, TransactionContext transaction,
             @Nullable LinkTransfer transfer) {
         NetworkDevice device = transfer == null ? null : transfer.device();
         if (amount < 0) {
             throw new IllegalArgumentException("Negative amount " + amount);
         }
-        if (amount == 0 || status() != Status.ONLINE || (insert && bytesCapped())) {
+        // The network moves items and fluids so far (ADR-0017); never an unknown resource.
+        StackKey stack = StorageKeys.stack(key);
+        if (amount == 0 || stack == null || status() != Status.ONLINE || (insert && bytesCapped())) {
             return 0;
         }
         FeBuffer buffer = energyBuffer();
@@ -3215,7 +3247,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             return 0;
         }
         if (transfer != null && transfer.open != null) {
-            return operatePart(insert, key, amount, transaction, transfer);
+            return operatePart(insert, key, id, stack, amount, transaction, transfer);
         }
         long limit = amount;
         if (transfer != null && device != null) {
@@ -3225,9 +3257,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 throttle(transfer.link());
                 return 0;
             }
-            limit = Math.min(amount, batchLimit(key.kind()));
+            limit = Math.min(amount, batchLimit(stack.kind()));
         }
-        boolean fluid = key.kind() == StackKey.Kind.FLUID;
+        boolean fluid = stack.kind() == StackKey.Kind.FLUID;
         int energyPercent = energyPercent();
         // A low buffer shrinks the operation to what it can pay rather than refusing it whole.
         long affordable = OperationCost.affordable(fluid, buffer.stored(),
@@ -3241,7 +3273,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         }
         limit = Math.min(limit, affordable);
         try (Transaction nested = Transaction.open(transaction)) {
-            long moved = insert ? insertInto(key, limit, nested, true) : extractFrom(key, limit, nested, true);
+            long moved = insert ? insertInto(key, id, limit, nested, true) : extractFrom(key, id, limit, nested, true);
             if (moved <= 0) {
                 return 0;
             }
@@ -3262,9 +3294,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 group.spendOps(1);
             }
             operations++;
-            if (!moveWatchers.isEmpty() || itemMovesWanted(key)) {
+            if (!moveWatchers.isEmpty() || itemMovesWanted(stack)) {
                 // A player's own operation carries who it was for; a device's is automation whoever set the actor.
-                moves.add(key, insert ? moved : -moved, transfer == null ? NetworkActor.current() : null, device,
+                moves.add(stack, insert ? moved : -moved, transfer == null ? NetworkActor.current() : null, device,
                         transaction);
             }
             return moved;
@@ -3276,19 +3308,21 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * own, {@link #finishOperation} pays for the whole operation. The caller keeps the total within what
      * {@link #beginOperation} allowed.
      */
-    private long operatePart(boolean insert, StackKey key, long amount, TransactionContext transaction,
-            LinkTransfer transfer) {
-        if (key.kind() != transfer.open) {
-            throw new IllegalStateException("A " + key.kind() + " move inside a " + transfer.open + " operation");
+    private long operatePart(boolean insert, KindKey<?> key, int id, StackKey stack, long amount,
+            TransactionContext transaction, LinkTransfer transfer) {
+        if (stack.kind() != transfer.open) {
+            throw new IllegalStateException("A " + stack.kind() + " move inside a " + transfer.open + " operation");
         }
         try (Transaction nested = Transaction.open(transaction)) {
-            long moved = insert ? insertInto(key, amount, nested, true) : extractFrom(key, amount, nested, true);
+            long moved = insert
+                    ? insertInto(key, id, amount, nested, true)
+                    : extractFrom(key, id, amount, nested, true);
             if (moved <= 0) {
                 return 0;
             }
             nested.commit();
-            if (!moveWatchers.isEmpty() || itemMovesWanted(key)) {
-                moves.add(key, insert ? moved : -moved, null, transfer.device(), transaction);
+            if (!moveWatchers.isEmpty() || itemMovesWanted(stack)) {
+                moves.add(stack, insert ? moved : -moved, null, transfer.device(), transaction);
             }
             return moved;
         }
@@ -3358,10 +3392,12 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         operations += count;
     }
 
-    /** Inserts into the providers, those holding the key first; {@code views} false leaves out {@link NetworkView}s. */
-    private long insertInto(StackKey key, long amount, TransactionContext transaction, boolean views) {
+    /**
+     * Inserts into the providers, those holding the key first; {@code views} false leaves out {@link NetworkView}s.
+     * {@code id} is {@code key}'s id in the index, -1 when it is not interned.
+     */
+    private long insertInto(KindKey<?> key, int id, long amount, TransactionContext transaction, boolean views) {
         long left = amount;
-        int id = index.rawId(key);
         ObjectArrayList<StorageIndex.Entry> holding = id < 0 ? null : index.holders(id);
         if (holding != null) {
             for (int i = 0; i < holding.size() && left > 0; i++) {
@@ -3381,8 +3417,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return amount - left;
     }
 
-    private long extractFrom(StackKey key, long amount, TransactionContext transaction, boolean views) {
-        int id = index.rawId(key);
+    private long extractFrom(KindKey<?> key, int id, long amount, TransactionContext transaction, boolean views) {
         ObjectArrayList<StorageIndex.Entry> holding = id < 0 ? null : index.holders(id);
         if (holding == null) {
             return 0;
@@ -3402,20 +3437,52 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * {@code transaction}, for a view of this network in another one: no energy or status check here, the network that
      * asked pays for its operation. Returns how much went in. Server thread.
      */
-    public long nativeInsert(StackKey key, long amount, TransactionContext transaction) {
-        return amount <= 0 || closed || status() != Status.ONLINE || bytesCapped()
+    public long nativeInsert(KindKey<?> key, long amount, TransactionContext transaction) {
+        return amount <= 0 || closed || key.isUnknown() || status() != Status.ONLINE || bytesCapped()
                 ? 0
-                : insertInto(key, amount, transaction, false);
+                : insertInto(key, index.rawId(key), amount, transaction, false);
     }
 
-    /** Takes up to {@code amount} of {@code key} from this network's own providers; see {@link #nativeInsert}. */
-    public long nativeExtract(StackKey key, long amount, TransactionContext transaction) {
-        return amount <= 0 || closed || status() != Status.ONLINE ? 0 : extractFrom(key, amount, transaction, false);
+    /**
+     * Takes up to {@code amount} of {@code key} from this network's own providers; see
+     * {@link #nativeInsert(KindKey, long, TransactionContext)}.
+     */
+    public long nativeExtract(KindKey<?> key, long amount, TransactionContext transaction) {
+        return amount <= 0 || closed || key.isUnknown() || status() != Status.ONLINE
+                ? 0
+                : extractFrom(key, index.rawId(key), amount, transaction, false);
     }
 
     /** How much of {@code key} this network's own providers hold, views left out. */
-    public long nativeAmount(StackKey key) {
+    public long nativeAmount(KindKey<?> key) {
         return index.nativeAmount(key);
+    }
+
+    /** How much of {@code key} every provider of the network holds, views included; 0 for a key it does not hold. */
+    public long amount(KindKey<?> key) {
+        return index.amount(key);
+    }
+
+    /** {@link #nativeInsert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    public long nativeInsert(StackKey key, long amount, TransactionContext transaction) {
+        int id = index.rawId(key);
+        return amount <= 0 || closed || status() != Status.ONLINE || bytesCapped()
+                ? 0
+                : insertInto(index.kindKey(id, key), id, amount, transaction, false);
+    }
+
+    /** {@link #nativeExtract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    public long nativeExtract(StackKey key, long amount, TransactionContext transaction) {
+        int id = index.rawId(key);
+        // Nothing to take of a key the index does not know.
+        return amount <= 0 || id < 0 || closed || status() != Status.ONLINE
+                ? 0
+                : extractFrom(index.kindKey(id, key), id, amount, transaction, false);
+    }
+
+    /** {@link #nativeAmount(KindKey)} for a stack key; an adapter until KindKey part e. */
+    public long nativeAmount(StackKey key) {
+        return index.nativeAmount(index.rawId(key));
     }
 
     /** Visits what this network's own providers hold, each key once; views left out. */

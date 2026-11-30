@@ -1,8 +1,10 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.bridge.ExportedStorage;
 import dev.silencebound.maxtech.storage.bridge.ForeignNetwork;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMaps;
@@ -21,6 +23,10 @@ import org.jspecify.annotations.Nullable;
  */
 final class FakeForeignNetwork {
     final Object2LongOpenHashMap<StackKey> own = new Object2LongOpenHashMap<>();
+    /**
+     * Keys of other kinds it lists (unknown resources, say), as a foreign network of another mod could; never moved.
+     */
+    final Object2LongOpenHashMap<KindKey<?>> other = new Object2LongOpenHashMap<>();
     private final List<Handle> handles = new ArrayList<>();
     boolean events = true;
     boolean mountsExport;
@@ -57,6 +63,16 @@ final class FakeForeignNetwork {
             own.removeLong(key);
         } else {
             own.put(key, amount);
+        }
+        signal();
+    }
+
+    /** Sets the listed key {@code key} of another kind to {@code amount} and signals the change. */
+    void setOther(KindKey<?> key, long amount) {
+        if (amount <= 0) {
+            other.removeLong(key);
+        } else {
+            other.put(key, amount);
         }
         signal();
     }
@@ -104,6 +120,9 @@ final class FakeForeignNetwork {
                 for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(own)) {
                     visitor.visit(entry.getKey(), entry.getLongValue());
                 }
+                for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(other)) {
+                    visitor.visit(entry.getKey(), entry.getLongValue());
+                }
                 if (mountsExport) {
                     for (ExportedStorage export : mounts()) {
                         export.forEachStored(visitor);
@@ -115,7 +134,11 @@ final class FakeForeignNetwork {
         }
 
         @Override
-        public long insert(StackKey key, long amount, boolean simulate) {
+        public long insert(KindKey<?> kindKey, long amount, boolean simulate) {
+            StackKey key = StorageKeys.stack(kindKey);
+            if (key == null) {
+                return 0;
+            }
             enter();
             try {
                 if (refuseInserts) {
@@ -124,7 +147,7 @@ final class FakeForeignNetwork {
                 long moved = 0;
                 if (mountsExport) {
                     for (ExportedStorage export : mounts()) {
-                        moved += export.insert(key, amount - moved, simulate);
+                        moved += export.insert(kindKey, amount - moved, simulate);
                     }
                 }
                 long rest = amount - moved;
@@ -142,13 +165,17 @@ final class FakeForeignNetwork {
         }
 
         @Override
-        public long extract(StackKey key, long amount, boolean simulate) {
+        public long extract(KindKey<?> kindKey, long amount, boolean simulate) {
+            StackKey key = StorageKeys.stack(kindKey);
+            if (key == null) {
+                return 0;
+            }
             enter();
             try {
                 long moved = 0;
                 if (mountsExport) {
                     for (ExportedStorage export : mounts()) {
-                        moved += export.extract(key, amount - moved, simulate);
+                        moved += export.extract(kindKey, amount - moved, simulate);
                     }
                 }
                 long rest = Math.min(amount - moved, own.getLong(key));

@@ -5,10 +5,11 @@ import com.refinedmods.refinedstorage.api.network.Network;
 import com.refinedmods.refinedstorage.api.network.energy.EnergyNetworkComponent;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
 import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
+import com.refinedmods.refinedstorage.api.resource.ResourceKey;
 import com.refinedmods.refinedstorage.api.storage.root.RootStorageListener;
 import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
 import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.bridge.ExportedStorage;
 import dev.silencebound.maxtech.storage.bridge.ForeignNetwork;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -77,7 +78,7 @@ final class RsNetwork implements ForeignNetwork {
             return;
         }
         for (ResourceAmount entry : root.getAll()) {
-            StackKey key = RsKeys.key(entry.resource());
+            KindKey<?> key = RsKeys.key(entry.resource());
             if (key != null) {
                 long amount = entry.amount() - RsExport.mountedAmount(root, entry.resource());
                 if (amount > 0) {
@@ -88,19 +89,21 @@ final class RsNetwork implements ForeignNetwork {
     }
 
     @Override
-    public long insert(StackKey key, long amount, boolean simulate) {
-        if (!powered(network)) {
+    public long insert(KindKey<?> key, long amount, boolean simulate) {
+        ResourceKey resource = RsKeys.resource(key);
+        if (resource == null || !powered(network)) {
             return 0;
         }
-        return RsKeys.clamp(root.insert(RsKeys.resource(key), amount, action(simulate), RsKeys.ACTOR), amount);
+        return RsKeys.clamp(root.insert(resource, amount, action(simulate), RsKeys.ACTOR), amount);
     }
 
     @Override
-    public long extract(StackKey key, long amount, boolean simulate) {
-        if (!powered(network)) {
+    public long extract(KindKey<?> key, long amount, boolean simulate) {
+        ResourceKey resource = RsKeys.resource(key);
+        if (resource == null || !powered(network)) {
             return 0;
         }
-        return RsKeys.clamp(root.extract(RsKeys.resource(key), amount, action(simulate), RsKeys.ACTOR), amount);
+        return RsKeys.clamp(root.extract(resource, amount, action(simulate), RsKeys.ACTOR), amount);
     }
 
     private static Action action(boolean simulate) {
