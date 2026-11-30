@@ -39,7 +39,7 @@ final class MekanismChemicalAccess implements SimulatingKindHandler.Access<Chemi
     /** The bridge Lib registers for the chemical kind. */
     static SimulatingKindBridge<Chemical, IChemicalHandler> bridge() {
         return SimulatingKindBridge.of(CAPABILITY, new MekanismChemicalAccess(), KindHandler.Mode.SIMULATE_EXECUTE,
-                LIMIT);
+                LIMIT, MekanismSides::faces);
     }
 
     @Override

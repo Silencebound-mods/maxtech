@@ -28,14 +28,23 @@ public final class SimulatingKindBridge<K, H> implements KindBridge<K> {
     private final SimulatingKindHandler.Access<K, H> access;
     private final KindHandler.Mode mode;
     private final long limit;
+    private final @Nullable FaceHint faces;
 
     private SimulatingKindBridge(BlockCapability<H, @Nullable Direction> capability,
-            SimulatingKindHandler.Access<K, H> access, KindHandler.Mode mode, long limit) {
+            SimulatingKindHandler.Access<K, H> access, KindHandler.Mode mode, long limit, @Nullable FaceHint faces) {
         SimulatingKindHandler.check(mode, limit);
         this.capability = capability;
         this.access = access;
         this.mode = mode;
         this.limit = limit;
+        this.faces = faces;
+    }
+
+    /** What {@link KindBridge#faces} answers for a block; a mod's side configuration read without moving anything. */
+    @FunctionalInterface
+    public interface FaceHint {
+        /** The faces letting the kind in ({@code insert}) or out as a mask, or {@link KindBridge#UNKNOWN_FACES}. */
+        int faces(ServerLevel level, BlockPos pos, boolean insert);
     }
 
     /**
@@ -44,7 +53,22 @@ public final class SimulatingKindBridge<K, H> implements KindBridge<K> {
      */
     public static <K, H> SimulatingKindBridge<K, H> of(BlockCapability<H, @Nullable Direction> capability,
             SimulatingKindHandler.Access<K, H> access, KindHandler.Mode mode, long limit) {
-        return new SimulatingKindBridge<>(capability, access, mode, limit);
+        return new SimulatingKindBridge<>(capability, access, mode, limit, null);
+    }
+
+    /**
+     * {@link #of(BlockCapability, SimulatingKindHandler.Access, KindHandler.Mode, long)} that answers
+     * {@link KindBridge#faces} through {@code faces}.
+     */
+    public static <K, H> SimulatingKindBridge<K, H> of(BlockCapability<H, @Nullable Direction> capability,
+            SimulatingKindHandler.Access<K, H> access, KindHandler.Mode mode, long limit, FaceHint faces) {
+        return new SimulatingKindBridge<>(capability, access, mode, limit, faces);
+    }
+
+    @Override
+    public int faces(ServerLevel level, BlockPos pos, boolean insert) {
+        FaceHint hint = faces;
+        return hint == null ? UNKNOWN_FACES : hint.faces(level, pos, insert);
     }
 
     @Override

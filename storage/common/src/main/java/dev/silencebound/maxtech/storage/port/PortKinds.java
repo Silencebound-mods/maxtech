@@ -130,6 +130,13 @@ final class PortKinds {
         /** Per key, the side of {@link #undoing} that stores back (undoes a take) and the one that takes back. */
         private final Object2ByteOpenHashMap<K> storesBack = noSides();
         private final Object2ByteOpenHashMap<K> takesBack = noSides();
+        /**
+         * The faces of {@link #undoing}'s block that let the kind in and out by its configuration (the bridge's face
+         * hint), read once per handler; {@link #UNREAD} before, -1 when the bridge cannot tell.
+         */
+        private int facesIn = UNREAD;
+        private int facesOut = UNREAD;
+        private static final int UNREAD = Integer.MIN_VALUE;
         final PortRate rate = new PortRate();
         /** Where the next import looks first. */
         int index;
@@ -176,7 +183,26 @@ final class PortKinds {
                 undoing = handler;
                 storesBack.clear();
                 takesBack.clear();
+                facesIn = UNREAD;
+                facesOut = UNREAD;
             }
+        }
+
+        /**
+         * The faces of the faced block that let the kind in ({@code insert}) or out by its configuration, as a mask of
+         * {@code 1 << Direction.get3DDataValue()}; -1 when unknown. Read once per handler.
+         */
+        int faces(boolean insert) {
+            int known = insert ? facesIn : facesOut;
+            if (known == UNREAD) {
+                known = lookup.faces(level, target, insert);
+                if (insert) {
+                    facesIn = known;
+                } else {
+                    facesOut = known;
+                }
+            }
+            return known;
         }
 
         /** The side known to store back ({@code insert}) or take back {@code key}; {@link BusMoves#NO_SIDE} if none. */

@@ -618,6 +618,11 @@ public final class PortWorker {
         }
 
         @Override
+        public void strandedChanged() {
+            saved.run();
+        }
+
+        @Override
         public boolean usable() {
             return loaded.getAsBoolean() && busStatus == BusStatus.MOUNTED && mode.get() == PortMode.STORAGE
                     && !link.stopped() && !access.blocked();

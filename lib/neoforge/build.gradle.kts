@@ -44,6 +44,8 @@ dependencies {
     // bundled. Storage's dev runs load the whole mod with -PwithMekanism=true, and so do Lib's (the chemical kind's
     // bridge conformance GameTest); never datagen or the jar.
     compileOnly(variantOf(libs.mekanism) { classifier("api") })
+    // The side configuration (MekanismSides) is not in the api jar: compile against the main jar too, never at runtime.
+    compileOnly(libs.mekanism) { isTransitive = false }
     val withMekanism = providers.gradleProperty("withMekanism").map { it.trim().toBoolean() }.getOrElse(false) &&
         gradle.startParameter.taskNames.none { it.contains("runData") }
     if (withMekanism) {

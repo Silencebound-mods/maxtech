@@ -18,12 +18,26 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Experimental
 public interface KindBridge<K> {
+    /** {@link #faces}'s answer when the bridge cannot tell. */
+    int UNKNOWN_FACES = -1;
+
     /**
      * A cache of the handler the block at {@code pos} offers on {@code side} (its face towards the port), built on
      * NeoForge's {@code BlockCapabilityCache}: {@code onInvalidate} runs when it may have changed, while
      * {@code isValid} holds. The listener must not read the cache or touch the level.
      */
     Cache<K> cache(ServerLevel level, BlockPos pos, Direction side, BooleanSupplier isValid, Runnable onInvalidate);
+
+    /**
+     * Which faces of the block at {@code pos} let the kind in ({@code insert}) or out by the block's own configuration
+     * (Mekanism's side configuration, say), as a mask of {@code 1 << Direction.get3DDataValue()} per face, whatever the
+     * block holds now; {@link #UNKNOWN_FACES} when the bridge cannot tell, which is the default. Reads the block and
+     * moves nothing, so a caller that cannot undo a move through the face it used can find one up front. Server thread
+     * only; meant for when a handler is first used, not per operation.
+     */
+    default int faces(ServerLevel level, BlockPos pos, boolean insert) {
+        return UNKNOWN_FACES;
+    }
 
     /** A cached handler lookup. */
     @ApiStatus.NonExtendable

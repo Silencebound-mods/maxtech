@@ -83,6 +83,8 @@ public final class PortKindGameTests {
             test("mekanism_port_import_tank", PortKindGameTests::mekanismImport);
             test("mekanism_port_logic_export_tank", PortKindGameTests::mekanismExport);
             test("mekanism_port_bus_tank", PortKindGameTests::mekanismBus);
+            test("mekanism_port_bus_empty_tank", PortKindGameTests::mekanismBusEmpty);
+            test("mekanism_port_bus_full_tank", PortKindGameTests::mekanismBusFull);
             test("mekanism_port_logic_export_machine", PortKindGameTests::mekanismMachine);
         }
     }
@@ -288,6 +290,8 @@ public final class PortKindGameTests {
                     PortBlockEntity placed = ForeignBus.bus(helper);
                     placed.loadWithComponents(saved, helper.getLevel().registryAccess());
                     helper.assertValueEqual(placed.worker().storage().stranded(key), 700L, "stranded after loading");
+                    placed.loadWithComponents(saved, helper.getLevel().registryAccess());
+                    helper.assertValueEqual(placed.worker().storage().stranded(key), 700L, "loaded twice, not doubled");
                 }).thenWaitUntil(() -> {
                     PortBlockEntity placed = GameTestHelpers.getBlockEntity(helper, ForeignBus.PORT,
                             PortBlockEntity.class);
@@ -437,6 +441,54 @@ public final class PortKindGameTests {
                     helper.assertValueEqual(NetworkGameTests.insert(network, hydrogen, 567), 567L, "stored");
                     helper.assertValueEqual(drive.provider.amount(hydrogen), 567L, "in the drive");
                     helper.assertValueEqual(held(helper, hydrogen, Direction.WEST), 3_666L, "the tank unchanged");
+                }).thenSucceed();
+    }
+
+    /**
+     * A storage bus on a side (an input) of an empty tank: the tank's side configuration says its front gives, so the
+     * bus stores 1,000 mB though the tank holds none to show a side that gives; a store rolled back comes out through
+     * the front again, exactly.
+     */
+    private static void mekanismBusEmpty(GameTestHelper helper) {
+        TestStorage.TestDevice drive = ForeignBus.network(helper);
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        tank(helper, Direction.NORTH);
+        ForeignBus.bus(helper);
+        helper.startSequence().thenIdle(20).thenExecute(() -> {
+            NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+            try (Transaction transaction = Transaction.openRoot()) {
+                helper.assertValueEqual(network.insert(hydrogen, 500, transaction), 500L, "stored, rolled back");
+                helper.assertValueEqual(held(helper, hydrogen, Direction.WEST), 500L, "in the tank meanwhile");
+            }
+            helper.assertValueEqual(held(helper, hydrogen, Direction.WEST), 0L, "out again");
+            helper.assertValueEqual(NetworkGameTests.insert(network, hydrogen, 1_000), 1_000L, "stored");
+            helper.assertValueEqual(held(helper, hydrogen, Direction.WEST), 1_000L, "in the tank");
+            helper.assertValueEqual(drive.provider.amount(hydrogen), 0L, "none in the drive");
+        }).thenSucceed();
+    }
+
+    /**
+     * A storage bus on the front of a full tank: its side configuration says its other sides take, so the bus takes
+     * 1,000 mB though the full tank shows no side with room; a take rolled back goes back in through a side, exactly.
+     */
+    private static void mekanismBusFull(GameTestHelper helper) {
+        ForeignBus.network(helper);
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        tank(helper, Direction.WEST);
+        long full = fill(helper, hydrogen, Direction.NORTH, 1L << 40);
+        helper.assertTrue(full > 1_000, "the tank filled");
+        helper.assertValueEqual(simulateInsert(helper, hydrogen, Direction.NORTH, 1), 0L, "no room on any side");
+        ForeignBus.bus(helper);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, ForeignBus.CONTROLLER).contents().amount(hydrogen), full,
+                        "indexed"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+                    helper.assertValueEqual(extract(network, hydrogen, 1_000, false), 1_000L, "taken, rolled back");
+                    helper.assertValueEqual(held(helper, hydrogen, Direction.WEST), full, "full again");
+                    helper.assertValueEqual(extract(network, hydrogen, 1_000, true), 1_000L, "taken");
+                    helper.assertValueEqual(held(helper, hydrogen, Direction.WEST), full - 1_000, "left in the tank");
                 }).thenSucceed();
     }
 

@@ -88,6 +88,9 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         @Nullable
         NetworkState mountedNetwork();
 
+        /** A rolled-back move left something stranded: the port saves. Called inside a transaction's close. */
+        void strandedChanged();
+
         /** A move committed: look at the inventory again soon. Called inside the transaction's close; cheap only. */
         void moved();
     }
@@ -96,7 +99,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     /** 1.21.1: the moves on handlers without transactions, undone when their transaction rolls back. */
     private final LegacyDirectJournal direct = new LegacyDirectJournal();
     /** The moves on handlers of other kinds without transactions, undone when their transaction rolls back. */
-    private final BusMoves kindMoves = new BusMoves();
+    private final BusMoves kindMoves;
     /** What the network was told the inventory holds: the last look, changed since by committed moves. */
     private Object2LongOpenHashMap<KindKey<?>> seen = new Object2LongOpenHashMap<>();
     /**
@@ -120,6 +123,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
 
     PortStorage(Host host) {
         this.host = host;
+        this.kindMoves = new BusMoves(host::strandedChanged);
     }
 
     // --- StorageProvider -----------------------------------------------------------------------------------------

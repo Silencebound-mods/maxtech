@@ -54,6 +54,12 @@ final class BusMoves extends SnapshotJournal<Integer> {
     private final Object2LongOpenHashMap<KindKey<?>> stranded = new Object2LongOpenHashMap<>();
     /** Whether {@link #stranded} changed since the port last saved. */
     private boolean strandedChanged;
+    /** Tells the port that what is stranded changed, so it saves; cheap, called inside a transaction's close. */
+    private final Runnable onStranded;
+
+    BusMoves(Runnable onStranded) {
+        this.onStranded = onStranded;
+    }
 
     /**
      * Takes up to {@code amount} of {@code key} out of {@code handler}, the bus side's handler; returns what moved.
@@ -106,15 +112,34 @@ final class BusMoves extends SnapshotJournal<Integer> {
 
     /**
      * Before a move: the side, the bus's own first, that could undo it by storing back ({@code insert}) or taking back
-     * {@code resource}, as the lane remembers it for this handler, else as one simulation of one unit per side finds it
-     * now; {@link #NO_SIDE} when none does, and the move is refused. A block holding none of the resource (for a store)
-     * or full of it (for a take) shows no such side, so the bus refuses there until a side was found once.
+     * {@code resource}: from the block's configuration where the bridge reads it (Mekanism's side configuration),
+     * whatever the block holds; else as the lane remembers it for this handler and a simulation of one unit confirms,
+     * else as one simulation of one unit per side finds it now. {@link #NO_SIDE} when none does, and the move is
+     * refused; without a configuration, a block holding none of the resource (for a store) or full of it (for a take)
+     * shows no side until one was found once. Nothing is moved to find out.
      */
     private static <K> byte undoSide(PortKinds.Lane<K> lane, K resource, boolean insert,
             TransactionContext transaction) {
+        int faces = lane.faces(insert);
+        if (faces != -1) {
+            // The block's configuration says which faces work that way, whatever it holds now.
+            if ((faces & (1 << lane.side.get3DDataValue())) != 0) {
+                return (byte) lane.side.get3DDataValue();
+            }
+            for (Direction face : PortKinds.Lane.sides()) {
+                if ((faces & (1 << face.get3DDataValue())) != 0) {
+                    return (byte) face.get3DDataValue();
+                }
+            }
+            return NO_SIDE;
+        }
         byte known = lane.undoSide(resource, insert);
         if (known != NO_SIDE) {
-            return known;
+            // Checked again: the side may have changed since it was found.
+            if (reverses(lane.face(Direction.from3DDataValue(known)), resource, 1, insert, transaction)) {
+                return known;
+            }
+            lane.forgetUndoSide(resource, insert);
         }
         byte found = NO_SIDE;
         if (reverses(lane.find(), resource, 1, insert, transaction)) {
@@ -191,8 +216,9 @@ final class BusMoves extends SnapshotJournal<Integer> {
         return out;
     }
 
-    /** Takes what a save held stranded, added to what is stranded now. */
+    /** Replaces what is stranded with what a save held. */
     void loadStranded(List<BusStranded> entries) {
+        stranded.clear();
         for (BusStranded entry : entries) {
             if (entry.amount() != 0) {
                 stranded.addTo(entry.key(), entry.amount());
@@ -272,6 +298,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
             long left = amount - back;
             stranded.addTo(key, signed < 0 ? left : -left);
             strandedChanged = true;
+            onStranded.run();
             LOGGER.error("Storage bus: rolled back a move of {} x {} {} the block, {} of it went back; the rest is"
                     + " settled with the network", amount, key, signed < 0 ? "out of" : "into", back);
         }
