@@ -618,9 +618,12 @@ public final class FarmsServerConfig {
         return loadedOr(ROLLS_MU_PER_ROLL, "rolls.muPerRoll");
     }
 
-    /** Where the built-in presets and the declared values disagree; empty when they agree. */
+    /**
+     * Where the built-in presets and the declared values disagree; empty when they agree. Every key must be in every
+     * built-in preset, not only in {@code standalone}.
+     */
     public static List<String> presetProblems() {
-        return CONFIG.presetProblems();
+        return CONFIG.presetProblems(path -> true);
     }
 
     /** Registers the file; called once from {@link MaxtechFarms#init()}. */

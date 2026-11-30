@@ -1,4 +1,6 @@
 {
+  "sampler.muPerSample": 100,
+  "sampler.capacityMu": 6400,
   "sampler.rangeBonusTier1": 50,
   "sampler.rangeBonusTier2": 100,
   "sampler.rangeBonusTier3": 200,
