@@ -1,9 +1,13 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -12,10 +16,18 @@ import dev.silencebound.maxtech.storage.bridge.BridgeBlockEntity;
 import dev.silencebound.maxtech.storage.bridge.BridgeContent;
 import dev.silencebound.maxtech.storage.bridge.BridgeStorage;
 import dev.silencebound.maxtech.storage.bridge.ForeignNetworks;
+import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
 import dev.silencebound.maxtech.storage.cable.CableContent;
+import dev.silencebound.maxtech.storage.cell.CellContent;
+import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.port.PortTier;
+import dev.silencebound.maxtech.storage.storageblock.StorageBlockEntity;
+import dev.silencebound.maxtech.storage.storageblock.StorageBlockTier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -93,7 +105,8 @@ public final class BridgeGameTests {
     private static final String[] NAMES = {"bridge_shows_foreign_contents", "bridge_take_exact", "bridge_store_exact",
             "bridge_short_modulate_no_dupe", "bridge_loop_guard", "bridge_two_bridges_once", "bridge_tier_rate",
             "bridge_polls_without_events", "bridge_drops_held", "bridge_many_moves", "bridge_unmount_in_transaction",
-            "bridge_break_in_transaction", "bridge_break_refused_fluid", "bridge_break_drops_copied"};
+            "bridge_break_in_transaction", "bridge_break_refused_fluid", "bridge_break_drops_copied",
+            "bridge_kindkey_index_counts", "bridge_kindkey_unknown_not_indexed"};
 
     static {
         TestStorage.init();
@@ -116,6 +129,8 @@ public final class BridgeGameTests {
         StorageTests.function(NAMES[11], StorageTestEnvironment.clearing(BridgeGameTests::breakInTransaction));
         StorageTests.function(NAMES[12], StorageTestEnvironment.clearing(BridgeGameTests::breakRefusedFluid));
         StorageTests.function(NAMES[13], StorageTestEnvironment.clearing(BridgeGameTests::breakDropsCopied));
+        StorageTests.function(NAMES[14], StorageTestEnvironment.clearing(BridgeGameTests::kindKeyIndexCounts));
+        StorageTests.function(NAMES[15], StorageTestEnvironment.clearing(BridgeGameTests::unknownNotIndexed));
         StorageTests.function(PERF, StorageTestEnvironment.clearing(BridgeGameTests::perf));
     }
 
@@ -177,7 +192,126 @@ public final class BridgeGameTests {
         }
     }
 
+    /** {@code StorageIndex.RELEASE_INTERVAL} plus one: by then the index released every key at 0. */
+    private static final int RELEASE_WAIT = 201;
+
+    /** Inserts into or extracts from one provider in a committed transaction; what moved. */
+    private static long move(StorageProvider provider, KindKey<?> key, long amount, boolean in) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            long moved = in ? provider.insert(key, amount, transaction) : provider.extract(key, amount, transaction);
+            transaction.commit();
+            return moved;
+        }
+    }
+
     // --- Tests ---------------------------------------------------------------------------------------------------
+
+    /**
+     * KindKey part b1: the network's index counts every provider by kind key, a drive's cell, a storage block, a bulk
+     * drive and a bridge alike, after inserts and extracts through each provider and through the network; the stack key
+     * adapters read the same totals.
+     */
+    private static void kindKeyIndexCounts(GameTestHelper helper) {
+        FakeForeignNetwork fake = new FakeForeignNetwork();
+        fake.own.put(COBBLE, 40);
+        BlockPos controller = network(helper);
+        BridgeBlockEntity bridge = bridge(helper, PortTier.TIER_3, fake);
+        DriveBlockEntity drive = CellGameTests.drive(helper, new BlockPos(2, 1, 2));
+        drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
+        StorageBlockEntity block = StorageBlockGameTests.block(helper, new BlockPos(2, 1, 0), StorageBlockTier.ONE);
+        BulkDriveBlockEntity bulk = BulkDriveGameTests.drive(helper, new BlockPos(3, 1, 0));
+        KindKey<?> cobble = StorageKeys.of(COBBLE);
+        KindKey<?> water = StorageKeys.of(WATER);
+        helper.startSequence().thenWaitUntil(() -> {
+            NetworkState network = mounted(helper, controller, bridge);
+            CellGameTests.mounted(helper, drive, 0);
+            helper.assertTrue(block.cell() != null && block.network() == network, "storage block in the network");
+            helper.assertTrue(bulk.network() == network && drive.network() == network, "drives in the network");
+            helper.assertValueEqual(network.amount(cobble), 40L, "foreign cobble by kind key");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, 100_000);
+            NetworkState network = NetworkGameTests.state(helper, controller);
+            CellInventory cell = CellGameTests.mounted(helper, drive, 0);
+            CellInventory blockCell = block.cell();
+            if (blockCell == null) {
+                throw new GameTestAssertException("the storage block lost its cell");
+            }
+            helper.assertValueEqual(move(cell, cobble, 10, true), 10L, "into the drive's cell");
+            helper.assertValueEqual(move(blockCell, cobble, 20, true), 20L, "into the storage block");
+            helper.assertValueEqual(move(bulk.store(), cobble, 30, true), 30L, "into the bulk drive");
+            helper.assertValueEqual(move(bridge.storage(), cobble, 5, true), 5L, "through the bridge");
+            helper.assertValueEqual(move(cell, water, 1, true), 0L, "an item cell takes no fluid");
+            helper.assertValueEqual(network.amount(cobble), 105L, "every provider counted");
+            helper.assertValueEqual(network.contents().amount(COBBLE), 105L, "the stack key adapter reads the same");
+            helper.assertValueEqual(network.nativeAmount(cobble), 60L, "native storage leaves the bridge out");
+            int id = network.contents().keyId(COBBLE);
+            helper.assertTrue(id >= 0 && COBBLE.equals(network.contents().key(id)), "the stack key by id");
+
+            helper.assertValueEqual(move(cell, cobble, 4, false), 4L, "out of the drive's cell");
+            helper.assertValueEqual(move(bulk.store(), cobble, 30, false), 30L, "the bulk drive emptied");
+            helper.assertValueEqual(move(bridge.storage(), cobble, 15, false), 15L, "out through the bridge");
+            helper.assertValueEqual(network.amount(cobble), 56L, "after the providers' extracts");
+            try (Transaction transaction = Transaction.openRoot()) {
+                helper.assertValueEqual(network.extract(cobble, 26, transaction), 26L, "out of the network");
+                transaction.commit();
+            }
+            long held = cell.amount(cobble) + blockCell.amount(cobble) + bulk.store().amount(cobble)
+                    + bridge.storage().amount(cobble);
+            helper.assertValueEqual(network.amount(cobble), 30L, "after the network's extract");
+            helper.assertValueEqual(held, 30L, "what the providers hold");
+            try (Transaction transaction = Transaction.openRoot()) {
+                helper.assertValueEqual(network.insert(cobble, 12, transaction), 12L, "into the network");
+                transaction.commit();
+            }
+            helper.assertValueEqual(network.amount(cobble), 42L, "after the network's insert");
+            helper.assertValueEqual(network.contents().amount(COBBLE), 42L, "the adapter after the insert");
+        }).thenExecute(() -> FAKES.values().remove(fake)).thenSucceed();
+    }
+
+    /**
+     * KindKey part b1: a foreign network listing an unknown resource next to cobblestone leaves it out of the index,
+     * and neither the network nor the bridge moves it. A listed key of a kind the cells cannot hold (energy here) is
+     * indexed; once it is gone its id is released, which the index's stack key adapter must survive (its by-id list is
+     * shorter than that id), and the next key reads right.
+     */
+    private static void unknownNotIndexed(GameTestHelper helper) {
+        FakeForeignNetwork fake = new FakeForeignNetwork();
+        CompoundTag raw = new CompoundTag();
+        raw.putString(KindKey.KIND_FIELD, "maxtech_missing:essence");
+        KindKey<?> unknown = UnknownResource.key(ResourceLocation.parse("maxtech_missing:essence"), raw);
+        KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
+        fake.other.put(energy, 50);
+        fake.other.put(unknown, 30);
+        BlockPos controller = network(helper);
+        BridgeBlockEntity bridge = bridge(helper, PortTier.TIER_3, fake);
+        helper.startSequence().thenWaitUntil(() -> {
+            NetworkState network = mounted(helper, controller, bridge);
+            helper.assertValueEqual(network.amount(energy), 50L, "the energy key is indexed");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, 100_000);
+            NetworkState network = NetworkGameTests.state(helper, controller);
+            helper.assertValueEqual(network.amount(unknown), 0L, "the unknown resource is not indexed");
+            helper.assertValueEqual(network.contents().size(), 1, "only the energy key listed");
+            try (Transaction transaction = Transaction.openRoot()) {
+                helper.assertValueEqual(network.extract(unknown, 30, transaction), 0L, "no extract of it");
+                helper.assertValueEqual(network.insert(unknown, 30, transaction), 0L, "no insert of it");
+                helper.assertValueEqual(network.nativeExtract(unknown, 30, transaction), 0L, "no native extract");
+                helper.assertValueEqual(bridge.storage().extract(unknown, 30, transaction), 0L,
+                        "not through the bridge");
+                transaction.commit();
+            }
+            helper.assertValueEqual(fake.other.getLong(unknown), 30L, "the foreign network still holds it");
+            fake.setOther(energy, 0);
+        }).thenWaitUntil(() -> helper.assertValueEqual(NetworkGameTests.state(helper, controller).amount(energy), 0L,
+                "the energy key gone")).thenIdle(RELEASE_WAIT).thenExecute(() -> fake.setDirect(COBBLE, 7))
+                .thenWaitUntil(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, controller);
+                    helper.assertValueEqual(network.contents().amount(COBBLE), 7L, "cobblestone after the release");
+                    int id = network.contents().keyId(COBBLE);
+                    helper.assertTrue(id >= 0 && COBBLE.equals(network.contents().key(id)), "cobblestone by id");
+                    helper.assertValueEqual(network.contents().size(), 1, "only cobblestone listed");
+                }).thenExecute(() -> FAKES.values().remove(fake)).thenSucceed();
+    }
 
     /**
      * What the foreign network holds shows in the totals once mounted, and a change it signals shows after the next
@@ -333,7 +467,8 @@ public final class BridgeGameTests {
             NetworkGameTests.power(helper, controller, 100_000);
             NetworkState network = NetworkGameTests.state(helper, controller);
             helper.assertValueEqual(network.contents().amount(DIAMOND), 5L, "own diamonds counted once");
-            helper.assertValueEqual(bridge.exported().amount(DIAMOND), 5L, "the foreign side sees the diamonds");
+            helper.assertValueEqual(bridge.exported().amount(StorageKeys.of(DIAMOND)), 5L,
+                    "the foreign side sees the diamonds");
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(bridge.storage().insert(IRON, 8, transaction), 8L, "store through the bridge");
                 transaction.commit();
@@ -343,7 +478,8 @@ public final class BridgeGameTests {
             helper.assertValueEqual(network.contents().amount(IRON), 8L, "iron counted once");
             helper.assertValueEqual(extract(network, COBBLE, 5), 5L, "take through the bridge");
             helper.assertValueEqual(fake.own.getLong(COBBLE), 25L, "taken from the foreign store");
-            helper.assertValueEqual(bridge.exported().insert(GOLD, 4, false), 4L, "the foreign side stores");
+            helper.assertValueEqual(bridge.exported().insert(StorageKeys.of(GOLD), 4, false), 4L,
+                    "the foreign side stores");
             helper.assertValueEqual(device.provider.amount(GOLD), 4L, "into the Storage network's own storage");
             helper.assertValueEqual(fake.maxDepth, 1, "no call into the foreign network nested");
             fake.setDirect(COBBLE, 20);
@@ -546,7 +682,8 @@ public final class BridgeGameTests {
             helper.assertValueEqual(storage.heldTotal(), 0L, "nothing held");
             helper.assertValueEqual(network.contents().amount(WATER), 500L, "water totals after the commit");
             helper.assertValueEqual(network.contents().amount(LAVA), 1100L, "lava totals after the commit");
-            helper.assertValueEqual(storage.lastRead(WATER), 500L, "last read follows the committed takes");
+            helper.assertValueEqual(storage.lastRead(StorageKeys.of(WATER)), 500L,
+                    "last read follows the committed takes");
             FAKES.values().remove(fake);
         }).thenSucceed();
     }
@@ -578,10 +715,12 @@ public final class BridgeGameTests {
                 helper.assertValueEqual(storage.extract(COBBLE, 3, transaction), 3L, "take");
                 helper.setBlock(NetworkGameTests.at(4), Blocks.AIR);
                 helper.assertTrue(!bridge.isMounted(), "unmounted inside the transaction");
-                helper.assertValueEqual(storage.lastRead(COBBLE), 10L, "last read kept while the take is open");
+                helper.assertValueEqual(storage.lastRead(StorageKeys.of(COBBLE)), 10L,
+                        "last read kept while the take is open");
                 transaction.commit();
             }
-            helper.assertValueEqual(storage.lastRead(COBBLE), 0L, "last read forgotten after the commit");
+            helper.assertValueEqual(storage.lastRead(StorageKeys.of(COBBLE)), 0L,
+                    "last read forgotten after the commit");
             helper.assertValueEqual(fake.own.getLong(COBBLE), 7L, "the take came out once");
             FAKES.values().remove(fake);
         }).thenSucceed();

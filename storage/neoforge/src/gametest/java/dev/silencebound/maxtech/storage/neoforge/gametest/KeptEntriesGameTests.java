@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
@@ -37,6 +38,7 @@ import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEn
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.mail.MailData;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -161,7 +163,7 @@ public final class KeptEntriesGameTests {
             helper.assertValueEqual(loaded.requiredBytes(id, type), cell.usedBytes(), "required bytes");
             helper.assertValueEqual(cell.kinds(), 3, "mounted kinds, kept included");
             helper.assertValueEqual(cell.keptKinds(), 1, "mounted kept kinds");
-            List<StackKey> shown = new ArrayList<>();
+            List<KindKey<?>> shown = new ArrayList<>();
             cell.forEachStored((key, amount) -> shown.add(key));
             helper.assertValueEqual(shown.size(), 2, "keys in views");
             helper.assertValueEqual(CellGameTests.extract(cell, COBBLE, 100), 100L, "cobblestone extracted");
@@ -226,9 +228,9 @@ public final class KeptEntriesGameTests {
                     .getOrThrow();
             addUnknown(contents(helper, saved, id));
             CellStorage loaded = CellStorage.CODEC.parse(ops, saved).getOrThrow();
-            List<StackKey> handed = new ArrayList<>();
+            List<KindKey<?>> handed = new ArrayList<>();
             helper.assertTrue(loaded.takeAll(id, (key, amount) -> handed.add(key)), "take all refused");
-            helper.assertValueEqual(handed, List.of(COBBLE), "keys handed out");
+            helper.assertValueEqual(handed, List.of(StorageKeys.of(COBBLE)), "keys handed out");
             helper.assertTrue(loaded.contains(id), "a cell keeping an unknown key was forgotten");
             helper.assertValueEqual(loaded.keptKinds(id), 1, "kept kinds after take all");
 

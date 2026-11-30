@@ -13,6 +13,7 @@ import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.core.definitions.AEParts;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -54,7 +55,7 @@ final class Ae2Showcase {
             site.warn("no AE2 terminal at " + cablePos.toShortString());
         }
         Direction towardsBridge = site.facing().getOpposite();
-        AEKey marker = Ae2Keys.ae(ShowcaseBridges.Foreign.AE2.marker());
+        AEKey marker = Ae2Keys.ae(StorageKeys.of(ShowcaseBridges.Foreign.AE2.marker()));
         return () -> {
             if (!level.getBlockState(cell).is(AEBlocks.CREATIVE_ENERGY_CELL.block())) {
                 // Cleared meanwhile.

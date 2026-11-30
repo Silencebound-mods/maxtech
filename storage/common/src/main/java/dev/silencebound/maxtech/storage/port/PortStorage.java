@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.NetworkView;
+import dev.silencebound.maxtech.storage.network.StackStorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -47,7 +48,7 @@ import org.jspecify.annotations.Nullable;
  * out, like a bridge. A move that comes back into the same port while it is moving (a loop that slipped past the port's
  * check) moves nothing. Server thread only.
  */
-public final class PortStorage extends SnapshotJournal<Integer> implements NetworkView {
+public final class PortStorage extends SnapshotJournal<Integer> implements NetworkView, StackStorageProvider {
     private static final byte INSERT = 0;
     private static final byte EXTRACT = 1;
 

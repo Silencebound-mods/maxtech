@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
@@ -66,7 +67,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private final LongArrayList logDeltas = new LongArrayList();
     private final ObjectArrayList<Mark> marks = new ObjectArrayList<>();
     /** What void overflow destroyed in the open transaction (key, amount); told to the listener on commit. */
-    private final ObjectArrayList<StackKey> voidKeys = new ObjectArrayList<>();
+    private final ObjectArrayList<KindKey<?>> voidKeys = new ObjectArrayList<>();
     private final LongArrayList voidAmounts = new LongArrayList();
     /** Per key id, the deltas of the transaction being committed; empty between commits. */
     private final Int2LongOpenHashMap committed = new Int2LongOpenHashMap();
@@ -97,6 +98,8 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         KeptKeys kept = cell.kept;
         this.keptKinds = kept == null ? 0 : kept.size();
         long used = kept == null ? 0 : kept.bytes(type, kindBytes, componentKindBytes);
+        // The cell saves each entry's bytes as this inventory counts them (KeptKeys), so it remembers its rules.
+        cell.priced = this;
         this.keptBytes = used;
         long fluid = 0;
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(counts.view());
@@ -133,13 +136,14 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
      * network's recovery bin, M7C item 20).
      */
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
+    public long insert(KindKey<?> kindKey, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        if (amount == 0 || closed || draining || readOnly || !type.accepts(key)
+        StackKey key = StorageKeys.stack(kindKey);
+        if (amount == 0 || key == null || closed || draining || readOnly || !type.accepts(key)
                 || (partition && !filter.accepts(key))) {
             return 0;
         }
-        int id = keys.id(key);
+        int id = keys.id(kindKey);
         long count = id < 0 ? 0 : counts.count(id);
         long room = bulk && count == 0 && kinds() > 0
                 ? 0
@@ -151,24 +155,25 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         }
         if (moved > 0) {
             if (id < 0) {
-                id = keys.intern(key);
+                id = keys.intern(kindKey);
             }
             apply(id, key, moved);
         }
         if (voided > 0) {
-            voidKeys.add(key);
+            voidKeys.add(kindKey);
             voidAmounts.add(voided);
         }
         return Math.max(0, moved) + voided;
     }
 
     @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
+    public long extract(KindKey<?> kindKey, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        if (amount == 0 || closed || extractsHeld) {
+        StackKey key = StorageKeys.stack(kindKey);
+        if (amount == 0 || key == null || closed || extractsHeld) {
             return 0;
         }
-        int id = keys.id(key);
+        int id = keys.id(kindKey);
         long moved = id < 0 ? 0 : Math.min(amount, counts.count(id));
         if (moved <= 0) {
             return 0;
@@ -200,6 +205,15 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         return CellBytes.bytes(count, overhead(key), unitsPerByte(key));
     }
 
+    /**
+     * Bytes {@code count} of {@code key} takes in this cell, saved with the entry ({@link KeptKeys}); -1 for a key the
+     * cell cannot hold.
+     */
+    long savedBytes(KindKey<?> key, long count) {
+        StackKey stack = StorageKeys.stack(key);
+        return stack == null ? -1 : bytes(stack, count);
+    }
+
     private long overhead(StackKey key) {
         return key.hasComponents() ? componentKindBytes : kindBytes;
     }
@@ -209,7 +223,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     }
 
     @Override
-    public long amount(StackKey key) {
+    public long amount(KindKey<?> key) {
         int id = keys.id(key);
         return id < 0 ? 0 : counts.count(id);
     }
@@ -219,7 +233,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            StackKey key = keys.stackKey(entry.getIntKey());
+            KindKey<?> key = keys.key(entry.getIntKey());
             if (key != null) {
                 visitor.visit(key, entry.getLongValue());
             }
@@ -275,7 +289,17 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         return keys.stackKey(id);
     }
 
+    /** The kind key with id {@code id} in the cells' shared key registry; {@code null} for an id not in use. */
+    public @Nullable KindKey<?> kindKey(int id) {
+        return keys.key(id);
+    }
+
     /** The id of {@code key} in the cells' shared key registry; -1 for a key never interned. */
+    public int keyId(KindKey<?> key) {
+        return keys.id(key);
+    }
+
+    /** {@link #keyId(KindKey)} for a stack key; allocates, an adapter until KindKey part e. */
     public int keyId(StackKey key) {
         return keys.id(key);
     }
@@ -404,7 +428,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
             int id = logIds.getInt(i);
             // remove returns 0 for an id already reported, so each key is reported once with its sum.
             long delta = committed.remove(id);
-            StackKey key = keys.stackKey(id);
+            KindKey<?> key = keys.key(id);
             if (delta != 0 && current != null && key != null) {
                 current.changed(key, delta);
             }

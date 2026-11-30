@@ -1,9 +1,11 @@
 package dev.silencebound.maxtech.storage.drive;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
@@ -190,7 +192,7 @@ public final class CellTransfer {
         int result;
         /** The mode {@link #result} belongs to. */
         int ended;
-        final ObjectArrayList<StackKey> keys = new ObjectArrayList<>();
+        final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
         int cursor;
         boolean started;
         boolean moved;
@@ -205,10 +207,10 @@ public final class CellTransfer {
     }
 
     private final class Task implements StorageTask, StorageProvider.Visitor {
-        private ObjectArrayList<StackKey> collecting = new ObjectArrayList<>();
+        private ObjectArrayList<KindKey<?>> collecting = new ObjectArrayList<>();
 
         @Override
-        public void visit(StackKey key, long amount) {
+        public void visit(KindKey<?> key, long amount) {
             collecting.add(key);
         }
 
@@ -263,7 +265,7 @@ public final class CellTransfer {
                         return budget;
                     }
                 }
-                StackKey key = state.keys.get(state.cursor);
+                KindKey<?> key = state.keys.get(state.cursor);
                 long moved = state.mode == EMPTY ? emptyOne(cell, key, transfer) : fillOne(cell, key, transfer);
                 budget--;
                 if (moved > 0) {
@@ -294,7 +296,8 @@ public final class CellTransfer {
             while (ids.hasNext()) {
                 StackKey key = contents.key(ids.nextInt());
                 if (key != null) {
-                    state.keys.add(key);
+                    // Once per key and pass; the moves then hand the cell this kind key.
+                    state.keys.add(StorageKeys.of(key));
                 }
             }
         }
@@ -308,13 +311,14 @@ public final class CellTransfer {
      * One batch of {@code key} from the cell into the network: the network takes what it has room for (the draining
      * cell refuses its share), then the cell gives exactly that. Returns what moved.
      */
-    static long emptyOne(CellInventory cell, StackKey key, StorageTransfer transfer) {
-        long want = Math.min(cell.amount(key), transfer.batchLimit(key.kind()));
-        if (want <= 0) {
+    static long emptyOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
+        StackKey stack = StorageKeys.stack(key);
+        long want = stack == null ? 0 : Math.min(cell.amount(key), transfer.batchLimit(stack.kind()));
+        if (stack == null || want <= 0) {
             return 0;
         }
         try (Transaction root = Transaction.openRoot()) {
-            long stored = transfer.insert(key, want, root);
+            long stored = transfer.insert(stack, want, root);
             if (stored <= 0 || cell.extract(key, stored, root) != stored) {
                 return 0;
             }
@@ -328,8 +332,12 @@ public final class CellTransfer {
      * gives up to that from its other providers, and the cell must then store exactly that. Measured by the cell's
      * count, so a void-overflow cell never reports as stored what it would destroy. Returns what moved.
      */
-    static long fillOne(CellInventory cell, StackKey key, StorageTransfer transfer) {
-        long want = transfer.batchLimit(key.kind());
+    static long fillOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
+        StackKey stack = StorageKeys.stack(key);
+        if (stack == null) {
+            return 0;
+        }
+        long want = transfer.batchLimit(stack.kind());
         try (Transaction root = Transaction.openRoot()) {
             long room;
             try (Transaction simulation = Transaction.open(root)) {
@@ -343,7 +351,7 @@ public final class CellTransfer {
             long taken;
             cell.holdExtracts(true);
             try {
-                taken = transfer.extract(key, room, root);
+                taken = transfer.extract(stack, room, root);
             } finally {
                 cell.holdExtracts(false);
             }

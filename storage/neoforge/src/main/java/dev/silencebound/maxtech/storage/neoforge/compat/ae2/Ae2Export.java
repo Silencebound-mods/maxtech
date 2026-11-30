@@ -7,7 +7,7 @@ import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.IStorageMounts;
 import appeng.api.storage.IStorageProvider;
 import appeng.api.storage.MEStorage;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.bridge.ExportedStorage;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import net.minecraft.network.chat.Component;
@@ -59,7 +59,7 @@ final class Ae2Export implements MEStorage, IStorageProvider {
         if (amount <= 0) {
             return 0;
         }
-        StackKey key = keys.toStorage(what);
+        KindKey<?> key = keys.toStorage(what);
         if (key == null) {
             return 0;
         }
@@ -78,7 +78,7 @@ final class Ae2Export implements MEStorage, IStorageProvider {
         }
     }
 
-    private void collect(StackKey key, long amount) {
+    private void collect(KindKey<?> key, long amount) {
         KeyCounter out = target;
         AEKey what = keys.toAe(key);
         if (out != null && what != null) {

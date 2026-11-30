@@ -6,7 +6,8 @@ import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,22 +23,22 @@ final class RsKeys {
     private RsKeys() {
     }
 
-    /** RS's resource for {@code key}; every Storage key has one. */
-    static ResourceKey resource(StackKey key) {
-        if (key instanceof FluidKey fluid) {
-            return new FluidResource(fluid.fluid(), fluid.components());
-        }
-        ItemKey item = (ItemKey) key;
-        return new ItemResource(item.item(), item.components());
+    /** RS's resource for {@code key}; null for kinds other than items and fluids. */
+    static @Nullable ResourceKey resource(KindKey<?> key) {
+        return switch (key.key()) {
+            case FluidKey fluid -> new FluidResource(fluid.fluid(), fluid.components());
+            case ItemKey item -> new ItemResource(item.item(), item.components());
+            default -> null;
+        };
     }
 
     /** Storage's key for {@code resource}, or null for resources other than items and fluids (from RS addons). */
-    static @Nullable StackKey key(ResourceKey resource) {
+    static @Nullable KindKey<?> key(ResourceKey resource) {
         if (resource instanceof ItemResource item) {
-            return ItemKey.of(item.item(), item.components());
+            return new KindKey<>(ResourceKinds.ITEM, ItemKey.of(item.item(), item.components()));
         }
         if (resource instanceof FluidResource fluid) {
-            return FluidKey.of(fluid.fluid(), fluid.components());
+            return new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.fluid(), fluid.components()));
         }
         return null;
     }

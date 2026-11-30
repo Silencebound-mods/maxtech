@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.bridge;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 // PLATFORM-LEAK: moves into the Storage network run in NeoForge's transfer transaction like every network move.
@@ -35,7 +35,7 @@ public final class ExportedStorage {
     }
 
     /** How much of {@code key} the Storage network's own storage holds; 0 while it shows nothing. */
-    public long amount(StackKey key) {
+    public long amount(KindKey<?> key) {
         NetworkState network = network();
         return network == null ? 0 : network.nativeAmount(key);
     }
@@ -52,16 +52,16 @@ public final class ExportedStorage {
      * Stores up to {@code amount} of {@code key} in the Storage network's own storage and returns how much went in;
      * with {@code simulate} nothing changes. The network's drives decide where it goes, as for any insert.
      */
-    public long insert(StackKey key, long amount, boolean simulate) {
+    public long insert(KindKey<?> key, long amount, boolean simulate) {
         return move(key, amount, simulate, true);
     }
 
     /** Takes up to {@code amount} of {@code key} from the Storage network's own storage; see {@link #insert}. */
-    public long extract(StackKey key, long amount, boolean simulate) {
+    public long extract(KindKey<?> key, long amount, boolean simulate) {
         return move(key, amount, simulate, false);
     }
 
-    private long move(StackKey key, long amount, boolean simulate, boolean in) {
+    private long move(KindKey<?> key, long amount, boolean simulate, boolean in) {
         NetworkState network = network();
         if (amount <= 0 || network == null || !canOpenRoot()) {
             return 0;
@@ -111,7 +111,7 @@ public final class ExportedStorage {
         }
     }
 
-    private void forward(StackKey key, long delta) {
+    private void forward(KindKey<?> key, long delta) {
         StorageProvider.Listener current = listener;
         if (current != null) {
             current.changed(key, delta);
