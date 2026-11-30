@@ -34,6 +34,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -85,6 +86,7 @@ public final class MixerGameTests {
             Map.entry("mixer_drops_with_contents", MixerGameTests::dropsWithContents),
             Map.entry("mixer_pipe_handler", MixerGameTests::pipeHandler),
             Map.entry("mixer_buckets", MixerGameTests::buckets),
+            Map.entry("mixer_refuses_invalid_items", MixerGameTests::refusesInvalidItems),
             Map.entry("mixer_canister_fills_hub", MixerGameTests::canisterFillsHub),
             Map.entry("mixer_canister_refuses_other_fluids", MixerGameTests::canisterRefusesOtherFluids),
             Map.entry("mixer_canister_capacities", MixerGameTests::canisterCapacities));
@@ -350,6 +352,37 @@ public final class MixerGameTests {
         helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "empty bucket back");
         use(helper, player, new ItemStack(Items.WATER_BUCKET), HUB);
         helper.assertValueEqual(hub.storage().tank().amount(), 1000L, "a water bucket does not go into the hub");
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    /**
+     * A mixer item used on a mixer, or inserted by automation, stays out of the input slot and the click passes on;
+     * bone meal still goes in, by click and by automation.
+     */
+    private static void refusesInvalidItems(GameTestHelper helper) {
+        MixerBlockEntity mixer = mixer(helper);
+        ServerPlayer player = player(helper, GameType.SURVIVAL);
+        ItemStack held = new ItemStack(FarmsContent.MIXER_ITEM.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        BlockPos absolute = helper.absolutePos(MIXER);
+        InteractionResult result = player.gameMode.useItemOn(player, helper.getLevel(), held, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(absolute), Direction.UP, absolute, false));
+        helper.assertTrue(mixer.slots().stack(MixerBlockEntity.INPUT).isEmpty(), "mixer item kept out of the slot");
+        helper.assertTrue(result != InteractionResult.SUCCESS, "the click is not a mixer insert: " + result);
+        helper.assertBlock(MIXER.above(), block -> block == FarmsContent.MIXER.get(),
+                () -> "the held mixer is placed against the mixer");
+        helper.assertValueEqual(mixer.slots().insert(MixerBlockEntity.INPUT, new ItemStack(Items.STICK), false), 0,
+                "automation insert of a stick");
+        helper.assertValueEqual(
+                mixer.slots().insert(MixerBlockEntity.INPUT, new ItemStack(FarmsContent.MIXER_ITEM.get()), false), 0,
+                "automation insert of a mixer");
+        helper.assertTrue(mixer.slots().stack(MixerBlockEntity.INPUT).isEmpty(), "slot still empty");
+        ItemStack bone = new ItemStack(Items.BONE_MEAL, 2);
+        use(helper, player, bone, MIXER);
+        helper.assertValueEqual(mixer.slots().stack(MixerBlockEntity.INPUT).getCount(), 2, "bone meal in by click");
+        helper.assertValueEqual(mixer.slots().insert(MixerBlockEntity.INPUT, new ItemStack(Items.BONE_MEAL), false), 1,
+                "bone meal by automation");
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.succeed();
     }

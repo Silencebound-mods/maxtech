@@ -18,6 +18,9 @@ import java.util.function.Function;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.material.Fluid;
 
 /**
@@ -37,6 +40,18 @@ public final class MixerRecipes {
             ResourceLocation.fromNamespaceAndPath("c", "water"));
 
     private MixerRecipes() {
+    }
+
+    /** Whether any recipe of the mixer's type in {@code recipes} has an item input that {@code stack} satisfies. */
+    public static boolean takes(RecipeManager recipes, ItemStack stack) {
+        for (RecipeHolder<MachineRecipe> holder : recipes.getAllRecipesFor(TYPE.recipeType())) {
+            for (ItemInput input : holder.value().inputs()) {
+                if (input.ingredient().test(stack)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
