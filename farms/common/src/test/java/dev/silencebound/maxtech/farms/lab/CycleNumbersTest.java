@@ -31,6 +31,36 @@ class CycleNumbersTest {
         assertEquals(1, CycleNumbers.cycleTicks(20, 200, 2000, 55));
     }
 
+    private static final int[] SPEED = {150, 250, 500, 1000, 2000};
+    private static final int[] KILLS = {2, 4, 8, 16};
+
+    @Test
+    void upgradesOfOneKindStackByBonus() {
+        assertEquals(100, CycleNumbers.stackedSpeedPercent(new int[]{0, 0, 0, 0}, SPEED), "no upgrades");
+        assertEquals(1, CycleNumbers.stackedKills(new int[]{0, 0, 0, 0}, KILLS), "no upgrades");
+        assertEquals(250, CycleNumbers.stackedSpeedPercent(new int[]{0, 2, 0, 0}, SPEED), "one speed II");
+        assertEquals(400, CycleNumbers.stackedSpeedPercent(new int[]{2, 0, 2, 0}, SPEED), "two speed II");
+        // Mixed tiers: 100 + 50 + 400 + 1900.
+        assertEquals(2450, CycleNumbers.stackedSpeedPercent(new int[]{1, 3, 5, 0}, SPEED));
+        assertEquals(8, CycleNumbers.stackedKills(new int[]{2, 0, 0, 2}, KILLS), "batch x4 + x4");
+        // Mixed tiers: 2 + 8 + 16.
+        assertEquals(26, CycleNumbers.stackedKills(new int[]{1, 3, 4, 0}, KILLS));
+        assertEquals(64, CycleNumbers.stackedKills(new int[]{4, 4, 4, 4}, KILLS), "four batch IV");
+        assertEquals(CycleNumbers.MAX_KILLS,
+                CycleNumbers.stackedKills(new int[]{1, 1, 1, 1}, new int[]{1000, 1000, 1000, 1000}),
+                "kills are capped");
+    }
+
+    @Test
+    void speedAndBatchInOneVatCountApart() {
+        // Slots: speed II, batch II, empty, speed I; each kind sums only its own slots.
+        int[] speedTiers = {2, 0, 0, 1};
+        int[] batchTiers = {0, 2, 0, 0};
+        assertEquals(300, CycleNumbers.stackedSpeedPercent(speedTiers, SPEED));
+        assertEquals(4, CycleNumbers.stackedKills(batchTiers, KILLS), "one batch II");
+        assertEquals(133, CycleNumbers.cycleTicks(400, 100, 300, 100), "class I at 300 %");
+    }
+
     @Test
     void traitsAreLinearFromOneToTen() {
         assertEquals(100, CycleNumbers.traitPercent(1, 55));

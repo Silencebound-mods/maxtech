@@ -12,7 +12,8 @@ import net.minecraft.world.item.TooltipFlag;
 /**
  * A gel vat upgrade of one kind and tier, for the vat's upgrade slots (Farms PRD 9): speed shortens the cycle
  * ({@code upgrades.speedPercentTier<n>}), batch multiplies the kills per cycle and with them the cost
- * ({@code upgrades.batchKillsTier<n>}). Only the highest tier of each kind in a vat counts.
+ * ({@code upgrades.batchKillsTier<n>}). Upgrades of one kind in a vat stack ({@link CycleNumbers#stackedSpeedPercent},
+ * {@link CycleNumbers#stackedKills}).
  */
 public class VatUpgradeItem extends Item {
     /** What an upgrade changes, with its highest tier. */

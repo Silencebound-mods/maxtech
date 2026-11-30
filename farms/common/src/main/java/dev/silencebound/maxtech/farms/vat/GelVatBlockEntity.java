@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.vat;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
@@ -105,12 +106,19 @@ public final class GelVatBlockEntity extends BlockEntity {
      */
     private boolean boosting;
     /**
-     * Whether {@link #speedTier}, {@link #batchTier}, {@link #growth} and {@link #strength} were read from the slots
-     * since they last changed; the lab reads them every pass, so they are kept rather than looked up.
+     * Whether {@link #speedPercent}, {@link #kills}, {@link #growth} and {@link #strength} were read from the slots
+     * since they last changed, at config {@link #numbersGeneration}; the lab reads them every pass, so they are kept
+     * rather than summed again.
      */
     private boolean numbersKnown;
-    private int speedTier;
-    private int batchTier;
+    private int numbersGeneration;
+    private int speedPercent = 100;
+    private int kills = 1;
+    /** Each upgrade slot's speed and batch tier (0 for none) and the config's tier tables, while the sums are read. */
+    private final int[] speedTiers = new int[UPGRADES];
+    private final int[] batchTiers = new int[UPGRADES];
+    private final int[] speedTable = new int[CycleNumbers.SPEED_TIERS];
+    private final int[] killsTable = new int[CycleNumbers.BATCH_TIERS];
     private int growth = Specimen.MIN_VALUE;
     private int strength = Specimen.MIN_VALUE;
 
@@ -240,16 +248,22 @@ public final class GelVatBlockEntity extends BlockEntity {
         return data == null ? 0 : data.generation();
     }
 
-    /** The highest speed upgrade tier in the vat's upgrade slots; 0 for none. */
-    public int speedTier() {
+    /**
+     * Cycle speed in percent of the speed upgrades in the vat's slots, stacked by bonus
+     * ({@link CycleNumbers#stackedSpeedPercent}); 100 for none.
+     */
+    public int speedPercent() {
         readNumbers();
-        return speedTier;
+        return speedPercent;
     }
 
-    /** The highest batch upgrade tier in the vat's upgrade slots; 0 for none. */
-    public int batchTier() {
+    /**
+     * Kills per cycle of the batch upgrades in the vat's slots, stacked ({@link CycleNumbers#stackedKills}); 1 for
+     * none.
+     */
+    public int kills() {
         readNumbers();
-        return batchTier;
+        return kills;
     }
 
     /** The specimen's Growth, {@link Specimen#MIN_VALUE} for an empty vat. */
@@ -264,25 +278,29 @@ public final class GelVatBlockEntity extends BlockEntity {
         return strength;
     }
 
-    /** Reads the upgrade tiers and the specimen's values from the slots, once after each change. */
+    /** Sums the upgrades and reads the specimen's values from the slots, once after each slot or config change. */
     private void readNumbers() {
-        if (numbersKnown) {
+        int generation = FarmsServerConfig.generation();
+        if (numbersKnown && numbersGeneration == generation) {
             return;
         }
         numbersKnown = true;
-        int speed = 0;
-        int batch = 0;
-        for (int slot = UPGRADE_FIRST; slot < SIZE; slot++) {
-            if (slots.stack(slot).getItem() instanceof VatUpgradeItem upgrade) {
+        numbersGeneration = generation;
+        for (int i = 0; i < UPGRADES; i++) {
+            speedTiers[i] = 0;
+            batchTiers[i] = 0;
+            if (slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem upgrade) {
                 if (upgrade.kind() == VatUpgradeItem.Kind.SPEED) {
-                    speed = Math.max(speed, upgrade.tier());
+                    speedTiers[i] = upgrade.tier();
                 } else {
-                    batch = Math.max(batch, upgrade.tier());
+                    batchTiers[i] = upgrade.tier();
                 }
             }
         }
-        speedTier = speed;
-        batchTier = batch;
+        CycleNumbers.speedTable(speedTable);
+        CycleNumbers.killsTable(killsTable);
+        speedPercent = CycleNumbers.stackedSpeedPercent(speedTiers, speedTable);
+        kills = CycleNumbers.stackedKills(batchTiers, killsTable);
         Specimen data = SpecimenItem.data(specimen());
         growth = data == null ? Specimen.MIN_VALUE : data.growth();
         strength = data == null ? Specimen.MIN_VALUE : data.strength();

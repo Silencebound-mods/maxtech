@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.config;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
@@ -13,6 +14,7 @@ import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -89,6 +91,8 @@ public final class FarmsServerConfig {
     private static volatile @Nullable ConfigFile file;
     /** Values GameTests set for a batch, by config path; empty outside tests. */
     private static volatile Map<String, Object> testOverrides = Map.of();
+    /** Counts loads, reloads and test override changes, so values derived from the config know when to read again. */
+    private static final AtomicInteger GENERATION = new AtomicInteger();
 
     static {
         BUILDER.push("sampler");
@@ -227,10 +231,10 @@ public final class FarmsServerConfig {
                     .defineInRange("speedPercentTier" + tier, CONFIG.intDefault(SPEED_PATHS[tier - 1]), 100, 100_000);
         }
         for (int tier = 1; tier <= UPGRADES_BATCH.length; tier++) {
-            UPGRADES_BATCH[tier - 1] = BUILDER
-                    .comment("Kills per cycle of gel vat batch upgrade " + tier
-                            + "; nutrient and MU per cycle scale with them.")
-                    .defineInRange("batchKillsTier" + tier, CONFIG.intDefault(BATCH_PATHS[tier - 1]), 1, 1024);
+            UPGRADES_BATCH[tier - 1] = BUILDER.comment(
+                    "Kills per cycle of gel vat batch upgrade " + tier + "; nutrient and MU per cycle scale with them.")
+                    .defineInRange("batchKillsTier" + tier, CONFIG.intDefault(BATCH_PATHS[tier - 1]), 1,
+                            CycleNumbers.MAX_KILLS);
         }
         BUILDER.pop();
         BUILDER.push("traits");
@@ -463,12 +467,14 @@ public final class FarmsServerConfig {
             }
         }
         testOverrides = Map.copyOf(values);
+        GENERATION.incrementAndGet();
     }
 
     /** Drops the values {@link #setTestOverrides} set; reads follow the loaded file again. */
     @VisibleForTesting
     public static void clearTestOverrides() {
         testOverrides = Map.of();
+        GENERATION.incrementAndGet();
     }
 
     /**
@@ -497,7 +503,7 @@ public final class FarmsServerConfig {
         return loadedInt(DANGER_SCORES[danger.level() - 1], SCORE_PATHS[danger.level() - 1]);
     }
 
-    /** {@code prefix + numeral + suffix} for each class, by {@link DangerClass#level()} - 1. */
+    /** {@code prefix + tier} for tiers 1 to {@code tiers}, by tier - 1. */
     private static String[] perTier(String prefix, int tiers) {
         String[] paths = new String[tiers];
         for (int tier = 1; tier <= tiers; tier++) {
@@ -506,6 +512,7 @@ public final class FarmsServerConfig {
         return paths;
     }
 
+    /** {@code prefix + numeral + suffix} for each class, by {@link DangerClass#level()} - 1. */
     private static String[] perClass(String prefix, String suffix) {
         DangerClass[] classes = DangerClass.values();
         String[] paths = new String[classes.length];
@@ -576,7 +583,17 @@ public final class FarmsServerConfig {
 
     /** Registers the file; called once from {@link MaxtechFarms#init()}. */
     public static void register() {
-        file = CONFIG.register();
+        ConfigFile registered = CONFIG.register();
+        registered.onLoad(path -> GENERATION.incrementAndGet());
+        file = registered;
+    }
+
+    /**
+     * A number that changes whenever the values may have: on each load or reload of the file and each change of the
+     * test overrides. Code that caches values derived from the config reads them again when it changes. Any thread.
+     */
+    public static int generation() {
+        return GENERATION.get();
     }
 
     private static int loadedInt(IntSupplier value, String path) {

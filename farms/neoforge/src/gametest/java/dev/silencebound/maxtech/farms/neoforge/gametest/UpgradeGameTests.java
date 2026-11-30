@@ -13,15 +13,18 @@ import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -29,7 +32,8 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /**
  * Gel vat upgrades and specimen values (Farms PRD 7.1, 9): a batch upgrade rolls its kills in one cycle and pays for
  * each, a speed upgrade shortens the cycle at the same cost and starts a shorter cycle at once, Growth shortens the
- * cycle and Strength lowers the cost, and the upgrade slots take only upgrades, the best of each kind counting.
+ * cycle and Strength lowers the cost, a failed batch cycle pays all its kills, and the upgrade slots take only
+ * upgrades, which stack by bonus and save with the vat.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class UpgradeGameTests {
@@ -39,16 +43,22 @@ public final class UpgradeGameTests {
             Map.entry("upgrade_speed_shortens_cycle", UpgradeGameTests::speedShortensCycle),
             Map.entry("upgrade_speed_starts_shorter_cycle", UpgradeGameTests::speedStartsShorterCycle),
             Map.entry("upgrade_growth_and_strength", UpgradeGameTests::growthAndStrength),
-            Map.entry("upgrade_slots_take_upgrades", UpgradeGameTests::slotsTakeUpgrades));
+            Map.entry("upgrade_slots_take_upgrades", UpgradeGameTests::slotsTakeUpgrades),
+            Map.entry("upgrade_slots_save_and_load", UpgradeGameTests::slotsSaveAndLoad));
+    /** Tests whose cycles always fail. */
+    private static final Map<String, Consumer<GameTestHelper>> FAILING = Map.of("upgrade_failed_batch_pays",
+            UpgradeGameTests::failedBatchPays);
 
     private UpgradeGameTests() {
     }
 
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
-        for (Map.Entry<String, Consumer<GameTestHelper>> test : TESTS.entrySet()) {
-            event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                    MaxtechFarms.id(test.getKey()), test::getValue);
+        for (Map<String, Consumer<GameTestHelper>> tests : List.of(TESTS, FAILING)) {
+            for (Map.Entry<String, Consumer<GameTestHelper>> test : tests.entrySet()) {
+                event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                        MaxtechFarms.id(test.getKey()), test::getValue);
+            }
         }
     }
 
@@ -56,12 +66,23 @@ public final class UpgradeGameTests {
     static void register(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("upgrades"),
                 FarmsConfigEnvironment.alwaysSucceeds("upgrades"));
+        Holder<TestEnvironmentDefinition<?>> failing = event.registerEnvironment(MaxtechFarms.id("upgrades_failing"),
+                new FarmsConfigEnvironment("upgrades_failing", "success.curve", "1=0"));
         for (String name : TESTS.keySet()) {
-            event.registerTest(MaxtechFarms.id(name), new FunctionGameTestInstance(
-                    ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
-                            MaxtechFarms.id(name)),
-                    new TestData<>(environment, STRUCTURE, 3 * RollGameTests.cycle() + 200, 0, true)));
+            registerTest(event, name, environment);
         }
+        for (String name : FAILING.keySet()) {
+            registerTest(event, name, failing);
+        }
+    }
+
+    private static void registerTest(RegisterGameTestsEvent event, String name,
+            Holder<TestEnvironmentDefinition<?>> environment) {
+        event.registerTest(MaxtechFarms.id(name),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                                MaxtechFarms.id(name)),
+                        new TestData<>(environment, STRUCTURE, 3 * RollGameTests.cycle() + 200, 0, true)));
     }
 
     /**
@@ -151,7 +172,7 @@ public final class UpgradeGameTests {
                 }).thenSucceed();
     }
 
-    /** The upgrade slots take one upgrade each and nothing else; the best tier of each kind is the vat's. */
+    /** The upgrade slots take one upgrade each and nothing else; upgrades of one kind stack by bonus. */
     private static void slotsTakeUpgrades(GameTestHelper helper) {
         GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, null);
         int first = GelVatBlockEntity.UPGRADE_FIRST;
@@ -165,10 +186,64 @@ public final class UpgradeGameTests {
                 "a batch upgrade");
         helper.assertValueEqual(vat.slots().insert(first + 3, upgrade(VatUpgradeItem.Kind.BATCH, 1), false), 1,
                 "a second batch upgrade");
-        helper.assertValueEqual(vat.speedTier(), 3, "the best speed upgrade counts");
-        helper.assertValueEqual(vat.batchTier(), 2, "the best batch upgrade counts");
+        // 100 + 50 (speed I) + 400 (speed III); 4 (batch II) + 2 (batch I).
+        helper.assertValueEqual(vat.speedPercent(), 550, "speed I and III stack");
+        helper.assertValueEqual(vat.kills(), 6, "batch II and I stack");
         vat.slots().set(first + 1, ItemStack.EMPTY);
-        helper.assertValueEqual(vat.speedTier(), 1, "the speed upgrade left");
+        helper.assertValueEqual(vat.speedPercent(), 150, "the speed upgrade left");
+        vat.slots().set(first, ItemStack.EMPTY);
+        vat.slots().set(first + 2, ItemStack.EMPTY);
+        vat.slots().set(first + 3, ItemStack.EMPTY);
+        helper.assertValueEqual(vat.speedPercent(), 100, "no speed upgrades");
+        helper.assertValueEqual(vat.kills(), 1, "no batch upgrades");
+        helper.succeed();
+    }
+
+    /** A cow with two batch II upgrades whose cycle fails drops nothing and still pays for all eight kills. */
+    private static void failedBatchPays(GameTestHelper helper) {
+        LabHubBlockEntity hub = RollGameTests.lab(helper, 2000, 5000);
+        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, upgrade(VatUpgradeItem.Kind.BATCH, 2));
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 3, upgrade(VatUpgradeItem.Kind.BATCH, 2));
+        int kills = 2 * FarmsServerConfig.upgradesBatchKills(2);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(RollGameTests.rolls(helper).rolled(), 1L, "a cycle"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(kills, 8, "kills of two batch II");
+                    helper.assertValueEqual(vat.kills(), kills, "the vat's kills");
+                    helper.assertValueEqual(RollGameTests.rolls(helper).succeeded(), 0L, "successes");
+                    helper.assertValueEqual(RollGameTests.count(hub, Items.BEEF), 0, "beef");
+                    helper.assertValueEqual(RollGameTests.count(hub, Items.LEATHER), 0, "leather");
+                    helper.assertValueEqual(hub.storage().tank().amount(),
+                            2000 - kills * FarmsServerConfig.rollsNutrientPerRoll(), "nutrient for every kill");
+                    helper.assertValueEqual(hub.energy().stored(), 5000 - kills * FarmsServerConfig.rollsMuPerRoll(),
+                            "MU for every kill");
+                }).thenSucceed();
+    }
+
+    /** A vat saved and loaded again keeps its upgrades in their slots, and their stacked numbers. */
+    private static void slotsSaveAndLoad(GameTestHelper helper) {
+        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        int first = GelVatBlockEntity.UPGRADE_FIRST;
+        vat.slots().set(first, upgrade(VatUpgradeItem.Kind.SPEED, 2));
+        vat.slots().set(first + 1, upgrade(VatUpgradeItem.Kind.BATCH, 3));
+        vat.slots().set(first + 3, upgrade(VatUpgradeItem.Kind.SPEED, 4));
+        int speed = vat.speedPercent();
+        int kills = vat.kills();
+        CompoundTag saved = vat.saveCustomOnly(helper.getLevel().registryAccess());
+        helper.setBlock(RollGameTests.VAT, Blocks.AIR);
+        helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
+        GelVatBlockEntity loaded = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers.getBlockEntity(helper,
+                RollGameTests.VAT, GelVatBlockEntity.class);
+        helper.assertValueEqual(loaded.speedPercent(), 100, "a new vat has no upgrades");
+        loaded.loadWithComponents(saved, helper.getLevel().registryAccess());
+        for (int slot = first; slot < GelVatBlockEntity.SIZE; slot++) {
+            helper.assertTrue(ItemStack.matches(loaded.slots().stack(slot), vat.slots().stack(slot)),
+                    "slot " + slot + " after the load");
+        }
+        helper.assertValueEqual(speed, 1150, "speed II and IV");
+        helper.assertValueEqual(loaded.speedPercent(), speed, "speed after the load");
+        helper.assertValueEqual(loaded.kills(), kills, "kills after the load");
         helper.succeed();
     }
 

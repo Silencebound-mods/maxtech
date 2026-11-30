@@ -214,6 +214,7 @@ public final class LabRolls extends ScheduledTask {
             paid.clear();
             loot.clear();
             merged.clear();
+            open.clear();
             working = false;
         }
     }
@@ -276,7 +277,7 @@ public final class LabRolls extends ScheduledTask {
      */
     private int cycleOf(GelVatBlockEntity vat) {
         DangerClass danger = dangerOf(vat);
-        return CycleNumbers.cycleTicks(danger == null ? DangerClass.I : danger, vat.isBoosting(), vat.speedTier(),
+        return CycleNumbers.cycleTicks(danger == null ? DangerClass.I : danger, vat.isBoosting(), vat.speedPercent(),
                 vat.growth());
     }
 
@@ -332,7 +333,7 @@ public final class LabRolls extends ScheduledTask {
                 continue;
             }
             int classPercent = FarmsServerConfig.rollsCostPercent(danger);
-            int kills = CycleNumbers.kills(vat.batchTier());
+            int kills = vat.kills();
             int strength = CycleNumbers.traitPercent(vat.strength(), strengthAtTen);
             long nutrientEach = CycleNumbers.cost(nutrientPerKill, kills, classPercent,
                     vat.isBoosting() ? boostNutrient : 100, strength);
@@ -436,7 +437,7 @@ public final class LabRolls extends ScheduledTask {
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
                 .create(LootContextParamSets.ENTITY);
         int first = loot.size();
-        int kills = CycleNumbers.kills(vat.batchTier());
+        int kills = vat.kills();
         for (int kill = 0; kill < kills; kill++) {
             table.getRandomItems(params, collect);
         }

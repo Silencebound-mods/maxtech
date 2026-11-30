@@ -11,29 +11,35 @@ import dev.silencebound.maxtech.farms.specimen.Specimen;
  * here, so the screen never shows a cost the lab does not take. Pure over the config; any thread.
  * <p>
  * Cycle time: the class's base ({@code rolls.cycleTicksI} to {@code V}), divided by Boost
- * ({@code rates.boostSpeedPercent}) and by the speed upgrade ({@code upgrades.speedPercentTier<n>}), times the Growth
+ * ({@code rates.boostSpeedPercent}) and by the speed upgrades ({@code upgrades.speedPercentTier<n>}), times the Growth
  * percent (Farms PRD 7.1, {@code traits.growthPercentAt10}), each step rounded down, at least 1 tick. Cost: the base
- * per kill ({@code rolls.nutrientPerRoll}, {@code rolls.muPerRoll}) times the kills (the batch upgrade,
+ * per kill ({@code rolls.nutrientPerRoll}, {@code rolls.muPerRoll}) times the kills (the batch upgrades,
  * {@code upgrades.batchKillsTier<n>}; PRD 9: twice the loot costs twice), times the class percent, then for nutrient
  * the Boost percent ({@code rates.boostNutrientPercent}), then the Strength percent
  * ({@code traits.strengthPercentAt10}), each step rounded down. MU is the same boosted or not.
+ * <p>
+ * Upgrades of one kind stack (owner 2026-11-30): each speed upgrade adds its percent above 100 and the batch upgrades'
+ * kills add up, so two speed II at 250 % run at 400 % and two batch x4 roll 8 kills; none is 100 % and 1 kill. The vat
+ * sums them when its slots change ({@link #stackedSpeedPercent}, {@link #stackedKills}).
  */
 public final class CycleNumbers {
     /** Highest tier of the gel vat's speed upgrade. */
     public static final int SPEED_TIERS = 5;
     /** Highest tier of the gel vat's batch upgrade. */
     public static final int BATCH_TIERS = 4;
+    /** Most kills one cycle rolls, however many batch upgrades stack; also the highest kills one tier may set. */
+    public static final int MAX_KILLS = 1024;
 
     private CycleNumbers() {
     }
 
     /**
-     * Ticks one cycle of a {@code danger} specimen with {@code growth} takes, boosted or not, with speed upgrade
-     * {@code speedTier} (0 for none); at least 1.
+     * Ticks one cycle of a {@code danger} specimen with {@code growth} takes, boosted or not, with the vat's speed
+     * upgrades at {@code speedPercent} (100 for none); at least 1.
      */
-    public static int cycleTicks(DangerClass danger, boolean boosted, int speedTier, int growth) {
+    public static int cycleTicks(DangerClass danger, boolean boosted, int speedPercent, int growth) {
         return cycleTicks(FarmsServerConfig.rollsCycleTicks(danger),
-                boosted ? FarmsServerConfig.ratesBoostSpeedPercent() : 100, speedPercent(speedTier),
+                boosted ? FarmsServerConfig.ratesBoostSpeedPercent() : 100, speedPercent,
                 traitPercent(growth, FarmsServerConfig.traitsGrowthPercentAt10()));
     }
 
@@ -65,6 +71,50 @@ public final class CycleNumbers {
         return tier <= 0 ? 1 : FarmsServerConfig.upgradesBatchKills(Math.min(tier, BATCH_TIERS));
     }
 
+    /** The config's speed percent of each tier, by tier - 1, into {@code into} ({@link #SPEED_TIERS} long). */
+    public static void speedTable(int[] into) {
+        for (int tier = 1; tier <= SPEED_TIERS; tier++) {
+            into[tier - 1] = speedPercent(tier);
+        }
+    }
+
+    /** The config's kills of each tier, by tier - 1, into {@code into} ({@link #BATCH_TIERS} long). */
+    public static void killsTable(int[] into) {
+        for (int tier = 1; tier <= BATCH_TIERS; tier++) {
+            into[tier - 1] = kills(tier);
+        }
+    }
+
+    /**
+     * Cycle speed in percent of the speed upgrades in a vat's slots: {@code tiers} holds each slot's speed tier (0 for
+     * an empty slot or another upgrade), {@code percents} each tier's percent by tier - 1. 100 plus each upgrade's
+     * bonus above 100.
+     */
+    public static int stackedSpeedPercent(int[] tiers, int[] percents) {
+        long percent = 100;
+        for (int tier : tiers) {
+            if (tier > 0) {
+                percent += Math.max(0, percents[Math.min(tier, percents.length) - 1] - 100);
+            }
+        }
+        return (int) Math.min(percent, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Kills per cycle of the batch upgrades in a vat's slots: {@code tiers} holds each slot's batch tier (0 for an
+     * empty slot or another upgrade), {@code kills} each tier's kills by tier - 1. The upgrades' kills added up, 1 for
+     * none, at most {@link #MAX_KILLS}.
+     */
+    public static int stackedKills(int[] tiers, int[] kills) {
+        long total = 0;
+        for (int tier : tiers) {
+            if (tier > 0) {
+                total += Math.max(1, kills[Math.min(tier, kills.length) - 1]);
+            }
+        }
+        return (int) Math.clamp(total, 1, MAX_KILLS);
+    }
+
     /**
      * A specimen value's effect in percent, linear from 100 at {@link Specimen#MIN_VALUE} to {@code atTen} at
      * {@link Specimen#MAX_VALUE}, rounded down; values outside are clamped.
@@ -77,22 +127,21 @@ public final class CycleNumbers {
 
     /**
      * Nutrient in mB one cycle of a {@code danger} specimen with {@code strength} takes, failed cycles too, boosted or
-     * not, with batch upgrade {@code batchTier} (0 for none).
+     * not, for {@code kills} kills (the vat's batch upgrades; 1 for none).
      */
-    public static long nutrientPerCycle(DangerClass danger, boolean boosted, int batchTier, int strength) {
-        return cost(FarmsServerConfig.rollsNutrientPerRoll(), kills(batchTier),
-                FarmsServerConfig.rollsCostPercent(danger),
+    public static long nutrientPerCycle(DangerClass danger, boolean boosted, int kills, int strength) {
+        return cost(FarmsServerConfig.rollsNutrientPerRoll(), kills, FarmsServerConfig.rollsCostPercent(danger),
                 boosted ? FarmsServerConfig.ratesBoostNutrientPercent() : 100,
                 traitPercent(strength, FarmsServerConfig.traitsStrengthPercentAt10()));
     }
 
     /**
-     * MU one cycle of a {@code danger} specimen with {@code strength} takes, failed cycles too, with batch upgrade
-     * {@code batchTier} (0 for none); the same boosted or not.
+     * MU one cycle of a {@code danger} specimen with {@code strength} takes, failed cycles too, for {@code kills} kills
+     * (the vat's batch upgrades; 1 for none); the same boosted or not.
      */
-    public static long muPerCycle(DangerClass danger, int batchTier, int strength) {
-        return cost(FarmsServerConfig.rollsMuPerRoll(), kills(batchTier), FarmsServerConfig.rollsCostPercent(danger),
-                100, traitPercent(strength, FarmsServerConfig.traitsStrengthPercentAt10()));
+    public static long muPerCycle(DangerClass danger, int kills, int strength) {
+        return cost(FarmsServerConfig.rollsMuPerRoll(), kills, FarmsServerConfig.rollsCostPercent(danger), 100,
+                traitPercent(strength, FarmsServerConfig.traitsStrengthPercentAt10()));
     }
 
     /**

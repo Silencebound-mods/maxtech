@@ -169,7 +169,7 @@ public final class RollPerfGameTests {
                     long expected = 0;
                     int boosted = 0;
                     for (GelVatBlockEntity vat : vats) {
-                        expected += CycleNumbers.nutrientPerCycle(DangerClass.I, vat.isBoosting(), 0, 1);
+                        expected += CycleNumbers.nutrientPerCycle(DangerClass.I, vat.isBoosting(), 1, 1);
                         boosted += vat.isBoosting() ? 1 : 0;
                     }
                     helper.assertTrue(boosted > 0 && boosted < VATS, "mixed rates, " + boosted + " boosted");

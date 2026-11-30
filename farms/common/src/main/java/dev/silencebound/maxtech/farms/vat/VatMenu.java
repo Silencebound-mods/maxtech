@@ -163,19 +163,17 @@ public final class VatMenu {
         DangerClass danger = vat.dangerClass();
         return danger == null
                 ? 0
-                : (CycleNumbers.cycleTicks(danger, boosted(vat), vat.speedTier(), vat.growth()) + 10) / 20;
+                : (CycleNumbers.cycleTicks(danger, boosted(vat), vat.speedPercent(), vat.growth()) + 10) / 20;
     }
 
     private static long nutrient(GelVatBlockEntity vat) {
         DangerClass danger = vat.dangerClass();
-        return danger == null
-                ? 0
-                : CycleNumbers.nutrientPerCycle(danger, boosted(vat), vat.batchTier(), vat.strength());
+        return danger == null ? 0 : CycleNumbers.nutrientPerCycle(danger, boosted(vat), vat.kills(), vat.strength());
     }
 
     private static long mu(GelVatBlockEntity vat) {
         DangerClass danger = vat.dangerClass();
-        return danger == null ? 0 : CycleNumbers.muPerCycle(danger, vat.batchTier(), vat.strength());
+        return danger == null ? 0 : CycleNumbers.muPerCycle(danger, vat.kills(), vat.strength());
     }
 
     /** The handles the definition's body makes, carried out of the lambda into the fields. */
