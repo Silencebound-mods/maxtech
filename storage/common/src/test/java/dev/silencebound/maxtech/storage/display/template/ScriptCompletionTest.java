@@ -67,4 +67,12 @@ class ScriptCompletionTest {
         Context context = at("#script\ngau");
         assertEquals("gauge ", TemplateCompletion.insertion(context, "gauge", (char) 0));
     }
+
+    @Test
+    void jobWidgetsAreOfferedAndTakeAnItem() {
+        assertTrue(at("#script\nbl").choices().contains("blockers"));
+        assertTrue(at("#script\nst").choices().contains("steps"));
+        assertEquals(Need.ITEM, at("#script\nblockers iro").need());
+        assertEquals(Need.ITEM, at("#script\nrow: big 1 | steps dia").need());
+    }
 }

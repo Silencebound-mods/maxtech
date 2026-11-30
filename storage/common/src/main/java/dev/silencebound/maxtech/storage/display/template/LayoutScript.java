@@ -26,9 +26,11 @@ import org.jspecify.annotations.Nullable;
  * <li>Widgets: {@code text <line>} and {@code ticker <line>} (a template line, with placeholders and tags),
  * {@code big v}, {@code eta v}, {@code sparkline v}, {@code progress v max}, {@code bar v max},
  * {@code light v warn bad}, {@code gauge v [max]}, {@code ring v [max]} (max 100 without one), {@code histogram v...},
- * {@code stacked v...}, {@code icon item}, {@code grid x...} and {@code table x...} (each x an item id or a placeholder
- * such as {@code {top 1}}; an item id shows its count). Values are amounts ({@code 500}, {@code 1.5k}) or placeholders
- * in braces, as in {@link DisplayTemplate}.</li>
+ * {@code stacked v...}, {@code icon item}, {@code blockers [item]} and {@code steps [item]} (the stuck steps, or all
+ * steps, of the crafting job for that item, else the newest running job; at most one of the two per script),
+ * {@code grid x...} and {@code table x...} (each x an item id or a placeholder such as {@code {top 1}}; an item id
+ * shows its count). Values are amounts ({@code 500}, {@code 1.5k}) or placeholders in braces, as in
+ * {@link DisplayTemplate}.</li>
  * </ul>
  * The line limit counts every non-blank line after the marker; the placeholder limit counts placeholders and widgets.
  */
@@ -52,17 +54,24 @@ public final class LayoutScript {
     /** A text widget with a widget of the template syntax inside. */
     public static final String NO_INLINE = "no_inline";
     public static final String NO_MARKER = "no_marker";
+    /** A second {@code blockers} or {@code steps} widget; a screen follows one job. */
+    public static final String ONE_JOB = "one_job";
     /** The problem codes of scripts, for the lang entries. */
     public static final List<String> PROBLEMS = List.of(BAD_INDENT, UNKNOWN_WIDGET, BAD_COLUMNS, EMPTY_COLUMNS,
-            EMPTY_PART, TOO_WIDE, NOT_HERE, NO_INLINE, NO_MARKER);
+            EMPTY_PART, TOO_WIDE, NOT_HERE, NO_INLINE, NO_MARKER, ONE_JOB);
 
     /** What a widget shows; {@link #word()} is its keyword. */
     public enum Kind {
-        TEXT, TICKER, BIG, PROGRESS, LIGHT, GAUGE, RING, SPARKLINE, ICON, GRID, TABLE, STACKED, ETA, HISTOGRAM, BAR;
+        TEXT, TICKER, BIG, PROGRESS, LIGHT, GAUGE, RING, SPARKLINE, ICON, GRID, TABLE, STACKED, ETA, HISTOGRAM, BAR, BLOCKERS, STEPS;
 
         /** The keyword, lower case. */
         public String word() {
             return name().toLowerCase(Locale.ROOT);
+        }
+
+        /** Whether the widget shows the rows of a crafting job (blockers, steps). */
+        public boolean job() {
+            return this == BLOCKERS || this == STEPS;
         }
 
         /** Whether the widget is a fixed small square in a row rather than sharing the width. */
@@ -73,7 +82,7 @@ public final class LayoutScript {
 
     /** The widget keywords, in the order autocomplete offers them. */
     public static final List<String> WIDGETS = List.of("text", "big", "progress", "light", "gauge", "ring", "sparkline",
-            "icon", "grid", "table", "stacked", "eta", "histogram", "ticker", "bar");
+            "icon", "grid", "table", "stacked", "eta", "histogram", "ticker", "bar", "blockers", "steps");
 
     /**
      * One widget: its {@code args} (values; for a grid or table the counts of its items), the {@code item} id of an
@@ -132,6 +141,18 @@ public final class LayoutScript {
     /** What is wrong, in reading order; empty for a script that may be saved. */
     public List<Problem> problems() {
         return problems;
+    }
+
+    /** The script's {@code blockers} or {@code steps} widget, null for none. */
+    public @Nullable Element jobWidget() {
+        for (Block block : blocks) {
+            for (Element element : block.elements()) {
+                if (element.kind().job()) {
+                    return element;
+                }
+            }
+        }
+        return null;
     }
 
     public boolean ok() {
@@ -216,6 +237,7 @@ public final class LayoutScript {
         /** The elements of the columns block being read, null outside one. */
         private @Nullable List<Element> open;
         private int openCount = 1;
+        private boolean jobWidget;
 
         Reader(int maxLines, int maxSlots, DisplayTemplate.Ids ids) {
             this.maxLines = maxLines;
@@ -399,6 +421,13 @@ public final class LayoutScript {
                 }
                 return null;
             }
+            if (kind.job()) {
+                if (jobWidget) {
+                    problem(parser.line, column, ONE_JOB, "");
+                    return null;
+                }
+                jobWidget = true;
+            }
             parser.widgets++;
             return element;
         }
@@ -407,7 +436,12 @@ public final class LayoutScript {
             int args = words.length - 1;
             return switch (kind) {
                 case TEXT, TICKER -> text(kind, body, column);
-                case ICON -> args == 1 ? icon(words[1], column) : null;
+                case ICON -> args == 1 ? icon(Kind.ICON, words[1], column) : null;
+                case BLOCKERS,
+                        STEPS ->
+                    args == 0
+                            ? new Element(kind, List.of(), "", NO_TEXT)
+                            : args == 1 ? icon(kind, words[1], column) : null;
                 case BIG, ETA, SPARKLINE -> args == 1 ? values(kind, words, 1, column, false) : null;
                 case PROGRESS, BAR -> args == 2 ? values(kind, words, 1, column, false) : null;
                 case LIGHT -> args == 3 ? values(kind, words, 1, column, false) : null;
@@ -417,10 +451,10 @@ public final class LayoutScript {
             };
         }
 
-        private @Nullable Element icon(String word, int column) {
+        private @Nullable Element icon(Kind kind, String word, int column) {
             DisplayTemplate.@Nullable Widget icon = parser.icon(word, column);
             return icon instanceof DisplayTemplate.Icon found
-                    ? new Element(Kind.ICON, List.of(), found.item(), NO_TEXT)
+                    ? new Element(kind, List.of(), found.item(), NO_TEXT)
                     : null;
         }
 

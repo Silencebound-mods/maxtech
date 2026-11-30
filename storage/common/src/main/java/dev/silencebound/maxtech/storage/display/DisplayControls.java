@@ -23,7 +23,8 @@ public final class DisplayControls {
                                 DisplaySourceKind.ATTACHED, DisplaySourceKind.ATTACHED_ITEMS,
                                 DisplaySourceKind.ATTACHED_STATUS), LISTS("lists", DisplaySourceKind.TEXT,
                                         DisplaySourceKind.TASK_BOARD, DisplaySourceKind.ALARMS,
-                                        DisplaySourceKind.CRAFTING_STATUS, DisplaySourceKind.MATERIAL_LIST,
+                                        DisplaySourceKind.CRAFTING_STATUS, DisplaySourceKind.CRAFTING_BLOCKERS,
+                                        DisplaySourceKind.CRAFTING_STEPS, DisplaySourceKind.MATERIAL_LIST,
                                         DisplaySourceKind.LOGIC_NOTICES);
 
         private final String name;
@@ -84,9 +85,10 @@ public final class DisplayControls {
         return modes.contains(mode) ? mode : modes.getFirst();
     }
 
-    /** Whether the source counts a stored item (the item slot). */
+    /** Whether the source counts a stored item or follows the job for one (the item slot). */
     public static boolean usesItem(DisplaySourceKind source) {
-        return source == DisplaySourceKind.ITEM_COUNT || source == DisplaySourceKind.TAG_COUNT;
+        return source == DisplaySourceKind.ITEM_COUNT || source == DisplaySourceKind.TAG_COUNT
+                || source == DisplaySourceKind.CRAFTING_BLOCKERS || source == DisplaySourceKind.CRAFTING_STEPS;
     }
 
     /** Whether the settings draw a time window ({@link DisplaySettings#windowSeconds()}). */

@@ -103,7 +103,18 @@ public enum DisplaySourceKind implements StringRepresentable {
      * What the machine behind the screen does, as a {@link dev.silencebound.maxtech.lib.api.machine.MachineStatus}
      * word; the value is the status' ordinal. A fresh display on a machine starts with it.
      */
-    ATTACHED_STATUS("attached_status", 20, false, "status", false);
+    ATTACHED_STATUS("attached_status", 20, false, "status", false),
+    /**
+     * Only what holds one crafting job up: each stuck step with its reason and the missing amount
+     * ({@link dev.silencebound.maxtech.storage.display.crafting.CraftingDetail}). The job is the one for the item
+     * picked in the setup ({@link DisplaySettings#item()}), else the newest running one. The value is unused (0).
+     */
+    CRAFTING_BLOCKERS("crafting_blockers", 21, true, "jobs", true),
+    /**
+     * One row per step of one crafting job with crafts done of total and its state, the job chosen like
+     * {@link #CRAFTING_BLOCKERS} does. The value is unused (0).
+     */
+    CRAFTING_STEPS("crafting_steps", 22, true, "jobs", true);
 
     private static final DisplaySourceKind[] VALUES = values();
     /** By network id; ids may have gaps (sources added independently), which read as {@link #ITEM_COUNT}. */

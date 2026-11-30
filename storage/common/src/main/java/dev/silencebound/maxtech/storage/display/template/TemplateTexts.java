@@ -130,6 +130,9 @@ public final class TemplateTexts {
         add(DisplayTemplate.PROBLEM_KEY + LayoutScript.TOO_WIDE, "more than %s widgets in a row");
         add(DisplayTemplate.PROBLEM_KEY + LayoutScript.NOT_HERE, "%s does not go inside columns");
         add(DisplayTemplate.PROBLEM_KEY + LayoutScript.NO_INLINE, "text and ticker take no {bar}, {light} or {icon}");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.ONE_JOB, "one blockers or steps widget per script");
+        add(usage("script.blockers"), "write blockers or blockers item, such as blockers iron_ingot");
+        add(usage("script.steps"), "write steps or steps item, such as steps iron_ingot");
         add(DisplayTemplate.PROBLEM_KEY + LayoutScript.NO_MARKER, "a layout script starts with the line %s");
         add(usage("script.text"), "write text followed by a line such as {cyan}Iron{/} {count iron_ingot}");
         add(usage("script.ticker"), "write ticker followed by a line, which scrolls when it is too long");
