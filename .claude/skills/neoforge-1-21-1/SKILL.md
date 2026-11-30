@@ -20,6 +20,23 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
 
 - Level unload on 1.21.1 (NeoForge 21.1.268 patched `MinecraftServer` sources; `level_state_unload_drops_and_remakes` GameTest): `stopServer` saves all chunks, then for each level posts `LevelEvent.Unload` and calls `level.close()`; `ServerStoppedEvent` comes after that, so per-level state dropped on unload is already gone at server stop. `new LevelEvent.Unload(LevelAccessor)` is public, so a GameTest can post one for a level no other test uses (the Nether). `Level` extends NeoForge's `AttachmentHolder` on 21.1, but `common` cannot import attachments, so Lib keeps per-level state in `lib.level.LevelState` (an identity map).
 
+## Saved data files on 1.21.1 (verified in the NeoForge 21.1.268 sources jar)
+
+- `SavedData.save(File, Provider)` (NeoForge-patched) encodes on the calling (server) thread, copies the tag and queues
+  `IOUtilities.writeNbtCompressed` on NeoForge's IO worker (`IOUtilities.withIOWorker`, a chain on `Util.ioPool()`).
+  That write is atomic: `Files.createTempFile(dir, "<name>.dat", ".neoforge-tmp")`, write, `channel.force(true)`, then
+  `Files.move(..., ATOMIC_MOVE)` (falls back to `REPLACE_EXISTING`). The directory is not fsynced and no backup is kept.
+- `DimensionDataStorage.save()` just calls that per cached entry; `ServerLevel.save(..., flush=true)` (stop, `save-all
+  flush`) waits with `IOUtilities.waitUntilIOWorkerComplete()`. `readTagFromDisk` deletes leftover `<name>*.neoforge-tmp`
+  files. `readSavedData` logs and returns null for a missing or unreadable file and caches that null under the name, so a
+  second `get` for the same name never rereads the file. The storage's `registries` and `dataFolder` are private: the
+  folder is `levelStorageAccess.getDimensionPath(dim)/data` (`LegacySavedData.legacyFolder`), the registries
+  `level.registryAccess()`.
+- MaxTech's `CodecSavedData` does not use that write: it hands the file's tag to `lib.save.SavedDataFiles`, whose task
+  (backup `<name>.dat.bak`, broken copy `<name>.dat.broken-<time>`, its own temp + fsync + rename) runs on the same
+  chain through `IOUtilities::withIOWorker`, set from Lib's NeoForge entrypoint (common may not import NeoForge's
+  `common` package). A backup taken on the server thread instead races the queued write.
+
 ## The shim layer
 
 Shims are internal `shim` packages in each mod (`lib.shim`, `storage.shim`, `farms.shim` and the `neoforge.shim` ones) that give 1.21.1 the class and method names of 26.1. Example: NeoForge's transfer api, which 1.21.1 lacks, is vendored under `lib.shim.transfer` and shipped as a nested LGPL-2.1 jar (`lib/common/NOTICE-transfer.md`). Code written for 26.1 then compiles unchanged, and the later move to 26.1 stays small.
