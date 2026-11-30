@@ -5,6 +5,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Changed
+- The gel vat's upgrade cards and slots run on Lib's upgrade api (`lib.api.upgrade`); numbers, stacking, caps, item ids and saves are unchanged. The cards' tooltips are now built with Lib's tooltip builder, with the same text.
+
 ### Added
 - Server limits, all off by default (`limits.*`): most vats per lab (`maxVatsPerLab`, 0 = off; the newest vats show "Lab full" and do not roll), a cycle floor (`minCycleSeconds`, 0 = off), a global yield multiplier on kills (`yieldMultiplier`, 1.0; the cost stays the same), experience from vat kills (`xpDrops`, off; the mob's vanilla amount per kill) stored in the lab hub up to `xpCapacity` (1395, levels 0 to 30) and taken by sneaking and using the hub with an empty hand, and a switch for the player-kill upgrades (`playerKillDrops`, on). A config reload wakes the labs. Vats now save their owner and placement time. Vials per craft are config too (`sampler.vialsPerCraft`, 4); the vial recipes have their own type `maxtech_farms:vial`.
 - Gel vat drop tiers. Common drops roll as if a player killed the mob, so drops behind a player kill (blaze rods, spider eyes, a zombie's rare iron) now come too, without looting or XP. Drops in the item tag `maxtech_farms:player_kill_drops` (skulls and heads) come only with the new player-kill upgrade, each at 2 % per kill (`upgrades.playerKillPercent`), replacing their own chance; cards add up to at most 10 %. Drops that need something about the killer (a creeper's discs, a frog's froglights) never drop yet. Mobs with an empty or missing loot table get their code-added drops through a virtual kill (`drops.virtualKills`: `off`, `empty_tables` (default) or `every_roll`, which is slow and fires death and drop events to other mods). The upgrade is crafted from bones, gold ingots and an emerald; placeholder recipe and texture.

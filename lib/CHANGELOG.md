@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- **Api** `lib.api.upgrade` (experimental, Lib 0.26.0): upgrade kinds (`UpgradeKind`: tiers, a value per tier from the mod's config, additive stacking by bonus above a neutral value or by sum, an optional cap), cards (`UpgradeCard`) and a block entity's upgrade slots (`UpgradeSlots`: accepted kinds and tiers, an item filter, a cached total per kind summed again after a slot change, a load or a config reload; tooltip lines for cards and totals through `TooltipBuilder`).
 - **Api** `lib.api.team` (experimental, Lib 0.25.0): `Teams` maps a player to a team id through registered `TeamSource`s (highest priority first, then registration order), tells `TeamListener`s when a player's team changes, and puts a player no source knows on a team of their own whose id is never the player's UUID. FTB Teams is the built-in source: parties and server teams count, its player teams don't, and its team changes reach the listeners.
 
 ### Changed

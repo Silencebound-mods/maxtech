@@ -1,8 +1,10 @@
 package dev.silencebound.maxtech.farms.vat;
 
-import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
-import java.math.BigDecimal;
+import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
+import dev.silencebound.maxtech.lib.api.text.Tooltips;
+import dev.silencebound.maxtech.lib.api.upgrade.UpgradeCard;
+import dev.silencebound.maxtech.lib.api.upgrade.UpgradeKind;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -11,14 +13,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 /**
- * A gel vat upgrade of one kind and tier, for the vat's upgrade slots (Farms PRD 9): speed shortens the cycle
- * ({@code upgrades.speedPercentTier<n>}), batch multiplies the kills per cycle and with them the cost
- * ({@code upgrades.batchKillsTier<n>}), player-kill lets the drops in {@code maxtech_farms:player_kill_drops} roll
- * ({@code upgrades.playerKillPercent} per kill, at most {@link CycleNumbers#PLAYER_KILL_CAP}). Upgrades of one kind in
- * a vat stack ({@link CycleNumbers#stackedSpeedPercent}, {@link CycleNumbers#stackedKills},
- * {@link CycleNumbers#stackedPlayerKillPercent}).
+ * A gel vat upgrade card of one kind and tier, for the vat's upgrade slots (Farms PRD 9), on Lib's upgrade api: speed
+ * shortens the cycle, batch multiplies the kills per cycle and with them the cost, player-kill lets the drops in
+ * {@code maxtech_farms:player_kill_drops} roll. The kinds' values, stacking and caps are in {@link VatUpgrades}.
  */
-public class VatUpgradeItem extends Item {
+public class VatUpgradeItem extends Item implements UpgradeCard {
     /** What an upgrade changes, with its highest tier. */
     public enum Kind {
         SPEED("speed", CycleNumbers.SPEED_TIERS), BATCH("batch", CycleNumbers.BATCH_TIERS),
@@ -42,6 +41,15 @@ public class VatUpgradeItem extends Item {
         public int maxTier() {
             return maxTier;
         }
+
+        /** The kind on Lib's upgrade api. */
+        public UpgradeKind upgrade() {
+            return switch (this) {
+                case SPEED -> VatUpgrades.SPEED;
+                case BATCH -> VatUpgrades.BATCH;
+                case PLAYER_KILL -> VatUpgrades.PLAYER_KILL;
+            };
+        }
     }
 
     private final Kind kind;
@@ -63,21 +71,22 @@ public class VatUpgradeItem extends Item {
     }
 
     @Override
-    @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        String factor = switch (kind) {
-            case SPEED -> factorText(CycleNumbers.speedPercent(tier));
-            case BATCH -> Integer.toString(CycleNumbers.kills(tier));
-            case PLAYER_KILL -> Integer.toString(FarmsServerConfig.upgradesPlayerKillPercent());
-        };
-        lines.add(Component.translatable("tooltip.maxtech_farms.vat_upgrade." + kind.id(), factor)
-                .withStyle(ChatFormatting.GRAY));
-        lines.add(
-                Component.translatable("tooltip.maxtech_farms.vat_upgrade.usage").withStyle(ChatFormatting.DARK_GRAY));
+    public UpgradeKind upgradeKind() {
+        return kind.upgrade();
     }
 
-    /** {@code percent} as a factor: 250 is "2.5", 1000 is "10". */
-    static String factorText(int percent) {
-        return BigDecimal.valueOf(percent, 2).stripTrailingZeros().toPlainString();
+    @Override
+    public int upgradeTier() {
+        return tier;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        TooltipBuilder tooltip = Tooltips.builder();
+        appendUpgradeTooltip(tooltip);
+        tooltip.line(
+                Component.translatable("tooltip.maxtech_farms.vat_upgrade.usage").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.appendTo(lines::add);
     }
 }
