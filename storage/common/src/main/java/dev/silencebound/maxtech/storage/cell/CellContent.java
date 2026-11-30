@@ -1,13 +1,13 @@
 package dev.silencebound.maxtech.storage.cell;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.lib.content.RecipeContext;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
@@ -35,8 +35,7 @@ import org.jspecify.annotations.Nullable;
  * other cell is built in the cell workbench (M6b).
  */
 public final class CellContent {
-    private static final RegistryHelper.Registrar<CellType> TYPES = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, CellTypes.REGISTRY_KEY);
+    private static final Registrar<CellType> TYPES = Registrars.create(MaxtechStorage.MOD_ID, CellTypes.REGISTRY_KEY);
 
     public static final RegistryEntry<CellType, CellType> ITEM_TYPE = TYPES.register("item",
             () -> new CellType(StackKey.Kind.ITEM, StorageServerConfig.CELL_ITEMS_PER_BYTE));

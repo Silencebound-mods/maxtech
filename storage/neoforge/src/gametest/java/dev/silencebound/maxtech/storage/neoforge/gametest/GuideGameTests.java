@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.guide.GuideConfigValues;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -123,8 +123,8 @@ public final class GuideGameTests {
             "trace_pen", "zone_painter", "pocket_uplink", "restock_belt", "cable_layer", "controller_dimension_bridge",
             "usage_report_book", "quarantine_tag", "sensor", "sensor_part", "logic_controller", "logic_remote",
             "storage_block_tier_1");
-    private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
+    private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
+            GameTestRegistries.TEST_FUNCTION);
 
     static {
         FUNCTIONS.register(NAMES[0], () -> GuideGameTests::pages);

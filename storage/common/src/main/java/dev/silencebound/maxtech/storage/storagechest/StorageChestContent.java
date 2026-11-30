@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.storagechest;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -35,8 +35,8 @@ public final class StorageChestContent {
                     .unlockedBy("has_lumen_quartz", recipes.has(MaterialTags.LUMEN_QUARTZ)).save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageChestBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("storage_chest",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageChestBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("storage_chest",
                     () -> new BlockEntityType<>(StorageChestBlockEntity::new, Set.of(STORAGE_CHEST.get()), null));
 
     static {

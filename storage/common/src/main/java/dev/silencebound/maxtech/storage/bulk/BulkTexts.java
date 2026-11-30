@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.bulk;
 
-import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;

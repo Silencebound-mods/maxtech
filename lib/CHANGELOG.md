@@ -6,6 +6,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Changed
+- **Api** `InfoFormat` moved from the internal `lib.info` into the stable `lib.api.info` (Lib 0.24.0), unchanged. Storage now registers through `lib.api.registry` instead of `lib.platform`'s registry types.
+
 ## [0.22.0] - unreleased
 
 ### Changed

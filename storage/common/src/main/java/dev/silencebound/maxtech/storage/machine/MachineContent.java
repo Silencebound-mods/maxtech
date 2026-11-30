@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.machine;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
 import dev.silencebound.maxtech.lib.content.RecipeContext;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.shim.misc.RecipeSerializers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -39,12 +39,12 @@ public final class MachineContent {
     /** The masks a lithograph's catalyst slot takes: the logic, memory, signal and I/O masks. */
     public static final TagKey<Item> MASKS = TagKey.create(Registries.ITEM, MaxtechStorage.id("masks"));
 
-    private static final RegistryHelper.Registrar<RecipeType<?>> TYPES = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.RECIPE_TYPE);
-    private static final RegistryHelper.Registrar<RecipeSerializer<?>> SERIALIZERS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.RECIPE_SERIALIZER);
-    private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITY_TYPES = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
+    private static final Registrar<RecipeType<?>> TYPES = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.RECIPE_TYPE);
+    private static final Registrar<RecipeSerializer<?>> SERIALIZERS = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.RECIPE_SERIALIZER);
+    private static final Registrar<BlockEntityType<?>> BLOCK_ENTITY_TYPES = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.BLOCK_ENTITY_TYPE);
     private static final Map<MachineKind, BlockEntry<StorageMachineBlock, StorageMachineItem>> BLOCKS = new EnumMap<>(
             MachineKind.class);
     private static final Map<MachineKind, RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageMachineBlockEntity>>> BLOCK_ENTITIES = new EnumMap<>(

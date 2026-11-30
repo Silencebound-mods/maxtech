@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.serialization.MapCodec;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import dev.silencebound.maxtech.lib.shim.transfer.energy.SimpleEnergyHandler;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -24,10 +24,9 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 /** GameTest-only content for the P2P tests: a block that takes FE on every side into a plain 100,000 FE store. */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class P2PTestContent {
-    private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK);
-    private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
+    private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechStorage.MOD_ID, Registries.BLOCK);
+    private static final Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, SinkBlock> SINK = BLOCKS.register("test_fe_sink",
             id -> new SinkBlock(BlockBehaviour.Properties.of()));

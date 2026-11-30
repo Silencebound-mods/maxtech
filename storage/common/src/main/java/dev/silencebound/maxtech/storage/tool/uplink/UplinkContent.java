@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.tool.uplink;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -26,8 +26,8 @@ public final class UplinkContent {
     public static final String FILTER_KEY = "tooltip." + PREFIX + "uplink.filter";
 
     /** A pocket uplink's overflow switch and filter. Synced for its tooltip. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<UplinkSettings>> SETTINGS = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<UplinkSettings>> SETTINGS = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
             .register("uplink_settings", () -> DataComponentType.<UplinkSettings>builder()
                     .persistent(UplinkSettings.CODEC).networkSynchronized(UplinkSettings.STREAM_CODEC).build());
 

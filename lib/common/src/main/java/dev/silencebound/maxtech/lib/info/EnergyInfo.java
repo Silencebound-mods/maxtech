@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyReadout;
 import dev.silencebound.maxtech.lib.api.energy.EnergyRole;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
 import java.util.List;
 import java.util.Optional;

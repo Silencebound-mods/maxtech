@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.serialization.MapCodec;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
@@ -45,10 +45,9 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class PortTestContent {
-    private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK);
-    private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
+    private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechStorage.MOD_ID, Registries.BLOCK);
+    private static final Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, FlakyBlock> FLAKY = BLOCKS.register("test_flaky_inventory",
             id -> new FlakyBlock(BlockBehaviour.Properties.of()));

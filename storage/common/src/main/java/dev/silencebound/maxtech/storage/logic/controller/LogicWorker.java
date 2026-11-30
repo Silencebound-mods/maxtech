@@ -1,13 +1,13 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
 import dev.silencebound.maxtech.storage.condition.ConditionDevice;

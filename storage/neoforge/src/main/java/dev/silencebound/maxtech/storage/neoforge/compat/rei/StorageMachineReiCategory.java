@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.viewer.RecipePageLayout;
 import dev.silencebound.maxtech.lib.viewer.RecipeViewText;
 import dev.silencebound.maxtech.storage.machine.MachineContent;

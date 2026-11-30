@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.controller.module;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.controller.ClusterStats;
@@ -134,13 +134,12 @@ public final class ExpansionContent {
      * {@link ServiceDeviceBlockEntity} (of {@link #SERVICE_DEVICE_BLOCK_ENTITY}), so it keeps its data and saves it
      * under the new type from then on.
      */
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageDeviceBlockEntity>> EXPANSION_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("controller_expansion",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageDeviceBlockEntity>> EXPANSION_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("controller_expansion",
                     () -> new BlockEntityType<>(ExpansionContent::expansionEntity, blocks(), null));
     /** The network devices' block entity type (M7R item 4). */
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ServiceDeviceBlockEntity>> SERVICE_DEVICE_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ServiceDeviceBlockEntity>> SERVICE_DEVICE_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("service_device", () -> new BlockEntityType<>(ServiceDeviceBlockEntity::create, devices(), null));
 
     static {

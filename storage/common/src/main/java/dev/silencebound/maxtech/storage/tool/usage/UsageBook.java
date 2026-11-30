@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.tool.usage;
 
-import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import java.util.ArrayList;

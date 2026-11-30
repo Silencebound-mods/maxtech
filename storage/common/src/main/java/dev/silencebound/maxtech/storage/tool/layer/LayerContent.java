@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.tool.layer;
 
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.config.StorageModules;
@@ -23,8 +23,8 @@ import net.minecraft.world.item.Items;
 /** The cable layer (M6f area D, decision F8), its components and its texts. */
 public final class LayerContent {
     private static final String PREFIX = MaxtechStorage.MOD_ID + ".";
-    private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE);
+    private static final Registrar<DataComponentType<?>> COMPONENTS = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.DATA_COMPONENT_TYPE);
     public static final String DESCRIPTION_KEY = "tooltip." + PREFIX + "cable_layer";
     public static final String ENERGY_KEY = "tooltip." + PREFIX + "cable_layer.energy";
     public static final String CABLE_KEY = "tooltip." + PREFIX + "cable_layer.cable";

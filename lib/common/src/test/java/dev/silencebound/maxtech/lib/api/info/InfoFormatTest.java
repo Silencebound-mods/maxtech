@@ -1,4 +1,4 @@
-package dev.silencebound.maxtech.lib.info;
+package dev.silencebound.maxtech.lib.api.info;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

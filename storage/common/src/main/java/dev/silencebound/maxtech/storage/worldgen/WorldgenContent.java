@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.worldgen;
 
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -42,8 +42,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.TagMatchTest;
  * {@link #HAS_VOID_GEODE}, in the same step.
  */
 public final class WorldgenContent {
-    private static final RegistryHelper.Registrar<Feature<?>> FEATURES = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.FEATURE);
+    private static final Registrar<Feature<?>> FEATURES = Registrars.create(MaxtechStorage.MOD_ID, Registries.FEATURE);
 
     /** Biomes the lumen quartz ore's biome modifier adds it to; the Overworld's by default. */
     public static final TagKey<Biome> LUMEN_QUARTZ_BIOMES = TagKey.create(Registries.BIOME,

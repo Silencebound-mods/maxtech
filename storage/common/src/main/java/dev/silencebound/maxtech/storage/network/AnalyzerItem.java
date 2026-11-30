@@ -2,8 +2,8 @@ package dev.silencebound.maxtech.storage.network;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoProvider;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.info.InfoLookups;
 import dev.silencebound.maxtech.lib.info.ScannerItem;
 import dev.silencebound.maxtech.storage.MaxtechStorage;

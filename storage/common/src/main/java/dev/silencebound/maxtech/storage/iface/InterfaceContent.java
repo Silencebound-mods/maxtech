@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.iface;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -72,9 +72,8 @@ public final class InterfaceContent {
                     List.of(new AABB(2, 2, 0, 14, 14, 2), new AABB(4, 4, 2, 12, 12, 4)), InterfacePart::new)
                     .tooltip(InterfaceItems::appendTooltip));
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<InterfaceBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("storage_interface",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<InterfaceBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("storage_interface",
                     () -> new BlockEntityType<>(InterfaceBlockEntity::new, Set.of(INTERFACE.get()), null));
 
     public static final String STOCK_KEY = "gui." + MaxtechStorage.MOD_ID + ".interface.stock";

@@ -3,14 +3,14 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -113,8 +113,7 @@ public final class WorldDeviceGameTests {
     private static final int MEASURED_TICKS = 200;
     /** Mean per tick for 200 idle devices; PRD 8.1 gives 500 idle machines 0.1 ms, the ports' test 0.03 ms. */
     private static final long IDLE_BUDGET_NANOS = 30_000;
-    private static final RegistryHelper.Registrar<Item> ITEMS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.ITEM);
+    private static final Registrar<Item> ITEMS = Registrars.create(MaxtechStorage.MOD_ID, Registries.ITEM);
     /** Places cobblestone without being used up, as some modded block items and creative-like actors do. */
     private static final RegistryEntry<Item, Item> UNCONSUMED = ITEMS.register("test_unconsumed_cobblestone",
             id -> new BlockItem(Blocks.COBBLESTONE, new Item.Properties()) {
@@ -127,8 +126,8 @@ public final class WorldDeviceGameTests {
                     return result;
                 }
             });
-    private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
+    private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
+            GameTestRegistries.TEST_FUNCTION);
     /** Absolute positions where protection refuses fake players, as a claim mod would. */
     private static final Set<BlockPos> DENIED = new HashSet<>();
     /** Absolute positions where item entities may not join the level, as an entity-limiting mod would. */
