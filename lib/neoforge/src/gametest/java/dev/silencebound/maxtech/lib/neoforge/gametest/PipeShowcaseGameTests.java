@@ -56,7 +56,7 @@ public final class PipeShowcaseGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechLib.id("pipe_showcase"));
         event.registerTest(MaxtechLib.id(NAME),
                 new FunctionGameTestInstance(ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechLib.id(NAME)),
-                        new TestData<>(environment, STRUCTURE, 400, 0, true)));
+                        new TestData<>(environment, STRUCTURE, 600, 0, true)));
     }
 
     /**
@@ -70,6 +70,12 @@ public final class PipeShowcaseGameTests {
         // view has them loaded), so the test holds its area's chunks and waits for their entities first.
         forceChunks(helper, area, true);
         helper.startSequence().thenWaitUntil(() -> {
+            // Entity loading runs on another thread and GameTest ticks are unthrottled: let it work between ticks.
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             for (ChunkPos chunk : chunks(area)) {
                 helper.assertTrue(helper.getLevel().areEntitiesLoaded(chunk.toLong()), "chunk entities not loaded yet");
             }

@@ -99,7 +99,7 @@ public final class RuntimeGameTests {
             event.registerTest(MaxtechLib.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechLib.id(name)),
-                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+                            new TestData<>(environment, STRUCTURE, name.equals(NAMES[3]) ? 600 : 100, 0, true)));
         }
     }
 
@@ -191,6 +191,15 @@ public final class RuntimeGameTests {
         }).thenSucceed();
     }
 
+    /** GameTest ticks run unthrottled, so a tick limit alone is not time for a worker thread; each wait tick sleeps. */
+    private static void letWorkersRun() {
+        try {
+            Thread.sleep(10);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     /**
      * A job sums a snapshot on a worker thread and commits on the server thread at the end of a server tick; a job
      * whose snapshot went stale is discarded there instead.
@@ -230,16 +239,19 @@ public final class RuntimeGameTests {
             }
         };
         helper.assertTrue(WorkerPool.server().submit(sum), "the server pool refused a job");
-        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!events.isEmpty(), "no commit yet"))
-                .thenExecute(() -> {
-                    helper.assertValueEqual(events, List.of("server 42"), "events");
-                    helper.assertTrue(!Objects.equals(computedOn.get(), serverThread),
-                            "the job ran on the server thread");
-                    events.clear();
-                    helper.assertTrue(WorkerPool.server().submit(sum), "the server pool refused a job");
-                    totals.write().put(3, 1);
-                }).thenWaitUntil(() -> helper.assertTrue(!events.isEmpty(), "no result yet"))
-                .thenExecute(() -> helper.assertValueEqual(events, List.of("discarded 42"), "events")).thenSucceed();
+        helper.startSequence().thenWaitUntil(() -> {
+            letWorkersRun();
+            helper.assertTrue(!events.isEmpty(), "no commit yet");
+        }).thenExecute(() -> {
+            helper.assertValueEqual(events, List.of("server 42"), "events");
+            helper.assertTrue(!Objects.equals(computedOn.get(), serverThread), "the job ran on the server thread");
+            events.clear();
+            helper.assertTrue(WorkerPool.server().submit(sum), "the server pool refused a job");
+            totals.write().put(3, 1);
+        }).thenWaitUntil(() -> {
+            letWorkersRun();
+            helper.assertTrue(!events.isEmpty(), "no result yet");
+        }).thenExecute(() -> helper.assertValueEqual(events, List.of("discarded 42"), "events")).thenSucceed();
     }
 
     /** Counts its runs into a shared slot and returns a fixed result. */
