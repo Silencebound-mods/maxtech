@@ -43,8 +43,8 @@ public final class NetworkManager {
 
     /**
      * Sets where the tick reads {@code networks.unloadedChunkMode} and {@code networks.allowAnchors}; read once per
-     * level tick. Lib's init calls it, together with hooking {@link #tickLevel} and {@link #clear} into the server
-     * lifecycle.
+     * level tick. Lib's init calls it, together with hooking {@link #tickLevel}, {@link #unload} and {@link #clear}
+     * into the server lifecycle.
      */
     @ApiStatus.Internal
     public static void setConfigSource(Supplier<UnloadedChunkMode> mode, BooleanSupplier anchors) {
@@ -52,7 +52,9 @@ public final class NetworkManager {
         allowAnchors = anchors;
     }
 
-    /** The manager of {@code level}, made on first use; managers are dropped when the server stops. */
+    /**
+     * The manager of {@code level}, made on first use; a manager is dropped when its level unloads or the server stops.
+     */
     public static NetworkManager get(ServerLevel level) {
         NetworkManager manager = MANAGERS.get(level);
         if (manager == null) {
@@ -142,6 +144,16 @@ public final class NetworkManager {
         if (manager != null) {
             manager.tick();
         }
+    }
+
+    /**
+     * Drops the manager of {@code level}, its graphs and networks with it; Lib calls it when the level unloads, so a
+     * dimension unloaded while the server runs is not kept. Does nothing if the level has none. Server thread only.
+     * Since Lib 0.23.0.
+     */
+    @ApiStatus.Internal
+    public static void unload(ServerLevel level) {
+        MANAGERS.remove(level);
     }
 
     /** Drops every level's manager; Lib calls it when the server stops. */

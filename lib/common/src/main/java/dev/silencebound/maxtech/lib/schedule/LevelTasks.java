@@ -4,21 +4,19 @@ import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskScheduler;
 import dev.silencebound.maxtech.lib.api.schedule.TaskSchedulers;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
-import dev.silencebound.maxtech.lib.platform.LifecycleEvents;
+import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
 /**
  * Owns one {@link TaskScheduler} per level and runs it from the level tick event, after the network manager, and backs
  * the api's {@link TaskSchedulers}. Lib-internal callers may still use {@code LevelTasks.newGroup(level)} for a group
  * with the configured budgets ({@code scheduler.ownerBudgetMicros}, {@code scheduler.ownerOpsPerTick}). Schedulers and
- * their groups die with the server; an owner makes a new group when its level loads again. Server thread only; the tick
- * allocates nothing.
+ * their groups die with their level ({@link LevelState}); an owner makes a new group when its level loads again. Server
+ * thread only; the tick allocates nothing.
  */
 public final class LevelTasks {
-    private static final Reference2ObjectOpenHashMap<ServerLevel, LevelTasks> LEVELS = new Reference2ObjectOpenHashMap<>();
+    private static final LevelState.Slot<LevelTasks> LEVELS = LevelState.slot(level -> new LevelTasks());
     private static boolean profiling;
     private static int profilingUsers;
 
@@ -30,9 +28,7 @@ public final class LevelTasks {
 
     /** Hooks the schedulers into the level tick; called once from Lib's init, after the network manager's. */
     public static void bootstrap() {
-        LifecycleEvents lifecycle = Platform.get().lifecycle();
-        lifecycle.onServerLevelTickEnd(LevelTasks::tickLevel);
-        lifecycle.onServerStopped(LevelTasks::clear);
+        Platform.get().lifecycle().onServerLevelTickEnd(LevelTasks::tickLevel);
         TaskSchedulers.setLevelSource(LevelTasks::newGroup);
     }
 
@@ -54,9 +50,7 @@ public final class LevelTasks {
      */
     public static void setProfiling(boolean enabled) {
         profiling = enabled;
-        for (LevelTasks level : LEVELS.values()) {
-            level.lastTickNanos = -1;
-        }
+        LEVELS.forEach(level -> level.lastTickNanos = -1);
     }
 
     /**
@@ -90,16 +84,11 @@ public final class LevelTasks {
     }
 
     private static LevelTasks forLevel(ServerLevel level) {
-        LevelTasks owner = LEVELS.get(level);
-        if (owner == null) {
-            owner = new LevelTasks();
-            LEVELS.put(level, owner);
-        }
-        return owner;
+        return LEVELS.get(level);
     }
 
     private static void tickLevel(ServerLevel level) {
-        LevelTasks owner = LEVELS.get(level);
+        LevelTasks owner = LEVELS.getIfPresent(level);
         if (owner == null) {
             return;
         }
@@ -110,9 +99,5 @@ public final class LevelTasks {
         long start = System.nanoTime();
         owner.tasks.tick(level.getGameTime());
         owner.lastTickNanos = System.nanoTime() - start;
-    }
-
-    private static void clear(MinecraftServer server) {
-        LEVELS.clear();
     }
 }

@@ -25,6 +25,7 @@ Api changes are marked **Api**.
 ## [0.21.0] - unreleased
 
 ### Added
+- **Api** `NetworkManager.unload(ServerLevel)` (`@ApiStatus.Internal`, Lib 0.23.0): Lib calls it when a level unloads, so that level's networks are dropped. Addons need not call it.
 - **Api** Item filter editor for toolkit menus (experimental, Lib 0.21.0): `SlotFilter<K>` (new package `lib.api.filter`) holds ghost slots and tag slots in a fixed shape with allow/deny and a components flag, matches without allocating and saves with `SlotFilter.codec(kind, slots, tags)`, keeping items whose mod is gone. `MenuDefinition.Builder.filter(slots, tags, getter, setter)` returns a `FilterValue`, `Layout.filter(value, columns)` shows it: click a ghost slot with an item to name it, right-click to clear; tag slots step through the carried item's tags; two toggles. The server checks every edit against the shape and its own copy of the cursor, keeps components only while the filter matches them and refuses components over 2 KB. JEI drags onto ghost slots work through a new serverbound payload. `MenuValueView.filter`, `MenuValues.Reader.filter` and the `MenuTesting.Session` filter methods are new interface methods, and `Layout.Filter` is a new layout record, so exhaustive switches over `Layout` need a case for it. The toolkit demo machine has a filter.
 
 ### Fixed
@@ -78,6 +79,55 @@ Api changes are marked **Api**.
 - **Api** `Layout.value(value, key, width, shownWhenNonZero)` (`lib.api.menu`, experimental): a value line that is drawn and narrated only while a synced `IntValue` is not 0; its box stays in place when hidden. See `docs/api/gui-toolkit.md`.
 - **Api** `MenuTesting` (`lib.api.menu`, experimental, GameTests only): opens a `MenuDefinition` for a mock server player with its values payloads captured, reads the server's and the client's `MenuValueView`, presses a tank's bucket button and shift-clicks slots, so addons can test their menus; `toolkit_api_*` GameTests use it. See `docs/api/gui-toolkit.md`.
 - Docs: `docs/api/gui-toolkit.md` shows how to build a screen with the toolkit; a dev-only demo machine (`/maxtech_lib_demo toolkit`, GameTest source set) and `toolkit_api_*` GameTests use it through the api.
+
+### Changed
+- **Api** Lib 0.22.0 is built for Minecraft 1.21.1 and NeoForge 21.1 (Java 21) instead of 26.1.2. Lib's api types keep
+  their names and signatures, but the Minecraft and NeoForge types they name are 1.21.1's; where 1.21.1 lacks a 26.1
+  type, Lib's compatibility layer stands in with the 26.1 name under `dev.silencebound.maxtech.lib.shim` (transfer
+  api, saving's `ValueInput`/`ValueOutput`, GUI input events, GameTest registration, vanilla helpers). Those packages
+  are internal, not api, and may change in any release; addons that name them, as the api's signatures force for the
+  transfer types, recompile against each Lib minor. The vendored transfer api (`lib.shim.transfer`, LGPL-2.1-only)
+  ships as a nested jar in Lib's jar; the api and sources jars carry its licence and notice. Not on 1.21.1: Lib's JEI
+  plugin for machine recipes, the guide website export and the screenshot harness.
+- The Accent style's background is a bit darker (owner request): `Accent.GRAPHITE` 0xFF25292D to 0xFF1C2023, `BEVEL` 0xFF343A3F to 0xFF2C3135 and `SLOT` 0xFF15181B to 0xFF101215, so slots stay darker than the panel and the bevel still reads; TEXT and LABEL on the panel stay above 4.5:1.
+- **Api** `Layout.Value`'s canonical constructor gained a fourth component, `@Nullable IntValue shownWhenNonZero`
+  (null: always shown); code that built `new Layout.Value(value, key, width)` directly passes `null` or uses
+  `Layout.value(...)`, and record patterns on `Layout.Value` take four components.
+- **Api** The Accent widget set is api (`lib.api.client.gui`, client only, experimental, ADR-0016): `Accent`,
+  `AccentButton`, `IconButton`, `Icon`, `AccentPanel`, `AccentInset`, `AccentRow`, `AccentReadout`, `AccentTag`,
+  `AccentStatus`, `AccentTabRow`, `AccentToast`, `ScrollBar`, `TextScale`, `TextFit` and `LayoutCheck` moved from
+  `lib.client.gui`, `lib.client.gui.accent` and `lib.text` with the same names and drawing, so addons on the api jar
+  draw the same look; `TextScale` gained an internal setter for the text size option, and `TextFit`, which is pure
+  Java, lives in `lib.api.text`. Side tabs, `ScreenComponents` and the editor pieces stay internal.
+- **Api** `ConduitContents` holds a resource of any kind (`Optional<KindKey<?>> resource`) instead of a fluid; build
+  fluid contents with `ConduitContents.ofFluid`, read them with `fluid()`. Fluid contents save as before; contents of
+  other kinds save their kind and key, are not drawn yet, and load empty when their kind's mod is gone.
+  `KindKey.STREAM_CODEC` is now `CLIENTBOUND_STREAM_CODEC`.
+- **Api** Tank menu values and `AccentTank` take any resource kind: `MenuValues.Builder.kindTank` (a `KindKey` of any
+  kind) and `tank(kind, ...)` (one kind, by getters or over a Lib `ResourceTank`) next to the fluid `tank`;
+  `MenuValueView.resource` reads any tank, `fluid` only fluid tanks. Unknown contents arrive as `UnknownResource` and
+  the gauge shows them as "Unknown" with the saved amount. `AccentTank`'s new constructor takes kind keys and draws
+  with the kind's `ResourceLook` (only the well for a kind without one); amounts show in the kind's unit.
+  `MenuValueView.kind(TankValue)` gives the declared kind (null for any kind) so a screen can pick the empty unit;
+  `ResourceTank.unknownAmount()` (default 0) lets the menu show the saved amount of any tank's unknown contents.
+- **Api** Conduit contents of any resource kind are drawn, with the kind's client look: `ResourceLook` and
+  `ResourceLooks` (`lib.api.client.resource`, client only, experimental) give a kind its sprites, tint, name and
+  light; `FluidLook` is now the fluid kind's look (registered by Lib, `FluidLook.install` is gone). Packed contents
+  hold a session look index instead of the fluid's registry id: `ConduitContents.packed()` and `packedFluidId` are
+  replaced by Lib's own packing and `packedLookIndex`.
+
+### Fixed
+- A dimension unloaded while the server ran stayed in memory until the server stopped: Lib's task and energy schedulers and network managers were dropped only at server stop. All of Lib's per-level state now lives in one holder that drops a level's state when the level unloads.
+- Addon conduits with a look (Farms' lab tube) drew as the missing model on 1.21.1: Lib served the 26.1 block state format. It now serves a block state naming `<modid>:block/<name>` and that block model with the conduit loader, and no longer serves `items/<name>.json`, which 1.21.1 does not read.
+- `ConduitItemModels.shell` draws the item at 0.65 in GUI views instead of 0.9, so the full-length tube piece no longer fills the slot.
+- A machine whose step the scheduler budget deferred lost the MU the network delivered on the skipped tick, so a busy server's machines used more energy per recipe; `MachineProcess` now counts the flow of every tick, and MU a run got beyond its need goes to the next run (saved as `paid`).
+- Saved data written by a 1.21.1 world loads after the upgrade to 26.1: `LegacySavedData.computeIfAbsent` (`lib.save`,
+  internal) reads `<namespace>_<path>.dat` from 1.21.1's data folder when the 26.1 file is missing, writes the new file
+  and renames the old one to `.dat.migrated`.
+- A client with Lib but no mod that adds conduit blocks (Lib alone, or Lib with Farms) crashed at startup: the
+  facade tint extension was registered with no blocks, which NeoForge refuses.
+
+### Added
 - Transfer ports move items: `TransferPorts.Builder.build()` makes a port over `ItemSlots` buffers that pushes into
   and pulls from the blocks beside it, sleeping until something changes; ports with fluid, energy or other tank
   buffers still throw `UnsupportedOperationException`. A port always saves its settings, defaults included.
