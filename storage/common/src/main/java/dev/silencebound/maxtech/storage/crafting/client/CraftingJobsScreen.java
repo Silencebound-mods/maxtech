@@ -286,7 +286,7 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
             AccentFrame.text(graphics, font, empty, textX, top + 12, WIDTH - MARGIN - 62 - 4 - textX + left,
                     AccentFrame.LABEL, mouseX, mouseY);
         } else {
-            graphics.item(KeyDisplay.icon(view.key()), textX, top + 8);
+            KeyDisplay.draw(graphics, view.key(), textX, top + 8);
             String name = KeyDisplay.amount(view.key(), view.amount()) + " x "
                     + KeyDisplay.name(view.key()).getString();
             AccentFrame.text(graphics, font, Component.literal(name), textX + 20, top + 12, WIDTH - 2 * MARGIN - 106,

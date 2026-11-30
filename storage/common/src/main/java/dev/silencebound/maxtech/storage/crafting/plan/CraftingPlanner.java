@@ -46,9 +46,9 @@ import org.jspecify.annotations.Nullable;
  * runs once per request, not per tick.
  *
  * <p>
- * The planner works on the network index's interned {@link KindKey}s (ADR-0017). Only items and fluids are planned: a
- * pattern with a key of another kind never is, energy and unknown resources are never in a pattern, and a request for
- * one gets a failed result ({@link PlanTree.Failure#ERROR}), so no job is ever made for it.
+ * The planner works on the network index's interned {@link KindKey}s (ADR-0017). Every stored kind is planned: a
+ * pattern with energy or an unknown resource never is (neither is ever in a pattern), and a request for one gets a
+ * failed result ({@link PlanTree.Failure#ERROR}), so no job is ever made for it.
  */
 public final class CraftingPlanner {
     /** Re-plans when the stock moved while planning, before the result is handed over as it is. */
@@ -256,7 +256,7 @@ public final class CraftingPlanner {
             for (Int2LongMap.Entry entry : totals.int2LongEntrySet()) {
                 // The index's interned keys: the stock allocates no key.
                 KindKey<?> stored = network.kindKey(entry.getIntKey());
-                if (stored != null && StorageKeys.movable(stored)) {
+                if (stored != null && StorageKeys.storable(stored)) {
                     keys[n] = stored;
                     amounts[n] = entry.getLongValue();
                     n++;
@@ -274,7 +274,7 @@ public final class CraftingPlanner {
         @Override
         public Result compute() {
             for (KindKey<?> root : rootKeys) {
-                if (!StorageKeys.movable(root)) {
+                if (!StorageKeys.storable(root)) {
                     return failed(key, amount);
                 }
             }
@@ -343,12 +343,12 @@ public final class CraftingPlanner {
 
         /**
          * The planner's view of pattern {@code id}; null when a tag input matches nothing at all, or when the pattern
-         * makes or takes a key the network cannot move (only items and fluids are planned).
+         * makes or takes a key the network does not store (energy, an unknown resource).
          */
         private static Planner.@Nullable Pattern<KindKey<?>> convert(int id, CraftingPattern pattern,
                 Object2LongMap<KindKey<?>> stock) {
             PatternOutput main = pattern.mainOutput();
-            if (!StorageKeys.movable(main.key())) {
+            if (!StorageKeys.storable(main.key())) {
                 return null;
             }
             List<Planner.Input<KindKey<?>>> inputs = new ArrayList<>(pattern.inputs().size());
@@ -357,7 +357,7 @@ public final class CraftingPlanner {
             List<Planner.Remainder<KindKey<?>>> remainders = null;
             for (int i = 0; i < pattern.inputs().size(); i++) {
                 PatternInput input = pattern.inputs().get(i);
-                if (input.ingredient() instanceof PatternIngredient.Exact exact && !StorageKeys.movable(exact.key())) {
+                if (input.ingredient() instanceof PatternIngredient.Exact exact && !StorageKeys.storable(exact.key())) {
                     return null;
                 }
                 List<KindKey<?>> candidates = candidates(input.ingredient(), stock);

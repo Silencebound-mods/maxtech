@@ -332,8 +332,9 @@ public final class CraftingSession {
 
     private boolean plan(NetworkState net, RequestPayloads.Request request) {
         Optional<KindKey<?>> key = request.key();
-        // Only items and fluids are crafted; an unknown resource (a kind only the client has) is refused here too.
-        if (key.isEmpty() || !StorageKeys.movable(key.get()) || request.amount() < 1 || request.amount() > MAX_AMOUNT) {
+        // Energy and an unknown resource (a kind only the client has) are never crafted.
+        if (key.isEmpty() || !StorageKeys.storable(key.get()) || request.amount() < 1
+                || request.amount() > MAX_AMOUNT) {
             return false;
         }
         if (planning) {
@@ -468,10 +469,10 @@ public final class CraftingSession {
         ReferenceOpenHashSet<Object> seen = new ReferenceOpenHashSet<>();
         for (int i = 0; i < job.steps().size(); i++) {
             CraftingJob.Step step = job.steps().get(i);
-            // Only items and fluids are crafted; a step of another kind (a hand-edited save, a removed addon's kind)
+            // Energy and unknown resources are never crafted; such a step (a hand-edited save, a removed addon's kind)
             // is skipped rather than shown.
             KindKey<?> stepKey = step.key();
-            if (!StorageKeys.movable(stepKey)) {
+            if (!StorageKeys.storable(stepKey)) {
                 continue;
             }
             if (step.pattern() == PlanTree.GENERATOR && run.received(i) < step.toCraft()) {
@@ -507,7 +508,7 @@ public final class CraftingSession {
 
     /** The measured ticks per 1,000 units of {@code net}'s generators per key, for the plan view's estimate. */
     private static ToLongFunction<KindKey<?>> generatorTicks(NetworkState net) {
-        return key -> StorageKeys.movable(key) ? GeneratorDispatch.ticksPerThousand(net, key) : 0;
+        return key -> StorageKeys.storable(key) ? GeneratorDispatch.ticksPerThousand(net, key) : 0;
     }
 
     /**
@@ -548,18 +549,18 @@ public final class CraftingSession {
         List<CraftingJob.Step> steps = job.steps();
         for (int i = 0; i < steps.size(); i++) {
             CraftingJob.Step step = steps.get(i);
-            if (StorageKeys.movable(step.key())) {
+            if (StorageKeys.storable(step.key())) {
                 sums.add(step.key(), 0, run.inflight(i), TileSums.scheduled(step.toCraft(), step.crafts(), run.sent(i)),
                         0);
             }
         }
         for (Object2LongMap.Entry<KindKey<?>> entry : run.buffer().object2LongEntrySet()) {
-            if (StorageKeys.movable(entry.getKey())) {
+            if (StorageKeys.storable(entry.getKey())) {
                 sums.add(entry.getKey(), entry.getLongValue(), 0, 0, 0);
             }
         }
         for (Object2LongMap.Entry<KindKey<?>> entry : run.missing().object2LongEntrySet()) {
-            if (StorageKeys.movable(entry.getKey())) {
+            if (StorageKeys.storable(entry.getKey())) {
                 sums.add(entry.getKey(), 0, 0, 0, entry.getLongValue());
             }
         }
@@ -576,7 +577,7 @@ public final class CraftingSession {
             if (out.size() >= PlanView.MAX_MISSING) {
                 break;
             }
-            if (StorageKeys.movable(entry.getKey())) {
+            if (StorageKeys.storable(entry.getKey())) {
                 out.add(new PlanView.Missing(entry.getKey(), entry.getLongValue()));
             }
         }
@@ -694,9 +695,9 @@ public final class CraftingSession {
             if (lines.size() >= RequestPayloads.MAX_JOBS) {
                 break;
             }
-            // Jobs are only ever made for items and fluids; one of another kind is left out.
+            // Jobs are never made for energy or unknown resources; such a job is left out.
             KindKey<?> shown = job.key();
-            if (!StorageKeys.movable(shown)) {
+            if (!StorageKeys.storable(shown)) {
                 continue;
             }
             JobRun run = JobQueue.progress(net.level(), job.id());

@@ -9,6 +9,8 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.List;
@@ -154,22 +156,25 @@ public final class PatternItem extends Item {
     }
 
     private static String amount(PatternIngredient ingredient, long amount) {
-        return ingredient instanceof PatternIngredient.FluidTag
-                || (ingredient instanceof PatternIngredient.Exact exact && exact.key().key() instanceof FluidKey)
-                        ? amount + " mB"
-                        : amount + "x";
+        return ingredient instanceof PatternIngredient.FluidTag || (ingredient instanceof PatternIngredient.Exact exact
+                && StorageKeys.countsLikeFluid(exact.key().kind())) ? amount + " mB" : amount + "x";
     }
 
     private static String amount(KindKey<?> key, long amount) {
-        return key.key() instanceof FluidKey ? amount + " mB" : amount + "x";
+        return StorageKeys.countsLikeFluid(key.kind()) ? amount + " mB" : amount + "x";
     }
 
-    /** The display name of a pattern's key: an item's hover name, a fluid's name, else the kind id. */
+    /**
+     * The display name of a pattern's key: an item's hover name, a fluid's name, another stored kind's name by its
+     * registry ({@link KindDescriptions#name}), else unknown with the kind id.
+     */
     public static Component name(KindKey<?> key) {
         return switch (key.key()) {
             case ItemKey item -> item.toStack(1).getHoverName();
             case FluidKey fluid -> StackKeys.toResource(fluid).getHoverName();
-            default -> Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
+            default -> StorageKeys.storable(key)
+                    ? KindDescriptions.name(key)
+                    : Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
         };
     }
 

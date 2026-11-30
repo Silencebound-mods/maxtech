@@ -134,7 +134,8 @@ public final class PatternTerminalContent {
         ModContent.CONTENT.translation(SELECT_HINT_KEY,
                 "Empty-handed click: select, then click a stored item or drag one here to set it. Again: clear");
         ModContent.CONTENT.translation(SELECTED_KEY, "Selected: a click on a stored item sets this slot");
-        ModContent.CONTENT.translation(INPUT_HINT_KEY, "Shift-click: a bucket's fluid. Middle-click: tag lock");
+        ModContent.CONTENT.translation(INPUT_HINT_KEY,
+                "Shift-click: what a bucket or tank holds. Middle-click: tag lock");
         ModContent.CONTENT.translation(FACE_KEY, "Goes into: %s");
         ModContent.CONTENT.translation(FACE_PROVIDER_KEY, "the provider's face");
         ModContent.CONTENT.translation(RETURNED_KEY, "Returned after the craft");

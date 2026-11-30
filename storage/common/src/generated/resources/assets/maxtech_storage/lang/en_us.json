@@ -2335,7 +2335,7 @@
   "gui.maxtech_storage.pattern_terminal.face": "Goes into: %s",
   "gui.maxtech_storage.pattern_terminal.face.provider": "the provider's face",
   "gui.maxtech_storage.pattern_terminal.hint": "Click with a stack to set, right-click for one more, right-click empty-handed for one less",
-  "gui.maxtech_storage.pattern_terminal.input_hint": "Shift-click: a bucket's fluid. Middle-click: tag lock",
+  "gui.maxtech_storage.pattern_terminal.input_hint": "Shift-click: what a bucket or tank holds. Middle-click: tag lock",
   "gui.maxtech_storage.pattern_terminal.inputs": "Inputs",
   "gui.maxtech_storage.pattern_terminal.load_hint": "Click with an encoded pattern to edit it",
   "gui.maxtech_storage.pattern_terminal.outputs": "Outputs",

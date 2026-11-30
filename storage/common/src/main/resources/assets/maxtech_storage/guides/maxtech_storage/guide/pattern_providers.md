@@ -32,9 +32,11 @@ Crafter
 <RecipeFor id="maxtech_storage:pattern_provider" />
 
 It pushes a batch's inputs into the machine, then pulls the outputs back into the network. A machine may also push
-results into an [interface](interface.md). **Blocking mode** (on by default) holds the next batch until the machine is
-empty. Nine pattern slots; research adds up to <Config key="crafting.providerExtraSlots" /> more. With several
-providers for a pattern, <Config key="crafting.dispatchStrategy" /> splits the batches.
+results into an [interface](interface.md). Chemicals and other resources another mod bridges go in and come out the
+same way; a machine that cannot promise to take all of a batch's chemicals gets none of the batch. **Blocking mode**
+(on by default) holds the next batch until the machine is empty. Nine pattern slots; research adds up to
+<Config key="crafting.providerExtraSlots" /> more. With several providers for a pattern,
+<Config key="crafting.dispatchStrategy" /> splits the batches.
 
 ## Lock modes
 

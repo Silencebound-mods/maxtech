@@ -27,7 +27,8 @@ An encoded pattern says what goes in and what comes out of one craft. Write them
   output for the input's other recipes; smithing takes template, base and addition in the top row.
 - The network's items sit above the pattern panel. With an empty hand, click a slot to select it, then click an item
   in the grid to set it (or drag one onto a slot, also from JEI); nothing is taken from the network.
-- Click with a stack sets a slot, right-click adds one, middle-click locks a tag input. **Substitutions** lets tag inputs use
+- Click with a stack sets a slot, shift-click sets what a bucket or tank holds (a fluid, a chemical), right-click adds
+  one, middle-click locks a tag input. **Substitutions** lets tag inputs use
   whichever item the network holds most of.
 - **Advanced**: pick the machine face an input goes into, or mark it **Returned** (a tool or bucket that comes back).
 - The arrow writes the pattern; sneak-use an encoded pattern to wipe it. With JEI, + fills the grid.

@@ -187,11 +187,12 @@ public final class PatternPanel {
 
     /**
      * Sets slot {@code slot} to one of {@code key} without any item: a click on the item grid with the slot selected,
-     * or a recipe viewer's drag ({@link Ghost}). False for a slot out of range or a player without craft access.
+     * or a recipe viewer's drag ({@link Ghost}). False for a slot out of range, a key that is not stored (energy, an
+     * unknown resource) or a player without craft access.
      */
     public boolean ghost(ServerPlayer player, int slot, KindKey<?> key) {
         PatternTerminal current = terminal;
-        if (current == null || !current.canUse(player) || slot < 0 || slot >= SLOTS) {
+        if (current == null || !current.canUse(player) || slot < 0 || slot >= SLOTS || !StorageKeys.storable(key)) {
             return false;
         }
         current.encoder().setKey(slot, key);
@@ -259,7 +260,7 @@ public final class PatternPanel {
         public static final Type<Ghost> TYPE = new Type<>(MaxtechStorage.id("pattern_ghost"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Ghost> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Ghost::containerId, ByteBufCodecs.VAR_INT, Ghost::slot,
-                StorageKeys.STACK_STREAM_FORMAT, Ghost::key, Ghost::new);
+                StorageKeys.STACK_OR_KIND_TO_SERVER, Ghost::key, Ghost::new);
 
         @Override
         public Type<Ghost> type() {

@@ -1743,3 +1743,10 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   once, so one reused renderer object per icon is safe. A kind key by registry id (`network.KindPicks.byId`): parse
   `{"kind": <kind>, "id": <id>}` (a `MapCodec` kind such as Mekanism's chemicals) or `"value"` (a plain `Codec` kind)
   with `KindKey.CODEC` and check `KindDescriptions.id(key)` equals the id (by the `mekanism_kind_ids_resolve` GameTest).
+
+- Kind patterns (verified 2026-12-01 by the `mekanism_provider_*` GameTests, Mekanism 10.7.19): a chemical infuser
+  placed facing west (with its item's components applied) has a chemical handler on west (its front, the output: takes
+  neither input), north and south (each input tank takes hydrogen and chlorine alike; the recipe is found either way
+  round) and none on east, up or down. Lib's deprecated `StackKey.STREAM_CODEC` writes a boolean byte (0 item, 1 fluid)
+  before the key, so `StorageKeys.STACK_OR_KIND_TO_CLIENT`/`_TO_SERVER` add byte 2 for any other stored kind and keep
+  item and fluid payloads byte for byte.

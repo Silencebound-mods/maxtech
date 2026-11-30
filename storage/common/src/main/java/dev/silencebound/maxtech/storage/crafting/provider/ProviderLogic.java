@@ -5,13 +5,16 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
+import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
+import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
@@ -221,6 +224,12 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     private final @Nullable CachedBlockLookup<ResourceHandler<ItemResource>>[] itemFaces = new CachedBlockLookup[6];
     @SuppressWarnings("unchecked")
     private final @Nullable CachedBlockLookup<ResourceHandler<FluidResource>>[] fluidFaces = new CachedBlockLookup[6];
+    /** The machine's handlers of every other stored kind (Mekanism's chemicals, say), per face. */
+    private final ProviderKinds kinds;
+    /** Whether an expected output is of a kind {@link #kinds} pulls; only then does a pull look at those handlers. */
+    private boolean kindOutputsDue;
+    /** The expected keys of {@link #kinds}' kinds a pull goes through; reused. */
+    private final ObjectArrayList<KindKey<?>> kindPulls = new ObjectArrayList<>();
     private List<CraftingPattern> patterns = List.of();
     /** The priority of each of {@link #patterns}, from its pattern item (M7C item 2). */
     private IntList priorities = IntList.of();
@@ -284,6 +293,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         this.pos = pos;
         this.facing = facing;
         this.saved = saved;
+        this.kinds = new ProviderKinds(() -> !device.isRemoved(), this::targetChanged);
         ticks.defaultReturnValue(-1);
     }
 
@@ -470,6 +480,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     public void start(ServerLevel level) {
         this.level = level;
         access.forget();
+        kinds.forget();
         if (lockMode.redstone()) {
             readSignal();
         }
@@ -665,6 +676,14 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         return cache.find();
     }
 
+    private @Nullable KindStorage<?> kindStorage(Direction face, ResourceKind<?> kind) {
+        ServerLevel current = level;
+        if (current == null) {
+            return null;
+        }
+        return kinds.storage(current, target(), face, kind);
+    }
+
     /**
      * Whether a batch of {@code pattern} can go now: the provider has it and faces something that takes it (an
      * assembler with room for crafting patterns, any inventory or tank for processing ones), and blocking mode does not
@@ -697,8 +716,12 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
             Direction face = input.face().orElse(providerFace());
             ResourceHandler<ItemResource> items = items(face);
             ResourceHandler<FluidResource> fluids = fluids(face);
-            any |= items != null || fluids != null;
-            if (blocking && (holdsInput(items, filled) || holdsInput(fluids, filled))) {
+            KindKey<?> otherKey = input.ingredient() instanceof PatternIngredient.Exact exact
+                    && ProviderKinds.handles(exact.key()) ? exact.key() : null;
+            KindStorage<?> other = otherKey == null ? null : kindStorage(face, otherKey.kind());
+            any |= items != null || fluids != null || other != null;
+            if (blocking && (holdsInput(items, filled) || holdsInput(fluids, filled)
+                    || (other != null && otherKey != null && ProviderKinds.holds(other, otherKey)))) {
                 // With nothing in flight, inputs left in the machine mean it is not working them off: it is full.
                 if (inFlight == 0) {
                     dispatchStuck = StuckReason.MACHINE_FULL;
@@ -777,6 +800,10 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         if (keys == null) {
             return null;
         }
+        // Inputs into handlers without transactions, by input; made only for a batch that has one.
+        @Nullable
+        KindStorage<?>[] foreign = null;
+        long[] needs = new long[0];
         try (Transaction root = Transaction.openRoot()) {
             for (int i = 0; i < keys.length; i++) {
                 PatternInput input = pattern.inputs().get(i);
@@ -785,21 +812,45 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                     return null;
                 }
                 Direction face = input.face().orElse(providerFace());
-                int put = switch (keys[i].key()) {
+                long put;
+                switch (keys[i].key()) {
                     case ItemKey item -> {
                         ResourceHandler<ItemResource> handler = items(face);
-                        yield handler == null ? 0 : handler.insert(StackKeys.toResource(item), (int) need, root);
+                        put = handler == null ? 0 : handler.insert(StackKeys.toResource(item), (int) need, root);
                     }
                     case FluidKey fluid -> {
                         ResourceHandler<FluidResource> handler = fluids(face);
-                        yield handler == null ? 0 : handler.insert(StackKeys.toResource(fluid), (int) need, root);
+                        put = handler == null ? 0 : handler.insert(StackKeys.toResource(fluid), (int) need, root);
                     }
-                    // Only items and fluids reach a machine; the batch is refused whole.
-                    default -> -1;
-                };
+                    default -> {
+                        // Energy, an unknown resource or a kind the machine has no handler of refuses the batch whole.
+                        KindStorage<?> handler = ProviderKinds.handles(keys[i])
+                                ? kindStorage(face, keys[i].kind())
+                                : null;
+                        if (handler == null) {
+                            put = -1;
+                        } else if (handler.transactional()) {
+                            put = ProviderKinds.insertTransactional(handler, keys[i], need, root) ? need : -1;
+                        } else if (ProviderKinds.promises(handler, keys[i], need, root)) {
+                            // Goes last, after everything that rolls back went in.
+                            if (foreign == null) {
+                                foreign = new KindStorage<?>[keys.length];
+                                needs = new long[keys.length];
+                            }
+                            foreign[i] = handler;
+                            needs[i] = need;
+                            put = need;
+                        } else {
+                            put = -1;
+                        }
+                    }
+                }
                 if (put != need) {
                     return null;
                 }
+            }
+            if (foreign != null && !ProviderKinds.insertForeign(foreign, keys, needs, link.network(), root)) {
+                return null;
             }
             root.commit();
             return keys;
@@ -840,6 +891,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         for (PatternOutput output : pattern.outputs()) {
             // Chance outputs are pulled only while a batch is in flight; they never linger after it.
             (output.guaranteed() ? expected : chanceExpected).addTo(output.key(), output.amount() * crafts);
+            kindOutputsDue |= ProviderKinds.handles(output.key());
         }
         lingerUntil = -1;
         leftoverDelay = 0;
@@ -902,6 +954,9 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         boolean moved = pullFrom(self != null ? self.output() : items(face), everything, transfer);
         if (self == null) {
             moved |= pullFrom(fluids(face), everything, transfer);
+            if (kindOutputsDue) {
+                moved |= pullKinds(face, transfer);
+            }
         }
         if (batches.isEmpty() && !returns.isEmpty()) {
             // Only once no craft is running: a returned input may sit in the machine's input until the craft is done.
@@ -1005,8 +1060,56 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         return switch (key.key()) {
             case ItemKey item -> pullKey(items(face), key, amount, transfer);
             case FluidKey fluid -> pullKey(fluids(face), key, amount, transfer);
-            default -> 0;
+            default -> {
+                KindStorage<?> handler = ProviderKinds.handles(key) ? kindStorage(face, key.kind()) : null;
+                yield handler == null
+                        ? 0
+                        : Math.max(0, ProviderKinds.pull(handler, key,
+                                Math.min(amount, transfer.batchLimit(key.kind())), transfer));
+            }
         };
+    }
+
+    /**
+     * Pulls the expected outputs of other stored kinds (Mekanism's chemicals, say) from {@code face}, one operation per
+     * key, crediting each; returns whether anything moved.
+     */
+    private boolean pullKinds(Direction face, StorageTransfer transfer) {
+        kindPulls.clear();
+        addKindKeys(expected, kindPulls);
+        addKindKeys(chanceExpected, kindPulls);
+        if (kindPulls.isEmpty()) {
+            kindOutputsDue = false;
+            return false;
+        }
+        boolean moved = false;
+        for (int i = 0; i < kindPulls.size() && transfer.canOperate(); i++) {
+            KindKey<?> key = kindPulls.get(i);
+            long want = Math.min(expected.getLong(key) + chanceExpected.getLong(key), transfer.batchLimit(key.kind()));
+            KindStorage<?> handler = want <= 0 ? null : kindStorage(face, key.kind());
+            if (handler == null) {
+                continue;
+            }
+            long got = ProviderKinds.pull(handler, key, want, transfer);
+            if (got > 0) {
+                moved = true;
+                credit(key, got);
+                CraftingDeliveries.delivered(transfer.network(), key, got);
+            } else if (got < 0) {
+                // The machine has some, and the network took none: storage is full for it.
+                refused = true;
+            }
+        }
+        kindPulls.clear();
+        return moved;
+    }
+
+    private static void addKindKeys(Object2LongMap<KindKey<?>> map, ObjectArrayList<KindKey<?>> into) {
+        for (KindKey<?> key : map.keySet()) {
+            if (ProviderKinds.handles(key) && !into.contains(key)) {
+                into.add(key);
+            }
+        }
     }
 
     private static <T extends Resource> long pullKey(@Nullable ResourceHandler<T> handler, KindKey<?> key, long amount,
@@ -1344,6 +1447,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         lastDispatch = Nbt.getLongOr(input, LAST_DISPATCH, 0L);
         batches.clear();
         expected.clear();
+        kindOutputsDue = false;
         inFlight = 0;
         KeptList<Batch> savedBatches = input.read(BATCHES, BATCHES_CODEC).orElse(KeptList.of(List.of()));
         keptBatches = savedBatches.kept();
@@ -1355,12 +1459,14 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         keptExpected = savedExpected.kept();
         for (Expected entry : savedExpected.known()) {
             expected.put(entry.key(), entry.amount());
+            kindOutputsDue |= ProviderKinds.handles(entry.key());
         }
         chanceExpected.clear();
         KeptList<Expected> savedChance = input.read(CHANCE_EXPECTED, EXPECTED_CODEC).orElse(KeptList.of(List.of()));
         keptChanceExpected = savedChance.kept();
         for (Expected entry : savedChance.known()) {
             chanceExpected.put(entry.key(), entry.amount());
+            kindOutputsDue |= ProviderKinds.handles(entry.key());
         }
         lingerUntil = -1;
         returns.clear();

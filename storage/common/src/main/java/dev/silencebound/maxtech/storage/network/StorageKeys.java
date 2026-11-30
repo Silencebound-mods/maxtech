@@ -4,6 +4,7 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.Encoder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
@@ -60,6 +61,17 @@ public final class StorageKeys {
                     : DataResult.error(() -> "Not an item or fluid key: " + key.kindId()));
 
     /**
+     * Any key, with items and fluids still in {@link #STACK_FORMAT} (so their saves stay byte for byte as before) and
+     * every other kind in {@link KindKey#CODEC}'s; reads both, and keys saved in either format, through {@link #CODEC}.
+     */
+    public static final Codec<KindKey<?>> STACK_OR_KIND_FORMAT = Codec.of(new Encoder<KindKey<?>>() {
+        @Override
+        public <T> DataResult<T> encode(KindKey<?> key, DynamicOps<T> ops, T prefix) {
+            return (movable(key) ? STACK_FORMAT : KindKey.CODEC).encode(key, ops, prefix);
+        }
+    }, CODEC, "StorageKeys.STACK_OR_KIND_FORMAT");
+
+    /**
      * An item or fluid kind key in {@code StackKey.STREAM_CODEC}'s format, for payloads that kept it. Encoding a key of
      * another kind throws.
      */
@@ -71,7 +83,49 @@ public final class StorageKeys {
                 throw new IllegalArgumentException("Not an item or fluid key: " + key.kindId());
             });
 
+    /**
+     * {@link #STACK_STREAM_FORMAT} for payloads to a client that may carry any stored key: items and fluids write the
+     * same bytes as before (a kind byte 0 or 1, then the key), every other kind a byte 2 and
+     * {@link KindKey#CLIENTBOUND_STREAM_CODEC}. Encoding energy or an unknown resource throws.
+     */
+    public static final StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> STACK_OR_KIND_TO_CLIENT = stackOrKind(
+            KindKey.CLIENTBOUND_STREAM_CODEC);
+
+    /** {@link #STACK_OR_KIND_TO_CLIENT} for payloads a client sends, with {@link KindKey#SERVERBOUND_STREAM_CODEC}. */
+    public static final StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> STACK_OR_KIND_TO_SERVER = stackOrKind(
+            KindKey.SERVERBOUND_STREAM_CODEC);
+
+    /** The kind byte after the stack key format's 0 (item) and 1 (fluid): a key of another kind follows. */
+    private static final byte OTHER_KIND = 2;
+
     private StorageKeys() {
+    }
+
+    private static StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> stackOrKind(
+            StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> other) {
+        return new StreamCodec<>() {
+            @Override
+            public KindKey<?> decode(RegistryFriendlyByteBuf buffer) {
+                byte kind = buffer.getByte(buffer.readerIndex());
+                if (kind != OTHER_KIND) {
+                    return STACK_STREAM_FORMAT.decode(buffer);
+                }
+                buffer.readByte();
+                return other.decode(buffer);
+            }
+
+            @Override
+            public void encode(RegistryFriendlyByteBuf buffer, KindKey<?> key) {
+                if (movable(key)) {
+                    STACK_STREAM_FORMAT.encode(buffer, key);
+                } else if (storable(key)) {
+                    buffer.writeByte(OTHER_KIND);
+                    other.encode(buffer, key);
+                } else {
+                    throw new IllegalArgumentException("Not a stored key: " + key.kindId());
+                }
+            }
+        };
     }
 
     private static KindKey<?> ofStack(StackKey key) {
