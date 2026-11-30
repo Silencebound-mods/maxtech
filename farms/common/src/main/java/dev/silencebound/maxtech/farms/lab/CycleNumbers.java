@@ -21,7 +21,7 @@ import net.minecraft.util.RandomSource;
  * <p>
  * Upgrades of one kind stack (owner 2026-11-30): each speed upgrade adds its percent above 100 and the batch upgrades'
  * kills add up, so two speed II at 250 % run at 400 % and two batch x4 roll 8 kills; none is 100 % and 1 kill. The vat
- * sums them when its slots change ({@link #stackedSpeedPercent}, {@link #stackedKills}).
+ * sums them on Lib's upgrade api when its slots change ({@code vat.VatUpgrades}).
  * <p>
  * Server limits (Farms PRD 9, all off by default): a floor on the cycle time ({@code limits.minCycleSeconds}), and a
  * yield in basis points that scales a successful cycle's kills ({@link #yieldBasisPoints}, {@link #scaledKills}) from
@@ -86,58 +86,6 @@ public final class CycleNumbers {
     /** Kills per cycle with batch upgrade {@code tier}; 1 for none (tier 0). */
     public static int kills(int tier) {
         return tier <= 0 ? 1 : FarmsServerConfig.upgradesBatchKills(Math.min(tier, BATCH_TIERS));
-    }
-
-    /** The config's speed percent of each tier, by tier - 1, into {@code into} ({@link #SPEED_TIERS} long). */
-    public static void speedTable(int[] into) {
-        for (int tier = 1; tier <= SPEED_TIERS; tier++) {
-            into[tier - 1] = speedPercent(tier);
-        }
-    }
-
-    /** The config's kills of each tier, by tier - 1, into {@code into} ({@link #BATCH_TIERS} long). */
-    public static void killsTable(int[] into) {
-        for (int tier = 1; tier <= BATCH_TIERS; tier++) {
-            into[tier - 1] = kills(tier);
-        }
-    }
-
-    /**
-     * Cycle speed in percent of the speed upgrades in a vat's slots: {@code tiers} holds each slot's speed tier (0 for
-     * an empty slot or another upgrade), {@code percents} each tier's percent by tier - 1. 100 plus each upgrade's
-     * bonus above 100.
-     */
-    public static int stackedSpeedPercent(int[] tiers, int[] percents) {
-        long percent = 100;
-        for (int tier : tiers) {
-            if (tier > 0) {
-                percent += Math.max(0, percents[Math.min(tier, percents.length) - 1] - 100);
-            }
-        }
-        return (int) Math.min(percent, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Player-kill chance in percent per kill of {@code cards} player-kill upgrades of {@code percentEach} each: the
-     * cards add up, at most {@link #PLAYER_KILL_CAP}; 0 for none.
-     */
-    public static int stackedPlayerKillPercent(int cards, int percentEach) {
-        return (int) Math.clamp((long) cards * percentEach, 0, PLAYER_KILL_CAP);
-    }
-
-    /**
-     * Kills per cycle of the batch upgrades in a vat's slots: {@code tiers} holds each slot's batch tier (0 for an
-     * empty slot or another upgrade), {@code kills} each tier's kills by tier - 1. The upgrades' kills added up, 1 for
-     * none, at most {@link #MAX_KILLS}.
-     */
-    public static int stackedKills(int[] tiers, int[] kills) {
-        long total = 0;
-        for (int tier : tiers) {
-            if (tier > 0) {
-                total += Math.max(1, kills[Math.min(tier, kills.length) - 1]);
-            }
-        }
-        return (int) Math.clamp(total, 1, MAX_KILLS);
     }
 
     /**

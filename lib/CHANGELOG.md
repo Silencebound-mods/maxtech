@@ -6,6 +6,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Added
+- **Api** `lib.api.upgrade` (experimental, Lib 0.25.0): upgrade kinds (`UpgradeKind`: tiers, a value per tier from the mod's config, additive stacking by bonus above a neutral value or by sum, an optional cap), cards (`UpgradeCard`) and a block entity's upgrade slots (`UpgradeSlots`: accepted kinds and tiers, an item filter, a cached total per kind summed again after a slot change, a load or a config reload; tooltip lines for cards and totals through `TooltipBuilder`).
+
 ### Changed
 - **Api** `InfoFormat` moved from the internal `lib.info` into the stable `lib.api.info` (Lib 0.24.0), unchanged. Storage now registers through `lib.api.registry` instead of `lib.platform`'s registry types.
 
