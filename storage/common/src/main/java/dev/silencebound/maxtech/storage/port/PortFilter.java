@@ -2,9 +2,12 @@ package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.cell.KeyMatch;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -141,14 +144,22 @@ public final class PortFilter extends SimpleContainer {
     }
 
     /**
-     * {@link #accepts} for a key: everything while the filter is blank, else what an entry matches. For a storage bus's
-     * stores and takes; allocates nothing.
+     * {@link #accepts} for a key: everything of an item or fluid while the filter is blank, else what an entry matches;
+     * never a key of another kind. For a storage bus's stores and takes; allocates nothing.
      */
-    public boolean acceptsKey(StackKey key) {
+    public boolean acceptsKey(KindKey<?> key) {
+        Entry[] entries;
+        if (key.kind() == ResourceKinds.ITEM) {
+            entries = itemEntries;
+        } else if (key.kind() == ResourceKinds.FLUID) {
+            entries = fluidEntries;
+        } else {
+            // A port moves items and fluids only (ADR-0017): energy and unknown resources never pass, blank or not.
+            return false;
+        }
         if (isBlank()) {
             return true;
         }
-        Entry[] entries = key.kind() == StackKey.Kind.FLUID ? fluidEntries : itemEntries;
         for (Entry entry : entries) {
             if (entry.matches(key)) {
                 return true;
@@ -361,7 +372,9 @@ public final class PortFilter extends SimpleContainer {
         final int slot;
         final MatchMode mode;
         final boolean fluid;
-        final StackKey key;
+        final KindKey<?> key;
+        /** {@link #key}'s item or fluid key, for crafting requests; an adapter until KindKey part c. */
+        final StackKey stack;
         final Resource resource;
         final Object base;
         final @Nullable TagKey<Item> itemTag;
@@ -369,12 +382,13 @@ public final class PortFilter extends SimpleContainer {
         final String mod;
         final int keep;
 
-        private Entry(int slot, MatchMode mode, boolean fluid, StackKey key, Resource resource, Object base,
+        private Entry(int slot, MatchMode mode, boolean fluid, StackKey stack, Resource resource, Object base,
                 @Nullable TagKey<Item> itemTag, @Nullable TagKey<Fluid> fluidTag, String mod, int keep) {
             this.slot = slot;
             this.mode = mode;
             this.fluid = fluid;
-            this.key = key;
+            this.key = StorageKeys.of(stack);
+            this.stack = stack;
             this.resource = resource;
             this.base = base;
             this.itemTag = itemTag;
@@ -431,12 +445,15 @@ public final class PortFilter extends SimpleContainer {
             };
         }
 
-        /** Whether the entry matches {@code other}; allocates nothing. */
+        /** Whether the entry matches {@code key}: never a key of another kind than its own. Allocates nothing. */
         // As above.
         @SuppressWarnings("ReferenceEquality")
-        boolean matches(StackKey other) {
+        boolean matches(KindKey<?> key) {
+            if (key.kind() != this.key.kind() || !(key.key() instanceof StackKey other)) {
+                return false;
+            }
             if (mode == MatchMode.EXACT) {
-                return key.equals(other);
+                return stack.equals(other);
             }
             if (mode == MatchMode.FUZZY) {
                 return other.base() == base;

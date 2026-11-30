@@ -362,10 +362,12 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
     /** {@code entry} with the next tag of its item or fluid in id order, or without a tag after the last. */
     public static CellFilter.Entry nextTag(CellFilter.Entry entry) {
         List<ResourceLocation> tags = new ArrayList<>();
-        switch (entry.key()) {
+        switch (entry.key().key()) {
             case ItemKey item -> item.item().builtInRegistryHolder().tags().map(TagKey::location).forEach(tags::add);
             case FluidKey fluid ->
                 fluid.fluid().builtInRegistryHolder().tags().map(TagKey::location).forEach(tags::add);
+            default -> {
+            }
         }
         tags.sort(Comparator.comparing(ResourceLocation::toString));
         int at = entry.tag().map(tags::indexOf).orElse(-1);
@@ -395,12 +397,13 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
         if (i >= data.filter().entries().size()) {
             return ItemStack.EMPTY;
         }
-        return switch (data.filter().entries().get(i).key()) {
+        return switch (data.filter().entries().get(i).key().key()) {
             case ItemKey item -> item.toStack(1);
             case FluidKey fluid -> {
                 Item bucket = fluid.fluid().getBucket();
                 yield new ItemStack(new ItemStack(bucket).isEmpty() ? Items.BUCKET : bucket);
             }
+            default -> ItemStack.EMPTY;
         };
     }
 

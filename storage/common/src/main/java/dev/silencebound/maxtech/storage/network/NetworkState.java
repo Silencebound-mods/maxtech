@@ -394,6 +394,14 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     /** Tells the observer that a device moved {@code amount} of {@code key} (a port), after its commit. */
+    public void transferred(KindKey<?> key, long amount) {
+        StackKey stack = StorageKeys.stack(key);
+        if (stack != null) {
+            transferred(stack, amount);
+        }
+    }
+
+    /** {@link #transferred(KindKey, long)} for a stack key; an adapter until KindKey part e. */
     public void transferred(StackKey key, long amount) {
         if (observer != null && amount > 0) {
             observer.transferred(key, amount);
@@ -2009,7 +2017,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     /** The key that appeared at log position {@code position}, from {@link #appearedStart()} to before the end. */
-    public StackKey appearedKey(long position) {
+    public KindKey<?> appearedKey(long position) {
         return index.appeared(position);
     }
 
@@ -3200,10 +3208,47 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return operate(insert, index.kindKey(id, key), id, amount, transaction, transfer);
     }
 
+    /**
+     * {@link #operate} for a device's kind key: one lookup finds its id, none right after {@link #kindKey(StackKey)}.
+     */
+    long operateKind(boolean insert, KindKey<?> key, long amount, TransactionContext transaction,
+            LinkTransfer transfer) {
+        return operate(insert, key, idOf(key), amount, transaction, transfer);
+    }
+
+    /**
+     * The id of {@code key}: the one {@link #kindKey(StackKey)} found last when {@code key} is the instance it handed
+     * out and still interned under it (a port's import looks the key up, then moves it), else one lookup.
+     */
+    // The interned instance is compared by identity: only that instance can be checked without hashing.
+    @SuppressWarnings("ReferenceEquality")
+    private int idOf(KindKey<?> key) {
+        if (key == lastLookedUp && lastLookedUpId >= 0 && index.kindKey(lastLookedUpId) == key) {
+            return lastLookedUpId;
+        }
+        return index.rawId(key);
+    }
+
     /** The kind key the network's index interned under {@code id}; {@code null} for an id not in use. */
     public @Nullable KindKey<?> kindKey(int id) {
         return index.kindKey(id);
     }
+
+    /**
+     * The kind key of {@code key}: the one the index interned, or for a key the network holds none of one from a small
+     * cache, so repeated calls allocate nothing. For code that still holds stack keys; an adapter until KindKey part e.
+     */
+    public KindKey<?> kindKey(StackKey key) {
+        int id = index.rawId(key);
+        KindKey<?> found = index.kindKey(id, key);
+        lastLookedUp = found;
+        lastLookedUpId = id;
+        return found;
+    }
+
+    /** The key {@link #kindKey(StackKey)} handed out last and its id (-1 when it was not interned). */
+    private @Nullable KindKey<?> lastLookedUp;
+    private int lastLookedUpId = -1;
 
     /** {@link #insert} for {@code player}, who a ledger module records it for; see {@link NetworkActor}. */
     public long insert(StackKey key, long amount, TransactionContext transaction, Player player) {

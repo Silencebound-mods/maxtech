@@ -1,9 +1,10 @@
 package dev.silencebound.maxtech.storage.port;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
+import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 // PLATFORM-LEAK: every port move is a NeoForge transfer transaction against the real handlers (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
@@ -45,7 +46,7 @@ final class PortTransfers {
             if (available <= 0) {
                 return 0;
             }
-            StackKey key = StackKeys.of(resource);
+            KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
             long stored = transfer.insert(key, available, root);
             if (stored <= 0) {
                 return 0;
@@ -74,7 +75,7 @@ final class PortTransfers {
     // the handlers hand out one shared resource for a plain stack, so a slot full of refused stacks is checked once.
     @SuppressWarnings("ReferenceEquality")
     static <T extends Resource> long pullMany(ResourceHandler<T> source, int start, PortFilter filter, int amount,
-            StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
+            ResourceKind<?> kind, StorageTransfer transfer, OperationMoves<KindKey<?>> moves) {
         LegacyDirect<T> portDirect = LegacyDirect.of(source);
         if (portDirect != null) {
             return PortDirectMoves.pullMany(portDirect, source, start, filter, amount, kind, transfer, moves);
@@ -119,7 +120,7 @@ final class PortTransfers {
                             || !filter.accepts(resource)) {
                         continue;
                     }
-                    StackKey key = StackKeys.of(resource);
+                    KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
                     long part = pullPart(source, index, resource, key, (int) (budget - moved), transfer, root);
                     if (part > 0) {
                         moved += part;
@@ -140,7 +141,7 @@ final class PortTransfers {
     }
 
     /** One index's share of {@link #pullMany} in a transaction nested in {@code root}; what it kept. */
-    private static <T extends Resource> long pullPart(ResourceHandler<T> source, int index, T resource, StackKey key,
+    private static <T extends Resource> long pullPart(ResourceHandler<T> source, int index, T resource, KindKey<?> key,
             int amount, StorageTransfer transfer, Transaction root) {
         try (Transaction part = Transaction.open(root)) {
             int available;
@@ -177,7 +178,8 @@ final class PortTransfers {
      */
     @SuppressWarnings("unchecked") // the list of a kind holds resources of the target's kind only
     static <T extends Resource> long pushMany(ResourceHandler<T> target, PortExports list, int start, long[] room,
-            int maxTries, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
+            int maxTries, int amount, ResourceKind<?> kind, StorageTransfer transfer,
+            OperationMoves<KindKey<?>> moves) {
         LegacyDirect<T> portDirect = LegacyDirect.of(target);
         if (portDirect != null) {
             return PortDirectMoves.pushMany(portDirect, target, list, start, room, maxTries, amount, kind, transfer,
@@ -207,8 +209,8 @@ final class PortTransfers {
                     if (allowed <= 0) {
                         continue;
                     }
-                    StackKey key = list.key(i);
-                    if (transfer.network().contents().amount(key) <= 0) {
+                    KindKey<?> key = list.key(i);
+                    if (transfer.network().amount(key) <= 0) {
                         continue;
                     }
                     looks++;
@@ -287,7 +289,7 @@ final class PortTransfers {
     }
 
     /** One key's share of {@link #pushMany} in a transaction nested in {@code root}; what it put. */
-    private static <T extends Resource> long pushPart(ResourceHandler<T> target, StackKey key, T resource, int amount,
+    private static <T extends Resource> long pushPart(ResourceHandler<T> target, KindKey<?> key, T resource, int amount,
             StorageTransfer transfer, Transaction root) {
         try (Transaction part = Transaction.open(root)) {
             int room;
@@ -315,7 +317,7 @@ final class PortTransfers {
      * matching indices first, and returns how much moved; 0 when the target has no room, the network holds none or
      * refused the operation, or the target took less than it said. Must be called outside any transaction.
      */
-    static <T extends Resource> long push(ResourceHandler<T> target, StackKey key, T resource, int amount,
+    static <T extends Resource> long push(ResourceHandler<T> target, KindKey<?> key, T resource, int amount,
             StorageTransfer transfer) {
         LegacyDirect<T> portDirect = LegacyDirect.of(target);
         if (portDirect != null) {

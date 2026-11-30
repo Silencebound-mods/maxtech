@@ -73,7 +73,7 @@ final class StorageIndex implements StorageContents {
      * read what appeared since their last run instead of walking every key. Holds at most {@link #APPEARED_LIMIT}; when
      * full it is emptied, and a reader whose position fell behind {@link #appearedStart()} walks every key once.
      */
-    private final ObjectArrayList<StackKey> appeared = new ObjectArrayList<>();
+    private final ObjectArrayList<KindKey<?>> appeared = new ObjectArrayList<>();
     /** The log position of {@code appeared}'s first key. */
     private long appearedBase;
 
@@ -172,11 +172,12 @@ final class StorageIndex implements StorageContents {
         StackKey stack = StorageKeys.stack(key);
         long total = keys.add(id, delta);
         if (total > 0 && total == delta && stack != null) {
+            KindKey<?> interned = keys.key(id);
             if (appeared.size() >= APPEARED_LIMIT) {
                 appearedBase += appeared.size();
                 appeared.clear();
             }
-            appeared.add(stack);
+            appeared.add(interned == null ? key : interned);
         }
         if (key.kind() == ResourceKinds.FLUID) {
             fluidTotal += delta;
@@ -389,7 +390,7 @@ final class StorageIndex implements StorageContents {
     }
 
     /** The key at log position {@code position}, between {@link #appearedStart()} and {@link #appearedEnd()}. */
-    StackKey appeared(long position) {
+    KindKey<?> appeared(long position) {
         return appeared.get((int) (position - appearedBase));
     }
 

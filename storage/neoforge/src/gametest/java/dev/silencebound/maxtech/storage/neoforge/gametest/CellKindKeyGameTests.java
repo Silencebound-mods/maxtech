@@ -18,6 +18,10 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import net.minecraft.tags.FluidTags;
+import java.util.Optional;
+import dev.silencebound.maxtech.storage.registry.ModDataComponents;
+import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.cell.CellBytes;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -80,6 +84,7 @@ public final class CellKindKeyGameTests {
         test("kindkey_cell_bytes_of_wrong_length_ignored", CellKindKeyGameTests::bytesOfWrongLengthIgnored);
         test("kindkey_cell_kept_bytes_mixed_entries", CellKindKeyGameTests::keptBytesMixedEntries);
         test("kindkey_cell_mod_returns_within_capacity", CellKindKeyGameTests::modReturnsWithinCapacity);
+        test("kindkey_cell_filter_old_format_loads", CellKindKeyGameTests::filterOldFormatLoads);
     }
 
     private CellKindKeyGameTests() {
@@ -137,6 +142,50 @@ public final class CellKindKeyGameTests {
             }
         }
         throw new GameTestAssertException("no saved cell " + id);
+    }
+
+    /**
+     * A cell item whose filter was saved with stack keys (before KindKey part b2) loads, through the item component's
+     * codec, with the same entries as kind keys, and saves them back as kind keys.
+     */
+    private static void filterOldFormatLoads(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellFilter filter = new CellFilter(List.of(CellFilter.Entry.of(COBBLE),
+                new CellFilter.Entry(WATER, Optional.of(FluidTags.WATER.location()))), true, true);
+        CellData data = data(CellContent.ITEM_TYPE.get(), 41).withFilter(filter);
+        Codec<CellData> codec = ModDataComponents.CELL.get().codecOrThrow();
+        Tag saved = codec.encodeStart(ops, data).getOrThrow();
+        int rewritten = toStackKeys(saved);
+        helper.assertValueEqual(rewritten, 2, "entries rewritten to the old format");
+        CellData loaded = codec.parse(ops, saved).getOrThrow();
+        helper.assertValueEqual(loaded.filter(), filter, "filter after loading the old format");
+        helper.assertTrue(loaded.filter().kept().isEmpty(), "nothing kept");
+        Tag again = codec.encodeStart(ops, loaded).getOrThrow();
+        helper.assertValueEqual(toStackKeys(again), 2, "saved back as kind keys");
+        helper.succeed();
+    }
+
+    /** Rewrites every kind key in {@code tag} to {@code StackKey.CODEC}'s format, in place; how many it rewrote. */
+    private static int toStackKeys(Tag tag) {
+        int count = 0;
+        if (tag instanceof CompoundTag compound) {
+            String kind = Nbt.getStringOr(compound, KindKey.KIND_FIELD, "");
+            if (kind.equals("maxtech_lib:item") || kind.equals("maxtech_lib:fluid")) {
+                compound.putString(KindKey.KIND_FIELD, kind.substring("maxtech_lib:".length()));
+                count++;
+            }
+            for (String name : compound.getAllKeys()) {
+                Tag child = compound.get(name);
+                if (child != null) {
+                    count += toStackKeys(child);
+                }
+            }
+        } else if (tag instanceof ListTag list) {
+            for (Tag child : list) {
+                count += toStackKeys(child);
+            }
+        }
+        return count;
     }
 
     /**

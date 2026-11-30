@@ -656,7 +656,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
             return -1;
         }
         try (Transaction root = Transaction.openRoot()) {
-            long stored = transfer.insert(stack, want, root);
+            long stored = transfer.insert(key, want, root);
             if (stored <= 0 || cell.extract(key, stored, root) != stored) {
                 return 0;
             }
@@ -682,7 +682,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
             if (room <= 0) {
                 return -1;
             }
-            long taken = transfer.extract(stack, room, root);
+            long taken = transfer.extract(key, room, root);
             if (taken <= 0) {
                 return 0;
             }

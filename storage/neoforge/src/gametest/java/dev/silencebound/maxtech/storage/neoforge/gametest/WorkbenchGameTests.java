@@ -15,6 +15,8 @@ import dev.silencebound.maxtech.lib.shim.transfer.bridge.Capabilities;
 import dev.silencebound.maxtech.lib.shim.transfer.energy.EnergyHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
@@ -240,8 +242,8 @@ public final class WorkbenchGameTests {
         menu.setCarried(ItemStack.EMPTY);
         CellFilter filter = CellGameTests.data(helper, menu.cell()).filter();
         helper.assertValueEqual(filter.entries().size(), 2, "entries");
-        helper.assertValueEqual(filter.entries().get(0).key(), COBBLE, "first entry");
-        helper.assertValueEqual(filter.entries().get(1).key().kind(), StackKey.Kind.FLUID, "bucket names its fluid");
+        helper.assertValueEqual(filter.entries().get(0).key(), StorageKeys.of(COBBLE), "first entry");
+        helper.assertValueEqual(filter.entries().get(1).key().kind(), ResourceKinds.FLUID, "bucket names its fluid");
         click(menu, player, CellWorkbenchMenu.FIRST_FILTER, 1);
         helper.assertTrue(CellGameTests.data(helper, menu.cell()).filter().entries().get(0).tag().isPresent(),
                 "right click gave no tag");

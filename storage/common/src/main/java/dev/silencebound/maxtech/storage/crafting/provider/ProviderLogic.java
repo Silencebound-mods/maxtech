@@ -232,7 +232,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     /** Set by an output pass when the network could operate but took nothing. */
     private boolean refused;
     /** What the last item output operation moved, credited once it committed; reused by every pass. */
-    private final OperationMoves outputMoves = new OperationMoves();
+    private final OperationMoves<StackKey> outputMoves = new OperationMoves<>();
     private int usable = BASE_SLOTS;
     private int inFlight;
     private long lastProgress;

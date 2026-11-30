@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.subnet;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
@@ -23,7 +22,6 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.NetworkView;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -469,8 +467,7 @@ public final class SubnetBlockEntity extends StorageDeviceBlockEntity implements
 
         /** Whether the filter lets {@code key} through; only items and fluids pass (the filter knows those). */
         private boolean allows(KindKey<?> key) {
-            StackKey stack = StorageKeys.stack(key);
-            return stack != null && filter.allows(stack);
+            return filter.allows(key);
         }
 
         private void forward(KindKey<?> key, long delta) {
