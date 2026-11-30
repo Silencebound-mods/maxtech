@@ -2,14 +2,18 @@ package dev.silencebound.maxtech.lib.transfer;
 
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.transfer.PortFaceMode;
+import dev.silencebound.maxtech.lib.api.transfer.PortFaces;
 import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
+import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One resource kind of a {@link LibTransferPort}: its buffers, a neighbour cache per active face, the round-robin
@@ -72,5 +76,95 @@ abstract class PortChannel {
     final long perOp(long playerCap) {
         long amount = Math.min(configPerOp(), ownerCap);
         return playerCap > 0 ? Math.min(amount, playerCap) : amount;
+    }
+
+    /** How a channel caches its partner beside a face: the item, FE or kind lookup. */
+    @FunctionalInterface
+    interface FaceLookup<T> {
+        /** A cache with the rules of {@code BlockLookup.cache} with a validity check and an invalidation listener. */
+        CachedBlockLookup<T> cache(ServerLevel level, BlockPos pos, Direction side, BooleanSupplier isValid,
+                Runnable onInvalidate);
+    }
+
+    /** The neighbour caches of a channel's six faces in {@link #FACES} order; a slot is null while its face is off. */
+    static final class Faces<T> {
+        private final FaceLookup<T> lookup;
+        private final @Nullable Face<T>[] faces;
+
+        @SuppressWarnings("unchecked") // an empty array of this class's own element type
+        Faces(FaceLookup<T> lookup) {
+            this.lookup = lookup;
+            this.faces = (Face<T>[]) new Face<?>[6];
+        }
+
+        /** The cache of face {@code index}, or null while that face is off. */
+        @Nullable
+        Face<T> at(int index) {
+            return faces[index];
+        }
+
+        /** Makes caches for the faces active in {@code packed} that have none; drops those of faces turned off. */
+        void open(LibTransferPort port, ServerLevel level, BlockPos pos, int packed) {
+            for (int i = 0; i < 6; i++) {
+                boolean active = PortFaces.get(packed, FACES[i]) != PortFaceMode.OFF;
+                Face<T> face = faces[i];
+                if (active && face == null) {
+                    faces[i] = new Face<>(port, lookup, level, pos.relative(FACES[i]), FACES[i].getOpposite());
+                } else if (!active && face != null) {
+                    face.live = false;
+                    faces[i] = null;
+                }
+            }
+        }
+
+        /** Drops every cache. */
+        void close() {
+            for (int i = 0; i < 6; i++) {
+                Face<T> face = faces[i];
+                if (face != null) {
+                    face.live = false;
+                    faces[i] = null;
+                }
+            }
+        }
+
+        /**
+         * Replaces the stale cache {@code old} of face {@code index} with a new one; only while the port is started.
+         */
+        Face<T> renew(LibTransferPort port, int index, Face<T> old) {
+            old.live = false;
+            Face<T> face = new Face<>(port, lookup, port.level(), port.neighbourPos(index), FACES[index].getOpposite());
+            faces[index] = face;
+            return face;
+        }
+    }
+
+    /**
+     * The neighbour cache of one active face, with its own validity so a face turned off or a stopped port never hears
+     * from its old cache. The level keeps the listener weakly; the channel keeps the face.
+     */
+    static final class Face<T> implements BooleanSupplier, Runnable {
+        private final LibTransferPort port;
+        final CachedBlockLookup<T> lookup;
+        boolean live = true;
+        /** The neighbour was seen outside full status: the cache may be stale, make a new one when it is back. */
+        boolean stale;
+
+        Face(LibTransferPort port, FaceLookup<T> lookup, ServerLevel level, BlockPos pos, Direction side) {
+            this.port = port;
+            this.lookup = lookup.cache(level, pos, side, this, this);
+        }
+
+        @Override
+        public boolean getAsBoolean() {
+            return live;
+        }
+
+        @Override
+        public void run() {
+            if (live) {
+                port.wakeForEvent();
+            }
+        }
     }
 }
