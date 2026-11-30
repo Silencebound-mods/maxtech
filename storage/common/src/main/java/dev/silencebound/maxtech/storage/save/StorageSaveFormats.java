@@ -109,7 +109,7 @@ public final class StorageSaveFormats {
      * The stamp makes it run once. Other block entities pass through.
      */
     public static final MigrationStep FE_TO_MU = StorageSaveFormats::feToMu;
-    /** The cell storage's saved data ({@code data/maxtech_storage/cells.dat}). */
+    /** The cell storage's single saved data file before the split ({@code data/maxtech_storage_cells.dat}). */
     static final ResourceLocation CELLS = ResourceLocation.fromNamespaceAndPath("maxtech_storage", "cells");
     /**
      * Saved data version 1 to 2 (ADR-0017): the cell storage saves its keys as Lib's kind keys. A key's {@code kind}

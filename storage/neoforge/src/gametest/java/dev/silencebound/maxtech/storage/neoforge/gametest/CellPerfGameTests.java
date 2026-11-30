@@ -42,8 +42,9 @@ import org.slf4j.Logger;
 
 /**
  * Saving 100 changed cells (PRD 7.2, Performance: the perf GameTests): a storage of 1,000 cells of 64 kinds each (a
- * quarter of them with components), of which 100 change before each save. The median time to encode the save must stay
- * under budget, and only the changed cells may be encoded. Runs on its own storage, not the level's, in its own batch.
+ * quarter of them with components), of which 100 change before each save. The median time to encode the save (the files
+ * of the changed cells, as a save does) must stay under budget, and only the changed cells may be encoded. Runs on its
+ * own storage, not the level's, in its own batch.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CellPerfGameTests {
@@ -107,24 +108,31 @@ public final class CellPerfGameTests {
         }
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
         long start = System.nanoTime();
-        CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
+        storage.encodeChangedShardsForTests(ops);
         long full = System.nanoTime() - start;
         helper.assertValueEqual(storage.lastEncodedCells(), CELLS, "cells in the first save");
+        // For comparison only: the same changes saved as one file, as before the cells were split.
+        long single = changedSaves(helper, storage, cells, keys, ops, true);
 
         PerfBudget.measureUnder(helper, SAVE, BUDGET_NANOS, () -> {
-            long median = changedSaves(helper, storage, cells, keys, ops);
+            long median = changedSaves(helper, storage, cells, keys, ops, false);
             LOGGER.info(
-                    "{}: {} cells of {} kinds; full save {} ms, {} changed cells {} ms (median of {}, budget {} ms).",
-                    SAVE, CELLS, KINDS, millis(full), CHANGED, millis(median), ROUNDS, millis(BUDGET_NANOS));
+                    "{}: {} cells of {} kinds; full save {} ms, {} changed cells {} ms (median of {}, budget {} ms; as one"
+                            + " file {} ms).",
+                    SAVE, CELLS, KINDS, millis(full), CHANGED, millis(median), ROUNDS, millis(BUDGET_NANOS),
+                    millis(single));
             return median;
         }, median -> "Saving " + CHANGED + " changed cells takes " + millis(median) + " ms, over the "
                 + millis(BUDGET_NANOS) + " ms budget");
         helper.succeed();
     }
 
-    /** {@link #ROUNDS} saves after changing {@link #CHANGED} cells each; the median save time. */
+    /**
+     * {@link #ROUNDS} saves after changing {@link #CHANGED} cells each, of the changed files or as one file; the median
+     * save time.
+     */
     private static long changedSaves(GameTestHelper helper, CellStorage storage, List<CellInventory> cells,
-            List<StackKey> keys, RegistryOps<Tag> ops) {
+            List<StackKey> keys, RegistryOps<Tag> ops, boolean singleFile) {
         long[] times = new long[ROUNDS];
         for (int round = 0; round < ROUNDS; round++) {
             for (int i = 0; i < CHANGED; i++) {
@@ -135,7 +143,11 @@ public final class CellPerfGameTests {
                 }
             }
             long start = System.nanoTime();
-            CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
+            if (singleFile) {
+                CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
+            } else {
+                storage.encodeChangedShardsForTests(ops);
+            }
             times[round] = System.nanoTime() - start;
             helper.assertValueEqual(storage.lastEncodedCells(), CHANGED, "cells encoded in round " + round);
         }
