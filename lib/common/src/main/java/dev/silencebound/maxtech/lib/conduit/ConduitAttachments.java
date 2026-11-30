@@ -1,12 +1,12 @@
 package dev.silencebound.maxtech.lib.conduit;
 
+import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.platform.LifecycleEvents;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import java.util.IdentityHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 public final class ConduitAttachments {
     /** The ticket level of a chunk at full status; lower is more loaded. */
     private static final int FULL_LEVEL = 33;
-    private static final IdentityHashMap<ServerLevel, Waits> LEVELS = new IdentityHashMap<>();
+    private static final LevelState.Slot<Waits> LEVELS = LevelState.slot(level -> new Waits());
 
     private ConduitAttachments() {
     }
@@ -41,18 +41,16 @@ public final class ConduitAttachments {
             }
         });
         lifecycle.onServerLevelTickEnd(ConduitAttachments::tickLevel);
-        lifecycle.onServerLevelUnloaded(LEVELS::remove);
-        lifecycle.onServerStopped(server -> LEVELS.clear());
     }
 
-    /** Lists the conduit at {@code pos} under the chunks across the borders it sits on, if any. */
-    static void track(ServerLevel level, BlockPos pos) {
+    /** Lists the conduit at {@code pos} under the chunks across the borders it sits on, if any. Lib-internal. */
+    public static void track(ServerLevel level, BlockPos pos) {
         int x = pos.getX();
         int z = pos.getZ();
         if (!onBorder(x) && !onBorder(z)) {
             return;
         }
-        Waits waits = LEVELS.computeIfAbsent(level, l -> new Waits());
+        Waits waits = LEVELS.get(level);
         long packed = pos.asLong();
         forEachFacedChunk(x, z, chunk -> {
             LongArrayList conduits = waits.byChunk.computeIfAbsent(chunk, c -> new LongArrayList(1));
@@ -66,7 +64,7 @@ public final class ConduitAttachments {
     static void untrack(ServerLevel level, BlockPos pos) {
         int x = pos.getX();
         int z = pos.getZ();
-        Waits waits = LEVELS.get(level);
+        Waits waits = LEVELS.getIfPresent(level);
         if (waits == null || (!onBorder(x) && !onBorder(z))) {
             return;
         }
@@ -100,7 +98,7 @@ public final class ConduitAttachments {
     }
 
     private static void arrived(ServerLevel level, long chunk) {
-        Waits waits = LEVELS.get(level);
+        Waits waits = LEVELS.getIfPresent(level);
         if (waits != null && waits.byChunk.containsKey(chunk)) {
             // Back before the end of the tick: the arrival compares against what the conduits still hold.
             waits.left.remove(chunk);
@@ -109,7 +107,7 @@ public final class ConduitAttachments {
     }
 
     private static void left(ServerLevel level, long chunk) {
-        Waits waits = LEVELS.get(level);
+        Waits waits = LEVELS.getIfPresent(level);
         if (waits != null && waits.byChunk.containsKey(chunk)) {
             waits.arrived.remove(chunk);
             waits.left.add(chunk);
@@ -120,7 +118,7 @@ public final class ConduitAttachments {
     // chunk
     // that left is unreadable once its ticket level passed full, before the event, so it needs no wait.
     private static void tickLevel(ServerLevel level) {
-        Waits waits = LEVELS.get(level);
+        Waits waits = LEVELS.getIfPresent(level);
         if (waits == null || (waits.arrived.isEmpty() && waits.left.isEmpty())) {
             return;
         }

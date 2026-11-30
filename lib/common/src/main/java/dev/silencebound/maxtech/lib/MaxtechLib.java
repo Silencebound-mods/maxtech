@@ -25,6 +25,7 @@ import dev.silencebound.maxtech.lib.highlight.Highlights;
 import dev.silencebound.maxtech.lib.inventory.LibInventoryFactory;
 import dev.silencebound.maxtech.lib.machine.LibMachineProcess;
 import dev.silencebound.maxtech.lib.machine.MachineTasks;
+import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.network.NetworkBootstrap;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.profile.LibProfiler;
@@ -72,6 +73,7 @@ public final class MaxtechLib {
         ModContent.init();
         Highlights.register();
         CraftingGridMenus.register();
+        LevelState.bootstrap();
         NetworkBootstrap.bootstrap();
         ConduitAttachments.bootstrap();
         LevelTasks.bootstrap();

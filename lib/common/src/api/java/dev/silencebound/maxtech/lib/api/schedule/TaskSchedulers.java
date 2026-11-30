@@ -8,7 +8,7 @@ import org.jetbrains.annotations.ApiStatus;
  * Groups in the {@link TaskScheduler} of each server level, which Lib owns and runs from the level tick after the
  * networks; addons never tick a scheduler themselves. An owner that runs budgeted work in a level gets a group with
  * {@code TaskSchedulers.newGroup(level)}, with Lib's configured per-owner budgets ({@code scheduler.ownerBudgetMicros},
- * {@code scheduler.ownerOpsPerTick}). Schedulers and their groups die with the server; an owner makes a new group when
+ * {@code scheduler.ownerOpsPerTick}). Schedulers and their groups die with their level; an owner makes a new group when
  * its level loads again. Server thread only.
  */
 public final class TaskSchedulers {
