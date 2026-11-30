@@ -17,7 +17,7 @@ Reference mods are for understanding approaches. Do not copy code; licenses diff
 
 ## Minecraft sources
 
-The patched Minecraft sources are in any checkout's `<mod>/neoforge/build/moddev/artifacts/minecraft-patched-26.1.2.109-sources.jar` (read with `unzip -p <jar> net/minecraft/...`). A fresh worktree has none until its first build, so read the main checkout's copy.
+The patched Minecraft sources are in any checkout's `<mod>/neoforge/build/moddev/artifacts/neoforge-21.1.268-sources.jar` (read with `unzip -p <jar> net/minecraft/...`). A fresh worktree has none until its first build, so read the main checkout's copy.
 
 ## Worktree agents
 

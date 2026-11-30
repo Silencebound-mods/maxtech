@@ -20,9 +20,9 @@ builds on Lib's public api only; its rules: `farms/CLAUDE.md`.
 scripts/pr.sh merge <pr>                         # wait for green CI and squash-merge (run in the background)
 ```
 
-The optional-mod dev flags (`-PwithAe2`, `-PwithRs`, `-PwithRei`,
-`-PwithFtbChunks`, `-PwithJei`) and `runScreenshots` are gone from main with the compat they served; they return with
-compat (`-PwithCurios=true`, `-PwithKubeJs=true` and `-PwithCc=true` are back). `-Pgametest` picks a namespace only (`maxtech_storage:*`), not a prefix.
+Optional mods join the dev runs only with their flag: `-PwithAe2`, `-PwithRs`, `-PwithRei`, `-PwithJei`, `-PwithCurios`,
+`-PwithKubeJs`, `-PwithCc` (each `=true`). `-PwithFtbChunks` and `runScreenshots` are not on 1.21.1 yet. `-Pgametest`
+picks a namespace only (`maxtech_storage:*`), not a prefix.
 
 ## Facts that bite
 
