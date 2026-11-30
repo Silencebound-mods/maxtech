@@ -3208,10 +3208,25 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return operate(insert, index.kindKey(id, key), id, amount, transaction, transfer);
     }
 
-    /** {@link #operate} for a device's kind key: one lookup finds its id. */
+    /**
+     * {@link #operate} for a device's kind key: one lookup finds its id, none right after {@link #kindKey(StackKey)}.
+     */
     long operateKind(boolean insert, KindKey<?> key, long amount, TransactionContext transaction,
             LinkTransfer transfer) {
-        return operate(insert, key, index.rawId(key), amount, transaction, transfer);
+        return operate(insert, key, idOf(key), amount, transaction, transfer);
+    }
+
+    /**
+     * The id of {@code key}: the one {@link #kindKey(StackKey)} found last when {@code key} is the instance it handed
+     * out and still interned under it (a port's import looks the key up, then moves it), else one lookup.
+     */
+    // The interned instance is compared by identity: only that instance can be checked without hashing.
+    @SuppressWarnings("ReferenceEquality")
+    private int idOf(KindKey<?> key) {
+        if (key == lastLookedUp && lastLookedUpId >= 0 && index.kindKey(lastLookedUpId) == key) {
+            return lastLookedUpId;
+        }
+        return index.rawId(key);
     }
 
     /** The kind key the network's index interned under {@code id}; {@code null} for an id not in use. */
@@ -3224,8 +3239,16 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * cache, so repeated calls allocate nothing. For code that still holds stack keys; an adapter until KindKey part e.
      */
     public KindKey<?> kindKey(StackKey key) {
-        return index.kindKey(index.rawId(key), key);
+        int id = index.rawId(key);
+        KindKey<?> found = index.kindKey(id, key);
+        lastLookedUp = found;
+        lastLookedUpId = id;
+        return found;
     }
+
+    /** The key {@link #kindKey(StackKey)} handed out last and its id (-1 when it was not interned). */
+    private @Nullable KindKey<?> lastLookedUp;
+    private int lastLookedUpId = -1;
 
     /** {@link #insert} for {@code player}, who a ledger module records it for; see {@link NetworkActor}. */
     public long insert(StackKey key, long amount, TransactionContext transaction, Player player) {

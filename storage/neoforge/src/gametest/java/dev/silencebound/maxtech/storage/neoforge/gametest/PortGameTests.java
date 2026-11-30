@@ -2,6 +2,10 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.storage.port.PortFilter;
+import dev.silencebound.maxtech.storage.port.MatchMode;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
@@ -112,6 +116,7 @@ public final class PortGameTests {
         register("port_recipes_craft", PortGameTests::recipesCraft);
         register("port_import_through_controller_join", PortGameTests::importThroughControllerJoin);
         register("port_kindkey_transfer_moves_items_and_fluids_only", PortGameTests::kindKeyTransfer);
+        register("port_kindkey_filter_tag_and_mod_by_kind", PortGameTests::kindKeyTagAndMod);
     }
 
     private PortGameTests() {
@@ -325,6 +330,42 @@ public final class PortGameTests {
                     helper.assertValueEqual(drive.provider.amount(COBBLE), 6L, "cobblestone after the operation");
                     helper.assertValueEqual(network.operations(), operations + 2, "operations after the operation");
                 }).thenSucceed();
+    }
+
+    /**
+     * A port filter's tag and mod entries on kind keys: a tag entry matches what its tag holds of its own kind, a mod
+     * entry what its mod adds of its own kind; neither reaches the other kind, even of the same mod.
+     */
+    private static void kindKeyTagAndMod(GameTestHelper helper) {
+        PortFilter filter = port(helper, PortMode.IMPORT).filter();
+        KindKey<?> birch = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
+        KindKey<?> planks = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+        KindKey<?> dirt = StorageKeys.of(DIRT);
+        KindKey<?> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
+        KindKey<?> lava = StorageKeys.of(FluidKey.of(Fluids.LAVA));
+        filter.setItem(0, new ItemStack(Items.OAK_LOG));
+        filter.setMatch(0, MatchMode.TAG, ItemTags.LOGS.location());
+        helper.assertValueEqual(filter.mode(0), MatchMode.TAG, "tag mode");
+        helper.assertTrue(filter.acceptsKey(birch), "birch log by the logs tag");
+        helper.assertFalse(filter.acceptsKey(planks), "planks by the logs tag");
+        helper.assertFalse(filter.acceptsKey(water), "water by an item tag");
+        filter.setItem(0, ItemStack.EMPTY);
+        filter.setItem(0, new ItemStack(Items.STONE));
+        filter.setMatch(0, MatchMode.MOD, null);
+        helper.assertTrue(filter.acceptsKey(dirt), "dirt by Minecraft's items");
+        helper.assertFalse(filter.acceptsKey(water), "water by Minecraft's items");
+        filter.setItem(0, ItemStack.EMPTY);
+        filter.setItem(0, new ItemStack(Items.LAVA_BUCKET));
+        filter.setMatch(0, MatchMode.MOD, null);
+        helper.assertTrue(filter.acceptsKey(lava), "lava by Minecraft's fluids");
+        helper.assertTrue(filter.acceptsKey(water), "water by Minecraft's fluids");
+        helper.assertFalse(filter.acceptsKey(dirt), "dirt by Minecraft's fluids");
+        filter.setMatch(0, MatchMode.TAG, FluidTags.LAVA.location());
+        helper.assertValueEqual(filter.mode(0), MatchMode.TAG, "fluid tag mode");
+        helper.assertTrue(filter.acceptsKey(lava), "lava by the lava tag");
+        helper.assertFalse(filter.acceptsKey(water), "water by the lava tag");
+        helper.assertFalse(filter.acceptsKey(StorageKeys.of(ItemKey.of(Items.LAVA_BUCKET))), "the bucket item");
+        helper.succeed();
     }
 
     /**

@@ -54,6 +54,15 @@ public interface StorageTransfer {
      */
     long insert(KindKey<?> key, long amount, TransactionContext transaction);
 
+    /**
+     * The kind key to move {@code key} as: the network's interned one, so the move that follows finds it without a
+     * second lookup ({@link NetworkState#kindKey(StackKey)}). For a device that reads stack keys off a foreign
+     * inventory; allocates nothing for a key the network holds or tried recently.
+     */
+    default KindKey<?> kindKey(StackKey key) {
+        return network().kindKey(key);
+    }
+
     /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
     default long insert(StackKey key, long amount, TransactionContext transaction) {
         return insert(StorageKeys.of(key), amount, transaction);

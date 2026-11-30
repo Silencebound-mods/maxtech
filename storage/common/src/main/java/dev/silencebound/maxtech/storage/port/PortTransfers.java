@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 // PLATFORM-LEAK: every port move is a NeoForge transfer transaction against the real handlers (PRD 7.2).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
@@ -46,7 +46,7 @@ final class PortTransfers {
             if (available <= 0) {
                 return 0;
             }
-            KindKey<?> key = StorageKeys.of(resource);
+            KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
             long stored = transfer.insert(key, available, root);
             if (stored <= 0) {
                 return 0;
@@ -120,7 +120,7 @@ final class PortTransfers {
                             || !filter.accepts(resource)) {
                         continue;
                     }
-                    KindKey<?> key = StorageKeys.of(resource);
+                    KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
                     long part = pullPart(source, index, resource, key, (int) (budget - moved), transfer, root);
                     if (part > 0) {
                         moved += part;

@@ -11,7 +11,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -111,7 +111,7 @@ final class PortDirectMoves {
 
     /** {@link PortTransfers#pull} on a direct handler. */
     static <T extends Resource> long pull(LegacyDirect<T> source, T resource, int amount, StorageTransfer transfer) {
-        KindKey<?> key = StorageKeys.of(resource);
+        KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
         int moved = amount <= 0 ? 0 : from(source, resource, key, amount, transfer);
         if (moved > 0) {
             transfer.network().transferred(key, moved);
@@ -191,7 +191,7 @@ final class PortDirectMoves {
                             || !filter.accepts(resource)) {
                         continue;
                     }
-                    KindKey<?> key = StorageKeys.of(resource);
+                    KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
                     int part = LegacyForeignLast.from(direct, new Network<>(key, transfer), resource,
                             (int) Math.min(budget - moved, Integer.MAX_VALUE), root);
                     if (part > 0) {

@@ -15,6 +15,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMaps;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 // PLATFORM-LEAK: a storage bus moves through the mounted inventory's NeoForge transfer handlers inside the caller's
 // transaction (PRD 7.2: every move is a transaction against the real handler).
@@ -88,6 +89,11 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     private final LegacyDirectJournal direct = new LegacyDirectJournal();
     /** What the network was told the inventory holds: the last look, changed since by committed moves. */
     private Object2LongOpenHashMap<KindKey<?>> seen = new Object2LongOpenHashMap<>();
+    /**
+     * The kind key of each stack key a look found, so a look builds only a stack key for a resource it saw before; keys
+     * the last look no longer found leave it.
+     */
+    private final Object2ObjectOpenHashMap<StackKey, KindKey<?>> kinds = new Object2ObjectOpenHashMap<>();
     /** The next look, swapped with {@link #seen}. */
     private Object2LongOpenHashMap<KindKey<?>> fresh = new Object2LongOpenHashMap<>();
     /** The moves of the open transactions, oldest first; a snapshot is the log's size. */
@@ -331,6 +337,10 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         }
         for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(seen)) {
             if (!fresh.containsKey(entry.getKey())) {
+                StackKey stack = StorageKeys.stack(entry.getKey());
+                if (stack != null) {
+                    kinds.remove(stack);
+                }
                 changed = true;
                 if (current != null) {
                     current.changed(entry.getKey(), -entry.getLongValue());
@@ -352,7 +362,13 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
             }
             long amount = handler.getAmountAsLong(index);
             if (amount > 0 && filter.accepts(resource)) {
-                fresh.addTo(StorageKeys.of(resource), amount);
+                StackKey stack = StackKeys.of(resource);
+                KindKey<?> key = kinds.get(stack);
+                if (key == null) {
+                    key = StorageKeys.of(stack);
+                    kinds.put(stack, key);
+                }
+                fresh.addTo(key, amount);
             }
         }
     }
@@ -363,6 +379,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
      */
     void forget() {
         seen.clear();
+        kinds.clear();
         visible = false;
     }
 

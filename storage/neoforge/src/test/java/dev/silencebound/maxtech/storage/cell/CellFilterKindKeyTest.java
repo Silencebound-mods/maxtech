@@ -18,7 +18,11 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import org.junit.jupiter.api.Test;
@@ -33,6 +37,7 @@ class CellFilterKindKeyTest {
     private static final FluidKey WATER = FluidKey.of(Fluids.WATER);
     private static final KindKey<?> COBBLE_KIND = new KindKey<>(ResourceKinds.ITEM, COBBLE);
     private static final KindKey<?> WATER_KIND = new KindKey<>(ResourceKinds.FLUID, WATER);
+    private static final ItemKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
     private static final KindKey<?> ENERGY = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
 
     /** A filter tag as saved before kind keys: each entry's key in {@link StackKey#CODEC}'s format. */
@@ -45,6 +50,10 @@ class CellFilterKindKeyTest {
         water.put("key", StackKey.CODEC.encodeStart(NbtOps.INSTANCE, WATER).getOrThrow());
         water.putString("tag", FluidTags.WATER.location().toString());
         entries.add(water);
+        CompoundTag planks = new CompoundTag();
+        planks.put("key", StackKey.CODEC.encodeStart(NbtOps.INSTANCE, PLANKS).getOrThrow());
+        planks.putString("tag", ItemTags.PLANKS.location().toString());
+        entries.add(planks);
         for (Tag tag : extra) {
             entries.add(tag);
         }
@@ -76,8 +85,11 @@ class CellFilterKindKeyTest {
     @Test
     void entriesSavedAsStackKeysLoadAsTheirKindKeys() {
         CellFilter filter = decode(oldFilter());
-        assertEquals(List.of(CellFilter.Entry.of(COBBLE_KIND),
-                new CellFilter.Entry(WATER_KIND, Optional.of(FluidTags.WATER.location()))), filter.entries());
+        assertEquals(
+                List.of(CellFilter.Entry.of(COBBLE_KIND),
+                        new CellFilter.Entry(WATER_KIND, Optional.of(FluidTags.WATER.location())), new CellFilter.Entry(
+                                new KindKey<>(ResourceKinds.ITEM, PLANKS), Optional.of(ItemTags.PLANKS.location()))),
+                filter.entries());
         assertTrue(filter.deny(), "deny mode kept");
         assertTrue(filter.kept().isEmpty(), "nothing kept");
     }
@@ -97,7 +109,7 @@ class CellFilterKindKeyTest {
         CompoundTag unknown = unknownEntry();
         CompoundTag energy = energyEntry();
         CellFilter filter = decode(oldFilter(unknown, energy));
-        assertEquals(2, filter.entries().size(), "the item and fluid entries load");
+        assertEquals(3, filter.entries().size(), "the item and fluid entries load");
         assertEquals(List.of(unknown, energy), filter.kept(), "the others are kept as saved");
         Tag saved = CellFilter.CODEC.encodeStart(NbtOps.INSTANCE, filter).getOrThrow();
         ListTag entries = ((CompoundTag) saved).getList("entries", Tag.TAG_COMPOUND);
@@ -124,5 +136,25 @@ class CellFilterKindKeyTest {
         assertFalse(tag.matches(new KindKey<>(ResourceKinds.ITEM, ItemKey.of(Items.WATER_BUCKET))),
                 "a water bucket by a fluid tag");
         assertFalse(tag.voids(unknown), "void overflow destroys an unknown resource");
+    }
+
+    @Test
+    void denyListsExcludeTheirKindKeysOnly() {
+        CellFilter deny = new CellFilter(List.of(CellFilter.Entry.of(COBBLE_KIND), CellFilter.Entry.of(WATER_KIND)),
+                false, true);
+        CellFilter.Matcher matcher = deny.matcher();
+        assertFalse(matcher.accepts(COBBLE_KIND), "a denied item");
+        assertFalse(matcher.accepts(WATER_KIND), "a denied fluid");
+        KindKey<?> stone = new KindKey<>(ResourceKinds.ITEM, ItemKey.of(Items.STONE));
+        KindKey<?> lava = new KindKey<>(ResourceKinds.FLUID, FluidKey.of(Fluids.LAVA));
+        assertTrue(matcher.accepts(stone), "another item");
+        assertTrue(matcher.accepts(lava), "another fluid");
+        assertTrue(matcher.voids(stone), "void overflow of another item");
+        assertFalse(matcher.voids(COBBLE_KIND), "void overflow of a denied item");
+        CellFilter.Matcher fuzzy = deny.withFuzzy(true).matcher();
+        KindKey<?> named = new KindKey<>(ResourceKinds.ITEM, ItemKey.of(Items.COBBLESTONE,
+                DataComponentPatch.builder().set(DataComponents.CUSTOM_NAME, Component.literal("x")).build()));
+        assertFalse(fuzzy.accepts(named), "a named variant of a denied item, fuzzy");
+        assertTrue(deny.matcher().accepts(named), "a named variant of a denied item, exact");
     }
 }
