@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -17,10 +18,10 @@ public final class CraftingDeliveries {
          * Whether a running job on {@code network} waits for {@code key}. Asked on every interface insert, so it must
          * be a lookup; an interface only reports keys some listener expects.
          */
-        boolean expects(NetworkState network, StackKey key);
+        boolean expects(NetworkState network, KindKey<?> key);
 
         /** {@code amount} of {@code key} entered {@code network} from a crafting target; committed. */
-        void delivered(NetworkState network, StackKey key, long amount);
+        void delivered(NetworkState network, KindKey<?> key, long amount);
     }
 
     private static final ObjectArrayList<Listener> LISTENERS = new ObjectArrayList<>(1);
@@ -41,7 +42,7 @@ public final class CraftingDeliveries {
     }
 
     /** Whether some listener waits for {@code key} on {@code network}; false without listeners. */
-    public static boolean expects(NetworkState network, StackKey key) {
+    public static boolean expects(NetworkState network, KindKey<?> key) {
         for (int i = 0; i < LISTENERS.size(); i++) {
             if (LISTENERS.get(i).expects(network, key)) {
                 return true;
@@ -51,12 +52,17 @@ public final class CraftingDeliveries {
     }
 
     /** Reports {@code amount} of {@code key} that entered {@code network}; does nothing for 0 or less. */
-    public static void delivered(NetworkState network, StackKey key, long amount) {
+    public static void delivered(NetworkState network, KindKey<?> key, long amount) {
         if (amount <= 0) {
             return;
         }
         for (int i = 0; i < LISTENERS.size(); i++) {
             LISTENERS.get(i).delivered(network, key, amount);
         }
+    }
+
+    /** {@link #delivered(NetworkState, KindKey, long)} for a stack key; an adapter until KindKey part e. */
+    public static void delivered(NetworkState network, StackKey key, long amount) {
+        delivered(network, network.kindKey(key), amount);
     }
 }

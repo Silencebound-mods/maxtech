@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.pattern;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -46,7 +46,7 @@ public final class PatternReturns {
             PatternOutput output = pattern.outputs().get(o);
             // Exact inputs only: a tag input that happens to accept a different byproduct is no catalyst.
             if (output.guaranteed() && output.amount() >= input.amount()
-                    && input.ingredient() instanceof PatternIngredient.Exact(StackKey key)
+                    && input.ingredient() instanceof PatternIngredient.Exact(KindKey<?> key)
                     && key.equals(output.key())) {
                 return o;
             }

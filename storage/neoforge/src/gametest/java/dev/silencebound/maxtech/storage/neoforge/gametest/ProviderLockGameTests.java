@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -267,10 +269,10 @@ public final class ProviderLockGameTests {
                     CraftingDispatcher.dispatch(network, smelting(), 1, inputs(RAW_IRON, 1), DispatchStrategy.FASTEST),
                     1, "the first batch");
             helper.assertTrue(provider.logic().stuck() == StuckReason.LOCKED_RESULT, "waits for the result");
-            Object2LongOpenHashMap<StackKey> held = inputs(RAW_IRON, 1);
+            Object2LongOpenHashMap<KindKey<?>> held = inputs(RAW_IRON, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, smelting(), 1, held, DispatchStrategy.FASTEST),
                     0, "no second batch before the result");
-            helper.assertValueEqual(held.getLong(RAW_IRON), 1L, "the input stays with the caller");
+            helper.assertValueEqual(held.getLong(StorageKeys.of(RAW_IRON)), 1L, "the input stays with the caller");
             GameTestHelpers.getBlockEntity(helper, MACHINE, BarrelBlockEntity.class).setItem(20,
                     new ItemStack(Items.IRON_INGOT));
         }).thenWaitUntil(() -> helper.assertValueEqual(network(provider, IRON).contents().amount(IRON), 1L,
@@ -469,9 +471,9 @@ public final class ProviderLockGameTests {
         return network;
     }
 
-    private static Object2LongOpenHashMap<StackKey> inputs(StackKey key, long amount) {
-        Object2LongOpenHashMap<StackKey> map = new Object2LongOpenHashMap<>();
-        map.put(key, amount);
+    private static Object2LongOpenHashMap<KindKey<?>> inputs(StackKey key, long amount) {
+        Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
+        map.put(StorageKeys.of(key), amount);
         return map;
     }
 }

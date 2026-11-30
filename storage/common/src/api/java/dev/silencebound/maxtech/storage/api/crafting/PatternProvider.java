@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.api.crafting;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.List;
 import org.jetbrains.annotations.ApiStatus;
@@ -34,8 +34,12 @@ public interface PatternProvider {
      * Hands over the inputs for {@code crafts} crafts of {@code pattern}. All or nothing: either the provider takes
      * every input and returns true, or takes nothing and returns false, so the caller keeps the inputs.
      *
+     * <p>
+     * Since Storage 0.10.0 the inputs are keyed by {@link KindKey} (they were {@code StackKey}s); the keys are items
+     * and fluids only, never energy or unknown resources.
+     *
      * @param inputs
      *            the resolved key for each input with its total amount for all crafts; the caller owns the map
      */
-    boolean push(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs);
+    boolean push(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs);
 }

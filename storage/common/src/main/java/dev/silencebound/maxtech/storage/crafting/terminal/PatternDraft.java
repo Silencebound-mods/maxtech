@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternFaces;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -184,9 +185,13 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
 
     /** One output slot: key, amount per craft and chance. */
     public record Output(StackKey key, long amount, float chance) {
-        public static final Codec<Output> CODEC = PatternCodecs.OUTPUT.xmap(
-                output -> new Output(output.key(), output.amount(), output.chance()),
-                output -> new PatternOutput(output.key, output.amount, output.chance));
+        // The draft holds stack keys until KindKey part c2; an output of another kind is a decode error.
+        public static final Codec<Output> CODEC = PatternCodecs.OUTPUT.flatXmap(output -> {
+            StackKey key = StorageKeys.stack(output.key());
+            return key == null
+                    ? DataResult.error(() -> "not an item or fluid output")
+                    : DataResult.success(new Output(key, output.amount(), output.chance()));
+        }, output -> DataResult.success(new PatternOutput(StorageKeys.of(output.key), output.amount, output.chance)));
 
         public Output {
             amount = Math.clamp(amount, 1, PatternCodecs.MAX_AMOUNT);

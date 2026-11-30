@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -129,9 +131,9 @@ public final class StuckCraftGameTests {
         return network;
     }
 
-    private static Object2LongOpenHashMap<StackKey> inputs(StackKey key, long amount) {
-        Object2LongOpenHashMap<StackKey> map = new Object2LongOpenHashMap<>();
-        map.put(key, amount);
+    private static Object2LongOpenHashMap<KindKey<?>> inputs(StackKey key, long amount) {
+        Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
+        map.put(StorageKeys.of(key), amount);
         return map;
     }
 
@@ -191,8 +193,8 @@ public final class StuckCraftGameTests {
         PatternProviderBlockEntity provider = setUp(helper, 1_000_000, false,
                 processing(List.of(in(RAW_IRON), in(COAL)), IRON));
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
-            Object2LongOpenHashMap<StackKey> given = inputs(RAW_IRON, 1);
-            given.put(COAL, 1);
+            Object2LongOpenHashMap<KindKey<?>> given = inputs(RAW_IRON, 1);
+            given.put(StorageKeys.of(COAL), 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 1, given, DispatchStrategy.FASTEST), 1, "one craft in");
             FurnaceBlockEntity furnace = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),

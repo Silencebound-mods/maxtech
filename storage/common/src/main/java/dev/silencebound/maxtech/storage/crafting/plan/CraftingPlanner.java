@@ -2,11 +2,12 @@ package dev.silencebound.maxtech.storage.crafting.plan;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.concurrent.BackgroundJob;
 import dev.silencebound.maxtech.lib.concurrent.WorkerPool;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
-import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -16,11 +17,14 @@ import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternReturns;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.shim.Remainders;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.Object2LongMaps;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.ArrayList;
@@ -43,6 +47,11 @@ import org.jspecify.annotations.Nullable;
  * on is gone, it plans again, at most {@link #RETRIES} times, then hands over the last result marked stale; the job's
  * start then extracts only what the network holds. Copying the totals is linear in the number of distinct keys; that
  * runs once per request, not per tick.
+ *
+ * <p>
+ * The planner works on the network index's interned {@link KindKey}s (ADR-0017). Requests ({@link Root}) and the
+ * result's first key are still stack keys for the jobs and requests code (KindKey part c2). Only items and fluids are
+ * planned: a pattern with a key of another kind never is, and energy and unknown resources are never in a pattern.
  */
 public final class CraftingPlanner {
     /** Re-plans when the stock moved while planning, before the result is handed over as it is. */
@@ -61,6 +70,8 @@ public final class CraftingPlanner {
      *            the first request's key
      * @param amount
      *            the first request's amount
+     * @param plan
+     *            the planned tree, on the network's kind keys
      * @param patterns
      *            the patterns the steps' pattern ids index
      * @param stale
@@ -69,21 +80,43 @@ public final class CraftingPlanner {
      *            the order list's further requests (M7C item 6), planned after the first in this order; empty for a
      *            single request
      */
-    public record Result(StackKey key, long amount, PlanTree<StackKey> tree, List<CraftingPattern> patterns,
+    public record Result(StackKey key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
             boolean stale, List<Root> more) {
         public Result {
             more = List.copyOf(more);
         }
 
         /** A single request's result. */
-        public Result(StackKey key, long amount, PlanTree<StackKey> tree, List<CraftingPattern> patterns,
+        public Result(StackKey key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
                 boolean stale) {
-            this(key, amount, tree, patterns, stale, List.of());
+            this(key, amount, plan, patterns, stale, List.of());
         }
 
         /** This result marked as planned against stock that has moved since. */
         public Result asStale() {
-            return new Result(key, amount, tree, patterns, true, more);
+            return new Result(key, amount, plan, patterns, true, more);
+        }
+
+        /**
+         * {@link #plan()} on stack keys, a new tree on every call; an adapter for the jobs and requests code until
+         * KindKey part c2. Every key of a plan is an item or a fluid.
+         */
+        public PlanTree<StackKey> tree() {
+            List<PlanTree.Step<StackKey>> steps = new ArrayList<>(plan.steps().size());
+            for (PlanTree.Step<KindKey<?>> step : plan.steps()) {
+                steps.add(new PlanTree.Step<>(step.parent(), step.size(), StorageKeys.requireStack(step.key()),
+                        step.needed(), step.stored(), step.toCraft(), step.missing(), step.crafts(), step.pattern()));
+            }
+            return new PlanTree<>(List.copyOf(steps), stacks(plan.used()), stacks(plan.missing()), plan.failure(),
+                    plan.nodes());
+        }
+
+        private static Object2LongMap<StackKey> stacks(Object2LongMap<KindKey<?>> keys) {
+            Object2LongLinkedOpenHashMap<StackKey> stacks = new Object2LongLinkedOpenHashMap<>(keys.size());
+            for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(keys)) {
+                stacks.put(StorageKeys.requireStack(entry.getKey()), entry.getLongValue());
+            }
+            return Object2LongMaps.unmodifiable(stacks);
         }
 
         /** Every request of the plan, the first one first; the tree has one root per request, in this order. */
@@ -182,12 +215,16 @@ public final class CraftingPlanner {
         private final boolean craftRoot;
         private final Consumer<Result> done;
         private final int attempt;
-        private final StackKey[] keys;
+        /** The requests' keys as the network's kind keys: {@link #key} first, then {@link #more}'s. */
+        private final KindKey<?>[] rootKeys;
+        /** {@link #reserved}'s keys as the network's kind keys. */
+        private final KindKey<?>[] reservedKeys;
+        private final KindKey<?>[] keys;
         private final long[] amounts;
         private final List<CraftingPattern> patterns;
         private final IntList priorities;
         /** Keys generator providers make (M7C item 11), with their highest priority; read-only. */
-        private final Object2IntMap<StackKey> generators;
+        private final Object2IntMap<KindKey<?>> generators;
         private final int nodeCap;
         private final long timeLimitNanos;
         private final int chanceCap;
@@ -202,14 +239,23 @@ public final class CraftingPlanner {
             this.craftRoot = craftRoot;
             this.done = done;
             this.attempt = attempt;
-            StorageContents contents = network.contents();
-            Int2LongMap totals = contents.snapshot().totals();
-            keys = new StackKey[totals.size()];
+            rootKeys = new KindKey<?>[1 + this.more.size()];
+            rootKeys[0] = network.kindKey(key);
+            for (int i = 0; i < this.more.size(); i++) {
+                rootKeys[i + 1] = network.kindKey(this.more.get(i).key());
+            }
+            reservedKeys = new KindKey<?>[this.reserved.size()];
+            for (int i = 0; i < reservedKeys.length; i++) {
+                reservedKeys[i] = network.kindKey(this.reserved.get(i).key());
+            }
+            Int2LongMap totals = network.contents().snapshot().totals();
+            keys = new KindKey<?>[totals.size()];
             amounts = new long[totals.size()];
             int n = 0;
             for (Int2LongMap.Entry entry : totals.int2LongEntrySet()) {
-                StackKey stored = contents.key(entry.getIntKey());
-                if (stored != null) {
+                // The index's interned keys: the stock allocates no key.
+                KindKey<?> stored = network.kindKey(entry.getIntKey());
+                if (stored != null && StorageKeys.movable(stored)) {
                     keys[n] = stored;
                     amounts[n] = entry.getLongValue();
                     n++;
@@ -227,16 +273,17 @@ public final class CraftingPlanner {
         @Override
         public Result compute() {
             long start = System.nanoTime();
-            Object2LongOpenHashMap<StackKey> stock = new Object2LongOpenHashMap<>(keys.length);
+            Object2LongOpenHashMap<KindKey<?>> stock = new Object2LongOpenHashMap<>(keys.length);
             for (int i = 0; i < keys.length && keys[i] != null; i++) {
                 stock.put(keys[i], amounts[i]);
             }
-            for (Root held : reserved) {
-                stock.put(held.key(), Math.max(0, stock.getLong(held.key()) - held.amount()));
+            for (int i = 0; i < reservedKeys.length; i++) {
+                KindKey<?> held = reservedKeys[i];
+                stock.put(held, Math.max(0, stock.getLong(held) - reserved.get(i).amount()));
             }
-            Object2ObjectOpenHashMap<StackKey, List<Planner.Pattern<StackKey>>> byOutput = new Object2ObjectOpenHashMap<>();
+            Object2ObjectOpenHashMap<KindKey<?>, List<Planner.Pattern<KindKey<?>>>> byOutput = new Object2ObjectOpenHashMap<>();
             for (int i = 0; i < patterns.size(); i++) {
-                Planner.Pattern<StackKey> pattern = convert(i, patterns.get(i), stock);
+                Planner.Pattern<KindKey<?>> pattern = convert(i, patterns.get(i), stock);
                 if (pattern != null) {
                     byOutput.computeIfAbsent(pattern.output(), k -> new ArrayList<>()).add(pattern);
                 }
@@ -244,8 +291,8 @@ public final class CraftingPlanner {
             // A generator provider is an infinite source without inputs. It joins its output's list first, so the
             // stable priority sort below keeps it ahead of real patterns with the same priority (owner decision
             // 2026-10-10: generators have a priority; on a tie the generator goes first, it never runs short).
-            for (Object2IntMap.Entry<StackKey> generated : generators.object2IntEntrySet()) {
-                List<Planner.Pattern<StackKey>> options = new ArrayList<>(
+            for (Object2IntMap.Entry<KindKey<?>> generated : generators.object2IntEntrySet()) {
+                List<Planner.Pattern<KindKey<?>>> options = new ArrayList<>(
                         byOutput.getOrDefault(generated.getKey(), List.of()));
                 options.addFirst(
                         new Planner.Pattern<>(PlanTree.GENERATOR, generated.getKey(), 1, 1f, List.of(), List.of()));
@@ -259,66 +306,75 @@ public final class CraftingPlanner {
                     entry.setValue(PatternOrder.order(entry.getValue(), this::priority, this::samePattern));
                 }
             }
-            Planner<StackKey> planner = new Planner<>(stock, k -> byOutput.getOrDefault(k, List.of()),
+            Planner<KindKey<?>> planner = new Planner<>(stock, k -> byOutput.getOrDefault(k, List.of()),
                     new Planner.Limits(nodeCap, start + timeLimitNanos, chanceCap, System::nanoTime));
             if (more.isEmpty()) {
-                return new Result(key, amount, planner.plan(key, amount, craftRoot), patterns, false);
+                return new Result(key, amount, planner.plan(rootKeys[0], amount, craftRoot), patterns, false);
             }
-            List<StackKey> keys = new ArrayList<>(1 + more.size());
+            List<KindKey<?>> keys = List.of(rootKeys);
             long[] amounts = new long[1 + more.size()];
-            keys.add(key);
             amounts[0] = amount;
             for (int i = 0; i < more.size(); i++) {
-                keys.add(more.get(i).key());
                 amounts[i + 1] = more.get(i).amount();
             }
             return new Result(key, amount, planner.plan(keys, amounts, craftRoot), patterns, false, more);
         }
 
         /** The priority of a planner entry: a real pattern's own, or for the generator entry its generators'. */
-        private int priority(Planner.Pattern<StackKey> pattern) {
+        private int priority(Planner.Pattern<KindKey<?>> pattern) {
             return pattern.id() == PlanTree.GENERATOR
                     ? generators.getInt(pattern.output())
                     : priorities.getInt(pattern.id());
         }
 
         /** Whether two entries for one output are the same pattern; the generator entry is only itself. */
-        private boolean samePattern(Planner.Pattern<StackKey> a, Planner.Pattern<StackKey> b) {
+        private boolean samePattern(Planner.Pattern<KindKey<?>> a, Planner.Pattern<KindKey<?>> b) {
             if (a.id() < 0 || b.id() < 0) {
                 return a.id() == b.id();
             }
             return patterns.get(a.id()).equals(patterns.get(b.id()));
         }
 
-        /** The planner's view of pattern {@code id}; null when a tag input matches nothing at all. */
-        private static Planner.@Nullable Pattern<StackKey> convert(int id, CraftingPattern pattern,
-                Object2LongMap<StackKey> stock) {
-            List<Planner.Input<StackKey>> inputs = new ArrayList<>(pattern.inputs().size());
+        /**
+         * The planner's view of pattern {@code id}; null when a tag input matches nothing at all, or when the pattern
+         * makes or takes a key the network cannot move (only items and fluids are planned).
+         */
+        private static Planner.@Nullable Pattern<KindKey<?>> convert(int id, CraftingPattern pattern,
+                Object2LongMap<KindKey<?>> stock) {
+            PatternOutput main = pattern.mainOutput();
+            if (!StorageKeys.movable(main.key())) {
+                return null;
+            }
+            List<Planner.Input<KindKey<?>>> inputs = new ArrayList<>(pattern.inputs().size());
             // Most patterns leave no remainder: the list is made for the first one.
             @Nullable
-            List<Planner.Remainder<StackKey>> remainders = null;
+            List<Planner.Remainder<KindKey<?>>> remainders = null;
             for (int i = 0; i < pattern.inputs().size(); i++) {
                 PatternInput input = pattern.inputs().get(i);
-                List<StackKey> candidates = candidates(input.ingredient(), stock);
+                if (input.ingredient() instanceof PatternIngredient.Exact exact && !StorageKeys.movable(exact.key())) {
+                    return null;
+                }
+                List<KindKey<?>> candidates = candidates(input.ingredient(), stock);
                 if (candidates.isEmpty()) {
                     return null;
                 }
                 // Marked returned, or a catalyst the recipe lists as an output too (M7C item 3).
                 boolean returned = PatternReturns.returned(pattern, i);
                 inputs.add(new Planner.Input<>(candidates, input.amount(), returned));
-                if (!returned && PatternTable.hasRemainders(pattern) && candidates.getFirst() instanceof ItemKey item) {
+                if (!returned && PatternTable.hasRemainders(pattern)
+                        && candidates.getFirst().key() instanceof ItemKey item) {
                     ItemStackTemplate remainder = Remainders.of(item.toStack(1));
                     if (remainder != null) {
                         if (remainders == null) {
                             remainders = new ArrayList<>(1);
                         }
-                        remainders.add(
-                                new Planner.Remainder<>(ItemKey.of(remainder.item().value(), remainder.components()),
-                                        remainder.count() * input.amount()));
+                        remainders.add(new Planner.Remainder<>(
+                                new KindKey<>(ResourceKinds.ITEM,
+                                        ItemKey.of(remainder.item().value(), remainder.components())),
+                                remainder.count() * input.amount()));
                     }
                 }
             }
-            PatternOutput main = pattern.mainOutput();
             return new Planner.Pattern<>(id, main.key(), main.amount(), main.chance(), inputs,
                     remainders == null ? List.of() : remainders);
         }
@@ -328,36 +384,36 @@ public final class CraftingPlanner {
          * tag's first entry, so a shortfall names something. Tag checks read the registries' bound tags, which do not
          * change outside a reload.
          */
-        private static List<StackKey> candidates(PatternIngredient ingredient, Object2LongMap<StackKey> stock) {
+        private static List<KindKey<?>> candidates(PatternIngredient ingredient, Object2LongMap<KindKey<?>> stock) {
             if (ingredient instanceof PatternIngredient.Exact exact) {
                 return List.of(exact.key());
             }
-            List<StackKey> matches = new ArrayList<>();
-            for (StackKey stored : stock.keySet()) {
+            List<KindKey<?>> matches = new ArrayList<>();
+            for (KindKey<?> stored : stock.keySet()) {
                 if (ingredient.matches(stored)) {
                     matches.add(stored);
                 }
             }
-            Optional<StackKey> first = firstOfTag(ingredient);
+            Optional<KindKey<?>> first = firstOfTag(ingredient);
             if (first.isPresent() && !matches.contains(first.get())) {
                 matches.add(first.get());
             }
             return matches;
         }
 
-        private static Optional<StackKey> firstOfTag(PatternIngredient ingredient) {
+        private static Optional<KindKey<?>> firstOfTag(PatternIngredient ingredient) {
             if (ingredient instanceof PatternIngredient.ItemTag tag) {
                 Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag.tag());
                 if (set.isPresent()) {
                     for (Holder<Item> holder : set.get()) {
-                        return Optional.of(ItemKey.of(holder.value()));
+                        return Optional.of(new KindKey<>(ResourceKinds.ITEM, ItemKey.of(holder.value())));
                     }
                 }
             } else if (ingredient instanceof PatternIngredient.FluidTag tag) {
                 Optional<HolderSet.Named<Fluid>> set = BuiltInRegistries.FLUID.getTag(tag.tag());
                 if (set.isPresent()) {
                     for (Holder<Fluid> holder : set.get()) {
-                        return Optional.of(FluidKey.of(holder.value()));
+                        return Optional.of(new KindKey<>(ResourceKinds.FLUID, FluidKey.of(holder.value())));
                     }
                 }
             }
@@ -367,9 +423,8 @@ public final class CraftingPlanner {
         /** Whether everything the plan takes from stock is still there. */
         @Override
         public boolean revalidate(Result result) {
-            StorageContents contents = network.contents();
-            for (Object2LongMap.Entry<StackKey> entry : result.tree().used().object2LongEntrySet()) {
-                if (contents.amount(entry.getKey()) < entry.getLongValue()) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : result.plan().used().object2LongEntrySet()) {
+                if (network.amount(entry.getKey()) < entry.getLongValue()) {
                     return false;
                 }
             }

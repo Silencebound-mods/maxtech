@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
@@ -27,7 +27,7 @@ public interface PatternDispatch {
      * Hands over {@code crafts} crafts of {@code pattern} with their resolved inputs, all or nothing. False leaves the
      * inputs with the caller.
      */
-    default boolean dispatch(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
+    default boolean dispatch(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
         return provider().push(pattern, crafts, inputs);
     }
 }

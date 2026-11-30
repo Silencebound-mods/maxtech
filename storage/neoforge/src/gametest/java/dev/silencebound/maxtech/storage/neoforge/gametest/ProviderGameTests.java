@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -119,10 +121,10 @@ public final class ProviderGameTests {
         return processing(List.of(in(RAW_IRON, 1), in(COAL, 1)), IRON, 1);
     }
 
-    private static Object2LongOpenHashMap<StackKey> inputs(Object... keysAndAmounts) {
-        Object2LongOpenHashMap<StackKey> map = new Object2LongOpenHashMap<>();
+    private static Object2LongOpenHashMap<KindKey<?>> inputs(Object... keysAndAmounts) {
+        Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
         for (int i = 0; i < keysAndAmounts.length; i += 2) {
-            map.addTo((StackKey) keysAndAmounts[i], ((Number) keysAndAmounts[i + 1]).longValue());
+            map.addTo(StorageKeys.of((StackKey) keysAndAmounts[i]), ((Number) keysAndAmounts[i + 1]).longValue());
         }
         return map;
     }
@@ -168,20 +170,20 @@ public final class ProviderGameTests {
         long[] delivered = new long[1];
         CraftingDeliveries.Listener listener = new CraftingDeliveries.Listener() {
             @Override
-            public boolean expects(NetworkState network, StackKey key) {
+            public boolean expects(NetworkState network, KindKey<?> key) {
                 return false;
             }
 
             @Override
-            public void delivered(NetworkState network, StackKey key, long amount) {
-                if (network == provider.network() && key.equals(IRON)) {
+            public void delivered(NetworkState network, KindKey<?> key, long amount) {
+                if (network == provider.network() && key.key().equals(IRON)) {
                     delivered[0] += amount;
                 }
             }
         };
         helper.startSequence().thenWaitUntil(() -> network(helper, provider)).thenExecute(() -> {
             CraftingDeliveries.listen(listener);
-            Object2LongOpenHashMap<StackKey> inputs = inputs(RAW_IRON, 1, COAL, 1);
+            Object2LongOpenHashMap<KindKey<?>> inputs = inputs(RAW_IRON, 1, COAL, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(helper, provider), pattern, 1, inputs,
                     DispatchStrategy.FASTEST), 1, "one craft handed over");
             helper.assertTrue(inputs.isEmpty(), "the inputs left the caller");
@@ -293,11 +295,11 @@ public final class ProviderGameTests {
             CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
                     CraftingAssemblerBlockEntity.class);
             long before = network.storedEnergy();
-            Object2LongOpenHashMap<StackKey> logs = inputs(log, 8);
+            Object2LongOpenHashMap<KindKey<?>> logs = inputs(log, 8);
             int sent = CraftingDispatcher.dispatch(network, planks, 8, logs, DispatchStrategy.FASTEST);
             helper.assertTrue(sent >= 1 && sent < 8, "a smaller batch than asked, got " + sent);
             helper.assertValueEqual(before - network.storedEnergy(), sent * cost, "FE drops by crafts x cost");
-            helper.assertValueEqual(logs.getLong(log), (long) (8 - sent), "only crafted inputs taken");
+            helper.assertValueEqual(logs.getLong(StorageKeys.of(log)), (long) (8 - sent), "only crafted inputs taken");
             helper.assertValueEqual(planksIn(assembler), 4 * sent, "one result per paid craft");
             int total = sent;
             long left = network.storedEnergy();
@@ -308,11 +310,11 @@ public final class ProviderGameTests {
                 left -= cost;
             }
             helper.assertValueEqual(network.storedEnergy(), left, "exactly the crafts were paid");
-            Object2LongOpenHashMap<StackKey> unchanged = inputs(log, 4);
+            Object2LongOpenHashMap<KindKey<?>> unchanged = inputs(log, 4);
             helper.assertValueEqual(
                     CraftingDispatcher.dispatch(network, planks, 4, unchanged, DispatchStrategy.FASTEST), 0,
                     "no FE for one craft: nothing handed over");
-            helper.assertValueEqual(unchanged.getLong(log), 4L, "no input taken without FE");
+            helper.assertValueEqual(unchanged.getLong(StorageKeys.of(log)), 4L, "no input taken without FE");
             helper.assertValueEqual(planksIn(assembler), 4 * total, "nothing crafted without FE");
             helper.assertValueEqual(network.storedEnergy(), left, "nothing paid for a refusal");
         }).thenSucceed();
@@ -372,10 +374,10 @@ public final class ProviderGameTests {
             helper.assertTrue(provider.logic().canAccept(pattern), "on, it accepts");
             provider.setSwitchedOff(true);
             helper.assertTrue(!provider.logic().canAccept(pattern), "off, it accepts");
-            Object2LongOpenHashMap<StackKey> held = inputs(RAW_IRON, 1);
+            Object2LongOpenHashMap<KindKey<?>> held = inputs(RAW_IRON, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, pattern, 1, held, DispatchStrategy.FASTEST), 0,
                     "dispatched while off");
-            helper.assertValueEqual(held.getLong(RAW_IRON), 1L, "the input stays with the caller");
+            helper.assertValueEqual(held.getLong(StorageKeys.of(RAW_IRON)), 1L, "the input stays with the caller");
             helper.assertTrue(machine(helper, FurnaceBlockEntity.class).getItem(0).isEmpty(), "furnace while off");
             provider.setSwitchedOff(false);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, pattern, 1, held, DispatchStrategy.FASTEST), 1,
@@ -498,12 +500,12 @@ public final class ProviderGameTests {
         long[] delivered = new long[1];
         CraftingDeliveries.Listener listener = new CraftingDeliveries.Listener() {
             @Override
-            public boolean expects(NetworkState network, StackKey key) {
-                return network == iface.network() && key.equals(IRON);
+            public boolean expects(NetworkState network, KindKey<?> key) {
+                return network == iface.network() && key.key().equals(IRON);
             }
 
             @Override
-            public void delivered(NetworkState network, StackKey key, long amount) {
+            public void delivered(NetworkState network, KindKey<?> key, long amount) {
                 delivered[0] += amount;
             }
         };

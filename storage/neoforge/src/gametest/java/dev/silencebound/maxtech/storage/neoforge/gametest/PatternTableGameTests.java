@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -391,16 +393,16 @@ public final class PatternTableGameTests {
             NetworkState network = network(provider, SLAB);
             CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
                     CraftingAssemblerBlockEntity.class);
-            Object2LongOpenHashMap<StackKey> swordInputs = new Object2LongOpenHashMap<>();
-            swordInputs.put(TEMPLATE, 1);
-            swordInputs.put(DIAMOND_SWORD, 1);
-            swordInputs.put(NETHERITE, 1);
+            Object2LongOpenHashMap<KindKey<?>> swordInputs = new Object2LongOpenHashMap<>();
+            swordInputs.put(StorageKeys.of(TEMPLATE), 1);
+            swordInputs.put(StorageKeys.of(DIAMOND_SWORD), 1);
+            swordInputs.put(StorageKeys.of(NETHERITE), 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, wrongItem, 1, swordInputs), 0,
                     "a smithing pattern whose recipe makes another item");
             helper.assertTrue(provider.logic().stuck() == StuckReason.RECIPE_CHANGED, "the reason is named");
             helper.assertTrue(assembler.contents().isEmpty(), "no sword crafted");
-            Object2LongOpenHashMap<StackKey> stone = new Object2LongOpenHashMap<>();
-            stone.put(STONE, 1);
+            Object2LongOpenHashMap<KindKey<?>> stone = new Object2LongOpenHashMap<>();
+            stone.put(StorageKeys.of(STONE), 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, wrongCount, 1, stone), 0,
                     "a stonecutting pattern whose recipe makes another count");
             helper.assertTrue(provider.logic().stuck() == StuckReason.RECIPE_CHANGED, "the reason again");

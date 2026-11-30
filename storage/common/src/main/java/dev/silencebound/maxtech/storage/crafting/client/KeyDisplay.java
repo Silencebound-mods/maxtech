@@ -46,6 +46,12 @@ public final class KeyDisplay {
         return stack != null ? name(stack) : Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
     }
 
+    /** The stack to draw for {@code key}; nothing for a key of another kind. */
+    public static ItemStack icon(KindKey<?> key) {
+        StackKey stack = StorageKeys.stack(key);
+        return stack != null ? icon(stack) : ItemStack.EMPTY;
+    }
+
     /** {@code amount} of {@code key} in short form: mB for fluids, a plain count for other kinds. */
     public static String amount(KindKey<?> key, long amount) {
         StackKey stack = StorageKeys.stack(key);

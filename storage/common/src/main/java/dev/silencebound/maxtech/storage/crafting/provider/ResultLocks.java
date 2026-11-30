@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.crafting.pattern.NetworkPatterns;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.List;
@@ -19,7 +19,7 @@ public final class ResultLocks implements CraftingDeliveries.Listener {
 
     /** Whether some provider for {@code key} on {@code network} waits for it, so an interface reports it. */
     @Override
-    public boolean expects(NetworkState network, StackKey key) {
+    public boolean expects(NetworkState network, KindKey<?> key) {
         List<NetworkPatterns.Entry> entries = network.patterns().allPatternsFor(key);
         for (int i = 0; i < entries.size(); i++) {
             if (entries.get(i).provider() instanceof ProviderLogic logic && logic.awaitsResult(key)) {
@@ -30,7 +30,7 @@ public final class ResultLocks implements CraftingDeliveries.Listener {
     }
 
     @Override
-    public void delivered(NetworkState network, StackKey key, long amount) {
+    public void delivered(NetworkState network, KindKey<?> key, long amount) {
         List<NetworkPatterns.Entry> entries = network.patterns().allPatternsFor(key);
         for (int i = 0; i < entries.size(); i++) {
             if (entries.get(i).provider() instanceof ProviderLogic logic && logic.awaitsResult(key)

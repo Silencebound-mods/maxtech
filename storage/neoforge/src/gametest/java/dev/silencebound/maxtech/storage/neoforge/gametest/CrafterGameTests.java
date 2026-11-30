@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -148,9 +150,9 @@ public final class CrafterGameTests {
         return network;
     }
 
-    private static Object2LongOpenHashMap<StackKey> inputs(StackKey key, long amount) {
-        Object2LongOpenHashMap<StackKey> map = new Object2LongOpenHashMap<>();
-        map.put(key, amount);
+    private static Object2LongOpenHashMap<KindKey<?>> inputs(StackKey key, long amount) {
+        Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
+        map.put(StorageKeys.of(key), amount);
         return map;
     }
 
@@ -216,10 +218,10 @@ public final class CrafterGameTests {
         CrafterBlockEntity crafter = setUp(helper, List.of(wrongCount, real));
         helper.startSequence().thenWaitUntil(() -> network(crafter, SLAB)).thenExecute(() -> {
             NetworkState network = network(crafter, SLAB);
-            Object2LongOpenHashMap<StackKey> stone = inputs(STONE, 1);
+            Object2LongOpenHashMap<KindKey<?>> stone = inputs(STONE, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, wrongCount, 1, stone), 0,
                     "a pattern whose recipe makes another count");
-            helper.assertValueEqual(stone.getLong(STONE), 1L, "the input stays with the job");
+            helper.assertValueEqual(stone.getLong(StorageKeys.of(STONE)), 1L, "the input stays with the job");
             helper.assertTrue(crafter.logic().stuck() == StuckReason.RECIPE_CHANGED, "the reason is named");
             helper.assertTrue(crafter.core().contents().isEmpty(), "nothing crafted");
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, real, 1, stone), 1, "the real pattern runs");
@@ -322,7 +324,7 @@ public final class CrafterGameTests {
             CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, ASSEMBLER,
                     CraftingAssemblerBlockEntity.class);
             // 200 crafts are 800 planks; one nine-slot buffer holds 576, so the crafter takes 100 (halved) at most.
-            Object2LongOpenHashMap<StackKey> logs = inputs(LOG, 200);
+            Object2LongOpenHashMap<KindKey<?>> logs = inputs(LOG, 200);
             helper.assertValueEqual(
                     CraftingDispatcher.dispatch(network, planks(), 200, logs, DispatchStrategy.ROUND_ROBIN), 200,
                     "the whole step is handed over");
@@ -330,7 +332,7 @@ public final class CrafterGameTests {
             int assembled = count(assembler.contents(), PLANKS);
             helper.assertTrue(crafted > 0 && crafted < 800, "the crafter took what fits, " + crafted);
             helper.assertValueEqual(crafted + assembled, 800, "the rest went to the lower priority");
-            helper.assertValueEqual(logs.getLong(LOG), 0L, "every log used once");
+            helper.assertValueEqual(logs.getLong(StorageKeys.of(LOG)), 0L, "every log used once");
         }).thenSucceed();
     }
 

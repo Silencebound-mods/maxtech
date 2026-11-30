@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.serialization.MapCodec;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
@@ -98,7 +98,7 @@ final class CraftingTestContent {
         }
 
         @Override
-        public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
+        public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
             pushed += crafts;
             return true;
         }

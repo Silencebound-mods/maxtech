@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -31,17 +31,18 @@ public final class InputAssignment {
      * The key for each input of {@code pattern} for {@code crafts} crafts, or null when {@code inputs} cannot cover
      * them all.
      */
-    public static StackKey @Nullable [] assign(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
-        Object2LongOpenHashMap<StackKey> left = new Object2LongOpenHashMap<>(inputs);
-        StackKey[] keys = new StackKey[pattern.inputs().size()];
+    public static KindKey<?> @Nullable [] assign(CraftingPattern pattern, int crafts,
+            Object2LongMap<KindKey<?>> inputs) {
+        Object2LongOpenHashMap<KindKey<?>> left = new Object2LongOpenHashMap<>(inputs);
+        KindKey<?>[] keys = new KindKey<?>[pattern.inputs().size()];
         for (int i = 0; i < keys.length; i++) {
             PatternInput input = pattern.inputs().get(i);
             long need = need(pattern, i, crafts);
-            StackKey found = null;
-            if (input.ingredient() instanceof PatternIngredient.Exact(StackKey key)) {
+            KindKey<?> found = null;
+            if (input.ingredient() instanceof PatternIngredient.Exact(KindKey<?> key)) {
                 found = left.getLong(key) >= need ? key : null;
             } else {
-                for (Object2LongMap.Entry<StackKey> entry : left.object2LongEntrySet()) {
+                for (Object2LongMap.Entry<KindKey<?>> entry : left.object2LongEntrySet()) {
                     if (entry.getLongValue() >= need && input.ingredient().matches(entry.getKey())) {
                         found = entry.getKey();
                         break;
@@ -58,8 +59,8 @@ public final class InputAssignment {
     }
 
     /** The share of {@code inputs} that {@code crafts} crafts of {@code pattern} take, given {@code keys}. */
-    public static Object2LongOpenHashMap<StackKey> share(CraftingPattern pattern, int crafts, StackKey[] keys) {
-        Object2LongOpenHashMap<StackKey> share = new Object2LongOpenHashMap<>(keys.length);
+    public static Object2LongOpenHashMap<KindKey<?>> share(CraftingPattern pattern, int crafts, KindKey<?>[] keys) {
+        Object2LongOpenHashMap<KindKey<?>> share = new Object2LongOpenHashMap<>(keys.length);
         for (int i = 0; i < keys.length; i++) {
             share.addTo(keys[i], need(pattern, i, crafts));
         }

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.assembler;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
@@ -139,9 +139,9 @@ public final class AssemblerCore {
      * paid in the same transaction as the craft, which opens and commits its own, so no outcome crafts without paying
      * or pays without crafting.
      */
-    public boolean craft(ServerLevel level, CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs,
+    public boolean craft(ServerLevel level, CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs,
             NetworkState network, DeviceLink payer) {
-        StackKey[] keys = InputAssignment.assign(pattern, crafts, inputs);
+        KindKey<?>[] keys = InputAssignment.assign(pattern, crafts, inputs);
         recipeChanged = false;
         if (keys == null || crafts < 1) {
             return false;
@@ -176,7 +176,7 @@ public final class AssemblerCore {
 
     /** Puts the batch's main output on the display; tells clients when the item changes or its time was running out. */
     private void show(CraftingPattern pattern, long now) {
-        ItemStack next = pattern.mainOutput().key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY;
+        ItemStack next = pattern.mainOutput().key().key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY;
         boolean same = now < craftingUntil && ItemStack.isSameItemSameComponents(crafting, next);
         // A batch while the same item shows only refreshes the time; clients are told when half of it has passed, so
         // a busy assembler sends at most one update per DISPLAY_TICKS / 2.

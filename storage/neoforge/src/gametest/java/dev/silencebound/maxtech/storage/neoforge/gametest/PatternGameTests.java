@@ -364,7 +364,7 @@ public final class PatternGameTests {
         CraftingPattern sticks = null;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             CraftingPattern found = PatternItem.pattern(player.getInventory().getItem(i));
-            if (found != null && found.mainOutput().key().equals(ItemKey.of(Items.STICK))) {
+            if (found != null && found.mainOutput().key().key().equals(ItemKey.of(Items.STICK))) {
                 sticks = found;
             }
         }

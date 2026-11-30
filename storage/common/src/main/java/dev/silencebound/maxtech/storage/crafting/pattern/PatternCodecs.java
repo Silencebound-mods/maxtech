@@ -4,11 +4,13 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.List;
 import java.util.Locale;
@@ -39,8 +41,18 @@ public final class PatternCodecs {
             ? DataResult.success(amount)
             : DataResult.error(() -> "amount out of range: " + amount));
 
-    private static final MapCodec<PatternIngredient.Exact> EXACT = StackKey.CODEC.fieldOf("key")
-            .xmap(PatternIngredient.Exact::new, PatternIngredient.Exact::key);
+    /**
+     * A pattern's key: read through {@link StorageKeys#CODEC}, so a key saved before patterns held kind keys
+     * ({@code kind: item|fluid}) loads as its kind key. Energy and unknown resources are decode errors, so a pattern
+     * with a key of a removed mod stays kept as saved ({@link #KEPT_PATTERN}) and is never planned.
+     */
+    private static final Codec<KindKey<?>> KEY = StorageKeys.CODEC
+            .validate(key -> key.kind() == ResourceKinds.ENERGY || key.isUnknown()
+                    ? DataResult.error(() -> "not a pattern key: " + key.kindId())
+                    : DataResult.success(key));
+
+    private static final MapCodec<PatternIngredient.Exact> EXACT = KEY.fieldOf("key").xmap(PatternIngredient.Exact::new,
+            PatternIngredient.Exact::key);
     private static final MapCodec<PatternIngredient.ItemTag> ITEM_TAG = TagKey.codec(Registries.ITEM).fieldOf("tag")
             .xmap(PatternIngredient.ItemTag::new, PatternIngredient.ItemTag::tag);
     private static final MapCodec<PatternIngredient.FluidTag> FLUID_TAG = TagKey.codec(Registries.FLUID).fieldOf("tag")
@@ -62,7 +74,7 @@ public final class PatternCodecs {
             : DataResult.error(() -> "chance out of range: " + chance));
 
     public static final Codec<PatternOutput> OUTPUT = RecordCodecBuilder.create(instance -> instance
-            .group(StackKey.CODEC.fieldOf("key").forGetter(PatternOutput::key),
+            .group(KEY.fieldOf("key").forGetter(PatternOutput::key),
                     AMOUNT.fieldOf("amount").forGetter(PatternOutput::amount),
                     CHANCE.optionalFieldOf("chance", 1f).forGetter(PatternOutput::chance))
             .apply(instance, PatternOutput::new));

@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternTable;
 import dev.silencebound.maxtech.storage.crafting.pattern.TableRecipes;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.shim.SmithingParts;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -283,8 +284,9 @@ public final class PatternEncoder {
         }
         List<Optional<PatternDraft.Output>> outputs = new ArrayList<>();
         for (PatternOutput output : pattern.outputs()) {
-            if (outputs.size() < PatternDraft.OUTPUTS) {
-                outputs.add(Optional.of(new PatternDraft.Output(output.key(), output.amount(), output.chance())));
+            StackKey key = StorageKeys.stack(output.key());
+            if (key != null && outputs.size() < PatternDraft.OUTPUTS) {
+                outputs.add(Optional.of(new PatternDraft.Output(key, output.amount(), output.chance())));
             }
         }
         setDraft(new PatternDraft(mode, inputs, outputs, pattern.recipeType(), pattern.recipe()));
@@ -616,7 +618,7 @@ public final class PatternEncoder {
     /** A key to show for {@code ingredient}: the exact key, or the first item or fluid of the tag. */
     private static @Nullable StackKey shownKey(PatternIngredient ingredient) {
         return switch (ingredient) {
-            case PatternIngredient.Exact exact -> exact.key();
+            case PatternIngredient.Exact exact -> StorageKeys.stack(exact.key());
             case PatternIngredient.ItemTag tag -> {
                 Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.getTag(tag.tag());
                 yield set.isPresent() && set.get().size() > 0 ? ItemKey.of(set.get().get(0).value()) : null;

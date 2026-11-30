@@ -185,7 +185,7 @@ public final class CcStorage {
         List<Object> items = new ArrayList<>(Math.min(max, 64));
         boolean more = false;
         int seen = 0;
-        for (StackKey key : network.patterns().craftableKeys()) {
+        for (StackKey key : network.patterns().craftableStackKeys()) {
             if (only != null && key.kind() != only) {
                 continue;
             }

@@ -340,10 +340,10 @@ public final class JobDriver {
             int batch = (int) Math.min(Integer.MAX_VALUE, crafts);
             fillInputs(job, i, pattern, batch);
             Object2LongOpenHashMap<StackKey> wanted = new Object2LongOpenHashMap<>(inputs);
-            int done = CraftingDispatcher.dispatch(network, pattern, batch, inputs);
+            int done = CraftingDispatcher.dispatchStacks(network, pattern, batch, inputs);
             List<NetworkState> linked = done > 0 ? List.of() : network.linkedNetworks();
             for (int l = 0; l < linked.size() && done == 0; l++) {
-                done = CraftingDispatcher.dispatch(linked.get(l), pattern, batch, inputs);
+                done = CraftingDispatcher.dispatchStacks(linked.get(l), pattern, batch, inputs);
             }
             if (done <= 0) {
                 lockHeld |= CraftingDispatcher.locked(network, pattern);
