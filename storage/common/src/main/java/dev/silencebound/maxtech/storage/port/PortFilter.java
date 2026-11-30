@@ -143,8 +143,9 @@ public final class PortFilter extends SimpleContainer {
     }
 
     /**
-     * {@link #accepts} for a key: everything of an item or fluid while the filter is blank, else what an entry matches;
-     * never a key of another kind. For a storage bus's stores and takes; allocates nothing.
+     * {@link #accepts} for a key: everything the network stores while the filter is blank, else what an entry matches.
+     * Slots hold items and filled buckets only so far, so a key of another kind (a chemical) passes only a blank
+     * filter. For a storage bus's stores and takes and the imports of other kinds; allocates nothing.
      */
     public boolean acceptsKey(KindKey<?> key) {
         Entry[] entries;
@@ -153,8 +154,8 @@ public final class PortFilter extends SimpleContainer {
         } else if (key.kind() == ResourceKinds.FLUID) {
             entries = fluidEntries;
         } else {
-            // A port moves items and fluids only (ADR-0017): energy and unknown resources never pass, blank or not.
-            return false;
+            // Energy and unknown resources never pass, blank or not (ADR-0017).
+            return StorageKeys.storable(key) && isBlank();
         }
         if (isBlank()) {
             return true;

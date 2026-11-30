@@ -3289,8 +3289,8 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         if (amount < 0) {
             throw new IllegalArgumentException("Negative amount " + amount);
         }
-        // The network moves items and fluids so far (ADR-0017); never an unknown resource.
-        if (amount == 0 || !StorageKeys.movable(key) || status() != Status.ONLINE || (insert && bytesCapped())) {
+        // The network moves every stored kind (ADR-0017); never energy or an unknown resource.
+        if (amount == 0 || !StorageKeys.storable(key) || status() != Status.ONLINE || (insert && bytesCapped())) {
             return 0;
         }
         FeBuffer buffer = energyBuffer();
@@ -3310,7 +3310,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             }
             limit = Math.min(amount, batchLimit(key.kind()));
         }
-        boolean fluid = StorageKeys.fluid(key);
+        boolean fluid = StorageKeys.countsLikeFluid(key.kind());
         int energyPercent = energyPercent();
         // A low buffer shrinks the operation to what it can pay rather than refusing it whole.
         long affordable = OperationCost.affordable(fluid, buffer.stored(),
@@ -3400,7 +3400,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             throttle(transfer.link());
             return 0;
         }
-        long affordable = OperationCost.affordable(kind == ResourceKinds.FLUID, buffer.stored(),
+        long affordable = OperationCost.affordable(StorageKeys.countsLikeFluid(kind), buffer.stored(),
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
                 StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt(), energyPercent());
         if (affordable <= 0) {
@@ -3424,7 +3424,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         if (moved <= 0 || buffer == null) {
             return false;
         }
-        long raw = OperationCost.energyCost(kind == ResourceKinds.FLUID, moved,
+        long raw = OperationCost.energyCost(StorageKeys.countsLikeFluid(kind), moved,
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
                 StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt());
         try (Transaction nested = Transaction.open(transaction)) {
@@ -3540,7 +3540,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * returns this.
      */
     long batchLimit(ResourceKind<?> kind) {
-        long base = kind == ResourceKinds.FLUID
+        long base = StorageKeys.countsLikeFluid(kind)
                 ? StorageServerConfig.BATCH_FLUID_MB.getAsInt()
                 : StorageServerConfig.BATCH_ITEMS.getAsInt();
         return base * batchPercent() / 100;

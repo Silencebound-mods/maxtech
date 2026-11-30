@@ -20,4 +20,12 @@ public interface KindLookup<K> {
      */
     CachedBlockLookup<KindStorage<K>> cache(ServerLevel level, BlockPos pos, Direction side, BooleanSupplier isValid,
             Runnable onInvalidate);
+
+    /**
+     * The faces of the block at {@code pos} that let the kind in ({@code insert}) or out by its configuration, as a
+     * mask of {@code 1 << Direction.get3DDataValue()}; -1 when unknown (the bridge's {@code faces}). Moves nothing.
+     */
+    default int faces(ServerLevel level, BlockPos pos, boolean insert) {
+        return -1;
+    }
 }

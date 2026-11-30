@@ -44,6 +44,11 @@ public final class BridgeLookup<K> implements KindLookup<K> {
         };
     }
 
+    @Override
+    public int faces(ServerLevel level, BlockPos pos, boolean insert) {
+        return bridge.faces(level, pos, insert);
+    }
+
     private record Storage<K>(KindHandler<K> handler) implements KindStorage<K> {
         @Override
         public int size() {
@@ -73,6 +78,11 @@ public final class BridgeLookup<K> implements KindLookup<K> {
         @Override
         public boolean transactional() {
             return handler.transactional();
+        }
+
+        @Override
+        public boolean simulates() {
+            return handler.mode() != KindHandler.Mode.EXECUTE_ONLY;
         }
 
         @Override

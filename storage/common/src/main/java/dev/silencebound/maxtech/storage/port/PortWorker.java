@@ -1,9 +1,11 @@
 package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
+import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
@@ -61,7 +63,10 @@ import org.jspecify.annotations.Nullable;
  * re-read only when they change. With nothing to move the task backs off (Lib's idle backoff), and the inventory's own
  * change events wake it again; a refused operation waits as long as the network says. A tier that needs research sleeps
  * until a node completes for its owner's team ({@link PortResearchWaits}). A port a land claim keeps from the inventory
- * moves nothing and sleeps until its claim answer runs out ({@link FacingAccess}). Never ticks. Server thread.
+ * moves nothing and sleeps until its claim answer runs out ({@link FacingAccess}). Other resource kinds with a transfer
+ * bridge (Mekanism's chemicals) move through {@link PortKinds}' lanes, the faced block's side last
+ * ({@link PortKindMoves}); an export port moves none of them until filter slots can name them. Never ticks. Server
+ * thread.
  *
  * <p>
  * In {@link PortMode#STORAGE} the port moves nothing itself: it adds {@link PortStorage} to its network's storage, and
@@ -77,6 +82,7 @@ public final class PortWorker {
     private static final String PRIORITY = "priority";
     private static final String ENTRIES = "filter_entries";
     private static final String ORDER = "order";
+    private static final String STRANDED = "stranded";
 
     private final DeviceLink link;
     private final PortTier tier;
@@ -103,6 +109,8 @@ public final class PortWorker {
     private final Task task = new Task();
     private @Nullable CachedBlockLookup<ResourceHandler<ItemResource>> items;
     private @Nullable CachedBlockLookup<ResourceHandler<FluidResource>> fluids;
+    /** The faced block's handlers of the other bridged kinds (Mekanism's chemicals, say), one lane each. */
+    private final PortKinds kinds = new PortKinds();
     private final FacingAccess access = new FacingAccess();
     private @Nullable ServerLevel level;
     private @Nullable BlockPos pos;
@@ -271,6 +279,7 @@ public final class PortWorker {
                 this::inventoryChanged);
         fluids = Platform.get().transfer().fluids().cache(level, target, facing.getOpposite(), loaded,
                 this::inventoryChanged);
+        kinds.start(level, target, facing.getOpposite(), loaded, this::inventoryChanged);
         facedChestFull = level.isLoaded(target) && level.getBlockEntity(target) instanceof StorageChestBlockEntity chest
                 && chest.isFull();
         redstone.start(level, pos);
@@ -359,6 +368,9 @@ public final class PortWorker {
         if (priority != 0) {
             output.putInt(PRIORITY, priority);
         }
+        if (bus.hasStranded()) {
+            output.store(STRANDED, BusStranded.LIST_CODEC, bus.strandedEntries());
+        }
         redstone.save(output);
     }
 
@@ -375,6 +387,7 @@ public final class PortWorker {
         cards.recount();
         busAccess = BusAccess.byName(Nbt.getStringOr(input, ACCESS, ""));
         priority = PriorityControl.clamp(Nbt.getIntOr(input, PRIORITY, 0));
+        bus.loadStranded(input.read(STRANDED, BusStranded.LIST_CODEC).orElse(List.of()));
         redstone.load(input);
     }
 
@@ -514,14 +527,17 @@ public final class PortWorker {
         CachedBlockLookup<ResourceHandler<FluidResource>> fluidLookup = fluids;
         ResourceHandler<ItemResource> itemHandler = itemLookup == null ? null : itemLookup.find();
         ResourceHandler<FluidResource> fluidHandler = fluidLookup == null ? null : fluidLookup.find();
-        if ((itemHandler != null || fluidHandler != null)
-                && current.getBlockState(at.relative(facing)).is(PortContent.BUS_BLACKLIST)) {
+        boolean otherKinds = anyKindHandler();
+        boolean blacklisted = (itemHandler != null || fluidHandler != null || otherKinds)
+                && current.getBlockState(at.relative(facing)).is(PortContent.BUS_BLACKLIST);
+        if (blacklisted) {
             // Portable storage such as a backpack is never part of the network.
             itemHandler = null;
             fluidHandler = null;
+            otherKinds = false;
         }
         BusStatus status;
-        if (itemHandler == null && fluidHandler == null) {
+        if (itemHandler == null && fluidHandler == null && !otherKinds) {
             status = BusStatus.NOTHING;
         } else if (!access.allowed(current, at, facing, owner.ownerRecord())) {
             status = BusStatus.BLOCKED;
@@ -531,14 +547,21 @@ public final class PortWorker {
             status = BusStatus.MOUNTED;
         }
         boolean show = status == BusStatus.MOUNTED && busAccess.reads() && !link.stopped();
-        long mark = show ? PortStorage.fingerprint(fluidHandler, PortStorage.fingerprint(itemHandler, 1)) : 0;
+        long mark = 0;
+        if (show) {
+            mark = PortStorage.fingerprint(fluidHandler, PortStorage.fingerprint(itemHandler, 1));
+            if (kinds.size() > 0) {
+                mark = PortStorage.fingerprint(kinds, mark);
+            }
+        }
         if (!busDirty && status == busStatus && show == bus.visible() && mark == fingerprint) {
             return cadence.unchanged(min, max);
         }
         busDirty = false;
         busStatus = status;
         fingerprint = mark;
-        boolean changed = bus.refresh(show ? itemHandler : null, show ? fluidHandler : null, show);
+        boolean changed = bus.refresh(show ? itemHandler : null, show ? fluidHandler : null,
+                show && otherKinds ? kinds : null, show);
         return changed ? cadence.active(min) : cadence.unchanged(min, max);
     }
 
@@ -587,6 +610,16 @@ public final class PortWorker {
         public @Nullable ResourceHandler<FluidResource> fluids() {
             CachedBlockLookup<ResourceHandler<FluidResource>> lookup = fluids;
             return lookup == null ? null : lookup.find();
+        }
+
+        @Override
+        public PortKinds kinds() {
+            return kinds;
+        }
+
+        @Override
+        public void strandedChanged() {
+            saved.run();
         }
 
         @Override
@@ -650,6 +683,13 @@ public final class PortWorker {
      * research, or {@link StorageTask#IDLE} when neither kind found anything to move.
      */
     int work(StorageTransfer transfer, long gameTime) {
+        if (bus.hasStranded() && Transaction.getLifecycle() == Transaction.Lifecycle.NONE) {
+            // Whatever the mode: what rolled-back storage bus moves left over goes back to the network first.
+            bus.settle(transfer.network());
+        }
+        if (bus.takeStrandedChanged()) {
+            saved.run();
+        }
         // Read once per run: the mode of a block port is a block state property, and a run does not change it.
         PortMode current = mode.get();
         if (current == PortMode.STORAGE) {
@@ -686,6 +726,9 @@ public final class PortWorker {
             if (fluidHandler != null && next != REFUSED) {
                 next = Math.min(next, kind(fluidHandler, fluidRate, fluidMbPerSecond(),
                         transfer.batchLimit(ResourceKinds.FLUID), false, importing, transfer, gameTime));
+            }
+            for (int i = 0; i < kinds.size() && next != REFUSED; i++) {
+                next = Math.min(next, lane(kinds.lane(i), importing, transfer, gameTime));
             }
             if (next == REFUSED) {
                 return Math.max(2, transfer.retryTicks());
@@ -725,6 +768,9 @@ public final class PortWorker {
                     pulseKind(fluidHandler, fluidRate, fluidMbPerSecond(), transfer.batchLimit(ResourceKinds.FLUID),
                             false, importing, transfer, gameTime);
                 }
+                for (int k = 0; k < kinds.size() && transfer.canOperate(); k++) {
+                    pulseLane(kinds.lane(k), importing, transfer, gameTime);
+                }
             }
         } finally {
             running = false;
@@ -745,6 +791,98 @@ public final class PortWorker {
             rate.spend(moved);
         }
         return moved;
+    }
+
+    /** Whether the faced block offers a handler of any kind besides items and fluids. */
+    private boolean anyKindHandler() {
+        for (int i = 0; i < kinds.size(); i++) {
+            if (kinds.lane(i).find() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The rate per second of a lane's kind: the fluid rate for a kind counted like fluids, else the item rate. */
+    private long perSecond(ResourceKind<?> kind) {
+        return StorageKeys.countsLikeFluid(kind) ? fluidMbPerSecond() : itemsPerSecond();
+    }
+
+    /**
+     * {@link #kind} for one of the other kinds: imports through the lane's handler. Exports of these kinds need a
+     * filter entry naming them, which slots cannot hold yet, so an export port moves none of them.
+     */
+    private <K> int lane(PortKinds.Lane<K> lane, boolean importing, StorageTransfer transfer, long gameTime) {
+        KindStorage<K> handler = importing ? lane.find() : null;
+        if (handler == null) {
+            return Integer.MAX_VALUE;
+        }
+        long perSecond = perSecond(lane.kind);
+        long batch = transfer.batchLimit(lane.kind);
+        long step = PortRate.step(perSecond, batch);
+        long available = lane.rate.available(gameTime, perSecond);
+        if (available < step) {
+            return lane.rate.ticksUntil(step, perSecond);
+        }
+        boolean movedAny = false;
+        while (available >= step) {
+            long moved = pullLane(lane, handler, Math.min(available, batch), transfer);
+            if (moved <= 0) {
+                break;
+            }
+            movedAny = true;
+            lane.rate.spend(moved);
+            available = lane.rate.available(gameTime, perSecond);
+        }
+        if (movedAny) {
+            return lane.rate.ticksUntil(step, perSecond);
+        }
+        return transfer.canOperate() ? Integer.MAX_VALUE : REFUSED;
+    }
+
+    /** {@link #pulseKind} for one of the other kinds; imports only, like {@link #lane}. */
+    private <K> void pulseLane(PortKinds.Lane<K> lane, boolean importing, StorageTransfer transfer, long gameTime) {
+        KindStorage<K> handler = importing ? lane.find() : null;
+        if (handler == null) {
+            return;
+        }
+        long perSecond = perSecond(lane.kind);
+        long amount = Math.min(PortRate.step(perSecond, transfer.batchLimit(lane.kind)),
+                lane.rate.available(gameTime, perSecond));
+        long moved = amount <= 0 ? 0 : pullLane(lane, handler, amount, transfer);
+        if (moved > 0) {
+            lane.rate.spend(moved);
+        }
+    }
+
+    /**
+     * One import operation of a lane: from the first index, starting where the last import took from, holding something
+     * the filter accepts.
+     */
+    private <K> long pullLane(PortKinds.Lane<K> lane, KindStorage<K> handler, long amount, StorageTransfer transfer) {
+        int size = handler.size();
+        int start = lane.index;
+        NetworkState network = transfer.network();
+        for (int n = 0; n < size; n++) {
+            int index = start + n < size ? start + n : start + n - size;
+            K resource = handler.resourceAt(index);
+            if (resource == null || handler.amountAt(index) <= 0) {
+                continue;
+            }
+            KindKey<K> wrapped = lane.wrap(resource);
+            if (!filter.acceptsKey(wrapped)) {
+                continue;
+            }
+            long moved = PortKindMoves.pull(handler, network.interned(wrapped), resource, amount, transfer);
+            if (moved > 0) {
+                lane.index = index;
+                return moved;
+            }
+            if (!transfer.canOperate()) {
+                return 0;
+            }
+        }
+        return 0;
     }
 
     /** {@link #kind}'s answer when the network refused an operation. */
@@ -960,12 +1098,15 @@ public final class PortWorker {
      * inventory into the network, whatever the port's mode and filter (the graph names the key), and only where its
      * land claim check allows. Each operation is one {@link PortTransfers} transaction on the port's own transfer, at
      * most one batch, and the total is capped by the port's rate credit, which the port's own work shares, so logic
-     * can't move faster than the port. Returns what moved; 0 while the port is off, waits for research, faces nothing,
-     * or the network refuses, and for a key that is not an item or a fluid.
+     * can't move faster than the port. Keys of the other bridged kinds (chemicals) move through their lane, with the
+     * fluid rate for a kind counted like fluids. Returns what moved; 0 while the port is off, waits for research, faces
+     * nothing, or the network refuses, and for energy, an unknown resource or a kind the faced block has no handler of.
      */
     public long logicMove(KindKey<?> moved, long amount, boolean intoDevice, long gameTime) {
         StorageTransfer transfer = link.transfer();
-        if (!StorageKeys.movable(moved) || transfer == null || amount <= 0 || link.stopped() || !researchReady()) {
+        PortKinds.Lane<?> lane = StorageKeys.movable(moved) ? null : kinds.lane(moved.kind());
+        if ((!StorageKeys.movable(moved) && lane == null) || transfer == null || amount <= 0 || link.stopped()
+                || !researchReady()) {
             return 0;
         }
         ServerLevel current = level;
@@ -973,6 +1114,14 @@ public final class PortWorker {
         if (current == null || at == null || !access.allowed(current, at, facing, owner.ownerRecord())) {
             // A land claim keeps the port from the inventory: logic can't reach past it either.
             return 0;
+        }
+        if (lane != null) {
+            running = true;
+            try {
+                return logicLane(lane, moved, amount, intoDevice, transfer, gameTime);
+            } finally {
+                running = false;
+            }
         }
         boolean item = moved.kind() == ResourceKinds.ITEM;
         PortRate rate = item ? itemRate : fluidRate;
@@ -1004,6 +1153,33 @@ public final class PortWorker {
         }
     }
 
+    /** {@link #logicMove} through one of the other kinds' lanes: steps of at most one batch within the rate credit. */
+    private <K> long logicLane(PortKinds.Lane<K> lane, KindKey<?> key, long amount, boolean intoDevice,
+            StorageTransfer transfer, long gameTime) {
+        KindStorage<K> handler = lane.find();
+        long perSecond = perSecond(lane.kind);
+        long budget = Math.min(amount, lane.rate.available(gameTime, perSecond));
+        if (handler == null || budget <= 0) {
+            return 0;
+        }
+        long batch = Math.max(1, transfer.batchLimit(lane.kind));
+        KindKey<?> moving = transfer.network().interned(key);
+        K resource = lane.unwrap(key);
+        long moved = 0;
+        while (moved < budget) {
+            long step = Math.min(budget - moved, batch);
+            long done = intoDevice
+                    ? PortKindMoves.push(handler, moving, resource, step, transfer)
+                    : PortKindMoves.pull(handler, moving, resource, step, transfer);
+            if (done <= 0) {
+                break;
+            }
+            moved += done;
+            lane.rate.spend(done);
+        }
+        return moved;
+    }
+
     /** The block the port faces as {@link BlockPos#asLong()}; {@link Long#MIN_VALUE} before it is placed. */
     public long facedPos() {
         BlockPos at = pos;
@@ -1012,15 +1188,19 @@ public final class PortWorker {
 
     /**
      * How much of {@code key} the faced inventory holds, summed over its slots or tanks; 0 when it faces nothing that
-     * holds the key, a land claim keeps the port from it, or the key is not an item or a fluid. For logic's "least
-     * full" pool strategy, read when a send is planned.
+     * holds the key, a land claim keeps the port from it, or the key is energy, unknown or of a kind it has no handler
+     * of. For logic's "least full" pool strategy, read when a send is planned.
      */
     public long facedAmount(KindKey<?> held) {
         ServerLevel current = level;
         BlockPos at = pos;
-        if (!StorageKeys.movable(held) || current == null || at == null
+        PortKinds.Lane<?> lane = StorageKeys.movable(held) ? null : kinds.lane(held.kind());
+        if ((!StorageKeys.movable(held) && lane == null) || current == null || at == null
                 || !access.allowed(current, at, facing, owner.ownerRecord())) {
             return 0;
+        }
+        if (lane != null) {
+            return held(lane, held);
         }
         if (held.kind() == ResourceKinds.ITEM) {
             CachedBlockLookup<ResourceHandler<ItemResource>> lookup = items;
@@ -1039,6 +1219,21 @@ public final class PortWorker {
             throw new IllegalArgumentException("Not an item or fluid key: " + key.kindId());
         }
         return resource;
+    }
+
+    private static <K> long held(PortKinds.Lane<K> lane, KindKey<?> key) {
+        KindStorage<K> handler = lane.find();
+        if (handler == null) {
+            return 0;
+        }
+        K resource = lane.unwrap(key);
+        long total = 0;
+        for (int index = 0; index < handler.size(); index++) {
+            if (resource.equals(handler.resourceAt(index))) {
+                total += handler.amountAt(index);
+            }
+        }
+        return total;
     }
 
     private static <T extends Resource> long held(ResourceHandler<T> handler, T resource) {
