@@ -5,7 +5,7 @@ Part of the [Lib api inventory](../lib-1.0.md); labels as defined there.
 | Package / type | Purpose | Label |
 |---|---|---|
 | **`lib.api.resource`** | Item and fluid keys with components, interned by networks; resource kinds for holders of any kind (ADR-0017). | stable |
-| `StackKey` | Sealed key type with codecs; `Kind`. | stable |
+| `StackKey` | Sealed key type with codecs; `Kind`. Deprecated since Lib 0.27.0: use `KindKey` with `ResourceKinds.ITEM`/`FLUID`; kept for old saves and addons, removed at the next breaking Lib release. | stable, deprecated |
 | `ItemKey` | Item plus component patch, never air. | stable |
 | `FluidKey` | Fluid plus component patch, never empty. | stable |
 | `ResourceKind`, `ResourceKinds` | A kind of resource (id, codecs, draw base, amount unit) and the registry of kinds, filled during mod construction and frozen at Lib's common setup; `register` with a `MapCodec` saves the key's fields next to `kind`, with a `Codec` under `value`; built-in `ITEM`, `FLUID`, `ENERGY`; lookup by id or session index (ADR-0017, Lib 0.15.0). `freeze` is Lib's (`@ApiStatus.Internal`). | experimental |
