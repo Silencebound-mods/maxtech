@@ -1,0 +1,134 @@
+package dev.silencebound.maxtech.farms.lab;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.logging.LogUtils;
+import com.mojang.serialization.JsonOps;
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.storage.loot.LootTable;
+import org.jetbrains.annotations.VisibleForTesting;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+/**
+ * The gel vat's view of each mob loot table, split into drop tiers ({@link LootTiers}) once per table and kept until
+ * the table changes (a reload makes new table objects) or the tags change ({@link #clear}). Each player-kill chance (0
+ * to {@link CycleNumbers#PLAYER_KILL_CAP} percent) gets its own decoded table, made the first time a vat rolls with it,
+ * so a roll looks up a ready table and rolls it once per kill. A table that cannot be written as JSON (a mod's loot
+ * type without an encoder) is rolled as it is, without a player, and logged once. Server thread only.
+ */
+// Tables are compared by identity on purpose: a reload makes new table objects, and EMPTY is one instance.
+@SuppressWarnings("ReferenceEquality")
+public final class DropTiers {
+    /** Drops that need the player-kill card; skulls and heads by default. */
+    public static final TagKey<Item> PLAYER_KILL_DROPS = TagKey.create(Registries.ITEM,
+            MaxtechFarms.id("player_kill_drops"));
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Reference2ObjectOpenHashMap<ResourceKey<LootTable>, Tables> CACHE = new Reference2ObjectOpenHashMap<>();
+
+    private DropTiers() {
+    }
+
+    /** One table's tiers and its decoded tables by player-kill chance. */
+    public static final class Tables {
+        private final LootTable source;
+        private final LootTiers.@Nullable Split split;
+        private final @Nullable LootTable[] byPercent = new LootTable[CycleNumbers.PLAYER_KILL_CAP + 1];
+
+        private Tables(LootTable source, LootTiers.@Nullable Split split) {
+            this.source = source;
+            this.split = split;
+        }
+
+        /** Whether the table has no pools (or is missing), so the vat falls back to a virtual kill. */
+        public boolean isEmpty() {
+            return split == null ? source == LootTable.EMPTY : split.empty();
+        }
+
+        /** Every entry's tier, empty for a table that could not be split. */
+        public List<LootTiers.Classified> entries() {
+            return split == null ? List.of() : split.entries();
+        }
+
+        /** The table to roll for a vat whose player-kill chance is {@code percent} (clamped to 0 to the cap). */
+        public LootTable table(ServerLevel level, int percent) {
+            int index = Math.clamp(percent, 0, CycleNumbers.PLAYER_KILL_CAP);
+            LootTable made = byPercent[index];
+            if (made != null) {
+                return made;
+            }
+            made = decode(level, index);
+            byPercent[index] = made;
+            return made;
+        }
+
+        private LootTable decode(ServerLevel level, int percent) {
+            LootTiers.Split current = split;
+            if (current == null || source == LootTable.EMPTY) {
+                return source;
+            }
+            RegistryOps<JsonElement> ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+            JsonObject json = LootTiers.withPlayerKill(current, percent);
+            LootTable decoded = LootTable.DIRECT_CODEC.parse(ops, json).resultOrPartial(
+                    error -> LOGGER.warn("Gel vats roll loot table {} unchanged: {}", source.getLootTableId(), error))
+                    .orElse(source);
+            ResourceLocation id = source.getLootTableId();
+            if (decoded != source && id != null) {
+                // Global loot modifiers match the table's id; the split table keeps the original's.
+                decoded.setLootTableId(id);
+            }
+            return decoded;
+        }
+    }
+
+    /**
+     * The tiers of {@code source}, the table {@code key} names now; split on first use and again after the table
+     * changed.
+     */
+    public static Tables of(ServerLevel level, ResourceKey<LootTable> key, LootTable source) {
+        Tables cached = CACHE.get(key);
+        if (cached != null && cached.source == source) {
+            return cached;
+        }
+        Tables made = new Tables(source, split(level, source));
+        CACHE.put(key, made);
+        return made;
+    }
+
+    /** Forgets every split; the tags or the tables changed. */
+    public static void clear() {
+        CACHE.clear();
+    }
+
+    /** The tiers of {@code source}, or null when it cannot be written as JSON. */
+    @VisibleForTesting
+    static LootTiers.@Nullable Split split(ServerLevel level, LootTable source) {
+        if (source == LootTable.EMPTY) {
+            return new LootTiers.Split(new JsonObject(), List.of(), List.of(), true);
+        }
+        RegistryOps<JsonElement> ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        JsonElement json = LootTable.DIRECT_CODEC.encodeStart(ops, source).resultOrPartial(
+                error -> LOGGER.warn("Gel vats roll loot table {} unchanged: {}", source.getLootTableId(), error))
+                .orElse(null);
+        if (json == null || !json.isJsonObject()) {
+            return null;
+        }
+        return LootTiers.split(json.getAsJsonObject(), DropTiers::isPlayerKillDrop);
+    }
+
+    private static boolean isPlayerKillDrop(String itemId) {
+        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        return id != null && BuiltInRegistries.ITEM.getOptional(id)
+                .map(item -> item.builtInRegistryHolder().is(PLAYER_KILL_DROPS)).orElse(false);
+    }
+}

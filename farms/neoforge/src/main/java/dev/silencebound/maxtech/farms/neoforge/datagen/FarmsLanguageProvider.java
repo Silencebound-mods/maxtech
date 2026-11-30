@@ -114,6 +114,7 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("item.maxtech_farms.vat_batch_upgrade_2", "Gel Vat Batch Upgrade II");
         add("item.maxtech_farms.vat_batch_upgrade_3", "Gel Vat Batch Upgrade III");
         add("item.maxtech_farms.vat_batch_upgrade_4", "Gel Vat Batch Upgrade IV");
+        add("item.maxtech_farms.vat_player_kill_upgrade_1", "Gel Vat Player-Kill Upgrade");
         add("item.maxtech_farms.specimen.named", "%s Specimen");
         add("itemGroup.maxtech_farms", "MaxTech Farms");
         add("maxtech_farms.configuration.canister", "Canisters");
@@ -325,6 +326,13 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.upgrades.batchKillsTier4", "Batch upgrade IV (kills)");
         add("maxtech_farms.configuration.upgrades.batchKillsTier4.tooltip",
                 "Kills per cycle of batch upgrade IV; nutrient and MU per cycle scale with them.");
+        add("maxtech_farms.configuration.upgrades.playerKillPercent", "Player-kill upgrade (%)");
+        add("maxtech_farms.configuration.upgrades.playerKillPercent.tooltip",
+                "Chance in percent per kill that each player-kill drop (item tag maxtech_farms:player_kill_drops, skulls and heads by default) comes, per player-kill upgrade in a gel vat; the cards add up to at most 10. Drops that need something about the killer (a creeper's discs) never drop in a gel vat yet.");
+        add("maxtech_farms.configuration.drops", "Gel vat drops");
+        add("maxtech_farms.configuration.drops.virtualKills", "Virtual kills");
+        add("maxtech_farms.configuration.drops.virtualKills.tooltip",
+                "When a gel vat kills its mob virtually to catch drops added in code: off, empty_tables (only mobs whose loot table is empty or missing) or every_roll. A virtual kill fires death and drop events that other mods see, and every_roll does it on every roll, which is slow.");
         add("maxtech_farms.configuration.traits", "Specimen values");
         add("maxtech_farms.configuration.traits.growthPercentAt10", "Growth 10: cycle time (%)");
         add("maxtech_farms.configuration.traits.growthPercentAt10.tooltip",
@@ -377,7 +385,8 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.upgrade.usage", "Craft with a sampler to upgrade it");
         add("tooltip.maxtech_farms.vat_upgrade.speed", "Cycle speed: x%s");
         add("tooltip.maxtech_farms.vat_upgrade.batch", "Kills per cycle: x%s, at the cost of as many");
-        add("tooltip.maxtech_farms.vat_upgrade.usage", "Goes into a gel vat; only the best of each kind counts");
+        add("tooltip.maxtech_farms.vat_upgrade.player_kill", "Skulls and heads: %s%% per kill");
+        add("tooltip.maxtech_farms.vat_upgrade.usage", "Goes into a gel vat; upgrades of a kind add up");
         add("tooltip.maxtech_farms.specimen.generation", "Generation %s");
         add("tooltip.maxtech_farms.specimen.kind", "%s: %s");
         add("tooltip.maxtech_farms.specimen.no_traits", "none");

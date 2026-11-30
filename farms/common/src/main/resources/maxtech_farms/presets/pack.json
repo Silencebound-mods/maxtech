@@ -67,6 +67,8 @@
   "upgrades.batchKillsTier2": 4,
   "upgrades.batchKillsTier3": 8,
   "upgrades.batchKillsTier4": 16,
+  "upgrades.playerKillPercent": 2,
+  "drops.virtualKills": "empty_tables",
   "traits.growthPercentAt10": 55,
   "traits.strengthPercentAt10": 64
 }

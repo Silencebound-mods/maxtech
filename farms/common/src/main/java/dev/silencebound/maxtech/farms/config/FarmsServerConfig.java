@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.config;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
+import dev.silencebound.maxtech.farms.lab.VirtualKills;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
@@ -83,6 +84,8 @@ public final class FarmsServerConfig {
     private static final String[] BATCH_PATHS = perTier("upgrades.batchKillsTier", 4);
     private static final IntSupplier[] UPGRADES_SPEED = new IntSupplier[5];
     private static final IntSupplier[] UPGRADES_BATCH = new IntSupplier[4];
+    private static final IntSupplier UPGRADES_PLAYER_KILL;
+    private static final Supplier<VirtualKills.Mode> DROPS_VIRTUAL_KILLS;
     private static final IntSupplier TRAITS_GROWTH_AT_10;
     private static final IntSupplier TRAITS_STRENGTH_AT_10;
     /** The last parsed {@code success.curve}, with the text it came from. */
@@ -236,6 +239,20 @@ public final class FarmsServerConfig {
                     .defineInRange("batchKillsTier" + tier, CONFIG.intDefault(BATCH_PATHS[tier - 1]), 1,
                             CycleNumbers.MAX_KILLS);
         }
+        UPGRADES_PLAYER_KILL = BUILDER.comment(
+                "Chance in percent per kill that each player-kill drop (item tag maxtech_farms:player_kill_drops,"
+                        + " skulls and heads by default) comes, per player-kill upgrade in a gel vat; the cards add up to"
+                        + " at most " + CycleNumbers.PLAYER_KILL_CAP + ". Drops that need something about the killer"
+                        + " (a creeper's discs) never drop in a gel vat yet.")
+                .defineInRange("playerKillPercent", CONFIG.intDefault("upgrades.playerKillPercent"), 0,
+                        CycleNumbers.PLAYER_KILL_CAP);
+        BUILDER.pop();
+        BUILDER.push("drops");
+        DROPS_VIRTUAL_KILLS = BUILDER
+                .comment("When a gel vat kills its mob virtually to catch drops added in code: off, empty_tables (only"
+                        + " mobs whose loot table is empty or missing) or every_roll. A virtual kill fires death and drop"
+                        + " events that other mods see, and every_roll does it on every roll, which is slow.")
+                .defineEnum("virtualKills", CONFIG.enumDefault("drops.virtualKills", VirtualKills.Mode.class));
         BUILDER.pop();
         BUILDER.push("traits");
         TRAITS_GROWTH_AT_10 = BUILDER
@@ -549,6 +566,31 @@ public final class FarmsServerConfig {
     /** Kills per cycle of gel vat batch upgrade {@code tier} (1 to 4) ({@code upgrades.batchKillsTier<n>}). */
     public static int upgradesBatchKills(int tier) {
         return loadedInt(UPGRADES_BATCH[tier - 1], BATCH_PATHS[tier - 1]);
+    }
+
+    /**
+     * Player-kill chance in percent per kill of one player-kill upgrade ({@code upgrades.playerKillPercent}, at most
+     * {@link CycleNumbers#PLAYER_KILL_CAP}).
+     */
+    public static int upgradesPlayerKillPercent() {
+        return loadedInt(UPGRADES_PLAYER_KILL, "upgrades.playerKillPercent");
+    }
+
+    /** When a gel vat kills its mob virtually ({@code drops.virtualKills}). */
+    public static VirtualKills.Mode dropsVirtualKills() {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty() && overrides.get("drops.virtualKills") instanceof String overridden) {
+            return VirtualKills.Mode.valueOf(overridden.toUpperCase(Locale.ROOT));
+        }
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return DROPS_VIRTUAL_KILLS.get();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.enumDefault("drops.virtualKills", VirtualKills.Mode.class);
     }
 
     /** Cycle time at Growth 10 in percent of the base ({@code traits.growthPercentAt10}). */
