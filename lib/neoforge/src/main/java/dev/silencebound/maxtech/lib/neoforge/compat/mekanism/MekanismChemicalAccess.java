@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib.neoforge.compat.mekanism;
 
+import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindBridge;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindHandler;
@@ -12,6 +13,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * Mekanism's {@link IChemicalHandler} as the chemical kind's handler: simulate and execute through {@link Action}, no
@@ -29,8 +31,9 @@ final class MekanismChemicalAccess implements SimulatingKindHandler.Access<Chemi
      * many of them must not overflow (Applied Mekanistics #88 clamps to the same 2^42).
      */
     static final long LIMIT = 1L << 42;
+    private static final Logger LOGGER = LogUtils.getLogger();
 
-    private MekanismChemicalAccess() {
+    MekanismChemicalAccess() {
     }
 
     /** The bridge Lib registers for the chemical kind. */
@@ -64,10 +67,27 @@ final class MekanismChemicalAccess implements SimulatingKindHandler.Access<Chemi
     @Override
     public long extract(IChemicalHandler handler, Chemical key, long amount, boolean simulate) {
         ChemicalStack out = handler.extractChemical(stack(key, amount), action(simulate));
-        return out.isEmpty() || !out.is(key) ? 0 : out.getAmount();
+        if (out.isEmpty()) {
+            return 0;
+        }
+        if (!out.is(key)) {
+            // A handler that gave another chemical than asked: put it back rather than void it.
+            if (!simulate) {
+                ChemicalStack left = handler.insertChemical(out, Action.EXECUTE);
+                if (!left.isEmpty()) {
+                    LOGGER.error("Chemical handler {} gave {} instead of {} and took back all but {}", handler, out,
+                            key, left);
+                }
+            }
+            return 0;
+        }
+        return out.getAmount();
     }
 
-    /** A stack of {@code key}; Mekanism deprecates the constructor that takes the chemical itself. */
+    /**
+     * A stack of {@code key}; Mekanism deprecates the constructor that takes the chemical itself. A new one per call:
+     * Mekanism's api does not promise that a handler copies the stack it is given rather than keeping it.
+     */
     private static ChemicalStack stack(Chemical key, long amount) {
         return new ChemicalStack(MekanismAPI.CHEMICAL_REGISTRY.wrapAsHolder(key), amount);
     }

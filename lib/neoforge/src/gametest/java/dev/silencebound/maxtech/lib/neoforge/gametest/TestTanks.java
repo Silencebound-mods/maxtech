@@ -284,7 +284,8 @@ public final class TestTanks {
     /** The glow store's block entity. */
     public static final class ForeignEntity extends BlockEntity {
         public final Foreign handler = new Foreign();
-        public final SimStore sim = new SimStore();
+        /** Not final: a test swaps the instance to see the bridge's cache follow it. */
+        public SimStore sim = new SimStore();
 
         ForeignEntity(BlockPos pos, BlockState state) {
             super(FOREIGN_ENTITY.get(), pos, state);
@@ -341,6 +342,11 @@ public final class TestTanks {
         @Override
         public boolean transactional() {
             return false;
+        }
+
+        @Override
+        public Mode mode() {
+            return Mode.SIMULATE_EXECUTE;
         }
 
         @Override

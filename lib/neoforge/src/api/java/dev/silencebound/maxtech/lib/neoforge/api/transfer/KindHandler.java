@@ -43,11 +43,11 @@ public interface KindHandler<K> {
 
     /**
      * What the handler can do to keep a move exact. The default is {@link Mode#TRANSACTIONAL} for a
-     * {@link #transactional()} handler and {@link Mode#SIMULATE_EXECUTE} otherwise; a handler that cannot simulate says
-     * {@link Mode#EXECUTE_ONLY}.
+     * {@link #transactional()} handler and {@link Mode#EXECUTE_ONLY} otherwise, matching the default simulate methods;
+     * a handler that is not transactional and overrides them with real simulations says {@link Mode#SIMULATE_EXECUTE}.
      */
     default Mode mode() {
-        return transactional() ? Mode.TRANSACTIONAL : Mode.SIMULATE_EXECUTE;
+        return transactional() ? Mode.TRANSACTIONAL : Mode.EXECUTE_ONLY;
     }
 
     /**

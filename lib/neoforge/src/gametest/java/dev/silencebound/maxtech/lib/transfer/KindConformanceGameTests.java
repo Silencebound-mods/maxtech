@@ -7,10 +7,12 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindBridge;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindHandler;
+import dev.silencebound.maxtech.lib.neoforge.compat.mekanism.MekanismWrongChemical;
 import dev.silencebound.maxtech.lib.neoforge.gametest.TestTanks;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.platform.RegistryHelper;
@@ -67,8 +69,10 @@ public final class KindConformanceGameTests {
         test("kind_conformance_fluids", KindConformanceGameTests::fluids);
         test("kind_conformance_simulating", KindConformanceGameTests::simulating);
         test("kind_conformance_execute_only", KindConformanceGameTests::executeOnly);
+        test("kind_conformance_handler_swapped", KindConformanceGameTests::handlerSwapped);
         if (ModList.get().isLoaded("mekanism")) {
             test("kind_conformance_mekanism_chemicals", helper -> MekanismConformance.chemicals(helper, AT));
+            test("kind_conformance_mekanism_wrong_chemical", MekanismWrongChemical::test);
         }
     }
 
@@ -128,6 +132,42 @@ public final class KindConformanceGameTests {
 
     private static void executeOnly(GameTestHelper helper) {
         KindBridgeConformance.check(helper, EXECUTE_ONLY, 3, AT, Direction.EAST, () -> placeSim(helper), 1000);
+        helper.succeed();
+    }
+
+    /**
+     * The block keeps its place but swaps its handler instance between moves (and invalidates, as NeoForge asks): the
+     * bridge's cache wraps the new handler, moves reach it, and the old one keeps what it had.
+     */
+    @SuppressWarnings("ReferenceEquality") // the wrapper's identity is what is tested
+    private static void handlerSwapped(GameTestHelper helper) {
+        placeSim(helper);
+        BlockPos at = helper.absolutePos(AT);
+        TestTanks.ForeignEntity entity = (TestTanks.ForeignEntity) Objects
+                .requireNonNull(helper.getLevel().getBlockEntity(at));
+        int[] invalidations = {0};
+        KindBridge.Cache<Integer> cache = KindBridges.get(SIMULATING).orElseThrow().cache(helper.getLevel(), at,
+                Direction.EAST, () -> true, () -> invalidations[0]++);
+        KindHandler<Integer> first = cache.handler().orElseThrow();
+        helper.assertTrue(first == cache.handler().orElseThrow(), "the same handler keeps its wrapper");
+        try (Transaction root = Transaction.openRoot()) {
+            helper.assertValueEqual(first.insert(3, 100, root), 100L, "into the first handler");
+            root.commit();
+        }
+        TestTanks.SimStore old = entity.sim;
+        entity.sim = new TestTanks.SimStore();
+        helper.getLevel().invalidateCapabilities(at);
+        helper.assertTrue(invalidations[0] > 0, "the swap did not invalidate the cache");
+        KindHandler<Integer> second = cache.handler().orElseThrow();
+        helper.assertTrue(second != first, "the swapped handler got no new wrapper");
+        helper.assertValueEqual(second.amountAt(0), 0L, "the new handler starts empty");
+        try (Transaction root = Transaction.openRoot()) {
+            helper.assertValueEqual(second.insert(3, 40, root), 40L, "into the new handler");
+            helper.assertValueEqual(second.extract(3, 100, root), 40L, "out of the new handler");
+            root.commit();
+        }
+        helper.assertValueEqual(old.amount, 100, "the old handler keeps what it had");
+        helper.assertValueEqual(entity.sim.amount, 0, "the new handler gave back what it took");
         helper.succeed();
     }
 
