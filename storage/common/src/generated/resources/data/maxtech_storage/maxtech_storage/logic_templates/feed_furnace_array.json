@@ -33,7 +33,7 @@
             "kind": "item",
             "value": {
               "id": "minecraft:raw_iron",
-              "kind": "item"
+              "kind": "maxtech_lib:item"
             }
           },
           "label": {
@@ -70,7 +70,7 @@
             "kind": "item",
             "value": {
               "id": "minecraft:raw_iron",
-              "kind": "item"
+              "kind": "maxtech_lib:item"
             }
           },
           "label": {

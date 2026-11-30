@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * a graph from inside these calls.
  *
  * @param <K>
- *            what items are (Lib's {@code StackKey} in game)
+ *            what items are ({@code LogicKey} in game)
  */
 public interface LogicContext<K> {
     /** {@link #notify} channel: the network's log. */

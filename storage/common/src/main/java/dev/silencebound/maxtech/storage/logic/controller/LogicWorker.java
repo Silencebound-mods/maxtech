@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.condition.ConditionDevice;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
+import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -105,6 +106,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -321,8 +323,7 @@ public final class LogicWorker
         @Override
         public void visit(KindKey<?> key, long amount) {
             LogicKey current = tag;
-            StackKey stack = StorageKeys.stack(key);
-            if (current != null && stack != null && inTag(stack, current)) {
+            if (current != null && inTag(key.key(), current)) {
                 sum += amount;
             }
         }
@@ -366,7 +367,7 @@ public final class LogicWorker
         NetworkState listening;
         /** Watches on this network, as {@link #ref}s. */
         final IntArrayList refs = new IntArrayList();
-        final ObjectArrayList<StackKey> keys = new ObjectArrayList<>();
+        final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
         final ObjectArrayList<SensorSource> sensors = new ObjectArrayList<>();
         boolean contents;
         boolean energy;
@@ -546,8 +547,8 @@ public final class LogicWorker
     private long displayDue = Long.MAX_VALUE;
     /** Items with a craft request of this controller out (submitted, not ended): never a second one. */
     private final ObjectOpenHashSet<StackKey> crafting = new ObjectOpenHashSet<>();
-    /** Item and fluid keys listened to, to each watch counting it. */
-    private final Object2ObjectOpenHashMap<StackKey, IntArrayList> keyRefs = new Object2ObjectOpenHashMap<>();
+    /** Kind keys listened to, to each watch counting it. */
+    private final Object2ObjectOpenHashMap<KindKey<?>, IntArrayList> keyRefs = new Object2ObjectOpenHashMap<>();
     private final ObjectArrayList<TagTally> tags = new ObjectArrayList<>();
     private final ObjectArrayList<SensorSource> sensors = new ObjectArrayList<>();
     /** The machine pools graphs read and send to (M7L2), by label key; built again on label and device changes. */
@@ -1581,7 +1582,7 @@ public final class LogicWorker
             syncRemotes(level, level.getGameTime());
             applyRemoteBlocks();
         }
-        for (StackKey key : new ArrayList<>(keyRefs.keySet())) {
+        for (KindKey<?> key : new ArrayList<>(keyRefs.keySet())) {
             device.deviceLink().unlisten(key, this);
         }
         keyRefs.clear();
@@ -1632,7 +1633,7 @@ public final class LogicWorker
                 }
             }
         }
-        for (StackKey key : keyRefs.keySet()) {
+        for (KindKey<?> key : keyRefs.keySet()) {
             device.deviceLink().listen(key, this);
         }
         NetworkState current = bound;
@@ -1784,7 +1785,7 @@ public final class LogicWorker
         }
         for (int i = 0; i < moveRefs.size(); i++) {
             int ref = moveRefs.getInt(i);
-            if (watches(ref >>> 16).get(ref & 0xFFFF).item().orElseThrow() instanceof LogicKey.Stack(StackKey key)) {
+            if (watches(ref >>> 16).get(ref & 0xFFFF).item().orElseThrow() instanceof LogicKey.Stack(KindKey<?> key)) {
                 network.listenItemMoves(key, this);
             }
         }
@@ -2120,7 +2121,7 @@ public final class LogicWorker
                 switch (watch.kind()) {
                     case ITEM_COUNT -> {
                         if (graph.labelKeys[w].isEmpty() && watch.item().isPresent()
-                                && watch.item().get() instanceof LogicKey.Stack(StackKey key)) {
+                                && watch.item().get() instanceof LogicKey.Stack(KindKey<?> key)) {
                             if (!remote.keys.contains(key)) {
                                 remote.keys.add(key);
                             }
@@ -2358,8 +2359,7 @@ public final class LogicWorker
 
     @Override
     public void keyChanged(KindKey<?> changed, long total) {
-        StackKey key = StorageKeys.stack(changed);
-        IntArrayList refs = key == null ? null : keyRefs.get(key);
+        IntArrayList refs = keyRefs.get(changed);
         if (refs == null) {
             return;
         }
@@ -2385,8 +2385,8 @@ public final class LogicWorker
             TagTally tally = tags.get(t);
             byte match = tally.matches.get(id);
             if (match == 0) {
-                StackKey key = network.contents().key(id);
-                match = key != null && inTag(key, tally.tag) ? (byte) 1 : (byte) 2;
+                KindKey<?> key = network.kindKey(id);
+                match = key != null && inTag(key.key(), tally.tag) ? (byte) 1 : (byte) 2;
                 tally.matches.put(id, match);
             }
             if (match != 1) {
@@ -2435,7 +2435,7 @@ public final class LogicWorker
             for (int w = 0; w < watches.size(); w++) {
                 Watch<LogicKey> watch = watches.get(w);
                 if (watch.kind() == WatchKind.JOB_FINISHED && (watch.item().isEmpty()
-                        || (watch.item().get() instanceof LogicKey.Stack(StackKey item) && item.equals(key)))) {
+                        || (watch.item().get() instanceof LogicKey.Stack(KindKey<?> item) && key.equals(item.key())))) {
                     evaluator.signal(w);
                     any = true;
                 }
@@ -2456,6 +2456,8 @@ public final class LogicWorker
         StackKey first = missingItems.isEmpty() ? null : missingItems.firstKey();
         long missing = first == null ? 0 : missingItems.getLong(first);
         LogicKey firstKey = first == null ? null : LogicKey.of(first);
+        // Once per failed job, which is rare.
+        KindKey<?> failed = StorageKeys.of(key);
         String listed = null;
         boolean any = false;
         for (int g = 0; g < graphs.size(); g++) {
@@ -2468,7 +2470,7 @@ public final class LogicWorker
                 Watch<LogicKey> watch = watches.get(w);
                 // A tag matches a job for any item in it: one holder check per failed job, which is rare.
                 if (watch.kind() == WatchKind.CRAFT_FAILED
-                        && (watch.item().isEmpty() || matches(key, watch.item().get()))) {
+                        && (watch.item().isEmpty() || matches(failed, watch.item().get()))) {
                     if (listed == null) {
                         listed = missingList(missingItems);
                     }
@@ -2512,7 +2514,9 @@ public final class LogicWorker
     @Override
     public String itemName(LogicKey item) {
         return switch (item) {
-            case LogicKey.Stack(StackKey key) -> JobToastPayload.name(key).getString();
+            case LogicKey.Stack stack -> stack.key().key() instanceof StackKey key
+                    ? JobToastPayload.name(key).getString()
+                    : Component.translatable(RecordTexts.UNKNOWN_KEY, stack.key().kindId().toString()).getString();
             case LogicKey.Tag(var tag) -> "#" + tag.location();
             case LogicKey.FluidTag(var tag) -> "#" + tag.location();
         };
@@ -2524,10 +2528,6 @@ public final class LogicWorker
      */
     @Override
     public void itemsMoved(KindKey<?> moved, long amount, @Nullable NetworkDevice by) {
-        StackKey key = StorageKeys.stack(moved);
-        if (key == null) {
-            return;
-        }
         boolean any = false;
         for (int i = 0; i < moveRefs.size(); i++) {
             int ref = moveRefs.getInt(i);
@@ -2547,7 +2547,7 @@ public final class LogicWorker
             if (!labelKey.isEmpty() && (by == null || !by.label().key().equals(labelKey))) {
                 continue;
             }
-            if (watch.item().isPresent() && !matches(key, watch.item().get())) {
+            if (watch.item().isPresent() && !matches(moved, watch.item().get())) {
                 continue;
             }
             evaluator.signal(w, Math.abs(amount));
@@ -2559,8 +2559,13 @@ public final class LogicWorker
     }
 
     /** Whether {@code key} is {@code item}, or in it for a tag. */
+    static boolean matches(KindKey<?> key, LogicKey item) {
+        return item instanceof LogicKey.Stack(KindKey<?> single) ? single.equals(key) : inTag(key.key(), item);
+    }
+
+    /** {@link #matches(KindKey, LogicKey)} for an item or fluid key (stock rules); allocates nothing. */
     static boolean matches(StackKey key, LogicKey item) {
-        return item instanceof LogicKey.Stack(StackKey stack) ? stack.equals(key) : inTag(key, item);
+        return item instanceof LogicKey.Stack(KindKey<?> single) ? key.equals(single.key()) : inTag(key, item);
     }
 
     /** A player opened a terminal of the network: terminal nodes for its label (or for any terminal) fire. */
@@ -3235,10 +3240,11 @@ public final class LogicWorker
         @Nullable
         StackKey key = null;
         if (watch.item().isPresent()) {
-            if (!(watch.item().get() instanceof LogicKey.Stack(StackKey stack))) {
+            // A tag, energy or an unknown kind names no job.
+            if (!(watch.item().get() instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey item)) {
                 return 0;
             }
-            key = stack;
+            key = item;
         }
         return WatchKind.packCraft(craftTally.count(key, JobState.PLANNED),
                 craftTally.count(key, JobState.RUNNING) > 0);
@@ -3304,6 +3310,10 @@ public final class LogicWorker
 
     /** The count of {@code key} in the network or in the devices labelled {@code labelKey}; tags add up their items. */
     private long count(NetworkState network, LogicKey key, String labelKey) {
+        if (key instanceof LogicKey.Stack stack && !StorageKeys.movable(stack.key())) {
+            // Energy is no stored resource (logic reads power through its energy nodes); unknown kinds count 0.
+            return 0;
+        }
         if (labelKey.isEmpty()) {
             if (network != bound && !(key instanceof LogicKey.Stack)) {
                 // Another network (M7L2 row 13) keeps no tally: sum its contents for the tag once per look.
@@ -3314,7 +3324,7 @@ public final class LogicWorker
                 return tagSum.sum;
             }
             return switch (key) {
-                case LogicKey.Stack stack -> network.contents().amount(stack.key());
+                case LogicKey.Stack stack -> network.amount(stack.key());
                 case LogicKey.Tag tag -> tally(tag).total;
                 case LogicKey.FluidTag tag -> tally(tag).total;
             };
@@ -3405,8 +3415,11 @@ public final class LogicWorker
         return 0;
     }
 
-    /** Whether {@code key} is in {@code tag}, an item or a fluid tag; a stack key is in no tag. */
-    private static boolean inTag(StackKey key, LogicKey tag) {
+    /**
+     * Whether {@code key} (a kind key's {@link KindKey#key()}) is in {@code tag}, an item or a fluid tag; a single key
+     * is in no tag.
+     */
+    private static boolean inTag(Object key, LogicKey tag) {
         return switch (tag) {
             case LogicKey.Tag items ->
                 key instanceof ItemKey item && item.item().builtInRegistryHolder().is(items.tag());
@@ -3433,7 +3446,7 @@ public final class LogicWorker
             int r = remoteIndex(network);
             on = r < 0 ? null : remotes.get(r).usable();
         }
-        if (on == null || !(item instanceof LogicKey.Stack(StackKey key))) {
+        if (on == null || !(item instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey key)) {
             return false;
         }
         if (network.isEmpty()
@@ -3923,7 +3936,7 @@ public final class LogicWorker
         if (network == null) {
             return;
         }
-        if (!(item instanceof LogicKey.Stack(StackKey key))) {
+        if (!(item instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey key)) {
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }
@@ -4001,7 +4014,7 @@ public final class LogicWorker
                 new LogicAction(running, LogicAction.Kind.MOVE_ITEMS, from, Optional.of(item), to, amount, "", 0))) {
             return;
         }
-        if (!(item instanceof LogicKey.Stack(StackKey key))) {
+        if (!(item instanceof LogicKey.Stack(KindKey<?> key))) {
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }
@@ -4059,7 +4072,7 @@ public final class LogicWorker
             long cursor) {
         lastMoved = 0;
         NetworkState network = bound;
-        if (!(item instanceof LogicKey.Stack(StackKey key))) {
+        if (!(item instanceof LogicKey.Stack(KindKey<?> key))) {
             collect(new LogicAction(running, LogicAction.Kind.POOL_SEND, label, Optional.of(item), "", 0, "", 0));
             why(LogicLang.WHY_TAG, 0, 0);
             return cursor;
@@ -4558,7 +4571,7 @@ public final class LogicWorker
         if (network == null) {
             return;
         }
-        if (!(item instanceof LogicKey.Stack(StackKey key))) {
+        if (!(item instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey key)) {
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }
@@ -4817,11 +4830,11 @@ public final class LogicWorker
      * reads a bucket as its fluid); empty for a tag or a fluid without a bucket.
      */
     private static ItemStack filterStack(LogicKey item) {
-        if (!(item instanceof LogicKey.Stack(StackKey key))) {
+        if (!(item instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey key)) {
             return ItemStack.EMPTY;
         }
-        if (key instanceof ItemKey stack) {
-            return stack.toStack(1);
+        if (key instanceof ItemKey single) {
+            return single.toStack(1);
         }
         if (key instanceof FluidKey fluid) {
             // A fluid without a bucket gives air, an empty stack.

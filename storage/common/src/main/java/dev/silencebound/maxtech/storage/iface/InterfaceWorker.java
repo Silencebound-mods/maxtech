@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
@@ -600,14 +601,17 @@ public final class InterfaceWorker {
      * the stock slots configured for {@code key} (never past their targets); out of it returns what the stock holds of
      * {@code key} to the network. One operation per slot, each a transaction on the interface's own transfer of at most
      * one batch. The stock task keeps targets anyway, so this mostly helps a graph empty an interface at once. Returns
-     * what moved; 0 while the interface is off, locked or in no network.
+     * what moved; 0 while the interface is off, locked or in no network, and for a key that is not an item or a fluid.
      */
-    public long logicMove(StackKey key, long amount, boolean intoDevice) {
+    public long logicMove(KindKey<?> moving, long amount, boolean intoDevice) {
         StorageTransfer transfer = link.transfer();
-        if (transfer == null || amount <= 0 || link.stopped() || !unlocked()) {
+        StackKey key = StorageKeys.stack(moving);
+        if (key == null || transfer == null || amount <= 0 || link.stopped() || !unlocked()) {
             return 0;
         }
         long batch = Math.max(1, transfer.batchLimit(key.kind()));
+        // The network's own key, so each slot's move finds its id without a second lookup.
+        KindKey<?> interned = transfer.kindKey(key);
         long moved = 0;
         running = true;
         try {
@@ -616,10 +620,10 @@ public final class InterfaceWorker {
             for (int i = 0; i < slots && moved < amount; i++) {
                 int step = (int) Math.min(Math.min(amount - moved, batch), Integer.MAX_VALUE);
                 moved += item
-                        ? logicSlot(items, i, itemTargets[i], itemKeys[i], itemAmounts[i], key, step, intoDevice,
-                                transfer)
-                        : logicSlot(fluids, i, fluidTargets[i], fluidKeys[i], fluidAmounts[i], key, step, intoDevice,
-                                transfer);
+                        ? logicSlot(items, i, itemTargets[i], itemKeys[i], itemAmounts[i], key, interned, step,
+                                intoDevice, transfer)
+                        : logicSlot(fluids, i, fluidTargets[i], fluidKeys[i], fluidAmounts[i], key, interned, step,
+                                intoDevice, transfer);
             }
         } finally {
             running = false;
@@ -650,7 +654,7 @@ public final class InterfaceWorker {
     }
 
     private static <T extends Resource> long logicSlot(ResourceHandler<T> stock, int index, T target,
-            @Nullable StackKey configured, int want, StackKey key, int step, boolean intoDevice,
+            @Nullable StackKey configured, int want, StackKey key, KindKey<?> moving, int step, boolean intoDevice,
             StorageTransfer transfer) {
         if (intoDevice) {
             int room = want - (int) stock.getAmountAsLong(index);
@@ -658,7 +662,7 @@ public final class InterfaceWorker {
                 return 0;
             }
             try (Transaction root = Transaction.openRoot()) {
-                long got = transfer.extract(key, Math.min(room, step), root);
+                long got = transfer.extract(moving, Math.min(room, step), root);
                 if (got <= 0 || stock.insert(index, target, (int) got, root) != got) {
                     return 0;
                 }
@@ -672,7 +676,7 @@ public final class InterfaceWorker {
             return 0;
         }
         try (Transaction root = Transaction.openRoot()) {
-            long stored = transfer.insert(key, amount, root);
+            long stored = transfer.insert(moving, amount, root);
             if (stored <= 0 || stock.extract(index, held, (int) stored, root) != stored) {
                 return 0;
             }

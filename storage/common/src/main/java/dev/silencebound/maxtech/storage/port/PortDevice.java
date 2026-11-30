@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.port;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.network.Glance;
@@ -112,7 +113,7 @@ public interface PortDevice extends SettingsCopyable, LogicMover, Prioritized, R
 
     /** Logic moves go through the worker: see {@link PortWorker#logicMove}. */
     @Override
-    default long logicMove(StackKey key, long amount, boolean intoDevice, long gameTime) {
+    default long logicMove(KindKey<?> key, long amount, boolean intoDevice, long gameTime) {
         return worker().logicMove(key, amount, intoDevice, gameTime);
     }
 
@@ -122,7 +123,7 @@ public interface PortDevice extends SettingsCopyable, LogicMover, Prioritized, R
     }
 
     @Override
-    default long logicHeld(StackKey key) {
+    default long logicHeld(KindKey<?> key) {
         return worker().facedAmount(key);
     }
 

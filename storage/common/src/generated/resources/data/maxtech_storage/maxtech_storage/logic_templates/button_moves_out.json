@@ -30,7 +30,7 @@
             "kind": "item",
             "value": {
               "id": "minecraft:cobblestone",
-              "kind": "item"
+              "kind": "maxtech_lib:item"
             }
           },
           "to": {

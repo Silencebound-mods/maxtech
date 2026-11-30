@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.logic.controller;
 
 import com.mojang.serialization.Dynamic;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.logic.GraphChange;
@@ -302,8 +302,8 @@ public final class GraphSharing {
             case SettingValue.Item<LogicKey>(LogicKey key) -> switch (key) {
                 case LogicKey.Tag(TagKey<Item> tag) -> "#" + tag.location();
                 case LogicKey.FluidTag fluid -> "";
-                case LogicKey.Stack(StackKey stack) ->
-                    stack instanceof ItemKey item ? BuiltInRegistries.ITEM.getKey(item.item()).toString() : "";
+                case LogicKey.Stack(KindKey<?> stack) ->
+                    stack.key() instanceof ItemKey item ? BuiltInRegistries.ITEM.getKey(item.item()).toString() : "";
             };
         };
     }

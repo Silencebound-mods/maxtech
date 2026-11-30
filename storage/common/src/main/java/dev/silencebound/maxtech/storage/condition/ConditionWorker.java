@@ -565,8 +565,10 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         }
         byte match = tagMatches.get(id);
         if (match == 0) {
-            StackKey key = network.contents().key(id);
-            match = key instanceof ItemKey item && item.item().builtInRegistryHolder().is(tag) ? (byte) 1 : (byte) 2;
+            KindKey<?> key = network.kindKey(id);
+            match = key != null && key.key() instanceof ItemKey item && item.item().builtInRegistryHolder().is(tag)
+                    ? (byte) 1
+                    : (byte) 2;
             tagMatches.put(id, match);
         }
         if (match == 1) {

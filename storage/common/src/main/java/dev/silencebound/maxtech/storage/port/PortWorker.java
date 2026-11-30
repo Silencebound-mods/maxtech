@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.network.FacingAccess;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
@@ -962,11 +963,12 @@ public final class PortWorker {
      * land claim check allows. Each operation is one {@link PortTransfers} transaction on the port's own transfer, at
      * most one batch, and the total is capped by the port's rate credit, which the port's own work shares, so logic
      * can't move faster than the port. Returns what moved; 0 while the port is off, waits for research, faces nothing,
-     * or the network refuses.
+     * or the network refuses, and for a key that is not an item or a fluid.
      */
-    public long logicMove(StackKey key, long amount, boolean intoDevice, long gameTime) {
+    public long logicMove(KindKey<?> moved, long amount, boolean intoDevice, long gameTime) {
         StorageTransfer transfer = link.transfer();
-        if (transfer == null || amount <= 0 || link.stopped() || !researchReady()) {
+        StackKey key = StorageKeys.stack(moved);
+        if (key == null || transfer == null || amount <= 0 || link.stopped() || !researchReady()) {
             return 0;
         }
         ServerLevel current = level;
@@ -1013,13 +1015,14 @@ public final class PortWorker {
 
     /**
      * How much of {@code key} the faced inventory holds, summed over its slots or tanks; 0 when it faces nothing that
-     * holds the key or a land claim keeps the port from it. For logic's "least full" pool strategy, read when a send is
-     * planned.
+     * holds the key, a land claim keeps the port from it, or the key is not an item or a fluid. For logic's "least
+     * full" pool strategy, read when a send is planned.
      */
-    public long facedAmount(StackKey key) {
+    public long facedAmount(KindKey<?> held) {
         ServerLevel current = level;
         BlockPos at = pos;
-        if (current == null || at == null || !access.allowed(current, at, facing, owner.ownerRecord())) {
+        StackKey key = StorageKeys.stack(held);
+        if (key == null || current == null || at == null || !access.allowed(current, at, facing, owner.ownerRecord())) {
             return 0;
         }
         if (key.kind() == StackKey.Kind.ITEM) {
