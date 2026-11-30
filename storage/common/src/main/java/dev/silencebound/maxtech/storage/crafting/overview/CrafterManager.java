@@ -132,7 +132,7 @@ public final class CrafterManager {
                 BlockPos.STREAM_CODEC, Provider::pos, Direction.STREAM_CODEC, Provider::facing, ByteBufCodecs.BOOL,
                 Provider::part, DeviceLabel.STREAM_CODEC, Provider::label, ByteBufCodecs.VAR_INT, Provider::usable,
                 ByteBufCodecs.BOOL, Provider::editable,
-                StorageKeys.STACK_STREAM_FORMAT.apply(ByteBufCodecs.list(MAX_OUTPUTS)), Provider::outputs,
+                StorageKeys.STACK_OR_KIND_TO_CLIENT.apply(ByteBufCodecs.list(MAX_OUTPUTS)), Provider::outputs,
                 Provider::new);
 
         /** Whether this row names the provider at {@code pos} facing {@code facing}. */
@@ -295,7 +295,7 @@ public final class CrafterManager {
         List<KindKey<?>> outputs = new ArrayList<>(Math.min(patterns.size(), MAX_OUTPUTS));
         for (int p = 0; p < patterns.size() && p < MAX_OUTPUTS; p++) {
             KindKey<?> output = patterns.get(p).mainOutput().key();
-            if (StorageKeys.movable(output)) {
+            if (StorageKeys.storable(output)) {
                 outputs.add(output);
             }
         }

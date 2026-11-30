@@ -119,7 +119,7 @@ public final class PlanTreeWidget extends ExtractWidget {
             }
             int iconX = column(depth);
             KindKey<?> key = shown.nodeKey(node);
-            graphics.item(KeyDisplay.icon(key), iconX, y + 1);
+            KeyDisplay.draw(graphics, key, iconX, y + 1);
             if (current.hasChildren(node) && collapsed.contains(node)) {
                 graphics.fill(iconX - 1, y + 12, iconX + 5, y + 13, AccentFrame.BAR_TOP);
                 graphics.fill(iconX + 1, y + 10, iconX + 2, y + 15, AccentFrame.BAR_TOP);

@@ -291,7 +291,7 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
         }
         Object2LongLinkedOpenHashMap<KindKey<?>> missing = new Object2LongLinkedOpenHashMap<>();
         for (CraftingJob.Step step : steps) {
-            if (step.missing() > 0 && StorageKeys.movable(step.key())) {
+            if (step.missing() > 0 && StorageKeys.storable(step.key())) {
                 missing.addTo(step.key(), step.missing());
             }
         }
@@ -325,7 +325,7 @@ public record PlanView(KindKey<?> key, long amount, Status status, boolean stale
         }
 
         void tile(KindKey<?> key, long stored, long toCraft, long missing) {
-            if (StorageKeys.movable(key)) {
+            if (StorageKeys.storable(key)) {
                 tiles.add(key, stored, toCraft, 0, missing);
             }
         }

@@ -694,7 +694,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         PatternPanelView pattern = patternView;
         if (pattern != null && clicked != null && pattern.selected() >= 0 && plainLeft(event)) {
             // A draft slot is selected: the entry only names what goes there.
-            if (StorageKeys.movable(clicked)) {
+            if (StorageKeys.storable(clicked)) {
                 pattern.ghostSelected(clicked);
             }
             return;
@@ -800,7 +800,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             int entry = grid.entryAt(event.x(), event.y());
             KindKey<?> key = entry == -1 ? null : keyOf(entry);
             if (key != null && pattern.selected() >= 0) {
-                if (StorageKeys.movable(key)) {
+                if (StorageKeys.storable(key)) {
                     pattern.ghostSelected(key);
                 }
                 return true;
@@ -838,7 +838,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             pressedEntry = -1;
             KindKey<?> key = keyOf(pressed);
             int slot = pattern.slotAt(event.x(), event.y());
-            if (key != null && StorageKeys.movable(key) && slot >= 0) {
+            if (key != null && StorageKeys.storable(key) && slot >= 0) {
                 pattern.ghost(slot, key);
             } else if (grid != null && overCells(event.x(), event.y())
                     && grid.entryAt(event.x(), event.y()) == pressed) {

@@ -144,7 +144,7 @@ public final class TileGridWidget extends ExtractWidget {
                     ? StatusPalette.tile(kind == Kind.PLAN ? StatusPalette.Tone.BAD : StatusPalette.Tone.WARN)
                     : AccentFrame.GRAPHITE;
             graphics.fill(x, y, x + tileWidth - 1, y + TILE_HEIGHT - 1, background);
-            graphics.item(KeyDisplay.icon(tile.key()), x + 3, y + (TILE_HEIGHT - 17) / 2);
+            KeyDisplay.draw(graphics, tile.key(), x + 3, y + (TILE_HEIGHT - 17) / 2);
             List<Line> lines = lines(tile, kind);
             int shown = Math.min(LINES, lines.size());
             int textY = y + (TILE_HEIGHT - 1 - shown * 9) / 2 + 1;

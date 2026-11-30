@@ -231,7 +231,7 @@ public final class PatternOverviewScreen extends TerminalSubScreen {
                 graphics.fill(left + MARGIN, y, left + MARGIN + LIST_WIDTH, y + ROW, AccentFrame.SLOT);
             }
             PatternOutput main = row.pattern().mainOutput();
-            graphics.item(KeyDisplay.icon(main.key()), left + MARGIN + 1, y + 1);
+            KeyDisplay.draw(graphics, main.key(), left + MARGIN + 1, y + 1);
             int conflicts = shownConflicts.get(scroll + i);
             int textWidth = LIST_WIDTH - 22 - (conflicts > 1 ? 10 : 0);
             Component text = Component.literal(KeyDisplay.amount(main.key(), main.amount()) + " ")
@@ -260,7 +260,7 @@ public final class PatternOverviewScreen extends TerminalSubScreen {
     private void details(GuiGraphicsExtractor graphics, PatternOverview.Row row, int mouseX, int mouseY) {
         int x = left + RIGHT;
         PatternOutput main = row.pattern().mainOutput();
-        graphics.item(KeyDisplay.icon(main.key()), x, top + 36);
+        KeyDisplay.draw(graphics, main.key(), x, top + 36);
         AccentFrame.text(graphics, font, KeyDisplay.name(main.key()), x + 20, top + 40, RIGHT_WIDTH - 20,
                 AccentFrame.TEXT, mouseX, mouseY);
         Component name = row.part()

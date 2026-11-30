@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel.Action;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -418,15 +419,17 @@ public final class PatternPanelView {
         return panel.result() == PatternEncoder.Result.ENCODED;
     }
 
-    /** An item with its count, or a fluid as its bucket with its amount. */
+    /**
+     * An item with its count, a fluid as its bucket with its amount, or another stored kind (a chemical) as its look's
+     * sprite with its amount.
+     */
     private void drawKey(GuiGraphicsExtractor graphics, KindKey<?> key, long amount, int x, int y) {
-        ItemStack icon = switch (key.key()) {
-            case ItemKey item -> item.toStack(1);
-            case FluidKey fluid -> new ItemStack(fluid.fluid().getBucket());
-            default -> ItemStack.EMPTY;
-        };
-        graphics.item(icon, x, y);
-        boolean fluid = StorageKeys.fluid(key);
+        switch (key.key()) {
+            case ItemKey item -> graphics.item(item.toStack(1), x, y);
+            case FluidKey fluid -> graphics.item(new ItemStack(fluid.fluid().getBucket()), x, y);
+            default -> KeyDisplay.draw(graphics, key, x, y);
+        }
+        boolean fluid = StorageKeys.countsLikeFluid(key.kind());
         if (amount > 1 || fluid) {
             String label = fluid ? AmountFormat.fluid(amount) : AmountFormat.compact(amount);
             TextScale.text(graphics, font, label, x + 17 - font.width(label), y + 9, 0xFFFFFFFF, true);

@@ -364,7 +364,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
-        graphics.item(KeyDisplay.icon(key), left + MARGIN, top + 8);
+        KeyDisplay.draw(graphics, key, left + MARGIN, top + 8);
         if (step == Step.AMOUNT) {
             AccentFrame.text(graphics, font, KeyDisplay.name(key), left + MARGIN + 20, top + 12,
                     WIDTH - 2 * MARGIN - 20, AccentFrame.TEXT, mouseX, mouseY);

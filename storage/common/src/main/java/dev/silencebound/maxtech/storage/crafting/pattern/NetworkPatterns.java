@@ -65,7 +65,7 @@ public final class NetworkPatterns {
             Entry entry = new Entry(provider, pattern,
                     provider instanceof PatternPriorities priorities ? priorities.priority(i) : 0);
             entries.add(entry);
-            if (StorageKeys.movable(pattern.mainOutput().key())) {
+            if (StorageKeys.storable(pattern.mainOutput().key())) {
                 byOutput.computeIfAbsent(pattern.mainOutput().key(), key -> new ObjectArrayList<>()).add(entry);
             }
         }

@@ -283,7 +283,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         Object2LongMap<KindKey<?>> left = JobDriver.drain(run);
         if (target != null && target.controllerDevice() instanceof NetworkController controller) {
             for (Object2LongMap.Entry<KindKey<?>> entry : left.object2LongEntrySet()) {
-                if (StorageKeys.movable(entry.getKey())) {
+                if (StorageKeys.storable(entry.getKey())) {
                     controller.voided(entry.getKey(), entry.getLongValue());
                 }
             }
