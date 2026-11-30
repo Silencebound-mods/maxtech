@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.farms.nutrient.CanisterItem;
 import dev.silencebound.maxtech.farms.nutrient.CanisterTier;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgradeRecipe;
+import dev.silencebound.maxtech.farms.sampler.VialRecipe;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
 import dev.silencebound.maxtech.farms.sampler.UpgradeItem;
 import dev.silencebound.maxtech.farms.sampler.VialItem;
@@ -123,6 +124,9 @@ public final class FarmsContent {
     /** Applies an upgrade item to a sampler by crafting; see {@link SamplerUpgradeRecipe}. */
     public static final RegistryEntry<RecipeSerializer<?>, RecipeSerializer<SamplerUpgradeRecipe>> SAMPLER_UPGRADE_RECIPE = RECIPE_SERIALIZERS
             .register("sampler_upgrade", () -> SamplerUpgradeRecipe.SERIALIZER);
+    /** Vial recipes, whose result count is the config's; see {@link VialRecipe}. */
+    public static final RegistryEntry<RecipeSerializer<?>, RecipeSerializer<VialRecipe>> VIAL_RECIPE = RECIPE_SERIALIZERS
+            .register("vial", () -> VialRecipe.SERIALIZER);
 
     public static final RegistryEntry<Block, LabHubBlock> LAB_HUB = BLOCKS.register("lab_hub",
             (ResourceLocation id) -> new LabHubBlock(

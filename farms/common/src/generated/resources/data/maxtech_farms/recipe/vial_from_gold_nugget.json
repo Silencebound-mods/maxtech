@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "maxtech_farms:vial",
   "category": "misc",
   "ingredients": [
     {
@@ -10,7 +10,7 @@
     }
   ],
   "result": {
-    "count": 4,
+    "count": 1,
     "id": "maxtech_farms:vial"
   }
 }

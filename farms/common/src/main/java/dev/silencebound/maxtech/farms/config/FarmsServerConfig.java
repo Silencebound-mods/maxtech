@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -38,6 +40,7 @@ public final class FarmsServerConfig {
     private static final LongSupplier SAMPLER_CAPACITY_MU;
     private static final IntSupplier[] SAMPLER_RANGE_BONUS = new IntSupplier[3];
     private static final IntSupplier[] SAMPLER_SCAN_SPEED = new IntSupplier[3];
+    private static final IntSupplier SAMPLER_VIALS_PER_CRAFT;
     private static final IntSupplier HUB_TANK_CAPACITY;
     private static final LongSupplier HUB_ENERGY_CAPACITY;
     private static final LongSupplier HUB_FUEL_MU_PER_TICK;
@@ -88,6 +91,12 @@ public final class FarmsServerConfig {
     private static final Supplier<VirtualKills.Mode> DROPS_VIRTUAL_KILLS;
     private static final IntSupplier TRAITS_GROWTH_AT_10;
     private static final IntSupplier TRAITS_STRENGTH_AT_10;
+    private static final IntSupplier LIMITS_DIMINISHING;
+    private static final IntSupplier LIMITS_MAX_VATS;
+    private static final IntSupplier LIMITS_MIN_CYCLE_SECONDS;
+    private static final DoubleSupplier LIMITS_YIELD_MULTIPLIER;
+    private static final BooleanSupplier LIMITS_XP_DROPS;
+    private static final BooleanSupplier LIMITS_PLAYER_KILL_DROPS;
     /** The last parsed {@code success.curve}, with the text it came from. */
     private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
@@ -113,6 +122,8 @@ public final class FarmsServerConfig {
                     .defineInRange("scanSpeedTier" + tier, CONFIG.intDefault("sampler.scanSpeedTier" + tier), 100,
                             1000);
         }
+        SAMPLER_VIALS_PER_CRAFT = BUILDER.comment("Vials one vial recipe makes.").defineInRange("vialsPerCraft",
+                CONFIG.intDefault("sampler.vialsPerCraft"), 1, 64);
         BUILDER.pop();
         BUILDER.push("hub");
         HUB_TANK_CAPACITY = BUILDER.comment("Nutrient the lab hub's tank holds, in mB.").defineInRange("tankCapacity",
@@ -264,6 +275,29 @@ public final class FarmsServerConfig {
                         + " from 100 at Strength 1.")
                 .defineInRange("strengthPercentAt10", CONFIG.intDefault("traits.strengthPercentAt10"), 0, 100);
         BUILDER.pop();
+        BUILDER.push("limits");
+        LIMITS_DIMINISHING = BUILDER.comment("Server limit, off at 100: each further gel vat of a lab on the same mob"
+                + " yields this percent of the one before, so with 80 the second yields 80 %, the third 64 % and a lab"
+                + " gets at most five vats' worth of one mob.")
+                .defineInRange("diminishingPercent", CONFIG.intDefault("limits.diminishingPercent"), 1, 100);
+        LIMITS_MAX_VATS = BUILDER
+                .comment("Server limit, off at 0: most gel vats one lab rolls; further vats show that the lab is full.")
+                .defineInRange("maxVatsPerLab", CONFIG.intDefault("limits.maxVatsPerLab"), 0, 100_000);
+        LIMITS_MIN_CYCLE_SECONDS = BUILDER
+                .comment("Server limit, off at 0: shortest gel vat cycle in seconds, whatever the upgrades and Boost.")
+                .defineInRange("minCycleSeconds", CONFIG.intDefault("limits.minCycleSeconds"), 0, 3600);
+        LIMITS_YIELD_MULTIPLIER = BUILDER
+                .comment("Multiplies the kills of every successful cycle, so its drops; the cost stays the same. A"
+                        + " fraction is a chance of one more kill.")
+                .defineInRange("yieldMultiplier", CONFIG.doubleDefault("limits.yieldMultiplier"), 0.0, 16.0);
+        LIMITS_XP_DROPS = BUILDER
+                .comment("Whether gel vat kills give the mob's vanilla experience, as orbs above the"
+                        + " lab hub; the yield limits apply to it too.")
+                .define("xpDrops", CONFIG.booleanDefault("limits.xpDrops"));
+        LIMITS_PLAYER_KILL_DROPS = BUILDER
+                .comment("Whether player-kill upgrades work; off, gel vats never roll player-kill drops.")
+                .define("playerKillDrops", CONFIG.booleanDefault("limits.playerKillDrops"));
+        BUILDER.pop();
     }
 
     private FarmsServerConfig() {
@@ -303,6 +337,44 @@ public final class FarmsServerConfig {
     /** Scan speed of speed upgrade {@code tier} (1 to 3) in percent ({@code sampler.scanSpeedTier<n>}). */
     public static int samplerScanSpeedPercent(int tier) {
         return loadedInt(SAMPLER_SCAN_SPEED[tier - 1], "sampler.scanSpeedTier" + tier);
+    }
+
+    /** Vials one vial recipe makes ({@code sampler.vialsPerCraft}); the preset default while none is loaded. */
+    public static int samplerVialsPerCraft() {
+        return loadedInt(SAMPLER_VIALS_PER_CRAFT, "sampler.vialsPerCraft");
+    }
+
+    /**
+     * Yield in percent of each further gel vat of a lab on the same mob, of the vat before
+     * ({@code limits.diminishingPercent}); 100 is off.
+     */
+    public static int limitsDiminishingPercent() {
+        return loadedInt(LIMITS_DIMINISHING, "limits.diminishingPercent");
+    }
+
+    /** Most gel vats one lab rolls ({@code limits.maxVatsPerLab}); 0 is no limit. */
+    public static int limitsMaxVatsPerLab() {
+        return loadedInt(LIMITS_MAX_VATS, "limits.maxVatsPerLab");
+    }
+
+    /** Shortest gel vat cycle in ticks ({@code limits.minCycleSeconds} x 20); 0 is no floor. */
+    public static int limitsMinCycleTicks() {
+        return loadedInt(LIMITS_MIN_CYCLE_SECONDS, "limits.minCycleSeconds") * 20;
+    }
+
+    /** What every successful cycle's kills are multiplied by ({@code limits.yieldMultiplier}). */
+    public static double limitsYieldMultiplier() {
+        return loadedDouble(LIMITS_YIELD_MULTIPLIER, "limits.yieldMultiplier");
+    }
+
+    /** Whether gel vat kills give experience ({@code limits.xpDrops}). */
+    public static boolean limitsXpDrops() {
+        return loadedBoolean(LIMITS_XP_DROPS, "limits.xpDrops");
+    }
+
+    /** Whether player-kill upgrades work ({@code limits.playerKillDrops}). */
+    public static boolean limitsPlayerKillDrops() {
+        return loadedBoolean(LIMITS_PLAYER_KILL_DROPS, "limits.playerKillDrops");
     }
 
     /** The lab hub's tank capacity in mB ({@code hub.tankCapacity}); the preset default while none is loaded. */
@@ -655,6 +727,52 @@ public final class FarmsServerConfig {
             }
         }
         return CONFIG.intDefault(path);
+    }
+
+    /** Test overrides may be a {@code Boolean} or the text {@code true} or {@code false}. */
+    private static boolean loadedBoolean(BooleanSupplier value, String path) {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty()) {
+            Object overridden = overrides.get(path);
+            if (overridden instanceof Boolean flag) {
+                return flag;
+            }
+            if (overridden instanceof String text) {
+                return Boolean.parseBoolean(text);
+            }
+        }
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return value.getAsBoolean();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.booleanDefault(path);
+    }
+
+    /** Test overrides may be a {@code Number} or its text. */
+    private static double loadedDouble(DoubleSupplier value, String path) {
+        Map<String, Object> overrides = testOverrides;
+        if (!overrides.isEmpty()) {
+            Object overridden = overrides.get(path);
+            if (overridden instanceof Number number) {
+                return number.doubleValue();
+            }
+            if (overridden instanceof String text) {
+                return Double.parseDouble(text);
+            }
+        }
+        ConfigFile current = file;
+        if (current != null && current.isLoaded()) {
+            try {
+                return value.getAsDouble();
+            } catch (IllegalStateException | NullPointerException e) {
+                // Unloaded between isLoaded() and the read (ConfigFile#isLoaded); fall back to the default.
+            }
+        }
+        return CONFIG.doubleDefault(path);
     }
 
     private static long loadedOr(LongSupplier value, String path) {

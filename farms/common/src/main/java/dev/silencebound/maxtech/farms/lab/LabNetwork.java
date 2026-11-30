@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.lab;
 
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
@@ -67,6 +68,8 @@ public final class LabNetwork {
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private final ObjectArrayList<GelVatBlockEntity> vats = new ObjectArrayList<>();
+    /** {@link #vats} as {@link #update} found them, while it runs. */
+    private final ObjectArrayList<GelVatBlockEntity> previousVats = new ObjectArrayList<>();
     private final LabRolls rolls;
     private boolean dirty = true;
     /** Networks this lab merged into or split into since its last update; a hub on them keeps running. */
@@ -138,6 +141,19 @@ public final class LabNetwork {
     /** Gel vats in this lab. */
     public int vatCount() {
         return vats.size();
+    }
+
+    /**
+     * Whether {@code vat} is beyond the server's most vats per lab ({@code limits.maxVatsPerLab}), so the lab does not
+     * roll it; vats the lab took earlier come first. Server thread.
+     */
+    public boolean isOverVatLimit(GelVatBlockEntity vat) {
+        int max = FarmsServerConfig.limitsMaxVatsPerLab();
+        if (max <= 0 || vats.size() <= max) {
+            return false;
+        }
+        int index = vats.indexOf(vat);
+        return index >= max;
     }
 
     /** The vats the lab took, as of its last look at the tubes; live, read only. */
@@ -355,10 +371,20 @@ public final class LabNetwork {
                 old.setLab(this, false);
             }
         }
+        // Vats the lab had keep their order before new ones, so the vat refused by limits.maxVatsPerLab is the newest.
+        previousVats.addAll(vats);
         vats.clear();
+        for (int i = 0; i < previousVats.size(); i++) {
+            GelVatBlockEntity old = previousVats.get(i);
+            if (foundVats.contains(old) && old.isFreeFor(this)) {
+                old.setLab(this, true);
+                vats.add(old);
+            }
+        }
+        previousVats.clear();
         for (int i = 0; i < foundVats.size(); i++) {
             GelVatBlockEntity vat = foundVats.get(i);
-            if (vat.isFreeFor(this)) {
+            if (vat.isFreeFor(this) && !vats.contains(vat)) {
                 vat.setLab(this, true);
                 vats.add(vat);
             }
