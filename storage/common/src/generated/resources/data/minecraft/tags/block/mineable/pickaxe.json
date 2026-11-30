@@ -111,6 +111,7 @@
     "maxtech_storage:smart_label",
     "maxtech_storage:network_bridge_tier_1",
     "maxtech_storage:network_bridge_tier_2",
-    "maxtech_storage:network_bridge_tier_3"
+    "maxtech_storage:network_bridge_tier_3",
+    "maxtech_storage:network_stock_link"
   ]
 }

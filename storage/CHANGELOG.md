@@ -8,6 +8,7 @@ Api changes are marked **Api**.
 
 ### Added
 - Display layout script, the advanced mode of "Edit as text": lines place widgets (big number, progress, light, gauge, ring, sparkline, icon, grid, table, stacked bar, ETA, histogram, ticker, bar, text) in `row:` and `columns` blocks, with the template editor's placeholders, limits, autocomplete and live preview.
+- Network Stock Link (with Create 6.0.10 or later): a Create packager against it reads the network as one inventory, so Stock Keepers and Stock Tickers list the network's items, orders leave it as packages and arriving packages unpack into it.
 - EMI recipe pages for the lithograph, fabricator and assembler (and for Lib-based machines such as the Farms mixer), with the machines as workstations.
 - EMI (1.1.24 or later) compat: the fill button on the terminals, the pattern terminal and the crafting tablet, and ingredient drags onto filter and pattern slots; the terminal's stored amounts count for EMI's craftable markers.
 - A storage bus never mounts a backpack (block tag `maxtech_storage:bus_blacklist`, Sophisticated Backpacks listed; packs can add blocks).

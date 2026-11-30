@@ -315,6 +315,14 @@ def interface(c, lit):
             c.rect(gx, gy, gx + 1, gy + 1, A if (gx, gy) == (7, 7) else HI)
 
 
+def stock_link(c, lit):
+    """A package with its lid edge and a cyan tape down the middle (Create's packages leave through it)."""
+    window(c)
+    c.rect(4, 5, 11, 11, HI)
+    c.rect(4, 6, 11, 6, MID)
+    c.rect(7, 5, 8, 11, A)
+
+
 def mail_port(c, lit):
     """An envelope with a cyan flap."""
     window(c)
@@ -478,6 +486,7 @@ def outputs():
     # The interface block is cube_all, its cable part's front is this: kept as a front.
     o.append(("block/interface/face", face(interface, "working", line=FRONT)))
     o.append(("block/mail_port_front", face(mail_port, "working", line=FRONT)))
+    o.append(("block/stock_link/face", face(stock_link, "working", line=NO_LINE)))  # cube_all
     # The toggle bus's collar: no casing base or line, a cable part with no front; the band shows its state.
     for prefix, inverted in (("", False), ("inverted_", True)):
         o.append(("block/toggle_bus/" + prefix + "open", toggle_collar(False, inverted)))

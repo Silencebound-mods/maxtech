@@ -1,0 +1,36 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "tag": "c:plates/brass"
+    },
+    "C": {
+      "tag": "c:chests"
+    },
+    "O": {
+      "tag": "maxtech_storage:basic_io_processor"
+    },
+    "P": {
+      "tag": "c:plates/signal_alloy"
+    },
+    "W": {
+      "tag": "maxtech_storage:insulated_copper_wire"
+    }
+  },
+  "pattern": [
+    "PBP",
+    "OCO",
+    "PWP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_storage:network_stock_link"
+  }
+}

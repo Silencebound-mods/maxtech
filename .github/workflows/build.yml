@@ -131,6 +131,11 @@ jobs:
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
         run: ./gradlew :storage:neoforge:runGameTestServer -PwithCc=true "-Pgametest=maxtech_storage:cc_*" --no-daemon
 
+      # The network stock link against Create (dev-only runtime dep, never in the jar or datagen): nightly and manual
+      # runs only, like CC: Tweaked, with Storage's whole suite loaded alongside it.
+      - name: GameTests (storage, Create)
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
+        run: ./gradlew :storage:neoforge:runGameTestServer -PwithCreate=true "-Pgametest=maxtech_storage:create_*" --no-daemon
       # Building Gadgets 2 and Construction Wands against the real mods (dev-only runtime deps, never in the jar or
       # datagen): nightly and manual runs only (owner 2026-11-30), with Storage's whole suite loaded alongside them.
       - name: GameTests (storage, builder tools)

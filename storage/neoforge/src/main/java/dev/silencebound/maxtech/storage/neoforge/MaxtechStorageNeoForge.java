@@ -5,6 +5,8 @@ import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Compat;
 import dev.silencebound.maxtech.storage.neoforge.compat.ae2.Ae2Lang;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.CcStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.ComputerCraftCompat;
+import dev.silencebound.maxtech.storage.neoforge.compat.create.CreateCompat;
+import dev.silencebound.maxtech.storage.neoforge.compat.create.StockLinkContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosCarriedSource;
 import dev.silencebound.maxtech.storage.neoforge.compat.curios.CuriosSlots;
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
@@ -16,6 +18,7 @@ import net.neoforged.fml.common.Mod;
 public final class MaxtechStorageNeoForge {
     public MaxtechStorageNeoForge(IEventBus modBus) {
         MaxtechStorage.init();
+        StockLinkContent.init();
         WorldDeviceEvents.install();
         if (ModList.get().isLoaded(CuriosSlots.MOD_ID)) {
             CuriosCarriedSource.install();
@@ -25,6 +28,9 @@ public final class MaxtechStorageNeoForge {
         }
         if (ModList.get().isLoaded(CcStorage.MOD_ID)) {
             ComputerCraftCompat.install(modBus);
+        }
+        if (ModList.get().isLoaded(StockLinkContent.CREATE)) {
+            CreateCompat.install(modBus);
         }
         RefinedStorageCompat.init();
     }
