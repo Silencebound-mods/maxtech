@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.cell;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
-import dev.silencebound.maxtech.lib.resource.KeyRegistry;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -34,8 +34,8 @@ import org.jspecify.annotations.Nullable;
 public final class CellInventory extends SnapshotJournal<CellInventory.Mark> implements StorageProvider, ByteCapacity {
     private final CellStorage storage;
     private final CellStorage.StoredCell cell;
-    private final KeyCounts<StackKey> counts;
-    private final KeyRegistry<StackKey> keys;
+    private final KeyCounts<KindKey<?>> counts;
+    private final CellKeys keys;
     private final CellType type;
     private int priority;
     private final Runnable onCommit;
@@ -102,7 +102,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            StackKey key = keys.key(entry.getIntKey());
+            StackKey key = keys.stackKey(entry.getIntKey());
             if (key != null) {
                 // Saturates: kept entries of a kind the type refuses count as Long.MAX_VALUE (the cell is full).
                 long own = bytes(key, entry.getLongValue());
@@ -219,7 +219,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            StackKey key = keys.key(entry.getIntKey());
+            StackKey key = keys.stackKey(entry.getIntKey());
             if (key != null) {
                 visitor.visit(key, entry.getLongValue());
             }
@@ -272,7 +272,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
 
     /** The key with id {@code id} in the cells' shared key registry; {@code null} for an id not in use. */
     public @Nullable StackKey key(int id) {
-        return keys.key(id);
+        return keys.stackKey(id);
     }
 
     /** The id of {@code key} in the cells' shared key registry; -1 for a key never interned. */
@@ -371,7 +371,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     protected void revertToSnapshot(Mark snapshot) {
         for (int i = logIds.size() - 1; i >= snapshot.position; i--) {
             int id = logIds.getInt(i);
-            StackKey key = keys.key(id);
+            StackKey key = keys.stackKey(id);
             long before = counts.count(id);
             long after = counts.add(id, -logDeltas.getLong(i));
             if (key != null) {
@@ -404,7 +404,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
             int id = logIds.getInt(i);
             // remove returns 0 for an id already reported, so each key is reported once with its sum.
             long delta = committed.remove(id);
-            StackKey key = keys.key(id);
+            StackKey key = keys.stackKey(id);
             if (delta != 0 && current != null && key != null) {
                 current.changed(key, delta);
             }

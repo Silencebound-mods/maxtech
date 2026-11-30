@@ -1030,6 +1030,12 @@ Facts found while working on the guide that are not about GuideME:
 - Lib's `MachineProcess` needs a `CONSUMER` endpoint, so a mixer beside a lab tube adds that endpoint to the lab's energy network (`LabNetwork.energy().add`), like the hub's buffer; recipe `energy_per_tick` is MU per tick of the consumer's demand.
 - Element item model with its own inventory icon (Farms' sampler, `SamplerModels`; datagen and a screenshot run, seen in a client): `ExtendedModelTemplateBuilder` (as Storage's `CableItemModels`) writes elements, face uvs and `.transform(ItemDisplayContext, t -> ...)` display transforms. The item definition is `ItemModelUtils.select(new DisplayContext(), plainModel(default), ItemModelUtils.when(List.of(ItemDisplayContext.GUI), plainModel(flat)))` (`minecraft:select` on `minecraft:display_context`, `when: "gui"`). A translucent pane needs no render type: the item layer takes the sprite's transparency, so alpha pixels in the texture draw blended (seen). The screenshot harness kills every non-display entity before each shot; show items with `summon item_display` (`item_display: gui|ground|fixed|firstperson_righthand|...` picks the context, gui included).
 
+## Mekanism on 1.21.1 (from a probe of the Mekanism maven and api jar, 2026-11-30; not yet compiled against in this repo)
+
+- Coordinates: `mekanism:Mekanism:1.21.1-10.7.19.85` on `https://modmaven.dev/`, with an `api` classifier for the api jar.
+- Gas, infusion types, pigments and slurries are one type in 10.7: `mekanism.api.chemical.Chemical`, held as a `ChemicalStack` (`CODEC`, `STREAM_CODEC`, `long` amounts). The registry is `MekanismAPI.CHEMICAL_REGISTRY_NAME`.
+- `IChemicalHandler` moves with `Action.SIMULATE` / `Action.EXECUTE`, not NeoForge transactions, so a transfer with it needs a side that can roll back (ADR-0017).
+
 ## EMI 1.1.24, Functional Storage 1.5.7 and Sophisticated Storage 1.6.24 on 1.21.1 (2026-11-30; verified with `javap` on the Modrinth-maven jars, by compiling, a unit test with EMI loaded, and the `functional_bus_*` and `sophisticated_bus_*` GameTests; EMI's screens not yet seen in a running client)
 
 - Maven: all from Modrinth's maven by version id (`maven.modrinth:<slug>:<id>`): `emi:5sIPA1To` (1.1.24+1.21.1+neoforge, the full jar holds the api), `functional-storage:FWnouoF2` (1.5.7, needs `titanium:fsFYHbBa` 4.0.57), `sophisticated-storage:Nvhhh8x5` (1.6.24; needs `sophisticated-core:rgBL8ySN`), `sophisticated-backpacks:8YikAvYD` (3.26.23). Flags: `-PwithEmi`, `-PwithFunctionalStorage`, `-PwithSophisticated` (brings core and backpacks).
