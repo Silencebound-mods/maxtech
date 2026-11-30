@@ -25,17 +25,18 @@ built from `storage/common/src/api` and published as `maxtech_storage-api`; it n
 
 The owner decided the findings of the 1.0 inventory on 2026-10-15; Storage 0.5.0 carries the breaking ones.
 
-1. **Nullable returns in `StorageContents`.** Done: `latestSnapshot()` returns `Optional<Snapshot>`. `key(int)` keeps
-   returning `@Nullable StackKey`: terminals resolve ids per entry, a hot path where `Optional` would allocate (PRD
-   8.1), so it is the one documented exception.
+1. **Nullable returns in `StorageContents`.** Done: `latestSnapshot()` returns `Optional<Snapshot>`. Since Storage 0.11.0
+   (ADR-0017) ids resolve with `kindKey(int)`, which returns `Optional<KindKey<?>>`; the old `key(int)` returning a
+   `@Nullable StackKey` is deprecated. Storage's own hot paths resolve ids through `NetworkState.kindKey(int)`, which
+   does not allocate.
 2. **Dead enum values.** Done: `StorageNetwork.Status.CONTROLLER_CONFLICT` and `TOO_MANY_DEVICES`, not reported since
    Storage 0.3.0, are removed, with the analyzer's `TOO_MANY_DEVICES` warning and their lang lines. Nothing saves a
    `Status`; the network analyzer packet sends it by ordinal, and payloads are registered with the mod version, so a
    client and server of different Storage versions never exchange it.
 3. **Crafting api maturity.** Done: `storage.api.crafting` is `@ApiStatus.Experimental` (package and every type) and
    may change in any Storage minor version until a second implementation (a bridge or a pipe) has used it.
-4. **Foreign types.** Open: `StorageContents.Snapshot` exposes fastutil's `Int2LongMap` and `PatternProvider.push`
-   takes an `Object2LongMap<StackKey>`; recommend keeping them (they avoid boxing on hot paths) and naming the choice
+4. **Foreign types.** Open: `StorageContents.Snapshot` exposes fastutil's `Int2LongMap` and `PatternProvider.pushKinds`
+   takes an `Object2LongMap<KindKey<?>>` (the old `push` with `StackKey` is deprecated); recommend keeping them (they avoid boxing on hot paths) and naming the choice
    in the package Javadoc.
 5. **Chance representations differ.** Open: `PatternOutput.chance` is a float in (0, 1]; Lib's `ItemOutput.chance` is
    an int in hundredths of a percent.
