@@ -46,6 +46,11 @@ dependencyResolutionManagement {
             forRepository { maven("https://maven.squiddev.cc") { name = "SquidDev" } }
             filter { includeGroup("cc.tweaked") }
         }
+        // CurseForge files through CurseMaven (Building Gadgets 2, published on CurseForge only); limited to its group.
+        exclusiveContent {
+            forRepository { maven("https://www.cursemaven.com") { name = "CurseMaven" } }
+            filter { includeGroup("curse.maven") }
+        }
         // FTB Teams (optional team compat in Lib, compileOnly); limited to FTB's group.
         exclusiveContent {
             forRepository { maven("https://maven.ftb.dev/releases") { name = "FTB" } }

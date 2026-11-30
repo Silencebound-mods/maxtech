@@ -27,9 +27,11 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * Building Gadgets checks only the counts it sees before it places, and ignores what a later extract returns, so the
  * counts here are what a take can really deliver: none when the network cannot pay one item's operation, at most what
- * one probe take of the first slot could pay for, and at most one stack. Stacks with an item handler of their own
- * (shulker boxes, backpacks) are left out, since the gadget would empty a copy of them. Inserting is refused and each
- * slot's limit is its count, so items the gadget gives back go to the player instead of being lost here.
+ * one probe take of the first slot could pay for, and at most one stack. The gadget looks the handler up several times
+ * per placed block, so the listing is kept while the network's contents are unchanged and the probe's result while
+ * nothing about it changed in the same tick (holder, network, contents, stored energy). Stacks with an item handler of
+ * their own (shulker boxes, backpacks) are left out, since the gadget would empty a copy of them. Inserting is refused
+ * and each slot's limit is its count, so items the gadget gives back go to the player instead of being lost here.
  */
 final class UplinkItemHandler implements IItemHandler {
     private static final Listing EMPTY = new Listing(new ItemKey[0], new ItemStack[0]);
@@ -38,6 +40,15 @@ final class UplinkItemHandler implements IItemHandler {
     private static WeakReference<@Nullable NetworkState> listedNetwork = new WeakReference<>(null);
     private static long listedGeneration = -1;
     private static Listing listed = EMPTY;
+    /** The last probe: its uplink, holder and network by identity, the tick, contents and energy, and its result. */
+    private static WeakReference<@Nullable ItemStack> probedUplink = new WeakReference<>(null);
+    private static WeakReference<@Nullable ServerPlayer> probedHolder = new WeakReference<>(null);
+    private static WeakReference<@Nullable NetworkState> probedNetwork = new WeakReference<>(null);
+    private static long probedTick = -1;
+    private static long probedGeneration = -1;
+    private static long probedEnergy = -1;
+    /** The probe's cap; 0 when it could not pay one item. */
+    private static int probedCap;
 
     private final ItemStack uplink;
     private final Function<ItemStack, @Nullable ServerPlayer> holders;
@@ -67,15 +78,40 @@ final class UplinkItemHandler implements IItemHandler {
         if (all.keys.length == 0) {
             return;
         }
-        int want = all.stacks[0].getCount();
-        long paid = UplinkSupply.take(holder, uplink, reached, all.keys[0], want, true);
-        if (paid <= 0) {
+        int most = probe(holder, reached, all);
+        if (most <= 0) {
             return;
         }
-        cap = paid < want ? (int) paid : Integer.MAX_VALUE;
+        cap = most;
         player = holder;
         network = reached;
         listing = all;
+    }
+
+    /**
+     * The most a slot may show, from a simulated take of the first slot's shown count (a short take means the energy
+     * pays for no more items, the cost being the same per item); 0 when it pays for none.
+     */
+    // Uplinks, holders and networks are compared by identity.
+    @SuppressWarnings("ReferenceEquality")
+    private int probe(ServerPlayer holder, NetworkState reached, Listing all) {
+        long tick = reached.level().getGameTime();
+        long generation = reached.contents().generation();
+        long energy = reached.storedEnergy();
+        if (probedUplink.get() == uplink && probedHolder.get() == holder && probedNetwork.get() == reached
+                && probedTick == tick && probedGeneration == generation && probedEnergy == energy) {
+            return probedCap;
+        }
+        int want = all.stacks[0].getCount();
+        long paid = UplinkSupply.take(holder, uplink, reached, all.keys[0], want, true);
+        probedCap = paid <= 0 ? 0 : paid < want ? (int) paid : Integer.MAX_VALUE;
+        probedUplink = new WeakReference<>(uplink);
+        probedHolder = new WeakReference<>(holder);
+        probedNetwork = new WeakReference<>(reached);
+        probedTick = tick;
+        probedGeneration = generation;
+        probedEnergy = energy;
+        return probedCap;
     }
 
     // Networks are compared by identity.
@@ -89,6 +125,9 @@ final class UplinkItemHandler implements IItemHandler {
         List<ItemKey> keys = new ArrayList<>();
         List<ItemStack> stacks = new ArrayList<>();
         for (Int2LongMap.Entry entry : Int2LongMaps.fastIterable(contents.snapshot().totals())) {
+            if (entry.getLongValue() <= 0) {
+                continue;
+            }
             StackKey key = contents.key(entry.getIntKey());
             if (!(key instanceof ItemKey item) || !(item.item() instanceof BlockItem)) {
                 continue;
@@ -119,8 +158,9 @@ final class UplinkItemHandler implements IItemHandler {
         if (slot < 0 || slot >= listing.stacks.length) {
             return ItemStack.EMPTY;
         }
+        // A copy: the listing is shared by every handler until the contents change.
         ItemStack stack = listing.stacks[slot];
-        return stack.getCount() <= cap ? stack : stack.copyWithCount(cap);
+        return stack.copyWithCount(Math.min(stack.getCount(), cap));
     }
 
     @Override
@@ -137,14 +177,20 @@ final class UplinkItemHandler implements IItemHandler {
             return ItemStack.EMPTY;
         }
         ItemKey key = listing.keys[slot];
-        int most = Math.min(amount, getStackInSlot(slot).getCount());
+        int most = Math.min(amount, shown(slot));
         long taken = UplinkSupply.take(holder, uplink, reached, key, most, simulate);
         return taken <= 0 ? ItemStack.EMPTY : key.toStack((int) taken);
     }
 
     @Override
     public int getSlotLimit(int slot) {
-        return getStackInSlot(slot).getCount();
+        resolve();
+        return shown(slot);
+    }
+
+    /** The count slot {@code slot} shows; 0 for no such slot. */
+    private int shown(int slot) {
+        return slot < 0 || slot >= listing.stacks.length ? 0 : Math.min(listing.stacks[slot].getCount(), cap);
     }
 
     @Override
@@ -152,7 +198,7 @@ final class UplinkItemHandler implements IItemHandler {
         return false;
     }
 
-    /** The block items a network lists, by slot; stacks hold the shown count and must not be changed. */
+    /** The block items a network lists, by slot, each stack with its count; never handed out. */
     private static final class Listing {
         final ItemKey[] keys;
         final ItemStack[] stacks;

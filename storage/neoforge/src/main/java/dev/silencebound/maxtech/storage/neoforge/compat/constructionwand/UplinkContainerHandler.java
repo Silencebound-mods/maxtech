@@ -15,8 +15,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * A bound pocket uplink as a Construction Wand container: counts and takes the wand's block item in the network the
  * uplink reaches for the wand's player ({@link UplinkSupply}). On the client, and for an uplink out of reach, it holds
- * nothing. With Building Gadgets loaded the uplink also has an item handler, which the wand's own capability handler
- * finds first; both take through {@link UplinkSupply}.
+ * nothing. The uplink's item handler for Building Gadgets is not there for the wand's own capability handler, so the
+ * wand always comes here.
  */
 public final class UplinkContainerHandler implements IContainerHandler {
     private UplinkContainerHandler() {
@@ -42,6 +42,7 @@ public final class UplinkContainerHandler implements IContainerHandler {
         if (network == null) {
             return 0;
         }
+        // Ignores energy and the bridge's surcharge: a take that falls short makes the wand take the block back.
         return (int) Math.min(Integer.MAX_VALUE, network.contents().amount(ItemKey.of(itemStack)));
     }
 

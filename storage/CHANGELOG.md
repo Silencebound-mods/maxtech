@@ -11,7 +11,7 @@ Api changes are marked **Api**.
 - Network bridges reach AE2 (19.2.20 or later) and Refined Storage (2.0.9 or later) networks on 1.21.1 again.
 - Controllers are a CC: Tweaked peripheral on 1.21.1 again (CC: Tweaked 1.122.0), behind the `computercraft.enabled` switch.
 - KubeJS (2101.7.2 or later) compat is back on 1.21.1: machine recipe schemas and the `MaxtechLogicEvents` group.
-- Building Gadgets 2 and Construction Wands Revived (4.2.2 or later) take building blocks from the network of a bound pocket uplink carried in the inventory or a Curios slot, within its wireless reach and paid from the network's energy.
+- Building Gadgets 2 and Construction Wands Revived (4.2.2 or later) take building blocks from the network of a bound pocket uplink carried in the inventory or a Curios slot, within its wireless reach and paid from the network's energy. No other mod takes from the network through the uplink.
 - Display copier pick mode: sneak-use in the air, click a display, then a drive, energy cell, chest, tank or machine, and the display shows it (a chest, tank or machine up to `display.pickRange` blocks away). `DisplaySettings` gains an optional `target` position (saved as `target`, sent in the settings packet).
 - Display panels: a new panel placed against a chest, tank, energy store or machine starts showing that block: a chest its items as the icon grid, a machine what it does (running, idle, no energy), a tank or energy store its fill or charge in percent ("Block behind"); against anything else it keeps the power default. The settings still override it.
 - Display copier: sneak-use on a display copies its settings, use on a display pastes them on its whole wall (every screen of it); panels you may not configure keep theirs.

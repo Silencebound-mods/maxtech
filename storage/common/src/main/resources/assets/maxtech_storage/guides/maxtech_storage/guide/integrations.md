@@ -19,7 +19,8 @@ Bind **Open a carried gadget** (controls, MaxTech Storage gadgets) to open one f
 
 With Building Gadgets 2 or Construction Wands, a bound <ItemLink id="maxtech_storage:pocket_uplink" /> carried in the
 inventory or a Curios slot supplies their blocks from its network, within wireless range. Each block taken costs the
-network energy like any other take.
+network energy like any other take. Only those two mods take from the network this way; other mods that look into
+carried items see nothing in the uplink.
 
 With CC: Tweaked, a computer next to a <ItemLink id="maxtech_storage:storage_controller" /> sees it as the peripheral
 `maxtech_storage:controller`. A program can list and count what the network holds (`list`, `getCount`,
