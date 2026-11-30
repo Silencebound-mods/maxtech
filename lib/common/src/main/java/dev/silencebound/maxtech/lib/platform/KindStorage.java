@@ -33,6 +33,15 @@ public interface KindStorage<K> {
     /** Whether {@link #insert} and {@link #extract} roll back with the transaction. */
     boolean transactional();
 
+    /**
+     * Whether {@link #simulateInsert} and {@link #simulateExtract} really simulate: true for a {@link #transactional()}
+     * handler and one with simulate calls ({@code KindHandler.Mode.SIMULATE_EXECUTE}), false for one that only executes
+     * (its simulations return the amount asked as an upper bound).
+     */
+    default boolean simulates() {
+        return transactional();
+    }
+
     /** What {@link #insert} would take, changing nothing. */
     long simulateInsert(K key, long amount, TransactionContext transaction);
 

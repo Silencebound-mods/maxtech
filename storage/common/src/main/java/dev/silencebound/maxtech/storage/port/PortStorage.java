@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.port;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -39,7 +40,9 @@ import org.jspecify.annotations.Nullable;
  * <li><b>Store and take</b> go straight to the mounted handler inside the caller's transaction, so the handler's own
  * journal rolls them back with everything else; this provider only logs what moved and tells the network on the root
  * commit, with exactly those amounts. Nothing moves faster or slower than network access: the port's rate does not
- * apply.</li>
+ * apply. Other kinds (Mekanism's chemicals) go through the port's lanes ({@link PortKinds}): a handler without
+ * transactions that simulates is counted now and moved on the root commit ({@link KindLedger}); one that only executes
+ * is neither shown nor moved.</li>
  * <li><b>Takes</b> are capped by what the network was told the inventory holds, so the index never goes below zero; an
  * inventory emptied behind the network's back (a hopper) gives only what is really there, and the next look corrects
  * the index.</li>
@@ -64,6 +67,11 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         /** The mounted fluid handler, or null when there is none or the port may not use it now. */
         @Nullable
         ResourceHandler<FluidResource> fluids();
+
+        /**
+         * The port's lanes for the other bridged kinds (chemicals, say); a lane's handler is null while there is none.
+         */
+        PortKinds kinds();
 
         /** Whether stores and takes may run now: the port is there, on, mounted and not refused. */
         boolean usable();
@@ -134,7 +142,8 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
                         ? 0
                         : PortDirectMoves.busInsert(direct, handler, StackKeys.toResource(fluid), ask, transaction);
             } else {
-                moved = 0;
+                PortKinds.Lane<?> lane = host.kinds().lane(key.kind());
+                moved = lane == null ? 0 : insertKind(lane, key, ask, transaction);
             }
         } finally {
             busy = false;
@@ -173,7 +182,8 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
                         ? 0
                         : PortDirectMoves.busExtract(direct, handler, StackKeys.toResource(fluid), ask, transaction);
             } else {
-                moved = 0;
+                PortKinds.Lane<?> lane = host.kinds().lane(key.kind());
+                moved = lane == null ? 0 : extractKind(lane, key, ask, transaction);
             }
         } finally {
             busy = false;
@@ -184,6 +194,40 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
             log(EXTRACT, key, moved);
         }
         return moved;
+    }
+
+    /**
+     * A store of another kind: straight into a transactional handler; into one that simulates counted now and carried
+     * out when the root commits ({@link KindLedger}); a handler that only executes is refused, since the bus cannot
+     * move it last and it cannot say first what it would do.
+     */
+    private <K> long insertKind(PortKinds.Lane<K> lane, KindKey<?> key, long amount, TransactionContext transaction) {
+        KindStorage<K> handler = lane.find();
+        if (handler == null) {
+            return 0;
+        }
+        K resource = lane.unwrap(key);
+        if (handler.transactional()) {
+            return handler.insert(resource, amount, transaction);
+        }
+        return handler.simulates()
+                ? KindLedger.LEDGER.insert(handler, lane.level, lane.pos, lane.kind, resource, amount, transaction)
+                : 0;
+    }
+
+    /** A take of another kind; like {@link #insertKind}. */
+    private <K> long extractKind(PortKinds.Lane<K> lane, KindKey<?> key, long amount, TransactionContext transaction) {
+        KindStorage<K> handler = lane.find();
+        if (handler == null) {
+            return 0;
+        }
+        K resource = lane.unwrap(key);
+        if (handler.transactional()) {
+            return handler.extract(resource, amount, transaction);
+        }
+        return handler.simulates()
+                ? KindLedger.LEDGER.extract(handler, lane.level, lane.pos, lane.kind, resource, amount, transaction)
+                : 0;
     }
 
     @Override
@@ -312,6 +356,14 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
      */
     boolean refresh(@Nullable ResourceHandler<ItemResource> items, @Nullable ResourceHandler<FluidResource> fluids,
             boolean show) {
+        return refresh(items, fluids, null, show);
+    }
+
+    /**
+     * {@link #refresh(ResourceHandler, ResourceHandler, boolean)} with the lanes of the other kinds ({@code lanes}).
+     */
+    boolean refresh(@Nullable ResourceHandler<ItemResource> items, @Nullable ResourceHandler<FluidResource> fluids,
+            @Nullable PortKinds lanes, boolean show) {
         fresh.clear();
         if (show) {
             PortFilter filter = host.filter();
@@ -320,6 +372,9 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
             }
             if (fluids != null) {
                 collect(fluids, filter);
+            }
+            for (int i = 0; lanes != null && i < lanes.size(); i++) {
+                collect(lanes.lane(i), filter);
             }
         }
         visible = show;
@@ -369,6 +424,26 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         }
     }
 
+    /** The contents of a lane's handler; one that only executes shows nothing, since the bus refuses its moves. */
+    private <K> void collect(PortKinds.Lane<K> lane, PortFilter filter) {
+        KindStorage<K> handler = lane.find();
+        if (handler == null || !handler.simulates()) {
+            return;
+        }
+        int size = handler.size();
+        for (int index = 0; index < size; index++) {
+            K resource = handler.resourceAt(index);
+            long amount = resource == null ? 0 : handler.amountAt(index);
+            if (resource == null || amount <= 0) {
+                continue;
+            }
+            KindKey<K> key = lane.wrap(resource);
+            if (filter.acceptsKey(key)) {
+                fresh.addTo(key, amount);
+            }
+        }
+    }
+
     /**
      * Forgets the contents without telling anyone; for a port leaving storage mode, after the network dropped the
      * provider (it already took off what it was told).
@@ -399,6 +474,36 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
             }
             hash = mix(hash, kindHash(resource));
             hash = mix(hash, handler.getAmountAsLong(index));
+        }
+        return hash;
+    }
+
+    /**
+     * {@link #fingerprint(ResourceHandler, long)} over every lane's handler: each index's key (by its own hash) and
+     * amount. Allocates nothing of its own.
+     */
+    static long fingerprint(PortKinds lanes, long seed) {
+        long hash = seed;
+        for (int i = 0; i < lanes.size(); i++) {
+            hash = fingerprint(lanes.lane(i).find(), hash);
+        }
+        return hash;
+    }
+
+    private static <K> long fingerprint(@Nullable KindStorage<K> handler, long seed) {
+        if (handler == null) {
+            return seed * 31;
+        }
+        int size = handler.size();
+        long hash = mix(seed, handler.simulates() ? size : -size);
+        for (int index = 0; index < size; index++) {
+            K resource = handler.resourceAt(index);
+            if (resource == null) {
+                hash = mix(hash, 0);
+                continue;
+            }
+            hash = mix(hash, resource.hashCode());
+            hash = mix(hash, handler.amountAt(index));
         }
         return hash;
     }

@@ -7,6 +7,7 @@ import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
@@ -177,6 +178,25 @@ public final class StorageKeys {
             case FluidKey fluid -> !fluid.components().isEmpty();
             default -> false;
         };
+    }
+
+    /**
+     * Whether the network stores and moves {@code key} through its providers and devices' operations: items, fluids and
+     * every other registered kind (Mekanism's chemicals, say), never energy (it moves through Lib's energy api) or an
+     * unknown resource. Terminals, filters and patterns still take only {@link #movable} keys.
+     */
+    public static boolean storable(KindKey<?> key) {
+        ResourceKind<?> kind = key.kind();
+        return kind == ResourceKinds.ITEM || kind == ResourceKinds.FLUID
+                || (kind != ResourceKinds.ENERGY && !key.isUnknown());
+    }
+
+    /**
+     * Whether moves of {@code kind} count like fluids for energy, rates and batches: a kind counted in parts of a
+     * bucket (fluids, chemicals), not in single items.
+     */
+    public static boolean countsLikeFluid(ResourceKind<?> kind) {
+        return kind == ResourceKinds.FLUID || (kind != ResourceKinds.ITEM && kind.unit().perBucket() > 1);
     }
 
     /** Whether {@code key} is a fluid: moves of it count in mB for energy, rates and batches. */

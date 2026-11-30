@@ -76,6 +76,11 @@ public final class BridgeLookup<K> implements KindLookup<K> {
         }
 
         @Override
+        public boolean simulates() {
+            return handler.mode() != KindHandler.Mode.EXECUTE_ONLY;
+        }
+
+        @Override
         public long simulateInsert(K key, long amount, TransactionContext transaction) {
             return handler.simulateInsert(key, amount, transaction);
         }

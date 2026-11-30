@@ -44,7 +44,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKe
     @Override
     public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        long moved = refuseInserts || !StorageKeys.movable(key) ? 0 : Math.min(amount, capacity - total());
+        long moved = refuseInserts || !StorageKeys.storable(key) ? 0 : Math.min(amount, capacity - total());
         if (moved <= 0) {
             return 0;
         }
