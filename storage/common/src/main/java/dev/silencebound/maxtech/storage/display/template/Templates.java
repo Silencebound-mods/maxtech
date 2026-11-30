@@ -42,13 +42,13 @@ public final class Templates {
     /** {@code text} parsed with the config's limits and the item registry. */
     public static DisplayTemplate parse(String text) {
         return DisplayTemplate.parse(text, StorageServerConfig.DISPLAY_TEMPLATE_LINES.getAsInt(),
-                StorageServerConfig.DISPLAY_TEMPLATE_PLACEHOLDERS.getAsInt(), Templates::isItem);
+                StorageServerConfig.DISPLAY_TEMPLATE_PLACEHOLDERS.getAsInt(), Templates::isKnown);
     }
 
     /** {@code text} parsed as a layout script ({@link LayoutScript}) with the config's limits and the item registry. */
     public static LayoutScript parseScript(String text) {
         return LayoutScript.parse(text, StorageServerConfig.DISPLAY_TEMPLATE_LINES.getAsInt(),
-                StorageServerConfig.DISPLAY_TEMPLATE_PLACEHOLDERS.getAsInt(), Templates::isItem);
+                StorageServerConfig.DISPLAY_TEMPLATE_PLACEHOLDERS.getAsInt(), Templates::isKnown);
     }
 
     /** The placeholders {@code text} reads, as a template or as a script, in slot order. */
@@ -67,6 +67,14 @@ public final class Templates {
     /** Whether {@code id} is an item other than air. */
     public static boolean isItem(String id) {
         return item(id) != null;
+    }
+
+    /**
+     * Whether {@code id} names something a template may count or show: an item, or a resource of another stored kind
+     * ({@code mekanism:hydrogen}). Allocates; for parsing only.
+     */
+    public static boolean isKnown(String id) {
+        return key(id) != null;
     }
 
     /** The item with id {@code id}, or null for none (or air). */

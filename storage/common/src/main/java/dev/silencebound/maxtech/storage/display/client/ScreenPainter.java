@@ -757,7 +757,11 @@ public final class ScreenPainter {
                 }
                 case DisplayTemplate.Icon icon -> {
                     ItemStackRenderState model = piece.model;
-                    if (model != null) {
+                    KindSprite sprite = piece.sprite;
+                    if (sprite != null) {
+                        sprite.submit(pose, collector, x, top - TemplateLayout.ICON * pixel,
+                                TemplateLayout.ICON * pixel, 0.01F, LightTexture.FULL_BRIGHT);
+                    } else if (model != null) {
                         item(pose, collector, piece.icon, model, x, top - TemplateLayout.ICON * pixel,
                                 TemplateLayout.ICON * pixel);
                     }

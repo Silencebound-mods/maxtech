@@ -16,8 +16,9 @@ import org.jspecify.annotations.Nullable;
  * The peripheral a ComputerCraft computer sees on a Storage controller block ({@code maxtech_storage:controller}): list
  * and count what the network holds, list what it can craft, request a craft and read job states. Every method runs on
  * the server thread ({@code mainThread}) and does its work in {@link CcStorage}, which checks the controller owner's
- * access first and reports a refusal as a Lua error. Optional arguments are trailing; {@code kind} is "item" or
- * "fluid". Counts of fluids are in mB. A craft request answers once the plan is queued, which takes a few ticks.
+ * access first and reports a refusal as a Lua error. Optional arguments are trailing; {@code kind} is "item", "fluid"
+ * or another stored kind's id ({@code maxtech_lib:mekanism_chemical}). Counts of fluids and chemicals are in mB. A
+ * craft request answers once the plan is queued, which takes a few ticks.
  */
 public final class ControllerPeripheral implements IPeripheral {
     /** The peripheral type, for {@code peripheral.find}. */

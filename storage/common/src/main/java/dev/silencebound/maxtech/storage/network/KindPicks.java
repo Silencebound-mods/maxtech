@@ -145,9 +145,20 @@ public final class KindPicks {
         }
     }
 
-    /** Every key of {@code kind} its registry holds, found and decoded once per kind. */
+    /**
+     * Every key of {@code kind} its registry holds, found and decoded once per kind. An empty result is not kept: a
+     * search before the registry is filled (a client before its registries synced) looks again next time.
+     */
     static List<KindKey<?>> keys(ResourceKind<?> kind) {
-        return KEYS.computeIfAbsent(kind, KindPicks::findKeys);
+        List<KindKey<?>> known = KEYS.get(kind);
+        if (known != null) {
+            return known;
+        }
+        List<KindKey<?>> found = findKeys(kind);
+        if (!found.isEmpty()) {
+            KEYS.put(kind, found);
+        }
+        return found;
     }
 
     private static List<KindKey<?>> findKeys(ResourceKind<?> kind) {

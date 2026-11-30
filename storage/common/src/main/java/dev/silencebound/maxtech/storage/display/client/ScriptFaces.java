@@ -1,6 +1,9 @@
 package dev.silencebound.maxtech.storage.display.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.display.DisplayView;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
@@ -13,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import dev.silencebound.maxtech.storage.shim.render.SubmitNodeCollector;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
@@ -48,6 +52,8 @@ final class ScriptFaces {
         final float[] series;
         final ItemStack[] stacks;
         final ItemStackRenderState[] models;
+        /** For each of {@link #stacks}, the icon of a resource of another kind (a chemical) instead, else null. */
+        final @Nullable KindSprite[] sprites;
         final FormattedCharSequence[] labels;
         final FormattedCharSequence[] counts;
         /** The tone of each row of a blockers or steps widget. */
@@ -55,9 +61,10 @@ final class ScriptFaces {
 
         Drawn(ScriptLayout.Cell cell, FormattedCharSequence main, FormattedCharSequence sub, FormattedCharSequence side,
                 String plain, float fraction, int tone, float[] series, ItemStack[] stacks,
-                ItemStackRenderState[] models, FormattedCharSequence[] labels, FormattedCharSequence[] counts,
-                int[] tones) {
+                ItemStackRenderState[] models, @Nullable KindSprite[] sprites, FormattedCharSequence[] labels,
+                FormattedCharSequence[] counts, int[] tones) {
             this.cell = cell;
+            this.sprites = sprites;
             this.tones = tones;
             this.main = main;
             this.sub = sub;
@@ -156,6 +163,8 @@ final class ScriptFaces {
         int tone = ScreenRows.DIM;
         float[] series = new float[0];
         ItemStack[] stacks = new ItemStack[0];
+        @Nullable
+        KindSprite[] sprites = new KindSprite[0];
         FormattedCharSequence[] labels = new FormattedCharSequence[0];
         FormattedCharSequence[] counts = new FormattedCharSequence[0];
         int[] tones = new int[0];
@@ -230,10 +239,12 @@ final class ScriptFaces {
                 @Nullable
                 Item item = Templates.item(element.item());
                 stacks = new ItemStack[]{item == null ? ItemStack.EMPTY : new ItemStack(item)};
+                sprites = new KindSprite[]{item == null ? TemplateLayout.sprite(element.item()) : null};
             }
             case GRID, TABLE -> {
                 int n = args.size();
                 stacks = new ItemStack[n];
+                sprites = new KindSprite[n];
                 labels = new FormattedCharSequence[n];
                 counts = new FormattedCharSequence[n];
                 @Nullable
@@ -242,10 +253,17 @@ final class ScriptFaces {
                     DisplayTemplate.Operand arg = args.get(i);
                     @Nullable
                     Item item = !arg.constant() && arg.slot() < items.length ? items[arg.slot()] : null;
+                    // A count of another kind's resource (a chemical) is named by its slot's id; the server sends
+                    // items.
+                    @Nullable
+                    KindKey<?> other = item != null || arg.constant() || arg.slot() >= script.slots().size()
+                            ? null
+                            : otherKey(script.slots().get(arg.slot()).target());
                     stacks[i] = item == null ? ItemStack.EMPTY : new ItemStack(item);
-                    labels[i] = item == null
-                            ? text("-")
-                            : Component.translatable(item.getDescriptionId()).getVisualOrderText();
+                    sprites[i] = other == null ? null : TemplateLayout.sprite(script.slots().get(arg.slot()).target());
+                    labels[i] = item != null
+                            ? Component.translatable(item.getDescriptionId()).getVisualOrderText()
+                            : other != null ? KeyDisplay.name(other).getVisualOrderText() : text("-");
                     long value = TemplateLayout.operand(arg, values);
                     counts[i] = text(TemplateLayout.known(value) ? AmountFormat.compact(value) : "-");
                 }
@@ -255,7 +273,17 @@ final class ScriptFaces {
         for (int i = 0; i < models.length; i++) {
             models[i] = new ItemStackRenderState();
         }
-        return new Drawn(cell, main, sub, side, plain, fraction, tone, series, stacks, models, labels, counts, tones);
+        return new Drawn(cell, main, sub, side, plain, fraction, tone, series, stacks, models,
+                sprites.length == stacks.length ? sprites : new KindSprite[stacks.length], labels, counts, tones);
+    }
+
+    /** The resource of another kind than items that {@code target} (a slot's id) names, or null. */
+    private static @Nullable KindKey<?> otherKey(String target) {
+        if (target.startsWith("#")) {
+            return null;
+        }
+        KindKey<?> key = Templates.key(target);
+        return key == null || key.kind() == ResourceKinds.ITEM ? null : key;
     }
 
     private static FormattedCharSequence text(String text) {
@@ -411,7 +439,10 @@ final class ScriptFaces {
 
     private static void icon(PoseStack pose, SubmitNodeCollector collector, Drawn d, int index, float x, float y,
             float size) {
-        if (index < d.stacks().length && !d.stacks()[index].isEmpty()) {
+        KindSprite sprite = index < d.sprites.length ? d.sprites[index] : null;
+        if (sprite != null) {
+            sprite.submit(pose, collector, x, y, size, 0.01F, LightTexture.FULL_BRIGHT);
+        } else if (index < d.stacks().length && !d.stacks()[index].isEmpty()) {
             ScreenPainter.item(pose, collector, d.stacks()[index], d.models()[index], x, y, size);
         }
     }

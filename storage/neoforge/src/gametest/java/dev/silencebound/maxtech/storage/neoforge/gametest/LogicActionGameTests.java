@@ -133,7 +133,9 @@ public final class LogicActionGameTests {
         register("logic_action_priority", LogicActionGameTests::priority);
         register("logic_action_redstone_through_switch", LogicActionGameTests::redstone);
         register("logic_action_craft_background_dedup", LogicActionGameTests::craft);
+        KindTestContent.init();
         register("logic_action_move_items_exact", LogicActionGameTests::moveExact);
+        register("logic_action_move_kind", LogicActionGameTests::moveKind);
         register("logic_action_move_items_partial_and_full", LogicActionGameTests::movePartialAndFull);
         register("logic_action_move_interface", LogicActionGameTests::moveInterface);
         register("logic_action_move_interface_refused", LogicActionGameTests::moveInterfaceRefused);
@@ -464,6 +466,29 @@ public final class LogicActionGameTests {
                 }).thenIdle(25).thenExecute(() -> pulse(helper)).thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual((long) count(chest, Items.COBBLESTONE), before[0] - 5, "taken back");
                     helper.assertValueEqual(count(chest, Items.COBBLESTONE) + stored(helper, entity), 100L, "total");
+                }).thenSucceed();
+    }
+
+    /**
+     * Logic's move takes another stored kind through the same port: 10 of the test kind go from the network into a
+     * store behind the export port "box", exactly, and network and store hold the 100 between them.
+     */
+    private static void moveKind(GameTestHelper helper) {
+        LogicControllerBlockEntity entity = setUp(helper, "la_move_kind");
+        port(helper, PortMode.EXPORT, "box");
+        helper.setBlock(CHEST, KindTestContent.STORE.get());
+        KindTestContent.Store store = GameTestHelpers.getBlockEntity(helper, CHEST,
+                KindTestContent.StoreEntity.class).store;
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, 7);
+        helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
+            NetworkGameTests.insert(network(helper, entity), key, 100);
+            entity.worker().setGraph(0, "Move", onPulse(NodeTypes.MOVE_ITEMS,
+                    s -> s.withItem("item", LogicKey.of(key)).withText("to", "box").withNumber("amount", 10)));
+        }).thenWaitUntil(() -> ran(helper, entity)).thenIdle(20).thenExecute(() -> pulse(helper))
+                .thenWaitUntil(() -> helper.assertValueEqual(store.amount, 10, "in the store")).thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(network(helper, entity).contents().amount(key), 90L, "stored");
+                    helper.assertValueEqual(entity.worker().lastMoved(), 10L, "moved");
                 }).thenSucceed();
     }
 

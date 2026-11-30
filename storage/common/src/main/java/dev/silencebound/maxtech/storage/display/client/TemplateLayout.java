@@ -9,6 +9,8 @@ import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
 import dev.silencebound.maxtech.storage.display.template.TemplateReader;
 import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.storage.display.template.Templates;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.shim.render.ItemStackRenderState;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import java.util.ArrayList;
@@ -53,7 +55,8 @@ public final class TemplateLayout {
      * One piece of a row, {@code x} font pixels from its part's left edge: text, or a widget. A bar has its
      * {@code fill} (0 to 1, {@link #NO_FILL} while a value is not known) and {@code colour} (RGB of its tag, -1 for the
      * screen's accent); a light has its tone ({@link ScreenRows#GOOD} to {@link ScreenRows#BAD}, {@link ScreenRows#DIM}
-     * while not known) in {@code colour}; an icon has its stack and model.
+     * while not known) in {@code colour}; an icon has its stack and model, or for a resource of another kind (a
+     * chemical) its look's sprite.
      */
     public static final class Piece {
         public final int x;
@@ -64,9 +67,16 @@ public final class TemplateLayout {
         public final ItemStack icon;
         /** The icon's model, filled by the renderer each frame; null for other pieces and unknown items. */
         public final @Nullable ItemStackRenderState model;
+        /** The icon of a resource of another kind than items; null for other pieces and items. */
+        public final @Nullable KindSprite sprite;
 
         Piece(int x, @Nullable FormattedCharSequence text, DisplayTemplate.@Nullable Widget widget, float fill,
                 int colour, ItemStack icon) {
+            this(x, text, widget, fill, colour, icon, null);
+        }
+
+        Piece(int x, @Nullable FormattedCharSequence text, DisplayTemplate.@Nullable Widget widget, float fill,
+                int colour, ItemStack icon, @Nullable KindSprite sprite) {
             this.x = x;
             this.text = text;
             this.widget = widget;
@@ -74,6 +84,7 @@ public final class TemplateLayout {
             this.colour = colour;
             this.icon = icon;
             this.model = icon.isEmpty() ? null : new ItemStackRenderState();
+            this.sprite = sprite;
         }
     }
 
@@ -212,12 +223,25 @@ public final class TemplateLayout {
                 case DisplayTemplate.Icon icon -> {
                     @Nullable
                     Item item = Templates.item(icon.item());
-                    yield new Piece(segment.x(), null, icon, 0, 0,
-                            item == null ? ItemStack.EMPTY : new ItemStack(item));
+                    yield new Piece(segment.x(), null, icon, 0, 0, item == null ? ItemStack.EMPTY : new ItemStack(item),
+                            item == null ? sprite(icon.item()) : null);
                 }
             });
         }
         return new Part(List.copyOf(pieces), placed.width());
+    }
+
+    /**
+     * The icon of the resource of another kind with id {@code id} (a chemical), or null when nothing but an item has
+     * the id or its kind has no look. Made when the layout is, never per frame.
+     */
+    static @Nullable KindSprite sprite(String id) {
+        KindKey<?> key = Templates.key(id);
+        if (key == null || key.kind() == ResourceKinds.ITEM) {
+            return null;
+        }
+        KindSprite sprite = new KindSprite();
+        return sprite.set(key) ? sprite : null;
     }
 
     /** A widget's number: its constant, or its slot's value ({@link DisplayView#NO_TEMPLATE_VALUE} before one). */
