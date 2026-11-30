@@ -1,7 +1,9 @@
 package dev.silencebound.maxtech.storage.iface;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.LogicMover;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControlled;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -27,13 +29,14 @@ public interface InterfaceDevice extends SettingsCopyable, LogicMover, RedstoneC
 
     /** Logic moves go through the stock: see {@link InterfaceWorker#logicMove}. */
     @Override
-    default long logicMove(StackKey key, long amount, boolean intoDevice, long gameTime) {
+    default long logicMove(KindKey<?> key, long amount, boolean intoDevice, long gameTime) {
         return worker().logicMove(key, amount, intoDevice);
     }
 
     @Override
-    default long logicHeld(StackKey key) {
-        return worker().stockAmount(key);
+    default long logicHeld(KindKey<?> key) {
+        StackKey stack = StorageKeys.stack(key);
+        return stack == null ? 0 : worker().stockAmount(stack);
     }
 
     /** Whether {@code player}'s open GUI stays open: the interface is still there and within reach. */

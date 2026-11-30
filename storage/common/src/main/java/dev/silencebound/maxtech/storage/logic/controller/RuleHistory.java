@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.GraphChange;
@@ -109,9 +109,9 @@ public final class RuleHistory {
     /** An item setting as the history shows it: an item by its lang key, anything else as its id or tag. */
     static GraphChange.Arg item(LogicKey key) {
         return switch (key) {
-            case LogicKey.Stack(StackKey stack) -> stack instanceof ItemKey item
+            case LogicKey.Stack(KindKey<?> stack) -> stack.key() instanceof ItemKey item
                     ? GraphChange.Arg.key(item.item().getDescriptionId())
-                    : GraphChange.Arg.text(stack.toString());
+                    : GraphChange.Arg.text(stack.key().toString());
             case LogicKey.Tag(var tag) -> GraphChange.Arg.text("#" + tag.location());
             case LogicKey.FluidTag(var tag) -> GraphChange.Arg.text("#" + tag.location());
         };

@@ -9,7 +9,7 @@ import com.mojang.serialization.MapCodec;
  * decodes without knowing its node types' settings; the compiler checks each value against its {@link SettingSpec}.
  *
  * @param <K>
- *            what an item setting holds (Lib's {@code StackKey} in game, anything with a codec in tests)
+ *            what an item setting holds ({@code LogicKey} in game, anything with a codec in tests)
  */
 public sealed interface SettingValue<K> {
     /** A number. */

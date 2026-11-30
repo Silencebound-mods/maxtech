@@ -11,7 +11,7 @@
             "kind": "item",
             "value": {
               "id": "minecraft:stick",
-              "kind": "item"
+              "kind": "maxtech_lib:item"
             }
           },
           "kind": {

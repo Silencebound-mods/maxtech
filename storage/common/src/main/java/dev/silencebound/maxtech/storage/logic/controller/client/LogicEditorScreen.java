@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.PanView;
 import dev.silencebound.maxtech.lib.client.gui.PixelScale;
@@ -965,7 +966,9 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     static ItemStack icon(LogicKey key) {
         return switch (key) {
-            case LogicKey.Stack stack -> KeyDisplay.icon(stack.key());
+            // A kind the editor can't draw (an unknown one) shows as a barrier.
+            case LogicKey.Stack stack ->
+                stack.key().key() instanceof StackKey single ? KeyDisplay.icon(single) : new ItemStack(Items.BARRIER);
             case LogicKey.Tag tag -> BuiltInRegistries.ITEM.getTag(tag.tag()).filter(set -> set.size() > 0)
                     .map(set -> new ItemStack(set.get(0).value())).orElse(new ItemStack(Items.NAME_TAG));
             case LogicKey.FluidTag tag -> BuiltInRegistries.FLUID.getTag(tag.tag()).filter(set -> set.size() > 0)

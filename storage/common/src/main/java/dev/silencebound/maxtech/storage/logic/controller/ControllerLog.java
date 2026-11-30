@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -10,6 +11,7 @@ import dev.silencebound.maxtech.storage.logic.GraphError;
 import dev.silencebound.maxtech.storage.logic.LogicEvaluator;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.LogicNode;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.logic.RunTrace;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -245,9 +247,10 @@ public final class ControllerLog {
         if (action.item().isPresent()) {
             LogicKey item = action.item().get();
             switch (item) {
-                case LogicKey.Stack(StackKey key) -> {
+                case LogicKey.Stack(KindKey<?> single) -> {
+                    StackKey key = StorageKeys.stack(single);
                     itemKey = key instanceof ItemKey stack ? stack.item().getDescriptionId() : "";
-                    itemText = key.toString();
+                    itemText = key != null ? key.toString() : single.toString();
                 }
                 case LogicKey.Tag(var tag) -> itemText = "#" + tag.location();
                 case LogicKey.FluidTag(var tag) -> itemText = "#" + tag.location();
