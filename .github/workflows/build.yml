@@ -127,7 +127,7 @@ jobs:
 
       # The CC: Tweaked peripheral against the real mod (dev-only runtime dep, never in the jar or datagen): nightly and
       # manual runs only (owner 2026-11-30), with Storage's whole suite loaded alongside it.
-      - name: GameTests (storage, CC: Tweaked)
+      - name: GameTests (storage, CC:Tweaked)
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
         run: ./gradlew :storage:neoforge:runGameTestServer -PwithCc=true "-Pgametest=maxtech_storage:cc_*" --no-daemon
 
