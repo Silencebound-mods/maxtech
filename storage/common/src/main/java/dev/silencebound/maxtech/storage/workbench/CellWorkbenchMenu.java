@@ -12,10 +12,11 @@ import dev.silencebound.maxtech.storage.cell.CellCasingItem;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
+import dev.silencebound.maxtech.storage.cell.FilterKeys;
+import dev.silencebound.maxtech.storage.cell.KindGhostItem;
 import dev.silencebound.maxtech.storage.cell.ControllerChipItem;
 import dev.silencebound.maxtech.storage.cell.MemoryModuleItem;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -36,11 +37,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.material.Fluids;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -353,22 +352,22 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
         apply(current, CellAssembly.setFilter(cell(), changed, storage), NOTICE_IN_USE);
     }
 
-    /** What a carried stack names in a filter: a filled bucket its fluid, anything else itself. */
+    /**
+     * What a carried stack names in a filter: a filled bucket its fluid, a container of another kind what it holds (a
+     * filled Mekanism chemical tank its chemical), anything else itself ({@link FilterKeys#keyOf}).
+     */
     public static KindKey<?> keyOf(ItemStack stack) {
-        return stack.getItem() instanceof BucketItem bucket && !bucket.content.isSame(Fluids.EMPTY)
-                ? StorageKeys.of(FluidKey.of(bucket.content))
-                : StorageKeys.of(ItemKey.of(stack.copyWithCount(1)));
+        return FilterKeys.keyOf(stack);
     }
 
-    /** {@code entry} with the next tag of its item or fluid in id order, or without a tag after the last. */
+    /** {@code entry} with the next tag of its key in id order, or without a tag after the last. */
     public static CellFilter.Entry nextTag(CellFilter.Entry entry) {
         List<ResourceLocation> tags = new ArrayList<>();
         switch (entry.key().key()) {
             case ItemKey item -> item.item().builtInRegistryHolder().tags().map(TagKey::location).forEach(tags::add);
             case FluidKey fluid ->
                 fluid.fluid().builtInRegistryHolder().tags().map(TagKey::location).forEach(tags::add);
-            default -> {
-            }
+            default -> tags.addAll(FilterKeys.tags(entry.key()));
         }
         tags.sort(Comparator.comparing(ResourceLocation::toString));
         int at = entry.tag().map(tags::indexOf).orElse(-1);
@@ -404,7 +403,7 @@ public final class CellWorkbenchMenu extends AbstractContainerMenu {
                 Item bucket = fluid.fluid().getBucket();
                 yield new ItemStack(new ItemStack(bucket).isEmpty() ? Items.BUCKET : bucket);
             }
-            default -> ItemStack.EMPTY;
+            default -> KindGhostItem.of(data.filter().entries().get(i).key());
         };
     }
 

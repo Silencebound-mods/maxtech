@@ -571,6 +571,18 @@ def void_lattice():
     return s
 
 
+def kind_ghost():
+    """A filter slot's stand-in for another kind's key: a dashed lumen frame; screens draw the kind's icon over it."""
+    s = Sprite()
+    for i in range(1, 15):
+        if (i // 2) % 2 == 0:
+            for x, y in ((i, 1), (i, 14), (1, i), (14, i)):
+                s.set(x, y, "lumen", 3)
+    for x, y in ((7, 7), (8, 7), (7, 8), (8, 8)):
+        s.set(x, y, "lumen", 4)
+    return s
+
+
 # ---------------------------------------------------------------------------------------------------------- tools
 
 
@@ -942,6 +954,7 @@ def outputs():
     o["efficiency_core_card"] = card("steel", "bolt", "green")
     o["surge_regulator_card"] = card("steel", "reserve", "amber")
     o["view_filter"] = card("niobium", "funnel", "lumen")
+    o["kind_ghost"] = kind_ghost()
     o["precision_module"] = module("ember", "prec")
     o["speed_module"] = module("ember", "spd")
     o["efficiency_module"] = module("ember", "eff")

@@ -2980,6 +2980,7 @@
   "item.maxtech_storage.io_die": "I/O Die",
   "item.maxtech_storage.io_mask": "I/O Mask",
   "item.maxtech_storage.item_controller_chip": "Item Controller Chip",
+  "item.maxtech_storage.kind_ghost": "Filter Entry",
   "item.maxtech_storage.large_cell_casing": "Large Cell Casing",
   "item.maxtech_storage.large_storage_cell": "Large %s Storage Cell",
   "item.maxtech_storage.logic_card": "Logic Card",

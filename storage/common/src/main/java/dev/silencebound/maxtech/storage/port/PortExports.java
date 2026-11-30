@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -10,18 +10,22 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 // PLATFORM-LEAK: ports move NeoForge transfer resources; the list holds each key's resource for the move.
 import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
+// PLATFORM-LEAK: see above.
+import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What an export port of one kind (items or fluids) tries to move, in order (B09 item 18): each filter entry in slot
- * order, an exact entry as its own key, a fuzzy, tag or mod entry as the network's keys it matches. Those keys are
- * found once when the filter or the network changes (one walk over the network's keys) and afterwards only from the
- * network's log of keys that appeared ({@link NetworkState#appearedKey}), so a run with nothing new costs one compare;
- * keys whose total dropped to 0 stay in the list and are skipped by the move, until the next walk. The list itself is
- * built again only when it changed. Server thread; one per port and kind, reused.
+ * What an export port of one kind (items, fluids or another stored kind) tries to move, in order (B09 item 18): each
+ * filter entry in slot order, an exact entry as its own key, a fuzzy, tag or mod entry as the network's keys it
+ * matches. Those keys are found once when the filter or the network changes (one walk over the network's keys) and
+ * afterwards only from the network's log of keys that appeared ({@link NetworkState#appearedKey}), so a run with
+ * nothing new costs one compare; keys whose total dropped to 0 stay in the list and are skipped by the move, until the
+ * next walk. The list itself is built again only when it changed. Keys of kinds other than items and fluids have no
+ * transfer resource; their list holds an empty item resource in its place, which nothing reads. Server thread; one per
+ * port and kind, reused.
  */
 final class PortExports {
-    private final boolean fluid;
+    private final ResourceKind<?> kind;
     /** The ordered list: key, its resource, and the index of its entry in the filter's entries of this kind. */
     private KindKey<?>[] keys = new KindKey<?>[0];
     private Resource[] resources = new Resource[0];
@@ -38,8 +42,8 @@ final class PortExports {
     private long position;
     private boolean dirty = true;
 
-    PortExports(boolean fluid) {
-        this.fluid = fluid;
+    PortExports(ResourceKind<?> kind) {
+        this.kind = kind;
     }
 
     /**
@@ -51,11 +55,11 @@ final class PortExports {
     void refresh(PortFilter filter, NetworkState current) {
         if (filter.version() != filterVersion) {
             filterVersion = filter.version();
-            filterEntries = fluid ? filter.fluidEntries() : filter.itemEntries();
+            filterEntries = filter.entries(kind);
             network = null;
             dirty = true;
         }
-        if (filter.inexact(fluid)) {
+        if (filter.inexact(kind)) {
             if (current != network || position < current.appearedStart()) {
                 walk(current);
             } else {
@@ -103,10 +107,10 @@ final class PortExports {
 
     /** Adds {@code key} if a fuzzy, tag or mod entry matches it and it is not listed yet. */
     private void consider(KindKey<?> key) {
-        if (key.kind() != (fluid ? ResourceKinds.FLUID : ResourceKinds.ITEM) || known.contains(key)) {
+        if (key.kind() != kind || known.contains(key)) {
             return;
         }
-        Resource resource = StorageKeys.resource(key);
+        Resource resource = StorageKeys.movable(key) ? StorageKeys.resource(key) : ItemResource.EMPTY;
         if (resource == null) {
             return;
         }

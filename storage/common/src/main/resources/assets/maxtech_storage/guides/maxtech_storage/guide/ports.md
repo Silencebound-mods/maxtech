@@ -16,8 +16,9 @@ item_ids:
 # Ports
 
 A <ItemLink id="maxtech_storage:storage_port_tier_1" /> moves items and fluids between the network and the inventory it
-faces. Its back links to a cable or device; ghost filter slots name what to move. **Import** takes into the network,
-**Export** puts out (a blank filter exports nothing).
+faces. Its back links to a cable or device; ghost filter slots name what to move: an item, a filled bucket for its
+fluid, or a filled tank of another kind (such as a Mekanism chemical tank) for what it holds. **Import** takes into the
+network, **Export** puts out (a blank filter exports nothing).
 
 <GameScene zoom="3" interactive>
 <ImportStructure src="ports.nbt" />

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.cell;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
@@ -18,6 +19,7 @@ import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.List;
 import java.util.function.LongSupplier;
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
@@ -138,6 +140,15 @@ public final class CellContent {
             "Void Overflow Add-on", OBSIDIANS, ENDER_PEARLS);
     public static final RegistryEntry<Item, CellAddonItem> READ_ONLY_ADDON = addon(CellAddon.READ_ONLY,
             "Read-Only Lock Add-on", MaterialTags.IRON_INGOT, OBSIDIANS);
+
+    /** The key a {@link KindGhostItem} stands for; saved through {@code KindKey.CODEC} and synced. */
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<KindKey<?>>> GHOST_KEY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
+            .register("ghost_key", () -> DataComponentType.<KindKey<?>>builder().persistent(KindKey.CODEC)
+                    .networkSynchronized(KindKey.CLIENTBOUND_STREAM_CODEC).build());
+    /** A filter slot's stand-in for a key of a kind other than items and fluids; never obtainable. */
+    public static final RegistryEntry<Item, KindGhostItem> KIND_GHOST = ModContent.CONTENT
+            .item("kind_ghost", KindGhostItem::new).model(flat("kind_ghost")).lang("Filter Entry").register();
 
     static {
         ModContent.CONTENT.translation(CellTypes.translationKey(ITEM_TYPE.id()), "Item");

@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.jei;
 
+import net.minecraft.world.item.ItemStack;
+import dev.silencebound.maxtech.storage.cell.CellContent;
+import mezz.jei.api.constants.VanillaTypes;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
@@ -148,6 +151,9 @@ public final class StorageJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
+        // Filter slots' stand-in for other kinds' keys is never an ingredient of its own.
+        runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
+                List.of(new ItemStack(CellContent.KIND_GHOST.get())));
         // The gui runtime holds the filter since JEI 19.75; read at each call, so a rebuilt overlay is never stale.
         TerminalSearchSync.install(new TerminalSearchSync.Bridge() {
             @Override

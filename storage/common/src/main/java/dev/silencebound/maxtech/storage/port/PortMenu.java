@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.port;
 
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.cell.FilterKeys;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.devicetab.DeviceTabLayout;
 import dev.silencebound.maxtech.storage.devicetab.UpgradeSlot;
@@ -311,8 +312,10 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
     }
 
     /**
-     * Names {@code stack} (one of it) in filter slot {@code slot} for {@code player}, as a recipe viewer's ghost drag
-     * does; false when refused, as for {@link #applyKeep}. Server side, from a {@link PortPayloads.Ghost}.
+     * Names {@code stack} (one of it, or what a container of another kind holds, {@link FilterKeys#slotStack}) in
+     * filter slot {@code slot} for {@code player}, as a recipe viewer's ghost drag does; false when refused, as for
+     * {@link #applyKeep}, and for a ghost of a kind that cannot be stored. Server side, from a
+     * {@link PortPayloads.Ghost}.
      */
     boolean applyGhost(Player player, int slot, ItemStack stack) {
         PortDevice current = port;
@@ -320,7 +323,11 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
                 || !NetworkAccess.canConfigure(player, current)) {
             return false;
         }
-        current.filter().setItem(slot, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+        ItemStack named = FilterKeys.slotStack(stack);
+        if (named.isEmpty() && !stack.isEmpty()) {
+            return false;
+        }
+        current.filter().setItem(slot, named);
         return true;
     }
 
@@ -378,8 +385,9 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
     }
 
     /**
-     * Filter slots take a copy of the carried item, or clear with an empty hand (left click) or a shift-click; a right
-     * click with an empty hand on a named slot steps its match mode. Nothing real moves.
+     * Filter slots take a copy of the carried item (a container of another kind names what it holds), or clear with an
+     * empty hand (left click) or a shift-click; a right click with an empty hand on a named slot steps its match mode.
+     * Nothing real moves.
      */
     @Override
     public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
@@ -393,7 +401,11 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
                     }
                     return;
                 }
-                filter.setItem(slotIndex, carried.isEmpty() ? ItemStack.EMPTY : carried.copyWithCount(1));
+                ItemStack named = FilterKeys.slotStack(carried);
+                if (named.isEmpty() && !carried.isEmpty()) {
+                    return;
+                }
+                filter.setItem(slotIndex, named);
             } else if (containerInput == ClickType.QUICK_MOVE) {
                 filter.setItem(slotIndex, ItemStack.EMPTY);
             }
@@ -432,10 +444,14 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
             }
             return ItemStack.EMPTY;
         }
+        ItemStack naming = FilterKeys.slotStack(stack);
+        if (naming.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
         int free = -1;
         for (int i = 0; i < PortFilter.SIZE; i++) {
             ItemStack named = filter.getItem(i);
-            if (ItemStack.isSameItemSameComponents(named, stack)) {
+            if (ItemStack.isSameItemSameComponents(named, naming)) {
                 return ItemStack.EMPTY;
             }
             if (named.isEmpty() && free < 0) {
@@ -443,7 +459,7 @@ public final class PortMenu extends AbstractContainerMenu implements LabelMenu, 
             }
         }
         if (free >= 0) {
-            filter.setItem(free, stack.copyWithCount(1));
+            filter.setItem(free, naming);
         }
         return ItemStack.EMPTY;
     }

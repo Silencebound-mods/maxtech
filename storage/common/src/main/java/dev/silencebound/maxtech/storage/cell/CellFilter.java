@@ -6,6 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.KindTags;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.KeptList;
@@ -15,6 +17,7 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -28,8 +31,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The keys a cell's partition and void overflow add-ons act on (PRD 7.2, the cell builder): up to {@link #SIZE}
- * entries, each an item or fluid key (a Lib kind key, ADR-0017), or a tag of the key's item or fluid. In fuzzy mode a
- * key entry also matches the key's variants with other data components (damaged, enchanted, named). In deny mode the
+ * entries, each a key of any stored kind (a Lib kind key, ADR-0017: items, fluids, Mekanism chemicals...), or a tag of
+ * the key's item, fluid or other key ({@link KindTags}). In fuzzy mode an item or fluid entry also matches the key's
+ * variants with other data components (damaged, enchanted, named); keys of other kinds have none. In deny mode the
  * filter names everything except what its entries match (B09 item 10); a blank filter names nothing in either mode, so
  * a blank deny list neither limits a partition nor makes void overflow destroy anything. Immutable; part of
  * {@link CellData}; cells saved before deny mode load as allow lists, and entries saved before kind keys
@@ -42,10 +46,9 @@ import org.jspecify.annotations.Nullable;
  * @param deny
  *            whether the entries are excluded instead of named: the filter names everything else
  * @param kept
- *            saved entries that no longer load (an item of a removed mod, a kind no loaded mod registers, a kind cells
- *            cannot hold), kept as their NBT and written back unchanged; they match nothing but keep the filter from
- *            being blank, so an allow list of only such entries takes nothing instead of everything. They count towards
- *            {@link #SIZE}.
+ *            saved entries that no longer load (an item of a removed mod, a kind no loaded mod registers, energy), kept
+ *            as their NBT and written back unchanged; they match nothing but keep the filter from being blank, so an
+ *            allow list of only such entries takes nothing instead of everything. They count towards {@link #SIZE}.
  */
 public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<Tag> kept) {
     /** Most entries a filter holds. */
@@ -80,14 +83,15 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
     }
 
     /**
-     * One entry: {@code key}, or with {@code tag} set, everything in that item tag (for an item key) or fluid tag (for
-     * a fluid key); the key then only shows which tag it was picked from. Saved and decoded only for items and fluids:
-     * an entry of another kind, an unknown resource included, fails to decode and stays in {@link CellFilter#kept}.
+     * One entry: {@code key}, or with {@code tag} set, everything of the key's kind in that tag (an item tag for an
+     * item key, a fluid tag for a fluid key, the kind's own tags otherwise); the key then only shows which tag it was
+     * picked from. Saved and decoded for every stored kind, items and fluids as before: an energy key or an unknown
+     * resource (its mod removed) fails to decode and stays in {@link CellFilter#kept}.
      */
     public record Entry(KindKey<?> key, Optional<ResourceLocation> tag) {
-        private static final Codec<KindKey<?>> KEY_CODEC = StorageKeys.CODEC.validate(key -> StorageKeys.movable(key)
+        private static final Codec<KindKey<?>> KEY_CODEC = StorageKeys.CODEC.validate(key -> StorageKeys.storable(key)
                 ? DataResult.success(key)
-                : DataResult.error(() -> "A cell filter holds items and fluids only, not " + key.kindId()));
+                : DataResult.error(() -> "A cell filter holds no " + key.kindId()));
         public static final Codec<Entry> CODEC = RecordCodecBuilder
                 .create(i -> i
                         .group(KEY_CODEC.fieldOf("key").forGetter(Entry::key),
@@ -181,6 +185,9 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
         private final ReferenceOpenHashSet<Object> bases = new ReferenceOpenHashSet<>();
         private final TagKey<Item>[] itemTags;
         private final TagKey<Fluid>[] fluidTags;
+        /** Other kinds' tag entries: the kind and its resolved test, side by side. */
+        private final ResourceKind<?>[] kindTagKinds;
+        private final Predicate<Object>[] kindTags;
         private final boolean blank;
         private final boolean deny;
 
@@ -188,18 +195,26 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
         private Matcher(CellFilter filter) {
             ObjectArrayList<TagKey<Item>> items = new ObjectArrayList<>();
             ObjectArrayList<TagKey<Fluid>> fluids = new ObjectArrayList<>();
+            ObjectArrayList<ResourceKind<?>> otherKinds = new ObjectArrayList<>();
+            ObjectArrayList<Predicate<Object>> others = new ObjectArrayList<>();
             for (Entry entry : filter.entries) {
-                if (!StorageKeys.movable(entry.key)) {
+                if (!StorageKeys.storable(entry.key)) {
                     // Only a client can make one (the stream codec skips unknown kinds); it matches nothing.
                     continue;
                 }
                 if (entry.tag.isPresent()) {
                     if (entry.key.kind() == ResourceKinds.ITEM) {
                         items.add(TagKey.create(Registries.ITEM, entry.tag.get()));
-                    } else {
+                    } else if (entry.key.kind() == ResourceKinds.FLUID) {
                         fluids.add(TagKey.create(Registries.FLUID, entry.tag.get()));
+                    } else {
+                        Predicate<Object> test = FilterKeys.tagTest(entry.key, entry.tag.get());
+                        if (test != null) {
+                            otherKinds.add(entry.key.kind());
+                            others.add(test);
+                        }
                     }
-                } else if (filter.fuzzy) {
+                } else if (filter.fuzzy && StorageKeys.movable(entry.key)) {
                     bases.add(StorageKeys.base(entry.key));
                 } else {
                     keys.add(entry.key);
@@ -207,6 +222,8 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
             }
             this.itemTags = items.toArray(new TagKey[0]);
             this.fluidTags = fluids.toArray(new TagKey[0]);
+            this.kindTagKinds = otherKinds.toArray(new ResourceKind<?>[0]);
+            this.kindTags = others.toArray(new Predicate[0]);
             this.blank = filter.isBlank();
             this.deny = filter.deny;
         }
@@ -233,11 +250,11 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
 
         /**
          * Whether an entry matches {@code key}: the key itself, a variant of it in fuzzy mode, or a tag holding it;
-         * never a key of another kind than items and fluids. Ignores deny mode; use {@link #accepts} or {@link #voids}
-         * to decide. Allocates nothing.
+         * never energy or an unknown resource. Ignores deny mode; use {@link #accepts} or {@link #voids} to decide.
+         * Allocates nothing.
          */
         public boolean matches(KindKey<?> key) {
-            return StorageKeys.movable(key) && (keys.contains(key) || matchesInexact(key));
+            return StorageKeys.storable(key) && (keys.contains(key) || matchesInexact(key));
         }
 
         private boolean matchesInexact(KindKey<?> key) {
@@ -260,6 +277,11 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
                     }
                 }
                 default -> {
+                    for (int i = 0; i < kindTags.length; i++) {
+                        if (kindTagKinds[i] == key.kind() && kindTags[i].test(key.key())) {
+                            return true;
+                        }
+                    }
                 }
             }
             return false;

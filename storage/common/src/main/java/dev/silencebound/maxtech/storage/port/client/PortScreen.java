@@ -22,6 +22,9 @@ import dev.silencebound.maxtech.storage.port.BusStatus;
 import dev.silencebound.maxtech.storage.port.MatchMode;
 import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortFilter;
+import dev.silencebound.maxtech.storage.cell.KindGhostItem;
+import dev.silencebound.maxtech.storage.terminal.client.KindIcons;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.port.PortItems;
 import dev.silencebound.maxtech.storage.port.PortMenu;
 import dev.silencebound.maxtech.storage.port.PortMode;
@@ -333,6 +336,10 @@ public final class PortScreen extends DeviceScreen<PortMenu> {
             Slot slot = menu.slots.get(i);
             if (slot.getItem().isEmpty()) {
                 continue;
+            }
+            KindKey<?> ghost = KindGhostItem.key(slot.getItem());
+            if (ghost != null) {
+                KindIcons.drawGhost(graphics, ghost, slot.x, slot.y);
             }
             String mark = mark(menu.match(i));
             if (!mark.isEmpty()) {

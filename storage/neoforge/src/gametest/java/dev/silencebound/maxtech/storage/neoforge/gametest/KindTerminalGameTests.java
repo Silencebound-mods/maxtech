@@ -69,6 +69,7 @@ public final class KindTerminalGameTests {
         test("kind_terminal_container_lying_fill", KindTerminalGameTests::lyingFill);
         test("kind_terminal_container_lying_empty", KindTerminalGameTests::lyingEmpty);
         test("kind_terminal_container_stack_refused", KindTerminalGameTests::stackRefused);
+        test("kind_terminal_container_stack_transactional_refused", KindTerminalGameTests::stackTransactionalRefused);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             test("mekanism_terminal_lists_and_searches", KindTerminalGameTests::listsAndSearches);
             test("mekanism_terminal_fills_and_empties_tank", KindTerminalGameTests::fillsAndEmpties);
@@ -255,6 +256,36 @@ public final class KindTerminalGameTests {
             helper.assertValueEqual(store.executes, 0, "not emptied");
             helper.assertValueEqual(network.contents().amount(TEST_KEY), 25_000L, "nothing stored from it");
         });
+    }
+
+    /**
+     * A stack of two transactional containers is refused too, though it could roll back: its item side would change
+     * both containers as one, filling two for the price of one or emptying one as two.
+     */
+    private static void stackTransactionalRefused(GameTestHelper helper) {
+        KindKey<Integer> key = new KindKey<>(KindTestContent.TRANSACTIONAL, 7);
+        TerminalBlockEntity terminal = TerminalGameTests.network(helper);
+        ServerPlayer player = TerminalGameTests.player(helper, "kind_stack_tx_refused");
+        helper.startSequence().thenWaitUntil(() -> TerminalGameTests.net(terminal)).thenExecute(() -> {
+            NetworkState network = TerminalGameTests.net(terminal);
+            helper.assertValueEqual(NetworkGameTests.insert(network, key, 25_000), 25_000L, "stored");
+            TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
+            });
+            player.containerMenu = menu;
+            ItemStack containers = new ItemStack(KindTestContent.TX_CONTAINER.get(), 2);
+            KindTestContent.TxStore store = KindTestContent.txStore(containers);
+            menu.setCarried(containers);
+            helper.assertFalse(TerminalGameTests.click(menu, player, TerminalAction.Kind.FILL_CONTAINER,
+                    network.contents().keyId(key)), "fill");
+            helper.assertValueEqual(store.executes, 0, "the containers untouched");
+            helper.assertValueEqual(network.contents().amount(key), 25_000L, "nothing taken");
+            store.key = 7;
+            store.amount = 500;
+            TerminalGameTests.click(menu, player, TerminalAction.Kind.DEPOSIT_ONE, -1);
+            helper.assertValueEqual(store.executes, 0, "not emptied");
+            helper.assertValueEqual(store.amount, 500, "the containers keep theirs");
+            helper.assertValueEqual(network.contents().amount(key), 25_000L, "nothing stored from them");
+        }).thenSucceed();
     }
 
     /** A tank holding oxygen does not fill from hydrogen; both stay as they were. */
