@@ -1,13 +1,19 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
+import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -25,21 +31,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import dev.silencebound.maxtech.lib.shim.gametest.TestData;
-import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import dev.silencebound.maxtech.lib.shim.saving.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 // PLATFORM-LEAK: tests move items in NeoForge transactions like the network does.
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 
@@ -65,8 +65,8 @@ public final class SubnetGameTests {
     private static final String LOOP = "subnet_loop_counts_fe_once";
     private static final String ANTENNA = "subnet_antenna_link_stays_inside";
 
-    private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
+    private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
+            GameTestRegistries.TEST_FUNCTION);
 
     static {
         TestStorage.init();

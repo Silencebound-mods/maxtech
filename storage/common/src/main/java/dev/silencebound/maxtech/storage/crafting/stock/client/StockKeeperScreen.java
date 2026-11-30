@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.crafting.stock.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperMenu;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;

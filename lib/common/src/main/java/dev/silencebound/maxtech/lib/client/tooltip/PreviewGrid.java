@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.lib.client.tooltip;
 
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipStack;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 
 /**
  * The layout of a content preview: 18 pixel cells, {@link TooltipBuilder#PREVIEW_COLUMNS} to a row, a pixel above the

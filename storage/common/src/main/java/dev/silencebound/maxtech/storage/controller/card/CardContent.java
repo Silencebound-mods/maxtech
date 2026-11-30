@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.controller.card;
 
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;

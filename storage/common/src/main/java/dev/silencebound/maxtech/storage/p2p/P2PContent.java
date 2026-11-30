@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.p2p;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
@@ -61,8 +61,8 @@ public final class P2PContent {
                     .save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<P2PBlockEntity>> BLOCK_ENTITY = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("p2p_link", () -> {
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<P2PBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("p2p_link", () -> {
                 Set<Block> blocks = new HashSet<>();
                 for (P2PKind kind : P2PKind.values()) {
                     blocks.add(block(kind).get());

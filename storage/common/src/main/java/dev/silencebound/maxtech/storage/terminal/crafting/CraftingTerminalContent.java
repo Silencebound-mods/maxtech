@@ -2,12 +2,13 @@ package dev.silencebound.maxtech.storage.terminal.crafting;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
@@ -63,9 +64,8 @@ public final class CraftingTerminalContent {
                     .unlockedBy("has_terminal", recipes.has(TerminalContent.TERMINAL_TAG)).save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CraftingTerminalBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("crafting_terminal",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CraftingTerminalBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("crafting_terminal",
                     () -> new BlockEntityType<>(CraftingTerminalBlockEntity::new, Set.of(TERMINAL.get()), null));
 
     /** The crafting terminal as a part on a cable's face; Storage's model provider draws it. */
@@ -83,8 +83,8 @@ public final class CraftingTerminalContent {
             TERMINAL_PART_ITEM, List.of(new AABB(2, 2, 0, 14, 14, 2)), CraftingTerminalPart::new));
 
     /** The terminal menu with the crafting panel; the loader's client setup gives it the terminal screen. */
-    public static final RegistryEntry<MenuType<?>, MenuType<TerminalMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<TerminalMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("crafting_terminal", () -> Platform.get().menus().menuType(TerminalMenu::fromNetworkCrafting));
 
     static {

@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -56,9 +56,8 @@ public final class ProviderContent {
                     RecipeCategory.MISC, new ItemStackTemplate(item), recipes.ingredient(PROVIDER_PART_TAG)))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PatternProviderBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("pattern_provider",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PatternProviderBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("pattern_provider",
                     () -> new BlockEntityType<>(PatternProviderBlockEntity::new, Set.of(PROVIDER.get()), null));
 
     /** The provider as a part on a cable's face, working on the block beyond it. */

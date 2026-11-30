@@ -1,10 +1,11 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.iface.InterfaceCrafting;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -47,8 +48,8 @@ public final class StockKeeperContent {
                     .save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StockKeeperBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("stock_keeper",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StockKeeperBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("stock_keeper",
                     () -> new BlockEntityType<>(StockKeeperBlockEntity::new, Set.of(KEEPER.get()), null));
 
     private StockKeeperContent() {

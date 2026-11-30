@@ -1,13 +1,13 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -80,8 +80,7 @@ public final class CraftingTerminalGameTests {
             "crafting_terminal_shift_keeps_remainder_room"};
     private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
     private static final int TERMINAL_X = 3;
-    private static final RegistryHelper.Registrar<Item> ITEMS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.ITEM);
+    private static final Registrar<Item> ITEMS = Registrars.create(MaxtechStorage.MOD_ID, Registries.ITEM);
     /**
      * A tool that wears down by one per craft (its remainder is itself, damaged) and records the crafting player it
      * saw; the gametest data's {@code maxtech_test:worn_tool_sticks} makes two sticks from it and an oak log.

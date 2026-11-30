@@ -68,7 +68,7 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.api.energy` | 11 | 0 | 11 | 0 |
 | `lib.api.filter` | 1 | 0 | 1 | 0 |
 | `lib.api.guide` | 2 | 0 | 2 | 0 |
-| `lib.api.info` | 4 | 4 | 0 | 0 |
+| `lib.api.info` | 5 | 5 | 0 | 0 |
 | `lib.api.inventory` | 5 | 0 | 4 | 1 |
 | `lib.api.machine` | 5 | 0 | 4 | 1 |
 | `lib.api.menu` | 21 | 0 | 21 | 0 |
@@ -86,23 +86,23 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.neoforge.api.inventory` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.perf` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.transfer` | 3 | 0 | 3 | 0 |
-| **27 packages** | **174** | **13** | **157** | **4** |
+| **27 packages** | **175** | **14** | **157** | **4** |
 
 | Internal package | Imports in `storage/` and `farms/` |
 |---|---|
-| `lib.shim` | 2072 |
-| `lib.platform` | 445 |
+| `lib.shim` | 2081 |
 | `lib.content` | 175 |
+| `lib.platform` | 172 |
 | `lib.conduit` | 95 |
-| `lib.info` | 67 |
 | `lib.client` | 51 |
 | `lib.energy` | 48 |
-| `lib.resource` | 38 |
 | `lib.save` | 38 |
+| `lib.resource` | 37 |
 | `lib.sync` | 34 |
 | `lib.gui` | 25 |
 | `lib.config` | 20 |
 | `lib.highlight` | 16 |
+| `lib.info` | 16 |
 | `lib.text` | 12 |
 | `lib.schedule` | 9 |
 | `lib.facade` | 5 |
@@ -133,7 +133,7 @@ through the api jar.
 | `lib.content` | Content builder (blocks, items, datagen declarations). | internal ("until it settles") |
 | `lib.conduit` | Conduit block, block entity, item and per-conduit data. | internal |
 | `lib.client` (top level) | Client glue. | internal |
-| `lib.info` | Scanner and info formatting. | internal |
+| `lib.info` | Scanner and info entries (`InfoFormat` is api since Lib 0.24.0). | internal |
 | `lib.energy` | FE buffers and transfer helpers. | internal; waits for the energy decision |
 | `lib.resource` | Key interning, counts, palette codec. | internal |
 | `lib.network` | `NetworkBootstrap`: config and lifecycle for `lib.api.network.NetworkManager`. | internal |

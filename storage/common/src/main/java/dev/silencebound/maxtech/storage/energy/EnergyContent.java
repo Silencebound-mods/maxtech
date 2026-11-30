@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.energy;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -50,8 +50,8 @@ public final class EnergyContent {
                     .define('A', MaterialTags.component("advanced_memory_processor"))
                     .unlockedBy("has_energy_cell", recipes.has(TIER_2_TAG)).save(recipes.output()));
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<EnergyCellBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<EnergyCellBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("energy_cell", () -> new BlockEntityType<>(EnergyCellBlockEntity::new,
                     Set.of(TIER_1.get(), TIER_2.get(), TIER_3.get()), null));
 

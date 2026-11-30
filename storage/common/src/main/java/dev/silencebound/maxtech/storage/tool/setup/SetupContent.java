@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.tool.setup;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -21,8 +21,8 @@ import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
  */
 public final class SetupContent {
     private static final String PREFIX = MaxtechStorage.MOD_ID + ".setup_blueprint.";
-    private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE);
+    private static final Registrar<DataComponentType<?>> COMPONENTS = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.DATA_COMPONENT_TYPE);
 
     /** The copied group. Synced, for the tooltip; capped by {@link SetupBlueprint#MAX_ENTRIES}. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<SetupBlueprint>> BLUEPRINT = COMPONENTS

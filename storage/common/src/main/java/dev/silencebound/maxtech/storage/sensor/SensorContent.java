@@ -1,10 +1,11 @@
 package dev.silencebound.maxtech.storage.sensor;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -45,8 +46,8 @@ public final class SensorContent {
     public static final TagKey<Item> SENSOR_TAG = MaterialTags.component("sensor");
     public static final TagKey<Item> SENSOR_PART_TAG = MaterialTags.component("sensor_part");
 
-    private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE);
+    private static final Registrar<DataComponentType<?>> COMPONENTS = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.DATA_COMPONENT_TYPE);
 
     /** A sensor item's settings, left out when they are a new sensor's. Synced for its tooltip. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<SensorSettings>> SETTINGS = COMPONENTS
@@ -54,8 +55,8 @@ public final class SensorContent {
                     .networkSynchronized(SensorSettings.STREAM_CODEC).build());
 
     /** The sensor's screen: its values and polling. */
-    public static final RegistryEntry<MenuType<?>, MenuType<SensorMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<SensorMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("sensor", () -> Platform.get().menus().menuType(SensorMenu::fromNetwork));
 
     public static final BlockEntry<SensorBlock, SensorItem> SENSOR = ModContent.CONTENT
@@ -89,8 +90,8 @@ public final class SensorContent {
             .register(new PartType(MaxtechStorage.id("sensor"), SENSOR_PART_ITEM, List.of(new AABB(4, 4, 0, 12, 12, 3)),
                     SensorPart::new).tooltip(SensorTexts::appendTooltip));
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SensorBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SensorBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("sensor", () -> new BlockEntityType<>(SensorBlockEntity::new, Set.of(SENSOR.get()), null));
 
     private SensorContent() {

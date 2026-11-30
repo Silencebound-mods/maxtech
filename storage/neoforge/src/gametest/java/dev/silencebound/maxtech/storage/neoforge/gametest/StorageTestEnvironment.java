@@ -7,9 +7,9 @@ import dev.silencebound.maxtech.lib.MaxtechLib;
 import dev.silencebound.maxtech.lib.api.config.ConfigFile;
 import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
 import dev.silencebound.maxtech.lib.api.network.UnloadedChunkMode;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.lib.schedule.LevelTasks;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -96,8 +96,8 @@ record StorageTestEnvironment(String option, String value,
             "energy.exportEnabled", ServerConfig.EXPORT_ENABLED);
     private static final ObjectArrayList<AABB> AREAS = new ObjectArrayList<>();
     private static final ThreadLocal<@Nullable Runnable> OWN_SAVE = new ThreadLocal<>();
-    private static final RegistryHelper.Registrar<MapCodec<? extends TestEnvironmentDefinition<?>>> TYPES = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE);
+    private static final Registrar<MapCodec<? extends TestEnvironmentDefinition<?>>> TYPES = Registrars
+            .create(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE);
 
     static {
         TYPES.register("storage", () -> CODEC);

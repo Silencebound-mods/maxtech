@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.crafting.terminal;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.part.PartItem;
@@ -52,9 +52,8 @@ public final class PatternTerminalContent {
                     .save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PatternTerminalBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("pattern_terminal",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<PatternTerminalBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("pattern_terminal",
                     () -> new BlockEntityType<>(PatternTerminalBlockEntity::new, Set.of(TERMINAL.get()), null));
 
     /** The pattern terminal as a part on a cable's face; Storage's model provider draws it. */

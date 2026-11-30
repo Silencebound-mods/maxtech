@@ -1,9 +1,10 @@
 package dev.silencebound.maxtech.storage.condition;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -74,9 +75,8 @@ public final class ConditionContent {
             new PartType(MaxtechStorage.id("condition_switch"), SWITCH_PART_ITEM, List.of(new AABB(3, 3, 0, 13, 13, 2)),
                     ConditionSwitchPart::new).tooltip(ConditionTexts::appendTooltip));
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ConditionSwitchBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("condition_switch",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ConditionSwitchBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("condition_switch",
                     () -> new BlockEntityType<>(ConditionSwitchBlockEntity::new, Set.of(SWITCH.get()), null));
 
     private ConditionContent() {
