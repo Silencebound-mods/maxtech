@@ -511,6 +511,10 @@ public final class PortWorker {
             // Moves through the provider are still open; look once they settled.
             return StorageTask.NEXT_TICK;
         }
+        NetworkState own = link.network();
+        if (own != null) {
+            bus.settle(own);
+        }
         int min = StorageServerConfig.STORAGE_BUS_MIN_SCAN_TICKS.getAsInt();
         int max = StorageServerConfig.STORAGE_BUS_MAX_SCAN_TICKS.getAsInt();
         int wait = cadence.delay(gameTime, min);

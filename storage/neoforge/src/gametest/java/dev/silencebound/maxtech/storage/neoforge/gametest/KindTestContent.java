@@ -94,6 +94,10 @@ final class KindTestContent {
         boolean lies;
         /** How many executing calls ran; a refused move must leave it at 0. */
         int executes;
+        /** Whether nothing can be extracted, simulated or not (a one-way input). */
+        boolean oneWay;
+        /** How many more executing inserts throw instead of moving. */
+        int throwingInserts;
 
         int insert(int what, int asked, boolean simulate) {
             if (asked <= 0 || (amount > 0 && what != key)) {
@@ -104,6 +108,10 @@ final class KindTestContent {
                 return room;
             }
             executes++;
+            if (throwingInserts > 0) {
+                throwingInserts--;
+                throw new IllegalStateException("test store: insert refused by throwing");
+            }
             int moved = lies ? (room + 1) / 2 : room;
             key = what;
             amount += moved;
@@ -111,7 +119,7 @@ final class KindTestContent {
         }
 
         int extract(int what, int asked, boolean simulate) {
-            if (asked <= 0 || amount <= 0 || what != key) {
+            if (oneWay || asked <= 0 || amount <= 0 || what != key) {
                 return 0;
             }
             int out = Math.min(asked, amount);

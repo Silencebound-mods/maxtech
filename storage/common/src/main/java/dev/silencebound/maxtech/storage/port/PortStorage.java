@@ -41,8 +41,8 @@ import org.jspecify.annotations.Nullable;
  * journal rolls them back with everything else; this provider only logs what moved and tells the network on the root
  * commit, with exactly those amounts. Nothing moves faster or slower than network access: the port's rate does not
  * apply. Other kinds (Mekanism's chemicals) go through the port's lanes ({@link PortKinds}): a handler without
- * transactions that simulates is counted now and moved on the root commit ({@link KindLedger}); one that only executes
- * is neither shown nor moved.</li>
+ * transactions that simulates moves at once and is undone through a side that allows it if the transaction rolls back
+ * ({@link BusMoves}); one that only executes is neither shown nor moved.</li>
  * <li><b>Takes</b> are capped by what the network was told the inventory holds, so the index never goes below zero; an
  * inventory emptied behind the network's back (a hopper) gives only what is really there, and the next look corrects
  * the index.</li>
@@ -94,6 +94,8 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     private final Host host;
     /** 1.21.1: the moves on handlers without transactions, undone when their transaction rolls back. */
     private final LegacyDirectJournal direct = new LegacyDirectJournal();
+    /** The moves on handlers of other kinds without transactions, undone when their transaction rolls back. */
+    private final BusMoves kindMoves = new BusMoves();
     /** What the network was told the inventory holds: the last look, changed since by committed moves. */
     private Object2LongOpenHashMap<KindKey<?>> seen = new Object2LongOpenHashMap<>();
     /**
@@ -197,22 +199,19 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     }
 
     /**
-     * A store of another kind: straight into a transactional handler; into one that simulates counted now and carried
-     * out when the root commits ({@link KindLedger}); a handler that only executes is refused, since the bus cannot
-     * move it last and it cannot say first what it would do.
+     * A store of another kind: straight into a transactional handler; into one that simulates at once, credited with
+     * what moved and undone through a side that allows it on a rollback ({@link BusMoves}); a handler that only
+     * executes is refused, since the bus cannot check first which of its sides could undo a move.
      */
     private <K> long insertKind(PortKinds.Lane<K> lane, KindKey<?> key, long amount, TransactionContext transaction) {
         KindStorage<K> handler = lane.find();
         if (handler == null) {
             return 0;
         }
-        K resource = lane.unwrap(key);
         if (handler.transactional()) {
-            return handler.insert(resource, amount, transaction);
+            return handler.insert(lane.unwrap(key), amount, transaction);
         }
-        return handler.simulates()
-                ? KindLedger.LEDGER.insert(handler, lane.level, lane.pos, lane.kind, resource, amount, transaction)
-                : 0;
+        return handler.simulates() ? kindMoves.store(lane, handler, key, amount, transaction) : 0;
     }
 
     /** A take of another kind; like {@link #insertKind}. */
@@ -221,13 +220,22 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         if (handler == null) {
             return 0;
         }
-        K resource = lane.unwrap(key);
         if (handler.transactional()) {
-            return handler.extract(resource, amount, transaction);
+            return handler.extract(lane.unwrap(key), amount, transaction);
         }
-        return handler.simulates()
-                ? KindLedger.LEDGER.extract(handler, lane.level, lane.pos, lane.kind, resource, amount, transaction)
-                : 0;
+        return handler.simulates() ? kindMoves.take(lane, handler, key, amount, transaction) : 0;
+    }
+
+    /** What rolled-back moves of {@code key} left to settle with the network ({@link BusMoves}); tests read it. */
+    public long stranded(KindKey<?> key) {
+        return kindMoves.stranded(key);
+    }
+
+    /** Settles what rolled-back moves left over with {@code network}; outside any transaction. */
+    void settle(NetworkState network) {
+        if (kindMoves.hasStranded()) {
+            kindMoves.settle(network);
+        }
     }
 
     @Override
@@ -308,6 +316,10 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     /** The handler rolls its own contents back; only the log's entries after {@code mark} go. */
     @Override
     protected void revertToSnapshot(Integer mark) {
+        if (logKeys.size() > mark) {
+            // A rolled-back move of another kind may leave something to settle (BusMoves): look again soon.
+            host.moved();
+        }
         truncate(mark);
     }
 

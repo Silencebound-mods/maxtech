@@ -74,6 +74,9 @@ public final class PortKindGameTests {
         test("port_kind_filtered_import_refuses", PortKindGameTests::filteredImportRefuses);
         test("port_kind_bus_simulating", PortKindGameTests::busSimulating);
         test("port_kind_bus_refuses_execute_only", PortKindGameTests::busRefusesExecuteOnly);
+        test("port_kind_bus_lying", PortKindGameTests::busLying);
+        test("port_kind_bus_one_way_store", PortKindGameTests::busOneWayStore);
+        test("port_kind_bus_undo_throws", PortKindGameTests::busUndoThrows);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             test("mekanism_port_import_tank", PortKindGameTests::mekanismImport);
             test("mekanism_port_logic_export_tank", PortKindGameTests::mekanismExport);
@@ -207,6 +210,83 @@ public final class PortKindGameTests {
                     helper.assertValueEqual(network.contents().amount(key), 4_333L, "indexed after the rollback");
                     helper.assertValueEqual(extract(network, key, 100, true), 100L, "taken after the rollback");
                     helper.assertValueEqual(store.amount, 4_233, "only the committed take left the store");
+                }).thenSucceed();
+    }
+
+    /**
+     * A storage bus on a store whose executes move half of what its simulations promise: a take is credited with the
+     * 500 that really left the store, and a rolled-back take whose undo the store takes only half of leaves 250
+     * stranded, which the bus settles with its network; nothing is made or lost at any point.
+     */
+    private static void busLying(GameTestHelper helper) {
+        TestStorage.TestDevice drive = ForeignBus.network(helper);
+        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 4_000, true);
+        PortBlockEntity bus = ForeignBus.bus(helper);
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, KEY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, ForeignBus.CONTROLLER).contents().amount(key), 4_000L,
+                        "indexed"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+                    helper.assertValueEqual(extract(network, key, 1_000, true), 500L, "what really left the store");
+                    helper.assertValueEqual(store.amount, 3_500, "left in the store");
+                    helper.assertValueEqual(extract(network, key, 1_000, false), 500L, "taken, rolled back");
+                    helper.assertValueEqual(bus.worker().storage().stranded(key), 250L, "not taken back");
+                    helper.assertValueEqual(store.amount + bus.worker().storage().stranded(key), 3_500L,
+                            "nothing made or lost");
+                }).thenWaitUntil(() -> {
+                    helper.assertValueEqual(bus.worker().storage().stranded(key), 0L, "settled");
+                    helper.assertValueEqual(store.amount + drive.provider.amount(key), 3_500L,
+                            "the rest in the network");
+                }).thenSucceed();
+    }
+
+    /**
+     * A storage bus on a store nothing can be taken out of: the first store moves and is credited, though no side could
+     * undo it, and from then on the bus stores nothing there, so the next store goes to the drive.
+     */
+    private static void busOneWayStore(GameTestHelper helper) {
+        TestStorage.TestDevice drive = ForeignBus.network(helper);
+        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 0, false);
+        store.oneWay = true;
+        ForeignBus.bus(helper);
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, KEY);
+        helper.startSequence().thenIdle(20).thenExecute(() -> {
+            NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+            helper.assertValueEqual(NetworkGameTests.insert(network, key, 300), 300L, "stored");
+            helper.assertValueEqual(store.amount, 300, "in the store");
+            helper.assertValueEqual(NetworkGameTests.insert(network, key, 200), 200L, "stored again");
+            helper.assertValueEqual(store.amount, 300, "the store refused from then on");
+            helper.assertValueEqual(drive.provider.amount(key), 200L, "in the drive");
+        }).thenSucceed();
+    }
+
+    /**
+     * Two takes rolled back together, the undo of the newer one throwing: the older one still goes back, and the newer
+     * one's 500 stay stranded until the bus settles them; nothing is made or lost at any point.
+     */
+    private static void busUndoThrows(GameTestHelper helper) {
+        TestStorage.TestDevice drive = ForeignBus.network(helper);
+        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 5_000, false);
+        PortBlockEntity bus = ForeignBus.bus(helper);
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, KEY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, ForeignBus.CONTROLLER).contents().amount(key), 5_000L,
+                        "indexed"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        helper.assertValueEqual(network.extract(key, 1_000, transaction), 1_000L, "first take");
+                        helper.assertValueEqual(network.extract(key, 500, transaction), 500L, "second take");
+                        store.throwingInserts = 1;
+                    }
+                    helper.assertValueEqual(store.amount, 4_500, "the first take went back");
+                    helper.assertValueEqual(bus.worker().storage().stranded(key), 500L, "the second is stranded");
+                }).thenWaitUntil(() -> {
+                    helper.assertValueEqual(bus.worker().storage().stranded(key), 0L, "settled");
+                    helper.assertValueEqual(store.amount + drive.provider.amount(key), 5_000L, "nothing made or lost");
                 }).thenSucceed();
     }
 

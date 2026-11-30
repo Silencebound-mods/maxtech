@@ -102,7 +102,8 @@ final class PortKinds {
     private record Bridged<K>(ResourceKind<K> kind, KindLookup<K> lookup) {
         Lane<K> lane(ServerLevel level, BlockPos target, Direction side, BooleanSupplier loaded,
                 Runnable onInvalidate) {
-            return new Lane<>(kind, lookup.cache(level, target, side, loaded, onInvalidate), level, target.asLong());
+            return new Lane<>(kind, lookup, lookup.cache(level, target, side, loaded, onInvalidate), level,
+                    target.immutable(), side, loaded);
         }
     }
 
@@ -111,21 +112,78 @@ final class PortKinds {
         /** The most keys a lane remembers the kind key of before it forgets them all. */
         private static final int MAX_KEYS = 256;
 
+        private static final Direction[] SIDES = Direction.values();
+
         final ResourceKind<K> kind;
+        private final KindLookup<K> lookup;
         private final CachedBlockLookup<KindStorage<K>> cache;
-        /** The faced block's level and position, which the storage bus's {@link KindLedger} counts moves by. */
-        final ServerLevel level;
-        final long pos;
+        private final ServerLevel level;
+        private final BlockPos target;
+        /** The faced block's side towards the port. */
+        final Direction side;
+        private final BooleanSupplier loaded;
+        /** The faced block's handlers on each side, made when a storage bus first needs one to undo a move. */
+        private final @Nullable CachedBlockLookup<KindStorage<K>>[] faces;
+        /** The handler the refusals below were found for; another handler starts without them. */
+        private @Nullable KindStorage<K> refusing;
+        /** The storage bus found no side that could undo a take from (or a store into) {@link #refusing}. */
+        boolean refuseTakes;
+        boolean refuseStores;
         final PortRate rate = new PortRate();
         /** Where the next import looks first. */
         int index;
         private final Object2ObjectOpenHashMap<K, KindKey<K>> keys = new Object2ObjectOpenHashMap<>();
 
-        Lane(ResourceKind<K> kind, CachedBlockLookup<KindStorage<K>> cache, ServerLevel level, long pos) {
+        @SuppressWarnings("unchecked") // an array of a generic type
+        Lane(ResourceKind<K> kind, KindLookup<K> lookup, CachedBlockLookup<KindStorage<K>> cache, ServerLevel level,
+                BlockPos target, Direction side, BooleanSupplier loaded) {
             this.kind = kind;
+            this.lookup = lookup;
             this.cache = cache;
             this.level = level;
-            this.pos = pos;
+            this.target = target;
+            this.side = side;
+            this.loaded = loaded;
+            this.faces = new CachedBlockLookup[SIDES.length];
+        }
+
+        /**
+         * The faced block's handler on {@code face}, or null; null too once the port is gone. The bus face's is
+         * {@link #find}'s. Its cache is made on first use; it wakes nothing when it changes.
+         */
+        @Nullable
+        KindStorage<K> face(Direction face) {
+            if (face == side) {
+                return find();
+            }
+            if (!loaded.getAsBoolean()) {
+                return null;
+            }
+            CachedBlockLookup<KindStorage<K>> made = faces[face.get3DDataValue()];
+            if (made == null) {
+                made = lookup.cache(level, target, face, loaded, Lane::unwatched);
+                faces[face.get3DDataValue()] = made;
+            }
+            return made.find();
+        }
+
+        /** Forgets the refusals when the faced block's handler is no longer the one they were found for. */
+        // Handlers are compared by identity: the cache hands out the same instance while the capability stays.
+        @SuppressWarnings("ReferenceEquality")
+        void refusalsFor(KindStorage<K> handler) {
+            if (refusing != handler) {
+                refusing = handler;
+                refuseTakes = false;
+                refuseStores = false;
+            }
+        }
+
+        /** A side cache's change listener: undos look their handler up when they run. */
+        private static void unwatched() {
+        }
+
+        static Direction[] sides() {
+            return SIDES;
         }
 
         /** The faced block's handler of this kind, or null. */
