@@ -112,11 +112,11 @@ public record CraftDelivery(Kind kind, String label) {
         }
         deliveries.remove(job.id());
         ServerPlayer player = requester(level, job);
-        if (!(job.key() instanceof ItemKey item) || player == null || !inRange(player, run.origin)
+        if (!(job.key().key() instanceof ItemKey item) || player == null || !inRange(player, run.origin)
                 || !network.accessLevel(player).atLeast(AccessLevel.FULL)) {
             return 0;
         }
-        long want = Math.min(job.amount(), run.buffer.getLong(item));
+        long want = Math.min(job.amount(), run.buffer.getLong(job.key()));
         if (want <= 0) {
             return 0;
         }
@@ -127,7 +127,7 @@ public record CraftDelivery(Kind kind, String label) {
             transaction.commit();
         }
         if (moved > 0) {
-            JobRun.subtract(run.buffer, item, moved);
+            JobRun.subtract(run.buffer, job.key(), moved);
             run.changed();
         }
         return moved;

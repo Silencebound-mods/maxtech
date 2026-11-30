@@ -404,7 +404,7 @@ public final class LogicActionGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(queue.calls(network(helper, entity)).size(), 1, "calls"))
                 .thenExecute(() -> {
                     BackgroundCrafting.Request request = queue.calls(network(helper, entity)).getFirst().request();
-                    helper.assertValueEqual(request.key(), COBBLE, "key");
+                    helper.assertValueEqual(request.stack(), COBBLE, "key");
                     helper.assertValueEqual(request.amount(), 5L, "amount");
                     helper.assertValueEqual(request.owner(), entity.ownerRecord(), "requested as the owner");
                     pulse(helper);

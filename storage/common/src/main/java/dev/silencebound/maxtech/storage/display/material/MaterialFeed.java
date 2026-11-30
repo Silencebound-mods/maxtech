@@ -89,7 +89,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
         List<CraftingPlanner.Root> roots = OrderList.resolve(screen.host().settings().list()).roots();
         cut = roots.size() > MAX_ENTRIES;
         for (int i = 0; i < roots.size() && i < MAX_ENTRIES; i++) {
-            entries.add(new Entry(roots.get(i).key(), roots.get(i).amount()));
+            entries.add(new Entry(roots.get(i).stack(), roots.get(i).amount()));
         }
         if (network != null) {
             for (int i = 0; i < entries.size(); i++) {

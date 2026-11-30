@@ -110,7 +110,7 @@ public final class LogicParameterGameTests {
     private static List<String> requested(GameTestHelper helper, LogicControllerBlockEntity entity) {
         List<String> asked = new ArrayList<>();
         for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
-            asked.add(name(call.request().key()) + " " + call.request().amount());
+            asked.add(name(call.request().stack()) + " " + call.request().amount());
         }
         return asked;
     }

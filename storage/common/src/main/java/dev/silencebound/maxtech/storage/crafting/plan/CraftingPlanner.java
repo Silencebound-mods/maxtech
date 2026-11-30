@@ -49,9 +49,9 @@ import org.jspecify.annotations.Nullable;
  * runs once per request, not per tick.
  *
  * <p>
- * The planner works on the network index's interned {@link KindKey}s (ADR-0017). Requests ({@link Root}) and the
- * result's first key are still stack keys for the jobs and requests code (KindKey part c2). Only items and fluids are
- * planned: a pattern with a key of another kind never is, and energy and unknown resources are never in a pattern.
+ * The planner works on the network index's interned {@link KindKey}s (ADR-0017). Only items and fluids are planned: a
+ * pattern with a key of another kind never is, energy and unknown resources are never in a pattern, and a request for
+ * one gets a failed result ({@link PlanTree.Failure#ERROR}), so no job is ever made for it.
  */
 public final class CraftingPlanner {
     /** Re-plans when the stock moved while planning, before the result is handed over as it is. */
@@ -60,7 +60,19 @@ public final class CraftingPlanner {
     public static final int MAX_ROOTS = 256;
 
     /** One request of a plan: {@code amount} of {@code key}. */
-    public record Root(StackKey key, long amount) {
+    public record Root(KindKey<?> key, long amount) {
+        /** A request for an item or fluid key; allocates its kind key. An adapter until KindKey part e. */
+        public Root(StackKey key, long amount) {
+            this(StorageKeys.of(key), amount);
+        }
+
+        /**
+         * The item or fluid key of the request, for screens and payloads until KindKey part d; throws for any other
+         * kind. Requests made from order lists and screens are always items or fluids.
+         */
+        public StackKey stack() {
+            return StorageKeys.requireStack(key);
+        }
     }
 
     /**
@@ -71,7 +83,7 @@ public final class CraftingPlanner {
      * built.
      */
     public static final class Result {
-        private final StackKey key;
+        private final KindKey<?> key;
         private final long amount;
         private final PlanTree<KindKey<?>> plan;
         private final List<CraftingPattern> patterns;
@@ -83,7 +95,7 @@ public final class CraftingPlanner {
          */
         private @Nullable PlanTree<StackKey> stackTree;
 
-        public Result(StackKey key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
+        public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
                 boolean stale, List<Root> more) {
             this.key = key;
             this.amount = amount;
@@ -94,12 +106,12 @@ public final class CraftingPlanner {
         }
 
         /** A single request's result. */
-        public Result(StackKey key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
+        public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
                 boolean stale) {
             this(key, amount, plan, patterns, stale, List.of());
         }
 
-        public StackKey key() {
+        public KindKey<?> key() {
             return key;
         }
 
@@ -131,8 +143,8 @@ public final class CraftingPlanner {
         }
 
         /**
-         * {@link #plan()} on stack keys, made on the first call and kept; an adapter for the jobs and requests code
-         * until KindKey part c2. Every key of a plan is an item or a fluid.
+         * {@link #plan()} on stack keys, made on the first call and kept; an adapter for the request screens and the
+         * GameTests until KindKey parts d and e. Every key of a plan is an item or a fluid.
          */
         public PlanTree<StackKey> tree() {
             PlanTree<StackKey> made = stackTree;
@@ -168,7 +180,7 @@ public final class CraftingPlanner {
     }
 
     /** A result for a plan that could not be computed at all ({@link PlanTree.Failure#ERROR}). */
-    public static Result failed(StackKey key, long amount) {
+    public static Result failed(KindKey<?> key, long amount) {
         return new Result(key, amount, PlanTree.failed(PlanTree.Failure.ERROR, 0), List.of(), false);
     }
 
@@ -179,7 +191,7 @@ public final class CraftingPlanner {
      * only what the network really holds. The requester always gets exactly one answer. Server thread; public for the
      * GameTests.
      */
-    public static void discard(@Nullable Result result, StackKey key, long amount, int attempt, BooleanSupplier retry,
+    public static void discard(@Nullable Result result, KindKey<?> key, long amount, int attempt, BooleanSupplier retry,
             Consumer<Result> done) {
         if (result == null) {
             done.accept(failed(key, amount));
@@ -195,8 +207,13 @@ public final class CraftingPlanner {
      * Queues a plan for {@code amount} of {@code key} on {@code network}; {@code done} gets the result on the server
      * thread. Returns false when the worker pool is full, and then nothing runs. Server thread only.
      */
-    public static boolean submit(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
+    public static boolean submit(NetworkState network, KindKey<?> key, long amount, Consumer<Result> done) {
         return WorkerPool.server().submit(new Job(network, key, amount, List.of(), List.of(), false, done, 0));
+    }
+
+    /** {@link #submit(NetworkState, KindKey, long, Consumer)} for a stack key; an adapter until KindKey part e. */
+    public static boolean submit(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
+        return submit(network, network.kindKey(key), amount, done);
     }
 
     /**
@@ -204,8 +221,15 @@ public final class CraftingPlanner {
      * holds of {@code key}. Every request path uses this: a player's request for N crafts N, like AE2 (owner decision
      * 2026-10-05), and stock keepers and crafting cards ask for exactly what is missing. Server thread only.
      */
-    public static boolean submitCrafted(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
+    public static boolean submitCrafted(NetworkState network, KindKey<?> key, long amount, Consumer<Result> done) {
         return WorkerPool.server().submit(new Job(network, key, amount, List.of(), List.of(), true, done, 0));
+    }
+
+    /**
+     * {@link #submitCrafted(NetworkState, KindKey, long, Consumer)} for a stack key; an adapter until KindKey part e.
+     */
+    public static boolean submitCrafted(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
+        return submitCrafted(network, network.kindKey(key), amount, done);
     }
 
     /**
@@ -239,14 +263,19 @@ public final class CraftingPlanner {
     }
 
     /** Plans synchronously on the calling thread; for tests and the perf GameTest. */
-    public static Result planNow(NetworkState network, StackKey key, long amount) {
+    public static Result planNow(NetworkState network, KindKey<?> key, long amount) {
         return new Job(network, key, amount, List.of(), List.of(), false, result -> {
         }, 0).compute();
     }
 
+    /** {@link #planNow(NetworkState, KindKey, long)} for a stack key; an adapter until KindKey part e. */
+    public static Result planNow(NetworkState network, StackKey key, long amount) {
+        return planNow(network, network.kindKey(key), amount);
+    }
+
     private static final class Job implements BackgroundJob<Result> {
         private final NetworkState network;
-        private final StackKey key;
+        private final KindKey<?> key;
         private final long amount;
         private final List<Root> more;
         /** Taken off the stock before planning. */
@@ -268,7 +297,7 @@ public final class CraftingPlanner {
         private final long timeLimitNanos;
         private final int chanceCap;
 
-        Job(NetworkState network, StackKey key, long amount, List<Root> more, List<Root> reserved, boolean craftRoot,
+        Job(NetworkState network, KindKey<?> key, long amount, List<Root> more, List<Root> reserved, boolean craftRoot,
                 Consumer<Result> done, int attempt) {
             this.network = network;
             this.key = key;
@@ -279,13 +308,13 @@ public final class CraftingPlanner {
             this.done = done;
             this.attempt = attempt;
             rootKeys = new KindKey<?>[1 + this.more.size()];
-            rootKeys[0] = network.kindKey(key);
+            rootKeys[0] = network.interned(key);
             for (int i = 0; i < this.more.size(); i++) {
-                rootKeys[i + 1] = network.kindKey(this.more.get(i).key());
+                rootKeys[i + 1] = network.interned(this.more.get(i).key());
             }
             reservedKeys = new KindKey<?>[this.reserved.size()];
             for (int i = 0; i < reservedKeys.length; i++) {
-                reservedKeys[i] = network.kindKey(this.reserved.get(i).key());
+                reservedKeys[i] = network.interned(this.reserved.get(i).key());
             }
             Int2LongMap totals = network.contents().snapshot().totals();
             keys = new KindKey<?>[totals.size()];
@@ -311,6 +340,11 @@ public final class CraftingPlanner {
 
         @Override
         public Result compute() {
+            for (KindKey<?> root : rootKeys) {
+                if (!StorageKeys.movable(root)) {
+                    return failed(key, amount);
+                }
+            }
             long start = System.nanoTime();
             Object2LongOpenHashMap<KindKey<?>> stock = new Object2LongOpenHashMap<>(keys.length);
             for (int i = 0; i < keys.length && keys[i] != null; i++) {

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
@@ -208,16 +209,17 @@ public final class PlannerGameTests {
      */
     private static void discardAnswers(GameTestHelper helper) {
         List<CraftingPlanner.Result> answers = new ArrayList<>();
-        CraftingPlanner.discard(null, STICK, 4, 0, () -> true, answers::add);
+        CraftingPlanner.discard(null, StorageKeys.of(STICK), 4, 0, () -> true, answers::add);
         helper.assertValueEqual(answers.size(), 1, "one answer for a throw");
         helper.assertTrue(answers.getFirst().plan().failure().equals(Optional.of(PlanTree.Failure.ERROR)),
                 "an error result");
-        CraftingPlanner.Result plan = new CraftingPlanner.Result(STICK, 4, answers.getFirst().plan(), List.of(), false);
+        CraftingPlanner.Result plan = new CraftingPlanner.Result(StorageKeys.of(STICK), 4, answers.getFirst().plan(),
+                List.of(), false);
         answers.clear();
-        CraftingPlanner.discard(plan, STICK, 4, 0, () -> true, answers::add);
+        CraftingPlanner.discard(plan, StorageKeys.of(STICK), 4, 0, () -> true, answers::add);
         helper.assertTrue(answers.isEmpty(), "retried, no answer yet");
-        CraftingPlanner.discard(plan, STICK, 4, 0, () -> false, answers::add);
-        CraftingPlanner.discard(plan, STICK, 4, 2, () -> true, answers::add);
+        CraftingPlanner.discard(plan, StorageKeys.of(STICK), 4, 0, () -> false, answers::add);
+        CraftingPlanner.discard(plan, StorageKeys.of(STICK), 4, 2, () -> true, answers::add);
         helper.assertValueEqual(answers.size(), 2, "answers after a refused retry and the last attempt");
         helper.assertTrue(answers.get(0).stale() && answers.get(1).stale(), "marked stale");
         helper.succeed();

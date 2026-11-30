@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.Object2LongSortedMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -28,14 +28,14 @@ public final class JobEvents {
     @FunctionalInterface
     public interface DoneWatcher {
         /** Job {@code job} ended done and made {@code amount} of {@code key} (one call per request of the job). */
-        void jobDone(UUID job, StackKey key, long amount);
+        void jobDone(UUID job, KindKey<?> key, long amount);
     }
 
     /** Hears which item a finished job made; it must only mark work and return. */
     @FunctionalInterface
     public interface KeyWatcher {
         /** A job for {@code key} ended done or partial. */
-        void jobFinished(StackKey key);
+        void jobFinished(KindKey<?> key);
     }
 
     /**
@@ -48,7 +48,7 @@ public final class JobEvents {
          * A job for {@code key} stopped short of {@code missing}: each missing item and how many, in the order the plan
          * found them (empty when the job did not say). The map stays the job's; read it during the call only.
          */
-        void jobFailed(StackKey key, Object2LongSortedMap<StackKey> missing);
+        void jobFailed(KindKey<?> key, Object2LongSortedMap<KindKey<?>> missing);
     }
 
     private JobEvents() {
@@ -131,7 +131,7 @@ public final class JobEvents {
     }
 
     /** Job {@code job} of {@code network} ended done having made {@code amount} of {@code key}. */
-    static void done(NetworkState network, UUID job, StackKey key, long amount) {
+    static void done(NetworkState network, UUID job, KindKey<?> key, long amount) {
         ObjectArrayList<DoneWatcher> list = DONE_WATCHERS.get(network);
         if (list != null) {
             DoneWatcher[] copy = list.toArray(new DoneWatcher[0]);
@@ -145,7 +145,7 @@ public final class JobEvents {
      * A job of {@code network} for {@code key} stopped short of {@code missing} (empty when the job did not say what):
      * it ended partial, or could not start in classic mode.
      */
-    static void failed(NetworkState network, StackKey key, Object2LongSortedMap<StackKey> missing) {
+    static void failed(NetworkState network, KindKey<?> key, Object2LongSortedMap<KindKey<?>> missing) {
         ObjectArrayList<FailWatcher> list = FAIL_WATCHERS.get(network);
         if (list != null) {
             FailWatcher[] copy = list.toArray(new FailWatcher[0]);
@@ -155,7 +155,7 @@ public final class JobEvents {
         }
     }
 
-    static void finished(NetworkState network, StackKey key) {
+    static void finished(NetworkState network, KindKey<?> key) {
         ObjectArrayList<Runnable> list = WATCHERS.get(network);
         if (list != null) {
             Runnable[] copy = list.toArray(new Runnable[0]);

@@ -126,7 +126,7 @@ public final class StockCardGameTests {
     }
 
     private static StockRule rule(StackKey key, long keep, long restart, long batch) {
-        return StockRule.EMPTY.withKey(Optional.of(key)).withKeep(keep).withRestart(restart).withBatch(batch);
+        return StockRule.EMPTY.withKey(key).withKeep(keep).withRestart(restart).withBatch(batch);
     }
 
     /**
@@ -192,7 +192,7 @@ public final class StockCardGameTests {
                 "first request")).thenExecute(() -> {
                     StockKeepingGameTests.Call first = calls(Objects.requireNonNull(iface.network())).get(0);
                     helper.assertFalse(first.taken(), "first request refused");
-                    helper.assertValueEqual(first.request().key(), COBBLE, "requested key");
+                    helper.assertValueEqual(first.request().stack(), COBBLE, "requested key");
                     helper.assertValueEqual(first.request().amount(), 16L, "the slot's missing amount");
                     StockKeepingGameTests.QUEUE.refuse(Objects.requireNonNull(iface.network()), false);
                 }).thenWaitUntil(() -> helper.assertValueEqual(calls(Objects.requireNonNull(iface.network())).size(), 2,

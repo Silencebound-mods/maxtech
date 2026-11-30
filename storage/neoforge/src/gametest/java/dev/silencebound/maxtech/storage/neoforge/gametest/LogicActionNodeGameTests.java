@@ -188,7 +188,7 @@ public final class LogicActionNodeGameTests {
     private static List<CraftingJob> stickJobs(NetworkState network) {
         List<CraftingJob> jobs = new ArrayList<>();
         for (CraftingJob job : JobQueue.jobsOn(network)) {
-            if (job.key().equals(STICK)) {
+            if (job.key().key().equals(STICK)) {
                 jobs.add(job);
             }
         }

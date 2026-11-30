@@ -181,7 +181,7 @@ public final class MaterialListGameTests {
                 }).thenWaitUntil(() -> {
                     List<CraftingJob> found = jobsOf(helper, owner);
                     helper.assertValueEqual(found.size(), 1, "one job queued");
-                    helper.assertValueEqual(found.getFirst().key(), STICK, "for sticks");
+                    helper.assertValueEqual(found.getFirst().key().key(), STICK, "for sticks");
                     helper.assertValueEqual(found.getFirst().amount(), 4L, "for the 4 missing, not the 8 listed");
                 }).thenSucceed();
     }

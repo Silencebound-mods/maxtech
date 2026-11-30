@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
@@ -8,6 +9,7 @@ import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import java.util.ArrayList;
@@ -44,11 +46,20 @@ public final class StockPayloads {
     }
 
     static final StreamCodec<RegistryFriendlyByteBuf, StockRule> RULE_CODEC = StreamCodecs.composite(
-            ByteBufCodecs.optional(StackKey.STREAM_CODEC), StockRule::key, ByteBufCodecs.VAR_LONG, StockRule::keep,
-            ByteBufCodecs.VAR_LONG, StockRule::restart, ByteBufCodecs.VAR_LONG, StockRule::batch, ByteBufCodecs.VAR_INT,
-            StockRule::priority, ByteBufCodecs.VAR_INT, StockRule::cpuTier,
-            ByteBufCodecs.VAR_INT.map(StockRule.Redstone::byId, StockRule.Redstone::id), StockRule::redstone,
-            ByteBufCodecs.BOOL, StockRule::switchedOff, StockRule::new);
+            ByteBufCodecs.optional(StackKey.STREAM_CODEC).map(key -> key.map(StorageKeys::of), StockPayloads::wireKey),
+            StockRule::key, ByteBufCodecs.VAR_LONG, StockRule::keep, ByteBufCodecs.VAR_LONG, StockRule::restart,
+            ByteBufCodecs.VAR_LONG, StockRule::batch, ByteBufCodecs.VAR_INT, StockRule::priority, ByteBufCodecs.VAR_INT,
+            StockRule::cpuTier, ByteBufCodecs.VAR_INT.map(StockRule.Redstone::byId, StockRule.Redstone::id),
+            StockRule::redstone, ByteBufCodecs.BOOL, StockRule::switchedOff, StockRule::new);
+
+    /**
+     * A rule's key as the tab sends it: items and fluids as stack keys until KindKey part d; a key of another kind goes
+     * as none, and {@link #edit} keeps it on the server: the tab never changes a key it cannot show (the keeper's own
+     * screen clears it).
+     */
+    private static Optional<StackKey> wireKey(Optional<KindKey<?>> key) {
+        return key.isPresent() && key.get().key() instanceof StackKey stack ? Optional.of(stack) : Optional.empty();
+    }
 
     /** Client to server: send the keepers of terminal menu {@code containerId}'s network. */
     public record Watch(int containerId) implements CustomPacketPayload {
@@ -174,12 +185,20 @@ public final class StockPayloads {
         for (int i = 0; i < keepers.size(); i++) {
             StockKeeperWorker keeper = keepers.get(i);
             if (keeper.device().nodePos() == edit.keeper()) {
-                keeper.setRule(edit.index(), edit.rule());
+                keeper.setRule(edit.index(), kept(keeper.rule(edit.index()), edit.rule()));
                 session.send(keepers(session.containerId(), network, true));
                 return true;
             }
         }
         return false;
+    }
+
+    /** {@code edited} with {@code old}'s key when that is of a kind the tab cannot show ({@link #wireKey}). */
+    private static StockRule kept(StockRule old, StockRule edited) {
+        if (edited.key().isEmpty() && old.key().isPresent() && wireKey(old.key()).isEmpty()) {
+            return edited.withKey(old.key());
+        }
+        return edited;
     }
 
     private static Keepers keepers(int containerId, NetworkState network, boolean canEdit) {
@@ -212,7 +231,7 @@ public final class StockPayloads {
 
     /** The rule with {@code key}; a new key on a rule that keeps nothing starts at {@code defaultKeep}. */
     public static StockRule withKey(StockRule rule, Optional<StackKey> key, long defaultKeep) {
-        StockRule changed = rule.withKey(key);
+        StockRule changed = rule.withKey(key.map(StorageKeys::of));
         return key.isPresent() && changed.keep() == 0 ? changed.withKeep(defaultKeep) : changed;
     }
 }

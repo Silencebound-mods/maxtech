@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.request;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.sync.ServerSyncedList;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -23,6 +24,7 @@ import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntIterator;
@@ -308,12 +310,12 @@ public final class CraftingSession {
      * the client merges a typed list, but a hand-built packet may name a key twice.
      */
     static List<CraftingPlanner.Root> merged(List<CraftingPlanner.Root> roots) {
-        Object2LongLinkedOpenHashMap<StackKey> sums = new Object2LongLinkedOpenHashMap<>(roots.size());
+        Object2LongLinkedOpenHashMap<KindKey<?>> sums = new Object2LongLinkedOpenHashMap<>(roots.size());
         for (CraftingPlanner.Root root : roots) {
             sums.put(root.key(), Math.min(MAX_AMOUNT, sums.getLong(root.key()) + root.amount()));
         }
         List<CraftingPlanner.Root> out = new ArrayList<>(sums.size());
-        for (Object2LongMap.Entry<StackKey> entry : sums.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : sums.object2LongEntrySet()) {
             out.add(new CraftingPlanner.Root(entry.getKey(), entry.getLongValue()));
         }
         return out;
@@ -467,7 +469,7 @@ public final class CraftingSession {
         for (int i = 0; i < job.steps().size(); i++) {
             CraftingJob.Step step = job.steps().get(i);
             if (step.pattern() == PlanTree.GENERATOR && run.received(i) < step.toCraft()) {
-                if (stuckGenerators(net, step.key(), seen, out)) {
+                if (stuckGenerators(net, StorageKeys.requireStack(step.key()), seen, out)) {
                     return out;
                 }
                 continue;
@@ -487,7 +489,7 @@ public final class CraftingSession {
                     continue;
                 }
                 if (seen.add(logic)) {
-                    out.add(new RequestPayloads.Stuck(logic.pos(), step.key(), reason));
+                    out.add(new RequestPayloads.Stuck(logic.pos(), StorageKeys.requireStack(step.key()), reason));
                     if (out.size() >= RequestPayloads.MAX_STUCK) {
                         return out;
                     }
@@ -540,13 +542,20 @@ public final class CraftingSession {
         List<CraftingJob.Step> steps = job.steps();
         for (int i = 0; i < steps.size(); i++) {
             CraftingJob.Step step = steps.get(i);
-            sums.add(step.key(), 0, run.inflight(i), TileSums.scheduled(step.toCraft(), step.crafts(), run.sent(i)), 0);
+            sums.add(StorageKeys.requireStack(step.key()), 0, run.inflight(i),
+                    TileSums.scheduled(step.toCraft(), step.crafts(), run.sent(i)), 0);
         }
-        for (Object2LongMap.Entry<StackKey> entry : run.buffer().object2LongEntrySet()) {
-            sums.add(entry.getKey(), entry.getLongValue(), 0, 0, 0);
+        for (Object2LongMap.Entry<KindKey<?>> entry : run.buffer().object2LongEntrySet()) {
+            StackKey key = StorageKeys.stack(entry.getKey());
+            if (key != null) {
+                sums.add(key, entry.getLongValue(), 0, 0, 0);
+            }
         }
-        for (Object2LongMap.Entry<StackKey> entry : run.missing().object2LongEntrySet()) {
-            sums.add(entry.getKey(), 0, 0, 0, entry.getLongValue());
+        for (Object2LongMap.Entry<KindKey<?>> entry : run.missing().object2LongEntrySet()) {
+            StackKey key = StorageKeys.stack(entry.getKey());
+            if (key != null) {
+                sums.add(key, 0, 0, 0, entry.getLongValue());
+            }
         }
         return PlanView.Tile.of(sums.result(PlanView.MAX_TILES));
     }
@@ -557,11 +566,14 @@ public final class CraftingSession {
             return List.of();
         }
         List<PlanView.Missing> out = new ArrayList<>(Math.min(run.missing().size(), PlanView.MAX_MISSING));
-        for (Object2LongMap.Entry<StackKey> entry : run.missing().object2LongEntrySet()) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : run.missing().object2LongEntrySet()) {
             if (out.size() >= PlanView.MAX_MISSING) {
                 break;
             }
-            out.add(new PlanView.Missing(entry.getKey(), entry.getLongValue()));
+            StackKey key = StorageKeys.stack(entry.getKey());
+            if (key != null) {
+                out.add(new PlanView.Missing(key, entry.getLongValue()));
+            }
         }
         return out;
     }
@@ -677,6 +689,11 @@ public final class CraftingSession {
             if (lines.size() >= RequestPayloads.MAX_JOBS) {
                 break;
             }
+            // The list sends stack keys until KindKey part d; jobs are only ever made for items and fluids.
+            StackKey shown = StorageKeys.stack(job.key());
+            if (shown == null) {
+                continue;
+            }
             JobRun run = JobQueue.progress(net.level(), job.id());
             long crafts = 0;
             long left = 0;
@@ -686,7 +703,7 @@ public final class CraftingSession {
             }
             boolean mine = job.requester().isPresent() && job.requester().get().equals(player.getUUID());
             long cpu = run == null || run.cpu() == JobRun.NO_CPU ? RequestPayloads.JobSummary.NO_CPU : run.cpu();
-            lines.add(new RequestPayloads.JobSummary(job.id(), job.key(), job.amount(), job.state(), crafts, left, mine,
+            lines.add(new RequestPayloads.JobSummary(job.id(), shown, job.amount(), job.state(), crafts, left, mine,
                     cpu, cpuTier(net, cpu)));
         }
         return lines;
@@ -705,7 +722,9 @@ public final class CraftingSession {
 
     private @Nullable StackKey stepKey(int step) {
         CraftingJob job = watched;
-        return job == null || step < 0 || step >= job.steps().size() ? null : job.steps().get(step).key();
+        return job == null || step < 0 || step >= job.steps().size()
+                ? null
+                : StorageKeys.stack(job.steps().get(step).key());
     }
 
     @SuppressWarnings("ReferenceEquality") // a network is one object until it is rebuilt

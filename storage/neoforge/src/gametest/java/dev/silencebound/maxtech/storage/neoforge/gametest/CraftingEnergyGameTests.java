@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
@@ -113,9 +114,10 @@ public final class CraftingEnergyGameTests {
      */
     private static void assertCounts(GameTestHelper helper, NetworkState network, JobRun run, String when) {
         for (StackKey key : INPUTS) {
-            long held = run.buffer().getLong(key);
+            long held = run.buffer().getLong(StorageKeys.of(key));
             helper.assertValueEqual(network.contents().amount(key) + held, EACH, key + " stored or held " + when);
-            helper.assertValueEqual(run.need().getLong(key) + held, EACH, key + " held or still needed " + when);
+            helper.assertValueEqual(run.need().getLong(StorageKeys.of(key)) + held, EACH,
+                    key + " held or still needed " + when);
         }
     }
 

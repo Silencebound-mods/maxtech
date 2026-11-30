@@ -182,10 +182,12 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
      * crafted goals, once per job and item (a job heard from its network and its CPU's counts once).
      */
     @Override
-    public void jobDone(UUID job, StackKey item, long amount) {
+    public void jobDone(UUID job, KindKey<?> made, long amount) {
         NetworkState network = bound;
         String current = key;
-        if (network != null && current != null && amount > 0) {
+        // Task goals name items and fluids only.
+        StackKey item = StorageKeys.stack(made);
+        if (network != null && current != null && amount > 0 && item != null) {
             TaskBoardData.get(network.level().getServer()).credit(current, job, item, amount);
         }
     }

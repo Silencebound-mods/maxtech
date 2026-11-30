@@ -576,7 +576,7 @@ public final class LogicWorker
     private String eachLabel = "";
     private String eachLabelKey = "";
     /** For each: the logic key of each stock rule's item, kept so a run over a keeper's rules allocates nothing. */
-    private final Object2ObjectOpenHashMap<StackKey, LogicKey> stockKeys = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<KindKey<?>, LogicKey> stockKeys = new Object2ObjectOpenHashMap<>();
     /** Checks the running graph's team had left when its run started; a For each stops there. */
     private long budgetLeft = Long.MAX_VALUE;
     /** The action points the running graph's team had left when the run started; unlimited between runs. */
@@ -2424,7 +2424,7 @@ public final class LogicWorker
     }
 
     @Override
-    public void jobFinished(StackKey key) {
+    public void jobFinished(KindKey<?> key) {
         boolean any = false;
         for (int g = 0; g < graphs.size(); g++) {
             LogicEvaluator<LogicKey> evaluator = graphs.get(g).evaluator;
@@ -2435,7 +2435,7 @@ public final class LogicWorker
             for (int w = 0; w < watches.size(); w++) {
                 Watch<LogicKey> watch = watches.get(w);
                 if (watch.kind() == WatchKind.JOB_FINISHED && (watch.item().isEmpty()
-                        || (watch.item().get() instanceof LogicKey.Stack(KindKey<?> item) && key.equals(item.key())))) {
+                        || (watch.item().get() instanceof LogicKey.Stack(KindKey<?> item) && key.equals(item)))) {
                     evaluator.signal(w);
                     any = true;
                 }
@@ -2452,12 +2452,11 @@ public final class LogicWorker
      * node listens).
      */
     @Override
-    public void jobFailed(StackKey key, Object2LongSortedMap<StackKey> missingItems) {
-        StackKey first = missingItems.isEmpty() ? null : missingItems.firstKey();
+    public void jobFailed(KindKey<?> failed, Object2LongSortedMap<KindKey<?>> missingItems) {
+        KindKey<?> first = missingItems.isEmpty() ? null : missingItems.firstKey();
         long missing = first == null ? 0 : missingItems.getLong(first);
-        LogicKey firstKey = first == null ? null : LogicKey.of(first);
         // Once per failed job, which is rare.
-        KindKey<?> failed = StorageKeys.of(key);
+        LogicKey firstKey = first == null ? null : LogicKey.of(first);
         String listed = null;
         boolean any = false;
         for (int g = 0; g < graphs.size(); g++) {
@@ -2488,10 +2487,10 @@ public final class LogicWorker
     private static final int MISSING_LISTED = 6;
 
     /** "12 Iron Ingot, 3 Gold Ingot", up to {@link #MISSING_LISTED} items and "+n" for the rest; empty for none. */
-    private static String missingList(Object2LongSortedMap<StackKey> missing) {
+    private static String missingList(Object2LongSortedMap<KindKey<?>> missing) {
         StringBuilder text = new StringBuilder();
         int listed = 0;
-        for (Object2LongMap.Entry<StackKey> entry : missing.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : missing.object2LongEntrySet()) {
             if (listed == MISSING_LISTED) {
                 text.append(" +").append(missing.size() - listed);
                 break;
@@ -3238,13 +3237,13 @@ public final class LogicWorker
      */
     private long craftJobs(Watch<LogicKey> watch) {
         @Nullable
-        StackKey key = null;
+        KindKey<?> key = null;
         if (watch.item().isPresent()) {
             // A tag, energy or an unknown kind names no job.
-            if (!(watch.item().get() instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey item)) {
+            if (!(watch.item().get() instanceof LogicKey.Stack stack && StorageKeys.movable(stack.key()))) {
                 return 0;
             }
-            key = item;
+            key = stack.key();
         }
         return WatchKind.packCraft(craftTally.count(key, JobState.PLANNED),
                 craftTally.count(key, JobState.RUNNING) > 0);
@@ -3455,7 +3454,7 @@ public final class LogicWorker
             return true;
         }
         for (CraftingJob job : JobQueue.jobsOn(on)) {
-            if (job.key().equals(key)) {
+            if (job.key().equals(stack.key())) {
                 return true;
             }
         }
@@ -3543,7 +3542,7 @@ public final class LogicWorker
             for (int i = 0; i < slots && out.size() < max; i++) {
                 StockRule rule = keeper.rule(i);
                 if (rule.key().isPresent() && !rule.switchedOff()) {
-                    StackKey key = rule.key().get();
+                    KindKey<?> key = rule.key().get();
                     LogicKey logic = stockKeys.get(key);
                     if (logic == null) {
                         if (stockKeys.size() >= 256) {
@@ -4571,7 +4570,7 @@ public final class LogicWorker
         if (network == null) {
             return;
         }
-        if (!(item instanceof LogicKey.Stack stack && stack.key().key() instanceof StackKey key)) {
+        if (!(item instanceof LogicKey.Stack stack && StorageKeys.movable(stack.key()))) {
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }
@@ -4582,7 +4581,7 @@ public final class LogicWorker
         int found = 0;
         int denied = 0;
         for (CraftingJob job : JobQueue.jobsOn(network)) {
-            if (!job.key().equals(key)) {
+            if (!job.key().equals(stack.key())) {
                 continue;
             }
             boolean own = ownJob(running, job.id());

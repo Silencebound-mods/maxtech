@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -244,7 +243,7 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
 
     private void unlisten(int index, StockRule rule) {
         if (rule.key().isPresent()) {
-            StackKey key = rule.key().get();
+            KindKey<?> key = rule.key().get();
             for (int i = 0; i < MAX_RULES; i++) {
                 if (i != index && rules[i].key().isPresent() && rules[i].key().get().equals(key)) {
                     return; // another rule still listens to it
@@ -263,11 +262,10 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
 
     @Override
     public void keyChanged(KindKey<?> changedKey, long total) {
-        StackKey key = StorageKeys.stack(changedKey);
         boolean changed = false;
         for (int i = 0; i < MAX_RULES; i++) {
             StockRule rule = rules[i];
-            if (!rule.active() || !rule.key().get().equals(key)) {
+            if (!rule.active() || !rule.key().get().equals(changedKey)) {
                 continue;
             }
             if (total >= rule.keep()) {
@@ -304,7 +302,7 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
             if (!rule.active()) {
                 continue;
             }
-            long stored = network.contents().amount(rule.key().get());
+            long stored = network.amount(rule.key().get());
             if (stored >= rule.keep()) {
                 changed |= filling[i] || shortOf[i];
                 filling[i] = false;
@@ -509,7 +507,7 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
     }
 
     /** The key rule {@code index} keeps, for the GUI. */
-    public Optional<StackKey> key(int index) {
+    public Optional<KindKey<?>> key(int index) {
         return rules[index].key();
     }
 }

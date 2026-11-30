@@ -30,6 +30,7 @@ import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.RedstoneChannels;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
@@ -459,7 +460,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
      */
     private static long unaccounted(NetworkState network, ItemKey key) {
         long amount = network.contents().amount(key);
-        return amount - Math.min(amount, CraftingDemand.counted(network, key));
+        return amount - Math.min(amount, CraftingDemand.counted(network, network.kindKey(key)));
     }
 
     /** Request mode: units that arrived on {@code network} and are not settled yet, at most what the orders owe. */
@@ -652,7 +653,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         }
         if (settings.type() == ConditionType.WHILE_CRAFTING) {
             boolean making = network != null && settings.item().isPresent()
-                    && CraftingDemand.making(network, settings.item().get());
+                    && CraftingDemand.making(network, network.kindKey(settings.item().get()));
             side = making ? MET : UNMET;
             return making;
         }
@@ -740,7 +741,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
     private static boolean makes(CraftingJob job, StackKey key) {
         List<CraftingJob.Step> steps = job.steps();
         for (int i = 0; i < steps.size(); i++) {
-            if (PlanTree.crafts(steps.get(i).pattern()) && steps.get(i).key().equals(key)) {
+            if (PlanTree.crafts(steps.get(i).pattern()) && key.equals(steps.get(i).key().key())) {
                 return true;
             }
         }
@@ -796,7 +797,9 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
     private long jobWaiting(UUID job) {
         ServerLevel level = host.serverLevel();
         Optional<ItemKey> key = settings.item();
-        return level == null || key.isEmpty() ? 0 : CraftingDemand.generatorWaiting(level, job, key.get());
+        return level == null || key.isEmpty()
+                ? 0
+                : CraftingDemand.generatorWaiting(level, job, StorageKeys.of(key.get()));
     }
 
     private void joinDispatch(ServerLevel level) {

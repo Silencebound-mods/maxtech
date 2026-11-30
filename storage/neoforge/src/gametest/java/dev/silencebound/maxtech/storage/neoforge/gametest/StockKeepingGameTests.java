@@ -205,7 +205,7 @@ public final class StockKeepingGameTests {
     }
 
     private static StockRule rule(StackKey key, long keep, long restart, long batch) {
-        return StockRule.EMPTY.withKey(Optional.of(key)).withKeep(keep).withRestart(restart).withBatch(batch);
+        return StockRule.EMPTY.withKey(key).withKeep(keep).withRestart(restart).withBatch(batch);
     }
 
     private static List<Long> amounts(List<Call> calls) {
@@ -220,7 +220,7 @@ public final class StockKeepingGameTests {
     private static void finishLast(NetworkState network) {
         List<Call> calls = QUEUE.calls(network);
         Call call = calls.get(calls.size() - 1);
-        NetworkGameTests.insert(network, call.request().key(), call.request().amount());
+        NetworkGameTests.insert(network, call.request().stack(), call.request().amount());
         call.done().accept(BackgroundCrafting.Outcome.DONE);
     }
 
@@ -276,14 +276,14 @@ public final class StockKeepingGameTests {
                 .thenExecute(() -> {
                     List<Call> calls = QUEUE.calls(network(keeper));
                     helper.assertValueEqual(calls.size(), 2, "requests without a signal");
-                    helper.assertValueEqual(calls.get(0).request().key(), ItemKey.of(Items.STONE), "first request");
+                    helper.assertValueEqual(calls.get(0).request().stack(), ItemKey.of(Items.STONE), "first request");
                     helper.assertValueEqual(calls.get(0).request().priority(), 5, "priority sent");
                     helper.assertValueEqual(calls.get(0).request().cpuTier(), 2, "CPU tier sent");
                     helper.setBlock(NetworkGameTests.at(3).above(), Blocks.REDSTONE_BLOCK);
                 }).thenWaitUntil(() -> {
                     List<Call> calls = QUEUE.calls(network(keeper));
                     helper.assertValueEqual(calls.size(), 3, "requests with a signal");
-                    helper.assertValueEqual(calls.get(2).request().key(), DIRT, "redstone rule");
+                    helper.assertValueEqual(calls.get(2).request().stack(), DIRT, "redstone rule");
                 }).thenSucceed();
     }
 
@@ -440,7 +440,7 @@ public final class StockKeepingGameTests {
                 .thenIdle(150).thenExecute(() -> {
                     List<Call> calls = QUEUE.calls(network(port));
                     helper.assertValueEqual(calls.size(), 1, "requests while one is out");
-                    helper.assertValueEqual(calls.get(0).request().key(), COBBLE, "requested key");
+                    helper.assertValueEqual(calls.get(0).request().stack(), COBBLE, "requested key");
                     helper.assertValueEqual(calls.get(0).request().amount(), 64L, "requested amount");
                     QUEUE.refuse(network(port), true);
                     calls.get(0).done().accept(BackgroundCrafting.Outcome.FAILED);

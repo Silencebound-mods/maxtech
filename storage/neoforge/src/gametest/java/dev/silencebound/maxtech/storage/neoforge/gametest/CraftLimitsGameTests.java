@@ -154,7 +154,7 @@ public final class CraftLimitsGameTests {
     private static List<CraftingJob> backgroundSticks(ControllerBlockEntity controller) {
         List<CraftingJob> jobs = new ArrayList<>();
         for (CraftingJob job : JobQueue.jobsOn(network(controller))) {
-            if (job.key().equals(STICK) && job.requester().isEmpty()) {
+            if (job.key().key().equals(STICK) && job.requester().isEmpty()) {
                 jobs.add(job);
             }
         }
@@ -247,7 +247,7 @@ public final class CraftLimitsGameTests {
             NetworkGameTests.insert(network, PLANKS, 40);
             controller.setCraftLimits(new CraftLimits(16, 1));
             StockKeepingGameTests.QUEUE.real(network);
-            keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(STICK)).withKeep(40));
+            keeper.worker().setRule(0, StockRule.EMPTY.withKey(STICK).withKeep(40));
         }).thenWaitUntil(() -> helper.assertValueEqual(backgroundSticks(controller).size(), 1, "the keeper's job"))
                 .thenIdle(5).thenExecute(() -> {
                     CraftingJob job = backgroundSticks(controller).getFirst();

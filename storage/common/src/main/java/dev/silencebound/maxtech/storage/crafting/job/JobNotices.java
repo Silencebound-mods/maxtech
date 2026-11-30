@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
 import com.mojang.authlib.GameProfile;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -168,7 +168,7 @@ public final class JobNotices {
         if (payload.notice() != JobNotice.MISSING || run.missing.isEmpty()) {
             return payload;
         }
-        Object2LongMap.Entry<StackKey> first = run.missing.object2LongEntrySet().iterator().next();
+        Object2LongMap.Entry<KindKey<?>> first = run.missing.object2LongEntrySet().iterator().next();
         return payload.withMissing(first.getKey(), first.getLongValue());
     }
 

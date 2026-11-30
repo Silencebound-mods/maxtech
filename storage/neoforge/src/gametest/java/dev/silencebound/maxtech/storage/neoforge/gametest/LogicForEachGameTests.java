@@ -123,7 +123,7 @@ public final class LogicForEachGameTests {
     private static List<StackKey> requested(GameTestHelper helper, LogicControllerBlockEntity entity) {
         List<StackKey> keys = new ArrayList<>();
         for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
-            keys.add(call.request().key());
+            keys.add(call.request().stack());
         }
         return keys;
     }
@@ -185,10 +185,10 @@ public final class LogicForEachGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 2_000);
             // Keep 0: the keeper itself asks for nothing.
-            keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)));
-            keeper.worker().setRule(1, StockRule.EMPTY.withKey(Optional.of(STICK)));
+            keeper.worker().setRule(0, StockRule.EMPTY.withKey(COBBLE));
+            keeper.worker().setRule(1, StockRule.EMPTY.withKey(STICK));
             // Switched off: the keeper does not run it, so the For each leaves it out.
-            keeper.worker().setRule(2, StockRule.EMPTY.withKey(Optional.of(ANVIL)).withSwitchedOff(true));
+            keeper.worker().setRule(2, StockRule.EMPTY.withKey(ANVIL).withSwitchedOff(true));
             entity.worker().setGraph(0, "Keeper",
                     keepStocked(s -> s.withText("source", "stock_keeper").withText("label", "keeper")));
         }).thenWaitUntil(() -> helper.assertValueEqual(requested(helper, entity), List.of(STICK), "crafts asked for"))
@@ -214,15 +214,15 @@ public final class LogicForEachGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 50);
             NetworkGameTests.insert(network(helper, entity), STICK, 50);
-            keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(100));
-            keeper.worker().setRule(1, StockRule.EMPTY.withKey(Optional.of(STICK)).withKeep(10));
+            keeper.worker().setRule(0, StockRule.EMPTY.withKey(COBBLE).withKeep(100));
+            keeper.worker().setRule(1, StockRule.EMPTY.withKey(STICK).withKeep(10));
             entity.worker().setGraph(0, "Status", graph);
         }).thenWaitUntil(() -> helper.assertValueEqual(checked(entity), 2L, "items checked")).thenExecute(() -> {
             // The keeper asks for its own crafts too; logic's are the ones of 7.
             List<StackKey> logic = new ArrayList<>();
             for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
                 if (call.request().amount() == 7) {
-                    logic.add(call.request().key());
+                    logic.add(call.request().stack());
                 }
             }
             helper.assertValueEqual(logic, List.of(COBBLE), "only cobblestone is below its rule");

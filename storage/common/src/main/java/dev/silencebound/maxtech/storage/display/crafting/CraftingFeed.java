@@ -120,7 +120,7 @@ public final class CraftingFeed implements RowFeed {
             }
         }
         row = row.withFill(fill);
-        return job.key() instanceof ItemKey item ? row.withIcon(item.item()) : row;
+        return job.key().key() instanceof ItemKey item ? row.withIcon(item.item()) : row;
     }
 
     /**

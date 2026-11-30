@@ -107,7 +107,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     public static CraftRequestScreen order(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
             List<CraftingPlanner.Root> roots, String text) {
         CraftingPlanner.Root first = roots.getFirst();
-        return new CraftRequestScreen(menu, parent, terminalTitle, first.key(), first.amount(), true, roots, text);
+        return new CraftRequestScreen(menu, parent, terminalTitle, first.stack(), first.amount(), true, roots, text);
     }
 
     private CraftingClientData data() {

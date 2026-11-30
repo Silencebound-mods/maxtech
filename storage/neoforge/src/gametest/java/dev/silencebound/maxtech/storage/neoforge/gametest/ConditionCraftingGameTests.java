@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -422,8 +423,9 @@ public final class ConditionCraftingGameTests {
                 .thenExecute(() -> {
                     NetworkState other = network(theirs);
                     CraftingDeliveries.delivered(other, COBBLE, 5);
-                    helper.assertValueEqual(CraftingDemand.counted(other, COBBLE), 5L, "five counted, not taken");
-                    helper.assertValueEqual(CraftingDemand.counted(network(mine), COBBLE), 0L,
+                    helper.assertValueEqual(CraftingDemand.counted(other, StorageKeys.of(COBBLE)), 5L,
+                            "five counted, not taken");
+                    helper.assertValueEqual(CraftingDemand.counted(network(mine), StorageKeys.of(COBBLE)), 0L,
                             "none counted on the first network");
                     NetworkGameTests.insert(network(mine), COBBLE, 10);
                 }).thenWaitUntil(() -> helper.assertTrue(ended(helper, ids[0]), "the first job finished"))
