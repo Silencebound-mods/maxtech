@@ -50,11 +50,15 @@ final class ScriptFaces {
         final ItemStackRenderState[] models;
         final FormattedCharSequence[] labels;
         final FormattedCharSequence[] counts;
+        /** The tone of each row of a blockers or steps widget. */
+        final int[] tones;
 
         Drawn(ScriptLayout.Cell cell, FormattedCharSequence main, FormattedCharSequence sub, FormattedCharSequence side,
                 String plain, float fraction, int tone, float[] series, ItemStack[] stacks,
-                ItemStackRenderState[] models, FormattedCharSequence[] labels, FormattedCharSequence[] counts) {
+                ItemStackRenderState[] models, FormattedCharSequence[] labels, FormattedCharSequence[] counts,
+                int[] tones) {
             this.cell = cell;
+            this.tones = tones;
             this.main = main;
             this.sub = sub;
             this.side = side;
@@ -115,6 +119,10 @@ final class ScriptFaces {
         FormattedCharSequence[] counts() {
             return counts;
         }
+
+        int[] tones() {
+            return tones;
+        }
     }
 
     /** All widgets and the surface's size in script units. */
@@ -150,7 +158,29 @@ final class ScriptFaces {
         ItemStack[] stacks = new ItemStack[0];
         FormattedCharSequence[] labels = new FormattedCharSequence[0];
         FormattedCharSequence[] counts = new FormattedCharSequence[0];
+        int[] tones = new int[0];
         switch (element.kind()) {
+            case BLOCKERS, STEPS -> {
+                ScreenRows shown = view.rows();
+                int n = Math.min(shown.rows().size(), ScriptLayout.JOB_ROWS);
+                main = shown.title().getVisualOrderText();
+                side = shown.status().getVisualOrderText();
+                stacks = new ItemStack[n];
+                labels = new FormattedCharSequence[n];
+                counts = new FormattedCharSequence[n];
+                tones = new int[n];
+                series = new float[n];
+                for (int i = 0; i < n; i++) {
+                    ScreenRows.Row row = shown.rows().get(i);
+                    stacks[i] = row.icon().isPresent() ? new ItemStack(row.icon().get()) : ItemStack.EMPTY;
+                    String mark = ScreenPainter.toneMark(row.tone());
+                    labels[i] = (mark.isEmpty() ? row.text() : Component.literal(mark).append(row.text()))
+                            .getVisualOrderText();
+                    counts[i] = row.note().getVisualOrderText();
+                    tones[i] = row.tone();
+                    series[i] = row.fill() == ScreenRows.NO_FILL ? -1 : row.fill() / 1000F;
+                }
+            }
             case TEXT -> {
                 main = line(element.text().left(), script, view);
                 side = line(element.text().right(), script, view);
@@ -225,7 +255,7 @@ final class ScriptFaces {
         for (int i = 0; i < models.length; i++) {
             models[i] = new ItemStackRenderState();
         }
-        return new Drawn(cell, main, sub, side, plain, fraction, tone, series, stacks, models, labels, counts);
+        return new Drawn(cell, main, sub, side, plain, fraction, tone, series, stacks, models, labels, counts, tones);
     }
 
     private static FormattedCharSequence text(String text) {
@@ -374,6 +404,7 @@ final class ScriptFaces {
                     icon(pose, collector, d, 0, x0, yTop - ScriptLayout.ICON * pixel, ScriptLayout.ICON * pixel * 0.9F);
                 case GRID -> grid(pose, collector, font, d, x0, x1, yTop, pixel, accent);
                 case TABLE -> table(pose, collector, font, d, x0, x1, yTop, pixel, accent);
+                case BLOCKERS, STEPS -> jobRows(pose, collector, font, quads, d, x0, x1, yTop, pixel, accent);
             }
         }
     }
@@ -511,6 +542,30 @@ final class ScriptFaces {
             icon(pose, collector, d, i, x, y, size);
             ScreenPainter.text(pose, collector, font, d.counts()[i], x + size * 1.15F, y + size * 0.1F, size * 0.7F,
                     accent, false, itemWidth - size * 1.15F);
+        }
+    }
+
+    /** A blockers or steps widget: the header line, then a row each with its icon, text, note and fill bar. */
+    private static void jobRows(PoseStack pose, SubmitNodeCollector collector, Font font, ScreenPainter.Quads quads,
+            Drawn d, float x0, float x1, float yTop, float pixel, int accent) {
+        float size = ScriptLayout.LINE * pixel * 0.8F;
+        ScreenPainter.text(pose, collector, font, d.main(), x0, yTop - ScriptLayout.LINE * pixel * 0.9F, size,
+                ScreenPainter.alpha(accent, 0xC0), false, (x1 - x0) * 0.5F);
+        ScreenPainter.text(pose, collector, font, d.side(), x1, yTop - ScriptLayout.LINE * pixel * 0.9F, size, accent,
+                false, -1);
+        for (int i = 0; i < d.stacks().length; i++) {
+            float top = yTop - (i + 1) * ScriptLayout.LINE * pixel;
+            float y = top - ScriptLayout.LINE * pixel;
+            int colour = ScreenPainter.toneColour(d.tones()[i], accent);
+            if (d.series()[i] >= 0) {
+                quads.rect(x0, y, x1, y + pixel * 0.8F, ScreenPainter.alpha(colour, 0x30));
+                quads.rect(x0, y, x0 + (x1 - x0) * d.series()[i], y + pixel * 0.8F, ScreenPainter.alpha(colour, 0xB0));
+            }
+            icon(pose, collector, d, i, x0, y + pixel, size);
+            ScreenPainter.text(pose, collector, font, d.labels()[i], x0 + size * 1.3F, y + size * 0.2F, size * 0.8F,
+                    colour, false, (x1 - x0) * 0.45F);
+            ScreenPainter.text(pose, collector, font, d.counts()[i], x1, y + size * 0.2F, size * 0.8F, colour, false,
+                    -1);
         }
     }
 

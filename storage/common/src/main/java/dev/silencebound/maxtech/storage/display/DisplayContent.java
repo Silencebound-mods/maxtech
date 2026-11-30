@@ -240,6 +240,8 @@ public final class DisplayContent {
                 case MATERIAL_LIST -> "Build material list";
                 case PRODUCTION -> "Production stats";
                 case CRAFTING_STATUS -> "Crafting status";
+                case CRAFTING_BLOCKERS -> "Crafting blockers";
+                case CRAFTING_STEPS -> "Crafting steps";
                 case TOP_ITEMS -> "Top items";
                 case STORAGE_KINDS -> "Storage by kind";
                 case ATTACHED -> "Block behind";

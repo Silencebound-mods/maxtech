@@ -47,6 +47,7 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.api.schedule`](lib/schedule.md)
 - [`lib.api.security`](lib/security.md)
 - [`lib.api.style`](lib/style.md)
+- [`lib.api.team`](lib/team.md)
 - [`lib.api.text`](lib/text.md)
 - [`lib.api.transfer`, `lib.neoforge.api.transfer`](lib/transfer.md)
 - [`lib.api.upgrade`](lib/upgrade.md)
@@ -80,6 +81,7 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.api.schedule` | 5 | 0 | 5 | 0 |
 | `lib.api.security` | 4 | 4 | 0 | 0 |
 | `lib.api.style` | 1 | 0 | 1 | 0 |
+| `lib.api.team` | 3 | 0 | 3 | 0 |
 | `lib.api.text` | 10 | 0 | 9 | 1 |
 | `lib.api.transfer` | 9 | 0 | 8 | 1 |
 | `lib.api.upgrade` | 3 | 0 | 3 | 0 |
@@ -88,7 +90,7 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.neoforge.api.inventory` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.perf` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.transfer` | 3 | 0 | 3 | 0 |
-| **28 packages** | **178** | **14** | **160** | **4** |
+| **29 packages** | **181** | **14** | **163** | **4** |
 
 | Internal package | Imports in `storage/` and `farms/` |
 |---|---|

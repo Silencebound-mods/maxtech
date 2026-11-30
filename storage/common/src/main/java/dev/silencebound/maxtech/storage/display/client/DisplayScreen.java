@@ -540,6 +540,13 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             case MATERIAL_LIST -> Component.translatable(MaterialTexts.HINT);
             case PRODUCTION -> Component.translatable(ProductionTexts.HINT);
             case CRAFTING_STATUS -> Component.translatable(CraftingTexts.HINT);
+            case CRAFTING_BLOCKERS,
+                    CRAFTING_STEPS ->
+                item.isEmpty()
+                        ? Component.translatable(menu.source() == DisplaySourceKind.CRAFTING_BLOCKERS
+                                ? CraftingTexts.BLOCKERS_HINT
+                                : CraftingTexts.STEPS_HINT)
+                        : item.getHoverName();
             default -> Component.empty();
         };
     }

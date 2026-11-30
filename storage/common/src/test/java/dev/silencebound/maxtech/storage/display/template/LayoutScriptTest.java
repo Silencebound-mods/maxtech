@@ -100,10 +100,12 @@ class LayoutScriptTest {
                 icon iron_ingot
                 grid iron_ingot
                 table iron_ingot
+                blockers iron_ingot
                 """;
         LayoutScript script = LayoutScript.parse(text, 40, 60, ITEMS::contains);
         assertTrue(script.ok(), script.problems().toString());
-        assertEquals(LayoutScript.WIDGETS.size(), script.blocks().size());
+        // steps is the other job widget and a script has one of them.
+        assertEquals(LayoutScript.WIDGETS.size() - 1, script.blocks().size());
     }
 
     @Test
@@ -246,5 +248,26 @@ class LayoutScriptTest {
         assertEquals(2, parsed.blocks().get(1).elements().size());
         assertEquals(LayoutScript.Kind.BAR, parsed.blocks().get(1).elements().get(1).kind());
         assertEquals(LayoutScript.Kind.ICON, parsed.blocks().get(2).elements().get(0).kind());
+    }
+
+    @Test
+    void blockersAndStepsTakeAnOptionalItem() {
+        LayoutScript script = parse("#script\nrow: blockers minecraft:iron_ingot");
+        assertTrue(script.ok(), script.problems().toString());
+        assertEquals(LayoutScript.Kind.BLOCKERS, script.blocks().get(0).elements().get(0).kind());
+        assertEquals("minecraft:iron_ingot", script.blocks().get(0).elements().get(0).item());
+        LayoutScript bare = parse("#script\nsteps");
+        assertEquals(LayoutScript.Kind.STEPS, bare.blocks().get(0).elements().get(0).kind());
+        assertEquals("", bare.blocks().get(0).elements().get(0).item());
+        assertTrue(LayoutScript.Kind.STEPS.job());
+        LayoutScript.Element widget = parse("#script\nbig 1\nblockers").jobWidget();
+        assertTrue(widget != null && widget.kind() == LayoutScript.Kind.BLOCKERS);
+    }
+
+    @Test
+    void jobWidgetsReportTheirProblems() {
+        assertEquals(DisplayTemplate.USAGE, only("#script\nblockers a b").code());
+        assertEquals(DisplayTemplate.NO_SUCH_ITEM, only("#script\nsteps minecraft:nothing").code());
+        assertEquals(LayoutScript.ONE_JOB, only("#script\nblockers\nsteps").code());
     }
 }
