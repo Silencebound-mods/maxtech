@@ -4,14 +4,19 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
+import dev.silencebound.maxtech.storage.terminal.client.KindIcons;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** How the crafting screens draw a key: its item (a fluid as its bucket), its name and amounts. Client only. */
+/**
+ * How the crafting and logic screens draw a key: its item (a fluid as its bucket, another stored kind as its look's
+ * sprite), its name and amounts. Client only.
+ */
 public final class KeyDisplay {
     private KeyDisplay() {
     }
@@ -33,12 +38,23 @@ public final class KeyDisplay {
         return switch (key.key()) {
             case ItemKey item -> item.toStack(1).getHoverName();
             case FluidKey fluid -> StackKeys.toResource(fluid).getHoverName();
-            default -> Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
+            default -> StorageKeys.storable(key)
+                    ? KindIcons.name(key)
+                    : Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
         };
     }
 
-    /** {@code amount} of {@code key} in short form: mB for fluids, a plain count for other kinds. */
+    /** Draws {@code key} as a 16 pixel icon: {@link #icon} for items and fluids, the kind's sprite for other kinds. */
+    public static void draw(GuiGraphicsExtractor graphics, KindKey<?> key, int x, int y) {
+        if (StorageKeys.movable(key)) {
+            graphics.item(icon(key), x, y);
+        } else if (StorageKeys.storable(key)) {
+            KindIcons.draw(graphics, key, x, y);
+        }
+    }
+
+    /** {@code amount} of {@code key} in short form: mB for fluids and kinds counted like them, else a plain count. */
     public static String amount(KindKey<?> key, long amount) {
-        return StorageKeys.fluid(key) ? AmountFormat.fluid(amount) : AmountFormat.compact(amount);
+        return StorageKeys.countsLikeFluid(key.kind()) ? AmountFormat.fluid(amount) : AmountFormat.compact(amount);
     }
 }

@@ -111,7 +111,7 @@ public final class DisplayKindKeyGameTests {
      * Waits for the first value {@code panel} sends to a viewer of its chunk and checks it: {@code fill} runs on the
      * powered network before the viewer comes.
      */
-    private static void firstValue(GameTestHelper helper, DisplayPanelBlockEntity panel, String viewerName,
+    static void firstValue(GameTestHelper helper, DisplayPanelBlockEntity panel, String viewerName,
             Consumer<NetworkState> fill, long expected) {
         ServerPlayer viewer = NetworkGameTests.player(helper.getLevel(), viewerName);
         List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, viewer);

@@ -1,5 +1,11 @@
 package dev.silencebound.maxtech.storage.display;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import java.util.ArrayList;
+import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
+import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -358,10 +364,10 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     }
 
     private static Optional<TagKey<Item>> nextTag(DisplaySettings settings) {
-        if (settings.item().isEmpty() || !(settings.item().get().key() instanceof ItemKey key)) {
+        if (settings.item().isEmpty()) {
             return Optional.empty();
         }
-        List<TagKey<Item>> tags = ConditionMenu.tags(key.item());
+        List<TagKey<Item>> tags = tags(settings.item().get());
         if (tags.isEmpty()) {
             return Optional.empty();
         }
@@ -370,8 +376,29 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     }
 
     /**
-     * The ghost slot takes the carried item as the counted key, or clears with an empty hand; nothing real moves. A new
-     * item also picks its first tag, so a tag count works at once.
+     * The tags a tag count of {@code key} can pick: an item's tags, else the tags of the key's own kind (a fluid's, a
+     * chemical's) by id. Those travel in the settings' item tag field; the counted key's kind says whose tag it is.
+     */
+    public static List<TagKey<Item>> tags(KindKey<?> key) {
+        if (key.key() instanceof ItemKey item) {
+            return ConditionMenu.tags(item.item());
+        }
+        List<TagKey<Item>> tags = new ArrayList<>();
+        if (key.key() instanceof FluidKey fluid) {
+            fluid.fluid().builtInRegistryHolder().tags()
+                    .forEach(tag -> tags.add(TagKey.create(Registries.ITEM, tag.location())));
+        } else {
+            for (ResourceLocation id : KindDescriptions.tags(key)) {
+                tags.add(TagKey.create(Registries.ITEM, id));
+            }
+        }
+        return tags;
+    }
+
+    /**
+     * The ghost slot takes the carried item as the counted key, or clears with an empty hand; nothing real moves. A
+     * right click with a container counts what it holds instead (a bucket's fluid, a chemical tank's chemical). A new
+     * key also picks its first tag, so a tag count works at once.
      */
     @Override
     public void clicked(int slotIndex, int buttonNum, ClickType containerInput, Player player) {
@@ -379,7 +406,14 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
             DisplayDevice current = device;
             if (current != null && NetworkAccess.canConfigure(player, current)
                     && (containerInput == ClickType.PICKUP || containerInput == ClickType.QUICK_MOVE)) {
-                setItem(current, containerInput == ClickType.PICKUP ? getCarried() : ItemStack.EMPTY);
+                Optional<KindKey<?>> contents = containerInput == ClickType.PICKUP && buttonNum == 1
+                        ? KindPicks.contained(getCarried(), true)
+                        : Optional.empty();
+                if (contents.isPresent()) {
+                    setKey(current, contents.get());
+                } else {
+                    setItem(current, containerInput == ClickType.PICKUP ? getCarried() : ItemStack.EMPTY);
+                }
             }
             return;
         }
@@ -405,9 +439,12 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
             device.applySettings(settings.withItem((KindKey<?>) null).withTag(null));
             return;
         }
-        List<TagKey<Item>> tags = ConditionMenu.tags(stack.getItem());
-        device.applySettings(
-                settings.withItem(StorageKeys.of(ItemKey.of(stack))).withTag(tags.isEmpty() ? null : tags.get(0)));
+        setKey(device, StorageKeys.of(ItemKey.of(stack)));
+    }
+
+    private static void setKey(DisplayDevice device, KindKey<?> key) {
+        List<TagKey<Item>> tags = tags(key);
+        device.applySettings(device.settings().withItem(key).withTag(tags.isEmpty() ? null : tags.get(0)));
     }
 
     @Override
@@ -457,8 +494,9 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         }
 
         private static int tagIndex(DisplaySettings settings) {
-            return settings.item().isPresent() && settings.item().get().key() instanceof ItemKey key
-                    && settings.tag().isPresent() ? ConditionMenu.tags(key.item()).indexOf(settings.tag().get()) : -1;
+            return settings.item().isPresent() && settings.tag().isPresent()
+                    ? tags(settings.item().get()).indexOf(settings.tag().get())
+                    : -1;
         }
 
         @Override

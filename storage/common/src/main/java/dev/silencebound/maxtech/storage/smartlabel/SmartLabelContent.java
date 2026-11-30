@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.smartlabel;
 
+import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
@@ -154,6 +155,8 @@ public final class SmartLabelContent {
             lines.accept(Component.translatable(SHOWS_KEY, Component.translatable(settings.mode().translationKey())));
             settings.item().ifPresent(item -> lines
                     .accept(Component.translatable(ITEM_KEY, Component.translatable(item.getDescriptionId()))));
+            settings.other()
+                    .ifPresent(other -> lines.accept(Component.translatable(ITEM_KEY, KindDescriptions.name(other))));
         }
     }
 }

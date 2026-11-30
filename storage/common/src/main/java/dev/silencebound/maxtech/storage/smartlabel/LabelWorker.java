@@ -161,8 +161,10 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
     private void subscribe() {
         Optional<Item> item = device.settings().item();
         itemRef = item.isPresent() ? SensorRef.item(item.get()) : null;
-        if (item.isPresent()) {
-            KindKey<?> key = StorageKeys.of(ItemKey.of(item.get()));
+        Optional<KindKey<?>> other = device.settings().other();
+        if (item.isPresent() || other.isPresent()) {
+            // Another kind's count comes from the network only: the block behind is read for items.
+            KindKey<?> key = item.isPresent() ? StorageKeys.of(ItemKey.of(item.get())) : other.get();
             listened = key;
             device.deviceLink().listen(key, this);
         }
@@ -222,7 +224,7 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
             nextSend = gameTime + interval;
         }
         // A network's count is pushed by the key listener; everything else is read again on the interval.
-        boolean pushed = settings.mode() == LabelMode.ITEM && (linked(network) || settings.item().isEmpty());
+        boolean pushed = settings.mode() == LabelMode.ITEM && (linked(network) || !settings.counts());
         return pushed ? WAIT : interval;
     }
 
@@ -241,12 +243,12 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
     private void readItem(ServerLevel level, NetworkState network, long gameTime, int interval) {
         KindKey<?> key = listened;
         SensorRef ref = itemRef;
-        if (key == null || ref == null) {
+        if (key == null) {
             return;
         }
         if (linked(network)) {
             show(LabelUpdate.FROM_NETWORK, network.amount(key), 0);
-        } else if (readBlock(level, gameTime, interval)) {
+        } else if (ref != null && readBlock(level, gameTime, interval)) {
             show(LabelUpdate.FROM_BLOCK, reader.value(ref), 0);
         }
     }
