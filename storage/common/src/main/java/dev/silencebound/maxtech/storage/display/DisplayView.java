@@ -65,6 +65,11 @@ public final class DisplayView {
     private long[] templateValues = new long[0];
     private @Nullable Item[] templateItems = new Item[0];
     private int templateVersion;
+    /** The last {@link #HISTORY} known values of each slot, a ring each; for a layout script's sparklines. */
+    private long[][] templateHistory = new long[0][];
+    private int[] templateHistoryCount = new int[0];
+    /** Samples kept per slot. */
+    public static final int HISTORY = 24;
 
     /**
      * Takes a custom template's changed slot values the server sent: a full list replaces what the view had, a list of
@@ -76,13 +81,32 @@ public final class DisplayView {
             Arrays.fill(templateValues, NO_TEMPLATE_VALUE);
             templateItems = new Item[update.size()];
         }
+        if (templateHistory.length != templateValues.length) {
+            templateHistory = new long[templateValues.length][HISTORY];
+            templateHistoryCount = new int[templateValues.length];
+        }
         for (DisplayTemplateUpdate.Entry entry : update.entries()) {
             if (entry.slot() >= 0 && entry.slot() < templateValues.length) {
                 templateValues[entry.slot()] = entry.value();
                 templateItems[entry.slot()] = entry.item().orElse(null);
+                if (entry.value() != NO_TEMPLATE_VALUE && entry.value() != Long.MIN_VALUE) {
+                    int count = templateHistoryCount[entry.slot()]++;
+                    templateHistory[entry.slot()][count % HISTORY] = entry.value();
+                }
             }
         }
         templateVersion++;
+    }
+
+    /** How many values of {@code slot} the view remembers, at most {@link #HISTORY}. */
+    public int templateSamples(int slot) {
+        return slot >= 0 && slot < templateHistoryCount.length ? Math.min(HISTORY, templateHistoryCount[slot]) : 0;
+    }
+
+    /** The {@code index}-th oldest remembered value of {@code slot}, from 0 to {@code templateSamples(slot) - 1}. */
+    public long templateSample(int slot, int index) {
+        int count = templateHistoryCount[slot];
+        return templateHistory[slot][(Math.max(0, count - HISTORY) + index) % HISTORY];
     }
 
     /** A template slot the server has not sent yet. */

@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.storage.display.DisplayView;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
+import dev.silencebound.maxtech.storage.display.template.LayoutScript;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.history.ValueRing;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
@@ -193,7 +194,7 @@ public final class ScreenPainter {
         float top = h - margin - label * 1.6F;
         refreshLanguage();
         if (settings.custom()) {
-            template(pose, collector, font, quads, view, settings, frame.bezel(), w, h, accent);
+            template(pose, collector, font, quads, view, settings, frame.bezel(), w, h, accent, (long) time);
             if (view.status() != DisplayUpdate.ONLINE) {
                 FormattedCharSequence status = view.status() == DisplayUpdate.OFFLINE ? offline : stopped;
                 text(pose, collector, font, status, w / 2, margin + label * 0.2F, label * 0.7F, OFFLINE_COLOUR, true,
@@ -633,7 +634,11 @@ public final class ScreenPainter {
      * until the template, the screen's size, the language or a value changes.
      */
     private static void template(PoseStack pose, SubmitNodeCollector collector, Font font, Quads quads,
-            DisplayView view, DisplaySettings settings, float bezel, float w, float h, int accent) {
+            DisplayView view, DisplaySettings settings, float bezel, float w, float h, int accent, long time) {
+        if (LayoutScript.isScript(settings.template())) {
+            script(pose, collector, font, quads, view, settings, bezel, w, h, accent, time);
+            return;
+        }
         int key = ((generation * 31 + view.templateVersion()) * 31 + Float.floatToIntBits(w)) * 31
                 + Float.floatToIntBits(h);
         FittedTemplate fitted = view.cachedLayout(settings.template(), key) instanceof FittedTemplate cached
@@ -661,6 +666,38 @@ public final class ScreenPainter {
                         accent);
             }
         }
+    }
+
+    /** A layout script's scene fitted to a screen: {@code pixel} blocks per script unit. */
+    record FittedScript(ScriptFaces.Scene scene, float pixel) {
+    }
+
+    /** A custom display's layout script, top-aligned inside the frame like a template; kept like {@link #template}. */
+    private static void script(PoseStack pose, SubmitNodeCollector collector, Font font, Quads quads, DisplayView view,
+            DisplaySettings settings, float bezel, float w, float h, int accent, long time) {
+        int key = ((generation * 31 + view.templateVersion()) * 31 + Float.floatToIntBits(w)) * 31
+                + Float.floatToIntBits(h);
+        FittedScript fitted = view.cachedLayout(settings.template(), key) instanceof FittedScript cached
+                ? cached
+                : null;
+        float inset = textInset(bezel);
+        if (fitted == null) {
+            LayoutScript script = Templates.parseScript(settings.template());
+            if (!script.ok()) {
+                return;
+            }
+            ScriptFaces.Scene scene = ScriptFaces.build(script, view, font);
+            float areaW = Math.max(0.01F, w - 2 * inset);
+            float areaH = Math.max(0.01F, h - 2 * inset);
+            float pixel = Math.min(TEXT_PIXEL * Math.min(1, Math.min(w, h)) * TemplateLayout.ROW / ScriptLayout.LINE,
+                    Math.min(areaW / ScriptLayout.WIDTH, areaH / scene.height()));
+            pixel = Math.max(pixel, 0.0001F);
+            fitted = new FittedScript(scene, pixel);
+            view.cacheLayout(fitted, settings.template(), key);
+        }
+        float pixel = fitted.pixel();
+        float left = Math.max(inset, (w - ScriptLayout.WIDTH * pixel) / 2);
+        ScriptFaces.draw(pose, collector, font, quads, fitted.scene(), left, h - inset, pixel, accent, time);
     }
 
     /** One part of a template row from {@code left}: its text, bars, lights and icons. */

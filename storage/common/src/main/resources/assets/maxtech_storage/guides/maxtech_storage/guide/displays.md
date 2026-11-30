@@ -94,6 +94,35 @@ Tags: `{cyan}`, `{amber}`, `{green}`, `{red}`, `{gold}`, `{dim}`, `{bright}` and
 `{right}` puts the rest of the line against the right edge. Write `\{` for a brace. Typing inside braces suggests
 names, items and tags; Tab or Enter takes one. Values are read only while someone sees the display.
 
+### Layout script
+
+**Layout script** in the editor turns the text into a script that places widgets: one widget per line, the first line
+is `#script`. Same placeholders, limits, error line and preview; **Back to preset** works as before.
+
+```
+#script
+row: icon diamond | big {count diamond}
+row: sparkline {rate diamond 5m}
+columns 2
+  gauge {power stored}
+  ring {bytes percent}
+```
+
+`row:` puts widgets side by side, separated by `|`. `columns N` (1 to 4) takes the indented lines below it, one widget
+each, and fills the columns left to right. A line that is not indented ends the block.
+
+| Widget | Shows |
+| --- | --- |
+| `text <line>`, `ticker <line>` | a template line; the ticker scrolls when it is too long |
+| `big v`, `eta v` | the value large; time left |
+| `progress v max`, `bar v max` | a bar with the amount and percent; a plain bar |
+| `light v warn bad` | a status light |
+| `gauge v [max]`, `ring v [max]` | a dial and a ring; the maximum is 100 without one |
+| `sparkline v` | the value and its recent course |
+| `histogram v ...`, `stacked v ...` | bars side by side; one bar split by the values |
+| `icon item` | an item's icon |
+| `grid x ...`, `table x ...` | items with counts; each is an item id or a placeholder such as `{top 1}` |
+
 ## History charts
 
 Records one value over 1, 4 or 24 hours, up to <Config key="history.maxSeriesPerNetwork" /> values per network.

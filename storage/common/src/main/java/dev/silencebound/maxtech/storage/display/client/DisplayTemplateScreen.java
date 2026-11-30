@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.storage.display.DisplayTemplateUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayView;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
+import dev.silencebound.maxtech.storage.display.template.LayoutScript;
 import dev.silencebound.maxtech.storage.display.template.TemplateCompletion;
 import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.storage.display.template.Templates;
@@ -74,6 +75,8 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     private int top;
     private @Nullable TemplateEditBox box;
     private DisplayTemplate parsed = DisplayTemplate.parse("", 1, 0, id -> false);
+    /** The text as a layout script while it starts with {@link LayoutScript#MARKER}, else null. */
+    private @Nullable LayoutScript script;
     /** The saved template's slots, to show their live values for the same placeholders in the edited one. */
     private List<DisplayTemplate.Slot> savedSlots = List.of();
     private final DisplayView preview = new DisplayView();
@@ -126,7 +129,7 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         top = AccentFrame.top(height, HEIGHT);
         if (minecraft != null && minecraft.level != null) {
             DisplaySettings settings = menu.clientSettings(minecraft.level);
-            savedSlots = settings.custom() ? Templates.parse(settings.template()).slots() : List.of();
+            savedSlots = settings.custom() ? Templates.slots(settings.template()) : List.of();
             size = menu.clientSize(minecraft.level);
         }
         TemplateEditBox editor = new TemplateEditBox(font, left + PAD, top + BOX_Y, BOX_W, BOX_H,
@@ -138,7 +141,11 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         box = addRenderableWidget(editor);
         setInitialFocus(editor);
         addRenderableWidget(new AccentButton(left + WIDTH - PAD - 124, top + BUTTONS_Y, 60, 14,
-                Component.translatable(TemplateTexts.SAVE), this::save)).enabled(() -> parsed.ok() && !saving);
+                Component.translatable(TemplateTexts.SAVE), this::save)).enabled(() -> ok() && !saving);
+        AccentButton toScript = addRenderableWidget(new AccentButton(left + PAD, top + BUTTONS_Y, 90, 14,
+                Component.translatable(TemplateTexts.ADVANCED), this::toScript));
+        toScript.setTooltip(Tooltip.create(Component.translatable(TemplateTexts.ADVANCED_TIP)));
+        toScript.enabled(() -> script == null && !saving);
         addRenderableWidget(new AccentButton(left + WIDTH - PAD - 60, top + BUTTONS_Y, 60, 14,
                 Component.translatable(TemplateTexts.CANCEL), this::back));
         changed(editor.getValue());
@@ -149,23 +156,52 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     /** The text changed: parse it as the server will, and make the preview's values for its placeholders. */
     private void changed(String value) {
         text = value;
-        parsed = Templates.parse(value);
+        script = LayoutScript.isScript(value) ? Templates.parseScript(value) : null;
+        parsed = script == null ? Templates.parse(value) : DisplayTemplate.parse("", 1, 0, id -> false);
         previewFor = -1;
         refused = null;
         updateStatus();
     }
 
+    /** Whether the text may be saved, as a template or a script. */
+    private boolean ok() {
+        LayoutScript current = script;
+        return current == null ? parsed.ok() : current.ok();
+    }
+
+    /** The placeholders of the text, as a template or a script. */
+    private List<DisplayTemplate.Slot> slots() {
+        LayoutScript current = script;
+        return current == null ? parsed.slots() : current.slots();
+    }
+
+    /** Turns the template into the layout script that shows the same, the advanced mode. */
+    private void toScript() {
+        TemplateEditBox editor = box;
+        if (editor == null || script != null) {
+            return;
+        }
+        editor.setValue(LayoutScript.fromTemplate(text));
+        closeSuggestions();
+    }
+
     /** The line under the box: saving, the server's refusal, the first problem, or the counts against the limits. */
     private void updateStatus() {
-        boolean problem = refused != null || !parsed.ok();
+        LayoutScript current = script;
+        boolean problem = refused != null || !ok();
         statusColour = problem && !saving ? PROBLEM_COLOUR : AccentFrame.LABEL;
         Component reason = refused;
         if (saving) {
             status = Component.translatable(TemplateTexts.SAVING);
         } else if (reason != null) {
             status = reason;
-        } else if (!parsed.ok()) {
-            status = TemplateTexts.problem(parsed.problems().getFirst());
+        } else if (!ok()) {
+            status = TemplateTexts
+                    .problem(current == null ? parsed.problems().getFirst() : current.problems().getFirst());
+        } else if (current != null) {
+            status = Component.translatable(TemplateTexts.OK, current.lines(),
+                    StorageServerConfig.DISPLAY_TEMPLATE_LINES.getAsInt(), current.used(),
+                    StorageServerConfig.DISPLAY_TEMPLATE_PLACEHOLDERS.getAsInt());
         } else {
             status = Component.translatable(TemplateTexts.OK, parsed.lines().size(),
                     StorageServerConfig.DISPLAY_TEMPLATE_LINES.getAsInt(), parsed.used(),
@@ -183,7 +219,7 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         preview.update(live == null || live.status() == DisplayUpdate.NO_DATA ? DisplayUpdate.ONLINE : live.status(), 0,
                 0);
         List<DisplayTemplateUpdate.Entry> entries = new ArrayList<>();
-        List<DisplayTemplate.Slot> slots = parsed.slots();
+        List<DisplayTemplate.Slot> slots = slots();
         long[] values = live == null ? new long[0] : live.templateValues();
         @Nullable
         Item[] shown = live == null ? new Item[0] : live.templateItems();
@@ -197,7 +233,7 @@ public final class DisplayTemplateScreen extends ExtractScreen {
     }
 
     private void save() {
-        if (!parsed.ok() || saving) {
+        if (!ok() || saving) {
             return;
         }
         saving = true;
@@ -334,13 +370,13 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         }
         seenValue = value;
         seenCursor = cursor;
-        context = TemplateCompletion.at(value, cursor);
+        context = script == null ? TemplateCompletion.at(value, cursor) : TemplateCompletion.atScript(value, cursor);
         List<String> pool = switch (context.need()) {
             case NAME -> NAMES;
             case INNER_NAME -> DisplayTemplate.NAMES;
             case ITEM -> items();
             case ITEM_OR_TAG -> context.prefix().startsWith("#") ? tags() : items();
-            case WORD -> context.choices();
+            case WORD, KEYWORD -> context.choices();
             case NONE -> List.of();
         };
         List<String> ranked = suggesting && !pool.isEmpty()
@@ -447,7 +483,8 @@ public final class DisplayTemplateScreen extends ExtractScreen {
         int y0 = areaY + (PREVIEW_H - h) / 2;
         graphics.fill(x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 1, AccentFrame.SLOT_EDGE);
         graphics.fill(x0, y0, x0 + w, y0 + h, 0xFF0A1418);
-        if (parsed.lines().isEmpty()) {
+        LayoutScript current = script;
+        if (current == null ? parsed.lines().isEmpty() : current.blocks().isEmpty()) {
             return;
         }
         refreshPreview(menu.clientView(minecraft.level));
