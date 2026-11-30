@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.vat;
 
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import java.math.BigDecimal;
 import java.util.List;
@@ -12,13 +13,17 @@ import net.minecraft.world.item.TooltipFlag;
 /**
  * A gel vat upgrade of one kind and tier, for the vat's upgrade slots (Farms PRD 9): speed shortens the cycle
  * ({@code upgrades.speedPercentTier<n>}), batch multiplies the kills per cycle and with them the cost
- * ({@code upgrades.batchKillsTier<n>}). Upgrades of one kind in a vat stack ({@link CycleNumbers#stackedSpeedPercent},
- * {@link CycleNumbers#stackedKills}).
+ * ({@code upgrades.batchKillsTier<n>}), player-kill lets the drops in {@code maxtech_farms:player_kill_drops} roll
+ * ({@code upgrades.playerKillPercent} per kill, at most {@link CycleNumbers#PLAYER_KILL_CAP}). Upgrades of one kind in
+ * a vat stack ({@link CycleNumbers#stackedSpeedPercent}, {@link CycleNumbers#stackedKills},
+ * {@link CycleNumbers#stackedPlayerKillPercent}).
  */
 public class VatUpgradeItem extends Item {
     /** What an upgrade changes, with its highest tier. */
     public enum Kind {
-        SPEED("speed", CycleNumbers.SPEED_TIERS), BATCH("batch", CycleNumbers.BATCH_TIERS);
+        SPEED("speed", CycleNumbers.SPEED_TIERS), BATCH("batch", CycleNumbers.BATCH_TIERS),
+        /** Lets the vat's player-kill drops roll; one tier, cards add their chance. */
+        PLAYER_KILL("player_kill", 1);
 
         private final String id;
         private final int maxTier;
@@ -60,9 +65,11 @@ public class VatUpgradeItem extends Item {
     @Override
     @SuppressWarnings("deprecation") // overriding is intended; only calling it is deprecated
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        String factor = kind == Kind.SPEED
-                ? factorText(CycleNumbers.speedPercent(tier))
-                : Integer.toString(CycleNumbers.kills(tier));
+        String factor = switch (kind) {
+            case SPEED -> factorText(CycleNumbers.speedPercent(tier));
+            case BATCH -> Integer.toString(CycleNumbers.kills(tier));
+            case PLAYER_KILL -> Integer.toString(FarmsServerConfig.upgradesPlayerKillPercent());
+        };
         lines.add(Component.translatable("tooltip.maxtech_farms.vat_upgrade." + kind.id(), factor)
                 .withStyle(ChatFormatting.GRAY));
         lines.add(

@@ -45,9 +45,11 @@ import org.jspecify.annotations.Nullable;
  * succeeds with the chance of its generation and class ({@link SuccessCurve}); a failed cycle pays too and drops
  * nothing. A success rolls the mob's loot table once per kill (one, or the vat's batch upgrade's kills, which the cycle
  * pays for and which count as one slice of the task group's budget), as a kill by a generic damage source with no
- * player (so no player-kill drops, looting or XP), and every drop the vat's filter passes goes into the hub's output
- * buffer as stacks (the others are discarded; the cost stays the same). The success rolls use a random seeded from the
- * world seed, the hub's position and the pass's game time, so the same pass rolls the same. The nutrient comes out in a
+ * killer, in its drop tiers ({@link DropTiers}: common drops as if a player killed the mob, conditional drops never,
+ * player-kill drops only at the vat's player-kill card chance; no looting or XP), with the virtual-kill fallback for
+ * drops added in code ({@link VirtualKills}), and every drop the vat's filter passes goes into the hub's output buffer
+ * as stacks (the others are discarded; the cost stays the same). The success rolls use a random seeded from the world
+ * seed, the hub's position and the pass's game time, so the same pass rolls the same. The nutrient comes out in a
  * transaction, the MU right after its commit from a store checked before; only then the specimens roll and their drops
  * go in. What does not fit waits in the hub's roll overflow (saved with the hub), so no drop is lost. A lab short of
  * nutrient or MU rolls the due specimens it can pay, in order, and the others wait for their next cycle.
@@ -81,6 +83,8 @@ public final class LabRolls extends ScheduledTask {
     /** Auto's thresholds, read once per pass. */
     private int boostAbove;
     private int normalBelow;
+    /** When the pass kills mobs virtually, read once per pass. */
+    private VirtualKills.Mode virtualKills = VirtualKills.Mode.OFF;
     private boolean paused;
     /** Set while the task runs, so its own output changes do not wake it. */
     private boolean working;
@@ -362,6 +366,7 @@ public final class LabRolls extends ScheduledTask {
         // Paid: only now the specimens roll, so a pass that could not pay never rolls.
         random.setSeed(passSeed(level.getSeed(), hub.getBlockPos().asLong(), gameTime));
         SuccessCurve curve = FarmsServerConfig.successCurve();
+        virtualKills = FarmsServerConfig.dropsVirtualKills();
         int maxPercent = FarmsServerConfig.successMaxPercent();
         for (int i = 0; i < paid.size(); i++) {
             GelVatBlockEntity vat = paid.get(i);
@@ -419,8 +424,10 @@ public final class LabRolls extends ScheduledTask {
     }
 
     /**
-     * Rolls {@code vat}'s mob loot table once per kill of its batch upgrade into {@link #loot}, keeping only the drops
-     * its filter passes; the others are discarded, as the player chose (PRD 9).
+     * Rolls {@code vat}'s mob loot table once per kill of its batch upgrade into {@link #loot}, in its drop tiers
+     * ({@link DropTiers}: common drops as if a player killed the mob, conditional ones never, player-kill ones at the
+     * vat's card chance), adds the virtual kills {@link #virtualKills} asks for, and keeps only the drops its filter
+     * passes; the others are discarded, as the player chose (PRD 9).
      */
     private void roll(GelVatBlockEntity vat) {
         Entity mob = vat.rollEntity(level);
@@ -431,7 +438,8 @@ public final class LabRolls extends ScheduledTask {
             return;
         }
         // A missing table is LootTable.EMPTY, which rolls nothing.
-        LootTable table = level.getServer().reloadableRegistries().getLootTable(key);
+        DropTiers.Tables tiers = DropTiers.of(level, key, level.getServer().reloadableRegistries().getLootTable(key));
+        LootTable table = tiers.table(level, vat.playerKillPercent());
         LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, mob)
                 .withParameter(LootContextParams.ORIGIN, mob.position())
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
@@ -440,6 +448,11 @@ public final class LabRolls extends ScheduledTask {
         int kills = vat.kills();
         for (int kill = 0; kill < kills; kill++) {
             table.getRandomItems(params, collect);
+        }
+        if (virtualKills == VirtualKills.Mode.EVERY_ROLL
+                || (virtualKills == VirtualKills.Mode.EMPTY_TABLES && tiers.isEmpty())) {
+            VirtualKills.kill(level, mob.getType(), mob.position(), kills, virtualKills == VirtualKills.Mode.EVERY_ROLL,
+                    collect);
         }
         if (vat.keepsEveryDrop()) {
             return;

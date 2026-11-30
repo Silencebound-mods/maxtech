@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "tag": "c:gems/emerald"
+    },
+    "M": {
+      "tag": "c:ingots/gold"
+    },
+    "X": {
+      "tag": "c:bones"
+    }
+  },
+  "pattern": [
+    "XMX",
+    "MCM",
+    "XMX"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:vat_player_kill_upgrade_1"
+  }
+}

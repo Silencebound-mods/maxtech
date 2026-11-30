@@ -44,6 +44,12 @@ final class FarmsRecipeProvider extends RecipeProvider {
         upgrade(output, SamplerUpgrades.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
         vatUpgrade(output, VatUpgradeItem.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
         vatUpgrade(output, VatUpgradeItem.Kind.BATCH, Tags.Items.GEMS_LAPIS);
+        // The player-kill card: bones and gold around an emerald, in the speed and batch cards' pattern.
+        ShapedRecipeBuilder
+                .shaped(RecipeCategory.MISC, FarmsContent.vatUpgrade(VatUpgradeItem.Kind.PLAYER_KILL, 1).get())
+                .pattern("XMX").pattern("MCM").pattern("XMX").define('X', Tags.Items.BONES)
+                .define('M', Tags.Items.INGOTS_GOLD).define('C', Tags.Items.GEMS_EMERALD)
+                .unlockedBy("has_gel_vat", has(FarmsContent.GEL_VAT_ITEM.get())).save(output);
         SpecialRecipeBuilder.special(SamplerUpgradeRecipe::new).save(output, MaxtechFarms.MOD_ID + ":sampler_upgrade");
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.LAB_HUB_ITEM.get()).pattern("IGI").pattern("CFC")
                 .pattern("IRI").define('I', Tags.Items.INGOTS_IRON).define('G', Tags.Items.GLASS_BLOCKS)

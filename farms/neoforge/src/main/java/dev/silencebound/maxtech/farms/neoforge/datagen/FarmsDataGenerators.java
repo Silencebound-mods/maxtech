@@ -32,6 +32,7 @@ final class FarmsDataGenerators {
         event.createProvider(FarmsBlockTagsProvider::new);
         event.createProvider(FarmsRecipeProvider::new);
         event.createProvider(FarmsFluidTagsProvider::new);
+        event.createProvider(FarmsItemTagsProvider::new);
         event.createProvider((output, registries) -> new LootTableProvider(output, Set.of(),
                 List.of(new LootTableProvider.SubProviderEntry(BlockLoot::new, LootContextParamSets.BLOCK)),
                 registries));

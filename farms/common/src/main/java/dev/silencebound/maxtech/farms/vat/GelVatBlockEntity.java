@@ -114,6 +114,7 @@ public final class GelVatBlockEntity extends BlockEntity {
     private int numbersGeneration;
     private int speedPercent = 100;
     private int kills = 1;
+    private int playerKillPercent;
     /** Each upgrade slot's speed and batch tier (0 for none) and the config's tier tables, while the sums are read. */
     private final int[] speedTiers = new int[UPGRADES];
     private final int[] batchTiers = new int[UPGRADES];
@@ -266,6 +267,15 @@ public final class GelVatBlockEntity extends BlockEntity {
         return kills;
     }
 
+    /**
+     * Chance in percent per kill of each player-kill drop, from the player-kill upgrades in the vat's slots
+     * ({@link CycleNumbers#stackedPlayerKillPercent}); 0 for none.
+     */
+    public int playerKillPercent() {
+        readNumbers();
+        return playerKillPercent;
+    }
+
     /** The specimen's Growth, {@link Specimen#MIN_VALUE} for an empty vat. */
     public int growth() {
         readNumbers();
@@ -286,17 +296,20 @@ public final class GelVatBlockEntity extends BlockEntity {
         }
         numbersKnown = true;
         numbersGeneration = generation;
+        int playerKillCards = 0;
         for (int i = 0; i < UPGRADES; i++) {
             speedTiers[i] = 0;
             batchTiers[i] = 0;
             if (slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem upgrade) {
-                if (upgrade.kind() == VatUpgradeItem.Kind.SPEED) {
-                    speedTiers[i] = upgrade.tier();
-                } else {
-                    batchTiers[i] = upgrade.tier();
+                switch (upgrade.kind()) {
+                    case SPEED -> speedTiers[i] = upgrade.tier();
+                    case BATCH -> batchTiers[i] = upgrade.tier();
+                    case PLAYER_KILL -> playerKillCards++;
                 }
             }
         }
+        playerKillPercent = CycleNumbers.stackedPlayerKillPercent(playerKillCards,
+                FarmsServerConfig.upgradesPlayerKillPercent());
         CycleNumbers.speedTable(speedTable);
         CycleNumbers.killsTable(killsTable);
         speedPercent = CycleNumbers.stackedSpeedPercent(speedTiers, speedTable);

@@ -29,6 +29,8 @@ public final class CycleNumbers {
     public static final int BATCH_TIERS = 4;
     /** Most kills one cycle rolls, however many batch upgrades stack; also the highest kills one tier may set. */
     public static final int MAX_KILLS = 1024;
+    /** Highest player-kill chance in percent per kill, however many player-kill upgrades stack (owner, 2026-11-30). */
+    public static final int PLAYER_KILL_CAP = 10;
 
     private CycleNumbers() {
     }
@@ -98,6 +100,14 @@ public final class CycleNumbers {
             }
         }
         return (int) Math.min(percent, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Player-kill chance in percent per kill of {@code cards} player-kill upgrades of {@code percentEach} each: the
+     * cards add up, at most {@link #PLAYER_KILL_CAP}; 0 for none.
+     */
+    public static int stackedPlayerKillPercent(int cards, int percentEach) {
+        return (int) Math.clamp((long) cards * percentEach, 0, PLAYER_KILL_CAP);
     }
 
     /**

@@ -108,6 +108,8 @@ class CycleNumbersTest {
         assertEquals(4, batch[1]);
         assertEquals(8, batch[2]);
         assertEquals(16, batch[3]);
+        assertEquals(2, values.get("upgrades.playerKillPercent").getAsInt());
+        assertEquals("empty_tables", values.get("drops.virtualKills").getAsString());
         assertEquals(55, values.get("traits.growthPercentAt10").getAsInt());
         assertEquals(64, values.get("traits.strengthPercentAt10").getAsInt());
         int[] cycles = {400, 500, 600, 800, 1000};
@@ -117,6 +119,15 @@ class CycleNumbersTest {
             assertEquals(cycles[i], values.get("rolls.cycleTicks" + classes[i]).getAsInt(), "cycle " + classes[i]);
             assertEquals(costs[i], values.get("rolls.costPercent" + classes[i]).getAsInt(), "cost " + classes[i]);
         }
+    }
+
+    @Test
+    void playerKillCardsAddUpToTheCap() {
+        assertEquals(0, CycleNumbers.stackedPlayerKillPercent(0, 2), "no card");
+        assertEquals(2, CycleNumbers.stackedPlayerKillPercent(1, 2));
+        assertEquals(8, CycleNumbers.stackedPlayerKillPercent(4, 2), "four cards add their bonus");
+        assertEquals(CycleNumbers.PLAYER_KILL_CAP, CycleNumbers.stackedPlayerKillPercent(3, 5), "capped");
+        assertEquals(10, CycleNumbers.PLAYER_KILL_CAP);
     }
 
     @Test
