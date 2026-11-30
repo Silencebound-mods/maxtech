@@ -87,7 +87,7 @@ final class KindContainers {
         return false;
     }
 
-    /** The kind's storage in {@code container}; null when it has none, or for a stack of more than one it changes. */
+    /** The kind's storage in {@code container}; null when it has none or the stack holds more than one item. */
     private static <K> @Nullable KindStorage<K> storage(ResourceKind<K> kind, ItemStack container) {
         if (container.isEmpty() || kind == ResourceKinds.ENERGY) {
             return null;
@@ -97,7 +97,8 @@ final class KindContainers {
             return null;
         }
         KindStorage<K> storage = lookup.get().item(container).orElse(null);
-        return storage != null && (storage.transactional() || container.getCount() == 1) ? storage : null;
+        // Lib's item side changes the stack it is handed: never a stack of several, whose items would all change.
+        return storage != null && container.getCount() == 1 ? storage : null;
     }
 
     private static <K> long fillTransactional(TerminalSource from, KindStorage<K> target, KindKey<K> key, long amount,

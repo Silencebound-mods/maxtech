@@ -65,9 +65,14 @@ public final class KindTerminalGameTests {
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
+        test("kind_terminal_container_short_fill", KindTerminalGameTests::shortFill);
+        test("kind_terminal_container_lying_fill", KindTerminalGameTests::lyingFill);
+        test("kind_terminal_container_lying_empty", KindTerminalGameTests::lyingEmpty);
+        test("kind_terminal_container_stack_refused", KindTerminalGameTests::stackRefused);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             test("mekanism_terminal_lists_and_searches", KindTerminalGameTests::listsAndSearches);
             test("mekanism_terminal_fills_and_empties_tank", KindTerminalGameTests::fillsAndEmpties);
+            test("mekanism_terminal_tank_other_chemical", KindTerminalGameTests::otherChemical);
         }
     }
 
@@ -81,9 +86,6 @@ public final class KindTerminalGameTests {
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
-        if (NAMES.isEmpty()) {
-            return;
-        }
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("kind_terminal"),
                 StorageTestEnvironment.plain());
         for (String name : NAMES) {
@@ -154,10 +156,7 @@ public final class KindTerminalGameTests {
             TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
             });
             player.containerMenu = menu;
-            ItemStack tank = new ItemStack(BuiltInRegistries.ITEM
-                    .get(ResourceLocation.fromNamespaceAndPath("mekanism", "basic_chemical_tank")));
-            helper.assertFalse(tank.isEmpty(), "Mekanism's basic chemical tank");
-            menu.setCarried(tank);
+            menu.setCarried(tank(helper, 1));
             int id = network.contents().keyId(hydrogen);
             helper.assertTrue(TerminalGameTests.click(menu, player, TerminalAction.Kind.FILL_CONTAINER, id), "fill");
             long inTank = held(menu.getCarried(), hydrogen);
@@ -170,6 +169,125 @@ public final class KindTerminalGameTests {
             helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(menu.getCarried()))), 0L,
                     "the tank not stored");
         }).thenSucceed();
+    }
+
+    /** The test kind's key the container tests move. */
+    private static final KindKey<Integer> TEST_KEY = new KindKey<>(KindTestContent.SIMULATING, 7);
+
+    /** Runs {@code body} with a network holding {@code stored} of the test key and a menu for a player at it. */
+    private static void withMenu(GameTestHelper helper, String player, long stored, MenuTest body) {
+        TerminalBlockEntity terminal = TerminalGameTests.network(helper);
+        ServerPlayer viewer = TerminalGameTests.player(helper, player);
+        helper.startSequence().thenWaitUntil(() -> TerminalGameTests.net(terminal)).thenExecute(() -> {
+            NetworkState network = TerminalGameTests.net(terminal);
+            helper.assertValueEqual(NetworkGameTests.insert(network, TEST_KEY, stored), stored, "stored");
+            TerminalMenu menu = TerminalMenu.server(1, viewer.getInventory(), terminal, update -> {
+            });
+            viewer.containerMenu = menu;
+            body.run(network, menu, viewer, network.contents().keyId(TEST_KEY));
+        }).thenSucceed();
+    }
+
+    @FunctionalInterface
+    private interface MenuTest {
+        void run(NetworkState network, TerminalMenu menu, ServerPlayer player, int id);
+    }
+
+    /** A container with less room than the network holds fills to the brim; the rest stays stored. */
+    private static void shortFill(GameTestHelper helper) {
+        withMenu(helper, "kind_short_fill", 25_000, (network, menu, player, id) -> {
+            ItemStack container = new ItemStack(KindTestContent.CONTAINER.get());
+            menu.setCarried(container);
+            helper.assertTrue(TerminalGameTests.click(menu, player, TerminalAction.Kind.FILL_CONTAINER, id), "fill");
+            helper.assertValueEqual(KindTestContent.store(container).amount, KindTestContent.CAPACITY, "brim full");
+            helper.assertValueEqual(network.contents().amount(TEST_KEY), 15_000L, "the rest stored");
+            helper.assertFalse(TerminalGameTests.click(menu, player, TerminalAction.Kind.FILL_CONTAINER, id),
+                    "a full container takes nothing");
+            helper.assertTrue(TerminalGameTests.click(menu, player, TerminalAction.Kind.DEPOSIT_ONE, -1), "empty");
+            helper.assertValueEqual(KindTestContent.store(container).amount, 0, "emptied");
+            helper.assertValueEqual(network.contents().amount(TEST_KEY), 25_000L, "all back");
+        });
+    }
+
+    /**
+     * A container that takes half of what it promised: the network gives exactly that half (payTaken), nothing is made.
+     */
+    private static void lyingFill(GameTestHelper helper) {
+        withMenu(helper, "kind_lying_fill", 25_000, (network, menu, player, id) -> {
+            ItemStack container = new ItemStack(KindTestContent.CONTAINER.get());
+            KindTestContent.store(container).lies = true;
+            menu.setCarried(container);
+            helper.assertTrue(TerminalGameTests.click(menu, player, TerminalAction.Kind.FILL_CONTAINER, id), "fill");
+            int held = KindTestContent.store(container).amount;
+            helper.assertValueEqual(held, KindTestContent.CAPACITY / 2, "half went in");
+            helper.assertValueEqual(network.contents().amount(TEST_KEY) + held, 25_000L, "nothing made or lost");
+        });
+    }
+
+    /** A container that gives half of what it promised: the network keeps exactly that half (keepGiven). */
+    private static void lyingEmpty(GameTestHelper helper) {
+        withMenu(helper, "kind_lying_empty", 1_000, (network, menu, player, id) -> {
+            ItemStack container = new ItemStack(KindTestContent.CONTAINER.get());
+            KindTestContent.Store store = KindTestContent.store(container);
+            store.key = 7;
+            store.amount = 6_000;
+            store.lies = true;
+            menu.setCarried(container);
+            helper.assertTrue(TerminalGameTests.click(menu, player, TerminalAction.Kind.DEPOSIT_ONE, -1), "empty");
+            helper.assertValueEqual(store.amount, 3_000, "half came out");
+            helper.assertValueEqual(network.contents().amount(TEST_KEY), 4_000L, "exactly that half stored");
+            helper.assertValueEqual(menu.getCarried().getCount(), 1, "the container still on the cursor");
+        });
+    }
+
+    /** A stack of two containers is never filled or emptied: the item side would change both. */
+    private static void stackRefused(GameTestHelper helper) {
+        withMenu(helper, "kind_stack_refused", 25_000, (network, menu, player, id) -> {
+            ItemStack containers = new ItemStack(KindTestContent.CONTAINER.get(), 2);
+            KindTestContent.Store store = KindTestContent.store(containers);
+            menu.setCarried(containers);
+            helper.assertFalse(TerminalGameTests.click(menu, player, TerminalAction.Kind.FILL_CONTAINER, id), "fill");
+            helper.assertValueEqual(store.executes, 0, "the container untouched");
+            helper.assertValueEqual(network.contents().amount(TEST_KEY), 25_000L, "nothing taken");
+            store.key = 7;
+            store.amount = 500;
+            TerminalGameTests.click(menu, player, TerminalAction.Kind.DEPOSIT_ONE, -1);
+            helper.assertValueEqual(store.executes, 0, "not emptied");
+            helper.assertValueEqual(network.contents().amount(TEST_KEY), 25_000L, "nothing stored from it");
+        });
+    }
+
+    /** A tank holding oxygen does not fill from hydrogen; both stay as they were. */
+    private static void otherChemical(GameTestHelper helper) {
+        TerminalBlockEntity terminal = TerminalGameTests.network(helper);
+        ServerPlayer player = TerminalGameTests.player(helper, "kind_other_chemical");
+        KindKey<?> hydrogen = PortKindGameTests.chemical(helper, "mekanism:hydrogen");
+        KindKey<?> oxygen = PortKindGameTests.chemical(helper, "mekanism:oxygen");
+        helper.startSequence().thenWaitUntil(() -> TerminalGameTests.net(terminal)).thenExecute(() -> {
+            NetworkState network = TerminalGameTests.net(terminal);
+            NetworkGameTests.insert(network, hydrogen, 10_000);
+            NetworkGameTests.insert(network, oxygen, 1_000);
+            TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
+            });
+            player.containerMenu = menu;
+            menu.setCarried(tank(helper, 1));
+            helper.assertTrue(TerminalGameTests.click(menu, player, TerminalAction.Kind.FILL_CONTAINER,
+                    network.contents().keyId(oxygen)), "fill with oxygen");
+            helper.assertValueEqual(held(menu.getCarried(), oxygen), 1_000L, "oxygen in the tank");
+            helper.assertFalse(TerminalGameTests.click(menu, player, TerminalAction.Kind.FILL_CONTAINER,
+                    network.contents().keyId(hydrogen)), "hydrogen into an oxygen tank");
+            helper.assertValueEqual(held(menu.getCarried(), oxygen), 1_000L, "the oxygen unchanged");
+            helper.assertValueEqual(held(menu.getCarried(), hydrogen), 0L, "no hydrogen in the tank");
+            helper.assertValueEqual(network.contents().amount(hydrogen), 10_000L, "the hydrogen stays stored");
+        }).thenSucceed();
+    }
+
+    private static ItemStack tank(GameTestHelper helper, int count) {
+        ItemStack tank = new ItemStack(
+                BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("mekanism", "basic_chemical_tank")),
+                count);
+        helper.assertFalse(tank.isEmpty(), "Mekanism's basic chemical tank");
+        return tank;
     }
 
     private static Set<KindKey<?>> listed(ClientSyncedList<KindKey<?>> client, SyncedListIndex<KindKey<?>> index) {

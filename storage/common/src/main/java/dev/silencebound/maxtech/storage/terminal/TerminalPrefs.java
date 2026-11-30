@@ -9,10 +9,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A player's terminal preferences: pinned entries, saved search tabs, the grid's {@link TerminalView}, the screen's
- * {@link TerminalSize} per {@link TerminalKind} and the recently used entries. Pins, tabs, the view and the sizes are
- * kept by the client between sessions; the recent list lives for the session. Generic over the entry kind so the
- * bookkeeping can be tested without registries. Client thread.
+ * A player's terminal preferences: pinned entries, saved search tabs, the grid's {@link KindChoice} and the screen's
+ * {@link TerminalSize} per {@link TerminalKind}, and the recently used entries. Pins, tabs, the kind choices and the
+ * sizes are kept by the client between sessions; the recent list lives for the session. Generic over the entry kind so
+ * the bookkeeping can be tested without registries. Client thread.
  *
  * @param <K>
  *            the entry kind (a stack key in the game)
@@ -30,7 +30,7 @@ public final class TerminalPrefs<K> {
     private final LinkedHashSet<K> pins = new LinkedHashSet<>();
     private final List<String> tabs = new ArrayList<>();
     private final List<K> recent = new ArrayList<>(RECENT + 1);
-    private TerminalView view = TerminalView.ALL;
+    private final EnumMap<TerminalKind, KindChoice> choices = new EnumMap<>(TerminalKind.class);
     private final EnumMap<TerminalKind, TerminalSize> sizes = new EnumMap<>(TerminalKind.class);
     private int version;
     private boolean dirty;
@@ -85,17 +85,22 @@ public final class TerminalPrefs<K> {
         return Collections.unmodifiableList(tabs);
     }
 
-    /** Which kinds the grid lists. */
-    public TerminalView view() {
-        return view;
+    /** Which kinds the grid of terminal kind {@code kind} lists; {@link KindChoice#ALL} until the player picks. */
+    public KindChoice choice(TerminalKind kind) {
+        return choices.getOrDefault(kind, KindChoice.ALL);
     }
 
-    /** Sets which kinds the grid lists; saved with the pins and tabs. */
-    public void setView(TerminalView next) {
-        if (next != view) {
-            view = next;
+    /** Sets which kinds the grid of terminal kind {@code kind} lists; saved with the pins and tabs. */
+    public void setChoice(TerminalKind kind, KindChoice choice) {
+        if (!choice(kind).equals(choice)) {
+            choices.put(kind, choice);
             changed(true);
         }
+    }
+
+    /** The kind choices the player made, by terminal kind; read-only. */
+    public Map<TerminalKind, KindChoice> choices() {
+        return Collections.unmodifiableMap(choices);
     }
 
     /** The screen size of terminal kind {@code kind}; {@link TerminalSize#SMALL} until the player picks one. */
@@ -139,7 +144,7 @@ public final class TerminalPrefs<K> {
         return version;
     }
 
-    /** Whether pins, tabs or the view changed since {@link #markSaved}. */
+    /** Whether pins, tabs, kind choices or sizes changed since {@link #markSaved}. */
     public boolean isDirty() {
         return dirty;
     }
@@ -149,12 +154,13 @@ public final class TerminalPrefs<K> {
     }
 
     /**
-     * Replaces pins, tabs, the view and the sizes with loaded ones (capped and de-duplicated like edits); keeps the
-     * recent list.
+     * Replaces pins, tabs, the kind choices and the sizes with loaded ones (capped and de-duplicated like edits); keeps
+     * the recent list.
      */
-    public void load(List<K> loadedPins, List<String> loadedTabs, TerminalView loadedView,
+    public void load(List<K> loadedPins, List<String> loadedTabs, Map<TerminalKind, KindChoice> loadedChoices,
             Map<TerminalKind, TerminalSize> loadedSizes) {
-        view = loadedView;
+        choices.clear();
+        choices.putAll(loadedChoices);
         sizes.clear();
         sizes.putAll(loadedSizes);
         pins.clear();

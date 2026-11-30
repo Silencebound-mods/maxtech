@@ -59,7 +59,7 @@ class TerminalPrefsTest {
         TerminalPrefs<String> prefs = new TerminalPrefs<>();
         prefs.togglePin("old");
         int version = prefs.version();
-        prefs.load(List.of("a", "b", "a"), List.of("x", "x", ""), TerminalView.ALL, Map.of());
+        prefs.load(List.of("a", "b", "a"), List.of("x", "x", ""), Map.of(), Map.of());
         assertFalse(prefs.isPinned("old"));
         assertEquals(List.of("a", "b"), List.copyOf(prefs.pins()));
         assertEquals(List.of("x"), prefs.tabs());
@@ -68,19 +68,23 @@ class TerminalPrefsTest {
     }
 
     @Test
-    void viewChangeIsSavedAndLoaded() {
+    void kindChoiceIsSavedPerTerminalKindAndLoaded() {
         TerminalPrefs<String> prefs = new TerminalPrefs<>();
-        assertEquals(TerminalView.ALL, prefs.view());
+        assertEquals(KindChoice.ALL, prefs.choice(TerminalKind.TERMINAL));
         int version = prefs.version();
-        prefs.setView(TerminalView.FLUIDS);
-        assertEquals(TerminalView.FLUIDS, prefs.view());
-        assertTrue(prefs.isDirty(), "the view is saved with pins and tabs");
+        KindChoice itemsOnly = KindChoice.of(TerminalView.ITEMS);
+        prefs.setChoice(TerminalKind.CRAFTING, itemsOnly);
+        assertEquals(itemsOnly, prefs.choice(TerminalKind.CRAFTING));
+        assertEquals(KindChoice.ALL, prefs.choice(TerminalKind.TERMINAL), "each terminal type keeps its own");
+        assertTrue(prefs.isDirty(), "the choice is saved with pins and tabs");
         assertTrue(prefs.version() != version);
         prefs.markSaved();
-        prefs.setView(TerminalView.FLUIDS);
-        assertFalse(prefs.isDirty(), "the same view again changes nothing");
-        prefs.load(List.of(), List.of(), TerminalView.ITEMS, Map.of(TerminalKind.PATTERN, TerminalSize.FILL));
-        assertEquals(TerminalView.ITEMS, prefs.view());
+        prefs.setChoice(TerminalKind.CRAFTING, KindChoice.of(TerminalView.ITEMS));
+        assertFalse(prefs.isDirty(), "an equal choice again changes nothing");
+        prefs.load(List.of(), List.of(), Map.of(TerminalKind.PATTERN, KindChoice.NONE),
+                Map.of(TerminalKind.PATTERN, TerminalSize.FILL));
+        assertEquals(KindChoice.NONE, prefs.choice(TerminalKind.PATTERN));
+        assertEquals(KindChoice.ALL, prefs.choice(TerminalKind.CRAFTING), "a kind not loaded lists everything");
         assertEquals(TerminalSize.FILL, prefs.size(TerminalKind.PATTERN));
         assertEquals(TerminalSize.SMALL, prefs.size(TerminalKind.TERMINAL), "a kind not loaded is small");
     }

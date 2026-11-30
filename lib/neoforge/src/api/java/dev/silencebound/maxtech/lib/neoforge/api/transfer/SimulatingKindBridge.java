@@ -72,8 +72,10 @@ public final class SimulatingKindBridge<K, H> implements KindBridge<K> {
 
     /**
      * This bridge with an item side: {@link KindBridge#item} wraps the handler {@code capability} gives for a stack,
-     * with the same access, mode and limit as the blocks' handlers.
+     * with the same access, mode and limit as the blocks' handlers. Experimental, like {@link KindBridge#item} (Lib
+     * 0.28.0).
      */
+    @ApiStatus.Experimental
     public SimulatingKindBridge<K, H> withItems(ItemCapability<H, @Nullable Void> capability) {
         return new SimulatingKindBridge<>(this.capability, access, mode, limit, faces, capability);
     }

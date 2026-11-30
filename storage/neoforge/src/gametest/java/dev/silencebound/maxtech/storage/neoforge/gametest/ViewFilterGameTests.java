@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalLayout;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.TerminalSource;
+import dev.silencebound.maxtech.storage.terminal.KindChoice;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalBlock;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
@@ -141,7 +142,7 @@ public final class ViewFilterGameTests {
         ItemStack worn = new ItemStack(Items.DIAMOND_SWORD);
         worn.setDamageValue(10);
         KindKey<ItemKey> wornSword = StorageKeys.of(ItemKey.of(worn));
-        TerminalView all = TerminalView.ALL;
+        KindChoice all = KindChoice.ALL;
 
         Predicate<KindKey<?>> exact = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(SWORD))));
         check(helper, exact, SWORD, true, "exact: the sword itself");
@@ -182,7 +183,7 @@ public final class ViewFilterGameTests {
 
         Predicate<KindKey<?>> fluids = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(WATER))));
         check(helper, fluids, WATER, true, "a fluid entry");
-        Predicate<KindKey<?>> itemsOnly = ViewFilters.of(TerminalView.ITEMS,
+        Predicate<KindKey<?>> itemsOnly = ViewFilters.of(KindChoice.of(TerminalView.ITEMS),
                 List.of(filter(false, false, CellFilter.Entry.of(WATER), CellFilter.Entry.of(COBBLE))));
         check(helper, itemsOnly, WATER, false, "the items view hides fluids a filter shows");
         check(helper, itemsOnly, COBBLE, true, "the items view with a filter");

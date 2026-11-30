@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.terminal.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -9,29 +11,65 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.terminal.TerminalKind;
 import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.TerminalSize;
-import dev.silencebound.maxtech.storage.terminal.TerminalView;
+import dev.silencebound.maxtech.storage.terminal.KindChoice;
+import java.util.Set;
+import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** The prefs file's JSON without a game: the view and tabs survive a write and a read (no pins, so no registries). */
+/**
+ * The prefs file's JSON without a game: the kind choices and tabs survive a write and a read (no pins, so no
+ * registries).
+ */
 class TerminalPrefsFileTest {
+    private static final ResourceLocation FLUID = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "fluid");
+    private static final ResourceLocation CHEMICAL = ResourceLocation.fromNamespaceAndPath("maxtech_lib",
+            "mekanism_chemical");
+
     @Test
-    void viewAndTabsSurviveTheFile() {
+    void choicesAndTabsSurviveTheFile() {
         TerminalPrefs<KindKey<?>> saved = new TerminalPrefs<>();
         saved.addTab("@minecraft");
-        saved.setView(TerminalView.FLUIDS);
+        KindChoice chemicalsOnly = KindChoice.only(Set.of(CHEMICAL));
+        KindChoice noFluids = KindChoice.hiding(Set.of(FLUID));
+        saved.setChoice(TerminalKind.TERMINAL, chemicalsOnly);
+        saved.setChoice(TerminalKind.PATTERN, noFluids);
         saved.setSize(TerminalKind.PATTERN, TerminalSize.FILL);
         saved.setSize(TerminalKind.TERMINAL, TerminalSize.TALL);
         JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
-        assertEquals("fluids", json.get("view").getAsString());
+        assertFalse(json.has("view"), "the old shared view is no longer written");
 
         TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
         TerminalPrefsFile.read(JsonParser.parseString(json.toString()).getAsJsonObject(), JsonOps.INSTANCE, loaded);
-        assertEquals(TerminalView.FLUIDS, loaded.view());
+        assertEquals(chemicalsOnly, loaded.choice(TerminalKind.TERMINAL));
+        assertEquals(noFluids, loaded.choice(TerminalKind.PATTERN));
+        assertEquals(KindChoice.ALL, loaded.choice(TerminalKind.CRAFTING));
         assertEquals(List.of("@minecraft"), loaded.tabs());
         assertEquals(TerminalSize.FILL, loaded.size(TerminalKind.PATTERN));
         assertEquals(TerminalSize.TALL, loaded.size(TerminalKind.TERMINAL));
         assertEquals(TerminalSize.SMALL, loaded.size(TerminalKind.CRAFTING));
+    }
+
+    /** An old file's shared view becomes the same ticks on every terminal type that has no choice of its own. */
+    @Test
+    void anOldViewMigratesToTicks() {
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
+        TerminalPrefsFile.read(JsonParser.parseString("{\"view\":\"items\"}").getAsJsonObject(), JsonOps.INSTANCE,
+                loaded);
+        for (TerminalKind kind : TerminalKind.values()) {
+            KindChoice choice = loaded.choice(kind);
+            assertTrue(choice.shows(KindChoice.ITEM), kind + ": items");
+            assertFalse(choice.shows(FLUID), kind + ": no fluids");
+            assertFalse(choice.shows(CHEMICAL), kind + ": no chemicals");
+        }
+        TerminalPrefsFile.read(JsonParser
+                .parseString("{\"view\":\"fluids\",\"kinds\":{\"pattern\":{\"only\":[\"maxtech_lib:item\"]}}}")
+                .getAsJsonObject(), JsonOps.INSTANCE, loaded);
+        KindChoice terminal = loaded.choice(TerminalKind.TERMINAL);
+        assertFalse(terminal.shows(KindChoice.ITEM), "fluids view: no items");
+        assertTrue(terminal.shows(FLUID) && terminal.shows(CHEMICAL), "fluids view: every other kind");
+        assertEquals(KindChoice.only(Set.of(KindChoice.ITEM)), loaded.choice(TerminalKind.PATTERN),
+                "a saved choice wins over the old view");
     }
 
     @Test
@@ -48,11 +86,11 @@ class TerminalPrefsFileTest {
     @Test
     void anOlderFileWithoutAViewShowsAll() {
         TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
-        loaded.setView(TerminalView.ITEMS);
+        loaded.setChoice(TerminalKind.TERMINAL, KindChoice.NONE);
         TerminalPrefsFile.read(JsonParser.parseString("{\"pins\":[],\"tabs\":[\"x\"]}").getAsJsonObject(),
                 JsonOps.INSTANCE, loaded);
-        assertEquals(TerminalView.ALL, loaded.view());
+        assertEquals(KindChoice.ALL, loaded.choice(TerminalKind.TERMINAL));
         TerminalPrefsFile.read(JsonParser.parseString("{\"view\":7}").getAsJsonObject(), JsonOps.INSTANCE, loaded);
-        assertEquals(TerminalView.ALL, loaded.view(), "a view that is not a string");
+        assertEquals(KindChoice.ALL, loaded.choice(TerminalKind.TERMINAL), "a view that is not a string");
     }
 }

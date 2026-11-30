@@ -14,7 +14,13 @@ import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindBridge;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindHandler;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Set;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.capabilities.ItemCapability;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -47,16 +53,25 @@ final class KindTestContent {
     /** The store as the execute-only kind's handler, offered while it is {@link Store#executeOnly}. */
     static final BlockCapability<Store, @Nullable Direction> EXECUTE_ONLY_STORE = BlockCapability
             .createSided(MaxtechStorage.id("test_kind_store_execute_only"), Store.class);
-    /** A kind whose handler simulates ({@link KindHandler.Mode#SIMULATE_EXECUTE}). */
+    /** A store in a {@link #CONTAINER} item stack, as the simulating kind's item side. */
+    static final ItemCapability<Store, @Nullable Void> SIMULATING_ITEM = ItemCapability
+            .createVoid(MaxtechStorage.id("test_kind_item_store"), Store.class);
+    /** A kind whose handler simulates ({@link KindHandler.Mode#SIMULATE_EXECUTE}), with a container item. */
     static final ResourceKind<Integer> SIMULATING = kind("test_port_simulating", SIMULATING_STORE,
-            KindHandler.Mode.SIMULATE_EXECUTE);
+            KindHandler.Mode.SIMULATE_EXECUTE, SIMULATING_ITEM);
     /** A kind over the same store whose handler only executes ({@link KindHandler.Mode#EXECUTE_ONLY}). */
     static final ResourceKind<Integer> EXECUTE_ONLY = kind("test_port_execute_only", EXECUTE_ONLY_STORE,
-            KindHandler.Mode.EXECUTE_ONLY);
+            KindHandler.Mode.EXECUTE_ONLY, null);
+    /** Each container stack's store, by stack identity (the stack is the container, as with Mekanism's tanks). */
+    private static final Map<ItemStack, Store> ITEM_STORES = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechStorage.MOD_ID, Registries.BLOCK);
     private static final Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Registrars.create(MaxtechStorage.MOD_ID,
             Registries.BLOCK_ENTITY_TYPE);
+    private static final Registrar<Item> ITEMS = Registrars.create(MaxtechStorage.MOD_ID, Registries.ITEM);
+    /** A container item of the simulating kind for the terminal's container tests ({@link KindTerminalGameTests}). */
+    static final RegistryEntry<Item, Item> CONTAINER = ITEMS.register("test_kind_container",
+            id -> new Item(new Item.Properties()));
     static final RegistryEntry<Block, StoreBlock> STORE = BLOCKS.register("test_kind_store",
             id -> new StoreBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StoreEntity>> STORE_TYPE = BLOCK_ENTITIES
@@ -70,12 +85,18 @@ final class KindTestContent {
     }
 
     private static ResourceKind<Integer> kind(String name, BlockCapability<Store, @Nullable Direction> capability,
-            KindHandler.Mode mode) {
+            KindHandler.Mode mode, @Nullable ItemCapability<Store, @Nullable Void> items) {
         ResourceKind<Integer> kind = ResourceKinds.register(MaxtechStorage.id(name), Codec.INT,
                 ByteBufCodecs.VAR_INT.cast(), key -> key, AmountUnit.MILLIBUCKETS);
-        KindBridges.register(kind, SimulatingKindBridge.of(capability, new StoreAccess(), mode,
-                SimulatingKindHandler.INT_LIMIT, KindTestContent::faces));
+        SimulatingKindBridge<Integer, Store> bridge = SimulatingKindBridge.of(capability, new StoreAccess(), mode,
+                SimulatingKindHandler.INT_LIMIT, KindTestContent::faces);
+        KindBridges.register(kind, items == null ? bridge : bridge.withItems(items));
         return kind;
+    }
+
+    /** The store inside the container stack {@code stack}, made empty the first time it is asked for. */
+    static Store store(ItemStack stack) {
+        return ITEM_STORES.computeIfAbsent(stack, ignored -> new Store());
     }
 
     /** The store's configured faces ({@link Store#facesIn}, {@link Store#facesOut}) as the bridge's face hint. */
@@ -92,6 +113,7 @@ final class KindTestContent {
                 (entity, side) -> entity.store.executeOnly ? null : entity.store);
         event.registerBlockEntity(EXECUTE_ONLY_STORE, STORE_TYPE.get(),
                 (entity, side) -> entity.store.executeOnly ? entity.store : null);
+        event.registerItem(SIMULATING_ITEM, (stack, context) -> store(stack), CONTAINER.get());
     }
 
     /** One key with an amount, up to {@link #CAPACITY}; changes at once, never in a transaction. */

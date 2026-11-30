@@ -34,5 +34,7 @@ final class FaceConfigLang {
         lang.accept(FaceTexts.kindKey(ResourceKinds.ITEM), "Items");
         lang.accept(FaceTexts.kindKey(ResourceKinds.FLUID), "Fluids");
         lang.accept(FaceTexts.kindKey(ResourceKinds.ENERGY), "Energy");
+        // Registered only with Mekanism, so named by its id here.
+        lang.accept("kind.maxtech_lib.mekanism_chemical", "Chemicals");
     }
 }

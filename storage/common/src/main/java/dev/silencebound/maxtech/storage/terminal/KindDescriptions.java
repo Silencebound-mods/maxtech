@@ -19,8 +19,8 @@ import org.jspecify.annotations.Nullable;
  * Ids, tags and names of keys of kinds other than items and fluids (Mekanism's chemicals, say), for terminal search
  * ({@code @mod}, {@code #tag}), locating and filters, with no per-kind code: a key that is a registry holder (a
  * datapack registry's entry) answers through the holder; any other key is looked up in the game's registries, and the
- * registry that holds the kind's keys is remembered per kind. A kind whose keys are in no registry has no id or tags.
- * Uses no client-only types; any thread.
+ * registry that holds the kind's keys (or that none does) is remembered per kind from its first key. A kind whose keys
+ * are in no registry has no id or tags. Uses no client-only types; any thread.
  */
 public final class KindDescriptions {
     private static final Map<ResourceKind<?>, Optional<Registry<?>>> REGISTRIES = new ConcurrentHashMap<>();
@@ -89,8 +89,8 @@ public final class KindDescriptions {
     @SuppressWarnings({"unchecked", "ReferenceEquality"})
     private static @Nullable Registry<Object> registry(KindKey<?> key) {
         Optional<Registry<?>> known = REGISTRIES.get(key.kind());
-        if (known != null && known.isPresent()) {
-            return (Registry<Object>) known.get();
+        if (known != null) {
+            return (Registry<Object>) known.orElse(null);
         }
         Object own = key.key();
         for (Registry<?> registry : BuiltInRegistries.REGISTRY) {
@@ -101,6 +101,8 @@ public final class KindDescriptions {
                 return (Registry<Object>) registry;
             }
         }
+        // A kind whose keys are in no registry is looked for once.
+        REGISTRIES.put(key.kind(), Optional.empty());
         return null;
     }
 }
