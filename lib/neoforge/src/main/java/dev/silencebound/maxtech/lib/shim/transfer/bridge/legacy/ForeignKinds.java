@@ -66,6 +66,11 @@ public final class ForeignKinds {
         }
 
         @Override
+        public Mode mode() {
+            return Mode.SIMULATE_EXECUTE;
+        }
+
+        @Override
         public long insert(K key, long amount, TransactionContext transaction) {
             return amount <= 0 ? 0 : direct.insertNow(resourceOf(key), Ints.saturatedCast(amount));
         }

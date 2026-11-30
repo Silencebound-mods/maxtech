@@ -6,6 +6,7 @@ import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.resource.KindTags;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
 import io.netty.handler.codec.DecoderException;
 import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.Chemical;
@@ -46,7 +47,10 @@ public final class MekanismChemicals {
     private MekanismChemicals() {
     }
 
-    /** Registers the kind and its tags; Lib calls it once during its construction, with Mekanism loaded. */
+    /**
+     * Registers the kind, its tags and its transfer bridge over Mekanism's chemical capability; Lib calls it once
+     * during its construction, with Mekanism loaded.
+     */
     public static void register() {
         ResourceKind<Chemical> registered = ResourceKinds.register(ID, MAP_CODEC, STREAM_CODEC, key -> key,
                 AmountUnit.MILLIBUCKETS);
@@ -54,6 +58,7 @@ public final class MekanismChemicals {
             TagKey<Chemical> key = TagKey.create(MekanismAPI.CHEMICAL_REGISTRY_NAME, tag);
             return (Chemical chemical) -> MekanismAPI.CHEMICAL_REGISTRY.wrapAsHolder(chemical).is(key);
         });
+        KindBridges.register(registered, MekanismChemicalAccess.bridge());
         kind = registered;
     }
 

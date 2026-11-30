@@ -1,0 +1,73 @@
+package dev.silencebound.maxtech.lib.neoforge.api.transfer;
+
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.capabilities.BlockCapability;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A {@link KindBridge} over a mod's sided block capability whose handler has no transactions: each handler is wrapped
+ * once as a {@link SimulatingKindHandler}, and the wrapper is kept while the capability returns the same instance. The
+ * side passed to the capability is the face towards the port; what a mod does with it (Ars Nouveau's jars ignore it,
+ * Thaumaturge offers nothing on a null side) is up to the mod. Immutable and safe from any thread; register it with
+ * {@link KindBridges} during mod construction.
+ *
+ * @param <K>
+ *            the key type of the kind
+ * @param <H>
+ *            the capability's handler type
+ */
+@ApiStatus.Experimental
+public final class SimulatingKindBridge<K, H> implements KindBridge<K> {
+    private final BlockCapability<H, @Nullable Direction> capability;
+    private final SimulatingKindHandler.Access<K, H> access;
+    private final KindHandler.Mode mode;
+    private final long limit;
+
+    private SimulatingKindBridge(BlockCapability<H, @Nullable Direction> capability,
+            SimulatingKindHandler.Access<K, H> access, KindHandler.Mode mode, long limit) {
+        SimulatingKindHandler.check(mode, limit);
+        this.capability = capability;
+        this.access = access;
+        this.mode = mode;
+        this.limit = limit;
+    }
+
+    /**
+     * A bridge over {@code capability}; {@code mode} and {@code limit} as in {@link SimulatingKindHandler#of}, with the
+     * same {@link IllegalArgumentException}s, thrown here.
+     */
+    public static <K, H> SimulatingKindBridge<K, H> of(BlockCapability<H, @Nullable Direction> capability,
+            SimulatingKindHandler.Access<K, H> access, KindHandler.Mode mode, long limit) {
+        return new SimulatingKindBridge<>(capability, access, mode, limit);
+    }
+
+    @Override
+    public Cache<K> cache(ServerLevel level, BlockPos pos, Direction side, BooleanSupplier isValid,
+            Runnable onInvalidate) {
+        BlockCapabilityCache<H, @Nullable Direction> cache = BlockCapabilityCache.create(capability, level, pos, side,
+                isValid, onInvalidate);
+        return new Cache<>() {
+            private @Nullable H last;
+            private Optional<KindHandler<K>> wrapped = Optional.empty();
+
+            @Override
+            @SuppressWarnings("ReferenceEquality") // the same handler instance keeps its wrapper
+            public Optional<KindHandler<K>> handler() {
+                H current = cache.getCapability();
+                if (current != last) {
+                    last = current;
+                    wrapped = current == null
+                            ? Optional.empty()
+                            : Optional.of(SimulatingKindHandler.of(current, access, mode, limit));
+                }
+                return wrapped;
+            }
+        };
+    }
+}

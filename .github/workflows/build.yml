@@ -141,6 +141,10 @@ jobs:
       - name: GameTests (storage, Mekanism)
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
         run: ./gradlew :storage:neoforge:runGameTestServer -PwithMekanism=true "-Pgametest=maxtech_storage:mekanism_*" --no-daemon
+      # Lib's chemical bridge against a real Mekanism tank (kind_conformance_mekanism_chemicals), with Lib's whole suite.
+      - name: GameTests (lib, Mekanism)
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.lib == 'true'
+        run: ./gradlew :lib:neoforge:runGameTestServer -PwithMekanism=true --no-daemon
       # Building Gadgets 2 and Construction Wands against the real mods (dev-only runtime deps, never in the jar or
       # datagen): nightly and manual runs only (owner 2026-11-30), with Storage's whole suite loaded alongside them.
       - name: GameTests (storage, builder tools)
