@@ -26,7 +26,7 @@ import org.slf4j.Logger;
  * Loading reads the file's {@code data} through the codec, as 26.1's {@code SavedDataStorage} does. Unlike 26.1, data
  * that could not be read whole (a parse error, with or without a partial result, or a file the storage could not read)
  * never replaces the file silently: the data starts from the partial result or empty, is marked unreadable, and before
- * its first save {@link CodecSavedData} copies the file aside ({@code <name>.dat.unreadable}), or refuses to save if
+ * its first save {@link CodecSavedData} copies the file aside ({@code <name>.dat.broken-<time>}), or refuses to save if
  * that fails (docs/workflow.md, "never drop data on load"). The file is {@code data/<namespace>_<path>
  * .dat} ({@link #fileName}), not 26.1's {@code data/<namespace>/<path>.dat}: 1.21.1 writes into the data folder itself
  * and creates no subfolders. Server thread only, like the storage.
@@ -57,6 +57,7 @@ public record SavedDataType<T extends SavedData>(ResourceLocation id, Supplier<T
             return null;
         }
         bind(loaded);
+        ((CodecSavedData) loaded).markLoaded();
         if (failed[0]) {
             ((CodecSavedData) loaded).markUnreadable();
         }
@@ -78,7 +79,8 @@ public record SavedDataType<T extends SavedData>(ResourceLocation id, Supplier<T
         }
     }
 
-    T bind(T data) {
+    /** Binds {@code data} to this type, so it saves through {@link #codec}; {@return data} */
+    public T bind(T data) {
         if (!(data instanceof CodecSavedData codecData)) {
             throw new IllegalArgumentException(
                     data.getClass().getName() + " (saved data " + id + ") must extend CodecSavedData on 1.21.1");
@@ -87,7 +89,10 @@ public record SavedDataType<T extends SavedData>(ResourceLocation id, Supplier<T
         return data;
     }
 
-    /** 26.1's {@code storage.computeIfAbsent(type)}: the loaded data, or new data the storage keeps and saves. */
+    /**
+     * 26.1's {@code storage.computeIfAbsent(type)}: the loaded data, or new data the storage keeps and saves. It does
+     * not know the storage's folder, so it never loads the backup; MaxTech's data goes through {@code LegacySavedData}.
+     */
     public static <T extends SavedData> T computeIfAbsent(DimensionDataStorage storage, SavedDataType<T> type) {
         T loaded = storage.get(type.factory(), type.fileName());
         if (loaded != null) {
@@ -95,9 +100,8 @@ public record SavedDataType<T extends SavedData>(ResourceLocation id, Supplier<T
         }
         T fresh = type.bind(type.constructor.get());
         if (type.fileUnreadable(storage)) {
-            LOGGER.error(
-                    "Saved data '{}' ({}.dat) could not be loaded; it starts empty and the file is kept as {}.dat{}",
-                    type.id, type.fileName(), type.fileName(), CodecSavedData.UNREADABLE);
+            LOGGER.error("Saved data '{}' ({}.dat) could not be loaded; it starts empty and the file is kept aside",
+                    type.id, type.fileName());
             ((CodecSavedData) fresh).markUnreadable();
         }
         storage.set(type.fileName(), fresh);

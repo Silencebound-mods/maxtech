@@ -6,6 +6,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Fixed
+- Saved data that goes through `LegacySavedData` (Storage's cells and every other MaxTech file; Farms has none yet) keeps its previous good save as `<name>.dat.bak` (a hard link, else a copy, made before each save replaces the file). A missing file, or one that cannot be loaded whole, loads from the backup with a warning; the broken file is copied to `<name>.dat.broken-<time>` (was `.unreadable`) before the first save and never deleted. NeoForge already writes the file atomically. `LegacySavedData.computeIfAbsent(storage, ...)` now takes the storage's folder and registries; the internal shim `CodecSavedData` gains the hook and state accessors Lib uses.
+
 ## [0.22.0] - unreleased
 
 ### Changed

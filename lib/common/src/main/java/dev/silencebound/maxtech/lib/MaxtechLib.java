@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.lib;
 
+import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitFaceModes;
 import dev.silencebound.maxtech.lib.api.conduit.Conduits;
 import dev.silencebound.maxtech.lib.api.conduit.model.ConduitParts;
@@ -53,6 +54,7 @@ public final class MaxtechLib {
         // Resolve the platform now so a missing or duplicate implementation fails at startup, not on first use.
         Platform.get();
         LibConfigFactory.install();
+        SavedDataFiles.install();
         Registrars.setFactory(new Registrars.Factory() {
             @Override
             public <R> Registrar<R> create(String modId, ResourceKey<? extends Registry<R>> registry) {

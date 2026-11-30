@@ -18,6 +18,20 @@ Main builds for Minecraft 1.21.1, NeoForge 21.1.268 and Java 21 (`gradle/libs.ve
 
 Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoForge 21.1.268 (range `[21.1,21.2)`), ModDevGradle 2.0.147, Gradle 9.8.0, Java 21, GuideME 21.1.22 (bundled in Lib's jar), Error Prone 2.50.0, NullAway 0.14.2. JSpecify is compile-only (26.1 ships it with Minecraft). JEI, REI, KubeJS (2101.7.2; `storage-facts.md`, "KubeJS schemas") and the AE2 and RS bridges are back (bridges: AE2 19.2.20, Refined Storage 2.0.9; `storage-facts.md`, "AE2 and Refined Storage on 1.21.1"). Curios is back too (9.6.1; `storage-facts.md`, "Curios on 1.21.1"). Other optional-mod compat (FTB Teams, CC: Tweaked) is not in main and returns later as normal compat; the sections about those mods below describe their 26.1 versions.
 
+## Saved data files on 1.21.1 (verified in the NeoForge 21.1.268 sources jar)
+
+- `SavedData.save(File, Provider)` (NeoForge-patched) encodes on the calling (server) thread, copies the tag and queues
+  `IOUtilities.writeNbtCompressed` on NeoForge's IO worker (`IOUtilities.withIOWorker`, a chain on `Util.ioPool()`).
+  That write is atomic: `Files.createTempFile(dir, "<name>.dat", ".neoforge-tmp")`, write, `channel.force(true)`, then
+  `Files.move(..., ATOMIC_MOVE)` (falls back to `REPLACE_EXISTING`). The directory is not fsynced and no backup is kept.
+- `DimensionDataStorage.save()` just calls that per cached entry; `ServerLevel.save(..., flush=true)` (stop, `save-all
+  flush`) waits with `IOUtilities.waitUntilIOWorkerComplete()`. `readTagFromDisk` deletes leftover `<name>*.neoforge-tmp`
+  files. `readSavedData` logs and returns null for a missing or unreadable file and caches that null under the name, so a
+  second `get` for the same name never rereads the file. The storage's `registries` and `dataFolder` are private: the
+  folder is `levelStorageAccess.getDimensionPath(dim)/data` (`LegacySavedData.legacyFolder`), the registries
+  `level.registryAccess()`.
+- MaxTech adds the backup: `lib.save.SavedDataFiles` (`<name>.dat.bak`, `<name>.dat.broken-<time>`).
+
 ## The shim layer
 
 Shims are internal `shim` packages in each mod (`lib.shim`, `storage.shim`, `farms.shim` and the `neoforge.shim` ones) that give 1.21.1 the class and method names of 26.1. Example: NeoForge's transfer api, which 1.21.1 lacks, is vendored under `lib.shim.transfer` and shipped as a nested LGPL-2.1 jar (`lib/common/NOTICE-transfer.md`). Code written for 26.1 then compiles unchanged, and the later move to 26.1 stays small.
