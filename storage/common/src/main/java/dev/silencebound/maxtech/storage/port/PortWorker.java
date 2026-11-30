@@ -513,6 +513,12 @@ public final class PortWorker {
         CachedBlockLookup<ResourceHandler<FluidResource>> fluidLookup = fluids;
         ResourceHandler<ItemResource> itemHandler = itemLookup == null ? null : itemLookup.find();
         ResourceHandler<FluidResource> fluidHandler = fluidLookup == null ? null : fluidLookup.find();
+        if ((itemHandler != null || fluidHandler != null)
+                && current.getBlockState(at.relative(facing)).is(PortContent.BUS_BLACKLIST)) {
+            // Portable storage such as a backpack is never part of the network.
+            itemHandler = null;
+            fluidHandler = null;
+        }
         BusStatus status;
         if (itemHandler == null && fluidHandler == null) {
             status = BusStatus.NOTHING;
