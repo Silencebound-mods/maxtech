@@ -1,0 +1,63 @@
+package dev.silencebound.maxtech.farms.dev;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import java.util.List;
+import java.util.Locale;
+
+/** The signs that name the parts of a station, up to four lines each; the English texts feed the language provider. */
+@SuppressWarnings("ImmutableEnumChecker") // List.of is unmodifiable; the checker only knows Guava's lists
+enum ShowcaseLabel {
+    LAB_HUB("Lab hub", "Nutrient tank", "and MU store;", "open it"), LAB_TUBES("Lab tubes", "Join the hub",
+            "and machines", "into one lab"), LAB_PORT("Fluid port", "Pipes push", "medium in to",
+                    "the hub tank"), LAB_MIXER("Mixer", "Bone meal and", "water make", "basic medium"), LAB_REFUSE(
+                            "Wrong item?", "The mixer", "refuses it:", "try the flesh"), LAB_CHEST("Chest",
+                                    "Bone meal and", "rotten flesh,", "put in a mixer"), LAB_CANISTERS("Canisters",
+                                            "1k, 4k, 16k mB", "Use them on", "mixer or hub"),
+
+    MEDIA_BASIC("Basic", "medium", "Classes I, II", "(Overworld)"), MEDIA_ENRICHED("Enriched", "medium",
+            "Classes I to IV", "(Nether)"), MEDIA_ADVANCED("Advanced", "medium", "Classes I to V",
+                    "(End)"), MEDIA_COW("Cow", "Class I", "Runs on any", "medium"), MEDIA_PAUSED("Iron golem",
+                            "Class III", "Above basic:", "vat is paused"), MEDIA_ENDERMAN("Enderman", "Class II",
+                                    "Runs on", "enriched"), MEDIA_GOLEM("Iron golem", "Class III", "Runs on",
+                                            "enriched"), MEDIA_WARDEN("Warden", "Class V", "Only advanced", "runs it"),
+
+    UP_HUB("Lab hub", "Full tank of", "basic medium", "for every vat"), UP_PLAIN("No card", "Base cycle,",
+            "one kill per", "cycle"), UP_SPEED("Speed card", "Shorter cycle,", "same cost per", "kill"), UP_BATCH(
+                    "Batch card", "More kills per", "cycle, at the", "cost of as many"), UP_PLAYER_KILL("Player-kill",
+                            "card: skulls", "and heads can",
+                            "drop"), UP_STACK("Stacked", "Two speed and", "one batch card", "add up"), UP_RATES(
+                                    "Rate modes", "Switch them in",
+                                    "the vat screen"), UP_NORMAL("Normal", "Standard cycle", "and cost"), UP_BOOST(
+                                            "Boost", "Faster cycle,", "more nutrient",
+                                            "per cycle"), UP_AUTO("Auto", "Boosts while", "the tank is", "well filled"),
+
+    DROPS_HUB("Lab hub", "Open it: the", "output shows", "the drops"), DROPS_PLAIN("Wither skel.", "No card:",
+            "skulls never", "drop here"), DROPS_CARD("Wither skel.", "With the card:", "skulls can",
+                    "drop"), DROPS_CREEPER("Creeper", "Plain drops", "only; discs", "wait for FM7"),
+
+    XP_HUB("Lab hub", "Holds kill XP", "Sneak + use", "takes it"), XP_VAT("Cow vat", "Kills give XP", "only if config",
+            "xpDrops is on"), XP_ON("limits.xpDrops", "is ON: the vat", "fills the hub",
+                    "with XP"), XP_OFF("limits.xpDrops", "is OFF: this", "hub was filled", "by the showcase"),
+
+    SAMPLER_CHEST("Chest", "Sampler, vials", "and upgrades", "in here"), SAMPLER_HUB("Lab hub", "Charges the",
+            "sampler inside", "Sneak: take it"), SAMPLER_COW("Cow", "Class I", "Hold use to",
+                    "sample"), SAMPLER_ENDERMAN("Enderman", "Class II"), SAMPLER_GOLEM("Iron golem",
+                            "Class III"), SAMPLER_WARDEN("Warden", "Class V", "Above every",
+                                    "medium"), SAMPLER_STAND("Armor stand", "Not a mob:", "the sampler", "refuses it");
+
+    private final List<String> lines;
+
+    ShowcaseLabel(String... lines) {
+        this.lines = List.of(lines);
+    }
+
+    /** The lang key of line {@code line} (0 to 3). */
+    String key(int line) {
+        return "showcase." + MaxtechFarms.MOD_ID + ".label." + name().toLowerCase(Locale.ROOT) + "." + (line + 1);
+    }
+
+    /** The English text of line {@code line} (0 to 3); empty past the last line. */
+    String english(int line) {
+        return line < lines.size() ? lines.get(line) : "";
+    }
+}
