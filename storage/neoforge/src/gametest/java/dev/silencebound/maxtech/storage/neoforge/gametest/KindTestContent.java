@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.AmountUnit;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridge;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindBridges;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.KindHandler;
 import dev.silencebound.maxtech.lib.neoforge.api.transfer.SimulatingKindBridge;
@@ -17,6 +18,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -71,9 +73,17 @@ final class KindTestContent {
             KindHandler.Mode mode) {
         ResourceKind<Integer> kind = ResourceKinds.register(MaxtechStorage.id(name), Codec.INT,
                 ByteBufCodecs.VAR_INT.cast(), key -> key, AmountUnit.MILLIBUCKETS);
-        KindBridges.register(kind,
-                SimulatingKindBridge.of(capability, new StoreAccess(), mode, SimulatingKindHandler.INT_LIMIT));
+        KindBridges.register(kind, SimulatingKindBridge.of(capability, new StoreAccess(), mode,
+                SimulatingKindHandler.INT_LIMIT, KindTestContent::faces));
         return kind;
+    }
+
+    /** The store's configured faces ({@link Store#facesIn}, {@link Store#facesOut}) as the bridge's face hint. */
+    private static int faces(ServerLevel level, BlockPos pos, boolean insert) {
+        if (level.getBlockEntity(pos) instanceof StoreEntity entity) {
+            return insert ? entity.store.facesIn : entity.store.facesOut;
+        }
+        return KindBridge.UNKNOWN_FACES;
     }
 
     @SubscribeEvent
@@ -98,6 +108,12 @@ final class KindTestContent {
         boolean oneWay;
         /** Whether nothing can be inserted, simulated or not (its configuration changed to output only). */
         boolean noInserts;
+        /**
+         * The faces its configuration lets the kind in and out by, as the bridge's face hint; unknown (-1) unless a
+         * test sets them.
+         */
+        int facesIn = KindBridge.UNKNOWN_FACES;
+        int facesOut = KindBridge.UNKNOWN_FACES;
         /** How many more executing inserts throw instead of moving. */
         int throwingInserts;
 

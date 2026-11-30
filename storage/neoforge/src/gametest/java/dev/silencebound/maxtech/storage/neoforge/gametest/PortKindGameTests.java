@@ -82,6 +82,7 @@ public final class PortKindGameTests {
         test("port_kind_bus_stranded_saved", PortKindGameTests::busStrandedSaved);
         test("port_kind_bus_rechecks_undo_side", PortKindGameTests::busRechecksUndoSide);
         test("port_kind_bus_rollback_marks_port", PortKindGameTests::busRollbackMarksPort);
+        test("port_kind_bus_rereads_faces", PortKindGameTests::busRereadsFaces);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             test("mekanism_port_import_tank", PortKindGameTests::mekanismImport);
             test("mekanism_port_logic_export_tank", PortKindGameTests::mekanismExport);
@@ -322,6 +323,37 @@ public final class PortKindGameTests {
                     store.noInserts = true;
                     int executes = store.executes;
                     helper.assertValueEqual(extract(network, key, 1_000, true), 0L, "refused");
+                    helper.assertValueEqual(store.executes, executes, "nothing moved");
+                    helper.assertValueEqual(store.amount, 4_000, "the store unchanged");
+                }).thenSucceed();
+    }
+
+    /**
+     * A store whose configured faces the bus knows (every face takes): a take is undone through them. Its configuration
+     * then changes to take nothing on any face, so the rolled-back take's undo fails; the bus reads the faces again and
+     * refuses the next take before anything moves, rather than trusting the faces it read first.
+     */
+    private static void busRereadsFaces(GameTestHelper helper) {
+        ForeignBus.network(helper);
+        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 5_000, false);
+        store.facesIn = 0b111111;
+        store.facesOut = 0b111111;
+        PortBlockEntity bus = ForeignBus.bus(helper);
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, KEY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, ForeignBus.CONTROLLER).contents().amount(key), 5_000L,
+                        "indexed"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        helper.assertValueEqual(network.extract(key, 1_000, transaction), 1_000L, "taken");
+                        store.noInserts = true;
+                        store.facesIn = 0;
+                    }
+                    helper.assertValueEqual(bus.worker().storage().stranded(key), 1_000L, "the undo failed");
+                    int executes = store.executes;
+                    helper.assertValueEqual(extract(network, key, 500, true), 0L, "refused by the new faces");
                     helper.assertValueEqual(store.executes, executes, "nothing moved");
                     helper.assertValueEqual(store.amount, 4_000, "the store unchanged");
                 }).thenSucceed();
