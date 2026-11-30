@@ -1053,3 +1053,12 @@ Facts found while working on the guide that are not about GuideME:
 - Functional Storage drawers (`functionalstorage:oak_1`, `oak_4`, ...): the item handler is the old `IItemHandler` (`BigInventoryHandler`) with stacks past the stack size and slot limits over a million with netherite upgrades (`FunctionalStorage.STORAGE_UPGRADES.get(StorageTier.NETHERITE)`, `VOID_UPGRADE`; `DrawerTile.getStorageUpgrades()`/`getUtilityUpgrades().setStackInSlot`, then `recalculateUpgrades()`). A void drawer takes the whole store.
 - Sophisticated Storage (all rights reserved; tests use ids, capabilities and two reflective calls only): blocks `sophisticatedstorage:chest`, `netherite_chest` (132 slots with the default upgrade slots); upgrade items `stack_upgrade_omega_tier`, `filter_upgrade`, `void_upgrade`; `StorageBlockEntity.getStorageWrapper().getUpgradeHandler()` is an `ItemStackHandler`. A placed backpack (`sophisticatedbackpacks:backpack`) has no slots until `BackpackBlockEntity.setBackpack(ItemStack)`. With a stack upgrade a chest holds 50,000 of an item in 27 slots.
 - A store the foreign block refuses goes to the next device, so a test that wants the chest to take it gives the bus priority 10 over the test drive, and checks chest plus drive. With Titanium or Sophisticated loaded the mock-player GameTests (`logic_*`, `guide_advancements` and a few more) fail on the mods' payloads, and with Sophisticated loaded `DisplayGameTests.viewerLeavesDimension` crashes the server (the mock player has no connection); read only the `*_bus_*` results of those runs.
+
+## GameTest timing (verified 2026-11-30, 1.21.1)
+
+- GameTest ticks run unthrottled (a 100-tick test can finish in well under a second), so a test's tick limit is not a
+  time limit for work on another thread (worker pool jobs, entity loading of a forced chunk). Such a wait sleeps a few
+  ms per `thenWaitUntil` poll and gets a generous tick limit (`worker_pool_commits_on_server_thread`,
+  `pipe_showcase_builds_and_clears`); both left `.github/flaky-tests.txt` with this.
+- `NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(player))` in a GameTest runs the mods' logout
+  subscribers (used by `crafting_terminal_viewer_transfer` for `CraftingGridMenus.forget`).

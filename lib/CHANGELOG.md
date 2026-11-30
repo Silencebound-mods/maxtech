@@ -6,13 +6,54 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+## [0.22.0] - unreleased
+
+### Changed
+- **Api** Lib 0.22.0 is built for Minecraft 1.21.1 and NeoForge 21.1 (Java 21) instead of 26.1.2. Lib's api types keep
+  their names and signatures, but the Minecraft and NeoForge types they name are 1.21.1's; where 1.21.1 lacks a 26.1
+  type, Lib's compatibility layer stands in with the 26.1 name under `dev.silencebound.maxtech.lib.shim` (transfer
+  api, saving's `ValueInput`/`ValueOutput`, GUI input events, GameTest registration, vanilla helpers). Those packages
+  are internal, not api, and may change in any release; addons that name them, as the api's signatures force for the
+  transfer types, recompile against each Lib minor. The vendored transfer api (`lib.shim.transfer`, LGPL-2.1-only)
+  ships as a nested jar in Lib's jar; the api and sources jars carry its licence and notice. Not on 1.21.1: Lib's JEI
+  plugin for machine recipes, the guide website export and the screenshot harness.
+
+### Fixed
+- Addon conduits with a look (Farms' lab tube) drew as the missing model on 1.21.1: Lib served the 26.1 block state format. It now serves a block state naming `<modid>:block/<name>` and that block model with the conduit loader, and no longer serves `items/<name>.json`, which 1.21.1 does not read.
+- `ConduitItemModels.shell` draws the item at 0.65 in GUI views instead of 0.9, so the full-length tube piece no longer fills the slot.
+
+## [0.21.0] - unreleased
+
 ### Added
 - **Api** `NetworkManager.unload(ServerLevel)` (`@ApiStatus.Internal`, Lib 0.23.0): Lib calls it when a level unloads, so that level's networks are dropped. Addons need not call it.
 - **Api** Item filter editor for toolkit menus (experimental, Lib 0.21.0): `SlotFilter<K>` (new package `lib.api.filter`) holds ghost slots and tag slots in a fixed shape with allow/deny and a components flag, matches without allocating and saves with `SlotFilter.codec(kind, slots, tags)`, keeping items whose mod is gone. `MenuDefinition.Builder.filter(slots, tags, getter, setter)` returns a `FilterValue`, `Layout.filter(value, columns)` shows it: click a ghost slot with an item to name it, right-click to clear; tag slots step through the carried item's tags; two toggles. The server checks every edit against the shape and its own copy of the cursor, keeps components only while the filter matches them and refuses components over 2 KB. JEI drags onto ghost slots work through a new serverbound payload. `MenuValueView.filter`, `MenuValues.Reader.filter` and the `MenuTesting.Session` filter methods are new interface methods, and `Layout.Filter` is a new layout record, so exhaustive switches over `Layout` need a case for it. The toolkit demo machine has a filter.
+
+### Fixed
+- A machine whose step the scheduler budget deferred lost the MU the network delivered on the skipped tick, so a busy server's machines used more energy per recipe; `MachineProcess` now counts the flow of every tick, and MU a run got beyond its need goes to the next run (saved as `paid`).
+
+## [0.20.0] - unreleased
+
+### Added
 - **Api** `MachineProcess.Builder.recipeAdjuster(UnaryOperator<MachineRecipe>)` and `MachineRecipeLookup(type, adjuster)` and `MachineRecipeViews.register(type, machine, adjuster)` (experimental, Lib 0.20.0): a machine changes each recipe of its type before it is matched, so a mod's config sets a recipe's amounts, duration or energy while the recipe data still says what is made. The adjuster runs on lookups only (input or mode changes), a changed config applies from the next one, and recipe viewers show the adjusted numbers.
+
+## [0.19.0] - unreleased
+
+### Added
 - **Api** `PerfBudget` moved from the internal `lib.neoforge.perf` to the NeoForge api, `lib.neoforge.api.perf` (experimental, Lib 0.19.0), so addons on the api jars write `perf_*` GameTests with the same budgets, retry and busy-machine rules. Code that imported the old package imports the new one; nothing else changed.
+
+## [0.18.0] - unreleased
+
+### Added
 - **Api** Tooltip previews and comparison (`lib.api.text`, experimental, Lib 0.18.0): `TooltipBuilder.preview(stacks, kinds)` draws up to 12 `TooltipStack`s (items or fluids) six to a row with short amounts and "+N more" (text views: a "name: amount" line each); `comparesAs(group)` with `compare(stat, value[, higherIsBetter])` on a row shows, while the player holds another item of the group on the cursor or in the main hand, the signed difference after that row in green or red and a dim "Compared with held" line. New section `TooltipSection.CONTENTS` between stats and state, so exhaustive switches over `TooltipSection` need a case for it; `TooltipLayout.Row` gained `Preview`.
+
+## [0.17.0] - unreleased
+
+### Added
 - **Api** Recipe viewers and scripts for machine recipes (`lib.api.recipe`, experimental, Lib 0.17.0): `MachineRecipeViews.register(type, machineItem)` gives a `MachineRecipeType` a JEI category (title `recipe_category.<mod>.<type>`, the machine as icon and catalyst, item and fluid slots, MU per tick, duration, total, mode, chance and catalyst tooltips) and syncs its recipes to clients, with no JEI code in the mod; `MachineRecipeType.all()` lists every defined type. Lib's KubeJS plugin registers a schema for every `MachineRecipeType` (`event.recipes.<mod>.<type>(duration)` plus `.energyPerTick`, `.inputs`, `.tankInputs`, `.outputs`, `.tankOutputs`, `.mode`). Storage's JEI pages now use the same category class; they look as before.
+
+## [0.16.0] - unreleased
+
+### Added
 - **Api** Tooltip builder (`lib.api.text`, experimental, Lib 0.16.0): `Tooltips.builder([theme])` with `section`, `line`, `stat` (icon line, or label and right-aligned value), `bar` (storage, energy, progress), `fluidBar`, `state`, `tier` and `detail(SHIFT|CTRL, ...)`, then `appendTo(lines)` from `appendHoverText`. Text-only views get every row as a plain line; the drawn tooltip shows groups in a fixed order (headers with three or more groups), glyph icons, bars under their line, tier pips, a "Hold Shift for details" hint and, with a theme, the accent frame. New client option `tooltips.accentFrame` (on).
 - **Api** `MachineProcess` (`lib.api.machine`, experimental, ADR-0019): a machine's working loop, composed into its own block entity. It runs `MachineRecipeType` recipes as one scheduler task that sleeps without a recipe, with full outputs, without energy and while redstone keeps it off; a run starts only with room for every output (chance outputs included), pays its `energy_per_tick` through an `EnergyEndpoint` consumer, and finishes in one transaction that takes the inputs and puts out every output or nothing. Progress, recipe and mode are saved; a recipe gone after a reload resets the run and keeps the items. `MachineStatus` is the `MenuStatus` it reports, with Lib's English names. See `docs/api/machine-process.md`.
 - `/maxtech_lib profile [seconds]` and `/maxtech_lib profile stop` (permission level 2): samples Lib's level schedulers and networks for 10 s by default (up to 300) and prints scheduler and network time per tick, scheduler time by mod, the ten most expensive task classes and network types, the largest networks and the total task runs. Off, it costs one static read per task run. Internal hooks for it: `TaskScheduler.setRunListener`, `NetworkType.types()`, `NetworkManager.existingGraph`, `NetworkGraph.isProfiling()`/`acquireProfiling()`/`releaseProfiling()`, `LevelTasks.acquireProfiling()` (all `@ApiStatus.Internal`).
@@ -150,6 +191,37 @@ Api changes are marked **Api**.
   on horizontal pieces and a full column on vertical ones, the flowing texture along the flow from the upstream side
   and a second lane flowing back. **Api** `ConduitLook.Shell` gains optional `inset` and `lane_width` fields;
   `ConduitQuad` gains `lightEmission` (existing constructors kept).
+
+### Changed
+- The Accent style's background is a bit darker (owner request): `Accent.GRAPHITE` 0xFF25292D to 0xFF1C2023, `BEVEL` 0xFF343A3F to 0xFF2C3135 and `SLOT` 0xFF15181B to 0xFF101215, so slots stay darker than the panel and the bevel still reads; TEXT and LABEL on the panel stay above 4.5:1.
+- **Api** `Layout.Value`'s canonical constructor gained a fourth component, `@Nullable IntValue shownWhenNonZero`
+  (null: always shown); code that built `new Layout.Value(value, key, width)` directly passes `null` or uses
+  `Layout.value(...)`, and record patterns on `Layout.Value` take four components.
+- **Api** `ConduitContents` holds a resource of any kind (`Optional<KindKey<?>> resource`) instead of a fluid; build
+  fluid contents with `ConduitContents.ofFluid`, read them with `fluid()`. Fluid contents save as before; contents of
+  other kinds save their kind and key, are not drawn yet, and load empty when their kind's mod is gone.
+  `KindKey.STREAM_CODEC` is now `CLIENTBOUND_STREAM_CODEC`.
+- **Api** Tank menu values and `AccentTank` take any resource kind: `MenuValues.Builder.kindTank` (a `KindKey` of any
+  kind) and `tank(kind, ...)` (one kind, by getters or over a Lib `ResourceTank`) next to the fluid `tank`;
+  `MenuValueView.resource` reads any tank, `fluid` only fluid tanks. Unknown contents arrive as `UnknownResource` and
+  the gauge shows them as "Unknown" with the saved amount. `AccentTank`'s new constructor takes kind keys and draws
+  with the kind's `ResourceLook` (only the well for a kind without one); amounts show in the kind's unit.
+  `MenuValueView.kind(TankValue)` gives the declared kind (null for any kind) so a screen can pick the empty unit;
+  `ResourceTank.unknownAmount()` (default 0) lets the menu show the saved amount of any tank's unknown contents.
+- **Api** Conduit contents of any resource kind are drawn, with the kind's client look: `ResourceLook` and
+  `ResourceLooks` (`lib.api.client.resource`, client only, experimental) give a kind its sprites, tint, name and
+  light; `FluidLook` is now the fluid kind's look (registered by Lib, `FluidLook.install` is gone). Packed contents
+  hold a session look index instead of the fluid's registry id: `ConduitContents.packed()` and `packedFluidId` are
+  replaced by Lib's own packing and `packedLookIndex`.
+
+### Fixed
+- Saved data written by a 1.21.1 world loads after the upgrade to 26.1: `LegacySavedData.computeIfAbsent` (`lib.save`,
+  internal) reads `<namespace>_<path>.dat` from 1.21.1's data folder when the 26.1 file is missing, writes the new file
+  and renames the old one to `.dat.migrated`.
+
+## [0.15.0] - unreleased
+
+### Added
 - **Api** Conduit contents (`lib.api.conduit.ConduitContents`, experimental, for Farms FM1): a shared meaning for
   what a conduit shows inside it (fluid, fill step 0..4, upstream side, second lane), set with
   `ConduitHost.setContents` on the server and read with `ConduitView.contents()`. Saved and synced as `contents` only
@@ -226,6 +298,12 @@ Api changes are marked **Api**.
   model. Saved and synced as `render_value` only when non-zero and only on change; Lib's looks ignore it.
 
 ### Changed
+- **Api** The Accent widget set is api (`lib.api.client.gui`, client only, experimental, ADR-0016): `Accent`,
+  `AccentButton`, `IconButton`, `Icon`, `AccentPanel`, `AccentInset`, `AccentRow`, `AccentReadout`, `AccentTag`,
+  `AccentStatus`, `AccentTabRow`, `AccentToast`, `ScrollBar`, `TextScale`, `TextFit` and `LayoutCheck` moved from
+  `lib.client.gui`, `lib.client.gui.accent` and `lib.text` with the same names and drawing, so addons on the api jar
+  draw the same look; `TextScale` gained an internal setter for the text size option, and `TextFit`, which is pure
+  Java, lives in `lib.api.text`. Side tabs, `ScreenComponents` and the editor pieces stay internal.
 - Config lang keys use the full path (`maxtech_lib.configuration.overlay.detailLevel`); the old last-segment keys are
   gone.
 - The accessibility option is now called "Cable colour labels"; the word "conduit" no longer appears in player-facing text.
@@ -233,6 +311,10 @@ Api changes are marked **Api**.
   network's lines moved to the details.
 - The task scheduler no longer allocates on ticks where a group's queue fills and drains, and a key registry interns
   with one hash probe and shrinks once after a large release instead of at every halving.
+
+### Fixed
+- A client with Lib but no mod that adds conduit blocks (Lib alone, or Lib with Farms) crashed at startup: the
+  facade tint extension was registered with no blocks, which NeoForge refuses.
 
 ### Removed
 - The device-casing GUI pieces (`lib.client.gui.casing`, client only, not api) and `/maxtech_lib gui_demo`: nothing

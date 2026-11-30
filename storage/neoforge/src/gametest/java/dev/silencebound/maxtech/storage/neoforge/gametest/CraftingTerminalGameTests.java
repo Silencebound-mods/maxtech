@@ -57,7 +57,9 @@ import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -431,6 +433,9 @@ public final class CraftingTerminalGameTests {
             helper.assertTrue(!CraftingGridMenus
                     .receive(new CraftingGridMenus.Transfer(menu.containerId, table(), false), player),
                     "a second payload in one tick");
+            helper.assertTrue(CraftingGridMenus.remembers(player.getUUID()), "the transfer time is kept");
+            NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(player));
+            helper.assertTrue(!CraftingGridMenus.remembers(player.getUUID()), "the transfer time goes at logout");
             player.containerMenu = player.inventoryMenu;
             menu.removed(player);
         }).thenSucceed();
