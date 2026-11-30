@@ -8,7 +8,7 @@ import org.jetbrains.annotations.ApiStatus;
 
 /**
  * The {@link EnergyScheduler} of each server level, which Lib ticks at the end of the level's tick. A host forms its
- * energy networks with {@code EnergyNetworks.of(level).createNetwork()}. Schedulers die with the server; a host makes
+ * energy networks with {@code EnergyNetworks.of(level).createNetwork()}. Schedulers die with their level; a host makes
  * its networks again when its level loads. Server thread only.
  */
 public final class EnergyNetworks {
