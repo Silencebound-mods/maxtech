@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.cell;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
+import java.util.Optional;
 import java.util.function.LongSupplier;
 
 /**
@@ -45,5 +46,13 @@ public class CellType {
     /** The kind of key this type stores. */
     public ResourceKind<?> kind() {
         return kind;
+    }
+
+    /**
+     * The lang key of a line the cell item's tooltip adds about what this type refuses beyond other kinds; empty (the
+     * default) for none. Asked on the client when a tooltip is built.
+     */
+    public Optional<String> noteKey() {
+        return Optional.empty();
     }
 }

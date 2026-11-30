@@ -49,5 +49,5 @@ Larger cells are built in the [cell workbench](workbench.md).
 
 With Mekanism, a <ItemLink id="maxtech_storage:chemical_controller_chip" /> (crafted with an osmium ingot) makes a
 chemical cell: gases, infusion types, pigments and slurries, 1 byte per
-<Config key="cells.chemicalMbPerByte" unit="mB" />. Without Mekanism the cell keeps its chemicals until Mekanism is
-back.
+<Config key="cells.chemicalMbPerByte" unit="mB" />. Radioactive chemicals stay in Mekanism's own storage.
+Storage blocks and item or fluid cells take no chemicals. Without Mekanism the cell keeps its chemicals until Mekanism is back.

@@ -140,6 +140,11 @@ public class StorageCellItem extends Item {
                 parts.line(Component.translatable(ADDONS_KEY, Component.translatable(addon.getDescriptionId()))
                         .withStyle(ChatFormatting.DARK_AQUA));
             }
+            CellType type = CellTypes.byId(data.type());
+            if (type != null) {
+                type.noteKey().ifPresent(
+                        note -> parts.line(Component.translatable(note).withStyle(ChatFormatting.DARK_GRAY)));
+            }
             if ((data.has(CellAddon.PARTITION) || data.has(CellAddon.VOID_OVERFLOW)) && !data.filter().isBlank()) {
                 parts.line(Component
                         .translatable(filterKey(data.filter()),

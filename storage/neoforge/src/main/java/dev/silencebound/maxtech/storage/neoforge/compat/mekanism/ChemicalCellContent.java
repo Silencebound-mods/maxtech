@@ -10,7 +10,6 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellType;
 import dev.silencebound.maxtech.storage.cell.CellTypes;
 import dev.silencebound.maxtech.storage.cell.ControllerChipItem;
-import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.core.registries.Registries;
@@ -46,8 +45,7 @@ public final class ChemicalCellContent {
      */
     public static final RegistryEntry<CellType, CellType> TYPE = Registrars
             .create(MaxtechStorage.MOD_ID, CellTypes.REGISTRY_KEY)
-            .register("chemical", () -> new CellType(ResourceKinds.byId(KIND).orElse(UnknownResource.KIND),
-                    StorageServerConfig.CELL_CHEMICAL_MB_PER_BYTE));
+            .register("chemical", () -> new ChemicalCellType(ResourceKinds.byId(KIND).orElse(UnknownResource.KIND)));
 
     /** Like the fluid chip, with an osmium ingot for the bucket; also brings the small chemical cell's recipe. */
     public static final RegistryEntry<Item, ControllerChipItem> CHEMICAL_CONTROLLER_CHIP = ModContent.CONTENT
@@ -66,6 +64,7 @@ public final class ChemicalCellContent {
 
     static {
         ModContent.CONTENT.translation(CellTypes.translationKey(TYPE.id()), "Chemical");
+        ModContent.CONTENT.translation(ChemicalCellType.NO_RADIOACTIVE_KEY, "No radioactive chemicals");
     }
 
     private ChemicalCellContent() {

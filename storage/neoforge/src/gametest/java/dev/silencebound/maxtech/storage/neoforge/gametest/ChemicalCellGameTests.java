@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.lib.api.resource.KindTags;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
+import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -24,6 +25,9 @@ import dev.silencebound.maxtech.storage.cell.CellContents;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.CellType;
+import dev.silencebound.maxtech.storage.drive.CellTransfer;
+import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
+import dev.silencebound.maxtech.storage.drive.DriveMenu;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.storageblock.StorageBlockContent;
@@ -32,6 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -42,6 +47,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -81,6 +87,9 @@ public final class ChemicalCellGameTests {
             test("mekanism_cell_refuses_beyond_capacity", ChemicalCellGameTests::refusesBeyondCapacity);
             test("mekanism_cell_rollback", ChemicalCellGameTests::rollback);
             test("mekanism_cell_restores_kept_chemicals", ChemicalCellGameTests::restoresKept);
+            test("mekanism_cell_destroyed_keeps_chemicals", ChemicalCellGameTests::destroyedKeepsChemicals);
+            test("mekanism_cell_refuses_radioactive", ChemicalCellGameTests::refusesRadioactive);
+            test("mekanism_cell_transfer_stops_on_chemicals", ChemicalCellGameTests::transferStopsOnChemicals);
         } else {
             test("chemical_cell_without_mekanism", ChemicalCellGameTests::withoutMekanism);
         }
@@ -397,6 +406,86 @@ public final class ChemicalCellGameTests {
         helper.assertValueEqual(cell.amount(hydrogen), KEPT_HYDROGEN, "the kept hydrogen is back");
         helper.assertValueEqual(cell.usedBytes(), KEPT_HYDROGEN_BYTES, "at the bytes it reserved");
         helper.assertValueEqual(CellGameTests.extract(cell, hydrogen, KEPT_HYDROGEN), KEPT_HYDROGEN, "and extracts");
+        helper.succeed();
+    }
+
+    /**
+     * A destroyed cell's items and fluids go to the recovery bin ({@code takeAll}); its chemicals, which the bin cannot
+     * take, stay in the cell's save data instead of being deleted with it.
+     */
+    private static void destroyedKeepsChemicals(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        CompoundTag contents = hydrogenContents();
+        contents.remove("bytes");
+        ListTag keys = Nbt.getListOrEmpty(contents, "keys");
+        keys.add(KindKey.CODEC.encodeStart(ops, COBBLE).getOrThrow());
+        contents.putIntArray("indices", new int[]{0, 1});
+        contents.putLongArray("counts", new long[]{KEPT_HYDROGEN, 40});
+        storage.loadSavedCellForTests(ops, entry(id, contents));
+        helper.assertValueEqual(storage.amount(id, hydrogen), KEPT_HYDROGEN, "hydrogen before");
+        List<KindKey<?>> handed = new ArrayList<>();
+        helper.assertTrue(storage.takeAll(id, (key, amount) -> handed.add(key)), "take all refused");
+        helper.assertValueEqual(handed, List.<KindKey<?>>of(COBBLE), "only cobblestone to the bin");
+        helper.assertTrue(storage.contains(id), "the cell is still saved");
+        helper.assertValueEqual(storage.amount(id, hydrogen), KEPT_HYDROGEN, "hydrogen kept");
+        helper.assertValueEqual(storage.amount(id, COBBLE), 0L, "cobblestone taken");
+        Codec<CellStorage> codec = CellStorage.TYPE.codec();
+        CellStorage loaded = codec.parse(ops, codec.encodeStart(ops, storage).getOrThrow()).getOrThrow();
+        helper.assertValueEqual(loaded.amount(id, hydrogen), KEPT_HYDROGEN, "hydrogen after a save");
+        helper.succeed();
+    }
+
+    /**
+     * Emptying a chemical cell into the network ends at once with {@link CellTransfer#UNMOVABLE}, which the drive
+     * screen explains, instead of retrying a move the network refuses; the chemicals stay in the cell.
+     */
+    private static void transferStopsOnChemicals(GameTestHelper helper) {
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        BlockPos controller = NetworkGameTests.controller(helper, 1);
+        DriveBlockEntity drive = CellGameTests.drive(helper, NetworkGameTests.at(2));
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "chemical_transfer_owner");
+        drive.setOwner(OwnerRecord.of(owner));
+        drive.insertCell(CellGameTests.cell(ChemicalCellContent.TYPE.id(), 1));
+        helper.startSequence().thenWaitUntil(() -> {
+            CellGameTests.mounted(helper, drive, 0);
+            helper.assertTrue(drive.network() != null, "not in a network");
+        }).thenExecute(() -> {
+            NetworkGameTests.power(helper, controller, 10_000);
+            CellInventory cell = CellGameTests.mounted(helper, drive, 0);
+            helper.assertValueEqual(CellGameTests.insert(cell, hydrogen, 4_000), 4_000L, "hydrogen");
+            DriveMenu menu = DriveMenu.forDrive(1, owner.getInventory(), drive);
+            helper.assertTrue(menu.clickMenuButton(owner, DriveMenu.transferButton(0, CellTransfer.EMPTY)),
+                    "the owner's click");
+        }).thenWaitUntil(() -> helper.assertValueEqual(drive.transfer().mode(0), CellTransfer.NONE, "still emptying"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(drive.transfer().result(0), CellTransfer.UNMOVABLE, "result");
+                    CellInventory cell = CellGameTests.mounted(helper, drive, 0);
+                    helper.assertValueEqual(cell.amount(hydrogen), 4_000L, "hydrogen stays");
+                    helper.assertTrue(!cell.draining(), "the cell still refuses inserts");
+                }).thenSucceed();
+    }
+
+    /**
+     * A chemical cell refuses radioactive chemicals (nuclear waste, polonium), which belong in Mekanism's shielded
+     * storage, and still takes ordinary ones; its item's tooltip says so.
+     */
+    private static void refusesRadioactive(GameTestHelper helper) {
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        CellType type = chemicalType();
+        CellStorage storage = new CellStorage();
+        CellInventory cell = mount(storage, storage.newId(), type);
+        for (String id : List.of("mekanism:nuclear_waste", "mekanism:spent_nuclear_waste", "mekanism:polonium",
+                "mekanism:plutonium")) {
+            KindKey<?> radioactive = chemical(helper, id);
+            helper.assertFalse(type.accepts(radioactive), id + " accepted");
+            helper.assertValueEqual(CellGameTests.insert(cell, radioactive, 1_000), 0L, id + " inserted");
+        }
+        helper.assertTrue(type.accepts(hydrogen), "hydrogen refused");
+        helper.assertValueEqual(CellGameTests.insert(cell, hydrogen, 1_000), 1_000L, "hydrogen inserted");
+        helper.assertTrue(type.noteKey().isPresent(), "no tooltip note");
         helper.succeed();
     }
 }

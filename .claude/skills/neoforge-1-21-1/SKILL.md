@@ -1073,6 +1073,10 @@ Facts found while working on the guide that are not about GuideME:
 - MIT licence; the main jar (`mekanism:Mekanism:<v>`, no classifier) is a mod with no required dependencies (JEI optional), so `runtimeOnly` of it alone loads Mekanism in dev runs. ModMaven serves the jars and a POM but no Gradle module file.
 - In 10.7.11+ most `Chemical`-object api is deprecated for removal (`Chemical.CODEC`, `STREAM_CODEC`, `is(TagKey)`, `getAsHolder()`, `isEmptyType()`, `MekanismAPI.EMPTY_CHEMICAL`, `EMPTY_CHEMICAL_NAME`); with `-Werror` the removal warning fails the build. Not deprecated: `MekanismAPI.CHEMICAL_REGISTRY` (a `DefaultedRegistry<Chemical>` with intrusive holders, default `EMPTY_CHEMICAL_KEY`), `CHEMICAL_REGISTRY_NAME`, `EMPTY_CHEMICAL_KEY`, `Chemical.getIcon()` (a texture on the block atlas; Mekanism draws it with `getTextureAtlas(TextureAtlas.LOCATION_BLOCKS)`), `getTint()` (RGB), `getTextComponent()`.
 - `CHEMICAL_REGISTRY.byNameCodec()` fails on an unregistered id (like the item registry); `getKey(chemical)` returns the default key for an unregistered value; `wrapAsHolder(chemical).is(TagKey)` tests a chemical tag without allocating. Chemical tags live at `data/<ns>/tags/mekanism/chemical/` (`mekanism:gaseous` holds hydrogen and oxygen, not redstone). `ByteBufCodecs.registry(CHEMICAL_REGISTRY_NAME)` sends a chemical (the registry is synced).
+- `Chemical.isRadioactive()` (since 10.5.15, not deprecated) reads the radioactivity Mekanism fills from its data
+  map; in a GameTest server `mekanism:nuclear_waste`, `spent_nuclear_waste`, `polonium` and `plutonium` are radioactive
+  and hydrogen is not (`mekanism_cell_refuses_radioactive`). A class naming `Chemical` loads lazily, so code without
+  Mekanism is safe as long as the call is only reached for keys of the chemical kind.
 - GameTests with Mekanism loaded: its `CommonPlayerTracker` sends payloads from player events (`reset_client` to all
   players on log out, `player_radiation` on a dimension change, `player_data` on start tracking) without checking the
   client listens, so a mock connection needs them as ad hoc channels (`GameTestHelpers.allowModPayloads`), and a player

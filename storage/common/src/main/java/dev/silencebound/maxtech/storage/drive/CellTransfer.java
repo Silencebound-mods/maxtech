@@ -27,7 +27,8 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
  * <ul>
  * <li>Emptying: the cell is {@linkplain CellInventory#setDraining draining} for the whole transfer, so neither the
  * transfer's inserts nor anyone else's go back into it. It ends {@link #FINISHED} once the cell is empty, or
- * {@link #BLOCKED} after a pass over the cell's kinds that moved nothing (the network has no room for the rest).</li>
+ * {@link #BLOCKED} after a pass over the cell's kinds that moved nothing (the network has no room for the rest), or
+ * {@link #UNMOVABLE} when only kinds the network does not move yet (chemicals) are left; a pass skips those.</li>
  * <li>Filling: the cell holds its extracts only around the transfer's own network extract, so that takes from the other
  * providers. A pass goes over the network's kinds as they were when it started; the cell's own rules (type, bytes,
  * partition, bulk) decide what it takes, so a partitioned cell takes only what its filter allows. It ends
@@ -50,6 +51,11 @@ public final class CellTransfer {
      * Result of a transfer that ended because a whole pass moved nothing: no room in the network, or nothing to take.
      */
     public static final int BLOCKED = 2;
+    /**
+     * Result of an emptying that ended with only kinds left that the network does not move (chemicals before their
+     * ports): they stay in the cell.
+     */
+    public static final int UNMOVABLE = 3;
     private static final int BITS = 2;
     private static final int MASK = (1 << BITS) - 1;
 
@@ -75,7 +81,10 @@ public final class CellTransfer {
         return slots[slot].mode;
     }
 
-    /** {@link #NONE}, {@link #FINISHED} or {@link #BLOCKED}: how {@code slot}'s last transfer ended; not saved. */
+    /**
+     * {@link #NONE}, {@link #FINISHED}, {@link #BLOCKED} or {@link #UNMOVABLE}: how {@code slot}'s last transfer ended;
+     * not saved.
+     */
     public int result(int slot) {
         return slots[slot].result;
     }
@@ -210,7 +219,10 @@ public final class CellTransfer {
 
         @Override
         public void visit(KindKey<?> key, long amount) {
-            collecting.add(key);
+            // Kinds the network does not move would only stall the pass; they stay in the cell.
+            if (StorageKeys.movable(key)) {
+                collecting.add(key);
+            }
         }
 
         @Override
@@ -251,7 +263,7 @@ public final class CellTransfer {
             while (budget > 0 && state.mode != NONE) {
                 if (state.cursor >= state.keys.size()) {
                     if (state.started && !state.moved) {
-                        end(slot, finished(state.mode, cell) ? FINISHED : BLOCKED);
+                        end(slot, finished(state.mode, cell) ? FINISHED : stopped(state.mode, cell));
                         return budget;
                     }
                     if (finished(state.mode, cell)) {
@@ -260,7 +272,7 @@ public final class CellTransfer {
                     }
                     startPass(state, cell, transfer.network());
                     if (state.keys.isEmpty()) {
-                        end(slot, BLOCKED);
+                        end(slot, stopped(state.mode, cell));
                         return budget;
                     }
                 }
@@ -299,6 +311,19 @@ public final class CellTransfer {
                 }
             }
         }
+    }
+
+    /**
+     * Why a transfer that is not finished stopped: {@link #UNMOVABLE} for an emptying cell that holds only kinds the
+     * network does not move, else {@link #BLOCKED}. Walks the cell once, when a transfer ends.
+     */
+    private static int stopped(int mode, CellInventory cell) {
+        if (mode != EMPTY) {
+            return BLOCKED;
+        }
+        boolean[] movable = new boolean[1];
+        cell.forEachStored((key, amount) -> movable[0] |= StorageKeys.movable(key));
+        return movable[0] || cell.kinds() - cell.keptKinds() == 0 ? BLOCKED : UNMOVABLE;
     }
 
     private static boolean finished(int mode, CellInventory cell) {
