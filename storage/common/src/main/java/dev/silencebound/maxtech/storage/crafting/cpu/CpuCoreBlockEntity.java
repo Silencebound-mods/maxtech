@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -59,6 +60,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implements JobQueue.Cpu, ChannelFree {
     private static final String JOB = "job";
+    private static final String RETURNING = "returning";
 
     private final CpuTier tier;
     private CpuCluster.Scan cluster = new CpuCluster.Scan(0, 0, 0, false);
@@ -71,7 +73,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     private final ObjectArrayList<KindKey<?>> listened = new ObjectArrayList<>();
     private boolean resumeCheck;
     private boolean registered;
-    /** Whether the job ended but storage has had no room yet for fluids the CPU holds; not saved. */
+    /** Whether the job ended but storage has had no room yet for fluids the CPU holds; saved, for the glance. */
     private boolean returning;
     /** The network whose fill this core watches while returning, or null. */
     private @Nullable NetworkState watchedFill;
@@ -165,7 +167,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     private void finishCancel(ServerLevel server, UUID id, boolean broken) {
         CraftingJob current = CraftingJobs.get(server).get(id);
         JobRun run = CraftingRuns.get(server).get(id);
-        if (current != null && run != null && !returnItems(server, run, broken)) {
+        if (current != null && run != null && !returnItems(server, run, broken, false)) {
             JobQueue.holdCancel(server, current, run);
             return;
         }
@@ -222,7 +224,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             JobQueue.unregister(server, this);
             registered = false;
         }
-        stopReturning();
+        watchFill(null);
         super.setRemoved();
     }
 
@@ -252,9 +254,11 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     /**
      * Puts the run's buffer into the job's network, or this core's, and drops the items neither takes. Returns whether
      * the buffer is empty now; the fluids storage refused stay in it and the core watches for room, unless the core is
-     * {@code broken}: then they go to the target network's recovery bin, or are lost without one.
+     * {@code broken}: then they go to the target network's recovery bin, or are lost without one. With
+     * {@code keepItems} (a partial job, which may still go on) refused items stay too while any fluid is held, and drop
+     * only once storage has taken the fluids.
      */
-    private boolean returnItems(ServerLevel server, JobRun run, boolean broken) {
+    private boolean returnItems(ServerLevel server, JobRun run, boolean broken, boolean keepItems) {
         NetworkState target = JobDriver.network(server, run.origin());
         if (target == null) {
             target = network();
@@ -263,14 +267,17 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             stopReturning();
             return true;
         }
+        if (!broken && keepItems && holdsOtherThanItems(run)) {
+            hold(target);
+            return false;
+        }
         drop(server, JobDriver.drainItems(run));
         if (run.buffer().isEmpty()) {
             stopReturning();
             return true;
         }
         if (!broken) {
-            watchFill(target);
-            returning = true;
+            hold(target);
             return false;
         }
         Object2LongMap<KindKey<?>> left = JobDriver.drain(run);
@@ -283,6 +290,23 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         }
         stopReturning();
         return true;
+    }
+
+    private static boolean holdsOtherThanItems(JobRun run) {
+        for (KindKey<?> key : run.buffer().keySet()) {
+            if (key.kind() != ResourceKinds.ITEM) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void hold(@Nullable NetworkState target) {
+        watchFill(target);
+        if (!returning) {
+            returning = true;
+            setChanged();
+        }
     }
 
     private void drop(ServerLevel server, Object2LongMap<KindKey<?>> items) {
@@ -317,11 +341,17 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     }
 
     private void stopReturning() {
-        returning = false;
+        if (returning) {
+            returning = false;
+            setChanged();
+        }
         watchFill(null);
     }
 
-    /** Whether the CPU holds fluids of an ended job that storage has had no room for yet; server side. */
+    /**
+     * Whether the CPU holds fluids of an ended job that storage has had no room for yet; server side, saved, so the
+     * glance shows it right after a load.
+     */
     public boolean returning() {
         return returning;
     }
@@ -434,6 +464,9 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         UUID current = job;
         if (current != null) {
             output.store(JOB, UUIDUtil.CODEC, current);
+            if (returning) {
+                output.putBoolean(RETURNING, true);
+            }
         }
     }
 
@@ -441,6 +474,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     protected void loadSaved(ValueInput input) {
         super.loadSaved(input);
         job = input.read(JOB, UUIDUtil.CODEC).orElse(null);
+        returning = job != null && input.getBooleanOr(RETURNING, false);
     }
 
     /** The core's work on its network's scheduler. */
@@ -472,6 +506,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         if (current == null || run == null || current.state() != JobState.RUNNING) {
             job = null;
             setChanged();
+            stopReturning();
             JobQueue.assign(server);
             return StorageTask.WAIT;
         }
@@ -485,11 +520,11 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         int next = driver.run(server, current, run,
                 new JobDriver.Limits(stats.lanes(), stats.batch(), stats.muPerLane()), network(), gameTime);
         CraftingRuns.get(server).touched();
-        if (next == JobDriver.CANCELLED && !returnItems(server, run, false)) {
+        if (next == JobDriver.CANCELLED && !returnItems(server, run, false, false)) {
             JobQueue.holdCancel(server, current, run);
             return StorageTask.IDLE;
         }
-        if (next == JobDriver.PARTIAL && !returnItems(server, run, false)) {
+        if (next == JobDriver.PARTIAL && !returnItems(server, run, false, true)) {
             // Stays running until storage takes the fluids, then ends partial; new materials may let it go on.
             return StorageTask.IDLE;
         }

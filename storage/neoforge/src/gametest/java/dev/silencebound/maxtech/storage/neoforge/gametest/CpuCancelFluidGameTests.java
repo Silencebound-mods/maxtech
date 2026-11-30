@@ -16,10 +16,13 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.recovery.RecoveryBin;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuCoreBlockEntity;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.JobRun;
+import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
+import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.List;
@@ -28,6 +31,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
@@ -40,17 +44,27 @@ import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * A cancelled job whose CPU holds a fluid storage has no room for: the fluid stays in the CPU, which stays busy, until
- * storage has room; the items storage refuses drop as before; breaking the core puts the fluid in the controller's
- * recovery bin. A powered controller at x = 1, a test storage device at x = 2, a pattern host at x = 3 and a CPU core
- * at x = 4.
+ * storage has room (on a fill event or the task's backoff alone, part of it as room opens, across a reload); the items
+ * storage refuses drop as before; breaking the core puts the fluid in the controller's recovery bin. A partial job
+ * holding such a fluid keeps its items too until storage takes the fluid. A powered controller at x = 1, a test storage
+ * device at x = 2, a pattern host at x = 3 and a CPU core at x = 4.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CpuCancelFluidGameTests {
-    private static final String[] NAMES = {"cpu_cancel_keeps_fluid", "cpu_break_bins_fluid"};
+    private static final String[] NAMES = {"cpu_cancel_keeps_fluid", "cpu_break_bins_fluid", "cpu_cancel_backoff_retry",
+            "cpu_cancel_partial_fit", "cpu_cancel_survives_reload", "cpu_partial_holds_fluid"};
     private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
     private static final StackKey STICK = ItemKey.of(Items.STICK);
     private static final StackKey DIRT = ItemKey.of(Items.DIRT);
     private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final StackKey COAL = ItemKey.of(Items.COAL);
+    private static final StackKey TORCH = ItemKey.of(Items.TORCH);
+    private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+            List.of(in(PLANKS, 2)), List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
+    /** Four torches from coal, a stick and 100 mB of water. */
+    private static final CraftingPattern WET_TORCHES = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+            List.of(in(COAL, 1), in(STICK, 1), in(WATER, 100)), List.of(new PatternOutput(TORCH, 4, 1f)),
+            Optional.empty(), Optional.empty());
     /** Four sticks from two planks and 250 mB of water, one craft per dispatch on a bare tier-1 core. */
     private static final CraftingPattern WET_STICKS = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
             List.of(in(PLANKS, 2), in(WATER, 250)), List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(),
@@ -62,6 +76,10 @@ public final class CpuCancelFluidGameTests {
         CraftingTestContent.init();
         register(NAMES[0], CpuCancelFluidGameTests::cancelKeepsFluid);
         register(NAMES[1], CpuCancelFluidGameTests::breakBinsFluid);
+        register(NAMES[2], CpuCancelFluidGameTests::backoffRetry);
+        register(NAMES[3], CpuCancelFluidGameTests::partialFit);
+        register(NAMES[4], CpuCancelFluidGameTests::survivesReload);
+        register(NAMES[5], CpuCancelFluidGameTests::partialHoldsFluid);
     }
 
     private CpuCancelFluidGameTests() {
@@ -89,11 +107,13 @@ public final class CpuCancelFluidGameTests {
         final BlockPos core;
         final CraftingTestContent.Host host;
         final BlockPos cpu;
+        final TestStorage.TestDevice device;
         UUID job = new UUID(0, 0);
         int pushed;
 
-        Setup(BlockPos core, CraftingTestContent.Host host, BlockPos cpu) {
+        Setup(BlockPos core, CraftingTestContent.Host host, BlockPos cpu, TestStorage.TestDevice device) {
             this.core = core;
+            this.device = device;
             this.host = host;
             this.cpu = cpu;
         }
@@ -108,16 +128,20 @@ public final class CpuCancelFluidGameTests {
     }
 
     private static Setup setUp(GameTestHelper helper) {
+        return setUp(helper, List.of(WET_STICKS));
+    }
+
+    private static Setup setUp(GameTestHelper helper, List<CraftingPattern> patterns) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
-        NetworkGameTests.device(helper, NetworkGameTests.at(2));
+        TestStorage.TestDevice device = NetworkGameTests.device(helper, NetworkGameTests.at(2));
         BlockPos hostPos = NetworkGameTests.at(3);
         helper.setBlock(hostPos, CraftingTestContent.HOST.get());
         CraftingTestContent.Host host = GameTestHelpers.getBlockEntity(helper, hostPos, CraftingTestContent.Host.class);
-        host.setPatterns(List.of(WET_STICKS));
+        host.setPatterns(patterns);
         BlockPos cpu = NetworkGameTests.at(4);
         helper.setBlock(cpu, CpuContent.CORE_1.get());
-        return new Setup(core, host, cpu);
+        return new Setup(core, host, cpu, device);
     }
 
     private static CpuCoreBlockEntity cpu(GameTestHelper helper, Setup setup) {
@@ -200,5 +224,129 @@ public final class CpuCancelFluidGameTests {
             }
             helper.assertValueEqual(binned, 2000L - 250L * setup.pushed, "the water is in the recovery bin");
         }).thenSucceed();
+    }
+
+    private static long held(GameTestHelper helper, Setup setup) {
+        JobRun run = JobQueue.progress(helper.getLevel(), setup.job);
+        return run == null ? -1 : run.buffer().getLong(StorageKeys.of(WATER));
+    }
+
+    private static void extractDirt(NetworkState network, long amount) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            network.extract(DIRT, amount, transaction);
+            transaction.commit();
+        }
+    }
+
+    private static void assertReturned(GameTestHelper helper, Setup setup) {
+        helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(setup.job) == null, "the job ended");
+        CpuCoreBlockEntity cpu = cpu(helper, setup);
+        helper.assertTrue(cpu.job() == null && !cpu.returning(), "the CPU is free");
+        helper.assertValueEqual(setup.network().contents().amount(WATER), 2000L - 250L * setup.pushed,
+                "the water is back in storage");
+    }
+
+    /** Room again without any fill or network event: the task's backoff alone retries and the water goes back. */
+    private static void backoffRetry(GameTestHelper helper) {
+        Setup setup = setUp(helper);
+        startAndCancel(helper, setup).thenExecute(() -> extractDirt(setup.network(), TestStorage.DEVICE_CAPACITY))
+                .thenWaitUntil(() -> assertReturned(helper, setup)).thenSucceed();
+    }
+
+    /** Room for part of the water: that part goes back, the rest stays in the busy CPU; nothing is counted twice. */
+    private static void partialFit(GameTestHelper helper) {
+        Setup setup = setUp(helper);
+        long[] before = new long[1];
+        startAndCancel(helper, setup).thenExecute(() -> {
+            before[0] = held(helper, setup);
+            extractDirt(setup.network(), 500);
+            setup.network().fullCellsChanged();
+        }).thenWaitUntil(() -> {
+            helper.assertValueEqual(setup.network().contents().amount(WATER), 500L, "the part that fits went back");
+            helper.assertValueEqual(held(helper, setup), before[0] - 500, "the rest stays in the CPU");
+        }).thenExecute(() -> {
+            JobRun run = JobQueue.progress(helper.getLevel(), setup.job);
+            helper.assertTrue(run != null && run.cancelling(), "still cancelling");
+            helper.assertTrue(setup.job.equals(cpu(helper, setup).job()), "still busy");
+            extractDirt(setup.network(), TestStorage.DEVICE_CAPACITY);
+            setup.network().fullCellsChanged();
+        }).thenWaitUntil(() -> assertReturned(helper, setup)).thenSucceed();
+    }
+
+    /**
+     * The core unloads and loads again while it holds the water: right after the load it says it waits for room, it
+     * stays busy, and it returns the water once storage has room.
+     */
+    private static void survivesReload(GameTestHelper helper) {
+        Setup setup = setUp(helper);
+        startAndCancel(helper, setup).thenExecute(() -> {
+            CpuCoreBlockEntity old = cpu(helper, setup);
+            CompoundTag saved = old.saveWithoutMetadata(helper.getLevel().registryAccess());
+            old.onChunkUnloaded();
+            CpuCoreBlockEntity copy = new CpuCoreBlockEntity(old.getBlockPos(), old.getBlockState());
+            copy.loadWithComponents(saved, helper.getLevel().registryAccess());
+            helper.getLevel().getChunkAt(old.getBlockPos()).addAndRegisterBlockEntity(copy);
+            helper.assertTrue(copy.returning() && setup.job.equals(copy.job()),
+                    "waiting for room right after the load");
+        }).thenIdle(10).thenExecute(() -> {
+            helper.assertTrue(cpu(helper, setup).returning(), "still waiting after its first run");
+            helper.assertTrue(held(helper, setup) > 0, "the water stays held");
+            extractDirt(setup.network(), TestStorage.DEVICE_CAPACITY);
+            setup.network().fullCellsChanged();
+        }).thenWaitUntil(() -> assertReturned(helper, setup)).thenSucceed();
+    }
+
+    /**
+     * Torches without coal end partial while storage takes nothing: the job stays running and keeps both the water and
+     * the returned sticks (none drop); once storage takes things again it returns both and ends partial.
+     */
+    private static void partialHoldsFluid(GameTestHelper helper) {
+        Setup setup = setUp(helper, List.of(STICKS, WET_TORCHES));
+        helper.startSequence().thenWaitUntil(setup::network).thenExecute(() -> {
+            NetworkState network = setup.network();
+            NetworkGameTests.insert(network, PLANKS, 2);
+            NetworkGameTests.insert(network, WATER, 100);
+            CraftingPlanner.Result plan = CraftingPlanner.planNow(network, TORCH, 4);
+            setup.job = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                    JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
+        }).thenWaitUntil(() -> helper.assertValueEqual(setup.host.pushed, 1, "the stick craft sent"))
+                .thenExecute(() -> {
+                    NetworkState network = setup.network();
+                    NetworkGameTests.insert(network, STICK, 4);
+                    CraftingDeliveries.delivered(network, STICK, 4);
+                    setup.device.provider.refuseInserts = true;
+                }).thenWaitUntil(() -> helper.assertTrue(cpu(helper, setup).returning(), "holding")).thenExecute(() -> {
+                    JobRun run = JobQueue.progress(helper.getLevel(), setup.job);
+                    if (run == null) {
+                        throw new GameTestAssertException("the job ended");
+                    }
+                    helper.assertValueEqual(run.buffer().getLong(StorageKeys.of(WATER)), 100L,
+                            "the water stays in the CPU");
+                    helper.assertValueEqual(run.buffer().getLong(StorageKeys.of(STICK)), 4L,
+                            "the sticks stay in the CPU");
+                    helper.assertValueEqual(droppedSticks(helper, setup), 0L, "no sticks dropped");
+                    CraftingJob job = CraftingJobs.get(helper.getLevel()).get(setup.job);
+                    helper.assertTrue(job != null && job.state() == JobState.RUNNING, "still running");
+                    setup.device.provider.refuseInserts = false;
+                    setup.network().fullCellsChanged();
+                }).thenWaitUntil(() -> {
+                    CraftingJob job = CraftingJobs.get(helper.getLevel()).get(setup.job);
+                    helper.assertTrue(job != null && job.state() == JobState.PARTIAL, "partial");
+                    helper.assertValueEqual(setup.network().contents().amount(WATER), 100L, "the water is back");
+                    helper.assertValueEqual(setup.network().contents().amount(STICK), 4L, "the sticks are back");
+                    helper.assertValueEqual(droppedSticks(helper, setup), 0L, "no sticks dropped");
+                    helper.assertTrue(!cpu(helper, setup).returning(), "the CPU is free");
+                }).thenSucceed();
+    }
+
+    private static long droppedSticks(GameTestHelper helper, Setup setup) {
+        long dropped = 0;
+        for (ItemEntity item : helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(setup.cpu)).inflate(2))) {
+            if (item.getItem().is(Items.STICK)) {
+                dropped += item.getItem().getCount();
+            }
+        }
+        return dropped;
     }
 }

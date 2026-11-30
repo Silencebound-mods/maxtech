@@ -25,6 +25,8 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackK
     private boolean countBytes;
     private final int priority;
     private @Nullable Listener listener;
+    /** While set, takes nothing in, as a full storage does. */
+    boolean refuseInserts;
 
     MemoryProvider(long capacity, int priority) {
         this.capacity = capacity;
@@ -42,7 +44,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackK
     @Override
     public long insert(StackKey key, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        long moved = Math.min(amount, capacity - total());
+        long moved = refuseInserts ? 0 : Math.min(amount, capacity - total());
         if (moved <= 0) {
             return 0;
         }
