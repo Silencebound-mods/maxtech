@@ -17,6 +17,9 @@ jspecify = "1.0.0"
 # KubeJS for 1.21.1 and its Rhino engine; compileOnly, from Modrinth's maven.
 kubejs = "2101.7.2-build.381"
 rhino = "2101.2.8-build.91+Rhino-1.21"
+# Curios for 1.21.1 NeoForge (optional accessory slots for carried gadgets). LGPL-3.0-or-later: compileOnly from
+# Modrinth's maven, never bundled; dev runtime only with -PwithCurios=true.
+curios = "9.6.1+1.21.1"
 # JEI for 1.21.1 NeoForge (compileOnly API, runtime only in dev runs). From BlameJared's maven.
 jei = "19.76.1.484"
 # Roughly Enough Items 16 (1.21.1 NeoForge); compileOnly API, runtime only with -PwithRei=true. REI needs Architectury and
@@ -51,6 +54,7 @@ architectury-neoforge = { module = "dev.architectury:architectury-neoforge", ver
 cloth-config-neoforge = { module = "me.shedaniel.cloth:cloth-config-neoforge", version.ref = "cloth-config" }
 kubejs = { module = "maven.modrinth:kubejs", version.ref = "kubejs" }
 rhino = { module = "maven.modrinth:rhino", version.ref = "rhino" }
+curios = { module = "maven.modrinth:curios", version.ref = "curios" }
 jade-neoforge = { module = "maven.modrinth:jade", version.ref = "jade" }
 guideme = { module = "org.appliedenergistics:guideme", version.ref = "guideme" }
 ftb-teams-neoforge = { module = "dev.ftb.mods:ftb-teams-neoforge", version.ref = "ftb-teams" }

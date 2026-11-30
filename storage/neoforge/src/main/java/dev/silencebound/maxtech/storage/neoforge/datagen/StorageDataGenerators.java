@@ -41,5 +41,9 @@ final class StorageDataGenerators {
         event.createProvider(StorageAdvancements::provider);
         event.createProvider(SensorReaderDatagen::new);
         event.createProvider(LogicTemplateDatagen::new);
+        event.createProvider((output, registries) -> new CuriosSlotDatagen.Entities(output, registries,
+                event.getExistingFileHelper()));
+        event.createProvider(
+                (output, registries) -> new CuriosSlotDatagen.Tags(output, registries, event.getExistingFileHelper()));
     }
 }
