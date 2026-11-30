@@ -106,6 +106,21 @@ class TeamsTest {
         assertEquals(List.of(BOB), heard, "removed");
     }
 
+    @Test
+    void aThrowingListenerDoesNotStopTheNext() {
+        List<UUID> heard = new ArrayList<>();
+        TeamListener broken = player -> {
+            throw new IllegalStateException("broken listener");
+        };
+        TeamListener next = heard::add;
+        Teams.addListener(broken);
+        Teams.addListener(next);
+        listeners.add(broken);
+        listeners.add(next);
+        Teams.changed(ALICE);
+        assertEquals(List.of(ALICE), heard);
+    }
+
     private static final class FakeSource implements TeamSource {
         final Map<UUID, UUID> teams = new HashMap<>();
 

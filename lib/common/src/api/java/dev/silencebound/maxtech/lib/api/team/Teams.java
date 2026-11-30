@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import com.mojang.logging.LogUtils;
 import org.jetbrains.annotations.ApiStatus;
+import org.slf4j.Logger;
 
 /**
  * The team of each player, from the registered {@link TeamSource}s. Precedence: sources are asked in order of priority,
@@ -25,6 +27,7 @@ public final class Teams {
     /** The priority of {@link #register(TeamSource)} and of Lib's FTB Teams source. */
     public static final int DEFAULT_PRIORITY = 0;
 
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final UUID NIL = new UUID(0L, 0L);
     // Fixed salts, so a solo id does not look like the player's UUID; the low one keeps the variant bits.
     private static final long SOLO_MSB_SALT = 0x6d61787465636821L;
@@ -111,13 +114,8 @@ public final class Teams {
         if (player.equals(NIL)) {
             return player;
         }
-        for (Entry entry : sources) {
-            Optional<UUID> team = entry.source.teamOf(player);
-            if (team.isPresent()) {
-                return team.get();
-            }
-        }
-        return soloTeam(player);
+        Optional<UUID> team = sharedTeam(player);
+        return team.isPresent() ? team.get() : soloTeam(player);
     }
 
     /** Whether {@link #teamOf} puts both players on one team. */
@@ -150,11 +148,17 @@ public final class Teams {
 
     /**
      * Called by a source after {@code player}'s team changed in its team mod (joined, left, kicked, team deleted), once
-     * its {@link TeamSource#teamOf} answers the new team; tells every listener, in the order they were added.
+     * its {@link TeamSource#teamOf} answers the new team; tells every listener, in the order they were added. A
+     * listener that throws is logged and skipped, so the others and the team mod's own handlers still run.
      */
     public static void changed(UUID player) {
         for (TeamListener listener : LISTENERS) {
-            listener.teamChanged(player);
+            try {
+                listener.teamChanged(player);
+            } catch (RuntimeException e) {
+                // The call runs inside the team mod's own event; one broken listener must not stop the rest or it.
+                LOGGER.error("Team listener {} failed for player {}, team {}", listener, player, teamOf(player), e);
+            }
         }
     }
 }
