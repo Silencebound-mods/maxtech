@@ -38,6 +38,8 @@ dependencies {
     // FTB Teams is optional (compat.ftbteams) and All Rights Reserved: compiled against only, never bundled. Not
     // transitive, since only its API classes are used; it stays out of dev runs because it needs FTB Library.
     compileOnly(libs.ftb.teams.neoforge) { isTransitive = false }
+    // FTB's team events are Architectury events (FTB Teams requires Architectury, so it is there whenever FTB is).
+    compileOnly(libs.architectury.neoforge) { isTransitive = false }
     // main sees common only as compileOnly (it loads through fml.modFolders); unit tests need it on their classpath.
     testImplementation(project(common.path))
 }
