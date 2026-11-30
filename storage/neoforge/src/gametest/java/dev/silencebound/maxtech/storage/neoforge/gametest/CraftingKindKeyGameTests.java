@@ -49,6 +49,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -281,8 +283,14 @@ public final class CraftingKindKeyGameTests {
 
     /** The expected outputs save in the order the pattern lists them, not in a hash order, and load back the same. */
     private static void providerSaveOrder(GameTestHelper helper) {
-        CraftingPattern ironFirst = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(RAW_IRON, 1)),
-                List.of(out(IRON, 1), out(GOLD, 1)));
+        // Keys hash by identity, so 8 outputs only come out in pattern order by saving it: 1 chance in 40320 otherwise.
+        List<Item> items = List.of(Items.IRON_INGOT, Items.GOLD_INGOT, Items.COPPER_INGOT, Items.DIAMOND, Items.EMERALD,
+                Items.COAL, Items.REDSTONE, Items.LAPIS_LAZULI);
+        List<PatternOutput> outputs = new ArrayList<>();
+        for (Item item : items) {
+            outputs.add(out(StorageKeys.of(ItemKey.of(item)), 1));
+        }
+        CraftingPattern ironFirst = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(RAW_IRON, 1)), outputs);
         PatternProviderBlockEntity a = provider(helper, List.of(PatternItem.encode(ironFirst)));
         helper.setBlock(NetworkGameTests.at(4), CatalystTestContent.ITEM_MACHINE.get());
         helper.startSequence().thenWaitUntil(() -> network(a.network())).thenExecute(() -> {
@@ -294,7 +302,12 @@ public final class CraftingKindKeyGameTests {
                     1, "one craft in");
             CompoundTag saved = a.saveWithoutMetadata(access);
             String list = String.valueOf(saved.get("expected"));
-            helper.assertTrue(list.indexOf("iron_ingot") < list.indexOf("gold_ingot"), "pattern order: " + list);
+            int last = -1;
+            for (Item item : items) {
+                int at = list.indexOf(BuiltInRegistries.ITEM.getKey(item).getPath());
+                helper.assertTrue(at > last, "pattern order: " + list);
+                last = at;
+            }
             PatternProviderBlockEntity copy = new PatternProviderBlockEntity(a.getBlockPos(), a.getBlockState());
             copy.loadWithComponents(saved, access);
             helper.assertValueEqual(copy.saveWithoutMetadata(access), saved, "saved again as loaded");
