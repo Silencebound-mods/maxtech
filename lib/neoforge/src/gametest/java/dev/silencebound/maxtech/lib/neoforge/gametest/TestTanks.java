@@ -61,6 +61,9 @@ public final class TestTanks {
     @SuppressWarnings("unchecked") // the capability's type is the generic handler
     static final BlockCapability<KindHandler<Integer>, @Nullable Direction> GLOW = BlockCapability.createSided(
             MaxtechLib.id("test_glow_handler"), (Class<KindHandler<Integer>>) (Class<?>) KindHandler.class);
+    /** The glow store's second handler, a {@link SimStore}, which only the bridge conformance tests use. */
+    public static final BlockCapability<SimStore, @Nullable Direction> SIM = BlockCapability
+            .createSided(MaxtechLib.id("test_sim_handler"), SimStore.class);
 
     private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry().registrar(MaxtechLib.MOD_ID,
             Registries.BLOCK);
@@ -95,6 +98,7 @@ public final class TestTanks {
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, PORT_ENTITY.get(), (entity, side) -> entity.plain);
         event.registerBlockEntity(Capabilities.Fluid.BLOCK, TANK_ENTITY.get(), (entity, side) -> entity.handler);
         event.registerBlockEntity(GLOW, FOREIGN_ENTITY.get(), (entity, side) -> entity.handler);
+        event.registerBlockEntity(SIM, FOREIGN_ENTITY.get(), (entity, side) -> entity.sim);
     }
 
     /** Places a tank port at {@code pos} that runs in Lib's transfer group. */
@@ -280,6 +284,7 @@ public final class TestTanks {
     /** The glow store's block entity. */
     public static final class ForeignEntity extends BlockEntity {
         public final Foreign handler = new Foreign();
+        public final SimStore sim = new SimStore();
 
         ForeignEntity(BlockPos pos, BlockState state) {
             super(FOREIGN_ENTITY.get(), pos, state);
@@ -346,6 +351,33 @@ public final class TestTanks {
         @Override
         public long simulateExtract(Integer resource, long wanted, TransactionContext transaction) {
             return amount > 0 && key == resource ? Math.min(wanted, amount) : 0;
+        }
+    }
+
+    /**
+     * One index of one int key with {@code int} amounts and a simulate flag, like Ars Nouveau's source or Thaumaturge's
+     * essentia; exact (its execute does what its simulation said). Starts empty with room for 10,000.
+     */
+    public static final class SimStore {
+        public int key;
+        public int amount;
+        public int capacity = 10_000;
+
+        public int insert(int resource, int wanted, boolean simulate) {
+            int moved = amount > 0 && key != resource ? 0 : Math.max(0, Math.min(wanted, capacity - amount));
+            if (!simulate && moved > 0) {
+                key = resource;
+                amount += moved;
+            }
+            return moved;
+        }
+
+        public int extract(int resource, int wanted, boolean simulate) {
+            int moved = amount > 0 && key == resource ? Math.min(wanted, amount) : 0;
+            if (!simulate) {
+                amount -= moved;
+            }
+            return moved;
         }
     }
 

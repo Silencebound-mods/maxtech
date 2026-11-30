@@ -41,8 +41,14 @@ dependencies {
     // FTB's team events are Architectury events (FTB Teams requires Architectury, so it is there whenever FTB is).
     compileOnly(libs.architectury.neoforge) { isTransitive = false }
     // Mekanism (MIT) is optional (compat.mekanism, the chemical resource kind); compiled against its api jar only, never
-    // bundled. Storage's dev runs load the whole mod with -PwithMekanism=true.
+    // bundled. Storage's dev runs load the whole mod with -PwithMekanism=true, and so do Lib's (the chemical kind's
+    // bridge conformance GameTest); never datagen or the jar.
     compileOnly(variantOf(libs.mekanism) { classifier("api") })
+    val withMekanism = providers.gradleProperty("withMekanism").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withMekanism) {
+        runtimeOnly(libs.mekanism)
+    }
     // main sees common only as compileOnly (it loads through fml.modFolders); unit tests need it on their classpath.
     testImplementation(project(common.path))
 }
