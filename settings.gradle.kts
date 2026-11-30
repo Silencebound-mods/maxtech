@@ -56,6 +56,11 @@ dependencyResolutionManagement {
             forRepository { maven("https://maven.ftb.dev/releases") { name = "FTB" } }
             filter { includeGroup("dev.ftb.mods") }
         }
+        // Mekanism (optional chemical compat in Lib and Storage); limited to its group.
+        exclusiveContent {
+            forRepository { maven("https://modmaven.dev/") { name = "ModMaven" } }
+            filter { includeGroup("mekanism") }
+        }
     }
 }
 

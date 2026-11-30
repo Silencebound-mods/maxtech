@@ -1,0 +1,402 @@
+package dev.silencebound.maxtech.storage.neoforge.gametest;
+
+import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.KindTags;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.cell.CellContent;
+import dev.silencebound.maxtech.storage.cell.CellContents;
+import dev.silencebound.maxtech.storage.cell.CellInventory;
+import dev.silencebound.maxtech.storage.cell.CellStorage;
+import dev.silencebound.maxtech.storage.cell.CellType;
+import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.storageblock.StorageBlockContent;
+import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+
+/**
+ * Chemical cells (Mekanism compat) and the cell types they joined. The {@code chemical_cell_*} tests run in every
+ * suite: the item, fluid and universal types take the same keys at the same byte cost as before, and without Mekanism
+ * the chemical type takes nothing while a chemical cell's saved contents stay kept as unknown entries. The
+ * {@code mekanism_*} tests run only with Mekanism loaded ({@code -PwithMekanism=true}): Lib's chemical kind, and
+ * chemical cells storing, refusing, rolling back and getting back what a world saved without Mekanism kept. No test
+ * names a Mekanism class; chemicals come from their saved form.
+ */
+@EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
+public final class ChemicalCellGameTests {
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_7x2x3");
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final KindKey<FluidKey> LAVA = StorageKeys.of(FluidKey.of(Fluids.LAVA));
+    /** Hydrogen in a cell saved without Mekanism: 64,000 mB at 8,000 mB a byte, 8 bytes plus the kind's 8. */
+    private static final long KEPT_HYDROGEN = 64_000;
+    private static final long KEPT_HYDROGEN_BYTES = 16;
+    private static final long CELL_BYTES = 1_024;
+
+    private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
+            GameTestRegistries.TEST_FUNCTION);
+    private static final List<String> NAMES = new ArrayList<>();
+
+    static {
+        TestStorage.init();
+        StorageTestEnvironment.init();
+        test("chemical_cell_item_fluid_types_unchanged", ChemicalCellGameTests::itemFluidTypesUnchanged);
+        if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
+            test("mekanism_kind_codecs", ChemicalCellGameTests::kindCodecs);
+            test("mekanism_cell_round_trip", ChemicalCellGameTests::roundTrip);
+            test("mekanism_cell_refuses_beyond_capacity", ChemicalCellGameTests::refusesBeyondCapacity);
+            test("mekanism_cell_rollback", ChemicalCellGameTests::rollback);
+            test("mekanism_cell_restores_kept_chemicals", ChemicalCellGameTests::restoresKept);
+        } else {
+            test("chemical_cell_without_mekanism", ChemicalCellGameTests::withoutMekanism);
+        }
+    }
+
+    private ChemicalCellGameTests() {
+    }
+
+    private static void test(String name, Consumer<GameTestHelper> function) {
+        NAMES.add(name);
+        FUNCTIONS.register(name, () -> StorageTestEnvironment.clearing(function));
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("chemical"),
+                StorageTestEnvironment.plain());
+        for (String name : NAMES) {
+            event.registerTest(MaxtechStorage.id(name),
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+        }
+    }
+
+    /** Hydrogen's saved key, as a cell writes it with Mekanism and keeps it without. */
+    private static CompoundTag hydrogenTag() {
+        CompoundTag key = new CompoundTag();
+        key.putString(KindKey.KIND_FIELD, ChemicalCellContent.KIND.toString());
+        key.putString("id", "mekanism:hydrogen");
+        return key;
+    }
+
+    /** A saved cell holding {@link #KEPT_HYDROGEN} mB of hydrogen with its bytes, as a save with Mekanism writes it. */
+    private static CompoundTag hydrogenContents() {
+        ListTag keys = new ListTag();
+        keys.add(hydrogenTag());
+        CompoundTag contents = new CompoundTag();
+        contents.put("keys", keys);
+        contents.putIntArray("indices", new int[]{0});
+        contents.putLongArray("counts", new long[]{KEPT_HYDROGEN});
+        contents.putLongArray("bytes", new long[]{KEPT_HYDROGEN_BYTES});
+        return contents;
+    }
+
+    private static CompoundTag entry(long id, CompoundTag contents) {
+        CompoundTag entry = new CompoundTag();
+        entry.putLong("id", id);
+        entry.put("contents", contents);
+        return entry;
+    }
+
+    private static CompoundTag contentsOf(CompoundTag saved, long id) {
+        for (Tag cell : Nbt.getListOrEmpty(saved, "cells")) {
+            if (cell instanceof CompoundTag tag && Nbt.getLongOr(tag, "id", 0) == id) {
+                return Nbt.getCompoundOrEmpty(tag, "contents");
+            }
+        }
+        throw new GameTestAssertException("no saved cell " + id);
+    }
+
+    private static CellInventory mount(CellStorage storage, long id, CellType type) {
+        CellInventory cell = storage.mount(id, type, CELL_BYTES, () -> {
+        });
+        if (cell == null) {
+            throw new GameTestAssertException("cell " + id + " not mounted");
+        }
+        return cell;
+    }
+
+    private static CellType chemicalType() {
+        return ChemicalCellContent.TYPE.get();
+    }
+
+    private static KindKey<?> chemical(GameTestHelper helper, String id) {
+        CompoundTag tag = hydrogenTag();
+        tag.putString("id", id);
+        KindKey<?> key = KindKey.CODEC.parse(CellGameTests.ops(helper), tag).getOrThrow();
+        helper.assertFalse(key.isUnknown(), id + " loads as a chemical");
+        return key;
+    }
+
+    /** Keys of every kind a cell type is asked about: items, fluids, energy, an unknown kind, chemicals if loaded. */
+    private static List<KindKey<?>> probes(GameTestHelper helper) {
+        List<KindKey<?>> keys = new ArrayList<>(List.of(COBBLE, StorageKeys.of(CellGameTests.named("probe")), WATER,
+                new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE),
+                KindKey.CODEC.parse(CellGameTests.ops(helper), unknownTag()).getOrThrow()));
+        if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
+            keys.add(chemical(helper, "mekanism:hydrogen"));
+        }
+        return keys;
+    }
+
+    private static CompoundTag unknownTag() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString(KindKey.KIND_FIELD, "maxtech_missing:essence");
+        tag.putString("essence", "maxtech_missing:fire");
+        return tag;
+    }
+
+    private static void assertAccepts(GameTestHelper helper, CellType type, List<KindKey<?>> probes,
+            Predicate<KindKey<?>> expected, String name) {
+        for (KindKey<?> key : probes) {
+            helper.assertValueEqual(type.accepts(key), expected.test(key), name + " accepts " + key);
+        }
+    }
+
+    /**
+     * The item, fluid and universal types take exactly the keys they took before chemical cells (items; fluids; both),
+     * and what they hold costs the same bytes at the default config: a kind 8 bytes (64 with components) plus one byte
+     * per started 8 items or 8,000 mB.
+     */
+    private static void itemFluidTypesUnchanged(GameTestHelper helper) {
+        List<KindKey<?>> probes = probes(helper);
+        CellType item = CellContent.ITEM_TYPE.get();
+        CellType fluid = CellContent.FLUID_TYPE.get();
+        CellType universal = StorageBlockContent.UNIVERSAL.get();
+        assertAccepts(helper, item, probes, key -> key.kind() == ResourceKinds.ITEM, "item type");
+        assertAccepts(helper, fluid, probes, key -> key.kind() == ResourceKinds.FLUID, "fluid type");
+        assertAccepts(helper, universal, probes,
+                key -> key.kind() == ResourceKinds.ITEM || key.kind() == ResourceKinds.FLUID, "universal type");
+        helper.assertValueEqual(item.unitsPerByte(ResourceKinds.ITEM), 8L, "items per byte");
+        helper.assertValueEqual(fluid.unitsPerByte(ResourceKinds.FLUID), 8_000L, "fluid mB per byte");
+
+        CellStorage storage = new CellStorage();
+        CellInventory items = mount(storage, storage.newId(), item);
+        helper.assertValueEqual(CellGameTests.insert(items, COBBLE, 100), 100L, "cobblestone");
+        helper.assertValueEqual(CellGameTests.insert(items, StorageKeys.of(CellGameTests.named("cost")), 3), 3L,
+                "named diamonds");
+        helper.assertValueEqual(CellGameTests.insert(items, WATER, 1_000), 0L, "water into an item cell");
+        helper.assertValueEqual(items.usedBytes(), 21L + 65L, "item cell bytes");
+        CellInventory fluids = mount(storage, storage.newId(), fluid);
+        helper.assertValueEqual(CellGameTests.insert(fluids, WATER, 2_500), 2_500L, "water");
+        helper.assertValueEqual(CellGameTests.insert(fluids, LAVA, 16_000), 16_000L, "lava");
+        helper.assertValueEqual(CellGameTests.insert(fluids, COBBLE, 1), 0L, "cobblestone into a fluid cell");
+        helper.assertValueEqual(fluids.usedBytes(), 9L + 10L, "fluid cell bytes");
+        CellInventory both = mount(storage, storage.newId(), universal);
+        CellGameTests.insert(both, COBBLE, 100);
+        CellGameTests.insert(both, WATER, 2_500);
+        helper.assertValueEqual(both.usedBytes(), 21L + 9L, "universal cell bytes");
+        helper.assertValueEqual(both.fluidBytes(), 9L, "universal cell fluid bytes");
+        helper.succeed();
+    }
+
+    /**
+     * Without Mekanism the chemical type and its chip still exist (so worlds keep their cells), take nothing, and a
+     * chemical cell's saved hydrogen is kept as an unknown entry: in no view, never handed out, reserving exactly its
+     * saved bytes, and saved back unchanged.
+     */
+    private static void withoutMekanism(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellType type = chemicalType();
+        helper.assertTrue(ResourceKinds.byId(ChemicalCellContent.KIND).isEmpty(), "no chemical kind without Mekanism");
+        helper.assertValueEqual(type.kind(), UnknownResource.KIND, "the chemical type's kind");
+        assertAccepts(helper, type, probes(helper), key -> false, "chemical type without Mekanism");
+        helper.assertValueEqual(ChemicalCellContent.CHEMICAL_CONTROLLER_CHIP.get().type(),
+                ChemicalCellContent.TYPE.id(), "the chip's type");
+
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        storage.loadSavedCellForTests(ops, entry(id, hydrogenContents()));
+        helper.assertValueEqual(storage.keptKinds(id), 1, "hydrogen kept");
+        CellInventory cell = mount(storage, id, type);
+        List<KindKey<?>> shown = new ArrayList<>();
+        cell.forEachStored((key, amount) -> shown.add(key));
+        helper.assertValueEqual(shown, List.<KindKey<?>>of(), "kept hydrogen is in no view");
+        helper.assertValueEqual(cell.usedBytes(), KEPT_HYDROGEN_BYTES, "kept hydrogen reserves its saved bytes");
+        helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 10), 0L, "cobblestone into the chemical cell");
+        helper.assertValueEqual(CellGameTests.insert(cell, WATER, 1_000), 0L, "water into the chemical cell");
+        helper.assertValueEqual(cell.summary(), CellContents.EMPTY, "the cell's summary");
+        Codec<CellStorage> codec = CellStorage.TYPE.codec();
+        CompoundTag saved = (CompoundTag) codec.encodeStart(ops, storage).getOrThrow();
+        helper.assertValueEqual(contentsOf(saved, id), hydrogenContents(), "kept hydrogen saved back unchanged");
+        List<KindKey<?>> handed = new ArrayList<>();
+        storage.unmount(cell);
+        helper.assertTrue(storage.takeAll(id, (key, amount) -> handed.add(key)), "take all refused");
+        helper.assertValueEqual(handed, List.<KindKey<?>>of(), "kept hydrogen never handed out");
+        helper.assertValueEqual(storage.keptKinds(id), 1, "hydrogen still kept after take all");
+        helper.succeed();
+    }
+
+    /**
+     * Lib's chemical kind: registered under its id in mB, saved as the chemical's id and read back as the same key,
+     * sent and received the same, the empty and unknown chemicals refused, and Mekanism's chemical tags readable.
+     */
+    private static void kindCodecs(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        ResourceKind<?> kind = ResourceKinds.byId(ChemicalCellContent.KIND).orElseThrow();
+        helper.assertValueEqual(kind.unit().perBucket(), 1_000L, "mB to the bucket");
+        helper.assertValueEqual(chemicalType().kind(), kind, "the chemical type's kind");
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        KindKey<?> oxygen = chemical(helper, "mekanism:oxygen");
+        helper.assertValueEqual(hydrogen.kind(), kind, "hydrogen's kind");
+        helper.assertValueEqual(chemical(helper, "mekanism:hydrogen"), hydrogen, "hydrogen read twice is one key");
+        helper.assertFalse(hydrogen.equals(oxygen), "hydrogen is not oxygen");
+        helper.assertValueEqual(KindKey.CODEC.encodeStart(ops, hydrogen).getOrThrow(), hydrogenTag(), "saved form");
+
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                helper.getLevel().registryAccess());
+        KindKey.CLIENTBOUND_STREAM_CODEC.encode(buffer, hydrogen);
+        KindKey.SERVERBOUND_STREAM_CODEC.encode(buffer, oxygen);
+        helper.assertValueEqual(KindKey.CLIENTBOUND_STREAM_CODEC.decode(buffer), hydrogen, "hydrogen sent");
+        helper.assertValueEqual(KindKey.SERVERBOUND_STREAM_CODEC.decode(buffer), oxygen, "oxygen sent");
+        helper.assertValueEqual(buffer.readableBytes(), 0, "nothing left over");
+
+        CompoundTag empty = hydrogenTag();
+        empty.putString("id", "mekanism:empty");
+        helper.assertTrue(KindKey.CODEC.parse(ops, empty).isError(), "the empty chemical refused");
+        CompoundTag missing = hydrogenTag();
+        missing.putString("id", "maxtech_missing:phlogiston");
+        helper.assertTrue(KindKey.CODEC.parse(ops, missing).isError(), "an unregistered chemical refused");
+
+        helper.assertTrue(KindTags.supports(kind), "chemicals have tags");
+        helper.assertTrue(gaseous(kind, hydrogen), "hydrogen is in mekanism:gaseous");
+        helper.assertFalse(gaseous(kind, chemical(helper, "mekanism:redstone")), "redstone is not gaseous");
+        helper.succeed();
+    }
+
+    private static <K> boolean gaseous(ResourceKind<K> kind, KindKey<?> key) {
+        Predicate<K> test = KindTags.test(kind, ResourceLocation.fromNamespaceAndPath("mekanism", "gaseous"))
+                .orElseThrow();
+        return test.test(key.as(kind).orElseThrow());
+    }
+
+    /**
+     * A chemical cell holds chemicals only, each at its chemical cost, and a save and load gives back exactly what it
+     * held, in the form a world without Mekanism keeps.
+     */
+    private static void roundTrip(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        KindKey<?> oxygen = chemical(helper, "mekanism:oxygen");
+        assertAccepts(helper, chemicalType(), probes(helper), key -> key.kind() == hydrogen.kind(), "chemical type");
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        CellInventory cell = mount(storage, id, chemicalType());
+        helper.assertValueEqual(CellGameTests.insert(cell, hydrogen, KEPT_HYDROGEN), KEPT_HYDROGEN, "hydrogen");
+        helper.assertValueEqual(CellGameTests.insert(cell, oxygen, 12_345), 12_345L, "oxygen");
+        helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 1), 0L, "cobblestone into a chemical cell");
+        helper.assertValueEqual(CellGameTests.insert(cell, WATER, 1_000), 0L, "water into a chemical cell");
+        helper.assertValueEqual(cell.usedBytes(), KEPT_HYDROGEN_BYTES + 8 + 2, "chemical cell bytes");
+        helper.assertValueEqual(cell.fluidBytes(), 0L, "chemicals are no fluid bytes");
+        helper.assertValueEqual(cell.summary().kinds(), 2, "the summary counts both chemicals");
+        CellInventory items = mount(storage, storage.newId(), CellContent.ITEM_TYPE.get());
+        helper.assertValueEqual(CellGameTests.insert(items, hydrogen, 1_000), 0L, "hydrogen into an item cell");
+
+        Codec<CellStorage> codec = CellStorage.TYPE.codec();
+        CompoundTag saved = (CompoundTag) codec.encodeStart(ops, storage).getOrThrow();
+        CellStorage loaded = codec.parse(ops, saved).getOrThrow();
+        helper.assertValueEqual(loaded.amount(id, hydrogen), KEPT_HYDROGEN, "hydrogen after a load");
+        helper.assertValueEqual(loaded.amount(id, oxygen), 12_345L, "oxygen after a load");
+        helper.assertValueEqual(loaded.keptKinds(id), 0, "nothing kept");
+        helper.assertValueEqual(codec.encodeStart(ops, loaded).getOrThrow(), saved, "save, load, save");
+
+        CellStorage hydrogenOnly = new CellStorage();
+        long only = hydrogenOnly.newId();
+        CellGameTests.insert(mount(hydrogenOnly, only, chemicalType()), hydrogen, KEPT_HYDROGEN);
+        helper.assertValueEqual(contentsOf((CompoundTag) codec.encodeStart(ops, hydrogenOnly).getOrThrow(), only),
+                hydrogenContents(), "the saved form a world without Mekanism keeps");
+        helper.succeed();
+    }
+
+    /** A full chemical cell takes no more, keeps what it had, and gives all of it back. */
+    private static void refusesBeyondCapacity(GameTestHelper helper) {
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        KindKey<?> oxygen = chemical(helper, "mekanism:oxygen");
+        CellStorage storage = new CellStorage();
+        CellInventory cell = mount(storage, storage.newId(), chemicalType());
+        // 1,024 bytes less the kind's 8: 1,016 bytes of 8,000 mB.
+        long fits = 1_016L * 8_000;
+        helper.assertValueEqual(CellGameTests.insert(cell, hydrogen, Long.MAX_VALUE / 2), fits, "hydrogen that fits");
+        helper.assertValueEqual(cell.usedBytes(), CELL_BYTES, "the cell is full");
+        helper.assertValueEqual(CellGameTests.insert(cell, hydrogen, 1), 0L, "a full cell takes no more hydrogen");
+        helper.assertValueEqual(CellGameTests.insert(cell, oxygen, 1), 0L, "nor a new chemical");
+        helper.assertValueEqual(cell.amount(hydrogen), fits, "hydrogen kept");
+        helper.assertValueEqual(cell.amount(oxygen), 0L, "no oxygen");
+        helper.assertValueEqual(CellGameTests.extract(cell, hydrogen, Long.MAX_VALUE), fits, "all hydrogen back");
+        helper.assertValueEqual(cell.usedBytes(), 0L, "an empty cell");
+        helper.succeed();
+    }
+
+    /** Inserts and extracts count only what moved, and an aborted transaction leaves amounts and bytes unchanged. */
+    private static void rollback(GameTestHelper helper) {
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        KindKey<?> oxygen = chemical(helper, "mekanism:oxygen");
+        CellStorage storage = new CellStorage();
+        CellInventory cell = mount(storage, storage.newId(), chemicalType());
+        helper.assertValueEqual(CellGameTests.insert(cell, hydrogen, 5_000), 5_000L, "hydrogen");
+        long used = cell.usedBytes();
+        try (Transaction transaction = Transaction.openRoot()) {
+            helper.assertValueEqual(cell.insert(oxygen, 3_000, transaction), 3_000L, "oxygen in the aborted one");
+            try (Transaction nested = Transaction.open(transaction)) {
+                helper.assertValueEqual(cell.extract(hydrogen, 9_000, nested), 5_000L, "only what is held");
+                nested.commit();
+            }
+            helper.assertValueEqual(cell.amount(hydrogen), 0L, "hydrogen inside the transaction");
+        }
+        helper.assertValueEqual(cell.amount(hydrogen), 5_000L, "hydrogen after the abort");
+        helper.assertValueEqual(cell.amount(oxygen), 0L, "oxygen after the abort");
+        helper.assertValueEqual(cell.usedBytes(), used, "bytes after the abort");
+        helper.assertValueEqual(CellGameTests.extract(cell, oxygen, 1), 0L, "no oxygen to extract");
+        helper.succeed();
+    }
+
+    /** What a world saved without Mekanism kept comes back as chemicals when Mekanism returns, at the same bytes. */
+    private static void restoresKept(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        storage.loadSavedCellForTests(ops, entry(id, hydrogenContents()));
+        helper.assertValueEqual(storage.keptKinds(id), 0, "nothing kept with Mekanism back");
+        CellInventory cell = mount(storage, id, chemicalType());
+        helper.assertValueEqual(cell.amount(hydrogen), KEPT_HYDROGEN, "the kept hydrogen is back");
+        helper.assertValueEqual(cell.usedBytes(), KEPT_HYDROGEN_BYTES, "at the bytes it reserved");
+        helper.assertValueEqual(CellGameTests.extract(cell, hydrogen, KEPT_HYDROGEN), KEPT_HYDROGEN, "and extracts");
+        helper.succeed();
+    }
+}

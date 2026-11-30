@@ -58,7 +58,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.network.registration.ChannelAttributes;
 
 /**
  * Builder and tool compat: a carried pocket uplink gives Building Gadgets 2 and Construction Wands its network's block
@@ -449,8 +448,7 @@ public final class BuilderToolGameTests {
                     cookie.gameProfile(), cookie.clientInformation());
             Connection connection = new Connection(PacketFlow.SERVERBOUND);
             new EmbeddedChannel(connection);
-            ChannelAttributes.getOrCreateAdHocChannels(connection)
-                    .add(ResourceLocation.fromNamespaceAndPath("jade", "server_ping_v1"));
+            GameTestHelpers.allowModPayloads(connection);
             helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
             // The game test server's default game mode is creative.
             player.setGameMode(GameType.SURVIVAL);

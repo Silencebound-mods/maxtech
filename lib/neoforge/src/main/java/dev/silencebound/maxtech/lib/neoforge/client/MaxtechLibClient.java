@@ -11,10 +11,13 @@ import dev.silencebound.maxtech.lib.client.tooltip.RichTooltips;
 import dev.silencebound.maxtech.lib.conduit.ContentsPacking;
 import dev.silencebound.maxtech.lib.config.ClientConfig;
 import dev.silencebound.maxtech.lib.menu.LibMenus;
+import dev.silencebound.maxtech.lib.neoforge.MaxtechLibNeoForge;
+import dev.silencebound.maxtech.lib.neoforge.compat.mekanism.MekanismChemicalLook;
 import dev.silencebound.maxtech.lib.neoforge.guide.LibGuides;
 import java.util.List;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 
 /**
@@ -31,6 +34,9 @@ public final class MaxtechLibClient {
         ConfigScreens.register(container, CONFIG_ORDER);
         TextScale.setOptionSource(ClientConfig::textScale);
         ResourceLooks.register(ResourceKinds.FLUID, new NeoForgeFluidLook());
+        if (ModList.get().isLoaded(MaxtechLibNeoForge.MEKANISM)) {
+            MekanismChemicalLook.register();
+        }
         ContentsPacking.install(ConduitLooks::pack);
         // Before any addon's construction, where toolkit menus register.
         LibMenus.bindScreensWith(ToolkitScreen::bind);

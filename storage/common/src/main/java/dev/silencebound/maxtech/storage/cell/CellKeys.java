@@ -3,14 +3,16 @@ package dev.silencebound.maxtech.storage.cell;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.resource.KeyRegistry;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The cells' shared key registry (ADR-0017): every key is a {@link KindKey}, interned once, and saved with
- * {@link KindKey#CODEC}. Cells hold items and fluids only for now. The network hands cells the interned kind keys of
- * its own index.
+ * {@link KindKey#CODEC}. Cells hold every registered kind but energy (items, fluids, and chemicals from Lib's Mekanism
+ * compat); which kinds one cell takes is its {@link CellType}'s choice. The network hands cells the interned kind keys
+ * of its own index.
  *
  * <p>
  * Server thread only; the kind key lookups allocate nothing.
@@ -18,9 +20,12 @@ import org.jspecify.annotations.Nullable;
 final class CellKeys {
     private final KeyRegistry<KindKey<?>> registry = new KeyRegistry<>(CellKeys::base);
 
-    /** Whether cells can hold {@code key} now: an item or a fluid. Keys of other kinds are kept as saved. */
+    /**
+     * Whether cells can hold {@code key} now: a key of any registered kind but energy, which is for gauges and menu
+     * values only (ADR-0017). Unknown resources (a removed mod's kind) and energy are kept as saved.
+     */
     static boolean storable(KindKey<?> key) {
-        return StorageKeys.movable(key);
+        return !key.isUnknown() && key.kind() != ResourceKinds.ENERGY;
     }
 
     /**
@@ -44,7 +49,7 @@ final class CellKeys {
     /** The id of {@code key}, interning it with a total of 0 if needed; {@code key} must be {@link #storable}. */
     int intern(KindKey<?> key) {
         if (!storable(key)) {
-            throw new IllegalArgumentException("Cells hold items and fluids only, not " + key);
+            throw new IllegalArgumentException("Cells cannot hold " + key);
         }
         return registry.intern(key);
     }
@@ -55,7 +60,9 @@ final class CellKeys {
         return registry.key(id);
     }
 
-    /** The item or fluid key with {@code id}, or {@code null} for an id not in use and for other kinds. */
+    /**
+     * The key with {@code id} if cells can hold it ({@link #storable}), else {@code null}, also for an id not in use.
+     */
     @Nullable
     KindKey<?> storedKey(int id) {
         KindKey<?> key = registry.key(id);

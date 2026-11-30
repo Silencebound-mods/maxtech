@@ -17,6 +17,11 @@ import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.info.InfoLookups;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestData;
@@ -625,6 +630,20 @@ public final class NetworkGameTests {
     static ServerPlayer player(ServerLevel level, String name) {
         return new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), name),
                 ClientInformation.createDefault());
+    }
+
+    /**
+     * A {@link #player} with a mock connection (not on the player list), for tests that post player events other mods
+     * answer with a payload: Mekanism sends one on a dimension change.
+     */
+    static ServerPlayer connectedPlayer(ServerLevel level, String name) {
+        ServerPlayer player = player(level, name);
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        GameTestHelpers.allowModPayloads(connection);
+        player.connection = new ServerGamePacketListenerImpl(level.getServer(), connection, player,
+                CommonListenerCookie.createInitial(player.getGameProfile(), false));
+        return player;
     }
 
     static BlockPos at(int x) {

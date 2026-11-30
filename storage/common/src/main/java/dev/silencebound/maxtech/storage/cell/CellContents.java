@@ -54,8 +54,9 @@ public final class CellContents {
     }
 
     /**
-     * The biggest {@link TooltipBuilder#PREVIEW_MAX} of {@code counts} (by key id in {@code keys}), biggest first, and
-     * how many kinds there are. One pass with no collections but the result; for writing a cell's stats.
+     * The biggest {@link TooltipBuilder#PREVIEW_MAX} items and fluids of {@code counts} (by key id in {@code keys}),
+     * biggest first, and how many kinds there are, other kinds (chemicals) included. One pass with no collections but
+     * the result; for writing a cell's stats.
      */
     static CellContents of(Int2LongMap counts, CellKeys keys) {
         int max = TooltipBuilder.PREVIEW_MAX;
@@ -67,11 +68,13 @@ public final class CellContents {
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
             long amount = entry.getLongValue();
-            if (amount <= 0 || keys.storedKey(entry.getIntKey()) == null) {
+            KindKey<?> held = keys.storedKey(entry.getIntKey());
+            if (amount <= 0 || held == null) {
                 continue;
             }
             kinds++;
-            if (size == max && amount <= amounts[max - 1]) {
+            // Only items and fluids are previewed (and saved in the stack key format); other kinds only count.
+            if (!StorageKeys.movable(held) || (size == max && amount <= amounts[max - 1])) {
                 continue;
             }
             int at = size == max ? max - 1 : size++;
