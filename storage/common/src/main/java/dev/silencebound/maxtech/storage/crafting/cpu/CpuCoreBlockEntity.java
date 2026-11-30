@@ -23,8 +23,10 @@ import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
 import dev.silencebound.maxtech.storage.network.ChannelFree;
 import dev.silencebound.maxtech.storage.network.KeyListener;
+import dev.silencebound.maxtech.storage.network.NetworkController;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -48,9 +50,12 @@ import org.jspecify.annotations.Nullable;
  * its tier and cluster ({@link CpuStats}). Its job's progress lives in {@link CraftingRuns}, so the job survives the
  * core's chunk unloading; the core keeps only the job's id. It runs on its network's scheduler: while a job runs it
  * works every {@link JobDriver#RUN_TICKS} and pays FE per active lane, without a job it sleeps until the queue or an
- * event wakes it, and costs nothing. Breaking it cancels its job, whose items go back to storage (or drop when storage
- * cannot take them). For partial jobs it ran it listens to the missing keys and resumes them once storage holds them.
- * The core holds no channel ({@link ChannelFree}) and its part blocks are no devices, so a CPU uses none. Never ticks.
+ * event wakes it, and costs nothing. A job that ends unfinished returns what the CPU holds to storage; items storage
+ * refuses drop, while fluids stay in the CPU, which stays busy and tries again when a drive cell stops being full, its
+ * network changes or its backoff runs out. Breaking the core cancels its job the same way, except that fluids storage
+ * refuses go to the network controller's recovery bin; without a controller, or with the bin turned off, they are lost.
+ * For partial jobs it ran it listens to the missing keys and resumes them once storage holds them. The core holds no
+ * channel ({@link ChannelFree}) and its part blocks are no devices, so a CPU uses none. Never ticks.
  */
 public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implements JobQueue.Cpu, ChannelFree {
     private static final String JOB = "job";
@@ -66,6 +71,10 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     private final ObjectArrayList<KindKey<?>> listened = new ObjectArrayList<>();
     private boolean resumeCheck;
     private boolean registered;
+    /** Whether the job ended but storage has had no room yet for fluids the CPU holds; not saved. */
+    private boolean returning;
+    /** The network whose fill this core watches while returning, or null. */
+    private @Nullable NetworkState watchedFill;
 
     public CpuCoreBlockEntity(BlockPos pos, BlockState state) {
         super(CpuContent.CORE_BLOCK_ENTITY.get(), pos, state);
@@ -146,12 +155,23 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         if (!id.equals(job) || !(level instanceof ServerLevel server)) {
             return;
         }
+        finishCancel(server, id, false);
+    }
+
+    /**
+     * Cancels the job here: returns what the CPU holds and ends the job, or, while storage refuses fluids it holds and
+     * the core is not {@code broken}, keeps the job as cancelling so this core stays busy and tries again.
+     */
+    private void finishCancel(ServerLevel server, UUID id, boolean broken) {
         CraftingJob current = CraftingJobs.get(server).get(id);
         JobRun run = CraftingRuns.get(server).get(id);
+        if (current != null && run != null && !returnItems(server, run, broken)) {
+            JobQueue.holdCancel(server, current, run);
+            return;
+        }
         job = null;
         setChanged();
         if (current != null && run != null) {
-            returnItems(server, run);
             JobQueue.ended(server, current, run, JobState.CANCELLED, network());
         }
     }
@@ -202,6 +222,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             JobQueue.unregister(server, this);
             registered = false;
         }
+        stopReturning();
         super.setRemoved();
     }
 
@@ -216,9 +237,10 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     /** Broken (not unloaded): the job is cancelled and the core's items go back. */
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         UUID current = job;
-        if (current != null) {
-            cancel(current);
+        if (current != null && level instanceof ServerLevel server) {
+            finishCancel(server, current, true);
         }
+        stopReturning();
     }
 
     @Override
@@ -227,17 +249,44 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         wake(task);
     }
 
-    /** Puts the run's items into the job's network, or this core's, and drops what neither takes. */
-    private void returnItems(ServerLevel server, JobRun run) {
+    /**
+     * Puts the run's buffer into the job's network, or this core's, and drops the items neither takes. Returns whether
+     * the buffer is empty now; the fluids storage refused stay in it and the core watches for room, unless the core is
+     * {@code broken}: then they go to the target network's recovery bin, or are lost without one.
+     */
+    private boolean returnItems(ServerLevel server, JobRun run, boolean broken) {
         NetworkState target = JobDriver.network(server, run.origin());
         if (target == null) {
             target = network();
         }
         if (target != null && JobDriver.flushTo(target, run)) {
-            return;
+            stopReturning();
+            return true;
+        }
+        drop(server, JobDriver.drainItems(run));
+        if (run.buffer().isEmpty()) {
+            stopReturning();
+            return true;
+        }
+        if (!broken) {
+            watchFill(target);
+            returning = true;
+            return false;
         }
         Object2LongMap<KindKey<?>> left = JobDriver.drain(run);
-        for (Object2LongMap.Entry<KindKey<?>> entry : left.object2LongEntrySet()) {
+        if (target != null && target.controllerDevice() instanceof NetworkController controller) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : left.object2LongEntrySet()) {
+                if (StorageKeys.movable(entry.getKey())) {
+                    controller.voided(entry.getKey(), entry.getLongValue());
+                }
+            }
+        }
+        stopReturning();
+        return true;
+    }
+
+    private void drop(ServerLevel server, Object2LongMap<KindKey<?>> items) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : items.object2LongEntrySet()) {
             if (entry.getKey().key() instanceof ItemKey item) {
                 long amount = entry.getLongValue();
                 int max = item.item().getDefaultMaxStackSize();
@@ -249,6 +298,32 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
                 }
             }
         }
+    }
+
+    /** Wakes the task when a drive cell of {@code target} stops being full; moves the watch when the target moved. */
+    @SuppressWarnings("ReferenceEquality") // networks by identity
+    private void watchFill(@Nullable NetworkState target) {
+        NetworkState watched = watchedFill;
+        if (watched == target) {
+            return;
+        }
+        if (watched != null) {
+            watched.unwatchFill(wake);
+        }
+        watchedFill = target;
+        if (target != null) {
+            target.watchFill(wake);
+        }
+    }
+
+    private void stopReturning() {
+        returning = false;
+        watchFill(null);
+    }
+
+    /** Whether the CPU holds fluids of an ended job that storage has had no room for yet; server side. */
+    public boolean returning() {
+        return returning;
     }
 
     /** Listens to the missing keys of the partial jobs this core ran, so they resume when storage holds them. */
@@ -318,7 +393,14 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         if (level instanceof ServerLevel server && job != null) {
             CraftingJob current = CraftingJobs.get(server).get(job);
             JobRun run = CraftingRuns.get(server).get(job);
-            if (current != null) {
+            if (current != null && run != null && (returning || run.cancelling())) {
+                Component held = Component.empty();
+                for (KindKey<?> key : run.buffer().keySet()) {
+                    held = JobToastPayload.name(key);
+                    break;
+                }
+                sink.line(Component.translatable(CpuContent.INFO_RETURNING, held));
+            } else if (current != null) {
                 sink.line(Component.translatable(
                         run != null && run.stalled() ? CpuContent.INFO_STALLED : CpuContent.INFO_RUNNING,
                         InfoFormat.number(current.amount()), JobToastPayload.name(current.key())));
@@ -394,8 +476,8 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             return StorageTask.WAIT;
         }
         if (run.cancelling()) {
-            cancel(id);
-            return StorageTask.WAIT;
+            finishCancel(server, id, false);
+            return job == null ? StorageTask.WAIT : StorageTask.IDLE;
         }
         run.wake(wake);
         JobQueue.resumed(server, run);
@@ -403,12 +485,17 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         int next = driver.run(server, current, run,
                 new JobDriver.Limits(stats.lanes(), stats.batch(), stats.muPerLane()), network(), gameTime);
         CraftingRuns.get(server).touched();
+        if (next == JobDriver.CANCELLED && !returnItems(server, run, false)) {
+            JobQueue.holdCancel(server, current, run);
+            return StorageTask.IDLE;
+        }
+        if (next == JobDriver.PARTIAL && !returnItems(server, run, false)) {
+            // Stays running until storage takes the fluids, then ends partial; new materials may let it go on.
+            return StorageTask.IDLE;
+        }
         if (next == JobDriver.DONE || next == JobDriver.PARTIAL || next == JobDriver.CANCELLED) {
             job = null;
             setChanged();
-            if (next != JobDriver.DONE) {
-                returnItems(server, run);
-            }
             JobState end = JobState.CANCELLED;
             if (next == JobDriver.DONE) {
                 end = JobState.DONE;
@@ -419,6 +506,10 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
             JobQueue.ended(server, current, run, end, network(), next != JobDriver.DONE);
             listenMissing(server);
             return job == null ? StorageTask.WAIT : StorageTask.NEXT_TICK;
+        }
+        if (returning) {
+            // A held partial job went on with new materials; it returns the fluids when it ends again.
+            stopReturning();
         }
         return next;
     }

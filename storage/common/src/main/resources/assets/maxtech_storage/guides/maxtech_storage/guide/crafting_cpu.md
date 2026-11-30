@@ -46,6 +46,9 @@ A job takes the smallest free CPU that fits. It sends steps to [pattern provider
 outputs and delivers to storage. Active lanes cost MU; an idle CPU costs nothing, and without power it waits. If
 something is missing the job turns partial and resumes when the items arrive.
 
+A cancelled job's leftovers go back to storage. Items storage has no room for drop; fluids stay in the CPU, which stays
+busy until storage has room. Breaking the core then puts them in the controller's recovery bin.
+
 <RecipeFor id="maxtech_storage:crafting_cpu_storage" />
 
 <RecipeFor id="maxtech_storage:crafting_cpu_lane" />

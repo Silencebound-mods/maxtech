@@ -359,7 +359,7 @@ public final class JobDriver {
             }
             run.sent[i] += done;
             run.inflight[i] += saturated(done, pattern.mainOutput().amount());
-            expectExtras(run, pattern, wanted, done);
+            expectExtras(network, run, pattern, wanted, done);
             if (!active) {
                 lanes++;
             }
@@ -457,7 +457,8 @@ public final class JobDriver {
     }
 
     /** Returned inputs and crafting remainders come back with the outputs; the job expects them. */
-    private static void expectExtras(JobRun run, CraftingPattern pattern, Object2LongMap<KindKey<?>> sent, int crafts) {
+    private static void expectExtras(NetworkState network, JobRun run, CraftingPattern pattern,
+            Object2LongMap<KindKey<?>> sent, int crafts) {
         for (int n = 0; n < pattern.inputs().size(); n++) {
             PatternInput input = pattern.inputs().get(n);
             if (PatternReturns.returned(pattern, n)) {
@@ -473,8 +474,7 @@ public final class JobDriver {
                         ItemStackTemplate remainder = Remainders.of(item.toStack(1));
                         if (remainder != null) {
                             run.extras.addTo(
-                                    new KindKey<>(ResourceKinds.ITEM,
-                                            ItemKey.of(remainder.item().value(), remainder.components())),
+                                    network.kindKey(ItemKey.of(remainder.item().value(), remainder.components())),
                                     saturated(remainder.count(), saturated(input.amount(), crafts)));
                         }
                         break;
@@ -556,7 +556,27 @@ public final class JobDriver {
         return flush(network, run);
     }
 
-    /** Empties the CPU's buffer and returns what it held, for dropping what storage would not take. */
+    /**
+     * Takes the items out of the CPU's buffer and returns them, for dropping what storage would not take; other kinds
+     * (fluids) stay for a later {@link #flushTo}.
+     */
+    public static Object2LongMap<KindKey<?>> drainItems(JobRun run) {
+        Object2LongOpenHashMap<KindKey<?>> out = new Object2LongOpenHashMap<>();
+        var iterator = run.buffer.object2LongEntrySet().iterator();
+        while (iterator.hasNext()) {
+            Object2LongMap.Entry<KindKey<?>> entry = iterator.next();
+            if (entry.getKey().kind() == ResourceKinds.ITEM) {
+                out.put(entry.getKey(), entry.getLongValue());
+                iterator.remove();
+            }
+        }
+        if (!out.isEmpty()) {
+            run.changed();
+        }
+        return out;
+    }
+
+    /** Empties the CPU's buffer and returns what it held, for what storage would not take when the CPU is broken. */
     public static Object2LongMap<KindKey<?>> drain(JobRun run) {
         Object2LongOpenHashMap<KindKey<?>> out = new Object2LongOpenHashMap<>(run.buffer);
         run.buffer.clear();

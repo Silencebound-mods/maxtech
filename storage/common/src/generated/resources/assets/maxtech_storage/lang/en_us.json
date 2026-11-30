@@ -2815,6 +2815,7 @@
   "info.maxtech_storage.crafter.stuck": "Held up: %s",
   "info.maxtech_storage.crafting_cpu.conflict": "Another CPU core touches this cluster: neither runs",
   "info.maxtech_storage.crafting_cpu.idle": "Idle",
+  "info.maxtech_storage.crafting_cpu.returning": "Job ended; waiting for room in storage for %s",
   "info.maxtech_storage.crafting_cpu.running": "Crafting %s %s",
   "info.maxtech_storage.crafting_cpu.stalled": "Stalled without power: %s %s",
   "info.maxtech_storage.crafting_cpu.stats": "CPU: %s steps, %s lanes, %s crafts per dispatch",

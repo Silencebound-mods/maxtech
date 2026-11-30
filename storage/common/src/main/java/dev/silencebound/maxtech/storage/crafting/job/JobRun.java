@@ -77,8 +77,8 @@ public final class JobRun {
     final Object2LongLinkedOpenHashMap<KindKey<?>> pull = new Object2LongLinkedOpenHashMap<>();
     long delivered;
     /**
-     * Cancelled while its CPU was unloaded and storage could not take everything the CPU holds: the CPU finishes the
-     * cancel, returning or dropping the rest, when it loads. Counts no more outputs meanwhile.
+     * Cancelled while storage could not take everything the CPU holds: the CPU finishes the cancel when it runs, drops
+     * the items storage refuses and keeps the rest (fluids) until storage has room. Counts no more outputs meanwhile.
      */
     boolean cancelling;
     final int priority;
@@ -158,7 +158,7 @@ public final class JobRun {
         return out;
     }
 
-    /** Whether a cancel waits for the job's unloaded CPU to return what it holds. */
+    /** Whether a cancel waits for the job's CPU to return what it holds. */
     public boolean cancelling() {
         return cancelling;
     }
