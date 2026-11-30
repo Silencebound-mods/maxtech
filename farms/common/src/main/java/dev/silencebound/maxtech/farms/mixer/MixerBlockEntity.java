@@ -45,7 +45,7 @@ public final class MixerBlockEntity extends BlockEntity {
     public static final int INPUT = 0;
 
     private final EnergyEndpoint energy = EnergyEndpoint.consumer(EnergyPriority.DEFAULT);
-    private final ItemSlots slots = ItemSlots.builder(1).input(INPUT, 1).build(this::slotChanged);
+    private final ItemSlots slots = ItemSlots.builder(1).input(INPUT, 1, this::isIngredient).build(this::slotChanged);
     private final FluidTank water;
     private final FluidTank medium;
     private final MachineProcess process;
@@ -85,6 +85,11 @@ public final class MixerBlockEntity extends BlockEntity {
     @VisibleForTesting
     public void useNumbers(Function<MediumTier, MixerNumbers> numbers) {
         this.numbers = numbers;
+    }
+
+    /** Whether some mixer recipe of this level takes {@code stack}'s item as its item input. */
+    private boolean isIngredient(ItemStack stack) {
+        return level != null && MixerRecipes.takes(level.getRecipeManager(), stack);
     }
 
     /** The input slot. */
