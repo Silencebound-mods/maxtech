@@ -91,7 +91,7 @@ Api changes are marked **Api**.
   a controller that still lists one as a module drops it.
 
 ### Changed
-- **Api** (0.10.0): `storage.api.crafting` keys are Lib `KindKey`s: `PatternIngredient.matches(KindKey)`, `PatternIngredient.Exact(KindKey)`, `PatternOutput(KindKey, ...)` and `PatternProvider.push(..., Object2LongMap<KindKey<?>>)`. The `StackKey` constructors and `matches(StackKey)` stay as deprecated overloads; `push` has none. A pattern never holds energy or an unknown resource. Encoded patterns and pattern provider saves from earlier versions load unchanged.
+- **Api** (0.10.0): `storage.api.crafting` keys are Lib `KindKey`s: `PatternIngredient.matches(KindKey)`, `PatternIngredient.Exact(KindKey)`, `PatternOutput(KindKey, ...)` and the new `PatternProvider.pushKinds(..., Object2LongMap<KindKey<?>>)`, which the network calls. The `StackKey` constructors, `matches(StackKey)` and `push(..., Object2LongMap<StackKey>)` stay as deprecated overloads; a provider that overrides only `push` still gets items and fluids through the default `pushKinds`. A pattern never holds energy or an unknown resource. Encoded patterns and pattern provider saves from earlier versions load unchanged.
 - Dev showcase: pads are 15 x 15 instead of 9 x 9, each station shows one idea (23 stations, up from 12: terminals,
   chests, P2P, display, world devices, hubs, controllers, antennas, CPU clusters, stock keeper and crafting card are
   new) and every part has a small display label naming what it does. `showcase` builds all stations in rows of five.

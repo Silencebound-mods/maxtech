@@ -908,7 +908,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         }
 
         @Override
-        public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
+        public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
             return false;
         }
     }

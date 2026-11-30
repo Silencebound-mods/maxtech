@@ -28,6 +28,6 @@ public interface PatternDispatch {
      * inputs with the caller.
      */
     default boolean dispatch(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
-        return provider().push(pattern, crafts, inputs);
+        return provider().pushKinds(pattern, crafts, inputs);
     }
 }

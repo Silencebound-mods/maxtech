@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternContent;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
@@ -81,12 +82,15 @@ public final class CraftingKindKeyGameTests {
         TestStorage.init();
         StorageTestEnvironment.init();
         CraftingTestContent.init();
+        ProviderTestContent.init();
         CatalystTestContent.init();
         register("kindkey_crafting_old_pattern_loads", CraftingKindKeyGameTests::oldPatternLoads);
         register("kindkey_crafting_old_provider_loads", CraftingKindKeyGameTests::oldProviderLoads);
         register("kindkey_crafting_plans_items_and_fluids", CraftingKindKeyGameTests::plansItemsAndFluids);
         register("kindkey_crafting_energy_unknown_never_planned", CraftingKindKeyGameTests::neverPlanned);
         register("kindkey_crafting_stack_key_overloads", CraftingKindKeyGameTests::stackKeyOverloads);
+        register("kindkey_crafting_old_push_provider", CraftingKindKeyGameTests::oldPushProvider);
+        register("kindkey_crafting_dispatch_stacks_fluid", CraftingKindKeyGameTests::dispatchStacksFluid);
     }
 
     private CraftingKindKeyGameTests() {
@@ -279,6 +283,8 @@ public final class CraftingKindKeyGameTests {
      * planks from the log held most (birch); 4 mud take the 300 mB stored and one craft of water from ice. An order of
      * both plans them together.
      */
+    // The stack key tree is made once: the same instance on every call.
+    @SuppressWarnings("ReferenceEquality")
     private static void plansItemsAndFluids(GameTestHelper helper) {
         CraftingTestContent.Host host = host(helper, itemAndFluidPatterns());
         helper.startSequence().thenWaitUntil(() -> network(host.network())).thenExecute(() -> {
@@ -292,6 +298,7 @@ public final class CraftingKindKeyGameTests {
 
             CraftingPlanner.Result sticks = CraftingPlanner.planNow(network, STICK, 8);
             PlanTree<StackKey> tree = sticks.tree();
+            helper.assertTrue(sticks.tree() == tree && sticks.asStale().tree() == tree, "the tree made once");
             helper.assertTrue(tree.complete(), "sticks complete: " + tree.missing());
             helper.assertValueEqual(crafts(tree, STICK), 2L, "stick crafts");
             helper.assertValueEqual(crafts(tree, PLANKS), 1L, "plank crafts");
@@ -396,6 +403,96 @@ public final class CraftingKindKeyGameTests {
             helper.assertValueEqual(network.patterns().patternsFor(WATER).size(), 1, "water patterns by stack key");
             helper.assertTrue(network.patterns().craftableStackKeys().containsAll(List.of(STICK, PLANKS, WATER, MUD)),
                     "craftable stack keys");
+        }).thenSucceed();
+    }
+
+    /** A provider written before Storage 0.10.0: it implements only the stack key {@code push}. */
+    @SuppressWarnings("deprecation") // the old method is what such a provider overrides
+    private static final class OldPushProvider implements PatternProvider {
+        private final List<CraftingPattern> patterns;
+        private final List<Map<StackKey, Long>> received = new ArrayList<>();
+
+        OldPushProvider(List<CraftingPattern> patterns) {
+            this.patterns = patterns;
+        }
+
+        @Override
+        public List<CraftingPattern> patterns() {
+            return patterns;
+        }
+
+        @Override
+        public boolean canAccept(CraftingPattern pattern) {
+            return patterns.contains(pattern);
+        }
+
+        @Override
+        public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
+            received.add(Map.copyOf(inputs));
+            return true;
+        }
+    }
+
+    /**
+     * An addon provider that only overrides the old stack key {@code push} still gets the network's work: an item
+     * pattern's and a fluid pattern's inputs arrive as stack keys and leave the caller.
+     */
+    private static void oldPushProvider(GameTestHelper helper) {
+        StackKey coal = ItemKey.of(Items.COAL);
+        StackKey lava = FluidKey.of(Fluids.LAVA);
+        CraftingPattern torches = pattern(CraftingPattern.Kind.CRAFTING, List.of(exact(coal, 1), exact(STICK, 1)),
+                List.of(out(ItemKey.of(Items.TORCH), 4)));
+        CraftingPattern obsidian = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(lava, 1_000)),
+                List.of(out(ItemKey.of(Items.OBSIDIAN), 1)));
+        OldPushProvider old = new OldPushProvider(List.of(torches, obsidian));
+        CraftingTestContent.Host host = host(helper, itemAndFluidPatterns());
+        helper.startSequence().thenWaitUntil(() -> network(host.network())).thenExecute(() -> {
+            NetworkState network = network(host.network());
+            network.patterns().register(old);
+            try {
+                Object2LongOpenHashMap<KindKey<?>> items = new Object2LongOpenHashMap<>();
+                items.put(StorageKeys.of(coal), 2);
+                items.put(StorageKeys.of(STICK), 2);
+                helper.assertValueEqual(
+                        CraftingDispatcher.dispatch(network, torches, 2, items, DispatchStrategy.FASTEST), 2,
+                        "torch crafts handed over");
+                helper.assertTrue(items.isEmpty(), "the item inputs left the caller");
+                Object2LongOpenHashMap<KindKey<?>> fluid = new Object2LongOpenHashMap<>();
+                fluid.put(StorageKeys.of(lava), 1_000);
+                helper.assertValueEqual(
+                        CraftingDispatcher.dispatch(network, obsidian, 1, fluid, DispatchStrategy.FASTEST), 1,
+                        "obsidian craft handed over");
+                helper.assertTrue(fluid.isEmpty(), "the lava left the caller");
+                helper.assertValueEqual(old.received, List.of(Map.of(coal, 2L, STICK, 2L), Map.of(lava, 1_000L)),
+                        "what the old push got");
+            } finally {
+                network.patterns().unregister(old);
+            }
+        }).thenSucceed();
+    }
+
+    /**
+     * The job driver's stack key dispatch takes what the provider took out of its own map and leaves the rest: two
+     * crafts of 1,000 mB of water go into a fluid machine, 500 mB and an unused item stay with the caller.
+     */
+    private static void dispatchStacksFluid(GameTestHelper helper) {
+        StackKey lava = FluidKey.of(Fluids.LAVA);
+        CraftingPattern pattern = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(WATER)), 1_000,
+                        Optional.of(Direction.UP), false)),
+                List.of(out(lava, 1_000)), Optional.empty(), Optional.empty());
+        helper.setBlock(NetworkGameTests.at(4), ProviderTestContent.FLUID_MACHINE.get());
+        PatternProviderBlockEntity provider = provider(helper, List.of(PatternItem.encode(pattern)));
+        helper.startSequence().thenWaitUntil(() -> network(provider.network())).thenExecute(() -> {
+            Object2LongOpenHashMap<StackKey> inputs = new Object2LongOpenHashMap<>();
+            inputs.put(WATER, 2_500);
+            inputs.put(DIRT, 3);
+            helper.assertValueEqual(CraftingDispatcher.dispatchStacks(network(provider.network()), pattern, 2, inputs),
+                    2, "two crafts handed over");
+            helper.assertValueEqual(Map.copyOf(inputs), Map.of(WATER, 500L, DIRT, 3L), "what stays with the caller");
+            ProviderTestContent.FluidMachine machine = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
+                    ProviderTestContent.FluidMachine.class);
+            helper.assertValueEqual(machine.input.getAmountAsInt(0), 2_000, "water in the machine");
         }).thenSucceed();
     }
 }

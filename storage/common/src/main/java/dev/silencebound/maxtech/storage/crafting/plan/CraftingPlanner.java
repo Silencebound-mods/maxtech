@@ -64,26 +64,33 @@ public final class CraftingPlanner {
     }
 
     /**
-     * A finished plan.
-     *
-     * @param key
-     *            the first request's key
-     * @param amount
-     *            the first request's amount
-     * @param plan
-     *            the planned tree, on the network's kind keys
-     * @param patterns
-     *            the patterns the steps' pattern ids index
-     * @param stale
-     *            planned against stock that moved before it could be handed over
-     * @param more
-     *            the order list's further requests (M7C item 6), planned after the first in this order; empty for a
-     *            single request
+     * A finished plan: the first request's {@link #key()} and {@link #amount()}, the planned tree on the network's kind
+     * keys ({@link #plan()}), the {@link #patterns()} the steps' pattern ids index, whether it was planned against
+     * stock that moved before it could be handed over ({@link #stale()}), and an order list's further requests (M7C
+     * item 6), planned after the first in this order and empty for a single request ({@link #more()}). Immutable once
+     * built.
      */
-    public record Result(StackKey key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
-            boolean stale, List<Root> more) {
-        public Result {
-            more = List.copyOf(more);
+    public static final class Result {
+        private final StackKey key;
+        private final long amount;
+        private final PlanTree<KindKey<?>> plan;
+        private final List<CraftingPattern> patterns;
+        private final boolean stale;
+        private final List<Root> more;
+        /**
+         * {@link #tree()}, made on the first call. The plan never changes, so it stays valid; two threads racing make
+         * equal trees, and a {@link PlanTree} has only final fields, so either is safely published.
+         */
+        private @Nullable PlanTree<StackKey> stackTree;
+
+        public Result(StackKey key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
+                boolean stale, List<Root> more) {
+            this.key = key;
+            this.amount = amount;
+            this.plan = plan;
+            this.patterns = patterns;
+            this.stale = stale;
+            this.more = List.copyOf(more);
         }
 
         /** A single request's result. */
@@ -92,23 +99,55 @@ public final class CraftingPlanner {
             this(key, amount, plan, patterns, stale, List.of());
         }
 
-        /** This result marked as planned against stock that has moved since. */
+        public StackKey key() {
+            return key;
+        }
+
+        public long amount() {
+            return amount;
+        }
+
+        public PlanTree<KindKey<?>> plan() {
+            return plan;
+        }
+
+        public List<CraftingPattern> patterns() {
+            return patterns;
+        }
+
+        public boolean stale() {
+            return stale;
+        }
+
+        public List<Root> more() {
+            return more;
+        }
+
+        /** This result marked as planned against stock that has moved since; it shares the stack key tree. */
         public Result asStale() {
-            return new Result(key, amount, plan, patterns, true, more);
+            Result result = new Result(key, amount, plan, patterns, true, more);
+            result.stackTree = stackTree;
+            return result;
         }
 
         /**
-         * {@link #plan()} on stack keys, a new tree on every call; an adapter for the jobs and requests code until
-         * KindKey part c2. Every key of a plan is an item or a fluid.
+         * {@link #plan()} on stack keys, made on the first call and kept; an adapter for the jobs and requests code
+         * until KindKey part c2. Every key of a plan is an item or a fluid.
          */
         public PlanTree<StackKey> tree() {
-            List<PlanTree.Step<StackKey>> steps = new ArrayList<>(plan.steps().size());
-            for (PlanTree.Step<KindKey<?>> step : plan.steps()) {
-                steps.add(new PlanTree.Step<>(step.parent(), step.size(), StorageKeys.requireStack(step.key()),
-                        step.needed(), step.stored(), step.toCraft(), step.missing(), step.crafts(), step.pattern()));
+            PlanTree<StackKey> made = stackTree;
+            if (made == null) {
+                List<PlanTree.Step<StackKey>> steps = new ArrayList<>(plan.steps().size());
+                for (PlanTree.Step<KindKey<?>> step : plan.steps()) {
+                    steps.add(new PlanTree.Step<>(step.parent(), step.size(), StorageKeys.requireStack(step.key()),
+                            step.needed(), step.stored(), step.toCraft(), step.missing(), step.crafts(),
+                            step.pattern()));
+                }
+                made = new PlanTree<>(List.copyOf(steps), stacks(plan.used()), stacks(plan.missing()), plan.failure(),
+                        plan.nodes());
+                stackTree = made;
             }
-            return new PlanTree<>(List.copyOf(steps), stacks(plan.used()), stacks(plan.missing()), plan.failure(),
-                    plan.nodes());
+            return made;
         }
 
         private static Object2LongMap<StackKey> stacks(Object2LongMap<KindKey<?>> keys) {

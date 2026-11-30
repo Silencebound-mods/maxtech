@@ -731,7 +731,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      * any open transaction: it commits its own.
      */
     @Override
-    public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
+    public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
         if (crafts < 1 || !canAccept(pattern)) {
             return false;
         }
