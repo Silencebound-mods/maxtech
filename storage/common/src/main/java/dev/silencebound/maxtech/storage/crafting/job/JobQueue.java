@@ -257,15 +257,26 @@ public final class JobQueue {
             // CPU returns or drops it when it loads, so nothing is lost.
             NetworkState network = JobDriver.network(level, run.origin());
             if (network == null || !JobDriver.flush(network, run)) {
-                run.cancelling = true;
-                run.changed();
-                CraftingRuns.get(level).touched();
-                changed(level, job);
+                holdCancel(level, job, run);
                 return true;
             }
         }
         ended(level, job, run, JobState.CANCELLED, null);
         return true;
+    }
+
+    /**
+     * Marks running job {@code job} as cancelled while its CPU still holds what storage would not take: it counts no
+     * more outputs, keeps its CPU busy and ends when the CPU has returned everything. Does nothing when already marked.
+     */
+    public static void holdCancel(ServerLevel level, CraftingJob job, JobRun run) {
+        if (run.cancelling) {
+            return;
+        }
+        run.cancelling = true;
+        run.changed();
+        CraftingRuns.get(level).touched();
+        changed(level, job);
     }
 
     /**

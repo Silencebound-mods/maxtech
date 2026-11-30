@@ -374,6 +374,7 @@ public final class Showcase {
         }
         out.put(BRIDGE_MISSING, "is not loaded.");
         out.put(BRIDGE_RUN_WITH, "Run the game with");
+        out.putAll(ShowcaseExtras.translations());
         out.put(Messages.BUILT, "Built %s showcase station(s) from %s; all research done for your team.");
         out.put(Messages.STATION, "%s: %s");
         out.put(Messages.LIST, "Showcase stations (click one to build it here):");
@@ -496,6 +497,10 @@ public final class Showcase {
                 case CARD -> card(pad);
                 case TOOLS -> tools(pad);
                 case LOGIC -> logic(pad);
+                case SCRIPT -> ShowcaseExtras.script(pad);
+                case PROGRESS -> ShowcaseExtras.progress(pad);
+                case CREATE -> ShowcaseExtras.create(pad);
+                case BUILDERS -> ShowcaseExtras.builders(pad);
             };
             pads.put(station, pad.origin);
             hubs.put(station, hub);
@@ -616,8 +621,8 @@ public final class Showcase {
      */
 
     /** The cable spine's z, the devices' z and the label height of a station on the common layout. */
-    private static final int SPINE = 7;
-    private static final int DEVICES = SPINE - 1;
+    static final int SPINE = 7;
+    static final int DEVICES = SPINE - 1;
 
     /**
      * The core station: the multiblock controller, two drives, a terminal and a security module, each with its label.
@@ -663,6 +668,7 @@ public final class Showcase {
         pad.label(12, 2, "Crafting terminal", "craft from the net");
         pad.stock(controller, COBBLE, 500);
         pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 128);
+        ShowcaseExtras.emiSign(pad);
         return controller;
     }
 
@@ -1309,7 +1315,7 @@ public final class Showcase {
         return controller;
     }
 
-    private static ItemStack bound(Item item, GlobalPos link) {
+    static ItemStack bound(Item item, GlobalPos link) {
         ItemStack stack = new ItemStack(item);
         stack.set(ModDataComponents.WIRELESS_LINK.get(), link);
         return stack;

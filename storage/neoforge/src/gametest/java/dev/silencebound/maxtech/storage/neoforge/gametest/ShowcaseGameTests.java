@@ -33,6 +33,7 @@ import dev.silencebound.maxtech.storage.dev.LogicExamples;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBoards;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
+import dev.silencebound.maxtech.storage.dev.ShowcaseMods;
 import dev.silencebound.maxtech.storage.dev.ShowcaseStation;
 import dev.silencebound.maxtech.storage.dev.ShowcaseSteps;
 import dev.silencebound.maxtech.storage.display.DisplayContent;
@@ -40,6 +41,9 @@ import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayText;
+import dev.silencebound.maxtech.storage.display.ScreenRows;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingDetail;
+import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.hub.HubContent;
@@ -98,6 +102,7 @@ public final class ShowcaseGameTests {
     private static final String CHANNELS = "showcase_channels_and_priority_work";
     private static final String CLEAR = "showcase_clear_removes_every_build";
     private static final String STEPS = "showcase_steps_happen_without_a_player";
+    private static final String EXTRA = "showcase_extra_stations_build_and_clear";
     /**
      * Steps with a detector that wait for a player (taking items, breaking blocks, flipping levers) and that
      * {@link #stepsHappenWithoutAPlayer} does not drive; every other step with a detector must happen on its own or
@@ -121,6 +126,7 @@ public final class ShowcaseGameTests {
         StorageTests.function(CHANNELS, StorageTestEnvironment.clearing(ShowcaseGameTests::channelsAndPriorityWork));
         StorageTests.function(CLEAR, StorageTestEnvironment.clearing(ShowcaseGameTests::clearRemovesEveryBuild));
         StorageTests.function(STEPS, StorageTestEnvironment.clearing(ShowcaseGameTests::stepsHappenWithoutAPlayer));
+        StorageTests.function(EXTRA, StorageTestEnvironment.clearing(ShowcaseGameTests::extraStationsBuildAndClear));
     }
 
     private ShowcaseGameTests() {
@@ -143,6 +149,9 @@ public final class ShowcaseGameTests {
         StorageTests.test(event,
                 event.registerEnvironment(MaxtechStorage.id("showcase_steps"), StorageTestEnvironment.plain()), STEPS,
                 MaxtechStorage.id("empty_100x2x101"), 2_400);
+        StorageTests.test(event,
+                event.registerEnvironment(MaxtechStorage.id("showcase_extra"), StorageTestEnvironment.plain()), EXTRA,
+                MaxtechStorage.id("empty_100x2x101"), 600);
         // Its own batch: clearing every build in the level must not meet another test's showcase.
         StorageTests.test(event,
                 event.registerEnvironment(MaxtechStorage.id("showcase_clear"), StorageTestEnvironment.plain()), CLEAR,
@@ -255,6 +264,59 @@ public final class ShowcaseGameTests {
                 helper.assertTrue(level.getBlockState(controller).isAir(), "a controller is still at " + controller);
             }
             helper.assertValueEqual(Showcase.clear(level), 0, "builds left after clearing");
+        }).thenSucceed();
+    }
+
+    /**
+     * The layout script, crafting progress, Create and builder stations build without warnings and clear again. The
+     * script wall runs a script the editor accepts; the progress station's job is queued and the blockers view names
+     * what it waits for; without Create, Building Gadgets or Construction Wands a sign stands where their part would.
+     */
+    private static void extraStationsBuildAndClear(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<ShowcaseStation> extra = List.of(ShowcaseStation.SCRIPT, ShowcaseStation.PROGRESS, ShowcaseStation.CREATE,
+                ShowcaseStation.BUILDERS);
+        Showcase.Build build = Showcase.build(level, helper.absolutePos(new BlockPos(1, 1, 1)), extra, null);
+        helper.assertTrue(build.warnings().isEmpty(), "builder warnings: " + build.warnings());
+        Map<ShowcaseStation, BlockPos> pads = build.pads();
+        Map<ShowcaseStation, BlockPos> hubs = build.hubs();
+        helper.startSequence().thenWaitUntil(() -> {
+            for (ShowcaseStation station : extra) {
+                check(helper, station, Objects.requireNonNull(pads.get(station)),
+                        Objects.requireNonNull(hubs.get(station)));
+            }
+            helper.assertFalse(Showcase.stocking(), "stock or the job still waiting");
+            BlockPos script = Objects.requireNonNull(pads.get(ShowcaseStation.SCRIPT));
+            DisplaySettings shown = shown(helper, script.offset(4, 0, 10));
+            helper.assertTrue(shown.template().startsWith("#script"), "the script wall has no script");
+            helper.assertTrue(Templates.firstProblem(shown.template()) == null,
+                    "the script has a problem: " + Templates.firstProblem(shown.template()));
+            BlockPos progress = Objects.requireNonNull(pads.get(ShowcaseStation.PROGRESS));
+            helper.assertValueEqual(shown(helper, progress.offset(4, 0, 10)).source(),
+                    DisplaySourceKind.CRAFTING_BLOCKERS, "blockers wall");
+            helper.assertValueEqual(shown(helper, progress.offset(9, 0, 10)).source(), DisplaySourceKind.CRAFTING_STEPS,
+                    "steps wall");
+            NetworkState network = network(helper, Objects.requireNonNull(hubs.get(ShowcaseStation.PROGRESS)));
+            ScreenRows blockers = CraftingDetail.rows(network, CraftingDetail.View.BLOCKERS, null);
+            helper.assertTrue(!blockers.rows().isEmpty(), "the job has no blocker");
+            BlockPos create = Objects.requireNonNull(pads.get(ShowcaseStation.CREATE));
+            BlockPos builders = Objects.requireNonNull(pads.get(ShowcaseStation.BUILDERS));
+            // In CI none of the three mods is loaded: a sign stands where each one's part would.
+            if (!ShowcaseMods.loaded(ShowcaseMods.CREATE)) {
+                expect(helper, create.offset(8, 0, 4), Blocks.OAK_SIGN, ShowcaseStation.CREATE);
+            }
+            if (!ShowcaseMods.loaded(ShowcaseMods.BUILDING_GADGETS)) {
+                expect(helper, builders.offset(9, 0, 4), Blocks.OAK_SIGN, ShowcaseStation.BUILDERS);
+            }
+            if (!ShowcaseMods.loaded(ShowcaseMods.CONSTRUCTION_WAND)) {
+                expect(helper, builders.offset(12, 0, 4), Blocks.OAK_SIGN, ShowcaseStation.BUILDERS);
+            }
+        }).thenExecute(() -> {
+            Showcase.clear(level, build.bounds());
+            for (BlockPos controller : hubs.values()) {
+                helper.assertTrue(level.getBlockState(controller).isAir(), "a controller is still at " + controller);
+            }
+            helper.assertValueEqual(ShowcaseBoards.count(level, build.bounds()), 0, "step walls still watched");
         }).thenSucceed();
     }
 
