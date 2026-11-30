@@ -120,6 +120,8 @@ Api changes are marked **Api**.
   same in words.
 
 ### Fixed
+- A cancelled crafting job no longer voids fluids storage has no room for: the CPU keeps them and stays busy until
+  storage has room; breaking the core puts them in the controller's recovery bin.
 - Cable part items (terminals, ports, display panel, interfaces, links and the rest) are centred in their icons, with
   the front turned towards you.
 - Storage's saved data (cells, crafting jobs, networks, mail, research and the rest) from a world played on 1.21.1

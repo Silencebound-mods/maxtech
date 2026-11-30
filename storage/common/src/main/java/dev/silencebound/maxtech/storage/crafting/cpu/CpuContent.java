@@ -76,6 +76,7 @@ public final class CpuContent {
     public static final String INFO_IDLE = INFO + "idle";
     public static final String INFO_RUNNING = INFO + "running";
     public static final String INFO_STALLED = INFO + "stalled";
+    public static final String INFO_RETURNING = INFO + "returning";
     public static final String TOAST_ITEM = "toast." + MaxtechStorage.MOD_ID + ".crafting.item";
     /** A job cancelled by a named player (B09 item 21d). */
     public static final String TOAST_CANCELLED_BY = "toast." + MaxtechStorage.MOD_ID + ".crafting.cancelled_by";
@@ -88,6 +89,7 @@ public final class CpuContent {
         ModContent.CONTENT.translation(INFO_IDLE, "Idle");
         ModContent.CONTENT.translation(INFO_RUNNING, "Crafting %s %s");
         ModContent.CONTENT.translation(INFO_STALLED, "Stalled without power: %s %s");
+        ModContent.CONTENT.translation(INFO_RETURNING, "Job ended; waiting for room in storage for %s");
         ModContent.CONTENT.translation(TOAST_ITEM, "%s x %s");
         ModContent.CONTENT.translation(TOAST_CANCELLED_BY, "Crafting cancelled by %s");
         ModContent.CONTENT.translation(TOAST_TEAM, "%s's job: %s");
