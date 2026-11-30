@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBoards;
 import dev.silencebound.maxtech.storage.dev.ShowcaseCommand;
+import dev.silencebound.maxtech.storage.dev.ShowcaseMods;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -28,6 +31,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ShowcaseCommands {
     private ShowcaseCommands() {
+    }
+
+    /** Tells the showcase which optional mods are loaded, for its compat stations. */
+    @SubscribeEvent
+    static void setup(FMLCommonSetupEvent event) {
+        ShowcaseMods.use(id -> ModList.get().isLoaded(id));
     }
 
     @SubscribeEvent

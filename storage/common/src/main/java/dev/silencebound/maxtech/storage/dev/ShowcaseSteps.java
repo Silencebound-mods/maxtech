@@ -159,6 +159,10 @@ public final class ShowcaseSteps {
             case CARD -> card();
             case TOOLS -> tools();
             case LOGIC -> logic();
+            case SCRIPT -> script();
+            case PROGRESS -> progress();
+            case CREATE -> create();
+            case BUILDERS -> builders();
         };
     }
 
@@ -410,6 +414,32 @@ public final class ShowcaseSteps {
                         spot -> spot.entity(6, 0, 6) instanceof BulkDriveBlockEntity bulk && bulk.contents() != null
                                 ? Check.DONE
                                 : Check.OPEN));
+    }
+
+    private static List<Step> script() {
+        return List.of(online(),
+                manual("Look at the " + icon(DisplayContent.PANEL.get()) + " display wall",
+                        "rows, columns and every widget, counts moving"),
+                manual("Right-click the wall, open the script", "the editor lists the widgets"),
+                manual("Watch the sparkline and histogram", "the port loops keep cobblestone and iron moving"));
+    }
+
+    private static List<Step> progress() {
+        return List.of(online(), manual("Look at the blockers wall", "the job waits for 3 raw iron"),
+                manual("Look at the steps wall", "the crafting step with its done count"));
+    }
+
+    private static List<Step> create() {
+        return List.of(online(), manual("Open the Create stock ticker", "it lists the network's items"),
+                manual("Order cobblestone from the ticker", "the packager packs it from the network"),
+                manual("Without Create", "a sign names -PwithCreate=true"));
+    }
+
+    private static List<Step> builders() {
+        return List.of(online(),
+                manual("Take the uplink and a gadget or wand from the chest", "they are bound to this network"),
+                manual("Build with the gadget or wand", "blocks come from the network, the count drops"),
+                manual("Without the mods", "signs name the flags to run with"));
     }
 
     private static List<Step> logic() {

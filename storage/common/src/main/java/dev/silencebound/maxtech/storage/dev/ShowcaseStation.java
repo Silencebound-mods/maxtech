@@ -9,7 +9,7 @@ import java.util.Locale;
  * share them; the three sign hints are short enough to fit a sign.
  */
 public enum ShowcaseStation {
-    CORE, ACCESS, CHESTS, PRIORITY, PORTS, P2P, DISPLAY, WORLD, CABLES, CHANNELS, HUBS, CONTROLLERS, SUBNET, ANTENNAS, BRIDGES, MACHINES, ENERGY, CPUS, CRAFTING, KEEPER, CARD, TOOLS, LOGIC;
+    CORE, ACCESS, CHESTS, PRIORITY, PORTS, P2P, DISPLAY, WORLD, CABLES, CHANNELS, HUBS, CONTROLLERS, SUBNET, ANTENNAS, BRIDGES, MACHINES, ENERGY, CPUS, CRAFTING, KEEPER, CARD, TOOLS, LOGIC, SCRIPT, PROGRESS, CREATE, BUILDERS;
 
     /** The command argument and lang key part. */
     public String id() {
@@ -63,6 +63,10 @@ public enum ShowcaseStation {
             case CARD -> "Crafting card";
             case TOOLS -> "Tools";
             case LOGIC -> "Logic";
+            case SCRIPT -> "Layout script";
+            case PROGRESS -> "Crafting progress";
+            case CREATE -> "Create stock link";
+            case BUILDERS -> "Building tools";
         };
     }
 
@@ -92,6 +96,10 @@ public enum ShowcaseStation {
             case CARD -> List.of("Export port with", "a crafting card", "smelts iron ingots");
             case TOOLS -> List.of("Chests: every tool", "Uplink, belt, tablet", "bound to this net");
             case LOGIC -> List.of("Edit the 8 graphs", "Levers and button", "drive them");
+            case SCRIPT -> List.of("One wall, one script:", "every widget; edit", "it on the screen");
+            case PROGRESS -> List.of("A job lacks 3 raw", "iron; the walls show", "blockers and steps");
+            case CREATE -> List.of("Packager reads the", "stock link; ticker", "orders from the net");
+            case BUILDERS -> List.of("Uplink, gadget and", "wand in the chest;", "builds pull the net");
         };
     }
 
@@ -147,6 +155,18 @@ public enum ShowcaseStation {
                     + " on the controller turns the intake port on and sets the drive's priority, the button on the"
                     + " outbox port moves 16 cobblestone out, three flips of the lever above the cable light the latch"
                     + " lamp, and sticks are crafted whenever fewer than 16 are stored.";
+            case SCRIPT -> "A display wall running a layout script with every widget (rows, columns, text, ticker, big"
+                    + " number, eta, sparkline, histogram, progress, bar, light, gauge, ring, stacked, icon, grid and"
+                    + " table) on cobblestone and iron that two port loops keep moving, with a drive.";
+            case PROGRESS -> "An autocraft job for 8 iron ingots with only 5 raw iron in the network, smelted through a"
+                    + " pattern provider and a furnace: one display wall shows the blockers view, one the step list.";
+            case CREATE -> "Needs Create (-PwithCreate=true). A network stock link with a Create packager facing it, a"
+                    + " Create stock link on the packager and a stock ticker on the same logistics network: the"
+                    + " ticker lists and orders the Storage network's items. Without Create, a sign names the flag.";
+            case BUILDERS -> "Needs Building Gadgets and/or Construction Wands (-PwithBuildingGadgets=true,"
+                    + " -PwithConstructionWand=true). A chest with a bound pocket uplink and the tools; signs explain"
+                    + " that building takes blocks from the network through the uplink. A mod that is not loaded gets"
+                    + " a sign naming its flag.";
         };
     }
 
