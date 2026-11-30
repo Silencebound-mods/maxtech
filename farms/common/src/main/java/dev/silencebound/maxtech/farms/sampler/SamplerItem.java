@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.farms.sampler;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.HubMenu;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
+import dev.silencebound.maxtech.farms.specimen.DangerClasses;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
@@ -259,7 +261,18 @@ public class SamplerItem extends Item {
 
     /** The specimen a sample of {@code target} gives; the sampler screen shows it while sampling. */
     public static Specimen specimenOf(LivingEntity target) {
-        return Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(target.getType()));
+        return specimenOf(target.getType());
+    }
+
+    /** The specimen a sample of a mob of {@code type} gives. */
+    public static Specimen specimenOf(EntityType<?> type) {
+        return Specimen.fresh(SpecimenKind.MOB, EntityType.getKey(type));
+    }
+
+    /** The danger class level of {@code target}, 1 to 5, or {@link SamplerScan#NO_CLASS} for a boss. */
+    public static int dangerLevel(Entity target) {
+        DangerClass danger = DangerClasses.classOf(target.getType());
+        return danger == null ? SamplerScan.NO_CLASS : danger.level();
     }
 
     @Override

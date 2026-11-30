@@ -358,9 +358,13 @@ public final class SamplerGameTests {
                 EventHooks.onItemUseTick(player, player.getUseItem(), remaining);
             }
             int id = zombie.getId();
-            helper.assertValueEqual(sent, List.of(new SamplerScan(id, 0, false, 1, 0, 0, 0, 0),
-                    new SamplerScan(id, 5, false, 1, 1, 0, 0, 0), new SamplerScan(id, 10, false, 1, 1, 1, 0, 0),
-                    new SamplerScan(id, 15, false, 1, 1, 1, 1, 0), new SamplerScan(id, 20, true, 1, 1, 1, 1, 0)),
+            int danger = SamplerItem.dangerLevel(zombie);
+            helper.assertValueEqual(sent,
+                    List.of(new SamplerScan(id, 0, false, 1, 0, 0, 0, 0, danger),
+                            new SamplerScan(id, 5, false, 1, 1, 0, 0, 0, danger),
+                            new SamplerScan(id, 10, false, 1, 1, 1, 0, 0, danger),
+                            new SamplerScan(id, 15, false, 1, 1, 1, 1, 0, danger),
+                            new SamplerScan(id, 20, true, 1, 1, 1, 1, 0, danger)),
                     "payloads of a fast sample");
             player.stopUsingItem();
         } finally {
@@ -387,11 +391,13 @@ public final class SamplerGameTests {
                 EventHooks.onItemUseTick(player, player.getUseItem(), remaining);
             }
             int id = zombie.getId();
+            int danger = SamplerItem.dangerLevel(zombie);
             helper.assertValueEqual(sent,
-                    List.of(new SamplerScan(id, 0, false, 1, 0, 0, 0, 0), new SamplerScan(id, 10, false, 1, 1, 0, 0, 0),
-                            new SamplerScan(id, 20, false, 1, 1, 1, 0, 0),
-                            new SamplerScan(id, 30, false, 1, 1, 1, 1, 0),
-                            new SamplerScan(id, SamplerItem.BASE_USE_TICKS, true, 1, 1, 1, 1, 0)),
+                    List.of(new SamplerScan(id, 0, false, 1, 0, 0, 0, 0, danger),
+                            new SamplerScan(id, 10, false, 1, 1, 0, 0, 0, danger),
+                            new SamplerScan(id, 20, false, 1, 1, 1, 0, 0, danger),
+                            new SamplerScan(id, 30, false, 1, 1, 1, 1, 0, danger),
+                            new SamplerScan(id, SamplerItem.BASE_USE_TICKS, true, 1, 1, 1, 1, 0, danger)),
                     "payloads of one sample");
 
             player.releaseUsingItem();

@@ -150,6 +150,15 @@ public final class SamplerScreenRenderer extends BlockEntityWithoutLevelRenderer
         t.left(s.healthText, 138, 45, 1, WHITE);
         t.right(s.distance, 306, 10, 1.5F, CYAN);
         t.right(s.inRange, 306, 26, 1, GREEN);
+        t.left(s.danger, 14, 62, 1, CYAN);
+        for (int i = 0; i < 3; i++) {
+            int y = 80 + i * 16;
+            t.left(s.valueLabels[i], 14, y, 1, DIM);
+            t.left(s.values[i], 150, y, 1, WHITE);
+        }
+        if (s.classWarning) {
+            t.left(s.classWarningText, 14, 134, 1, RED);
+        }
         t.right(s.stock, 306, 160, 1, DIM);
         t.centre(s.hint, 160, 182, 1, GREEN, pulse(s.seconds()));
     }
@@ -159,6 +168,7 @@ public final class SamplerScreenRenderer extends BlockEntityWithoutLevelRenderer
         t.centre(s.scanning, 60, 140, 1, GREEN, 1);
         t.left(s.name, 120, 10, 1.5F, WHITE);
         t.left(s.species, 120, 26, 1, CYAN);
+        t.right(s.danger, 306, 26, 1, CYAN);
         t.left(s.generationLabel, 120, 46, 1, DIM);
         t.right(s.generation, 306, 46, 1, WHITE);
         SamplerScan scan = s.scan;
@@ -181,6 +191,10 @@ public final class SamplerScreenRenderer extends BlockEntityWithoutLevelRenderer
         t.left(s.sampleTaken, 14, 8, 1.5F, GREEN);
         t.left(s.name, 14, 28, 1.5F, WHITE);
         t.left(s.doneSummary, 14, 44, 1, CYAN);
+        t.right(s.danger, 306, 62, 1, CYAN);
+        if (s.classWarning) {
+            t.right(s.classWarningText, 306, 78, 1, RED);
+        }
         for (int i = 0; i < 3; i++) {
             int y = 62 + i * 17;
             t.left(s.valueLabels[i], 14, y, 1, DIM);
