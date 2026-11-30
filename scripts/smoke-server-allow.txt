@@ -15,3 +15,7 @@ ERROR An exception occurred processing Appender DebugFile$
 [linux] Only supported on OSX/BSD \[in thread
 [macos] io\.netty\.channel\.epoll\.Native
 [macos] Only supported on Linux \[in thread
+
+# Vanilla expects its assets root on a jar: or file: URL; the production server loads Minecraft from FML's union
+# filesystem, so it warns once per pack type and still resolves the path (a real failure logs "Couldn't resolve path").
+/WARN\] \[minecraft/VanillaPackResourcesBuilder\]: Assets URL 'union:[^']*/(assets|data)/\.mcassetsroot' uses unexpected schema$
