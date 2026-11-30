@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.resource.KeyPalette;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -88,9 +88,9 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CellGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final long KB = 1024;
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -157,7 +157,7 @@ public final class CellGameTests {
             insert(mixed, COBBLE, 1);
             insert(mixed, STONE, 1);
             helper.assertValueEqual(mixed.usedBytes(), 18L, "two plain kinds of one item");
-            helper.assertValueEqual(insert(mixed, named("a"), 1), 1L, "a kind with components");
+            helper.assertValueEqual(insert(mixed, StorageKeys.of(named("a")), 1), 1L, "a kind with components");
             helper.assertValueEqual(mixed.usedBytes(), 18L + 65, "bytes with a component kind");
             helper.assertValueEqual(mixed.kinds(), 3, "kinds");
             helper.assertValueEqual(insert(mixed, COBBLE, 100_000), 7 + (KB - 83) * 8, "cobblestone to the brim");
@@ -199,10 +199,10 @@ public final class CellGameTests {
         helper.startSequence().thenWaitUntil(() -> mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory cell = mounted(helper, drive, 0);
             List<String> heard = new ArrayList<>();
-            cell.setListener((key, delta) -> heard.add(key.key() + " " + delta));
+            cell.setListener((key, delta) -> heard.add(key + " " + delta));
             try (Transaction root = Transaction.openRoot()) {
                 helper.assertValueEqual(cell.insert(COBBLE, 50, root), 50L, "simulated insert");
-                cell.insert(named("b"), 1, root);
+                cell.insert(StorageKeys.of(named("b")), 1, root);
             }
             helper.assertValueEqual(cell.amount(COBBLE), 0L, "cobblestone after a rollback");
             helper.assertValueEqual(cell.usedBytes(), 0L, "bytes after a rollback");
@@ -248,7 +248,7 @@ public final class CellGameTests {
             CellInventory items = mounted(helper, drive, 0);
             CellInventory fluid = mounted(helper, drive, 1);
             insert(items, COBBLE, 100);
-            insert(items, named("c"), 2);
+            insert(items, StorageKeys.of(named("c")), 2);
             insert(fluid, WATER, 5000);
             CellStorage storage = storage(helper);
             helper.assertTrue(storage.unsaved(items.id()) && storage.unsaved(fluid.id()),
@@ -257,13 +257,15 @@ public final class CellGameTests {
             Tag saved = CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
             CellStorage loaded = CellStorage.CODEC.parse(ops, saved).getOrThrow();
             helper.assertValueEqual(loaded.amount(items.id(), COBBLE), 100L, "cobblestone after loading");
-            helper.assertValueEqual(loaded.amount(items.id(), named("c")), 2L, "named diamonds after loading");
+            helper.assertValueEqual(loaded.amount(items.id(), StorageKeys.of(named("c"))), 2L,
+                    "named diamonds after loading");
             helper.assertValueEqual(loaded.kinds(items.id()), 2, "kinds after loading");
             helper.assertValueEqual(loaded.amount(fluid.id(), WATER), 5000L, "water after loading");
             helper.assertTrue(loaded.newId() > Math.max(items.id(), fluid.id()), "new id not above the loaded ones");
             Tag again = CellStorage.CODEC.encodeStart(ops, loaded).getOrThrow();
             CellStorage reloaded = CellStorage.CODEC.parse(ops, again).getOrThrow();
-            helper.assertValueEqual(reloaded.amount(items.id(), named("c")), 2L, "after a save of the loaded data");
+            helper.assertValueEqual(reloaded.amount(items.id(), StorageKeys.of(named("c"))), 2L,
+                    "after a save of the loaded data");
         }).thenSucceed();
     }
 
@@ -344,7 +346,7 @@ public final class CellGameTests {
         CellStorage storage = new CellStorage();
         CellData data = CellData.of(CellContent.ITEM_TYPE.id(),
                 Collections.nCopies(4, CellContent.MEMORY_MODULE_1.get()));
-        StackKey named = named("shared");
+        KindKey<?> named = StorageKeys.of(named("shared"));
         long[] ids = new long[3];
         for (int i = 0; i < ids.length; i++) {
             CellInventory cell = storage.mount(storage.newId(), CellContent.ITEM_TYPE.get(), CellCasing.SMALL, data,
@@ -361,7 +363,7 @@ public final class CellGameTests {
             }
         }
         long keptId = storage.newId();
-        CompoundTag keptContents = (CompoundTag) KeyPalette.codec(StackKey.CODEC)
+        CompoundTag keptContents = (CompoundTag) KeyPalette.codec(StorageKeys.STACK_FORMAT)
                 .encodeStart(ops, new KeyPalette<>(List.of(COBBLE), new int[]{0}, new long[]{7})).getOrThrow();
         KeptEntriesGameTests.addUnknown(keptContents);
         helper.assertTrue(storage.restoreForTests(keptId, keptContents), "the cell with an unknown key not restored");
@@ -411,14 +413,14 @@ public final class CellGameTests {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         DriveBlockEntity drive = drive(helper, NetworkGameTests.at(2));
         drive.insertCell(cell(CellContent.ITEM_TYPE.id(), 32));
-        List<StackKey> keys = new ArrayList<>();
+        List<KindKey<?>> keys = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (!new ItemStack(item).isEmpty() && keys.size() < 1500) {
-                keys.add(ItemKey.of(item));
+                keys.add(StorageKeys.of(ItemKey.of(item)));
             }
         }
         for (int i = 0; i < 100; i++) {
-            keys.add(named("kind " + i));
+            keys.add(StorageKeys.of(named("kind " + i)));
         }
         helper.startSequence().thenWaitUntil(() -> {
             mounted(helper, drive, 0);
@@ -426,7 +428,7 @@ public final class CellGameTests {
         }).thenExecute(() -> {
             NetworkGameTests.power(helper, controller, 10_000);
             NetworkState network = NetworkGameTests.state(helper, controller);
-            for (StackKey key : keys) {
+            for (KindKey<?> key : keys) {
                 helper.assertValueEqual(NetworkGameTests.insert(network, key, 1), 1L, "inserted " + key);
             }
             CellInventory cell = mounted(helper, drive, 0);
@@ -691,7 +693,7 @@ public final class CellGameTests {
         return ItemKey.of(stack);
     }
 
-    static long insert(StorageProvider provider, StackKey key, long amount) {
+    static long insert(StorageProvider provider, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = provider.insert(key, amount, transaction);
             transaction.commit();
@@ -699,7 +701,7 @@ public final class CellGameTests {
         }
     }
 
-    static long extract(StorageProvider provider, StackKey key, long amount) {
+    static long extract(StorageProvider provider, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = provider.extract(key, amount, transaction);
             transaction.commit();

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
 import dev.silencebound.maxtech.lib.resource.KeyPalette;
@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
 import dev.silencebound.maxtech.storage.energy.EnergyCellBlockEntity;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.RetiredIds;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import java.util.ArrayList;
@@ -279,14 +280,15 @@ public final class CapacitorMigrationGameTests {
         helper.assertTrue(items.is(EnergyContent.TIER_1.get().asItem()), "bank items are cells");
         helper.assertValueEqual(items.getCount(), 5, "count kept");
 
-        StackKey cellKey = ItemKey.of(EnergyContent.TIER_1.get().asItem());
-        KeyPalette<StackKey> palette = new KeyPalette<>(List.of(cellKey, cellKey), new int[]{0, 1}, new long[]{7, 5});
-        CompoundTag saved = (CompoundTag) KeyPalette.codec(StackKey.CODEC).encodeStart(ops, palette).getOrThrow();
+        KindKey<ItemKey> cellKey = StorageKeys.of(ItemKey.of(EnergyContent.TIER_1.get().asItem()));
+        KeyPalette<KindKey<?>> palette = new KeyPalette<>(List.of(cellKey, cellKey), new int[]{0, 1}, new long[]{7, 5});
+        CompoundTag saved = (CompoundTag) KeyPalette.codec(StorageKeys.STACK_FORMAT).encodeStart(ops, palette)
+                .getOrThrow();
         ListTag keys = Nbt.getListOrEmpty(saved, "keys");
         CompoundTag oldKey = Nbt.getCompoundOrEmpty(keys, 1);
         oldKey.putString("id", old.toString());
-        KeyCounts<StackKey> counts = new KeyCounts<>(KeyRegistry.stackKeys());
-        counts.load(KeyPalette.codec(StackKey.CODEC).parse(ops, saved).getOrThrow());
+        KeyCounts<KindKey<?>> counts = new KeyCounts<>(new KeyRegistry<KindKey<?>>(StorageKeys::base));
+        counts.load(KeyPalette.codec(StorageKeys.STACK_FORMAT).parse(ops, saved).getOrThrow());
         helper.assertValueEqual(counts.kinds(), 1, "one key");
         helper.assertValueEqual(counts.count(counts.registry().intern(cellKey)), 12L, "both counts kept");
         helper.succeed();

@@ -9,6 +9,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
@@ -106,7 +107,8 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
             resourceCache.clear();
         }
         for (Int2LongMap.Entry entry : Int2LongMaps.fastIterable(totals)) {
-            if (entry.getLongValue() > 0 && contents.key(entry.getIntKey()) instanceof ItemKey key) {
+            if (entry.getLongValue() > 0
+                    && StorageKeys.inner(network.kindKey(entry.getIntKey())) instanceof ItemKey key) {
                 add(key);
             }
         }
@@ -174,7 +176,7 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
         if (index < 0 || index >= filled || network == null) {
             return 0;
         }
-        return Math.min(network.contents().amount(keys[index]), Integer.MAX_VALUE);
+        return Math.min(network.amount(network.kindKey(keys[index])), Integer.MAX_VALUE);
     }
 
     @Override

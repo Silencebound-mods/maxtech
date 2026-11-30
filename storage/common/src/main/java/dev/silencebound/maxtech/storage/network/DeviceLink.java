@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Objects;
 import java.util.Optional;
@@ -404,11 +403,6 @@ public final class DeviceLink {
         }
     }
 
-    /** {@link #listen(KindKey, KeyListener)} for a stack key; for the GameTests until KindKey part e2. */
-    public void listen(StackKey key, KeyListener listener) {
-        listen(StorageKeys.of(key), listener);
-    }
-
     /** Stops calling {@code listener} for {@code key}; nothing happens if it was not listening. */
     @SuppressWarnings("ReferenceEquality") // as in listen
     public void unlisten(KindKey<?> key, KeyListener listener) {
@@ -422,11 +416,6 @@ public final class DeviceLink {
                 }
             }
         }
-    }
-
-    /** {@link #unlisten(KindKey, KeyListener)} for a stack key; for the GameTests until KindKey part e2. */
-    public void unlisten(StackKey key, KeyListener listener) {
-        unlisten(StorageKeys.of(key), listener);
     }
 
     // A task is the device's own object; scheduling the same one twice must find it, whatever its equals says.

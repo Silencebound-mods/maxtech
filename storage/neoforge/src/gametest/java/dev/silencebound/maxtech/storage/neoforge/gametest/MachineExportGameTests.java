@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.recipe.ItemInput;
 import dev.silencebound.maxtech.lib.api.recipe.ItemOutput;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -30,6 +30,7 @@ import dev.silencebound.maxtech.storage.machine.StorageMachineMenu;
 import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -147,12 +148,12 @@ public final class MachineExportGameTests {
                     && input.ingredient().getValues()[0] instanceof Ingredient.TagValue(TagKey<Item> key)) {
                 tag = Optional.of(key.location());
             }
-            inputs.add(new PatternTransfer.Entry(ItemKey.of(first), input.count(), tag, 1f));
+            inputs.add(new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(first)), input.count(), tag, 1f));
         }
         List<PatternTransfer.Entry> outputs = new ArrayList<>();
         for (ItemOutput output : recipe.outputs()) {
             ItemStack stack = output.item().create();
-            outputs.add(new PatternTransfer.Entry(ItemKey.of(stack.copyWithCount(1)), stack.getCount(),
+            outputs.add(new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(stack.copyWithCount(1))), stack.getCount(),
                     Optional.empty(), 1f));
         }
         PatternEncoder encoder = new PatternEncoder(() -> {
@@ -220,8 +221,8 @@ public final class MachineExportGameTests {
         CraftingPattern pattern = exported(holder);
         helper.assertValueEqual(pattern.inputs().get(0).amount(), 3L, "iron amount");
         helper.assertTrue(!pattern.inputs().get(0).returned() && pattern.inputs().get(1).returned(), "shears returned");
-        helper.assertValueEqual(pattern.mainOutput(), new PatternOutput(ItemKey.of(Items.GOLD_INGOT), 2, 1f),
-                "main output first");
+        helper.assertValueEqual(pattern.mainOutput(),
+                new PatternOutput(StorageKeys.of(ItemKey.of(Items.GOLD_INGOT)), 2, 1f), "main output first");
         helper.assertValueEqual(pattern.outputs().get(1).chance(), 0.25f, "byproduct chance");
 
         // An input that matches no item cannot be written: no pattern, so the button reports no recipe.
@@ -274,8 +275,8 @@ public final class MachineExportGameTests {
                     helper.assertValueEqual(count(player, PatternContent.BLANK_PATTERN.get()), 1, "one blank used");
                     ItemStack encoded = player.getInventory().getItem(findEncoded(player));
                     CraftingPattern pattern = patternOn(encoded);
-                    helper.assertValueEqual(pattern.mainOutput().key().key(),
-                            (StackKey) ItemKey.of(MaterialContent.BASIC_LOGIC_PROCESSOR.get()), "main output");
+                    helper.assertValueEqual(pattern.mainOutput().key(),
+                            StorageKeys.of(ItemKey.of(MaterialContent.BASIC_LOGIC_PROCESSOR.get())), "main output");
                     helper.assertValueEqual(pattern.recipeType(),
                             Optional.ofNullable(
                                     BuiltInRegistries.RECIPE_TYPE.getKey(recipe(assembler).value().getType())),
@@ -312,8 +313,8 @@ public final class MachineExportGameTests {
                     helper.assertValueEqual(MachineExport.export(player, assembler), MachineExport.Result.EXPORTED,
                             "exports the last run");
                     helper.assertValueEqual(
-                            patternOn(player.getInventory().getItem(findEncoded(player))).mainOutput().key().key(),
-                            (StackKey) ItemKey.of(MaterialContent.BASIC_LOGIC_PROCESSOR.get()),
+                            patternOn(player.getInventory().getItem(findEncoded(player))).mainOutput().key(),
+                            StorageKeys.of(ItemKey.of(MaterialContent.BASIC_LOGIC_PROCESSOR.get())),
                             "the last run's output");
                 }).thenSucceed();
     }

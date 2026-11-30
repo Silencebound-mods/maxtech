@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -32,6 +32,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.logic.controller.SharedVariable;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
@@ -70,9 +71,9 @@ import net.neoforged.neoforge.common.Tags;
 public final class LogicHookNodeGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final String VARIABLES = "logic_hook_variable_limit";
     private static final String DEPTH = "logic_hook_rule_depth";
 
@@ -152,7 +153,7 @@ public final class LogicHookNodeGameTests {
     }
 
     /** One operation of {@code device} through its own transfer, committed or rolled back. */
-    private static long deviceMove(TestStorage.TestDevice device, StackKey key, long amount, boolean insert,
+    private static long deviceMove(TestStorage.TestDevice device, KindKey<?> key, long amount, boolean insert,
             boolean commit) {
         StorageTransfer transfer = device.deviceLink().transfer();
         if (transfer == null) {
@@ -277,8 +278,8 @@ public final class LogicHookNodeGameTests {
      * for exactly that item (refused here, since nothing makes it, so the log names it).
      */
     private static void craftFailedMissingItem(GameTestHelper helper) {
-        StackKey torch = ItemKey.of(Items.TORCH);
-        StackKey coal = ItemKey.of(Items.COAL);
+        KindKey<ItemKey> torch = StorageKeys.of(ItemKey.of(Items.TORCH));
+        KindKey<ItemKey> coal = StorageKeys.of(ItemKey.of(Items.COAL));
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
@@ -310,7 +311,8 @@ public final class LogicHookNodeGameTests {
                     String listed = trace.text(trace.find(1));
                     helper.assertTrue(listed.contains("Coal") && listed.contains("Stick"), "both listed: " + listed);
                     String first = listed.substring(listed.indexOf(' ') + 1, listed.indexOf(','));
-                    StackKey asked = ItemKey.of(first.equals("Coal") ? Items.COAL : Items.STICK);
+                    KindKey<ItemKey> asked = StorageKeys
+                            .of(ItemKey.of(first.equals("Coal") ? Items.COAL : Items.STICK));
                     List<LogicAction> actions = entity.worker().actions();
                     helper.assertValueEqual(actions.size(), 1, "one request: " + actions);
                     LogicAction request = actions.getFirst();

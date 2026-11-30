@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -20,6 +20,7 @@ import dev.silencebound.maxtech.storage.drive.CellTransfer;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.drive.DriveMenu;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -48,9 +49,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CellTransferGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     /** The controller's whole buffer. */
     private static final long POWER = 10_000;
 

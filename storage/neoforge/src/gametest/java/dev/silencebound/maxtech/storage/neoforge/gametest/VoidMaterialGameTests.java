@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.machine.ProcessingMachineBlockEntity;
 import dev.silencebound.maxtech.storage.material.DataCrystalContent;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.material.VoidCrystalContent;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.workbench.WorkbenchGates;
 import dev.silencebound.maxtech.storage.world.WorldContent;
@@ -247,8 +248,8 @@ public final class VoidMaterialGameTests {
                     breaker.setMode(1);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(
-                        NetworkGameTests.state(helper, NetworkGameTests.at(1)).contents().amount(shard), 2L,
-                        "void crystal stored"))
+                        NetworkGameTests.state(helper, NetworkGameTests.at(1)).contents().amount(StorageKeys.of(shard)),
+                        2L, "void crystal stored"))
                 .thenExecute(() -> {
                     helper.assertBlockPresent(Blocks.AIR, target);
                     helper.assertBlockPresent(VoidCrystalContent.BUDDING_VOID_CRYSTAL.get(), budding);

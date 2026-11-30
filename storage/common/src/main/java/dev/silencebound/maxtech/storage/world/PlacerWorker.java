@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.world;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import java.util.ArrayList;
@@ -77,7 +79,7 @@ final class PlacerWorker extends TriggeredWorker {
         if (!level.isLoaded(target) || !level.getBlockState(target).canBeReplaced()) {
             return NOTHING_HERE;
         }
-        ItemKey key = pick(transfer.network().contents(), true);
+        ItemKey key = pick(transfer.network(), true);
         if (key == null) {
             return NOTHING_TO_USE;
         }
@@ -124,7 +126,7 @@ final class PlacerWorker extends TriggeredWorker {
         if (count >= cap) {
             return BUSY;
         }
-        ItemKey key = pick(transfer.network().contents(), false);
+        ItemKey key = pick(transfer.network(), false);
         if (key == null) {
             return NOTHING_TO_USE;
         }
@@ -171,9 +173,10 @@ final class PlacerWorker extends TriggeredWorker {
      */
     // builtInRegistryHolder is deprecated for registry-agnostic code; items always have one.
     @SuppressWarnings("deprecation")
-    private @Nullable ItemKey pick(StorageContents contents, boolean placeable) {
+    private @Nullable ItemKey pick(NetworkState network, boolean placeable) {
+        StorageContents contents = network.contents();
         for (ItemKey key : filter().exactKeys()) {
-            if ((!placeable || WorldContent.placeable(key)) && contents.amount(key) > 0) {
+            if ((!placeable || WorldContent.placeable(key)) && network.amount(network.kindKey(key)) > 0) {
                 return key;
             }
         }
@@ -182,7 +185,7 @@ final class PlacerWorker extends TriggeredWorker {
             return null;
         }
         for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
-            if (entry.getLongValue() > 0 && contents.key(entry.getIntKey()) instanceof ItemKey key
+            if (entry.getLongValue() > 0 && StorageKeys.inner(network.kindKey(entry.getIntKey())) instanceof ItemKey key
                     && (!placeable || WorldContent.placeable(key))) {
                 var holder = key.item().builtInRegistryHolder();
                 for (TagKey<Item> tag : tags) {

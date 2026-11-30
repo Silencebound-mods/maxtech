@@ -141,7 +141,7 @@ public final class ExportGameTests {
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(ready(helper), "network online"))
                 .thenExecute(() -> {
                     NetworkState network = NetworkGameTests.state(helper, CORE);
-                    NetworkGameTests.insert(network, ItemKey.of(Items.STICK), 64);
+                    NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.STICK)), 64);
                     helper.assertValueEqual(ExportOutputs.Result.NO_MENU,
                             ExportOutputs.writeBook(owner, 3, true, List.of()).result(), "no open menu");
 
@@ -188,12 +188,13 @@ public final class ExportGameTests {
                         if (stored >= kinds) {
                             break;
                         }
-                        if (!item.equals(Items.AIR) && NetworkGameTests.insert(network, ItemKey.of(item), 1) == 1) {
+                        if (!item.equals(Items.AIR)
+                                && NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(item)), 1) == 1) {
                             stored++;
                         }
                     }
                     helper.assertValueEqual(kinds, stored, "kinds stored");
-                    NetworkGameTests.insert(network, FluidKey.of(Fluids.WATER), 2000);
+                    NetworkGameTests.insert(network, StorageKeys.of(FluidKey.of(Fluids.WATER)), 2000);
                     owner.getInventory().add(new ItemStack(Items.WRITABLE_BOOK));
                     open(helper, owner, 6);
                     ExportOutputs.Outcome outcome = ExportOutputs.writeBook(owner, 6, true, List.of());
@@ -238,9 +239,9 @@ public final class ExportGameTests {
             helper.assertTrue(NetworkGameTests.state(helper, CORE).labels().has("stock"), "panel joined");
         }).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, CORE);
-            NetworkGameTests.insert(network, ItemKey.of(Items.STICK), 64);
-            NetworkGameTests.insert(network, ItemKey.of(Items.TORCH), 16);
-            NetworkGameTests.insert(network, FluidKey.of(Fluids.WATER), 1000);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.STICK)), 64);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.TORCH)), 16);
+            NetworkGameTests.insert(network, StorageKeys.of(FluidKey.of(Fluids.WATER)), 1000);
             String before = panel.settings().text();
 
             open(helper, stranger, 7);
@@ -286,7 +287,7 @@ public final class ExportGameTests {
                     "both panels joined");
         }).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, CORE);
-            NetworkGameTests.insert(network, ItemKey.of(Items.STICK), 64);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.STICK)), 64);
             String before = theirs.settings().text();
             open(helper, owner, 9);
             ExportOutputs.Outcome outcome = ExportOutputs.toDisplay(owner, 9, "stock", true, List.of());

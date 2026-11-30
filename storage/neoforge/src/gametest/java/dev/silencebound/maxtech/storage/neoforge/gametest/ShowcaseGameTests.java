@@ -4,7 +4,7 @@ import static dev.silencebound.maxtech.storage.dev.ShowcaseSteps.stores;
 
 import dev.silencebound.maxtech.lib.api.conduit.ConduitConnections;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.conduit.ConduitData;
@@ -56,6 +56,7 @@ import dev.silencebound.maxtech.storage.network.ChannelShortage;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.research.Research;
@@ -368,9 +369,9 @@ public final class ShowcaseGameTests {
                 helper.assertTrue(network.labels().has(label), "no device labelled " + label);
             }
             helper.assertTrue(intake.switchedOff(), "the intake port is on while the lever is off");
-            helper.assertTrue(network.contents().amount(ItemKey.of(Items.STICK)) >= 16,
-                    "sticks: " + network.contents().amount(ItemKey.of(Items.STICK)) + ", planks "
-                            + network.contents().amount(ItemKey.of(Items.OAK_PLANKS)));
+            helper.assertTrue(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STICK))) >= 16,
+                    "sticks: " + network.contents().amount(StorageKeys.of(ItemKey.of(Items.STICK))) + ", planks "
+                            + network.contents().amount(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))));
             helper.assertTrue(noticed(network.displayNotices(), LogicExamples.STICKS_READY), "no sticks notice");
         }).thenExecute(() -> {
             helper.assertValueEqual(lamp.worker().strength(), 0, "lamp before the lever");
@@ -380,7 +381,8 @@ public final class ShowcaseGameTests {
         }).thenWaitUntil(() -> {
             helper.assertFalse(intake.switchedOff(), "the intake port is still off");
             helper.assertTrue(intakeChest.isEmpty(), "the intake chest is not empty");
-            helper.assertValueEqual(network(helper, hub).contents().amount(ItemKey.of(Items.COBBLESTONE)), 114L,
+            helper.assertValueEqual(
+                    network(helper, hub).contents().amount(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), 114L,
                     "cobblestone");
             helper.assertValueEqual(lamp.worker().strength(), 15, "lamp over 100 cobblestone");
             helper.assertValueEqual(bank.priority(), 15, "the drive's priority");
@@ -392,7 +394,8 @@ public final class ShowcaseGameTests {
             ((ButtonBlock) button.getBlock()).press(button, level, pad.offset(3, 1, 4), null);
         }).thenWaitUntil(() -> {
             helper.assertValueEqual(outboxChest.getItem(0).getCount(), 16, "moved into the outbox chest");
-            helper.assertValueEqual(network(helper, hub).contents().amount(ItemKey.of(Items.COBBLESTONE)), 98L,
+            helper.assertValueEqual(
+                    network(helper, hub).contents().amount(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), 98L,
                     "cobblestone after the move");
         }).thenExecute(() -> {
             helper.assertValueEqual(lamp.worker().strength(), 15, "the lamp switches back only at 64");
@@ -535,14 +538,14 @@ public final class ShowcaseGameTests {
         }).thenExecute(() -> {
             // The stock keeper crafts sticks and the export port's crafting card iron ingots too: the jobs still get
             // their own.
-            ids[0] = submit(network(helper, crafting), ItemKey.of(Items.STICK), 4);
-            ids[1] = submit(network(helper, card), ItemKey.of(Items.IRON_INGOT), 2);
+            ids[0] = submit(network(helper, crafting), StorageKeys.of(ItemKey.of(Items.STICK)), 4);
+            ids[1] = submit(network(helper, card), StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 2);
         }).thenWaitUntil(() -> {
             NetworkState network = network(helper, crafting);
-            helper.assertTrue(network.contents().amount(ItemKey.of(Items.STICK)) >= 4,
+            helper.assertTrue(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STICK))) >= 4,
                     "sticks: " + state(helper, ids[0]) + ", planks "
-                            + network.contents().amount(ItemKey.of(Items.OAK_PLANKS)) + ", sticks "
-                            + network.contents().amount(ItemKey.of(Items.STICK)));
+                            + network.contents().amount(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))) + ", sticks "
+                            + network.contents().amount(StorageKeys.of(ItemKey.of(Items.STICK))));
             // The export port sends ingots on to its chest, so the job finishing is what counts.
             helper.assertTrue(CraftingJobs.get(helper.getLevel()).get(ids[1]) == null,
                     "ingots: " + state(helper, ids[1]));
@@ -552,7 +555,7 @@ public final class ShowcaseGameTests {
         }).thenExecute(() -> Showcase.clear(level, build.bounds())).thenSucceed();
     }
 
-    private static UUID submit(NetworkState network, StackKey key, long amount) {
+    private static UUID submit(NetworkState network, KindKey<?> key, long amount) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
@@ -602,7 +605,8 @@ public final class ShowcaseGameTests {
                 }
             }
             NetworkState core = network(helper, Objects.requireNonNull(hubs.get(ShowcaseStation.CORE)));
-            helper.assertTrue(core.contents().amount(ItemKey.of(Items.COBBLESTONE)) >= 2_000, "core stock missing");
+            helper.assertTrue(core.contents().amount(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))) >= 2_000,
+                    "core stock missing");
         }).thenExecute(() -> {
             BlockPos controller = Objects.requireNonNull(hubs.get(ShowcaseStation.CORE));
             helper.assertValueEqual(ShowcaseBoards.count(level, all.bounds()), ShowcaseStation.values().length,

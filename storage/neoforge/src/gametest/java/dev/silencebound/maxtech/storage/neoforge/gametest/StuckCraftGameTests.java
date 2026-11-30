@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -65,9 +64,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class StuckCraftGameTests {
     private static final String[] NAMES = {"stuck_machine_full_in_job_view", "stuck_output_blocked",
             "stuck_machine_without_energy", "stuck_network_without_power"};
-    private static final StackKey RAW_IRON = ItemKey.of(Items.RAW_IRON);
-    private static final StackKey COAL = ItemKey.of(Items.COAL);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
+    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
 
     static {
         TestStorage.init();
@@ -94,11 +93,11 @@ public final class StuckCraftGameTests {
         }
     }
 
-    private static PatternInput in(StackKey key) {
+    private static PatternInput in(KindKey<?> key) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
     }
 
-    private static CraftingPattern processing(List<PatternInput> inputs, StackKey output) {
+    private static CraftingPattern processing(List<PatternInput> inputs, KindKey<?> output) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING, inputs, List.of(new PatternOutput(output, 1, 1f)),
                 Optional.empty(), Optional.empty());
     }
@@ -131,9 +130,9 @@ public final class StuckCraftGameTests {
         return network;
     }
 
-    private static Object2LongOpenHashMap<KindKey<?>> inputs(StackKey key, long amount) {
+    private static Object2LongOpenHashMap<KindKey<?>> inputs(KindKey<?> key, long amount) {
         Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
-        map.put(StorageKeys.of(key), amount);
+        map.put(key, amount);
         return map;
     }
 
@@ -165,7 +164,7 @@ public final class StuckCraftGameTests {
             helper.assertValueEqual(stuck.size(), 1, "one stuck provider");
             helper.assertValueEqual(stuck.getFirst().reason(), StuckReason.MACHINE_FULL, "the machine is full");
             helper.assertValueEqual(stuck.getFirst().pos(), helper.absolutePos(NetworkGameTests.at(3)), "where");
-            helper.assertValueEqual(stuck.getFirst().key(), StorageKeys.of(IRON), "the held-up step");
+            helper.assertValueEqual(stuck.getFirst().key(), IRON, "the held-up step");
             RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());
             RequestPayloads.JobStatus status = new RequestPayloads.JobStatus(1, id[0], List.of(), stuck);
@@ -194,7 +193,7 @@ public final class StuckCraftGameTests {
                 processing(List.of(in(RAW_IRON), in(COAL)), IRON));
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
             Object2LongOpenHashMap<KindKey<?>> given = inputs(RAW_IRON, 1);
-            given.put(StorageKeys.of(COAL), 1);
+            given.put(COAL, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 1, given, DispatchStrategy.FASTEST), 1, "one craft in");
             FurnaceBlockEntity furnace = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
@@ -207,9 +206,9 @@ public final class StuckCraftGameTests {
     /** Silicon in a lithograph without FE: once the provider looks for the output, it says there is no power. */
     private static void machineWithoutEnergy(GameTestHelper helper) {
         helper.setBlock(NetworkGameTests.at(4), MachineContent.block(MachineKind.LITHOGRAPH));
-        StackKey silicon = ItemKey.of(MaterialContent.SILICON.get());
+        KindKey<ItemKey> silicon = StorageKeys.of(ItemKey.of(MaterialContent.SILICON.get()));
         PatternProviderBlockEntity provider = setUp(helper, 1_000_000, true,
-                processing(List.of(in(silicon)), ItemKey.of(Items.STONE)));
+                processing(List.of(in(silicon)), StorageKeys.of(ItemKey.of(Items.STONE))));
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
             helper.assertTrue(provider.logic().stuck() == null,
                     "nothing stuck before" + ": " + provider.logic().stuck());

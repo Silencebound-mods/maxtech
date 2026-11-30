@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayTargetSave;
 import dev.silencebound.maxtech.storage.display.DisplayTextSave;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -197,7 +198,7 @@ public final class DisplayMenuGameTests {
     private static void presetsRun(GameTestHelper helper, ServerPlayer owner, DisplayPanelBlockEntity panel,
             DisplayMenu menu) {
         panel.applySettings(DisplaySettings.DEFAULT.withAccent(2).withText("hello")
-                .withItem(ItemKey.of(new ItemStack(Items.IRON_INGOT))));
+                .withItem(StorageKeys.of(ItemKey.of(new ItemStack(Items.IRON_INGOT)))));
         DisplayPreset[] all = DisplayPreset.values();
         helper.assertValueEqual(all.length, 10, "the grid has ten presets");
         for (int i = 0; i < all.length; i++) {

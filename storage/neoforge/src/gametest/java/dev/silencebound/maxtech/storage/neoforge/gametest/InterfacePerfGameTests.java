@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceBlockEntity;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import java.util.ArrayList;
 import java.util.List;
@@ -107,8 +108,8 @@ public final class InterfacePerfGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, controller);
             helper.assertValueEqual(network.deviceCount(), COLUMNS * ROWS + 2, "devices in the network");
-        }).thenExecute(() -> drive.provider.setDirect(ItemKey.of(Items.COBBLESTONE), 50_000)).thenIdle(WARMUP_TICKS)
-                .thenExecute(() -> {
+        }).thenExecute(() -> drive.provider.setDirect(StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 50_000))
+                .thenIdle(WARMUP_TICKS).thenExecute(() -> {
                     for (InterfaceBlockEntity iface : interfaces) {
                         helper.assertValueEqual(iface.worker().itemStock().getAmountAsLong(0), 4L,
                                 "an interface's stock");
@@ -148,7 +149,7 @@ public final class InterfacePerfGameTests {
             // A busy key every interface stocks but none waits for; timed apart from the ticks.
             NetworkState state = NetworkGameTests.state(helper, controller);
             long start = System.nanoTime();
-            long stored = NetworkGameTests.insert(state, ItemKey.of(Items.COBBLESTONE), 1);
+            long stored = NetworkGameTests.insert(state, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 1);
             inserts[0] += System.nanoTime() - start;
             helper.assertValueEqual(stored, 1L, "cobblestone stored");
             long tasks = LevelTasks.lastTickNanos(helper.getLevel());

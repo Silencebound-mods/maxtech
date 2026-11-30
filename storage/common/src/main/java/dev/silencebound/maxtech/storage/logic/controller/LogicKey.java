@@ -5,7 +5,6 @@ import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.core.registries.Registries;
@@ -64,11 +63,6 @@ public sealed interface LogicKey {
 
     /** An item key as a logic key. Allocates. */
     static LogicKey of(ItemKey key) {
-        return new Stack(StorageKeys.of(key));
-    }
-
-    /** An item or fluid key as a logic key; for the GameTests until KindKey part e2. Allocates. */
-    static LogicKey of(StackKey key) {
         return new Stack(StorageKeys.of(key));
     }
 

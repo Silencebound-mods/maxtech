@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayTerminal;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,8 +57,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayTerminalGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final DisplaySettings SHOWS_COBBLE = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT)
             .withItem(COBBLE);
     /** Ticks between two clicks of a test, past the cooldown. */
@@ -284,18 +285,18 @@ public final class DisplayTerminalGameTests {
         ItemStack named = new ItemStack(Items.COBBLESTONE, 5);
         named.set(DataComponents.CUSTOM_NAME, Component.literal("quarry"));
         ItemKey namedKey = ItemKey.of(named);
-        Setup setup = setup(helper, SHOWS_COBBLE.withItem(namedKey));
+        Setup setup = setup(helper, SHOWS_COBBLE.withItem(StorageKeys.of(namedKey)));
         setup.then(helper, () -> {
             setup.owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COBBLESTONE, 5));
             helper.assertTrue(use(helper, setup.owner) == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION,
                     "plain cobblestone was taken by a renamed screen");
             setup.owner.setItemInHand(InteractionHand.MAIN_HAND, named.copy());
             helper.assertTrue(use(helper, setup.owner).consumesAction(), "the renamed store");
-            helper.assertValueEqual(setup.device.provider.amount(namedKey), 5L, "renamed stored");
+            helper.assertValueEqual(setup.device.provider.amount(StorageKeys.of(namedKey)), 5L, "renamed stored");
             helper.assertValueEqual(stored(setup), 0L, "plain stored");
         }).thenExecuteAfter(PAUSE, () -> {
             attack(helper, setup.owner, false);
-            helper.assertValueEqual(setup.device.provider.amount(namedKey), 4L, "renamed left");
+            helper.assertValueEqual(setup.device.provider.amount(StorageKeys.of(namedKey)), 4L, "renamed left");
             int found = 0;
             for (ItemStack stack : setup.owner.getInventory().items) {
                 if (stack.is(Items.COBBLESTONE) && ItemKey.of(stack).equals(namedKey)) {

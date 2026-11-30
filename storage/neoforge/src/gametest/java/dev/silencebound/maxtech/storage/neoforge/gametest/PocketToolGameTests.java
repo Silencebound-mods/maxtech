@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
@@ -67,7 +68,7 @@ public final class PocketToolGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         TestStorage.init();
@@ -133,7 +134,8 @@ public final class PocketToolGameTests {
                     "stored while off");
             PocketUplinkItem.configure(uplink, ItemStack.EMPTY, true);
             helper.assertValueEqual(PocketUplinkItem.settings(uplink).filter(), List.of(), "cleared");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.DIRT)), 7L, "dirt stored");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.DIRT))), 7L,
+                    "dirt stored");
         }).thenSucceed();
     }
 
@@ -222,7 +224,7 @@ public final class PocketToolGameTests {
         menu.clicked(slot, 0, ClickType.PICKUP, player);
         helper.assertTrue(menu.getCarried().isEmpty() && inventory.getItem(9).getCount() == 20, "an item moved");
         BeltMarks.Mark mark = menu.marks().at(9);
-        helper.assertTrue(mark != null && mark.count() == 20 && mark.key().equals(COBBLE), "marked at the count");
+        helper.assertTrue(mark != null && mark.count() == 20 && mark.key().equals(COBBLE.key()), "marked at the count");
         helper.assertTrue(menu.clickMenuButton(player, BeltMenu.button(9, 16)), "+16");
         helper.assertTrue(menu.clickMenuButton(player, BeltMenu.button(9, 16)), "+16 again");
         helper.assertValueEqual(count(menu, 9), 52, "after +32");

@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -74,9 +74,9 @@ public final class InterfaceGameTests {
     private static final BlockPos CONTROLLER = new BlockPos(1, 1, 1);
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos INTERFACE = new BlockPos(3, 1, 1);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final long POWER = 10_000;
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -145,7 +145,8 @@ public final class InterfaceGameTests {
                 transaction.commit();
             }
             helper.assertValueEqual(network.storedEnergy(), POWER - 12, "FE after one operation of 16,000 mB");
-            helper.assertValueEqual(drive.provider.amount(FluidKey.of(Fluids.LAVA)), 16_000L, "lava in the drive");
+            helper.assertValueEqual(drive.provider.amount(StorageKeys.of(FluidKey.of(Fluids.LAVA))), 16_000L,
+                    "lava in the drive");
             for (int i = 0; i < 40; i++) {
                 helper.assertValueEqual(insert(items, cobble(), 1, false), 1, "a probing insert");
             }
@@ -170,7 +171,7 @@ public final class InterfaceGameTests {
         Item[] kinds = {Items.COBBLESTONE, Items.DIRT, Items.SAND, Items.GRAVEL, Items.STONE, Items.GRANITE,
                 Items.DIORITE, Items.ANDESITE};
         for (Item kind : kinds) {
-            drive.provider.setDirect(ItemKey.of(kind), 4);
+            drive.provider.setDirect(StorageKeys.of(ItemKey.of(kind)), 4);
         }
         InterfaceBlockEntity iface = interfaceBlock(helper);
         InterfaceWorker worker = iface.worker();
@@ -190,13 +191,15 @@ public final class InterfaceGameTests {
             }
         }).thenWaitUntil(() -> {
             for (Item kind : kinds) {
-                helper.assertValueEqual(drive.provider.amount(ItemKey.of(kind)), 4L, kind + " back in the drive");
+                helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(kind))), 4L,
+                        kind + " back in the drive");
             }
         }).thenIdle(5).thenExecute(() -> {
             for (Item kind : kinds) {
                 helper.assertValueEqual(worker.stockAmount(StorageKeys.of(ItemKey.of(kind))), 0L,
                         kind + " left in the stock");
-                helper.assertValueEqual(drive.provider.amount(ItemKey.of(kind)), 4L, kind + " in the drive");
+                helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(kind))), 4L,
+                        kind + " in the drive");
             }
             helper.assertValueEqual(before[0] - NetworkGameTests.net(helper, drive).storedEnergy(), 4L,
                     "FE to give back eight kinds");
@@ -295,7 +298,8 @@ public final class InterfaceGameTests {
         }).thenWaitUntil(() -> {
             helper.assertValueEqual(worker.fluidStock().getAmountAsLong(0), 2000L, "water refilled");
             helper.assertValueEqual(drive.provider.amount(WATER), 2500L, "water left in the drive");
-            helper.assertValueEqual(drive.provider.amount(FluidKey.of(Fluids.LAVA)), 1000L, "lava in the drive");
+            helper.assertValueEqual(drive.provider.amount(StorageKeys.of(FluidKey.of(Fluids.LAVA))), 1000L,
+                    "lava in the drive");
         }).thenSucceed();
     }
 

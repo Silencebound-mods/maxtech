@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.display.top.TopStored;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -69,9 +70,9 @@ public final class DisplayTopPerfGameTests {
                 .thenExecute(() -> {
                     NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(2));
                     for (int i = 0; i < KINDS; i++) {
-                        NetworkGameTests.insert(network, CellGameTests.named("perf " + i), 1);
+                        NetworkGameTests.insert(network, StorageKeys.of(CellGameTests.named("perf " + i)), 1);
                     }
-                    NetworkGameTests.insert(network, ItemKey.of(Items.COBBLESTONE), 30_000);
+                    NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 30_000);
                     TopStored top = TopStored.of(network);
                     int size = top.read(network, 1000);
                     helper.assertValueEqual(size, TopItems.MAX, "items listed");
@@ -79,14 +80,14 @@ public final class DisplayTopPerfGameTests {
                     helper.assertValueEqual(top.passes(), 1, "passes for the first read");
                     top.read(network, 1000 + TopStored.REFRESH_TICKS);
                     helper.assertValueEqual(top.passes(), 1, "a pass with nothing changed");
-                    NetworkGameTests.insert(network, ItemKey.of(Items.COBBLESTONE), 1);
+                    NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 1);
                     top.read(network, 1000 + 1);
                     helper.assertValueEqual(top.passes(), 1, "a pass inside the refresh interval");
                     PerfBudget.measureUnder(helper, NAME, BUDGET_NANOS, () -> {
                         long[] times = new long[ROUNDS];
                         long now = 100_000;
                         for (int round = 0; round < ROUNDS; round++) {
-                            NetworkGameTests.insert(network, ItemKey.of(Items.COBBLESTONE), 1);
+                            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 1);
                             now += TopStored.REFRESH_TICKS;
                             long start = System.nanoTime();
                             top.read(network, now);

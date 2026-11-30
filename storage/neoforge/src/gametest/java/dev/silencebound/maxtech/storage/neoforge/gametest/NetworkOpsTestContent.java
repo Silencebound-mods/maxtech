@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -97,7 +98,7 @@ final class NetworkOpsTestContent {
                     return 0;
                 }
                 forwarded++;
-                return (int) transfer.insert(StackKeys.of(resource), amount, transaction);
+                return (int) transfer.insert(StorageKeys.of(StackKeys.of(resource)), amount, transaction);
             }
         }
     }

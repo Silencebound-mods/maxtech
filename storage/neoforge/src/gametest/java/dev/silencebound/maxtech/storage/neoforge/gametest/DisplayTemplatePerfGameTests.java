@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -17,6 +16,7 @@ import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
 import dev.silencebound.maxtech.storage.display.template.TemplateReader;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -48,7 +48,7 @@ public final class DisplayTemplatePerfGameTests {
     private static final int ROUNDS = 21;
     /** The median read, including the top list's pass over 20,000 kinds (itself budgeted at 1 ms). */
     private static final long BUDGET_NANOS = 1_000_000;
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** 32 placeholders, the default limit. */
     static final String TEMPLATE = """
             {cyan}Stock{/}{right}{bytes percent}%
@@ -89,7 +89,7 @@ public final class DisplayTemplatePerfGameTests {
                 .thenExecute(() -> {
                     NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(2));
                     for (int i = 0; i < KINDS; i++) {
-                        NetworkGameTests.insert(network, CellGameTests.named("perf " + i), 1);
+                        NetworkGameTests.insert(network, StorageKeys.of(CellGameTests.named("perf " + i)), 1);
                     }
                     DisplayTemplate template = Templates.parse(TEMPLATE);
                     helper.assertTrue(template.ok(), "the template: " + template.problems());

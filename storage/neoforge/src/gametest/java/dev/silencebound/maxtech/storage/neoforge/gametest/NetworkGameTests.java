@@ -10,7 +10,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
@@ -39,6 +39,7 @@ import dev.silencebound.maxtech.storage.network.Glance;
 import dev.silencebound.maxtech.storage.network.NetworkContent;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
@@ -84,7 +85,7 @@ public final class NetworkGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final int Y = 1;
     private static final int Z = 1;
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -375,7 +376,7 @@ public final class NetworkGameTests {
     private static void energyPerOperation(GameTestHelper helper) {
         BlockPos controller = controller(helper, 1);
         TestStorage.TestDevice drive = device(helper, at(2));
-        StackKey water = FluidKey.of(Fluids.WATER);
+        KindKey<FluidKey> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(drive.network() != null, "no network"))
                 .thenExecute(() -> {
                     power(helper, controller, 1000);
@@ -415,7 +416,7 @@ public final class NetworkGameTests {
         };
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(port.network() != null, "no network"))
                 .thenExecute(() -> {
-                    port.provider.setDirect(ItemKey.of(Items.DIRT), 500);
+                    port.provider.setDirect(StorageKeys.of(ItemKey.of(Items.DIRT)), 500);
                     // An operation costs 4 FE whatever it moves.
                     power(helper, controller, 10);
                     port.schedule(task);
@@ -423,7 +424,8 @@ public final class NetworkGameTests {
                     NetworkState network = net(helper, port);
                     helper.assertValueEqual(moved[0], 16, "items moved before the power ran out");
                     helper.assertValueEqual(network.storedEnergy(), 2L, "FE left, less than an operation");
-                    helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.DIRT)), 500L, "stored dirt");
+                    helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.DIRT))), 500L,
+                            "stored dirt");
                     helper.assertValueEqual(network.contents().amount(COBBLE), 16L, "stored cobblestone");
                     // Two operations, then a retry every 10 ticks instead of every tick.
                     helper.assertTrue(runs[0] <= 12, runs[0] + " runs in 60 ticks: the brown-out does not slow it");
@@ -710,7 +712,7 @@ public final class NetworkGameTests {
     }
 
     /** A player insert of {@code amount}, committed. */
-    static long insert(@Nullable NetworkState network, StackKey key, long amount) {
+    static long insert(@Nullable NetworkState network, KindKey<?> key, long amount) {
         if (network == null) {
             return -1;
         }

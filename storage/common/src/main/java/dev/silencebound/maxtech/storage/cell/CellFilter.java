@@ -7,7 +7,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -99,16 +98,6 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
                 KindKey.CLIENTBOUND_STREAM_CODEC, Entry::key,
                 ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs::optional), Entry::tag, Entry::new);
-
-        /** An entry for {@code key} with {@code tag}; for the GameTests until KindKey part e2. */
-        public Entry(StackKey key, Optional<ResourceLocation> tag) {
-            this(StorageKeys.of(key), tag);
-        }
-
-        /** An entry for {@code key} itself; for the GameTests until KindKey part e2. */
-        public static Entry of(StackKey key) {
-            return of(StorageKeys.of(key));
-        }
 
         /** An entry for {@code key} itself. */
         public static Entry of(KindKey<?> key) {
@@ -235,21 +224,6 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
          */
         public boolean voids(KindKey<?> key) {
             return !blank && CellFilter.voids(false, deny, matches(key));
-        }
-
-        /** {@link #accepts(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-        public boolean accepts(StackKey key) {
-            return accepts(StorageKeys.of(key));
-        }
-
-        /** {@link #voids(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-        public boolean voids(StackKey key) {
-            return voids(StorageKeys.of(key));
-        }
-
-        /** {@link #matches(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-        public boolean matches(StackKey key) {
-            return matches(StorageKeys.of(key));
         }
 
         /** Whether the filter names nothing. */

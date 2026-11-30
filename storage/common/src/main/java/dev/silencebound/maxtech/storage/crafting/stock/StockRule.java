@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Locale;
 import java.util.Optional;
@@ -73,11 +72,6 @@ public record StockRule(Optional<KindKey<?>> key, long keep, long restart, long 
 
     public StockRule withKey(Optional<KindKey<?>> key) {
         return new StockRule(key, keep, restart, batch, priority, cpuTier, redstone, switchedOff);
-    }
-
-    /** The rule for an item or fluid key; for the GameTests until KindKey part e2. */
-    public StockRule withKey(StackKey key) {
-        return withKey(Optional.of(StorageKeys.of(key)));
     }
 
     /** The rule for an item key; allocates its kind key. */

@@ -1700,6 +1700,15 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   `-Werror` fails on it (verified with javac 21 in this build). Fields and payloads that kept the stack key format
   (generator outputs, pattern drafts, cell summaries, board and pattern ghosts, order lists, stock tab rules) use
   `StorageKeys.STACK_FORMAT` / `STACK_STREAM_FORMAT`; `kindkey_stack_format_*` checks the bytes and tags match.
+- Part e2 (tests off stack keys, `StackKey` deprecated; verified with javac 21 and Error Prone in this build): a plain
+  `@Deprecated` (no `forRemoval`) fails nothing, since `-Werror` sees only javac's default lints and `[deprecation]` is
+  not one of them; to list every caller of a deprecated method, compile once with an init script adding
+  `-Xlint:deprecation` and removing `-Werror` in a `doFirst`. An `ItemKey` argument still binds silently to a
+  deprecated `StackKey` overload (`contents().amount(ItemKey)`, `new PatternOutput(ItemKey, ...)`), which only that lint
+  shows. Comparisons Error Prone does not catch after a key type change: `x.key().equals(y)` where `x` is a
+  `KindKey<?>` (`key()` is a capture type, so `equals(Object)`) and fastutil `getLong(Object)`; a loop that counts
+  matches then reads 0 on both sides of an assertion and passes (`Objects.equals` and `Map.containsKey` are caught by
+  `EqualsIncompatibleType` / `CollectionIncompatibleType`).
 
 ## EMI 1.1.24 (1.21.1) recipe categories (verified with javap on the jar)
 

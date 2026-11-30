@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.buildinggadgets;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.tool.uplink.UplinkSupply;
@@ -128,8 +128,8 @@ final class UplinkItemHandler implements IItemHandler {
             if (entry.getLongValue() <= 0) {
                 continue;
             }
-            StackKey key = contents.key(entry.getIntKey());
-            if (!(key instanceof ItemKey item) || !(item.item() instanceof BlockItem)) {
+            KindKey<?> key = network.kindKey(entry.getIntKey());
+            if (key == null || !(key.key() instanceof ItemKey item) || !(item.item() instanceof BlockItem)) {
                 continue;
             }
             ItemStack stack = item.toStack(1);

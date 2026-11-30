@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -27,6 +27,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -57,11 +58,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicForEachGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey ANVIL = ItemKey.of(Items.ANVIL);
-    private static final StackKey CHIPPED = ItemKey.of(Items.CHIPPED_ANVIL);
-    private static final StackKey DAMAGED = ItemKey.of(Items.DAMAGED_ANVIL);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> ANVIL = StorageKeys.of(ItemKey.of(Items.ANVIL));
+    private static final KindKey<ItemKey> CHIPPED = StorageKeys.of(ItemKey.of(Items.CHIPPED_ANVIL));
+    private static final KindKey<ItemKey> DAMAGED = StorageKeys.of(ItemKey.of(Items.DAMAGED_ANVIL));
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final String CAP = "logic_each_cap_stops_and_says_so";
 
     static {
@@ -120,10 +121,10 @@ public final class LogicForEachGameTests {
     }
 
     /** The items the stand-in queue was asked to craft for the controller's network, in order. */
-    private static List<StackKey> requested(GameTestHelper helper, LogicControllerBlockEntity entity) {
-        List<StackKey> keys = new ArrayList<>();
+    private static List<KindKey<?>> requested(GameTestHelper helper, LogicControllerBlockEntity entity) {
+        List<KindKey<?>> keys = new ArrayList<>();
         for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
-            keys.add(call.request().stack());
+            keys.add(call.request().key());
         }
         return keys;
     }
@@ -185,10 +186,10 @@ public final class LogicForEachGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 2_000);
             // Keep 0: the keeper itself asks for nothing.
-            keeper.worker().setRule(0, StockRule.EMPTY.withKey(COBBLE));
-            keeper.worker().setRule(1, StockRule.EMPTY.withKey(STICK));
+            keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)));
+            keeper.worker().setRule(1, StockRule.EMPTY.withKey(Optional.of(STICK)));
             // Switched off: the keeper does not run it, so the For each leaves it out.
-            keeper.worker().setRule(2, StockRule.EMPTY.withKey(ANVIL).withSwitchedOff(true));
+            keeper.worker().setRule(2, StockRule.EMPTY.withKey(Optional.of(ANVIL)).withSwitchedOff(true));
             entity.worker().setGraph(0, "Keeper",
                     keepStocked(s -> s.withText("source", "stock_keeper").withText("label", "keeper")));
         }).thenWaitUntil(() -> helper.assertValueEqual(requested(helper, entity), List.of(STICK), "crafts asked for"))
@@ -214,15 +215,15 @@ public final class LogicForEachGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(network(helper, entity), COBBLE, 50);
             NetworkGameTests.insert(network(helper, entity), STICK, 50);
-            keeper.worker().setRule(0, StockRule.EMPTY.withKey(COBBLE).withKeep(100));
-            keeper.worker().setRule(1, StockRule.EMPTY.withKey(STICK).withKeep(10));
+            keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(100));
+            keeper.worker().setRule(1, StockRule.EMPTY.withKey(Optional.of(STICK)).withKeep(10));
             entity.worker().setGraph(0, "Status", graph);
         }).thenWaitUntil(() -> helper.assertValueEqual(checked(entity), 2L, "items checked")).thenExecute(() -> {
             // The keeper asks for its own crafts too; logic's are the ones of 7.
-            List<StackKey> logic = new ArrayList<>();
+            List<KindKey<?>> logic = new ArrayList<>();
             for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
                 if (call.request().amount() == 7) {
-                    logic.add(call.request().stack());
+                    logic.add(call.request().key());
                 }
             }
             helper.assertValueEqual(logic, List.of(COBBLE), "only cobblestone is below its rule");
@@ -350,7 +351,7 @@ public final class LogicForEachGameTests {
                     helper.assertValueEqual(loaded.worker().graph(0), graph, "the graph after a save and load");
                     helper.assertValueEqual(checked(loaded), 3L, "the loaded graph went through the tag");
                     // The network may be a new one after the controller was replaced; then all its requests are new.
-                    List<StackKey> asked = requested(helper, loaded);
+                    List<KindKey<?>> asked = requested(helper, loaded);
                     int base = network(helper, loaded) == before[0] ? askedBefore[0] : 0;
                     helper.assertValueEqual(asked.size(), base + 2, "the loaded graph asked twice more");
                     helper.assertValueEqual(asked.subList(base, asked.size()), List.of(CHIPPED, DAMAGED),

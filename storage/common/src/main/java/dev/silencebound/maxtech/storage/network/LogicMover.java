@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 
 /**
  * A device a logic graph's move action goes through (M7L): a port or an interface. The device does the moving itself,
@@ -17,14 +16,6 @@ public interface LogicMover {
      * no stored resource; an unknown kind is never moved). Must be called outside any transaction.
      */
     long logicMove(KindKey<?> key, long amount, boolean intoDevice, long gameTime);
-
-    /**
-     * {@link #logicMove(KindKey, long, boolean, long)} for an item or fluid key; for the GameTests until KindKey part
-     * e2.
-     */
-    default long logicMove(StackKey key, long amount, boolean intoDevice, long gameTime) {
-        return logicMove(StorageKeys.of(key), amount, intoDevice, gameTime);
-    }
 
     /**
      * The block whose machine the device serves, as {@link net.minecraft.core.BlockPos#asLong()}: a port's faced block.

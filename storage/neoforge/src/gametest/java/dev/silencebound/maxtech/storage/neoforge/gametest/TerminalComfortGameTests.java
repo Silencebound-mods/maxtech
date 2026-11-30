@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -86,9 +86,9 @@ public final class TerminalComfortGameTests {
         }
     }
 
-    private static long amount(StorageChestBlockEntity chest, StackKey key) {
+    private static long amount(StorageChestBlockEntity chest, KindKey<?> key) {
         for (Int2LongMap.Entry entry : chest.contents().int2LongEntrySet()) {
-            if (StorageKeys.of(key).equals(chest.key(entry.getIntKey()))) {
+            if (key.equals(chest.key(entry.getIntKey()))) {
                 return entry.getLongValue();
             }
         }
@@ -132,8 +132,10 @@ public final class TerminalComfortGameTests {
         inventory.setItem(10, new ItemStack(Items.DIRT, 5));
         TerminalMenu menu = menu(player, chest);
         helper.assertTrue(click(menu, player, TerminalAction.Kind.DEPOSIT_STORED), "deposit acted");
-        helper.assertValueEqual(amount(chest, ItemKey.of(Items.COBBLESTONE)), 21L, "the stored kind went in");
-        helper.assertValueEqual(amount(chest, ItemKey.of(Items.DIRT)), 0L, "an unstored kind stayed out");
+        helper.assertValueEqual(amount(chest, StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), 21L,
+                "the stored kind went in");
+        helper.assertValueEqual(amount(chest, StorageKeys.of(ItemKey.of(Items.DIRT))), 0L,
+                "an unstored kind stayed out");
         helper.assertValueEqual(inventory.getItem(0).getCount(), 10, "the hotbar is left alone");
         helper.assertTrue(inventory.getItem(9).isEmpty(), "the inventory stack left");
         helper.assertValueEqual(inventory.getItem(10).getCount(), 5, "the dirt stayed");
@@ -157,8 +159,10 @@ public final class TerminalComfortGameTests {
         helper.assertValueEqual(inventory.getItem(1).getCount(), 16, "pearls up to their stack size");
         helper.assertValueEqual(inventory.getItem(9).getCount(), 1, "outside the hotbar nothing changes");
         helper.assertTrue(inventory.getItem(2).isEmpty(), "an empty hotbar slot stays empty");
-        helper.assertValueEqual(amount(chest, ItemKey.of(Items.TORCH)), 46L, "torches came from the chest");
-        helper.assertValueEqual(amount(chest, ItemKey.of(Items.ENDER_PEARL)), 1L, "two pearls came out");
+        helper.assertValueEqual(amount(chest, StorageKeys.of(ItemKey.of(Items.TORCH))), 46L,
+                "torches came from the chest");
+        helper.assertValueEqual(amount(chest, StorageKeys.of(ItemKey.of(Items.ENDER_PEARL))), 1L,
+                "two pearls came out");
         helper.succeed();
     }
 
@@ -189,11 +193,12 @@ public final class TerminalComfortGameTests {
         helper.assertValueEqual(count(inventory, Items.CHARCOAL), 1, "one charcoal for one set");
         helper.assertValueEqual(count(inventory, Items.STICK), 2, "two sticks for one set");
         helper.assertValueEqual(count(inventory, Items.COAL), 0, "no coal invented");
-        helper.assertValueEqual(amount(chest, ItemKey.of(Items.STICK)), 62L, "sticks left the chest");
+        helper.assertValueEqual(amount(chest, StorageKeys.of(ItemKey.of(Items.STICK))), 62L, "sticks left the chest");
         menu.receiveRecipe(player, torchRecipe(), true);
         helper.assertValueEqual(count(inventory, Items.CHARCOAL), 5, "max: every charcoal left");
         helper.assertValueEqual(count(inventory, Items.STICK), 10, "max: two sticks per charcoal");
-        helper.assertValueEqual(amount(chest, ItemKey.of(Items.CHARCOAL)), 0L, "the chest gave its charcoal");
+        helper.assertValueEqual(amount(chest, StorageKeys.of(ItemKey.of(Items.CHARCOAL))), 0L,
+                "the chest gave its charcoal");
         player.containerMenu = menu;
         insert(chest, new ItemStack(Items.CHARCOAL, 1));
         helper.assertTrue(CraftingGridMenus

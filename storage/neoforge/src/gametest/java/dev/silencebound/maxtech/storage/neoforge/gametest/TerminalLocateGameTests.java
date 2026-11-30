@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -53,7 +53,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class TerminalLocateGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final String[] NAMES = {"terminal_locate_places", "terminal_locate_refused"};
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         TestStorage.init();
@@ -144,7 +144,7 @@ public final class TerminalLocateGameTests {
             net(terminal);
         }).thenExecute(() -> fill(helper, drive[0])).thenExecute(() -> {
             NetworkState network = net(terminal);
-            List<ItemLocator.Place> places = ItemLocator.places(network, StorageKeys.of(COBBLE));
+            List<ItemLocator.Place> places = ItemLocator.places(network, COBBLE);
             helper.assertValueEqual(places.size(), 2, "two places");
             helper.assertValueEqual(places.get(0).pos(), helper.absolutePos(NetworkGameTests.at(3)), "device first");
             helper.assertValueEqual(places.get(0).amount(), 50L, "device amount");

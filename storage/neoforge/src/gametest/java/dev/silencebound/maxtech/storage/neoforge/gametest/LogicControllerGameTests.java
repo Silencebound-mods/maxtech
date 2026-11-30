@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -36,6 +36,7 @@ import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
@@ -73,7 +74,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicControllerGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         TestStorage.init();
@@ -133,7 +134,7 @@ public final class LogicControllerGameTests {
     }
 
     /** "Cobblestone above {@code limit}" fires a notice saying {@code text}. */
-    static LogicGraph<LogicKey> crossesNotify(StackKey key, long limit, String text) {
+    static LogicGraph<LogicKey> crossesNotify(KindKey<?> key, long limit, String text) {
         return new Graph()
                 .node(1, NodeTypes.COUNT_CROSSES,
                         s -> s.withItem("item", LogicKey.of(key)).withNumber("threshold", limit))
@@ -165,7 +166,7 @@ public final class LogicControllerGameTests {
         return network;
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();

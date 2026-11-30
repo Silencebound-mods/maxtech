@@ -10,6 +10,9 @@ Api changes are marked **Api**.
 - **Api** `lib.api.upgrade` (experimental, Lib 0.26.0): upgrade kinds (`UpgradeKind`: tiers, a value per tier from the mod's config, additive stacking by bonus above a neutral value or by sum, an optional cap), cards (`UpgradeCard`) and a block entity's upgrade slots (`UpgradeSlots`: accepted kinds and tiers, an item filter, a cached total per kind summed again after a slot change, a load or a config reload; tooltip lines for cards and totals through `TooltipBuilder`).
 - **Api** `lib.api.team` (experimental, Lib 0.25.0): `Teams` maps a player to a team id through registered `TeamSource`s (highest priority first, then registration order), tells `TeamListener`s when a player's team changes, and puts a player no source knows on a team of their own whose id is never the player's UUID. FTB Teams is the built-in source: parties and server teams count, its player teams don't, and its team changes reach the listeners.
 
+### Deprecated
+- **Api** `StackKey` (Lib 0.27.0): use `KindKey` with `ResourceKinds.ITEM` or `ResourceKinds.FLUID`; `ItemKey` and `FluidKey` stay as their keys. Removed at the next Lib major.
+
 ### Changed
 - **Api** `InfoFormat` moved from the internal `lib.info` into the stable `lib.api.info` (Lib 0.24.0), unchanged. Storage now registers through `lib.api.registry` instead of `lib.platform`'s registry types.
 

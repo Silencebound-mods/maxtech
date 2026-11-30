@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.display.DisplayTopUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.display.top.TopStored;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import io.netty.buffer.Unpooled;
 import java.util.Collections;
 import java.util.List;
@@ -48,10 +49,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayStylesGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
-    private static final StackKey SAND = ItemKey.of(Items.SAND);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final KindKey<ItemKey> SAND = StorageKeys.of(ItemKey.of(Items.SAND));
     private static final String[] NAMES = {"display_styles_top_items", "display_styles_top_rates",
             "display_styles_cell_kinds", "display_styles_tag_held"};
 
@@ -102,7 +103,7 @@ public final class DisplayStylesGameTests {
         return held;
     }
 
-    private static void insert(DisplayPanelBlockEntity panel, StackKey key, long amount) {
+    private static void insert(DisplayPanelBlockEntity panel, KindKey<?> key, long amount) {
         NetworkGameTests.insert(panel.network(), key, amount);
     }
 
@@ -171,7 +172,7 @@ public final class DisplayStylesGameTests {
         helper.startSequence().thenWaitUntil(
                 () -> helper.assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen runs"))
                 .thenExecute(() -> {
-                    insert(panel, ItemKey.of(Items.OAK_PLANKS), 10);
+                    insert(panel, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 10);
                     insert(panel, DIRT, 5);
                 }).thenIdle(40).thenExecute(() -> {
                     helper.assertValueEqual(panel.worker().heldSends(), 0, "sends without a viewer");
@@ -185,9 +186,10 @@ public final class DisplayStylesGameTests {
                     DisplayHeldUpdate.STREAM_CODEC.encode(buffer, update);
                     helper.assertValueEqual(DisplayHeldUpdate.STREAM_CODEC.decode(buffer), update, "decoded update");
                     sends[0] = panel.worker().heldSends();
-                }).thenExecute(() -> insert(panel, ItemKey.of(Items.OAK_PLANKS), 500)).thenIdle(60).thenExecute(() -> {
+                }).thenExecute(() -> insert(panel, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 500)).thenIdle(60)
+                .thenExecute(() -> {
                     helper.assertValueEqual(panel.worker().heldSends(), sends[0], "more of a held member is sent");
-                    insert(panel, ItemKey.of(Items.BIRCH_PLANKS), 1);
+                    insert(panel, StorageKeys.of(ItemKey.of(Items.BIRCH_PLANKS)), 1);
                 }).thenWaitUntil(() -> {
                     helper.assertTrue(panel.worker().heldSends() > sends[0], "a new member reached the viewer");
                     helper.assertValueEqual(heldOf(panel).size(), 2, "both members");
@@ -242,14 +244,15 @@ public final class DisplayStylesGameTests {
         }
         helper.assertValueEqual(fluid.fluidBytes(), 0L, "empty fluid cell");
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertTrue(fluid.insert(FluidKey.of(Fluids.WATER), 5000, transaction) > 0, "water stored");
+            helper.assertTrue(fluid.insert(StorageKeys.of(FluidKey.of(Fluids.WATER)), 5000, transaction) > 0,
+                    "water stored");
             helper.assertTrue(fluid.fluidBytes() > 0, "fluid bytes while open");
             // Not committed: rolled back.
         }
         helper.assertValueEqual(fluid.fluidBytes(), 0L, "fluid bytes after the rollback");
         helper.assertValueEqual(fluid.usedBytes(), 0L, "used bytes after the rollback");
         try (Transaction transaction = Transaction.openRoot()) {
-            fluid.insert(FluidKey.of(Fluids.WATER), 5000, transaction);
+            fluid.insert(StorageKeys.of(FluidKey.of(Fluids.WATER)), 5000, transaction);
             items.insert(COBBLE, 100, transaction);
             transaction.commit();
         }

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -39,6 +39,7 @@ import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceItems;
 import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.ArrayList;
@@ -91,10 +92,10 @@ public final class KeptComponentsGameTests {
     /** An item and a fluid id no mod registers. */
     private static final String MISSING = "maxtech_missing:gizmo";
     private static final String MISSING_FLUID = "maxtech_missing:goo";
-    private static final StackKey RAW_IRON = ItemKey.of(Items.RAW_IRON);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
-    private static final StackKey RAW_GOLD = ItemKey.of(Items.RAW_GOLD);
-    private static final StackKey GOLD = ItemKey.of(Items.GOLD_INGOT);
+    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final KindKey<ItemKey> RAW_GOLD = StorageKeys.of(ItemKey.of(Items.RAW_GOLD));
+    private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -132,7 +133,7 @@ public final class KeptComponentsGameTests {
         }
     }
 
-    private static CraftingPattern processing(StackKey input, StackKey output) {
+    private static CraftingPattern processing(KindKey<?> input, KindKey<?> output) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(new PatternInput(new PatternIngredient.Exact(input), 1, Optional.empty(), false)),
                 List.of(new PatternOutput(output, 1, 1f)), Optional.empty(), Optional.empty());

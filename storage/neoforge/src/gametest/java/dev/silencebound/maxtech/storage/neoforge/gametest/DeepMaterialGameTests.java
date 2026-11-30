@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.material.DataCrystalContent;
 import dev.silencebound.maxtech.storage.material.EmberMaterialContent;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.material.TierTwoMaterialContent;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import dev.silencebound.maxtech.storage.workbench.WorkbenchGates;
@@ -273,8 +274,8 @@ public final class DeepMaterialGameTests {
                     breaker.setMode(1);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(
-                        NetworkGameTests.state(helper, NetworkGameTests.at(1)).contents().amount(shard), 2L,
-                        "shards stored"))
+                        NetworkGameTests.state(helper, NetworkGameTests.at(1)).contents().amount(StorageKeys.of(shard)),
+                        2L, "shards stored"))
                 .thenExecute(() -> {
                     helper.assertBlockPresent(Blocks.AIR, target);
                     helper.assertBlockPresent(DataCrystalContent.BUDDING_DATA_CRYSTAL.get(), budding);

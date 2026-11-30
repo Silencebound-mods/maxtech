@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Locale;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.Items;
@@ -34,8 +35,8 @@ public final class LogicHookPerfGameTests {
     private static final int OPERATIONS = 20_000;
     /** Mean per operation; about 2 microseconds on a desktop, with or without a listener. */
     private static final long BUDGET_NANOS = 10_000;
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
 
     static {
         TestStorage.init();
@@ -53,7 +54,7 @@ public final class LogicHookPerfGameTests {
                 MaxtechStorage.id("empty_42x4x27"), 400);
     }
 
-    private static LogicGraph<LogicKey> listening(StackKey key) {
+    private static LogicGraph<LogicKey> listening(KindKey<?> key) {
         return new LogicControllerGameTests.Graph()
                 .node(1, NodeTypes.ITEM_MOVES, s -> s.withItem("item", LogicKey.of(key)))
                 .node(2, NodeTypes.COUNTER, s -> s).wire(1, "moved", 2, "up").build();

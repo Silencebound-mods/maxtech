@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.dev;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
@@ -69,6 +69,7 @@ import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkContent;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.p2p.P2PBlockEntity;
 import dev.silencebound.maxtech.storage.p2p.P2PContent;
@@ -167,7 +168,7 @@ public final class Showcase {
     public static final int ROW = 5;
     /** Air cleared above the floor. */
     private static final int HEIGHT = 6;
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<?> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** The areas of every build since the server started, per level, so {@code clear} finds them all. */
     private static final Map<ServerLevel, List<AABB>> BUILDS = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -186,11 +187,11 @@ public final class Showcase {
     private static final class Stock {
         final ServerLevel level;
         final BlockPos node;
-        final StackKey key;
+        final KindKey<?> key;
         final long amount;
         int age;
 
-        Stock(ServerLevel level, BlockPos node, StackKey key, long amount) {
+        Stock(ServerLevel level, BlockPos node, KindKey<?> key, long amount) {
             this.level = level;
             this.node = node;
             this.key = key;
@@ -306,7 +307,7 @@ public final class Showcase {
     }
 
     /** Queues {@code amount} of {@code key} for the network at {@code node}, stored once it has formed. */
-    static void stockLater(ServerLevel level, BlockPos node, StackKey key, long amount) {
+    static void stockLater(ServerLevel level, BlockPos node, KindKey<?> key, long amount) {
         PENDING.add(new Stock(level, node.immutable(), key, amount));
     }
 
@@ -646,12 +647,12 @@ public final class Showcase {
         pad.place(12, 0, DEVICES, ExpansionContent.SECURITY_MODULE.get(), Direction.NORTH);
         pad.label(12, 2, "Security module", "guards the network");
         pad.stock(controller, COBBLE, 2_000);
-        pad.stock(controller, ItemKey.of(Items.IRON_INGOT), 256);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 512);
-        pad.stock(controller, ItemKey.of(Items.REDSTONE), 300);
-        pad.stock(controller, ItemKey.of(Items.DIAMOND), 40);
-        pad.stock(controller, FluidKey.of(Fluids.WATER), 16_000);
-        pad.stock(controller, FluidKey.of(Fluids.LAVA), 8_000);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 256);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 512);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.REDSTONE)), 300);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.DIAMOND)), 40);
+        pad.stock(controller, StorageKeys.of(FluidKey.of(Fluids.WATER)), 16_000);
+        pad.stock(controller, StorageKeys.of(FluidKey.of(Fluids.LAVA)), 8_000);
         return controller;
     }
 
@@ -667,7 +668,7 @@ public final class Showcase {
         pad.place(12, 0, DEVICES, CraftingTerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(12, 2, "Crafting terminal", "craft from the net");
         pad.stock(controller, COBBLE, 500);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 128);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 128);
         ShowcaseExtras.emiSign(pad);
         return controller;
     }
@@ -982,7 +983,7 @@ public final class Showcase {
         pad.place(12, 0, DEVICES, TerminalContent.TERMINAL.get(), Direction.NORTH);
         pad.label(12, 2, "Terminal", "lists all three");
         pad.stock(controller, COBBLE, 500);
-        pad.stock(controller, ItemKey.of(Items.IRON_INGOT), 64);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 64);
         for (Foreign foreign : Foreign.values()) {
             int x = foreign == Foreign.AE2 ? 3 : 9;
             pad.label(x, 2, foreign.english() + " bridge", "joins the net south");
@@ -1079,7 +1080,7 @@ public final class Showcase {
         pad.place(12, 0, DEVICES - 1, AssemblerContent.ASSEMBLER.get(), null);
         pad.label(12, 2, "Pattern provider", "planks to sticks");
         pad.limitJobs(controller);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 256);
         return controller;
     }
 
@@ -1101,7 +1102,7 @@ public final class Showcase {
         }
         pad.label(12, 2, "Stock keeper", "keeps 32 sticks");
         pad.limitJobs(controller);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 256);
         return controller;
     }
 
@@ -1132,8 +1133,8 @@ public final class Showcase {
         pad.chest(12, 0, DEVICES - 1);
         pad.label(12, 2, "Export port", "crafting card: ingots");
         pad.limitJobs(controller);
-        pad.stock(controller, ItemKey.of(Items.RAW_IRON), 256);
-        pad.stock(controller, ItemKey.of(Items.COAL), 64);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 256);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.COAL)), 64);
         return controller;
     }
 
@@ -1270,7 +1271,7 @@ public final class Showcase {
         pad.place(12, 0, 8, AssemblerContent.ASSEMBLER.get(), null);
         pad.labelAt(12, 1, 10, 2, "Pattern provider", "planks to sticks");
         pad.stock(controller, COBBLE, 50);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 256);
         if (logic != null) {
             PENDING_GRAPHS.add(new Graphs(pad.level, logic.getBlockPos(), LogicExamples.NAMES, LogicExamples.graphs()));
         }
@@ -1328,8 +1329,9 @@ public final class Showcase {
     static CraftingPattern pattern(CraftingPattern.Kind kind, Item input, long in, Item output, long out,
             @Nullable String recipe) {
         return new CraftingPattern(kind,
-                List.of(new PatternInput(new PatternIngredient.Exact(ItemKey.of(input)), in, Optional.empty(), false)),
-                List.of(new PatternOutput(ItemKey.of(output), out, 1f)),
+                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(input))), in,
+                        Optional.empty(), false)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(output)), out, 1f)),
                 recipe == null ? Optional.empty() : Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
                 Optional.ofNullable(recipe).map(ResourceLocation::withDefaultNamespace));
     }
@@ -1643,7 +1645,7 @@ public final class Showcase {
         }
 
         /** Queues {@code amount} of {@code key} for the network at {@code node}, stored once it has formed. */
-        void stock(BlockPos node, StackKey key, long amount) {
+        void stock(BlockPos node, KindKey<?> key, long amount) {
             PENDING.add(new Stock(level, node.immutable(), key, amount));
         }
     }

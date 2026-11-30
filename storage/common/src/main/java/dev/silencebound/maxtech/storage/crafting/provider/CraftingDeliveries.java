@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -61,8 +60,4 @@ public final class CraftingDeliveries {
         }
     }
 
-    /** {@link #delivered(NetworkState, KindKey, long)} for a stack key; for the GameTests until KindKey part e2. */
-    public static void delivered(NetworkState network, StackKey key, long amount) {
-        delivered(network, network.kindKey(key), amount);
-    }
 }

@@ -6,11 +6,11 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.ListBuilder;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindTags;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter.Mode;
 import java.util.Arrays;
 import java.util.Objects;
@@ -82,7 +82,7 @@ public final class SlotFilter<K> {
             Object key = keys[i];
             if (key != null) {
                 count++;
-                bases[i] = key instanceof StackKey ? null : kind.drawBase((K) key);
+                bases[i] = stackBase(key) != null ? null : kind.drawBase((K) key);
             }
         }
         this.listedKeys = count;
@@ -121,13 +121,14 @@ public final class SlotFilter<K> {
      * Whether {@code key} passes: listed (a ghost slot or a tag names it) for an allow filter, not listed for a deny
      * filter. Allocates nothing.
      */
-    // Stack keys' bases are registry singletons, compared by identity like the registries do.
+    // Item and fluid keys' bases are registry singletons, compared by identity like the registries do.
     @SuppressWarnings({"ReferenceEquality", "unchecked"})
     public boolean test(K key) {
         boolean listed = false;
         if (listedKeys > 0) {
             Object base = null;
-            boolean stack = key instanceof StackKey;
+            Object stackBase = stackBase(key);
+            boolean stack = stackBase != null;
             for (int i = 0; i < keys.length && !listed; i++) {
                 Object named = keys[i];
                 if (named == null) {
@@ -136,7 +137,7 @@ public final class SlotFilter<K> {
                 if (matchComponents) {
                     listed = named.equals(key);
                 } else if (stack) {
-                    listed = named instanceof StackKey other && other.base() == ((StackKey) key).base();
+                    listed = stackBase(named) == stackBase;
                 } else {
                     if (base == null) {
                         base = kind.drawBase(key);
@@ -149,6 +150,15 @@ public final class SlotFilter<K> {
             listed = tagTests[i].test(key);
         }
         return listed == (mode == Mode.ALLOW);
+    }
+
+    /** The item or fluid of an item or fluid key, without components; null for a key of any other kind. */
+    private static @Nullable Object stackBase(@Nullable Object key) {
+        return switch (key) {
+            case ItemKey item -> item.item();
+            case FluidKey fluid -> fluid.fluid();
+            case null, default -> null;
+        };
     }
 
     /** The filter's kind. */

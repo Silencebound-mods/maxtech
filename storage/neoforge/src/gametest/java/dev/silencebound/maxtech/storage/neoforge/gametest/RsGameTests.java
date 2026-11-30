@@ -15,8 +15,8 @@ import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import com.refinedmods.refinedstorage.neoforge.api.RefinedStorageNeoForgeApi;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlock;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlockEntity;
@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.bridge.BridgeContent;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.neoforge.compat.refinedstorage.RefinedStorageCompat;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
@@ -112,10 +113,10 @@ public final class RsGameTests {
 
     /** The RS calls, in a class of their own so nothing loads RS's classes without RS. */
     private static final class WithRs {
-        private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-        private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
-        private static final StackKey DIAMOND = ItemKey.of(Items.DIAMOND);
-        private static final StackKey GOLD = ItemKey.of(Items.GOLD_INGOT);
+        private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+        private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+        private static final KindKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
+        private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
         private static final Actor ACTOR = () -> "test";
         private static final BlockPos CABLE = NetworkGameTests.at(5);
         /** Where a cable links the second device (at (3, 1, 3)) to the network. */
@@ -171,11 +172,11 @@ public final class RsGameTests {
             return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("refinedstorage", name));
         }
 
-        private static ResourceKey rs(StackKey key) {
-            if (key instanceof FluidKey fluid) {
+        private static ResourceKey rs(KindKey<?> key) {
+            if (key.key() instanceof FluidKey fluid) {
                 return new FluidResource(fluid.fluid(), fluid.components());
             }
-            ItemKey item = (ItemKey) key;
+            ItemKey item = (ItemKey) key.key();
             return new ItemResource(item.item(), item.components());
         }
 
@@ -211,16 +212,19 @@ public final class RsGameTests {
                         StorageNetworkComponent root = root(helper);
                         for (int i = 0; i < stacks.size(); i++) {
                             ItemStack stack = stacks.get(i);
-                            helper.assertValueEqual(NetworkGameTests.insert(network, ItemKey.of(stack), counts[i]),
+                            helper.assertValueEqual(
+                                    NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(stack)), counts[i]),
                                     counts[i], "store " + stack);
                             helper.assertValueEqual(root.get(rs(stack)), counts[i],
                                     "RS holds " + stack + " with its components");
-                            helper.assertValueEqual(root.get(rs(ItemKey.of(stack.getItem()))), 0L,
+                            helper.assertValueEqual(root.get(rs(StorageKeys.of(ItemKey.of(stack.getItem())))), 0L,
                                     "RS holds no " + stack.getItem() + " without components");
                         }
-                        helper.assertValueEqual(NetworkGameTests.insert(network, water, 2500), 2500L, "store water");
-                        helper.assertValueEqual(root.get(rs(water)), 2500L, "RS holds the named water");
-                        helper.assertValueEqual(root.get(rs(FluidKey.of(Fluids.WATER))), 0L, "RS holds no plain water");
+                        helper.assertValueEqual(NetworkGameTests.insert(network, StorageKeys.of(water), 2500), 2500L,
+                                "store water");
+                        helper.assertValueEqual(root.get(rs(StorageKeys.of(water))), 2500L, "RS holds the named water");
+                        helper.assertValueEqual(root.get(rs(StorageKeys.of(FluidKey.of(Fluids.WATER)))), 0L,
+                                "RS holds no plain water");
                     }).thenWaitUntil(() -> {
                         NetworkState network = NetworkGameTests.state(helper, controller);
                         for (int i = 0; i < stacks.size(); i++) {
@@ -233,12 +237,13 @@ public final class RsGameTests {
                         StorageNetworkComponent root = root(helper);
                         for (int i = 0; i < stacks.size(); i++) {
                             ItemStack stack = stacks.get(i);
-                            helper.assertValueEqual(extract(network, ItemKey.of(stack), counts[i]), counts[i],
-                                    "take back " + stack);
+                            helper.assertValueEqual(extract(network, StorageKeys.of(ItemKey.of(stack)), counts[i]),
+                                    counts[i], "take back " + stack);
                             helper.assertValueEqual(root.get(rs(stack)), 0L, stack + " left RS");
                         }
-                        helper.assertValueEqual(extract(network, water, 2500), 2500L, "take back the water");
-                        helper.assertValueEqual(root.get(rs(water)), 0L, "water left RS");
+                        helper.assertValueEqual(extract(network, StorageKeys.of(water), 2500), 2500L,
+                                "take back the water");
+                        helper.assertValueEqual(root.get(rs(StorageKeys.of(water))), 0L, "water left RS");
                         helper.assertValueEqual(bridge(helper).storage().heldTotal(), 0L, "nothing held");
                     }).thenSucceed();
         }
@@ -261,7 +266,7 @@ public final class RsGameTests {
                 helper.assertValueEqual(disk.insert(rs(sword), BridgeStacks.LARGE, Action.EXECUTE, ACTOR),
                         BridgeStacks.LARGE, "swords on the RS disk");
                 root.addSource(disk);
-                device.provider.setDirect(potionKey, BridgeStacks.LARGE);
+                device.provider.setDirect(StorageKeys.of(potionKey), BridgeStacks.LARGE);
             }).thenWaitUntil(() -> {
                 NetworkState network = mounted(helper, controller);
                 BridgeStacks.assertHolds(helper, network.contents(), sword, BridgeStacks.LARGE, "RS swords in Storage");
@@ -270,12 +275,13 @@ public final class RsGameTests {
                 NetworkGameTests.power(helper, controller, 100_000);
                 NetworkState network = NetworkGameTests.state(helper, controller);
                 StorageNetworkComponent root = root(helper);
-                helper.assertValueEqual(extract(network, ItemKey.of(sword), 100), 100L, "Storage takes swords");
+                helper.assertValueEqual(extract(network, StorageKeys.of(ItemKey.of(sword)), 100), 100L,
+                        "Storage takes swords");
                 helper.assertValueEqual(onDisk(disk, rs(sword)), BridgeStacks.LARGE - 100, "taken off the RS disk");
-                helper.assertValueEqual(device.provider.amount(ItemKey.of(sword)), 0L,
+                helper.assertValueEqual(device.provider.amount(StorageKeys.of(ItemKey.of(sword))), 0L,
                         "none came through Storage's own storage");
                 helper.assertValueEqual(root.extract(rs(potion), 100, Action.EXECUTE, ACTOR), 100L, "RS takes potions");
-                helper.assertValueEqual(device.provider.amount(potionKey), BridgeStacks.LARGE - 100,
+                helper.assertValueEqual(device.provider.amount(StorageKeys.of(potionKey)), BridgeStacks.LARGE - 100,
                         "taken out of Storage");
             }).thenSucceed();
         }
@@ -288,7 +294,7 @@ public final class RsGameTests {
             return network;
         }
 
-        private static long extract(NetworkState network, StackKey key, long amount) {
+        private static long extract(NetworkState network, KindKey<?> key, long amount) {
             try (Transaction transaction = Transaction.openRoot()) {
                 long moved = network.extract(key, amount, transaction);
                 transaction.commit();
@@ -589,7 +595,8 @@ public final class RsGameTests {
                 }
                 helper.assertTrue(level.getBlockEntity(pad.offset(9, 0, 8)) instanceof BridgeBlockEntity bridge
                         && bridge.isMounted(), "the RS bridge is not mounted");
-                helper.assertValueEqual(network.contents().amount(ShowcaseBridges.Foreign.REFINED_STORAGE.marker()),
+                helper.assertValueEqual(
+                        network.contents().amount(StorageKeys.of(ShowcaseBridges.Foreign.REFINED_STORAGE.marker())),
                         256L, "RS's shards in the Storage network");
                 NetworkNodeContainerProvider provider = level.getCapability(
                         RefinedStorageNeoForgeApi.INSTANCE.getNetworkNodeContainerProviderCapability(),

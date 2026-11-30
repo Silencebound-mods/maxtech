@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -55,9 +55,10 @@ public final class CraftingEnergyGameTests {
     /** The most FE the network holds while the input is slow: two operations, less than the start's five. */
     private static final long CAP = 10;
     private static final long EACH = 16;
-    private static final StackKey TORCH = ItemKey.of(Items.TORCH);
-    private static final List<StackKey> INPUTS = List.of(ItemKey.of(Items.COAL), ItemKey.of(Items.STICK),
-            ItemKey.of(Items.OAK_PLANKS), ItemKey.of(Items.COBBLESTONE), ItemKey.of(Items.DIRT));
+    private static final KindKey<ItemKey> TORCH = StorageKeys.of(ItemKey.of(Items.TORCH));
+    private static final List<KindKey<?>> INPUTS = List.of(StorageKeys.of(ItemKey.of(Items.COAL)),
+            StorageKeys.of(ItemKey.of(Items.STICK)), StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)),
+            StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), StorageKeys.of(ItemKey.of(Items.DIRT)));
     private static final CraftingPattern PATTERN = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(in(Items.COAL), in(Items.STICK), in(Items.OAK_PLANKS), in(Items.COBBLESTONE), in(Items.DIRT)),
             List.of(new PatternOutput(TORCH, 1, 1f)), Optional.empty(), Optional.empty());
@@ -84,7 +85,8 @@ public final class CraftingEnergyGameTests {
     }
 
     private static PatternInput in(Item item) {
-        return new PatternInput(new PatternIngredient.Exact(ItemKey.of(item)), EACH, Optional.empty(), false);
+        return new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(item))), EACH, Optional.empty(),
+                false);
     }
 
     private static NetworkState network(CraftingTestContent.Host host) {
@@ -113,11 +115,10 @@ public final class CraftingEnergyGameTests {
      * take is exactly what the buffer lacks.
      */
     private static void assertCounts(GameTestHelper helper, NetworkState network, JobRun run, String when) {
-        for (StackKey key : INPUTS) {
-            long held = run.buffer().getLong(StorageKeys.of(key));
+        for (KindKey<?> key : INPUTS) {
+            long held = run.buffer().getLong(key);
             helper.assertValueEqual(network.contents().amount(key) + held, EACH, key + " stored or held " + when);
-            helper.assertValueEqual(run.need().getLong(StorageKeys.of(key)) + held, EACH,
-                    key + " held or still needed " + when);
+            helper.assertValueEqual(run.need().getLong(key) + held, EACH, key + " held or still needed " + when);
         }
     }
 
@@ -147,7 +148,7 @@ public final class CraftingEnergyGameTests {
             helper.assertValueEqual(StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), 4L, "FE per operation");
             helper.assertValueEqual(StorageServerConfig.ENERGY_PER_UNIT.getAsLong(), 0L, "FE per item");
             NetworkState network = network(host);
-            for (StackKey key : INPUTS) {
+            for (KindKey<?> key : INPUTS) {
                 NetworkGameTests.insert(network, key, EACH);
             }
             NetworkGameTests.controllerEntity(helper, core).buffer().load(0);
@@ -181,7 +182,7 @@ public final class CraftingEnergyGameTests {
                     JobRun run = run(helper, id[0]);
                     helper.assertTrue(run.missing().isEmpty(), "nothing missing");
                     helper.assertTrue(run.need().isEmpty(), "nothing left to take");
-                    for (StackKey key : INPUTS) {
+                    for (KindKey<?> key : INPUTS) {
                         helper.assertValueEqual(network.contents().amount(key), 0L, key + " all taken");
                     }
                     // The running lane costs more than the cap; full power from here on.

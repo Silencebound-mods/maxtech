@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -66,9 +66,9 @@ public final class GeneratorGameTests {
             "generator_save_load_order", "generator_mixed_plan", "generator_drops_ended_orders",
             "generator_priority_pattern_wins", "generator_priority_generator_wins", "generator_priority_tie",
             "generator_priority_saved"};
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
-    private static final StackKey COAL = ItemKey.of(Items.COAL);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
 
     static {
         TestStorage.init();
@@ -116,7 +116,7 @@ public final class GeneratorGameTests {
                 .setValue(GeneratorProviderBlock.FACING, Direction.EAST));
         GeneratorProviderBlockEntity generator = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
                 GeneratorProviderBlockEntity.class);
-        generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(StorageKeys.of(COBBLE))));
+        generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(COBBLE)));
         return generator;
     }
 
@@ -155,7 +155,7 @@ public final class GeneratorGameTests {
         return submit(network, COBBLE, amount);
     }
 
-    private static UUID submit(NetworkState network, StackKey key, long amount) {
+    private static UUID submit(NetworkState network, KindKey<?> key, long amount) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         return JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
@@ -172,8 +172,8 @@ public final class GeneratorGameTests {
         helper.startSequence().thenWaitUntil(() -> network(generator)).thenExecute(() -> {
             NetworkState network = network(generator);
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 10);
-            helper.assertTrue(plan.tree().complete(), "nothing missing: " + plan.tree().missing());
-            PlanTree.Step<StackKey> root = plan.tree().steps().getFirst();
+            helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
+            PlanTree.Step<KindKey<?>> root = plan.plan().steps().getFirst();
             helper.assertValueEqual(root.pattern(), PlanTree.GENERATOR, "made by the generator");
             helper.assertValueEqual(root.crafts(), 10L, "ten units");
             helper.assertFalse(signal(helper), "signal off before the job");
@@ -208,7 +208,7 @@ public final class GeneratorGameTests {
                     helper.assertValueEqual(stuck.getFirst().reason(), StuckReason.NOTHING_ARRIVED, "why");
                     helper.assertValueEqual(stuck.getFirst().pos(), helper.absolutePos(NetworkGameTests.at(3)),
                             "where");
-                    helper.assertValueEqual(stuck.getFirst().key(), StorageKeys.of(COBBLE), "the held-up step");
+                    helper.assertValueEqual(stuck.getFirst().key(), COBBLE, "the held-up step");
                 }).thenExecute(() -> JobQueue.cancel(helper.getLevel(), id[0])).thenSucceed();
     }
 
@@ -333,10 +333,10 @@ public final class GeneratorGameTests {
                         List.of(new PatternOutput(STONE, 1, 1f)), Optional.empty(), Optional.empty())));
         // Two real cobblestone patterns, one with a higher priority than the generator: the priority order runs for
         // the key with the generator in it, and the gravel pattern, short of gravel, falls back to the generator.
-        ItemStack fromGravel = PatternItem.encode(cobbleFrom(ItemKey.of(Items.GRAVEL)));
+        ItemStack fromGravel = PatternItem.encode(cobbleFrom(StorageKeys.of(ItemKey.of(Items.GRAVEL))));
         PatternItem.setPriority(fromGravel, 9);
         provider.logic().slots().setItem(1, fromGravel);
-        provider.logic().slots().setItem(2, PatternItem.encode(cobbleFrom(ItemKey.of(Items.ANDESITE))));
+        provider.logic().slots().setItem(2, PatternItem.encode(cobbleFrom(StorageKeys.of(ItemKey.of(Items.ANDESITE)))));
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = network(generator);
@@ -345,10 +345,10 @@ public final class GeneratorGameTests {
             NetworkState network = network(generator);
             helper.assertValueEqual(NetworkGameTests.insert(network, COAL, 2), 2L, "coal stored");
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, STONE, 2);
-            helper.assertTrue(plan.tree().complete(), "nothing missing: " + plan.tree().missing());
+            helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
             boolean generated = false;
             boolean patterned = false;
-            for (PlanTree.Step<StackKey> step : plan.tree().steps()) {
+            for (PlanTree.Step<KindKey<?>> step : plan.plan().steps()) {
                 generated |= step.pattern() == PlanTree.GENERATOR && step.key().equals(COBBLE);
                 patterned |= step.pattern() >= 0 && step.key().equals(STONE);
             }
@@ -399,7 +399,7 @@ public final class GeneratorGameTests {
                 .setValue(PatternProviderBlock.FACING, Direction.NORTH));
         PatternProviderBlockEntity provider = GameTestHelpers.getBlockEntity(helper, providerAt,
                 PatternProviderBlockEntity.class);
-        ItemStack fromGravel = PatternItem.encode(cobbleFrom(ItemKey.of(Items.GRAVEL)));
+        ItemStack fromGravel = PatternItem.encode(cobbleFrom(StorageKeys.of(ItemKey.of(Items.GRAVEL))));
         PatternItem.setPriority(fromGravel, patternPriority);
         provider.logic().slots().setItem(0, fromGravel);
         helper.startSequence()
@@ -407,11 +407,12 @@ public final class GeneratorGameTests {
                         "the pattern is on the network"))
                 .thenExecute(() -> {
                     NetworkState network = network(generator);
-                    helper.assertValueEqual(NetworkGameTests.insert(network, ItemKey.of(Items.GRAVEL), 4), 4L,
+                    helper.assertValueEqual(
+                            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.GRAVEL)), 4), 4L,
                             "gravel stored");
                     CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 4);
-                    helper.assertTrue(plan.tree().complete(), "nothing missing: " + plan.tree().missing());
-                    int root = plan.tree().steps().getFirst().pattern();
+                    helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
+                    int root = plan.plan().steps().getFirst().pattern();
                     if (generatorWins) {
                         helper.assertValueEqual(root, PlanTree.GENERATOR, "the generator makes it");
                     } else {
@@ -437,12 +438,12 @@ public final class GeneratorGameTests {
         helper.succeed();
     }
 
-    private static CraftingPattern cobbleFrom(StackKey input) {
+    private static CraftingPattern cobbleFrom(KindKey<?> input) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING, List.of(in(input)),
                 List.of(new PatternOutput(COBBLE, 1, 1f)), Optional.empty(), Optional.empty());
     }
 
-    private static PatternInput in(StackKey key) {
+    private static PatternInput in(KindKey<?> key) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
     }
 }

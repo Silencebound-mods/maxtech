@@ -7,7 +7,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -94,10 +95,10 @@ public final class WorldDeviceGameTests {
     private static final String[] NAMES = {"world_collector_radius_and_sleep", "world_placer_modes",
             "world_breaker_modes", "world_devices_part_round_trip", "world_placer_drop", "world_placer_drop_cap"};
     private static final String PERF = "perf_storage_idle_world_devices";
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey GRASS = ItemKey.of(Items.GRASS_BLOCK);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<ItemKey> GRASS = StorageKeys.of(ItemKey.of(Items.GRASS_BLOCK));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
     private static final long POWER = 10_000;
     private static final int COLUMNS = 20;
     private static final int ROWS = 10;
@@ -206,7 +207,7 @@ public final class WorldDeviceGameTests {
         return GameTestHelpers.getBlockEntity(helper, pos, WorldDeviceBlockEntity.class).worker();
     }
 
-    private static long amount(GameTestHelper helper, StackKey key) {
+    private static long amount(GameTestHelper helper, KindKey<?> key) {
         return NetworkGameTests.state(helper, NetworkGameTests.at(1)).contents().amount(key);
     }
 
@@ -299,7 +300,7 @@ public final class WorldDeviceGameTests {
                     placer.setMode(0);
                     placer.filter().setItem(0, new ItemStack(UNCONSUMED.get()));
                     NetworkGameTests.insert(NetworkGameTests.state(helper, NetworkGameTests.at(1)),
-                            ItemKey.of(UNCONSUMED.get()), 1);
+                            StorageKeys.of(ItemKey.of(UNCONSUMED.get())), 1);
                     helper.setBlock(target, Blocks.AIR);
                     helper.setBlock(power, Blocks.AIR);
                 }).thenIdle(2).thenExecute(() -> {
@@ -307,7 +308,7 @@ public final class WorldDeviceGameTests {
                     helper.setBlock(power, Blocks.REDSTONE_BLOCK);
                 }).thenWaitUntil(() -> helper.assertBlockPresent(Blocks.COBBLESTONE, target)).thenIdle(5)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(amount(helper, ItemKey.of(UNCONSUMED.get())), 1L,
+                    helper.assertValueEqual(amount(helper, StorageKeys.of(ItemKey.of(UNCONSUMED.get()))), 1L,
                             "the item left in the stack went back");
                     // Committed: the take and the give-back were each one operation (4 FE).
                     helper.assertValueEqual(

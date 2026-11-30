@@ -6,7 +6,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -32,6 +31,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -85,12 +86,12 @@ import org.slf4j.Logger;
 public final class BridgeGameTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
-    private static final StackKey DIAMOND = ItemKey.of(Items.DIAMOND);
-    private static final StackKey GOLD = ItemKey.of(Items.GOLD_INGOT);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
-    private static final StackKey LAVA = FluidKey.of(Fluids.LAVA);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final KindKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
+    private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final KindKey<FluidKey> LAVA = StorageKeys.of(FluidKey.of(Fluids.LAVA));
     private static final String PERF = "perf_bridge_moves";
     /** Moves of 1 mB in the perf test's transaction, half takes, half stores; within a tier-3 bridge's fluid rate. */
     private static final int PERF_MOVES = 8_000;
@@ -184,7 +185,7 @@ public final class BridgeGameTests {
         return network;
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -220,8 +221,8 @@ public final class BridgeGameTests {
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
         StorageBlockEntity block = StorageBlockGameTests.block(helper, new BlockPos(2, 1, 0), StorageBlockTier.ONE);
         BulkDriveBlockEntity bulk = BulkDriveGameTests.drive(helper, new BlockPos(3, 1, 0));
-        KindKey<?> cobble = StorageKeys.of(COBBLE);
-        KindKey<?> water = StorageKeys.of(WATER);
+        KindKey<?> cobble = COBBLE;
+        KindKey<?> water = WATER;
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = mounted(helper, controller, bridge);
             CellGameTests.mounted(helper, drive, 0);
@@ -242,10 +243,11 @@ public final class BridgeGameTests {
             helper.assertValueEqual(move(bridge.storage(), cobble, 5, true), 5L, "through the bridge");
             helper.assertValueEqual(move(cell, water, 1, true), 0L, "an item cell takes no fluid");
             helper.assertValueEqual(network.amount(cobble), 105L, "every provider counted");
-            helper.assertValueEqual(network.contents().amount(COBBLE), 105L, "the stack key adapter reads the same");
+            helper.assertValueEqual(network.contents().amount(COBBLE), 105L, "the api reads the same");
             helper.assertValueEqual(network.nativeAmount(cobble), 60L, "native storage leaves the bridge out");
             int id = network.contents().keyId(COBBLE);
-            helper.assertTrue(id >= 0 && COBBLE.equals(network.contents().key(id)), "the stack key by id");
+            helper.assertTrue(id >= 0 && network.contents().kindKey(id).equals(Optional.of(COBBLE)), "the key by id");
+            deprecatedContents(helper, network, COBBLE, id, 105L);
 
             helper.assertValueEqual(move(cell, cobble, 4, false), 4L, "out of the drive's cell");
             helper.assertValueEqual(move(bulk.store(), cobble, 30, false), 30L, "the bulk drive emptied");
@@ -287,7 +289,7 @@ public final class BridgeGameTests {
         BridgeBlockEntity bridge = bridge(helper, PortTier.TIER_3, fake);
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = mounted(helper, controller, bridge);
-            helper.assertValueEqual(network.amount(StorageKeys.of(COBBLE)), 5L, "cobblestone indexed");
+            helper.assertValueEqual(network.amount(COBBLE), 5L, "cobblestone indexed");
         }).thenExecute(() -> {
             NetworkGameTests.power(helper, controller, 100_000);
             NetworkState network = NetworkGameTests.state(helper, controller);
@@ -311,7 +313,8 @@ public final class BridgeGameTests {
                     helper.assertValueEqual(network.contents().amount(IRON), 7L, "iron after the release");
                     helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "cobblestone does not read iron");
                     int id = network.contents().keyId(IRON);
-                    helper.assertTrue(id >= 0 && IRON.equals(network.contents().key(id)), "iron by id");
+                    helper.assertTrue(id >= 0 && network.contents().kindKey(id).equals(Optional.of(IRON)),
+                            "iron by id");
                     helper.assertValueEqual(network.contents().size(), 1, "only iron listed");
                 }).thenExecute(() -> FAKES.values().remove(fake)).thenSucceed();
     }
@@ -470,8 +473,7 @@ public final class BridgeGameTests {
             NetworkGameTests.power(helper, controller, 100_000);
             NetworkState network = NetworkGameTests.state(helper, controller);
             helper.assertValueEqual(network.contents().amount(DIAMOND), 5L, "own diamonds counted once");
-            helper.assertValueEqual(bridge.exported().amount(StorageKeys.of(DIAMOND)), 5L,
-                    "the foreign side sees the diamonds");
+            helper.assertValueEqual(bridge.exported().amount(DIAMOND), 5L, "the foreign side sees the diamonds");
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(bridge.storage().insert(IRON, 8, transaction), 8L, "store through the bridge");
                 transaction.commit();
@@ -481,8 +483,7 @@ public final class BridgeGameTests {
             helper.assertValueEqual(network.contents().amount(IRON), 8L, "iron counted once");
             helper.assertValueEqual(extract(network, COBBLE, 5), 5L, "take through the bridge");
             helper.assertValueEqual(fake.own.getLong(COBBLE), 25L, "taken from the foreign store");
-            helper.assertValueEqual(bridge.exported().insert(StorageKeys.of(GOLD), 4, false), 4L,
-                    "the foreign side stores");
+            helper.assertValueEqual(bridge.exported().insert(GOLD, 4, false), 4L, "the foreign side stores");
             helper.assertValueEqual(device.provider.amount(GOLD), 4L, "into the Storage network's own storage");
             helper.assertValueEqual(fake.maxDepth, 1, "no call into the foreign network nested");
             fake.setDirect(COBBLE, 20);
@@ -685,8 +686,7 @@ public final class BridgeGameTests {
             helper.assertValueEqual(storage.heldTotal(), 0L, "nothing held");
             helper.assertValueEqual(network.contents().amount(WATER), 500L, "water totals after the commit");
             helper.assertValueEqual(network.contents().amount(LAVA), 1100L, "lava totals after the commit");
-            helper.assertValueEqual(storage.lastRead(StorageKeys.of(WATER)), 500L,
-                    "last read follows the committed takes");
+            helper.assertValueEqual(storage.lastRead(WATER), 500L, "last read follows the committed takes");
             FAKES.values().remove(fake);
         }).thenSucceed();
     }
@@ -718,12 +718,10 @@ public final class BridgeGameTests {
                 helper.assertValueEqual(storage.extract(COBBLE, 3, transaction), 3L, "take");
                 helper.setBlock(NetworkGameTests.at(4), Blocks.AIR);
                 helper.assertTrue(!bridge.isMounted(), "unmounted inside the transaction");
-                helper.assertValueEqual(storage.lastRead(StorageKeys.of(COBBLE)), 10L,
-                        "last read kept while the take is open");
+                helper.assertValueEqual(storage.lastRead(COBBLE), 10L, "last read kept while the take is open");
                 transaction.commit();
             }
-            helper.assertValueEqual(storage.lastRead(StorageKeys.of(COBBLE)), 0L,
-                    "last read forgotten after the commit");
+            helper.assertValueEqual(storage.lastRead(COBBLE), 0L, "last read forgotten after the commit");
             helper.assertValueEqual(fake.own.getLong(COBBLE), 7L, "the take came out once");
             FAKES.values().remove(fake);
         }).thenSucceed();
@@ -841,7 +839,7 @@ public final class BridgeGameTests {
     }
 
     /** How much of {@code key} the bridge item {@code stack} carries in its held store, read as placing would. */
-    private static long heldIn(GameTestHelper helper, ItemStack stack, StackKey key) {
+    private static long heldIn(GameTestHelper helper, ItemStack stack, KindKey<?> key) {
         CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (data == null) {
             return 0;
@@ -923,5 +921,17 @@ public final class BridgeGameTests {
         }
         helper.assertValueEqual(bridges.size(), 1, "dropped bridges");
         return bridges.get(0);
+    }
+
+    /**
+     * The deprecated item and fluid methods of {@code StorageContents} still read what the kind key ones read: the
+     * amount, the id and the key by id.
+     */
+    @SuppressWarnings("deprecation") // the deprecated api is what this checks
+    private static void deprecatedContents(GameTestHelper helper, NetworkState network, KindKey<ItemKey> key, int id,
+            long amount) {
+        helper.assertValueEqual(network.contents().amount(key.key()), amount, "deprecated amount");
+        helper.assertValueEqual(network.contents().keyId(key.key()), id, "deprecated id");
+        helper.assertTrue(Objects.equals(key.key(), network.contents().key(id)), "deprecated key by id");
     }
 }

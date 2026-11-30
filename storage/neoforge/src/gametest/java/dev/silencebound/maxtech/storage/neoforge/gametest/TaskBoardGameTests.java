@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -76,9 +76,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class TaskBoardGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 2, Optional.empty(), false)),
             List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
@@ -377,7 +377,7 @@ public final class TaskBoardGameTests {
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
         menu.broadcastChanges();
         helper.assertTrue(session(menu).handle(new RequestPayloads.Request(containerId, RequestPayloads.Action.PLAN, 1,
-                Optional.of(StorageKeys.of(STICK)), 8, Optional.empty())), "planned");
+                Optional.of(STICK), 8, Optional.empty())), "planned");
     }
 
     private static void start(GameTestHelper helper, ServerPlayer player) {
@@ -425,7 +425,7 @@ public final class TaskBoardGameTests {
                     helper.assertValueEqual(task(helper, key[0], 0).progress(), 8L, "counted once");
                     helper.assertValueEqual(task(helper, key[0], 0).how(), Task.BY_GOAL, "by the goal");
                     // The same job heard again (its CPU's network, say) adds nothing.
-                    data(helper).credit(key[0], id[0], StorageKeys.of(STICK), 8);
+                    data(helper).credit(key[0], id[0], STICK, 8);
                     helper.assertValueEqual(task(helper, key[0], 0).progress(), 8L, "still counted once");
                 }).thenSucceed();
     }

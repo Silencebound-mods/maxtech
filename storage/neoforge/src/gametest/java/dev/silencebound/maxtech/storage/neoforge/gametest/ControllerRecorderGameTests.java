@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -54,8 +54,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @SuppressWarnings("ReferenceEquality")
 public final class ControllerRecorderGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final AlarmSettings STORAGE_40 = new AlarmSettings(AlarmSettings.Type.STORAGE_FULL, 40);
     private static final AlarmSettings STORAGE_70 = new AlarmSettings(AlarmSettings.Type.STORAGE_FULL, 70);
     private static final String MIGRATE = "controller_recorders_migrate_once";
@@ -115,18 +115,18 @@ public final class ControllerRecorderGameTests {
     }
 
     /** What went in ({@code [0]}) and out of {@code key} today for automation in the ledger of {@code controller}. */
-    private static long[] row(GameTestHelper helper, ControllerBlockEntity controller, UUID player, StackKey key) {
-        return controller.recorders().ledger().book().dayTotals(player, StorageKeys.of(key), today(helper));
+    private static long[] row(GameTestHelper helper, ControllerBlockEntity controller, UUID player, KindKey<?> key) {
+        return controller.recorders().ledger().book().dayTotals(player, key, today(helper));
     }
 
-    private static long[] row(GameTestHelper helper, ControllerBlockEntity controller, StackKey key) {
+    private static long[] row(GameTestHelper helper, ControllerBlockEntity controller, KindKey<?> key) {
         return row(helper, controller, LedgerBook.AUTOMATION, key);
     }
 
     /** Records a move of {@code amount} of {@code key} by automation in {@code controller}'s ledger. */
-    private static void move(GameTestHelper helper, ControllerBlockEntity controller, StackKey key, long amount) {
+    private static void move(GameTestHelper helper, ControllerBlockEntity controller, KindKey<?> key, long amount) {
         LedgerRecorder ledger = controller.recorders().ledger();
-        ledger.moved(StorageKeys.of(key), amount, null, helper.getLevel().getGameTime());
+        ledger.moved(key, amount, null, helper.getLevel().getGameTime());
     }
 
     /** Loads {@code tag} into the block entity at {@code pos}, as a chunk load does. */
@@ -135,8 +135,8 @@ public final class ControllerRecorderGameTests {
                 helper.getLevel().registryAccess());
     }
 
-    private static Tag encode(GameTestHelper helper, LedgerBook<StackKey> book) {
-        return LedgerBook.codec(StackKey.CODEC)
+    private static Tag encode(GameTestHelper helper, LedgerBook<KindKey<?>> book) {
+        return LedgerBook.codec(StorageKeys.STACK_FORMAT)
                 .encodeStart(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), book)
                 .getOrThrow();
     }
@@ -157,7 +157,7 @@ public final class ControllerRecorderGameTests {
         helper.startSequence().thenWaitUntil(() -> NetworkGameTests.state(helper, core)).thenExecute(() -> {
             ControllerBlockEntity controller = NetworkGameTests.controllerEntity(helper, core);
             long corePos = controller.getBlockPos().asLong();
-            LedgerBook<StackKey> book = new LedgerBook<>();
+            LedgerBook<KindKey<?>> book = new LedgerBook<>();
             book.record(LedgerBook.AUTOMATION, COBBLE, 50, today(helper), 7, 4096);
             book.record(alice, DIRT, -5, today(helper), 7, 4096);
             ControllerClusterGameTests.expansion(helper, ledger, ExpansionContent.LEDGER_MODULE);

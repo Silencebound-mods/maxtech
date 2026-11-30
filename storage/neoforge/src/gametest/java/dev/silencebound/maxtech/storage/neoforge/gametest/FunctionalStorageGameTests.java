@@ -4,12 +4,13 @@ import com.buuz135.functionalstorage.FunctionalStorage;
 import com.buuz135.functionalstorage.block.tile.DrawerTile;
 import com.buuz135.functionalstorage.item.StorageUpgradeItem;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -35,7 +36,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 public final class FunctionalStorageGameTests {
     private static final String MOD = "functionalstorage";
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         if (ModList.get().isLoaded(MOD)) {
@@ -180,11 +181,12 @@ public final class FunctionalStorageGameTests {
             helper.startSequence().thenWaitUntil(() -> {
                 NetworkState network = state(helper);
                 helper.assertValueEqual(network.contents().amount(COBBLE), 30L, "cobblestone");
-                helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.DIRT)), 70L, "dirt");
-                helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.SAND)), 5L, "sand");
+                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.DIRT))), 70L, "dirt");
+                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.SAND))), 5L, "sand");
             }).thenExecute(() -> {
                 NetworkState network = state(helper);
-                helper.assertValueEqual(ForeignBus.extract(network, ItemKey.of(Items.DIRT), 70), 70L, "dirt taken");
+                helper.assertValueEqual(ForeignBus.extract(network, StorageKeys.of(ItemKey.of(Items.DIRT)), 70), 70L,
+                        "dirt taken");
                 helper.assertValueEqual(ForeignBus.count(handler, Items.COBBLESTONE), 30L, "cobblestone kept");
                 helper.assertValueEqual(ForeignBus.count(handler, Items.SAND), 5L, "sand kept");
             }).thenSucceed();

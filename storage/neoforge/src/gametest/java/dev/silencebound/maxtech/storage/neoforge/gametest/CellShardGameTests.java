@@ -12,6 +12,7 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -151,14 +152,16 @@ public final class CellShardGameTests {
             DimensionDataStorage third = storage(helper, data);
             CellStorage restored = CellStorage.load(third, data, helper.getLevel().registryAccess());
             helper.assertTrue(!restored.outOfUse(5), "the put back file's cells are in use again");
-            helper.assertValueEqual(restored.amount(5, ItemKey.of(Items.DIRT)),
-                    original.amount(5, ItemKey.of(Items.DIRT)), "dirt of a put back cell");
-            helper.assertValueEqual(restored.amount(fresh, ItemKey.of(Items.DIRT)), 4L, "the new cell is kept");
+            helper.assertValueEqual(restored.amount(5, StorageKeys.of(ItemKey.of(Items.DIRT))),
+                    original.amount(5, StorageKeys.of(ItemKey.of(Items.DIRT))), "dirt of a put back cell");
+            helper.assertValueEqual(restored.amount(fresh, StorageKeys.of(ItemKey.of(Items.DIRT))), 4L,
+                    "the new cell is kept");
             helper.assertTrue(!Files.exists(file), "the put back file is renamed again");
             save(third);
             CellStorage last = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
             helper.assertTrue(tryMount(last, 5) != null, "a put back cell mounts after a restart");
-            helper.assertValueEqual(last.amount(fresh, ItemKey.of(Items.DIRT)), 4L, "the new cell after a restart");
+            helper.assertValueEqual(last.amount(fresh, StorageKeys.of(ItemKey.of(Items.DIRT))), 4L,
+                    "the new cell after a restart");
         });
     }
 
@@ -187,7 +190,7 @@ public final class CellShardGameTests {
         DimensionDataStorage first = storage(helper, data);
         CellStorage cells = CellStorage.load(first, data, helper.getLevel().registryAccess());
         helper.assertTrue(Arrays.equals(before, Files.readAllBytes(file)), "the old file is kept unchanged");
-        helper.assertValueEqual(cells.amount(5, ItemKey.of(Items.DIRT)), 14L, "dirt in a cell");
+        helper.assertValueEqual(cells.amount(5, StorageKeys.of(ItemKey.of(Items.DIRT))), 14L, "dirt in a cell");
         insert(mount(cells, 5), Items.DIRT, 100);
         long fresh = cells.newId();
         insert(mount(cells, fresh), Items.COBBLESTONE, 3);
@@ -195,9 +198,11 @@ public final class CellShardGameTests {
         helper.assertTrue(Files.isRegularFile(file), "the old file takes the session's saves");
         CellStorage split = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
         helper.assertTrue(!Files.exists(file), "the old file is split on the next load");
-        helper.assertValueEqual(split.amount(5, ItemKey.of(Items.DIRT)), 114L, "dirt after the next load");
-        helper.assertValueEqual(split.amount(fresh, ItemKey.of(Items.COBBLESTONE)), 3L, "the session's new cell");
-        helper.assertValueEqual(split.amount(12, ItemKey.of(Items.DIRT)), 21L, "dirt in another cell");
+        helper.assertValueEqual(split.amount(5, StorageKeys.of(ItemKey.of(Items.DIRT))), 114L,
+                "dirt after the next load");
+        helper.assertValueEqual(split.amount(fresh, StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), 3L,
+                "the session's new cell");
+        helper.assertValueEqual(split.amount(12, StorageKeys.of(ItemKey.of(Items.DIRT))), 21L, "dirt in another cell");
     }
 
     /** A cell found in another shard's file stays there until its own shard was saved, so no stop can lose it. */
@@ -218,7 +223,8 @@ public final class CellShardGameTests {
             NbtIo.writeCompressed(elsewhereFile, elsewhere);
 
             CellStorage loaded = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
-            helper.assertValueEqual(loaded.amount(OTHER, ItemKey.of(Items.DIRT)), 7L, "dirt of the stray cell");
+            helper.assertValueEqual(loaded.amount(OTHER, StorageKeys.of(ItemKey.of(Items.DIRT))), 7L,
+                    "dirt of the stray cell");
             var ops = CellGameTests.ops(helper);
             helper.assertTrue(
                     byId((CompoundTag) loaded.encodeShardForTests(CellStorage.shardOf(FIRST), ops)).containsKey(OTHER),
@@ -268,7 +274,8 @@ public final class CellShardGameTests {
 
             DimensionDataStorage second = storage(helper, data);
             CellStorage loaded = CellStorage.load(second, data, helper.getLevel().registryAccess());
-            helper.assertValueEqual(loaded.amount(OTHER, ItemKey.of(Items.DIRT)), 7L, "dirt in the other file");
+            helper.assertValueEqual(loaded.amount(OTHER, StorageKeys.of(ItemKey.of(Items.DIRT))), 7L,
+                    "dirt in the other file");
             helper.assertTrue(loaded.outOfUse(FIRST), "the cell of the damaged file is marked");
             helper.assertTrue(tryMount(loaded, FIRST) == null, "the cell of the damaged file does not mount");
             helper.assertValueEqual(loaded.requiredBytes(FIRST, CellContent.ITEM_TYPE.get()), Long.MAX_VALUE,
@@ -281,7 +288,8 @@ public final class CellShardGameTests {
             save(second);
             helper.assertTrue(Arrays.equals(garbage, Files.readAllBytes(damaged)), "the damaged file is untouched");
             CellStorage third = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
-            helper.assertValueEqual(third.amount(OTHER, ItemKey.of(Items.DIRT)), 8L, "dirt after the next save");
+            helper.assertValueEqual(third.amount(OTHER, StorageKeys.of(ItemKey.of(Items.DIRT))), 8L,
+                    "dirt after the next save");
         });
     }
 
@@ -302,7 +310,7 @@ public final class CellShardGameTests {
             DimensionDataStorage second = storage(helper, data);
             CellStorage loaded = CellStorage.load(second, data, helper.getLevel().registryAccess());
             helper.assertTrue(!loaded.outOfUse(FIRST), "the shard loaded from its backup");
-            helper.assertValueEqual(loaded.amount(FIRST, ItemKey.of(Items.COBBLESTONE)), 5L,
+            helper.assertValueEqual(loaded.amount(FIRST, StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), 5L,
                     "cobblestone from the backup");
             insert(mount(loaded, FIRST), Items.COBBLESTONE, 1);
             save(second);
@@ -312,7 +320,8 @@ public final class CellShardGameTests {
                         "the damaged shard is kept aside");
             }
             CellStorage third = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
-            helper.assertValueEqual(third.amount(FIRST, ItemKey.of(Items.COBBLESTONE)), 6L, "cobblestone after saving");
+            helper.assertValueEqual(third.amount(FIRST, StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), 6L,
+                    "cobblestone after saving");
         });
     }
 
@@ -354,7 +363,7 @@ public final class CellShardGameTests {
 
     private static void insert(CellInventory cell, Item item, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
-            cell.insert(ItemKey.of(item), amount, transaction);
+            cell.insert(StorageKeys.of(ItemKey.of(item)), amount, transaction);
             transaction.commit();
         }
     }

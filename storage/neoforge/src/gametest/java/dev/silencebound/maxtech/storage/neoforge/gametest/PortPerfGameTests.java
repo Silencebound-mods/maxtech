@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.port.MatchMode;
 import dev.silencebound.maxtech.storage.port.PortBlock;
@@ -144,7 +145,7 @@ public final class PortPerfGameTests {
                     break;
                 }
                 if (!item.equals(Items.AIR) && !item.equals(Items.COBBLESTONE)) {
-                    drive.provider.setDirect(ItemKey.of(item), 64);
+                    drive.provider.setDirect(StorageKeys.of(ItemKey.of(item)), 64);
                     found++;
                 }
             }
@@ -280,14 +281,14 @@ public final class PortPerfGameTests {
         for (int i = 0; i < DRIVES; i++) {
             drives.add(NetworkGameTests.device(helper, NetworkGameTests.at(2 + i)));
         }
-        StackKey[] keys = new StackKey[KINDS];
+        KindKey<?>[] keys = new KindKey<?>[KINDS];
         int found = 0;
         for (Item item : BuiltInRegistries.ITEM) {
             if (found == KINDS) {
                 break;
             }
             if (!item.equals(Items.AIR)) {
-                keys[found++] = ItemKey.of(item);
+                keys[found++] = StorageKeys.of(ItemKey.of(item));
             }
         }
         helper.startSequence().thenWaitUntil(() -> {
@@ -302,7 +303,7 @@ public final class PortPerfGameTests {
 
     /** One timed burst; empties the drives again afterwards, untimed, so a retry starts from the same state. */
     private static long burst(GameTestHelper helper, BlockPos controller, List<TestStorage.TestDevice> drives,
-            StackKey[] keys) {
+            KindKey<?>[] keys) {
         NetworkState network = NetworkGameTests.state(helper, controller);
         FeBuffer buffer = NetworkGameTests.controllerEntity(helper, controller).buffer();
         long nanos = 0;
@@ -310,7 +311,7 @@ public final class PortPerfGameTests {
         int operations = 0;
         while (stored < BURST_ITEMS) {
             buffer.load(buffer.capacity());
-            StackKey key = keys[operations % KINDS];
+            KindKey<?> key = keys[operations % KINDS];
             long start = System.nanoTime();
             long moved;
             try (Transaction transaction = Transaction.openRoot()) {
@@ -323,20 +324,20 @@ public final class PortPerfGameTests {
             operations++;
         }
         long indexed = 0;
-        for (StackKey key : keys) {
+        for (KindKey<?> key : keys) {
             indexed += network.contents().amount(key);
         }
         helper.assertValueEqual(indexed, BURST_ITEMS, "indexed items");
         long held = 0;
         for (TestStorage.TestDevice drive : drives) {
-            for (StackKey key : keys) {
+            for (KindKey<?> key : keys) {
                 held += drive.provider.amount(key);
             }
         }
         helper.assertValueEqual(held, BURST_ITEMS, "items in the drives");
         LOGGER.info("{}: {} items in {} inserts took {} ms (budget {} ms).", BURST, stored, operations, millis(nanos),
                 millis(BURST_BUDGET_NANOS));
-        for (StackKey key : keys) {
+        for (KindKey<?> key : keys) {
             long left = network.contents().amount(key);
             while (left > 0) {
                 buffer.load(buffer.capacity());

@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.machine.StorageMachineBlockEntity;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.material.TierTwoMaterialContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchContent;
 import dev.silencebound.maxtech.storage.research.ResearchData;
@@ -139,17 +140,18 @@ public final class ResearchGameTests {
         ItemKey cobble = ItemKey.of(Items.COBBLESTONE);
         helper.startSequence().thenWaitUntil(() -> network[0] = NetworkGameTests.state(helper, NetworkGameTests.at(2)))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(NetworkGameTests.insert(network[0], cobble, 4095), 4095L, "stored");
+                    helper.assertValueEqual(NetworkGameTests.insert(network[0], StorageKeys.of(cobble), 4095), 4095L,
+                            "stored");
                     helper.assertValueEqual(team.counter("store_items"), 4095L, "store counter");
                     helper.assertFalse(complete(helper, team, MEMORY_2), "Memory II below its target");
                     helper.assertValueEqual(team.points(), 1L, "one discovery point");
-                    NetworkGameTests.insert(network[0], cobble, 1);
+                    NetworkGameTests.insert(network[0], StorageKeys.of(cobble), 1);
                     helper.assertTrue(complete(helper, team, MEMORY_2), "Memory II at 4,096 items");
                     extract(network[0], cobble, 4096);
-                    NetworkGameTests.insert(network[0], cobble, 10);
+                    NetworkGameTests.insert(network[0], StorageKeys.of(cobble), 10);
                     helper.assertValueEqual(team.counter("store_items"), 4096L, "the highest level stays");
                     helper.assertValueEqual(team.points(), 1L, "a kind is discovered once");
-                    NetworkGameTests.insert(network[0], ItemKey.of(Items.DIRT), 1);
+                    NetworkGameTests.insert(network[0], StorageKeys.of(ItemKey.of(Items.DIRT)), 1);
                     helper.assertValueEqual(team.points(), 2L, "a second kind");
                 }).thenSucceed();
     }
@@ -179,10 +181,10 @@ public final class ResearchGameTests {
         helper.startSequence().thenWaitUntil(() -> network[0] = NetworkGameTests.state(helper, NetworkGameTests.at(2)))
                 .thenExecute(() -> {
                     for (int i = 0; i < kinds.size() - 1; i++) {
-                        NetworkGameTests.insert(network[0], ItemKey.of(kinds.get(i)), 1);
+                        NetworkGameTests.insert(network[0], StorageKeys.of(ItemKey.of(kinds.get(i))), 1);
                     }
                     helper.assertFalse(complete(helper, team, MEDIUM_CASING), "one kind short");
-                    NetworkGameTests.insert(network[0], ItemKey.of(kinds.getLast()), 1);
+                    NetworkGameTests.insert(network[0], StorageKeys.of(ItemKey.of(kinds.getLast())), 1);
                     helper.assertTrue(complete(helper, team, MEDIUM_CASING), "enough kinds");
                     helper.assertValueEqual(team.points(), target, "no points spent, one per kind");
                 }).thenSucceed();
@@ -481,7 +483,7 @@ public final class ResearchGameTests {
 
     private static void extract(NetworkState network, ItemKey key, long amount) {
         try (var transaction = Transaction.openRoot()) {
-            network.extract(key, amount, transaction);
+            network.extract(StorageKeys.of(key), amount, transaction);
             transaction.commit();
         }
     }

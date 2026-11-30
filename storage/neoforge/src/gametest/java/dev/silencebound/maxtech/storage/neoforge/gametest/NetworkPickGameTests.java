@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
@@ -55,7 +56,7 @@ public final class NetworkPickGameTests {
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
     private static final BlockPos TARGET = CORE.above(2);
     private static final BlockPos NOT_STORED = TARGET.east();
-    private static final StackKey BRICKS = ItemKey.of(Items.STONE_BRICKS);
+    private static final KindKey<ItemKey> BRICKS = StorageKeys.of(ItemKey.of(Items.STONE_BRICKS));
 
     static {
         TestStorage.init();

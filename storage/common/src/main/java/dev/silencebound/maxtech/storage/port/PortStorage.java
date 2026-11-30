@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.port;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -421,11 +420,6 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
         z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
         return z ^ (z >>> 31);
-    }
-
-    /** {@link #shown(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public long shown(StackKey key) {
-        return shown(StorageKeys.of(key));
     }
 
     /** The amount of {@code key} the network was told about; tests read it. */

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.bulk.BulkStore;
 import dev.silencebound.maxtech.storage.bulk.BulkTexts;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprint;
 import dev.silencebound.maxtech.storage.tool.blueprint.Blueprints;
@@ -69,8 +70,8 @@ public final class BulkDriveGameTests {
     private static final String[] NAMES = {"bulk_drive_lock_and_clear", "bulk_drive_transactions", "bulk_drive_cap",
             "bulk_drive_priority", "bulk_drive_drops_once", "bulk_drive_save_size", "bulk_drive_hand_and_access",
             "bulk_drive_wrench_and_blueprint"};
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final long POWER = 100_000;
 
     static {
@@ -122,7 +123,7 @@ public final class BulkDriveGameTests {
         return network;
     }
 
-    private static long insert(StackKey key, long amount, BulkStore store) {
+    private static long insert(KindKey<?> key, long amount, BulkStore store) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = store.insert(key, amount, transaction);
             transaction.commit();
@@ -130,7 +131,7 @@ public final class BulkDriveGameTests {
         }
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -149,16 +150,16 @@ public final class BulkDriveGameTests {
             NetworkState network = joined(drive);
             helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 100), 100L, "cobblestone stored");
             helper.assertValueEqual(NetworkGameTests.insert(network, DIRT, 5), 0L, "dirt into a cobblestone drive");
-            helper.assertValueEqual(insert(FluidKey.of(Fluids.WATER), 1000, drive.store()), 0L,
+            helper.assertValueEqual(insert(StorageKeys.of(FluidKey.of(Fluids.WATER)), 1000, drive.store()), 0L,
                     "water into a bulk drive");
             helper.assertValueEqual(network.contents().amount(COBBLE), 100L, "indexed cobblestone");
             helper.assertValueEqual(extract(network, COBBLE, 40), 40L, "cobblestone taken");
-            same(drive.store().key(), COBBLE, "lock while items remain");
+            same(drive.store().key(), COBBLE.key(), "lock while items remain");
             helper.assertValueEqual(extract(network, COBBLE, 1000), 60L, "the rest taken");
             helper.assertTrue(drive.store().key() == null, "still locked once empty");
             helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "indexed cobblestone once empty");
             helper.assertValueEqual(NetworkGameTests.insert(network, DIRT, 5), 5L, "dirt into the emptied drive");
-            same(drive.store().key(), DIRT, "lock after refilling");
+            same(drive.store().key(), DIRT.key(), "lock after refilling");
             helper.assertValueEqual(network.contents().amount(DIRT), 5L, "indexed dirt");
         }).thenSucceed();
     }
@@ -188,7 +189,7 @@ public final class BulkDriveGameTests {
                 helper.assertValueEqual(store.count(), 0L, "after a nested rollback");
             }
             helper.assertValueEqual(store.count(), 10L, "after the outer rollback");
-            same(store.key(), COBBLE, "kind after the outer rollback");
+            same(store.key(), COBBLE.key(), "kind after the outer rollback");
             helper.assertValueEqual(network.contents().amount(COBBLE), 10L, "indexed after the rollbacks");
         }).thenSucceed();
     }
@@ -246,7 +247,7 @@ public final class BulkDriveGameTests {
             ServerLevel level = helper.getLevel();
             level.destroyBlock(helper.absolutePos(pos), true);
             ItemStack item = drops(helper, pos);
-            same(item.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE, 5_000)),
+            same(item.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE.key(), 5_000)),
                     "contents of the dropped drive");
             same(item.get(BulkContent.PRIORITY.get()), 7, "priority of the dropped drive");
             helper.assertValueEqual(args(tooltip(item), BulkTexts.HOLDS).get(0), "5,000", "tooltip count");
@@ -274,7 +275,7 @@ public final class BulkDriveGameTests {
             state.getBlock().playerWillDestroy(helper.getLevel(), absolute, state, creative);
             helper.getLevel().removeBlock(absolute, false);
             ItemStack item = drops(helper, pos);
-            same(item.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE, 5_000)),
+            same(item.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE.key(), 5_000)),
                     "contents of the drive broken in creative mode");
             List<ItemStack> empty = Block.getDrops(BulkContent.BULK_DRIVE.get().defaultBlockState(), helper.getLevel(),
                     absolute, drive(helper, pos));
@@ -310,7 +311,8 @@ public final class BulkDriveGameTests {
         helper.assertTrue(size < 128, "a full drive saves " + size + " bytes: " + full);
         ItemStack item = drive.toItemStack();
         same(item.get(BulkContent.CONTENTS.get()),
-                KeptValue.of(new BulkContents((ItemKey) COBBLE, StorageServerConfig.BULK_DRIVE_MAX_COUNT.getAsLong())),
+                KeptValue.of(
+                        new BulkContents((ItemKey) COBBLE.key(), StorageServerConfig.BULK_DRIVE_MAX_COUNT.getAsLong())),
                 "contents of the full drive's item");
         helper.succeed();
     }
@@ -387,7 +389,7 @@ public final class BulkDriveGameTests {
             ItemStack stack = player.getInventory().getItem(slot);
             if (stack.is(BulkContent.BULK_DRIVE.item().get())) {
                 drives += stack.getCount();
-                same(stack.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE, 50)),
+                same(stack.get(BulkContent.CONTENTS.get()), KeptValue.of(new BulkContents((ItemKey) COBBLE.key(), 50)),
                         "contents of the picked-up drive");
                 same(stack.get(BulkContent.PRIORITY.get()), 9, "priority of the picked-up drive");
             }

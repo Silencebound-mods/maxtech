@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -55,12 +56,12 @@ public final class CraftingApiGameTests {
     }
 
     private static PatternInput input(long amount) {
-        return new PatternInput(new PatternIngredient.Exact(ItemKey.of(Items.COBBLESTONE)), amount, Optional.empty(),
-                false);
+        return new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), amount,
+                Optional.empty(), false);
     }
 
     private static PatternOutput output(float chance) {
-        return new PatternOutput(ItemKey.of(Items.STONE), 1, chance);
+        return new PatternOutput(StorageKeys.of(ItemKey.of(Items.STONE)), 1, chance);
     }
 
     private static void rejects(GameTestHelper helper, String what, Runnable construct) {
@@ -74,7 +75,7 @@ public final class CraftingApiGameTests {
 
     private static void records(GameTestHelper helper) {
         rejects(helper, "input amount 0", () -> input(0));
-        rejects(helper, "output amount 0", () -> new PatternOutput(ItemKey.of(Items.STONE), 0, 1f));
+        rejects(helper, "output amount 0", () -> new PatternOutput(StorageKeys.of(ItemKey.of(Items.STONE)), 0, 1f));
         rejects(helper, "chance 0", () -> output(0f));
         rejects(helper, "chance 1.5", () -> output(1.5f));
         rejects(helper, "chance NaN", () -> output(Float.NaN));
@@ -93,10 +94,10 @@ public final class CraftingApiGameTests {
         helper.assertValueEqual(output(1f), processing.mainOutput(), "main output");
 
         PatternIngredient planks = new PatternIngredient.ItemTag(ItemTags.PLANKS);
-        helper.assertTrue(planks.matches(ItemKey.of(Items.OAK_PLANKS)), "oak planks match #planks");
-        helper.assertFalse(planks.matches(ItemKey.of(Items.STONE)), "stone does not match #planks");
-        helper.assertFalse(new PatternIngredient.Exact(ItemKey.of(Items.STONE)).matches(ItemKey.of(Items.COBBLESTONE)),
-                "exact key");
+        helper.assertTrue(planks.matches(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))), "oak planks match #planks");
+        helper.assertFalse(planks.matches(StorageKeys.of(ItemKey.of(Items.STONE))), "stone does not match #planks");
+        helper.assertFalse(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.STONE)))
+                .matches(StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), "exact key");
         helper.succeed();
     }
 }

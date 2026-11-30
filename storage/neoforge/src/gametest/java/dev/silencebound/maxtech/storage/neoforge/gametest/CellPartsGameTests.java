@@ -6,7 +6,7 @@ import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -26,6 +26,7 @@ import dev.silencebound.maxtech.storage.cell.MemoryModuleItem;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,8 +54,8 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CellPartsGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
     private static final long KB = 1024;
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -183,8 +184,8 @@ public final class CellPartsGameTests {
     private static void partition(GameTestHelper helper) {
         ItemKey named = CellGameTests.named("a");
         CellFilter exact = new CellFilter(
-                List.of(CellFilter.Entry.of(COBBLE), CellFilter.Entry.of(named),
-                        new CellFilter.Entry(ItemKey.of(Items.OAK_PLANKS), Optional.of(ItemTags.PLANKS.location()))),
+                List.of(CellFilter.Entry.of(COBBLE), CellFilter.Entry.of(StorageKeys.of(named)), new CellFilter.Entry(
+                        StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), Optional.of(ItemTags.PLANKS.location()))),
                 false);
         List<Item> partition = List.of(CellContent.PARTITION_ADDON.get());
         List<Item> memory = List.of(CellContent.MEMORY_MODULE_1.get());
@@ -196,10 +197,10 @@ public final class CellPartsGameTests {
             CellInventory strict = CellGameTests.mounted(helper, drive, 0);
             helper.assertValueEqual(CellGameTests.insert(strict, COBBLE, 5), 5L, "a named key");
             helper.assertValueEqual(CellGameTests.insert(strict, STONE, 5), 0L, "a key not named");
-            helper.assertValueEqual(CellGameTests.insert(strict, ItemKey.of(Items.BIRCH_PLANKS), 5), 5L,
+            helper.assertValueEqual(CellGameTests.insert(strict, StorageKeys.of(ItemKey.of(Items.BIRCH_PLANKS)), 5), 5L,
                     "planks by tag");
-            helper.assertValueEqual(CellGameTests.insert(strict, named, 1), 1L, "the named variant");
-            helper.assertValueEqual(CellGameTests.insert(strict, ItemKey.of(Items.DIAMOND), 1), 0L,
+            helper.assertValueEqual(CellGameTests.insert(strict, StorageKeys.of(named), 1), 1L, "the named variant");
+            helper.assertValueEqual(CellGameTests.insert(strict, StorageKeys.of(ItemKey.of(Items.DIAMOND)), 1), 0L,
                     "another variant without fuzzy mode");
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(strict.insert(COBBLE, 7, transaction), 7L, "simulated");
@@ -207,8 +208,10 @@ public final class CellPartsGameTests {
             helper.assertValueEqual(strict.amount(COBBLE), 5L, "cobblestone after a rollback");
 
             CellInventory fuzzy = CellGameTests.mounted(helper, drive, 1);
-            helper.assertValueEqual(CellGameTests.insert(fuzzy, ItemKey.of(Items.DIAMOND), 1), 1L, "plain variant");
-            helper.assertValueEqual(CellGameTests.insert(fuzzy, CellGameTests.named("b"), 1), 1L, "other name");
+            helper.assertValueEqual(CellGameTests.insert(fuzzy, StorageKeys.of(ItemKey.of(Items.DIAMOND)), 1), 1L,
+                    "plain variant");
+            helper.assertValueEqual(CellGameTests.insert(fuzzy, StorageKeys.of(CellGameTests.named("b")), 1), 1L,
+                    "other name");
             helper.assertValueEqual(CellGameTests.insert(fuzzy, STONE, 1), 0L, "a key not named, fuzzy");
 
             CellInventory blank = CellGameTests.mounted(helper, drive, 2);

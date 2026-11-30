@@ -10,7 +10,6 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.api.security.OwnerSecurity;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
@@ -3187,18 +3186,6 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return operate(false, key, index.rawId(key), amount, transaction, null);
     }
 
-    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; for the dev showcase and the GameTests. */
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
-        int id = index.payloadId(key);
-        return operate(true, index.kindKey(id, key), id, amount, transaction, null);
-    }
-
-    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; for the dev showcase and the GameTests. */
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
-        int id = index.payloadId(key);
-        return operate(false, index.kindKey(id, key), id, amount, transaction, null);
-    }
-
     /**
      * {@link #operate} for a device's kind key: one lookup finds its id, none right after {@link #kindKey(Resource)}.
      */
@@ -3214,7 +3201,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     // The interned instance is compared by identity: only that instance can be checked without hashing.
     @SuppressWarnings("ReferenceEquality")
     private int idOf(KindKey<?> key) {
-        if (key == lastLookedUp && lastLookedUpId >= 0 && index.kindKey(lastLookedUpId) == key) {
+        if (key == lastLookedUp && lastLookedUpId >= 0 && index.keyAt(lastLookedUpId) == key) {
             return lastLookedUpId;
         }
         return index.rawId(key);
@@ -3222,7 +3209,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
 
     /** The kind key the network's index interned under {@code id}; {@code null} for an id not in use. */
     public @Nullable KindKey<?> kindKey(int id) {
-        return index.kindKey(id);
+        return index.keyAt(id);
     }
 
     /**
@@ -3245,11 +3232,6 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return lookUp(key);
     }
 
-    /** {@link #kindKey(ItemKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public KindKey<?> kindKey(StackKey key) {
-        return lookUp(key);
-    }
-
     private KindKey<?> lookUp(Object key) {
         int id = index.payloadId(key);
         KindKey<?> found = index.kindKey(id, key);
@@ -3264,7 +3246,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      */
     public KindKey<?> interned(KindKey<?> key) {
         int id = index.rawId(key);
-        KindKey<?> found = index.kindKey(id);
+        KindKey<?> found = index.keyAt(id);
         KindKey<?> result = found != null ? found : key;
         lastLookedUp = result;
         lastLookedUpId = id;
@@ -3283,22 +3265,6 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         } finally {
             NetworkActor.end(previous);
         }
-    }
-
-    /**
-     * {@link #insert(KindKey, long, TransactionContext, Player)} for a stack key; for the GameTests until KindKey part
-     * e2.
-     */
-    public long insert(StackKey key, long amount, TransactionContext transaction, Player player) {
-        return insert(kindKey(key), amount, transaction, player);
-    }
-
-    /**
-     * {@link #extract(KindKey, long, TransactionContext, Player)} for a stack key; for the GameTests until KindKey part
-     * e2.
-     */
-    public long extract(StackKey key, long amount, TransactionContext transaction, Player player) {
-        return extract(kindKey(key), amount, transaction, player);
     }
 
     /** {@link #extract} for {@code player}, who a ledger module records it for; see {@link NetworkActor}. */
@@ -3548,11 +3514,6 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     /** How much of {@code key} every provider of the network holds, views included; 0 for a key it does not hold. */
     public long amount(KindKey<?> key) {
         return index.amount(key);
-    }
-
-    /** {@link #nativeAmount(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public long nativeAmount(StackKey key) {
-        return index.nativeAmount(index.payloadId(key));
     }
 
     /** Visits what this network's own providers hold, each key once; views left out. */

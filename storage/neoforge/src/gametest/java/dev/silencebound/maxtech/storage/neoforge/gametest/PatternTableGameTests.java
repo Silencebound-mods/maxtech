@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -71,12 +70,13 @@ public final class PatternTableGameTests {
     private static final String[] NAMES = {"pattern_scale_amounts", "pattern_stonecutting_transfer",
             "pattern_smithing_transfer", "pattern_stonecutting_job", "pattern_smithing_job",
             "pattern_table_recipe_changed"};
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
-    private static final StackKey SLAB = ItemKey.of(Items.STONE_SLAB);
-    private static final StackKey TEMPLATE = ItemKey.of(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE);
-    private static final StackKey DIAMOND_SWORD = ItemKey.of(Items.DIAMOND_SWORD);
-    private static final StackKey NETHERITE = ItemKey.of(Items.NETHERITE_INGOT);
-    private static final StackKey NETHERITE_SWORD = ItemKey.of(Items.NETHERITE_SWORD);
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final KindKey<ItemKey> SLAB = StorageKeys.of(ItemKey.of(Items.STONE_SLAB));
+    private static final KindKey<ItemKey> TEMPLATE = StorageKeys
+            .of(ItemKey.of(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
+    private static final KindKey<ItemKey> DIAMOND_SWORD = StorageKeys.of(ItemKey.of(Items.DIAMOND_SWORD));
+    private static final KindKey<ItemKey> NETHERITE = StorageKeys.of(ItemKey.of(Items.NETHERITE_INGOT));
+    private static final KindKey<ItemKey> NETHERITE_SWORD = StorageKeys.of(ItemKey.of(Items.NETHERITE_SWORD));
     private static final ResourceLocation STONECUTTING = ResourceLocation.withDefaultNamespace("stonecutting");
     private static final ResourceLocation SMITHING = ResourceLocation.withDefaultNamespace("smithing");
     private static final ResourceLocation SLAB_RECIPE = ResourceLocation
@@ -130,7 +130,7 @@ public final class PatternTableGameTests {
                 List.of(new PatternOutput(NETHERITE_SWORD, 1, 1f)), Optional.of(SMITHING), Optional.of(SWORD_RECIPE));
     }
 
-    private static PatternInput exact(StackKey key) {
+    private static PatternInput exact(KindKey<?> key) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
     }
 
@@ -256,17 +256,16 @@ public final class PatternTableGameTests {
                         List.of(new PatternTransfer.Entry(STONE, 1, Optional.empty(), 1f)),
                         List.of(new PatternTransfer.Entry(SLAB, 2, Optional.empty(), 1f))));
         helper.assertValueEqual(panel(menu).draft().mode(), PatternDraft.Mode.STONECUTTING, "a stonecutting draft");
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key().key(), SLAB, "slabs");
+        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), SLAB, "slabs");
         helper.assertValueEqual(output(menu, 0), 2L, "two per stone");
         helper.assertValueEqual(encode(helper, menu, player), stonecuttingPattern(), "the encoded pattern");
 
         click(menu, player, Action.MORE, PatternDraft.INPUTS);
         KindKey<?> other = panel(menu).draft().outputs().getFirst().orElseThrow().key();
-        helper.assertTrue(!other.equals(StorageKeys.of(SLAB)), "another stonecutter recipe for stone");
+        helper.assertTrue(!other.equals(SLAB), "another stonecutter recipe for stone");
         helper.assertTrue(!panel(menu).draft().recipe().equals(Optional.of(SLAB_RECIPE)), "its recipe named");
         click(menu, player, Action.LESS, PatternDraft.INPUTS);
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key().key(), SLAB,
-                "back to slabs");
+        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), SLAB, "back to slabs");
 
         menu.setCarried(PatternItem.encode(stonecuttingPattern()));
         click(menu, player, Action.MODE_PROCESSING, 0);
@@ -279,7 +278,8 @@ public final class PatternTableGameTests {
                     new PatternTransfer(menu.containerId,
                             Optional.of(ResourceLocation.withDefaultNamespace("smelting")), Optional.empty(),
                             List.of(new PatternTransfer.Entry(STONE, 1, Optional.empty(), 1f)),
-                            List.of(new PatternTransfer.Entry(FluidKey.of(Fluids.LAVA), 100, Optional.empty(), 1f))));
+                            List.of(new PatternTransfer.Entry(StorageKeys.of(FluidKey.of(Fluids.LAVA)), 100,
+                                    Optional.empty(), 1f))));
             helper.assertValueEqual(panel(menu).draft().mode(), PatternDraft.Mode.PROCESSING,
                     "smelting stays processing");
         }).thenSucceed();
@@ -301,9 +301,9 @@ public final class PatternTableGameTests {
                         List.of(new PatternTransfer.Entry(NETHERITE_SWORD, 1, Optional.empty(), 1f))));
         PatternDraft draft = panel(menu).draft();
         helper.assertValueEqual(draft.mode(), PatternDraft.Mode.SMITHING, "a smithing draft");
-        helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key().key(), TEMPLATE, "template first");
-        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key().key(), DIAMOND_SWORD, "base second");
-        helper.assertValueEqual(draft.inputs().get(2).orElseThrow().key().key(), NETHERITE, "addition third");
+        helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key(), TEMPLATE, "template first");
+        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key(), DIAMOND_SWORD, "base second");
+        helper.assertValueEqual(draft.inputs().get(2).orElseThrow().key(), NETHERITE, "addition third");
         helper.assertValueEqual(encode(helper, menu, player), smithingPattern(), "the encoded pattern");
 
         click(menu, player, Action.CLEAR, 0);
@@ -314,7 +314,7 @@ public final class PatternTableGameTests {
         set(menu, player, 1, Items.DIAMOND_SWORD, 1);
         helper.assertTrue(panel(menu).draft().outputs().getFirst().isEmpty(), "no output before the addition");
         set(menu, player, 2, Items.NETHERITE_INGOT, 1);
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key().key(), NETHERITE_SWORD,
+        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), NETHERITE_SWORD,
                 "the output from the recipe");
         CraftingPattern byHand = encode(helper, menu, player);
         helper.assertValueEqual(byHand.recipe(), Optional.of(SWORD_RECIPE), "the recipe named");
@@ -323,8 +323,7 @@ public final class PatternTableGameTests {
         menu.setCarried(PatternItem.encode(smithingPattern()));
         click(menu, player, Action.LOAD, 0);
         menu.setCarried(ItemStack.EMPTY);
-        helper.assertValueEqual(panel(menu).draft().inputs().get(2).orElseThrow().key().key(), NETHERITE,
-                "loads in place");
+        helper.assertValueEqual(panel(menu).draft().inputs().get(2).orElseThrow().key(), NETHERITE, "loads in place");
         helper.succeed();
     }
 
@@ -333,8 +332,8 @@ public final class PatternTableGameTests {
      * exactly the {@code crafts} sets of {@code inputs} in storage, and the job ends with the outputs stored and the
      * inputs used up.
      */
-    private static void job(GameTestHelper helper, CraftingPattern pattern, StackKey output, long count,
-            List<StackKey> inputs, long crafts) {
+    private static void job(GameTestHelper helper, CraftingPattern pattern, KindKey<?> output, long count,
+            List<KindKey<?>> inputs, long crafts) {
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
@@ -348,11 +347,11 @@ public final class PatternTableGameTests {
         UUID[] id = new UUID[1];
         helper.startSequence().thenWaitUntil(() -> network(provider, output)).thenExecute(() -> {
             NetworkState network = network(provider, output);
-            for (StackKey input : inputs) {
+            for (KindKey<?> input : inputs) {
                 NetworkGameTests.insert(network, input, crafts);
             }
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, output, count);
-            helper.assertTrue(plan.tree().complete(), "the plan is complete");
+            helper.assertTrue(plan.plan().complete(), "the plan is complete");
             JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(UUID.randomUUID()));
             id[0] = submission.job()
@@ -362,7 +361,7 @@ public final class PatternTableGameTests {
             CraftingJob job = CraftingJobs.get(helper.getLevel()).get(id[0]);
             helper.assertTrue(job == null, "the job finished");
             helper.assertValueEqual(network.contents().amount(output), count, "the outputs stored");
-            for (StackKey input : inputs) {
+            for (KindKey<?> input : inputs) {
                 helper.assertValueEqual(network.contents().amount(input), 0L, input + " used up");
             }
         }).thenSucceed();
@@ -384,8 +383,8 @@ public final class PatternTableGameTests {
                 PatternProviderBlockEntity.class);
         CraftingPattern smithing = smithingPattern();
         CraftingPattern wrongItem = new CraftingPattern(CraftingPattern.Kind.CRAFTING, smithing.inputs(),
-                List.of(new PatternOutput(ItemKey.of(Items.NETHERITE_AXE), 1, 1f)), smithing.recipeType(),
-                smithing.recipe());
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.NETHERITE_AXE)), 1, 1f)),
+                smithing.recipeType(), smithing.recipe());
         CraftingPattern wrongCount = new CraftingPattern(CraftingPattern.Kind.CRAFTING, stonecuttingPattern().inputs(),
                 List.of(new PatternOutput(SLAB, 3, 1f)), Optional.of(STONECUTTING), Optional.of(SLAB_RECIPE));
         provider.logic().slots().setItem(0, PatternItem.encode(wrongItem));
@@ -396,15 +395,15 @@ public final class PatternTableGameTests {
             CraftingAssemblerBlockEntity assembler = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
                     CraftingAssemblerBlockEntity.class);
             Object2LongOpenHashMap<KindKey<?>> swordInputs = new Object2LongOpenHashMap<>();
-            swordInputs.put(StorageKeys.of(TEMPLATE), 1);
-            swordInputs.put(StorageKeys.of(DIAMOND_SWORD), 1);
-            swordInputs.put(StorageKeys.of(NETHERITE), 1);
+            swordInputs.put(TEMPLATE, 1);
+            swordInputs.put(DIAMOND_SWORD, 1);
+            swordInputs.put(NETHERITE, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, wrongItem, 1, swordInputs), 0,
                     "a smithing pattern whose recipe makes another item");
             helper.assertTrue(provider.logic().stuck() == StuckReason.RECIPE_CHANGED, "the reason is named");
             helper.assertTrue(assembler.contents().isEmpty(), "no sword crafted");
             Object2LongOpenHashMap<KindKey<?>> stone = new Object2LongOpenHashMap<>();
-            stone.put(StorageKeys.of(STONE), 1);
+            stone.put(STONE, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, wrongCount, 1, stone), 0,
                     "a stonecutting pattern whose recipe makes another count");
             helper.assertTrue(provider.logic().stuck() == StuckReason.RECIPE_CHANGED, "the reason again");
@@ -415,7 +414,7 @@ public final class PatternTableGameTests {
         }).thenSucceed();
     }
 
-    private static NetworkState network(PatternProviderBlockEntity provider, StackKey output) {
+    private static NetworkState network(PatternProviderBlockEntity provider, KindKey<?> output) {
         NetworkState network = provider.network();
         if (network == null || !network.patterns().isCraftable(output)) {
             throw new GameTestAssertException("the pattern is not on the network");

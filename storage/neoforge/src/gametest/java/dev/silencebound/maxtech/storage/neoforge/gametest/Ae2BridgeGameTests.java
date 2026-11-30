@@ -15,9 +15,9 @@ import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.me.storage.NetworkStorage;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlock;
 import dev.silencebound.maxtech.storage.bridge.BridgeBlockEntity;
@@ -25,6 +25,7 @@ import dev.silencebound.maxtech.storage.bridge.BridgeContent;
 import dev.silencebound.maxtech.storage.bridge.ForeignNetwork;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.dev.Showcase;
 import dev.silencebound.maxtech.storage.dev.ShowcaseBridges;
@@ -73,10 +74,10 @@ public final class Ae2BridgeGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final List<Integer> TICKS = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
-    private static final StackKey DIAMOND = ItemKey.of(Items.DIAMOND);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final KindKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
 
     static {
         if (ModList.get().isLoaded(Ae2Lang.MOD_ID)) {
@@ -205,18 +206,19 @@ public final class Ae2BridgeGameTests {
         }
 
         /** AE2's key for the test's plain keys (no components), built by hand rather than with the code under test. */
-        private static AEKey ae(StackKey key) {
-            return switch (key) {
+        private static AEKey ae(KindKey<?> key) {
+            return switch (key.key()) {
                 case ItemKey item -> AEItemKey.of(item.item());
                 case FluidKey fluid -> AEFluidKey.of(fluid.fluid());
+                default -> throw new IllegalArgumentException("Not an item or fluid key: " + key);
             };
         }
 
-        private static long amount(MEStorage grid, StackKey key) {
+        private static long amount(MEStorage grid, KindKey<?> key) {
             return grid.getAvailableStacks().get(ae(key));
         }
 
-        private static long take(NetworkState network, StackKey key, long amount) {
+        private static long take(NetworkState network, KindKey<?> key, long amount) {
             try (Transaction transaction = Transaction.openRoot()) {
                 long moved = network.extract(key, amount, transaction);
                 transaction.commit();
@@ -295,14 +297,16 @@ public final class Ae2BridgeGameTests {
                         MEStorage grid = grid(helper);
                         for (int i = 0; i < stacks.size(); i++) {
                             ItemStack stack = stacks.get(i);
-                            helper.assertValueEqual(NetworkGameTests.insert(network, ItemKey.of(stack), counts[i]),
+                            helper.assertValueEqual(
+                                    NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(stack)), counts[i]),
                                     counts[i], "store " + stack);
                             helper.assertValueEqual(grid.getAvailableStacks().get(ae(stack)), counts[i],
                                     "AE2 holds " + stack + " with its components");
                             helper.assertValueEqual(grid.getAvailableStacks().get(AEItemKey.of(stack.getItem())), 0L,
                                     "AE2 holds no " + stack.getItem() + " without components");
                         }
-                        helper.assertValueEqual(NetworkGameTests.insert(network, water, 2500), 2500L, "store water");
+                        helper.assertValueEqual(NetworkGameTests.insert(network, StorageKeys.of(water), 2500), 2500L,
+                                "store water");
                         helper.assertValueEqual(grid.getAvailableStacks().get(aeFluid(water)), 2500L,
                                 "AE2 holds the named water");
                         helper.assertValueEqual(grid.getAvailableStacks().get(AEFluidKey.of(Fluids.WATER)), 0L,
@@ -319,11 +323,12 @@ public final class Ae2BridgeGameTests {
                         MEStorage grid = grid(helper);
                         for (int i = 0; i < stacks.size(); i++) {
                             ItemStack stack = stacks.get(i);
-                            helper.assertValueEqual(take(network, ItemKey.of(stack), counts[i]), counts[i],
-                                    "take back " + stack);
+                            helper.assertValueEqual(take(network, StorageKeys.of(ItemKey.of(stack)), counts[i]),
+                                    counts[i], "take back " + stack);
                             helper.assertValueEqual(grid.getAvailableStacks().get(ae(stack)), 0L, stack + " left AE2");
                         }
-                        helper.assertValueEqual(take(network, water, 2500), 2500L, "take back the water");
+                        helper.assertValueEqual(take(network, StorageKeys.of(water), 2500), 2500L,
+                                "take back the water");
                         helper.assertValueEqual(grid.getAvailableStacks().get(aeFluid(water)), 0L, "water left AE2");
                         helper.assertValueEqual(bridge.getFirst().storage().heldTotal(), 0L, "nothing held");
                     }).thenSucceed();
@@ -343,8 +348,8 @@ public final class Ae2BridgeGameTests {
             IActionSource source = IActionSource.empty();
             List<BridgeBlockEntity> bridge = new ArrayList<>();
             helper.startSequence().thenWaitUntil(() -> grid(helper)).thenExecute(() -> {
-                device.provider.setDirect(bookKey, BridgeStacks.LARGE);
-                device.provider.setDirect(water, BridgeStacks.LARGE);
+                device.provider.setDirect(StorageKeys.of(bookKey), BridgeStacks.LARGE);
+                device.provider.setDirect(StorageKeys.of(water), BridgeStacks.LARGE);
                 bridge.add(bridge(helper));
             }).thenWaitUntil(() -> {
                 helper.assertTrue(bridge.getFirst().isMounted(), "bridge mounted");
@@ -358,11 +363,11 @@ public final class Ae2BridgeGameTests {
                 MEStorage grid = grid(helper);
                 helper.assertValueEqual(grid.extract(ae(book), 100, Actionable.MODULATE, source), 100L,
                         "AE2 takes books");
-                helper.assertValueEqual(device.provider.amount(bookKey), BridgeStacks.LARGE - 100,
+                helper.assertValueEqual(device.provider.amount(StorageKeys.of(bookKey)), BridgeStacks.LARGE - 100,
                         "taken out of Storage");
                 helper.assertValueEqual(grid.extract(aeFluid(water), 1000, Actionable.MODULATE, source), 1000L,
                         "AE2 takes named water");
-                helper.assertValueEqual(device.provider.amount(water), BridgeStacks.LARGE - 1000,
+                helper.assertValueEqual(device.provider.amount(StorageKeys.of(water)), BridgeStacks.LARGE - 1000,
                         "water taken out of Storage");
             }).thenSucceed();
         }
@@ -386,8 +391,8 @@ public final class Ae2BridgeGameTests {
                 }
                 helper.assertTrue(level.getBlockEntity(pad.offset(3, 0, 8)) instanceof BridgeBlockEntity bridge
                         && bridge.isMounted(), "the AE2 bridge is not mounted");
-                helper.assertValueEqual(network.contents().amount(ShowcaseBridges.Foreign.AE2.marker()), 256L,
-                        "AE2's shards in the Storage network");
+                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ShowcaseBridges.Foreign.AE2.marker())),
+                        256L, "AE2's shards in the Storage network");
                 IGrid grid = gridAt(helper, pad.offset(3, 0, 9).subtract(helper.absolutePos(BlockPos.ZERO)));
                 helper.assertTrue(amount(grid.getStorageService().getInventory(), COBBLE) >= 500,
                         "the station's cobblestone in AE2");

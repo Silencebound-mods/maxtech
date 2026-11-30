@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -105,9 +104,9 @@ public final class StorageChestGameTests {
         }
     }
 
-    private static long amount(StorageChestBlockEntity chest, StackKey key) {
+    private static long amount(StorageChestBlockEntity chest, KindKey<?> key) {
         for (Int2LongMap.Entry entry : chest.contents().int2LongEntrySet()) {
-            if (StorageKeys.of(key).equals(chest.key(entry.getIntKey()))) {
+            if (key.equals(chest.key(entry.getIntKey()))) {
                 return entry.getLongValue();
             }
         }
@@ -135,7 +134,7 @@ public final class StorageChestGameTests {
         HopperBlockEntity above = GameTestHelpers.getBlockEntity(helper, CHEST.above(), HopperBlockEntity.class);
         above.setItem(0, new ItemStack(Items.COBBLESTONE, 10));
         helper.onEachTick(menu::broadcastChanges);
-        StackKey cobble = ItemKey.of(Items.COBBLESTONE);
+        KindKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
         helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(amount(chest, cobble), 10L, "filled"))
                 .thenIdle(6).thenExecute(() -> {
                     ClientSyncedList<KindKey<?>> client = replay(sent);
@@ -152,9 +151,9 @@ public final class StorageChestGameTests {
                 }).thenExecute(() -> helper.assertValueEqual(chest.usedSlots(), 0, "empty")).thenSucceed();
     }
 
-    private static int idOf(ClientSyncedList<KindKey<?>> client, StackKey key) {
+    private static int idOf(ClientSyncedList<KindKey<?>> client, KindKey<?> key) {
         for (int id : client.ids()) {
-            if (StorageKeys.of(key).equals(client.entry(id))) {
+            if (key.equals(client.entry(id))) {
                 return id;
             }
         }
@@ -191,7 +190,8 @@ public final class StorageChestGameTests {
         ClientSyncedList<KindKey<?>> client = replay(sent);
         SyncedListIndex<KindKey<?>> index = new SyncedListIndex<>(client, KeyDescriber.INSTANCE);
         helper.assertValueEqual(client.size(), 5, "kinds, the cobblestone of two slots merged");
-        helper.assertValueEqual(client.count(idOf(client, ItemKey.of(Items.COBBLESTONE))), 100L, "cobble");
+        helper.assertValueEqual(client.count(idOf(client, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)))), 100L,
+                "cobble");
         helper.assertValueEqual(names(client, index),
                 List.of("Cobblestone", "Iron Ingot", "Lumen Quartz", "Diamond", "Aardvark Stone"),
                 "by count, largest first");
@@ -245,8 +245,9 @@ public final class StorageChestGameTests {
         BlockPos other = CHEST.east(3);
         StorageChestBlockEntity restored = chest(helper, other);
         restored.loadCustomOnly(TypedEntityData.copyTagWithoutId(data), helper.getLevel().registryAccess());
-        helper.assertValueEqual(amount(restored, ItemKey.of(Items.COBBLESTONE)), 100L, "cobblestone restored");
-        helper.assertValueEqual(amount(restored, ItemKey.of(Items.DIAMOND)), 3L, "diamonds restored");
+        helper.assertValueEqual(amount(restored, StorageKeys.of(ItemKey.of(Items.COBBLESTONE))), 100L,
+                "cobblestone restored");
+        helper.assertValueEqual(amount(restored, StorageKeys.of(ItemKey.of(Items.DIAMOND))), 3L, "diamonds restored");
         helper.assertValueEqual(restored.usedSlots(), 3, "slots restored");
         helper.succeed();
     }

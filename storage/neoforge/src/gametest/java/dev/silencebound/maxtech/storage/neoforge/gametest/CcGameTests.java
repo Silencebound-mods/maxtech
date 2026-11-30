@@ -3,10 +3,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.api.peripheral.PeripheralCapability;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Set;
 import net.minecraft.world.level.material.Fluids;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
@@ -54,8 +55,8 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CcGameTests {
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 2, Optional.empty(), false)),
             List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
@@ -186,7 +187,7 @@ public final class CcGameTests {
         helper.startSequence().thenWaitUntil(() -> network(controller)).thenExecute(() -> {
             NetworkState network = network(controller);
             NetworkGameTests.insert(network, PLANKS, 16);
-            NetworkGameTests.insert(network, FluidKey.of(Fluids.WATER), 1500);
+            NetworkGameTests.insert(network, StorageKeys.of(FluidKey.of(Fluids.WATER)), 1500);
             try {
                 List<?> items = items(CcStorage.list(controller, 0, 0, "item"));
                 helper.assertValueEqual(items.size(), 1, "one item");

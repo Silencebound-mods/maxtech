@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -62,8 +62,8 @@ public final class ConditionCraftingGameTests {
             "condition_craft_request_cancel", "condition_craft_request_two_switches",
             "condition_craft_request_saved_and_copied", "condition_craft_request_reload_keeps_arrivals",
             "condition_craft_request_split", "condition_craft_request_removed", "condition_craft_request_two_networks"};
-    private static final ItemKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final ItemKey ANDESITE = ItemKey.of(Items.ANDESITE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> ANDESITE = StorageKeys.of(ItemKey.of(Items.ANDESITE));
     private static final BlockPos FIRST = NetworkGameTests.at(3);
     private static final BlockPos SECOND = NetworkGameTests.at(2).south();
 
@@ -107,7 +107,7 @@ public final class ConditionCraftingGameTests {
 
     /** A switch at {@code pos} with a lamp on top, set to {@code type} for cobblestone. */
     private static ConditionSwitchBlockEntity placeSwitch(GameTestHelper helper, BlockPos pos, ConditionType type) {
-        return placeSwitch(helper, pos, type, COBBLE);
+        return placeSwitch(helper, pos, type, COBBLE.key());
     }
 
     private static ConditionSwitchBlockEntity placeSwitch(GameTestHelper helper, BlockPos pos, ConditionType type,
@@ -133,7 +133,7 @@ public final class ConditionCraftingGameTests {
         return helper.getLevel().hasNeighborSignal(helper.absolutePos(pos.above()));
     }
 
-    private static UUID submit(NetworkState network, StackKey key, long amount) {
+    private static UUID submit(NetworkState network, KindKey<?> key, long amount) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         return JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
@@ -172,8 +172,8 @@ public final class ConditionCraftingGameTests {
                 .setValue(GeneratorProviderBlock.FACING, Direction.EAST));
         GeneratorProviderBlockEntity generator = GameTestHelpers.getBlockEntity(helper, FIRST,
                 GeneratorProviderBlockEntity.class);
-        generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(StorageKeys.of(ANDESITE))));
-        ConditionSwitchBlockEntity entity = placeSwitch(helper, SECOND, ConditionType.WHILE_CRAFTING, ANDESITE);
+        generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(ANDESITE)));
+        ConditionSwitchBlockEntity entity = placeSwitch(helper, SECOND, ConditionType.WHILE_CRAFTING, ANDESITE.key());
         UUID[] id = new UUID[1];
         int[] evaluations = new int[1];
         helper.startSequence().thenWaitUntil(() -> network(entity)).thenIdle(10).thenExecute(() -> {
@@ -207,8 +207,8 @@ public final class ConditionCraftingGameTests {
             NetworkState network = network(entity);
             helper.assertTrue(network.patterns().isCraftable(COBBLE), "cobblestone shows as craftable");
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, COBBLE, 10);
-            helper.assertTrue(plan.tree().complete(), "nothing missing: " + plan.tree().missing());
-            helper.assertValueEqual(plan.tree().steps().getFirst().pattern(), PlanTree.GENERATOR, "made on request");
+            helper.assertTrue(plan.plan().complete(), "nothing missing: " + plan.plan().missing());
+            helper.assertValueEqual(plan.plan().steps().getFirst().pattern(), PlanTree.GENERATOR, "made on request");
             helper.assertFalse(powered(helper, FIRST), "on before the job");
             id[0] = submit(network, COBBLE, 10);
         }).thenWaitUntil(() -> helper.assertTrue(ended(helper, id[0]), "the job finished"))
@@ -296,7 +296,7 @@ public final class ConditionCraftingGameTests {
             DeviceSettings copy = entity.copyableSettings();
             other.copyableSettings().paste().accept(() -> copy.copy().get());
             helper.assertValueEqual(other.worker().settings().type(), ConditionType.CRAFT_REQUEST, "copied mode");
-            helper.assertTrue(other.worker().settings().item().equals(Optional.of(COBBLE)), "copied item");
+            helper.assertTrue(other.worker().settings().item().equals(Optional.of(COBBLE.key())), "copied item");
 
             helper.assertValueEqual(source(entity).order(job, 7), 7L, "order taken");
             CompoundTag saved = entity.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -423,9 +423,8 @@ public final class ConditionCraftingGameTests {
                 .thenExecute(() -> {
                     NetworkState other = network(theirs);
                     CraftingDeliveries.delivered(other, COBBLE, 5);
-                    helper.assertValueEqual(CraftingDemand.counted(other, StorageKeys.of(COBBLE)), 5L,
-                            "five counted, not taken");
-                    helper.assertValueEqual(CraftingDemand.counted(network(mine), StorageKeys.of(COBBLE)), 0L,
+                    helper.assertValueEqual(CraftingDemand.counted(other, COBBLE), 5L, "five counted, not taken");
+                    helper.assertValueEqual(CraftingDemand.counted(network(mine), COBBLE), 0L,
                             "none counted on the first network");
                     NetworkGameTests.insert(network(mine), COBBLE, 10);
                 }).thenWaitUntil(() -> helper.assertTrue(ended(helper, ids[0]), "the first job finished"))

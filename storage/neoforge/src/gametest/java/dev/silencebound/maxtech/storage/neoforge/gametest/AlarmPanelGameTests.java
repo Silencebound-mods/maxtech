@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -41,6 +41,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEnt
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -71,9 +72,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class AlarmPanelGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey RAW_IRON = ItemKey.of(Items.RAW_IRON);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     private static final DisplaySettings PANEL = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ALARMS);
     private static final String[] NAMES = {"alarm_panel_raise_ack_reraise", "alarm_panel_saved",
             "alarm_panel_display_click", "alarm_panel_rule_error", "alarm_panel_storage_full", "alarm_panel_prune",
@@ -273,7 +274,8 @@ public final class AlarmPanelGameTests {
             helper.assertValueEqual(logic.worker().pausedRules(), 1, "one paused rule");
         }).thenWaitUntil(() -> helper.assertTrue(present(core, AlarmKind.RULE_ERROR).fresh(), "raised"))
                 .thenExecute(() -> logic.worker().setGraph(0, "Fixed",
-                        LogicControllerGameTests.crossesNotify(ItemKey.of(Items.COBBLESTONE), 10, "fine")))
+                        LogicControllerGameTests.crossesNotify(StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 10,
+                                "fine")))
                 .thenWaitUntil(
                         () -> helper.assertTrue(!present(core, AlarmKind.RULE_ERROR).active(), "cleared once fixed"))
                 .thenExecute(() -> helper.assertTrue(AlarmCenter.of(network(core)) == core.alarms(),

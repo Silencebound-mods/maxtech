@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
-import dev.silencebound.maxtech.storage.network.StackStorageProvider;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -14,13 +14,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * A test {@link StorageProvider}: amounts per key up to a total capacity, transaction-aware through NeoForge's journal,
  * reporting committed changes to the network's listener as the contract asks. {@link #setDirect} changes it behind the
- * network's back, the way an external inventory can.
+ * network's back, the way an external inventory can. Holds items and fluids only; keys of other kinds move nothing.
  */
-final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackKey>>
+final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKey<?>>>
         implements
-            StackStorageProvider,
+            StorageProvider,
             ByteCapacity {
-    private final Object2LongOpenHashMap<StackKey> amounts = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<KindKey<?>> amounts = new Object2LongOpenHashMap<>();
     private final long capacity;
     private boolean countBytes;
     private final int priority;
@@ -42,9 +42,9 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackK
     }
 
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        long moved = refuseInserts ? 0 : Math.min(amount, capacity - total());
+        long moved = refuseInserts || !StorageKeys.movable(key) ? 0 : Math.min(amount, capacity - total());
         if (moved <= 0) {
             return 0;
         }
@@ -54,7 +54,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackK
     }
 
     @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         long moved = Math.min(amount, amounts.getLong(key));
         if (moved <= 0) {
@@ -74,7 +74,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackK
     }
 
     @Override
-    public long amount(StackKey key) {
+    public long amount(KindKey<?> key) {
         return amounts.getLong(key);
     }
 
@@ -98,7 +98,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackK
 
     @Override
     public void forEachStored(Visitor visitor) {
-        for (Object2LongMap.Entry<StackKey> entry : amounts.object2LongEntrySet()) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : amounts.object2LongEntrySet()) {
             visitor.visit(entry.getKey(), entry.getLongValue());
         }
     }
@@ -114,7 +114,7 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackK
     }
 
     /** Sets an amount without a transaction and tells the network, like an inventory changed by hand. */
-    void setDirect(StackKey key, long amount) {
+    void setDirect(KindKey<?> key, long amount) {
         long before = amounts.getLong(key);
         if (amount <= 0) {
             amounts.removeLong(key);
@@ -128,25 +128,25 @@ final class MemoryProvider extends SnapshotJournal<Object2LongOpenHashMap<StackK
     }
 
     @Override
-    protected Object2LongOpenHashMap<StackKey> createSnapshot() {
+    protected Object2LongOpenHashMap<KindKey<?>> createSnapshot() {
         return new Object2LongOpenHashMap<>(amounts);
     }
 
     @Override
-    protected void revertToSnapshot(Object2LongOpenHashMap<StackKey> snapshot) {
+    protected void revertToSnapshot(Object2LongOpenHashMap<KindKey<?>> snapshot) {
         amounts.clear();
         amounts.putAll(snapshot);
     }
 
     @Override
-    protected void onRootCommit(Object2LongOpenHashMap<StackKey> original) {
+    protected void onRootCommit(Object2LongOpenHashMap<KindKey<?>> original) {
         Listener current = listener;
         if (current == null) {
             return;
         }
-        ObjectOpenHashSet<StackKey> keys = new ObjectOpenHashSet<>(original.keySet());
+        ObjectOpenHashSet<KindKey<?>> keys = new ObjectOpenHashSet<>(original.keySet());
         keys.addAll(amounts.keySet());
-        for (StackKey key : keys) {
+        for (KindKey<?> key : keys) {
             long delta = amounts.getLong(key) - original.getLong(key);
             if (delta != 0) {
                 current.changed(key, delta);

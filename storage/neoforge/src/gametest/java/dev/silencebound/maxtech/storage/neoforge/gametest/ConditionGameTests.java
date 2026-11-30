@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.condition.ConditionSwitchPart;
 import dev.silencebound.maxtech.storage.condition.ConditionType;
 import dev.silencebound.maxtech.storage.condition.ConditionWorker;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -55,7 +56,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class ConditionGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         TestStorage.init();
@@ -113,7 +114,7 @@ public final class ConditionGameTests {
         return network;
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -121,8 +122,9 @@ public final class ConditionGameTests {
         }
     }
 
-    private static ConditionSettings count(StackKey key, boolean above, long threshold) {
-        return ConditionSettings.DEFAULT.withItem(Optional.of((ItemKey) key)).withAbove(above).withThreshold(threshold);
+    private static ConditionSettings count(KindKey<?> key, boolean above, long threshold) {
+        return ConditionSettings.DEFAULT.withItem(Optional.of((ItemKey) key.key())).withAbove(above)
+                .withThreshold(threshold);
     }
 
     /** Cobblestone above 10 lights the lamp at 11 and puts it out again below; other items change nothing. */
@@ -133,7 +135,7 @@ public final class ConditionGameTests {
                 .thenExecute(() -> NetworkGameTests.insert(network(entity), COBBLE, 10)).thenIdle(15)
                 .thenExecute(() -> {
                     helper.assertFalse(entity.worker().output(), "on at the threshold");
-                    NetworkGameTests.insert(network(entity), ItemKey.of(Items.DIRT), 100);
+                    NetworkGameTests.insert(network(entity), StorageKeys.of(ItemKey.of(Items.DIRT)), 100);
                 }).thenIdle(15).thenExecute(() -> {
                     helper.assertFalse(entity.worker().output(), "on for dirt");
                     NetworkGameTests.insert(network(entity), COBBLE, 1);
@@ -148,13 +150,13 @@ public final class ConditionGameTests {
                 .withTag(Optional.of(ItemTags.LOGS)).withThreshold(3));
         BlockPos lamp = NetworkGameTests.at(3).above();
         helper.startSequence().thenWaitUntil(() -> network(entity)).thenExecute(() -> {
-            NetworkGameTests.insert(network(entity), ItemKey.of(Items.OAK_LOG), 2);
-            NetworkGameTests.insert(network(entity), ItemKey.of(Items.STONE), 50);
+            NetworkGameTests.insert(network(entity), StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 2);
+            NetworkGameTests.insert(network(entity), StorageKeys.of(ItemKey.of(Items.STONE)), 50);
         }).thenIdle(15).thenExecute(() -> {
             helper.assertFalse(entity.worker().output(), "on with two logs");
-            NetworkGameTests.insert(network(entity), ItemKey.of(Items.BIRCH_LOG), 2);
+            NetworkGameTests.insert(network(entity), StorageKeys.of(ItemKey.of(Items.BIRCH_LOG)), 2);
         }).thenWaitUntil(() -> assertLamp(helper, lamp, true, "lamp after four logs"))
-                .thenExecute(() -> extract(network(entity), ItemKey.of(Items.OAK_LOG), 2))
+                .thenExecute(() -> extract(network(entity), StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 2))
                 .thenWaitUntil(() -> assertLamp(helper, lamp, false, "lamp after two logs left")).thenSucceed();
     }
 

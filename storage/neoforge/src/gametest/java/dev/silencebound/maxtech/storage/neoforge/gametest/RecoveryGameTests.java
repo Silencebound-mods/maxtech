@@ -4,7 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -58,7 +58,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class RecoveryGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** A small item cell with one memory module I holds this much of one kind: (1 KB - 8 bytes) * 8 items. */
     private static final long SMALL_CELL_ITEMS = (1024 - 8) * 8;
     private static final String[] NAMES = {"recovery_void_to_bin", "recovery_recover_fits", "recovery_expiry",
@@ -132,10 +132,10 @@ public final class RecoveryGameTests {
         return network;
     }
 
-    private static long binned(ControllerBlockEntity core, StackKey key, long now) {
+    private static long binned(ControllerBlockEntity core, KindKey<?> key, long now) {
         long sum = 0;
         for (RecoveryBin.Row row : core.recovery().rows(now)) {
-            if (row.key().key().equals(key)) {
+            if (row.key().equals(key)) {
                 sum += row.amount();
             }
         }
@@ -185,7 +185,7 @@ public final class RecoveryGameTests {
         ControllerBlockEntity core = setUp(helper, owner, plainCell());
         helper.startSequence().thenWaitUntil(() -> ready(helper, core, owner)).thenExecute(() -> {
             NetworkState network = ready(helper, core, owner);
-            core.voided(StorageKeys.of(COBBLE), 9_000);
+            core.voided(COBBLE, 9_000);
             List<RecoveryTabPayload> sent = new ArrayList<>();
             ControllerMenu menu = ControllerMenu.server(4, core, owner, payload -> {
             }, payload -> {
@@ -227,11 +227,11 @@ public final class RecoveryGameTests {
         int keep = StorageServerConfig.RECOVERY_KEEP_TICKS.getAsInt();
         helper.assertTrue(keep >= 8, "the keep time is long enough to test");
         RecoveryBin bin = new RecoveryBin();
-        bin.add(StorageKeys.of(COBBLE), 5, 1000);
-        bin.add(StorageKeys.of(COBBLE), 7, 1000 + keep / 4 - 1);
+        bin.add(COBBLE, 5, 1000);
+        bin.add(COBBLE, 7, 1000 + keep / 4 - 1);
         helper.assertValueEqual(bin.rows(1000).size(), 1, "joined within a quarter");
         helper.assertValueEqual(bin.rows(1000).getFirst().amount(), 12L, "amounts added");
-        bin.add(StorageKeys.of(COBBLE), 3, 1000 + keep / 4);
+        bin.add(COBBLE, 3, 1000 + keep / 4);
         helper.assertValueEqual(bin.rows(1000 + keep / 4).size(), 2, "a new row after a quarter");
         helper.assertValueEqual(bin.rows(1000 + keep - 1).size(), 2, "both still in time");
         List<RecoveryBin.Row> left = bin.rows(1000 + keep);
@@ -244,20 +244,20 @@ public final class RecoveryGameTests {
     /** More rows than {@code recovery.maxEntries}: the oldest are dropped. */
     private static void cap(GameTestHelper helper) {
         int cap = StorageServerConfig.RECOVERY_MAX_ENTRIES.getAsInt();
-        List<StackKey> keys = new ArrayList<>();
+        List<KindKey<?>> keys = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (!item.equals(Items.AIR) && keys.size() < cap + 5) {
-                keys.add(ItemKey.of(item));
+                keys.add(StorageKeys.of(ItemKey.of(item)));
             }
         }
         RecoveryBin bin = new RecoveryBin();
         for (int i = 0; i < keys.size(); i++) {
-            bin.add(StorageKeys.of(keys.get(i)), 1, 100 + i);
+            bin.add(keys.get(i), 1, 100 + i);
         }
         List<RecoveryBin.Row> rows = bin.rows(100 + keys.size());
         helper.assertValueEqual(rows.size(), cap, "capped");
-        helper.assertValueEqual(rows.getFirst().key().key(), keys.getLast(), "the newest first");
-        helper.assertValueEqual(rows.getLast().key().key(), keys.get(5), "the five oldest dropped");
+        helper.assertValueEqual(rows.getFirst().key(), keys.getLast(), "the newest first");
+        helper.assertValueEqual(rows.getLast().key(), keys.get(5), "the five oldest dropped");
         helper.succeed();
     }
 
@@ -266,7 +266,7 @@ public final class RecoveryGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "recovery_saver");
         ControllerBlockEntity core = setUp(helper, owner, plainCell());
         helper.startSequence().thenWaitUntil(() -> ready(helper, core, owner)).thenExecute(() -> {
-            core.voided(StorageKeys.of(COBBLE), 42);
+            core.voided(COBBLE, 42);
             long now = helper.getLevel().getGameTime();
             CompoundTag saved = core.saveWithoutMetadata(helper.getLevel().registryAccess());
             ControllerBlockEntity copy = new ControllerBlockEntity(core.getBlockPos(), core.getBlockState());
@@ -308,7 +308,7 @@ public final class RecoveryGameTests {
         ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "recovery_listed");
         ControllerBlockEntity core = setUp(helper, owner, plainCell());
         helper.startSequence().thenWaitUntil(() -> ready(helper, core, owner)).thenExecute(() -> {
-            core.voided(StorageKeys.of(COBBLE), 7);
+            core.voided(COBBLE, 7);
             core.voided(StorageKeys.of(ItemKey.of(Items.DIRT)), 9);
             BlockPos pos = helper.absolutePos(NetworkGameTests.at(1));
             CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
@@ -332,12 +332,12 @@ public final class RecoveryGameTests {
     private static void marksSaved(GameTestHelper helper) {
         int keep = StorageServerConfig.RECOVERY_KEEP_TICKS.getAsInt();
         RecoveryBin bin = new RecoveryBin();
-        helper.assertTrue(bin.add(StorageKeys.of(COBBLE), 5, 1000), "the first loss asks for a save");
-        helper.assertTrue(!bin.add(StorageKeys.of(COBBLE), 1, 1001), "a second loss before the save does not");
+        helper.assertTrue(bin.add(COBBLE, 5, 1000), "the first loss asks for a save");
+        helper.assertTrue(!bin.add(COBBLE, 1, 1001), "a second loss before the save does not");
         bin.saved();
         bin.prune(1000 + keep);
         helper.assertTrue(bin.isEmpty(), "the row expired");
-        helper.assertTrue(bin.add(StorageKeys.of(COBBLE), 5, 1000 + keep), "a loss after an expiry asks for a save");
+        helper.assertTrue(bin.add(COBBLE, 5, 1000 + keep), "a loss after an expiry asks for a save");
         helper.succeed();
     }
 

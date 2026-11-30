@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.provider.ProviderContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import java.util.List;
 import java.util.Optional;
@@ -78,9 +79,10 @@ public final class ProviderPerfGameTests {
         NetworkGameTests.power(helper, controller, 100_000);
         NetworkGameTests.device(helper, new BlockPos(1, 1, 2));
         CraftingPattern pattern = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
-                List.of(new PatternInput(new PatternIngredient.Exact(ItemKey.of(Items.RAW_IRON)), 1, Optional.empty(),
-                        false)),
-                List.of(new PatternOutput(ItemKey.of(Items.IRON_INGOT), 1, 1f)), Optional.empty(), Optional.empty());
+                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.RAW_IRON))), 1,
+                        Optional.empty(), false)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 1, 1f)), Optional.empty(),
+                Optional.empty());
         for (int row = 0; row < ROWS; row++) {
             for (int column = 0; column < COLUMNS; column++) {
                 BlockPos floor = new BlockPos(2 + column, 1, 1 + row);

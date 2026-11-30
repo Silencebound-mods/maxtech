@@ -10,7 +10,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
@@ -64,8 +63,8 @@ import org.jspecify.annotations.Nullable;
 public final class TerminalKindKeyGameTests {
     private static final List<String> NAMES = new ArrayList<>();
     private static final String MISSING_KIND = "maxtech_missing:essence";
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
 
     static {
         TestStorage.init();
@@ -201,14 +200,14 @@ public final class TerminalKindKeyGameTests {
     private static void oldPinsLoad(GameTestHelper helper) {
         DynamicOps<JsonElement> ops = helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE);
         JsonArray old = new JsonArray();
-        old.add(StackKey.CODEC.encodeStart(ops, COBBLE).getOrThrow());
-        old.add(StackKey.CODEC.encodeStart(ops, WATER).getOrThrow());
+        old.add(StorageKeys.STACK_FORMAT.encodeStart(ops, COBBLE).getOrThrow());
+        old.add(StorageKeys.STACK_FORMAT.encodeStart(ops, WATER).getOrThrow());
         JsonElement missing = KindKey.CODEC.encodeStart(ops, unknown(helper)).getOrThrow();
         old.add(missing);
         List<KindKey<?>> pins = TerminalPins.read(old, ops);
         helper.assertValueEqual(pins.size(), 3, "every pin loaded");
-        helper.assertValueEqual(pins.get(0), StorageKeys.of(COBBLE), "the cobblestone pin");
-        helper.assertValueEqual(pins.get(1), StorageKeys.of(WATER), "the water pin");
+        helper.assertValueEqual(pins.get(0), COBBLE, "the cobblestone pin");
+        helper.assertValueEqual(pins.get(1), WATER, "the water pin");
         helper.assertTrue(pins.get(2).isUnknown(), "the pin of a missing kind is kept");
         JsonArray written = TerminalPins.write(pins, ops);
         helper.assertValueEqual(written.get(2), missing, "the missing kind's pin is written back unchanged");
@@ -224,8 +223,9 @@ public final class TerminalKindKeyGameTests {
      */
     private static void listsItemsAndFluids(GameTestHelper helper) {
         ServerPlayer player = player(helper, "kindkey_terminal");
-        FixedSource source = new FixedSource(List.of(StorageKeys.of(COBBLE), StorageKeys.of(WATER),
-                new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE), unknown(helper)), 640, 1500, 100, 7);
+        FixedSource source = new FixedSource(
+                List.of(COBBLE, WATER, new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE), unknown(helper)), 640,
+                1500, 100, 7);
         List<SyncedListUpdate<KindKey<?>>> sent = new ArrayList<>();
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), source, sent::add);
         player.containerMenu = menu;
@@ -233,9 +233,9 @@ public final class TerminalKindKeyGameTests {
         menu.broadcastChanges();
         ClientSyncedList<KindKey<?>> client = TerminalGameTests.replay(helper, sent);
         helper.assertValueEqual(client.size(), 2, "only the item and the fluid are listed");
-        helper.assertValueEqual(client.entry(0), StorageKeys.of(COBBLE), "the cobblestone");
+        helper.assertValueEqual(client.entry(0), COBBLE, "the cobblestone");
         helper.assertValueEqual(client.count(0), 640L, "its count");
-        helper.assertValueEqual(client.entry(1), StorageKeys.of(WATER), "the water");
+        helper.assertValueEqual(client.entry(1), WATER, "the water");
         helper.assertValueEqual(client.count(1), 1500L, "its amount");
         helper.succeed();
     }
@@ -282,7 +282,7 @@ public final class TerminalKindKeyGameTests {
         helper.assertTrue(!menu.setEntry(0, ghost.key()), "the view filter refuses it");
         helper.assertTrue(!menu.setEntry(1, new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE)), "and energy");
         helper.assertTrue(menu.filter().isBlank(), "the filter is unchanged");
-        helper.assertTrue(menu.setEntry(0, StorageKeys.of(COBBLE)), "an item is taken");
+        helper.assertTrue(menu.setEntry(0, COBBLE), "an item is taken");
         helper.succeed();
     }
 
@@ -292,7 +292,7 @@ public final class TerminalKindKeyGameTests {
      */
     private static void unknownJobView(GameTestHelper helper) {
         KindKey<?> unknown = unknown(helper);
-        KindKey<?> cobble = StorageKeys.of(COBBLE);
+        KindKey<?> cobble = COBBLE;
         List<CraftingJob.Step> steps = List.of(new CraftingJob.Step(-1, 2, cobble, 8, 0, 8, 0, 8, -1),
                 new CraftingJob.Step(0, 1, unknown, 8, 0, 0, 8, 0, -1));
         CraftingJob job = new CraftingJob(UUID.randomUUID(), Optional.empty(), cobble, 8, steps, List.of(),

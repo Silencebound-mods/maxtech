@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -31,6 +31,7 @@ import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceCrafting;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -73,8 +74,8 @@ public final class StockCardGameTests {
     private static final List<String> NAMES = new ArrayList<>();
     private static final String CLASSIC = "crafting_stock_classic_does_nothing";
     private static final String REAL = "crafting_stock_real_queue_furnace";
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     /** {@code crafting.cardIntervalTicks} in both presets. */
     private static final int INTERVAL = 100;
     /** Slack for the network scheduler's pass and the request's own tick. */
@@ -125,8 +126,8 @@ public final class StockCardGameTests {
         return state;
     }
 
-    private static StockRule rule(StackKey key, long keep, long restart, long batch) {
-        return StockRule.EMPTY.withKey(key).withKeep(keep).withRestart(restart).withBatch(batch);
+    private static StockRule rule(KindKey<?> key, long keep, long restart, long batch) {
+        return StockRule.EMPTY.withKey(Optional.of(key)).withKeep(keep).withRestart(restart).withBatch(batch);
     }
 
     /**
@@ -192,7 +193,7 @@ public final class StockCardGameTests {
                 "first request")).thenExecute(() -> {
                     StockKeepingGameTests.Call first = calls(Objects.requireNonNull(iface.network())).get(0);
                     helper.assertFalse(first.taken(), "first request refused");
-                    helper.assertValueEqual(first.request().stack(), COBBLE, "requested key");
+                    helper.assertValueEqual(first.request().key(), COBBLE, "requested key");
                     helper.assertValueEqual(first.request().amount(), 16L, "the slot's missing amount");
                     StockKeepingGameTests.QUEUE.refuse(Objects.requireNonNull(iface.network()), false);
                 }).thenWaitUntil(() -> helper.assertValueEqual(calls(Objects.requireNonNull(iface.network())).size(), 2,
@@ -246,7 +247,8 @@ public final class StockCardGameTests {
     }
 
     private static PatternInput in(Item item, long amount) {
-        return new PatternInput(new PatternIngredient.Exact(ItemKey.of(item)), amount, Optional.empty(), false);
+        return new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(item))), amount, Optional.empty(),
+                false);
     }
 
     /**
@@ -279,8 +281,8 @@ public final class StockCardGameTests {
                 .thenExecute(() -> {
                     NetworkState network = Objects.requireNonNull(keeper.network());
                     StockKeepingGameTests.QUEUE.real(network);
-                    NetworkGameTests.insert(network, ItemKey.of(Items.RAW_IRON), 4);
-                    NetworkGameTests.insert(network, ItemKey.of(Items.COAL), 4);
+                    NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 4);
+                    NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.COAL)), 4);
                     keeper.worker().setRule(0, rule(IRON, 2, 0, 1));
                 }).thenWaitUntil(() -> {
                     NetworkState network = Objects.requireNonNull(keeper.network());
@@ -294,7 +296,8 @@ public final class StockCardGameTests {
                     helper.assertTrue(calls.get(0).taken() && calls.get(1).taken(), "both taken by the queue");
                     helper.assertValueEqual(calls.get(0).request().amount(), 1L, "batch of one");
                     helper.assertValueEqual(network.contents().amount(IRON), 2L, "no more than kept");
-                    helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.RAW_IRON)), 2L, "raw iron used");
+                    helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.RAW_IRON))), 2L,
+                            "raw iron used");
                 }).thenSucceed();
     }
 

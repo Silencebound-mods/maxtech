@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.Glance;
 import dev.silencebound.maxtech.storage.network.LogicMover;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;

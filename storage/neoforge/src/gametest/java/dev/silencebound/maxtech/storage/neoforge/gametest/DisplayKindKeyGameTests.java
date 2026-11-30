@@ -8,7 +8,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -53,8 +52,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayKindKeyGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final String MISSING_KIND = "maxtech_missing:essence";
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -143,12 +142,12 @@ public final class DisplayKindKeyGameTests {
      * Item count settings saved before kind keys (their item a stack key) load as the kind key of the same item or
      * fluid, equal to settings made now, and the screen counts it as before.
      */
-    private static void oldSettingsCount(GameTestHelper helper, StackKey key, long amount) {
+    private static void oldSettingsCount(GameTestHelper helper, KindKey<?> key, long amount) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
         DisplaySettings now = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(key);
-        CompoundTag old = savedWithItem(ops, now, StackKey.CODEC.encodeStart(ops, key).getOrThrow());
+        CompoundTag old = savedWithItem(ops, now, StorageKeys.STACK_FORMAT.encodeStart(ops, key).getOrThrow());
         DisplaySettings loaded = DisplaySettings.CODEC.parse(ops, old).getOrThrow();
-        helper.assertValueEqual(loaded.item(), Optional.<KindKey<?>>of(StorageKeys.of(key)), "the loaded key");
+        helper.assertValueEqual(loaded.item(), Optional.<KindKey<?>>of(key), "the loaded key");
         helper.assertValueEqual(loaded, now, "the loaded settings");
         DisplayPanelBlockEntity panel = DisplayGameTests.poweredPanel(helper, loaded);
         firstValue(helper, panel, "kindkey_old_" + key.kind(), network -> NetworkGameTests.insert(network, key, amount),
@@ -190,11 +189,11 @@ public final class DisplayKindKeyGameTests {
      */
     private static void recoveryOldRowsLoad(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
-        CompoundTag old = (CompoundTag) RecoveryBin.Row.CODEC
-                .encodeStart(ops, new RecoveryBin.Row(0, StorageKeys.of(COBBLE), 5, 7)).getOrThrow();
-        old.put("key", StackKey.CODEC.encodeStart(ops, COBBLE).getOrThrow());
+        CompoundTag old = (CompoundTag) RecoveryBin.Row.CODEC.encodeStart(ops, new RecoveryBin.Row(0, COBBLE, 5, 7))
+                .getOrThrow();
+        old.put("key", StorageKeys.STACK_FORMAT.encodeStart(ops, COBBLE).getOrThrow());
         RecoveryBin.Row row = RecoveryBin.Row.CODEC.parse(ops, old).getOrThrow();
-        helper.assertValueEqual(row.key(), StorageKeys.of(COBBLE), "the old row's key");
+        helper.assertValueEqual(row.key(), COBBLE, "the old row's key");
         helper.assertValueEqual(row.amount(), 5L, "the old row's amount");
         CompoundTag unknownTag = old.copy();
         unknownTag.put("key", unknownKindKey());
@@ -222,7 +221,7 @@ public final class DisplayKindKeyGameTests {
                     helper.assertValueEqual(bin.rows(now).size(), 2, "rows after trying it");
                     helper.assertValueEqual(bin.recover(rows.getFirst().id(), network, player, now), 5L,
                             "cobblestone recovered");
-                    helper.assertValueEqual(network.amount(StorageKeys.of(COBBLE)), 5L, "in the network");
+                    helper.assertValueEqual(network.amount(COBBLE), 5L, "in the network");
                 }).thenSucceed();
     }
 
@@ -233,18 +232,17 @@ public final class DisplayKindKeyGameTests {
     private static void ledgerOldBookLoads(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
         UUID player = UUID.randomUUID();
-        LedgerBook<StackKey> old = new LedgerBook<>();
+        LedgerBook<KindKey<?>> old = new LedgerBook<>();
         old.record(player, COBBLE, 64, 3, 7, 100);
         old.record(player, COBBLE, -10, 3, 7, 100);
         old.record(LedgerBook.AUTOMATION, WATER, 2000, 3, 7, 100);
-        Tag saved = LedgerBook.codec(StackKey.CODEC).encodeStart(ops, old).getOrThrow();
+        Tag saved = LedgerBook.codec(StorageKeys.STACK_FORMAT).encodeStart(ops, old).getOrThrow();
         Codec<LedgerBook<KindKey<?>>> codec = ControllerRecorders.LEDGER_CODEC;
         LedgerBook<KindKey<?>> loaded = codec.parse(ops, saved).getOrThrow();
-        long[] cobble = loaded.dayTotals(player, StorageKeys.of(COBBLE), 3);
+        long[] cobble = loaded.dayTotals(player, COBBLE, 3);
         helper.assertValueEqual(cobble[0], 64L, "cobblestone in");
         helper.assertValueEqual(cobble[1], 10L, "cobblestone out");
-        helper.assertValueEqual(loaded.dayTotals(LedgerBook.AUTOMATION, StorageKeys.of(WATER), 3)[0], 2000L,
-                "water in");
+        helper.assertValueEqual(loaded.dayTotals(LedgerBook.AUTOMATION, WATER, 3)[0], 2000L, "water in");
         KindKey<?> unknown = KindKey.CODEC.parse(ops, unknownKindKey()).getOrThrow();
         loaded.record(player, unknown, 30, 3, 7, 100);
         Tag again = codec.encodeStart(ops, loaded).getOrThrow();

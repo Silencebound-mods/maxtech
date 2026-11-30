@@ -6,7 +6,7 @@ import dev.silencebound.maxtech.lib.api.carried.CarriedItemSource;
 import dev.silencebound.maxtech.lib.api.carried.CarriedItems;
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -29,6 +29,7 @@ import dev.silencebound.maxtech.storage.logic.remote.RemoteNotices;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
@@ -83,7 +84,7 @@ public final class CarriedItemGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** The fake extra slot's stack per player. */
     private static final Map<UUID, ItemStack> EXTRA = new ConcurrentHashMap<>();
     private static final FakeSlotSource FAKE = new FakeSlotSource();
@@ -197,7 +198,8 @@ public final class CarriedItemGameTests {
             EXTRA.put(id, bound(helper, new ItemStack(UplinkContent.POCKET_UPLINK.get())));
             fill(player.getInventory());
             helper.assertValueEqual(PickupOverflow.overflow(player, item(helper, player, 10)), 10, "overflow stored");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.DIRT)), 10L, "dirt stored");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.DIRT))), 10L,
+                    "dirt stored");
 
             EXTRA.remove(id);
             helper.assertTrue(BeltRestock.beltOf(player).isEmpty(), "belt after the slot emptied");

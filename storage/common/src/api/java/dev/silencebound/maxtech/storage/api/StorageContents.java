@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.api;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import java.util.Optional;
@@ -15,16 +16,41 @@ import org.jspecify.annotations.Nullable;
  * {@link #snapshot()} on the server thread and hand it over; a snapshot never changes.
  */
 public interface StorageContents {
-    /** The network's total of {@code key}; 0 for a key it does not hold. O(1). */
-    long amount(StackKey key);
+    /** The network's total of {@code key}; 0 for a key it does not hold, and for an unknown resource. O(1). */
+    long amount(KindKey<?> key);
 
     /** The id {@code key} is interned to, or -1 when the network holds none of it. O(1). */
+    int keyId(KindKey<?> key);
+
+    /**
+     * The key with {@code id}, or empty for an id not in use. An id whose total dropped to 0 is released after a while
+     * and may then name another key, so resolve ids from a snapshot of the same generation, or soon after.
+     */
+    Optional<KindKey<?>> kindKey(int id);
+
+    /**
+     * The network's total of the item or fluid {@code key}; 0 for a key it does not hold. O(1).
+     *
+     * @deprecated since Storage 0.11.0; use {@link #amount(KindKey)}
+     */
+    @Deprecated(since = "0.11.0")
+    long amount(StackKey key);
+
+    /**
+     * The id the item or fluid {@code key} is interned to, or -1 when the network holds none of it. O(1).
+     *
+     * @deprecated since Storage 0.11.0; use {@link #keyId(KindKey)}
+     */
+    @Deprecated(since = "0.11.0")
     int keyId(StackKey key);
 
     /**
-     * The key with {@code id}, or {@code null} for an id not in use. An id whose total dropped to 0 is released after a
-     * while and may then name another key, so resolve ids from a snapshot of the same generation, or soon after.
+     * The item or fluid key with {@code id}, or {@code null} for an id not in use or one holding another kind; see
+     * {@link #kindKey(int)}.
+     *
+     * @deprecated since Storage 0.11.0; use {@link #kindKey(int)}
      */
+    @Deprecated(since = "0.11.0")
     @Nullable
     StackKey key(int id);
 

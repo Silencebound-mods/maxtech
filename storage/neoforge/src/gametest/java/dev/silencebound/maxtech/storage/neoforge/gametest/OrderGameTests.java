@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -69,9 +69,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class OrderGameTests {
     private static final String[] NAMES = {"order_shared_stock", "order_job_through_terminal", "order_refusals",
             "order_list_code_and_codec", "order_resume_partial", "order_duplicates_and_toast"};
-    private static final StackKey LOG = ItemKey.of(Items.OAK_LOG);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final List<CraftingPlanner.Root> ORDER = List.of(new CraftingPlanner.Root(PLANKS, 8),
             new CraftingPlanner.Root(STICK, 8));
 
@@ -102,11 +102,11 @@ public final class OrderGameTests {
         }
     }
 
-    private static PatternInput in(StackKey key) {
+    private static PatternInput in(KindKey<?> key) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), false);
     }
 
-    private static CraftingPattern crafting(List<PatternInput> inputs, StackKey output, long amount, String recipe) {
+    private static CraftingPattern crafting(List<PatternInput> inputs, KindKey<?> output, long amount, String recipe) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING, inputs,
                 List.of(new PatternOutput(output, amount, 1f)),
                 Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
@@ -169,14 +169,14 @@ public final class OrderGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper, terminal)).thenExecute(() -> {
             NetworkState network = network(helper, terminal);
             NetworkGameTests.insert(network, LOG, 2);
-            PlanTree<StackKey> shortTree = CraftingPlanner.planOrderNow(network, ORDER).tree();
+            PlanTree<KindKey<?>> shortTree = CraftingPlanner.planOrderNow(network, ORDER).plan();
             helper.assertValueEqual(shortTree.missing().getLong(LOG), 1L, "one log short together");
-            helper.assertTrue(CraftingPlanner.planOrderNow(network, List.of(ORDER.get(1))).tree().complete(),
+            helper.assertTrue(CraftingPlanner.planOrderNow(network, List.of(ORDER.get(1))).plan().complete(),
                     "sticks alone are fine");
             NetworkGameTests.insert(network, LOG, 1);
             CraftingPlanner.Result plan = CraftingPlanner.planOrderNow(network, ORDER);
-            helper.assertTrue(plan.tree().complete(), "complete with three: " + plan.tree().missing());
-            helper.assertValueEqual(plan.tree().used().getLong(LOG), 3L, "three logs");
+            helper.assertTrue(plan.plan().complete(), "complete with three: " + plan.plan().missing());
+            helper.assertValueEqual(plan.plan().used().getLong(LOG), 3L, "three logs");
             helper.assertValueEqual(plan.roots(), ORDER, "the roots in order");
         }).thenSucceed();
     }
@@ -252,8 +252,10 @@ public final class OrderGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper, terminal)).thenExecute(() -> {
             OrderList.Resolved resolved = OrderList
                     .resolve("mtlist1:minecraft:stick*8,f/minecraft:water*1000,minecraft:air*1,nothing:here*2");
-            helper.assertValueEqual(resolved.roots(), List.of(new CraftingPlanner.Root(STICK, 8),
-                    new CraftingPlanner.Root(FluidKey.of(Fluids.WATER), 1000)), "stick and water");
+            helper.assertValueEqual(resolved.roots(),
+                    List.of(new CraftingPlanner.Root(STICK, 8),
+                            new CraftingPlanner.Root(StorageKeys.of(FluidKey.of(Fluids.WATER)), 1000)),
+                    "stick and water");
             helper.assertValueEqual(resolved.errors(), List.of("minecraft:air", "nothing:here"), "the unknown ones");
             helper.assertValueEqual(OrderList.resolve(OrderList.encode(ORDER)).roots(), ORDER, "code round trip");
 
@@ -286,7 +288,7 @@ public final class OrderGameTests {
             NetworkState network = network(helper, terminal);
             NetworkGameTests.insert(network, LOG, 2);
             CraftingPlanner.Result plan = CraftingPlanner.planOrderNow(network, ORDER);
-            helper.assertTrue(!plan.tree().complete(), "one log short");
+            helper.assertTrue(!plan.plan().complete(), "one log short");
             id[0] = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                     JobQueue.Request.player(UUID.randomUUID())).job().orElseThrow().id();
         }).thenWaitUntil(() -> {
@@ -331,12 +333,12 @@ public final class OrderGameTests {
                             "sticks once, summed");
                     List<CraftingPlanner.Root> four = List.of(new CraftingPlanner.Root(STICK, 1),
                             new CraftingPlanner.Root(PLANKS, 2), new CraftingPlanner.Root(LOG, 3),
-                            new CraftingPlanner.Root(ItemKey.of(Items.TORCH), 4));
-                    CraftingJob job = new CraftingJob(UUID.randomUUID(), Optional.empty(), StorageKeys.of(STICK), 1,
-                            List.of(), List.of(), JobState.DONE, 0, four.subList(1, 4));
+                            new CraftingPlanner.Root(StorageKeys.of(ItemKey.of(Items.TORCH)), 4));
+                    CraftingJob job = new CraftingJob(UUID.randomUUID(), Optional.empty(), STICK, 1, List.of(),
+                            List.of(), JobState.DONE, 0, four.subList(1, 4));
                     // The codec carries the notice's extras (B09 item 21d) too.
-                    JobToastPayload toast = JobToastPayload.of(job, JobNotice.MISSING)
-                            .withMissing(StorageKeys.of(PLANKS), 3).withBy("someone").forTeam("teammate");
+                    JobToastPayload toast = JobToastPayload.of(job, JobNotice.MISSING).withMissing(PLANKS, 3)
+                            .withBy("someone").forTeam("teammate");
                     helper.assertValueEqual(toast.total(), 4, "four requests");
                     helper.assertValueEqual(toast.named(), four.subList(0, 3), "the first three named");
                     RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),

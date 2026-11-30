@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperBlockEntity;
 import dev.silencebound.maxtech.storage.crafting.stock.StockKeeperContent;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -60,8 +61,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class StockKeepingGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     static final FakeQueue QUEUE = new FakeQueue();
 
     static {
@@ -196,7 +197,7 @@ public final class StockKeepingGameTests {
         return network;
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -204,8 +205,8 @@ public final class StockKeepingGameTests {
         }
     }
 
-    private static StockRule rule(StackKey key, long keep, long restart, long batch) {
-        return StockRule.EMPTY.withKey(key).withKeep(keep).withRestart(restart).withBatch(batch);
+    private static StockRule rule(KindKey<?> key, long keep, long restart, long batch) {
+        return StockRule.EMPTY.withKey(Optional.of(key)).withKeep(keep).withRestart(restart).withBatch(batch);
     }
 
     private static List<Long> amounts(List<Call> calls) {
@@ -220,7 +221,7 @@ public final class StockKeepingGameTests {
     private static void finishLast(NetworkState network) {
         List<Call> calls = QUEUE.calls(network);
         Call call = calls.get(calls.size() - 1);
-        NetworkGameTests.insert(network, call.request().stack(), call.request().amount());
+        NetworkGameTests.insert(network, call.request().key(), call.request().amount());
         call.done().accept(BackgroundCrafting.Outcome.DONE);
     }
 
@@ -271,19 +272,21 @@ public final class StockKeepingGameTests {
         helper.startSequence().thenWaitUntil(() -> network(keeper)).thenExecute(() -> {
             keeper.worker().setRule(2, rule(DIRT, 10, 0, 0).withRedstone(StockRule.Redstone.HIGH));
             keeper.worker().setRule(0, rule(COBBLE, 10, 0, 0).withPriority(1));
-            keeper.worker().setRule(1, rule(ItemKey.of(Items.STONE), 10, 0, 0).withPriority(5).withCpuTier(2));
+            keeper.worker().setRule(1,
+                    rule(StorageKeys.of(ItemKey.of(Items.STONE)), 10, 0, 0).withPriority(5).withCpuTier(2));
         }).thenWaitUntil(() -> helper.assertValueEqual(QUEUE.calls(network(keeper)).size(), 2, "requests")).thenIdle(10)
                 .thenExecute(() -> {
                     List<Call> calls = QUEUE.calls(network(keeper));
                     helper.assertValueEqual(calls.size(), 2, "requests without a signal");
-                    helper.assertValueEqual(calls.get(0).request().stack(), ItemKey.of(Items.STONE), "first request");
+                    helper.assertValueEqual(calls.get(0).request().key(), StorageKeys.of(ItemKey.of(Items.STONE)),
+                            "first request");
                     helper.assertValueEqual(calls.get(0).request().priority(), 5, "priority sent");
                     helper.assertValueEqual(calls.get(0).request().cpuTier(), 2, "CPU tier sent");
                     helper.setBlock(NetworkGameTests.at(3).above(), Blocks.REDSTONE_BLOCK);
                 }).thenWaitUntil(() -> {
                     List<Call> calls = QUEUE.calls(network(keeper));
                     helper.assertValueEqual(calls.size(), 3, "requests with a signal");
-                    helper.assertValueEqual(calls.get(2).request().stack(), DIRT, "redstone rule");
+                    helper.assertValueEqual(calls.get(2).request().key(), DIRT, "redstone rule");
                 }).thenSucceed();
     }
 
@@ -440,7 +443,7 @@ public final class StockKeepingGameTests {
                 .thenIdle(150).thenExecute(() -> {
                     List<Call> calls = QUEUE.calls(network(port));
                     helper.assertValueEqual(calls.size(), 1, "requests while one is out");
-                    helper.assertValueEqual(calls.get(0).request().stack(), COBBLE, "requested key");
+                    helper.assertValueEqual(calls.get(0).request().key(), COBBLE, "requested key");
                     helper.assertValueEqual(calls.get(0).request().amount(), 64L, "requested amount");
                     QUEUE.refuse(network(port), true);
                     calls.get(0).done().accept(BackgroundCrafting.Outcome.FAILED);

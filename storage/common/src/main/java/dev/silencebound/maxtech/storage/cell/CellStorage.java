@@ -10,7 +10,6 @@ import com.mojang.serialization.ListBuilder;
 import com.mojang.serialization.MapLike;
 import com.mojang.serialization.RecordBuilder;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.level.LevelState;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
 import dev.silencebound.maxtech.lib.resource.KeyPalette;
@@ -683,11 +682,6 @@ public final class CellStorage extends CodecSavedData {
     /** The registry the cells' keys are interned in. */
     CellKeys keys() {
         return keys;
-    }
-
-    /** {@link #amount(long, KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public long amount(long id, StackKey key) {
-        return amount(id, StorageKeys.of(key));
     }
 
     /** How much of {@code key} the cell {@code id} holds; 0 for an unknown cell and for kept keys. */

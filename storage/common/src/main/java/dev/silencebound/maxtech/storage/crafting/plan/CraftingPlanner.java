@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.concurrent.BackgroundJob;
 import dev.silencebound.maxtech.lib.concurrent.WorkerPool;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
@@ -22,9 +21,7 @@ import dev.silencebound.maxtech.storage.shim.Remainders;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
-import it.unimi.dsi.fastutil.objects.Object2LongMaps;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.ArrayList;
@@ -61,10 +58,6 @@ public final class CraftingPlanner {
 
     /** One request of a plan: {@code amount} of {@code key}. */
     public record Root(KindKey<?> key, long amount) {
-        /** A request for an item or fluid key; for the GameTests until KindKey part e2. */
-        public Root(StackKey key, long amount) {
-            this(StorageKeys.of(key), amount);
-        }
     }
 
     /**
@@ -81,8 +74,6 @@ public final class CraftingPlanner {
         private final List<CraftingPattern> patterns;
         private final boolean stale;
         private final List<Root> more;
-        /** {@link #tree()}, made on the first call; for the GameTests until KindKey part e2. */
-        private @Nullable PlanTree<StackKey> stackTree;
 
         public Result(KindKey<?> key, long amount, PlanTree<KindKey<?>> plan, List<CraftingPattern> patterns,
                 boolean stale, List<Root> more) {
@@ -124,40 +115,9 @@ public final class CraftingPlanner {
             return more;
         }
 
-        /**
-         * {@link #plan()} on stack keys, made on the first call and kept; for the GameTests until KindKey part e2. The
-         * plan never changes, and a {@link PlanTree} has only final fields, so a racing second tree is equal and safely
-         * published.
-         */
-        public PlanTree<StackKey> tree() {
-            PlanTree<StackKey> made = stackTree;
-            if (made == null) {
-                List<PlanTree.Step<StackKey>> steps = new ArrayList<>(plan.steps().size());
-                for (PlanTree.Step<KindKey<?>> step : plan.steps()) {
-                    steps.add(
-                            new PlanTree.Step<>(step.parent(), step.size(), (StackKey) step.key().key(), step.needed(),
-                                    step.stored(), step.toCraft(), step.missing(), step.crafts(), step.pattern()));
-                }
-                made = new PlanTree<>(List.copyOf(steps), stacks(plan.used()), stacks(plan.missing()), plan.failure(),
-                        plan.nodes());
-                stackTree = made;
-            }
-            return made;
-        }
-
-        private static Object2LongMap<StackKey> stacks(Object2LongMap<KindKey<?>> keys) {
-            Object2LongLinkedOpenHashMap<StackKey> stacks = new Object2LongLinkedOpenHashMap<>(keys.size());
-            for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(keys)) {
-                stacks.put((StackKey) entry.getKey().key(), entry.getLongValue());
-            }
-            return Object2LongMaps.unmodifiable(stacks);
-        }
-
         /** This result marked as planned against stock that has moved since. */
         public Result asStale() {
-            Result result = new Result(key, amount, plan, patterns, true, more);
-            result.stackTree = stackTree;
-            return result;
+            return new Result(key, amount, plan, patterns, true, more);
         }
 
         /** Every request of the plan, the first one first; the tree has one root per request, in this order. */
@@ -244,29 +204,6 @@ public final class CraftingPlanner {
     public static Result planNow(NetworkState network, KindKey<?> key, long amount) {
         return new Job(network, key, amount, List.of(), List.of(), false, result -> {
         }, 0).compute();
-    }
-
-    /**
-     * {@link #submit(NetworkState, KindKey, long, Consumer)} for a stack key; for the GameTests until KindKey part e2.
-     */
-    public static boolean submit(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
-        return submit(network, network.kindKey(key), amount, done);
-    }
-
-    /**
-     * {@link #submitCrafted(NetworkState, KindKey, long, Consumer)} for a stack key; for the GameTests until KindKey
-     * part e2.
-     */
-    public static boolean submitCrafted(NetworkState network, StackKey key, long amount, Consumer<Result> done) {
-        return submitCrafted(network, network.kindKey(key), amount, done);
-    }
-
-    /**
-     * {@link #planNow(NetworkState, KindKey, long)} for a stack key; for the dev showcase and the GameTests until
-     * KindKey part e2.
-     */
-    public static Result planNow(NetworkState network, StackKey key, long amount) {
-        return planNow(network, network.kindKey(key), amount);
     }
 
     private static final class Job implements BackgroundJob<Result> {

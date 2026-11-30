@@ -5,7 +5,6 @@ import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -76,14 +75,14 @@ public final class ViewFilterGameTests {
     private static final String[] NAMES = {"view_filter_matching", "view_filter_menu_edits",
             "view_filter_slots_persist_and_drop", "view_filter_crafting_slots_persist_and_drop",
             "view_filter_pattern_slots_persist_and_drop", "terminal_relayout_keeps_slots"};
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
-    private static final StackKey OAK_LOG = ItemKey.of(Items.OAK_LOG);
-    private static final StackKey BIRCH_LOG = ItemKey.of(Items.BIRCH_LOG);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey SWORD = ItemKey.of(Items.DIAMOND_SWORD);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final KindKey<ItemKey> OAK_LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final KindKey<ItemKey> BIRCH_LOG = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> SWORD = StorageKeys.of(ItemKey.of(Items.DIAMOND_SWORD));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
 
     static {
         TestStorage.init();
@@ -128,11 +127,11 @@ public final class ViewFilterGameTests {
         return new CellFilter(List.of(entries), fuzzy, deny);
     }
 
-    private static boolean shows(@Nullable Predicate<KindKey<?>> filter, StackKey key) {
-        return filter == null || filter.test(StorageKeys.of(key));
+    private static boolean shows(@Nullable Predicate<KindKey<?>> filter, KindKey<?> key) {
+        return filter == null || filter.test(key);
     }
 
-    private static void check(GameTestHelper helper, @Nullable Predicate<KindKey<?>> filter, StackKey key,
+    private static void check(GameTestHelper helper, @Nullable Predicate<KindKey<?>> filter, KindKey<?> key,
             boolean expected, String what) {
         helper.assertValueEqual(shows(filter, key), expected, what);
     }
@@ -141,7 +140,7 @@ public final class ViewFilterGameTests {
     private static void matching(GameTestHelper helper) {
         ItemStack worn = new ItemStack(Items.DIAMOND_SWORD);
         worn.setDamageValue(10);
-        StackKey wornSword = ItemKey.of(worn);
+        KindKey<ItemKey> wornSword = StorageKeys.of(ItemKey.of(worn));
         TerminalView all = TerminalView.ALL;
 
         Predicate<KindKey<?>> exact = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(SWORD))));
@@ -227,8 +226,8 @@ public final class ViewFilterGameTests {
         menu.clickMenuButton(player, ViewFilterMenu.FUZZY);
         menu.clickMenuButton(player, ViewFilterMenu.DENY);
         helper.assertTrue(menu.filter().fuzzy() && menu.filter().deny(), "fuzzy and hide");
-        helper.assertTrue(menu.setEntry(4, StorageKeys.of(COBBLE)), "a recipe viewer's drop");
-        helper.assertTrue(!menu.setEntry(CellFilter.SIZE, StorageKeys.of(DIRT)), "no tenth entry");
+        helper.assertTrue(menu.setEntry(4, COBBLE), "a recipe viewer's drop");
+        helper.assertTrue(!menu.setEntry(CellFilter.SIZE, DIRT), "no tenth entry");
         helper.assertValueEqual(menu.filter().entries().size(), 2, "the drop appended cobblestone");
 
         int held = ViewFilterMenu.FIRST_INVENTORY + 27;

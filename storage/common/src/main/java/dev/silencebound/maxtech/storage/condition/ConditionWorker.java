@@ -458,7 +458,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
      * wait for their job to take them. Never below 0, also when a job counted units storage does not hold.
      */
     private static long unaccounted(NetworkState network, ItemKey key) {
-        long amount = network.contents().amount(key);
+        long amount = network.amount(network.kindKey(key));
         return amount - Math.min(amount, CraftingDemand.counted(network, network.kindKey(key)));
     }
 
@@ -663,7 +663,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         long value = 0;
         if (network != null) {
             value = switch (settings.type()) {
-                case ITEM_COUNT -> settings.item().map(key -> network.contents().amount(key)).orElse(0L);
+                case ITEM_COUNT -> settings.item().map(key -> network.amount(network.kindKey(key))).orElse(0L);
                 case TAG_COUNT -> tagTotal;
                 case POWER -> percent(network.storedEnergy(), network.energyCapacity());
                 case OVERLOAD -> network.routeLoad(device.nodePos());

@@ -6,7 +6,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -62,8 +61,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicKindKeyGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final BlockPos PORT = NetworkGameTests.at(4);
     private static final BlockPos CHEST = NetworkGameTests.at(5);
     private static final String MISSING_KIND = "maxtech_missing:essence";
@@ -105,14 +104,12 @@ public final class LogicKindKeyGameTests {
         if (tag instanceof CompoundTag compound) {
             String kind = compound.getString(KindKey.KIND_FIELD);
             if (kind.equals(ResourceKinds.ITEM.id().toString()) || kind.equals(ResourceKinds.FLUID.id().toString())) {
-                StackKey stack = KindKey.CODEC.parse(ops, compound).getOrThrow().key() instanceof StackKey found
-                        ? found
-                        : null;
-                if (stack == null) {
+                KindKey<?> stack = KindKey.CODEC.parse(ops, compound).getOrThrow();
+                if (!StorageKeys.movable(stack)) {
                     throw new GameTestAssertException("not an item or fluid key: " + compound);
                 }
                 converted[0]++;
-                return StackKey.CODEC.encodeStart(ops, stack).getOrThrow();
+                return StorageKeys.STACK_FORMAT.encodeStart(ops, stack).getOrThrow();
             }
             CompoundTag out = new CompoundTag();
             for (String name : compound.getAllKeys()) {
@@ -253,7 +250,7 @@ public final class LogicKindKeyGameTests {
             NetworkState network = LogicControllerGameTests.network(helper, loaded[0]);
             NetworkGameTests.insert(network, COBBLE, 7);
             NetworkGameTests.insert(network, WATER, 1_500);
-            NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 5);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 5);
         }).thenIdle(5).thenExecute(() -> {
             LogicControllerBlockEntity entity = loaded[0];
             helper.assertValueEqual(out(entity, 0, 1, "count"), 7L, "item count");
@@ -332,8 +329,8 @@ public final class LogicKindKeyGameTests {
             iface.worker().config().setItem(0, new ItemStack(Items.COBBLESTONE, 16));
             helper.assertValueEqual(iface.logicMove(unknown, 10, true, now), 0L, "moved into the interface");
             helper.assertValueEqual(iface.logicMove(unknown, 10, false, now), 0L, "moved out of the interface");
-            helper.assertValueEqual(LogicControllerGameTests.network(helper, loaded[0]).amount(StorageKeys.of(COBBLE)),
-                    64L, "cobblestone stored");
+            helper.assertValueEqual(LogicControllerGameTests.network(helper, loaded[0]).amount(COBBLE), 64L,
+                    "cobblestone stored");
         }).thenSucceed();
     }
 
@@ -373,9 +370,8 @@ public final class LogicKindKeyGameTests {
             helper.assertValueEqual(network.amount(energy), 0L, "energy as a stored resource");
             helper.assertValueEqual(network.storedEnergy(), stored, "the network's energy");
             // In the same tick, before the stock task fills the slot itself.
-            helper.assertValueEqual(iface.logicMove(StorageKeys.of(COBBLE), 10, true, now), 10L,
-                    "the interface moved cobblestone in");
-            helper.assertValueEqual(network.amount(StorageKeys.of(COBBLE)), 54L, "cobblestone stored");
+            helper.assertValueEqual(iface.logicMove(COBBLE, 10, true, now), 10L, "the interface moved cobblestone in");
+            helper.assertValueEqual(network.amount(COBBLE), 54L, "cobblestone stored");
         }).thenSucceed();
     }
 
@@ -387,8 +383,8 @@ public final class LogicKindKeyGameTests {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lk_mover");
         PortBlockEntity port = port(helper);
         ChestBlockEntity chest = chest(helper);
-        KindKey<?> cobble = StorageKeys.of(COBBLE);
-        KindKey<?> water = StorageKeys.of(WATER);
+        KindKey<?> cobble = COBBLE;
+        KindKey<?> water = WATER;
         helper.startSequence()
                 .thenWaitUntil(
                         () -> helper.assertTrue(port.network() == LogicControllerGameTests.network(helper, entity),

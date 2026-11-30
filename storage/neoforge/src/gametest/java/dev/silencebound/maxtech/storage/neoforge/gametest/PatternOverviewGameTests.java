@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -26,6 +26,7 @@ import dev.silencebound.maxtech.storage.crafting.provider.ProviderLogic;
 import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.TerminalContent;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
@@ -61,9 +62,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class PatternOverviewGameTests {
     private static final String[] NAMES = {"pattern_overview_list_and_priority", "pattern_overview_planner_fallback",
             "pattern_overview_remote_validity", "pattern_overview_refuses_foreign", "pattern_overview_byte_bound"};
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey OAK = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey BIRCH = ItemKey.of(Items.BIRCH_PLANKS);
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> OAK = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> BIRCH = StorageKeys.of(ItemKey.of(Items.BIRCH_PLANKS));
 
     static {
         TestStorage.init();
@@ -87,7 +88,7 @@ public final class PatternOverviewGameTests {
         }
     }
 
-    private static CraftingPattern sticks(StackKey planks) {
+    private static CraftingPattern sticks(KindKey<?> planks) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
                 List.of(new PatternInput(new PatternIngredient.Exact(planks), 2, Optional.empty(), false)),
                 List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
@@ -95,9 +96,11 @@ public final class PatternOverviewGameTests {
 
     private static CraftingPattern torch() {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
-                List.of(new PatternInput(new PatternIngredient.Exact(ItemKey.of(Items.COAL)), 1, Optional.empty(),
-                        false), new PatternInput(new PatternIngredient.Exact(STICK), 1, Optional.empty(), false)),
-                List.of(new PatternOutput(ItemKey.of(Items.TORCH), 4, 1f)), Optional.empty(), Optional.empty());
+                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.COAL))), 1,
+                        Optional.empty(), false),
+                        new PatternInput(new PatternIngredient.Exact(STICK), 1, Optional.empty(), false)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.TORCH)), 4, 1f)), Optional.empty(),
+                Optional.empty());
     }
 
     private static PatternProviderBlockEntity provider(GameTestHelper helper, int x, List<CraftingPattern> patterns) {
@@ -252,16 +255,16 @@ public final class PatternOverviewGameTests {
         }).thenExecute(() -> assertUses(helper, network(oak), OAK, BIRCH, "oak after its priority rose")).thenSucceed();
     }
 
-    private static void extract(NetworkState network, StackKey key, long amount) {
+    private static void extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             network.extract(key, amount, transaction);
             transaction.commit();
         }
     }
 
-    private static void assertUses(GameTestHelper helper, NetworkState network, StackKey uses, StackKey not,
+    private static void assertUses(GameTestHelper helper, NetworkState network, KindKey<?> uses, KindKey<?> not,
             String message) {
-        PlanTree<StackKey> tree = CraftingPlanner.planNow(network, STICK, 8).tree();
+        PlanTree<KindKey<?>> tree = CraftingPlanner.planNow(network, STICK, 8).plan();
         helper.assertTrue(tree.complete(), message + ": complete " + tree.missing());
         helper.assertValueEqual(tree.used().getLong(uses), 4L, message);
         helper.assertTrue(!tree.used().containsKey(not), message + ": not the other");

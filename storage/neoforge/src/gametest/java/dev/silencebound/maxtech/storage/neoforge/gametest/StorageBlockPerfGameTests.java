@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -64,8 +64,8 @@ public final class StorageBlockPerfGameTests {
                         StorageBlockTier.ONE));
             }
         }
-        List<StackKey> kinds = StorageBlockGameTests.kinds(blocks.size());
-        StackKey held = kinds.get(blocks.size() / 2);
+        List<KindKey<?>> kinds = StorageBlockGameTests.kinds(blocks.size());
+        KindKey<?> held = kinds.get(blocks.size() / 2);
         helper.startSequence().thenWaitUntil(() -> {
             for (StorageBlockEntity block : blocks) {
                 if (block.network() == null || block.cell() == null) {
@@ -110,7 +110,7 @@ public final class StorageBlockPerfGameTests {
      * {@code count} one-item inserts of the held kind, then {@code count} one-item extracts, the controller topped up
      * before each; nanoseconds.
      */
-    private static long[] run(GameTestHelper helper, BlockPos controller, NetworkState network, StackKey held,
+    private static long[] run(GameTestHelper helper, BlockPos controller, NetworkState network, KindKey<?> held,
             int count) {
         long[] times = new long[2];
         NetworkGameTests.power(helper, controller, POWER);

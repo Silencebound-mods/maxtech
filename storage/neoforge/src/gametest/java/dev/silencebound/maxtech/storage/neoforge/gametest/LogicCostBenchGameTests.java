@@ -4,7 +4,6 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -42,6 +41,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.LogicMover;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
@@ -101,8 +101,8 @@ public final class LogicCostBenchGameTests {
     private static final boolean ENABLED = "1".equals(System.getenv("MAXTECH_BENCH"));
     private static final String NAME = "bench_logic_actions";
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     private static final int WARM = 500;
     private static final int ITERS = 3000;
     private static final int MOVE_WARM_TICKS = 3000;
@@ -211,7 +211,8 @@ public final class LogicCostBenchGameTests {
     }
 
     private static PatternInput in(Item item, long amount) {
-        return new PatternInput(new PatternIngredient.Exact(ItemKey.of(item)), amount, Optional.empty(), false);
+        return new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(item))), amount, Optional.empty(),
+                false);
     }
 
     private static SensorBlockEntity sensor(GameTestHelper helper, BlockPos pos, OwnerRecord owner) {
@@ -275,7 +276,7 @@ public final class LogicCostBenchGameTests {
         keeper.setOwner(owner);
         keeper.setLabel(DeviceLabel.of("keeper", null));
         // Keeps 0, so the keeper never asks for a craft while its rule is edited.
-        keeper.worker().setRule(0, StockRule.EMPTY.withKey(COBBLE));
+        keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3).north(), Direction.NORTH);
         panel.setOwner(owner);
         panel.setLabel(DeviceLabel.of("panel", null));
@@ -297,8 +298,8 @@ public final class LogicCostBenchGameTests {
         }).thenExecute(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             NetworkGameTests.insert(network, COBBLE, 1_000);
-            NetworkGameTests.insert(network, ItemKey.of(Items.RAW_IRON), 100);
-            NetworkGameTests.insert(network, ItemKey.of(Items.COAL), 100);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 100);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.COAL)), 100);
             NetworkGameTests.power(helper, NetworkGameTests.at(1), 1_000_000);
         }).thenIdle(40).thenWaitUntil(() -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);

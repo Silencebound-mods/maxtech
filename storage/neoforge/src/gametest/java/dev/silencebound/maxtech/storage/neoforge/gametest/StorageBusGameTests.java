@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.iface.InterfaceContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.BusAccess;
 import dev.silencebound.maxtech.storage.port.BusStatus;
 import dev.silencebound.maxtech.storage.port.PortBlock;
@@ -73,9 +74,9 @@ public final class StorageBusGameTests {
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos PORT = new BlockPos(3, 1, 1);
     private static final BlockPos INVENTORY = new BlockPos(4, 1, 1);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey SAND = ItemKey.of(Items.SAND);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<ItemKey> SAND = StorageKeys.of(ItemKey.of(Items.SAND));
     private static final long POWER = 100_000;
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -530,8 +531,8 @@ public final class StorageBusGameTests {
         tank.handler.set(0, FluidResource.of(Fluids.WATER), 5_000);
         PortBlockEntity port = bus(helper);
         port.setPriority(10);
-        StackKey water = FluidKey.of(Fluids.WATER);
-        StackKey lava = FluidKey.of(Fluids.LAVA);
+        KindKey<FluidKey> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
+        KindKey<FluidKey> lava = StorageKeys.of(FluidKey.of(Fluids.LAVA));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(
                         NetworkGameTests.state(helper, CONTROLLER).contents().amount(water), 5_000L, "indexed water"))
@@ -552,7 +553,7 @@ public final class StorageBusGameTests {
 
     // --- Helpers ---------------------------------------------------------------------------------------------------
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();

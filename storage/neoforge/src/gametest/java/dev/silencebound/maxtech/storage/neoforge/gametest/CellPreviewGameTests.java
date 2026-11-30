@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -99,9 +98,9 @@ public final class CellPreviewGameTests {
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory cell = CellGameTests.mounted(helper, drive, 0);
             for (int i = 0; i < ITEMS.length; i++) {
-                CellGameTests.insert(cell, ItemKey.of(ITEMS[i]), 10L * (i + 1));
+                CellGameTests.insert(cell, StorageKeys.of(ItemKey.of(ITEMS[i])), 10L * (i + 1));
             }
-            CellGameTests.insert(cell, CellGameTests.named("big"), 500);
+            CellGameTests.insert(cell, StorageKeys.of(CellGameTests.named("big")), 500);
             ItemStack out = drive.removeCell();
             CellContents contents = contents(out);
             helper.assertValueEqual(contents.kinds(), 14, "kinds counted");
@@ -141,7 +140,7 @@ public final class CellPreviewGameTests {
     private static void followsChanges(GameTestHelper helper) {
         DriveBlockEntity drive = CellGameTests.drive(helper, new BlockPos(1, 1, 1));
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
-        StackKey cobble = ItemKey.of(Items.COBBLESTONE);
+        KindKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory cell = CellGameTests.mounted(helper, drive, 0);
             CellGameTests.insert(cell, cobble, 9);

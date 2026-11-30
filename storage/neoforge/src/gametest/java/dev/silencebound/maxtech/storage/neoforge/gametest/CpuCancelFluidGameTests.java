@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -53,12 +53,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class CpuCancelFluidGameTests {
     private static final String[] NAMES = {"cpu_cancel_keeps_fluid", "cpu_break_bins_fluid", "cpu_cancel_backoff_retry",
             "cpu_cancel_partial_fit", "cpu_cancel_survives_reload", "cpu_partial_holds_fluid"};
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
-    private static final StackKey COAL = ItemKey.of(Items.COAL);
-    private static final StackKey TORCH = ItemKey.of(Items.TORCH);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final KindKey<ItemKey> TORCH = StorageKeys.of(ItemKey.of(Items.TORCH));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
             List.of(in(PLANKS, 2)), List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
     /** Four torches from coal, a stick and 100 mB of water. */
@@ -99,7 +99,7 @@ public final class CpuCancelFluidGameTests {
     }
 
     @SuppressWarnings("deprecation") // the stack-key constructor keeps the test short
-    private static PatternInput in(StackKey key, long amount) {
+    private static PatternInput in(KindKey<?> key, long amount) {
         return new PatternInput(new PatternIngredient.Exact(key), amount, Optional.empty(), false);
     }
 
@@ -169,9 +169,8 @@ public final class CpuCancelFluidGameTests {
             if (run == null || !run.cancelling()) {
                 throw new GameTestAssertException("the job stays cancelling");
             }
-            helper.assertValueEqual(run.buffer().getLong(StorageKeys.of(WATER)), 2000L - 250L * pushed,
-                    "the CPU keeps the water");
-            helper.assertValueEqual(run.buffer().getLong(StorageKeys.of(PLANKS)), 0L, "no planks left in the CPU");
+            helper.assertValueEqual(run.buffer().getLong(WATER), 2000L - 250L * pushed, "the CPU keeps the water");
+            helper.assertValueEqual(run.buffer().getLong(PLANKS), 0L, "no planks left in the CPU");
             CpuCoreBlockEntity cpu = cpu(helper, setup);
             helper.assertTrue(setup.job.equals(cpu.job()) && cpu.busy() && cpu.returning(), "the CPU stays busy");
         }).thenIdle(20).thenExecute(() -> helper.assertTrue(setup.job.equals(cpu(helper, setup).job()),
@@ -218,7 +217,7 @@ public final class CpuCancelFluidGameTests {
                     ControllerBlockEntity.class);
             long binned = 0;
             for (RecoveryBin.Row row : core.recovery().rows(helper.getLevel().getGameTime())) {
-                if (row.key().key().equals(WATER)) {
+                if (row.key().equals(WATER)) {
                     binned += row.amount();
                 }
             }
@@ -228,7 +227,7 @@ public final class CpuCancelFluidGameTests {
 
     private static long held(GameTestHelper helper, Setup setup) {
         JobRun run = JobQueue.progress(helper.getLevel(), setup.job);
-        return run == null ? -1 : run.buffer().getLong(StorageKeys.of(WATER));
+        return run == null ? -1 : run.buffer().getLong(WATER);
     }
 
     private static void extractDirt(NetworkState network, long amount) {
@@ -320,10 +319,8 @@ public final class CpuCancelFluidGameTests {
                     if (run == null) {
                         throw new GameTestAssertException("the job ended");
                     }
-                    helper.assertValueEqual(run.buffer().getLong(StorageKeys.of(WATER)), 100L,
-                            "the water stays in the CPU");
-                    helper.assertValueEqual(run.buffer().getLong(StorageKeys.of(STICK)), 4L,
-                            "the sticks stay in the CPU");
+                    helper.assertValueEqual(run.buffer().getLong(WATER), 100L, "the water stays in the CPU");
+                    helper.assertValueEqual(run.buffer().getLong(STICK), 4L, "the sticks stay in the CPU");
                     helper.assertValueEqual(droppedSticks(helper, setup), 0L, "no sticks dropped");
                     CraftingJob job = CraftingJobs.get(helper.getLevel()).get(setup.job);
                     helper.assertTrue(job != null && job.state() == JobState.RUNNING, "still running");

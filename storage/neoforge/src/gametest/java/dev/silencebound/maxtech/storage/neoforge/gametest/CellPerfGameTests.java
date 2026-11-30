@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.CellType;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -78,13 +79,15 @@ public final class CellPerfGameTests {
     }
 
     private static void saveChanged(GameTestHelper helper) {
-        List<StackKey> keys = new ArrayList<>(KINDS);
+        List<KindKey<?>> keys = new ArrayList<>(KINDS);
         for (Item item : BuiltInRegistries.ITEM) {
             if (keys.size() == KINDS) {
                 break;
             }
             if (!new ItemStack(item).isEmpty()) {
-                keys.add(keys.size() % 4 == 0 ? CellGameTests.named("perf " + keys.size()) : ItemKey.of(item));
+                keys.add(keys.size() % 4 == 0
+                        ? StorageKeys.of(CellGameTests.named("perf " + keys.size()))
+                        : StorageKeys.of(ItemKey.of(item)));
             }
         }
         CellStorage storage = new CellStorage();
@@ -99,7 +102,7 @@ public final class CellPerfGameTests {
                 throw new GameTestAssertException(("cell " + i + " not mounted"));
             }
             try (Transaction transaction = Transaction.openRoot()) {
-                for (StackKey key : keys) {
+                for (KindKey<?> key : keys) {
                     cell.insert(key, 1 + i % 8, transaction);
                 }
                 transaction.commit();
@@ -132,7 +135,7 @@ public final class CellPerfGameTests {
      * save time.
      */
     private static long changedSaves(GameTestHelper helper, CellStorage storage, List<CellInventory> cells,
-            List<StackKey> keys, RegistryOps<Tag> ops, boolean singleFile) {
+            List<KindKey<?>> keys, RegistryOps<Tag> ops, boolean singleFile) {
         long[] times = new long[ROUNDS];
         for (int round = 0; round < ROUNDS; round++) {
             for (int i = 0; i < CHANGED; i++) {

@@ -6,7 +6,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
@@ -963,11 +962,6 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         }
         AssemblerCore core = assembler();
         return core == null || core.isEmpty();
-    }
-
-    /** {@link #returnOwed(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public long returnOwed(StackKey key) {
-        return returnOwed(StorageKeys.of(key));
     }
 
     /** How much of {@code key} the provider still means to take back as a returned input; for tests. */

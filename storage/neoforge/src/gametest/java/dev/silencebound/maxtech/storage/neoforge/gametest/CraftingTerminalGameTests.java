@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
@@ -78,7 +79,7 @@ public final class CraftingTerminalGameTests {
             "crafting_terminal_remainder_network_full", "crafting_terminal_remainder_without_deposit",
             "crafting_terminal_worn_tool_stays", "crafting_terminal_two_menus",
             "crafting_terminal_shift_keeps_remainder_room"};
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final int TERMINAL_X = 3;
     private static final Registrar<Item> ITEMS = Registrars.create(MaxtechStorage.MOD_ID, Registries.ITEM);
     /**
@@ -238,7 +239,7 @@ public final class CraftingTerminalGameTests {
     }
 
     private static long stored(NetworkState network, Item item) {
-        return network.contents().amount(ItemKey.of(item));
+        return network.contents().amount(StorageKeys.of(ItemKey.of(item)));
     }
 
     /**
@@ -315,10 +316,10 @@ public final class CraftingTerminalGameTests {
         ServerPlayer player = player(helper, "remainders");
         helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             NetworkState network = net(terminal);
-            NetworkGameTests.insert(network, ItemKey.of(Items.MILK_BUCKET), 3);
-            NetworkGameTests.insert(network, ItemKey.of(Items.SUGAR), 2);
-            NetworkGameTests.insert(network, ItemKey.of(Items.EGG), 1);
-            NetworkGameTests.insert(network, ItemKey.of(Items.WHEAT), 3);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.MILK_BUCKET)), 3);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.SUGAR)), 2);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.EGG)), 1);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.WHEAT)), 3);
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, cells("#########", Items.MILK_BUCKET, Items.MILK_BUCKET, Items.MILK_BUCKET,
                     Items.SUGAR, Items.EGG, Items.SUGAR, Items.WHEAT), false);
@@ -455,7 +456,7 @@ public final class CraftingTerminalGameTests {
     /** What the network would take of {@code item} now, tried in a transaction that is thrown away. */
     private static long room(NetworkState network, Item item) {
         try (Transaction transaction = Transaction.openRoot()) {
-            return network.insert(ItemKey.of(item), 1, transaction);
+            return network.insert(StorageKeys.of(ItemKey.of(item)), 1, transaction);
         }
     }
 
@@ -468,15 +469,15 @@ public final class CraftingTerminalGameTests {
         ServerPlayer player = player(helper, "network_full");
         helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             NetworkState network = net(terminal);
-            NetworkGameTests.insert(network, ItemKey.of(Items.MILK_BUCKET), 3);
-            NetworkGameTests.insert(network, ItemKey.of(Items.SUGAR), 2);
-            NetworkGameTests.insert(network, ItemKey.of(Items.EGG), 1);
-            NetworkGameTests.insert(network, ItemKey.of(Items.WHEAT), 3);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.MILK_BUCKET)), 3);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.SUGAR)), 2);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.EGG)), 1);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.WHEAT)), 3);
             give(player, Items.MILK_BUCKET, 3);
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, cake(), false);
             helper.assertTrue(panel(menu).result().is(Items.CAKE), "the grid crafts a cake");
-            NetworkGameTests.insert(network, ItemKey.of(Items.COBBLESTONE), 10_000_000);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 10_000_000);
             helper.assertValueEqual(room(network, Items.BUCKET), 0L, "the network is full");
             menu.clicked(TerminalMenu.RESULT_SLOT, 0, ClickType.PICKUP, player);
             helper.assertTrue(menu.getCarried().is(Items.CAKE), "a cake on the cursor");
@@ -574,8 +575,8 @@ public final class CraftingTerminalGameTests {
         Item tool = WORN_TOOL.get();
         helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             NetworkState network = net(terminal);
-            NetworkGameTests.insert(network, ItemKey.of(tool), 1);
-            NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 2);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(tool)), 1);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 2);
             TerminalMenu menu = menu(terminal, player);
             menu.receiveRecipe(player, cells("##.......", tool, Items.OAK_LOG), false);
             helper.assertTrue(panel(menu).result().is(Items.STICK), "the grid crafts sticks");

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -27,6 +27,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEnt
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.subnet.SubnetBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,10 +58,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicReadNodeGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     /** More than {@code condition.minIntervalTicks} (10 in both presets), so a sampled value has been looked at. */
     private static final int SETTLE = 25;
 
@@ -217,8 +218,8 @@ public final class LogicReadNodeGameTests {
         }).thenWaitUntil(() -> ran(helper, entity, 2)).thenIdle(3).thenExecute(() -> {
             runs[0] = entity.worker().runs();
             NetworkState network = LogicControllerGameTests.network(helper, entity);
-            NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 5);
-            NetworkGameTests.insert(network, ItemKey.of(Items.BIRCH_LOG), 3);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 5);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.BIRCH_LOG)), 3);
         }).thenIdle(3).thenExecute(() -> {
             helper.assertValueEqual(out(entity, 0, "count"), 8L, "both kinds of log");
             helper.assertValueEqual(out(entity, 1, "count"), 0L, "a tag with no items in the network");
@@ -311,9 +312,10 @@ public final class LogicReadNodeGameTests {
 
     private static CraftingPattern crafting(Item output, int count, Item input, long amount) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
-                List.of(new PatternInput(new PatternIngredient.Exact(ItemKey.of(input)), amount, Optional.empty(),
-                        false)),
-                List.of(new PatternOutput(ItemKey.of(output), count, 1f)), Optional.empty(), Optional.empty());
+                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(input))), amount,
+                        Optional.empty(), false)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(output)), count, 1f)), Optional.empty(),
+                Optional.empty());
     }
 
     private static LogicGraph<LogicKey> graph(NodeType type, String label) {

@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -120,7 +120,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicActionGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final BlockPos PORT = NetworkGameTests.at(4);
     private static final BlockPos CHEST = NetworkGameTests.at(5);
 
@@ -405,7 +405,7 @@ public final class LogicActionGameTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(queue.calls(network(helper, entity)).size(), 1, "calls"))
                 .thenExecute(() -> {
                     BackgroundCrafting.Request request = queue.calls(network(helper, entity)).getFirst().request();
-                    helper.assertValueEqual(request.stack(), COBBLE, "key");
+                    helper.assertValueEqual(request.key(), COBBLE, "key");
                     helper.assertValueEqual(request.amount(), 5L, "amount");
                     helper.assertValueEqual(request.owner(), entity.ownerRecord(), "requested as the owner");
                     pulse(helper);
@@ -507,7 +507,7 @@ public final class LogicActionGameTests {
         InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, PORT, InterfaceBlockEntity.class);
         iface.setLabel(DeviceLabel.of("stock", null));
         InterfaceWorker worker = iface.worker();
-        StackKey dirt = ItemKey.of(Items.DIRT);
+        KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(iface.network() == network(helper, entity),
                 "the interface is not in the network")).thenExecute(() -> {
                     NetworkState network = network(helper, entity);
@@ -1058,24 +1058,22 @@ public final class LogicActionGameTests {
                             "all slots but one");
                 }).thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual(counted(entity), 0L, "a chest with a free slot");
-                    chestMove(chest, ItemKey.of(Items.DIRT), 1, true);
+                    chestMove(chest, StorageKeys.of(ItemKey.of(Items.DIRT)), 1, true);
                     helper.assertTrue(chest.isFull(), "the chest is not full");
                 }).thenWaitUntil(() -> helper.assertValueEqual(counted(entity), 1L, "fired")).thenIdle(10)
                 .thenExecute(() -> {
                     helper.assertValueEqual(counted(entity), 1L, "fired once");
-                    chestMove(chest, ItemKey.of(Items.DIRT), 1, false);
+                    chestMove(chest, StorageKeys.of(ItemKey.of(Items.DIRT)), 1, false);
                 }).thenIdle(5).thenExecute(() -> {
                     helper.assertValueEqual(counted(entity), 1L, "a free slot again fires nothing");
-                    chestMove(chest, ItemKey.of(Items.DIRT), 1, true);
+                    chestMove(chest, StorageKeys.of(ItemKey.of(Items.DIRT)), 1, true);
                 }).thenWaitUntil(() -> helper.assertValueEqual(counted(entity), 2L, "full again")).thenIdle(10)
                 .thenExecute(() -> helper.assertValueEqual(counted(entity), 2L, "full again, once")).thenSucceed();
     }
 
-    private static long chestMove(StorageChestBlockEntity chest, StackKey key, long amount, boolean in) {
+    private static long chestMove(StorageChestBlockEntity chest, KindKey<?> key, long amount, boolean in) {
         try (Transaction transaction = Transaction.openRoot()) {
-            long moved = in
-                    ? chest.insert(StorageKeys.of(key), amount, transaction)
-                    : chest.extract(StorageKeys.of(key), amount, transaction);
+            long moved = in ? chest.insert(key, amount, transaction) : chest.extract(key, amount, transaction);
             transaction.commit();
             return moved;
         }
