@@ -7,7 +7,6 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipStack;
-import dev.silencebound.maxtech.lib.resource.KeyRegistry;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
@@ -57,7 +56,7 @@ public final class CellContents {
      * The biggest {@link TooltipBuilder#PREVIEW_MAX} of {@code counts} (by key id in {@code keys}), biggest first, and
      * how many kinds there are. One pass with no collections but the result; for writing a cell's stats.
      */
-    public static CellContents of(Int2LongMap counts, KeyRegistry<StackKey> keys) {
+    static CellContents of(Int2LongMap counts, CellKeys keys) {
         int max = TooltipBuilder.PREVIEW_MAX;
         int[] ids = new int[max];
         long[] amounts = new long[max];
@@ -67,7 +66,7 @@ public final class CellContents {
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
             long amount = entry.getLongValue();
-            if (amount <= 0 || keys.key(entry.getIntKey()) == null) {
+            if (amount <= 0 || keys.stackKey(entry.getIntKey()) == null) {
                 continue;
             }
             kinds++;
@@ -88,7 +87,7 @@ public final class CellContents {
         }
         List<Entry> top = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
-            StackKey key = keys.key(ids[i]);
+            StackKey key = keys.stackKey(ids[i]);
             if (key != null) {
                 top.add(new Entry(base(key), amounts[i]));
             }

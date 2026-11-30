@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Palette entries of a cell whose keys no longer load: an item or fluid of a removed mod, or with a data component that
@@ -46,14 +47,15 @@ final class KeptKeys {
     /**
      * Bytes the kept entries take in a cell of {@code type}, with {@code kindBytes} per kind
      * ({@code componentKindBytes} for keys saved with components). The kind and components are read from the saved tag
-     * ({@code StackKey.CODEC}'s {@code kind} and {@code components} fields). {@link Long#MAX_VALUE} when {@code type}
-     * stores another kind, so no capacity is enough. Saturates.
+     * ({@code KindKey.CODEC}'s {@code kind} and {@code components} fields, or {@code StackKey.CODEC}'s in a key saved
+     * before cells used kind keys). {@link Long#MAX_VALUE} when {@code type} stores another kind or a key is of a kind
+     * other than items and fluids (an unknown resource), so no capacity is enough. Saturates.
      */
     long bytes(CellType type, long kindBytes, long componentKindBytes) {
         long total = 0;
         for (int i = 0; i < keys.size(); i++) {
-            StackKey.Kind kind = kind(keys.get(i));
-            if (kind != type.kind()) {
+            StackKey.@Nullable Kind kind = kind(keys.get(i));
+            if (kind == null || kind != type.kind()) {
                 return Long.MAX_VALUE;
             }
             long bytes = CellBytes.bytes(counts[i], hasComponents(keys.get(i)) ? componentKindBytes : kindBytes,
@@ -64,11 +66,17 @@ final class KeptKeys {
         return total;
     }
 
-    /** The kind a saved key tag names; an item for a tag without a readable kind (the codec's default type). */
-    static StackKey.Kind kind(Tag key) {
-        return key instanceof CompoundTag tag && "fluid".equals(Nbt.getStringOr(tag, "kind", ""))
-                ? StackKey.Kind.FLUID
-                : StackKey.Kind.ITEM;
+    /**
+     * The kind a saved key tag names: an item for a tag without a readable kind (the codec's default type),
+     * {@code null} for a kind that is neither items nor fluids.
+     */
+    static StackKey.@Nullable Kind kind(Tag key) {
+        String kind = key instanceof CompoundTag tag ? Nbt.getStringOr(tag, "kind", "") : "";
+        return switch (kind) {
+            case "", "item", "maxtech_lib:item" -> StackKey.Kind.ITEM;
+            case "fluid", "maxtech_lib:fluid" -> StackKey.Kind.FLUID;
+            default -> null;
+        };
     }
 
     /** Whether a saved key tag carries a non-empty {@code components} map. */

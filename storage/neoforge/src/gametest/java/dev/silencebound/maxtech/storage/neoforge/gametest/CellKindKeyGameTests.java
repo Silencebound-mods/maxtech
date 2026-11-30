@@ -1,0 +1,354 @@
+package dev.silencebound.maxtech.storage.neoforge.gametest;
+
+import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.resource.KeyPalette;
+import dev.silencebound.maxtech.lib.save.SaveFormat;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import dev.silencebound.maxtech.lib.shim.saving.Nbt;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.cell.CellCasing;
+import dev.silencebound.maxtech.storage.cell.CellContent;
+import dev.silencebound.maxtech.storage.cell.CellData;
+import dev.silencebound.maxtech.storage.cell.CellInventory;
+import dev.silencebound.maxtech.storage.cell.CellStorage;
+import dev.silencebound.maxtech.storage.cell.CellType;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+
+/**
+ * Cells on Lib's kind keys (ADR-0017): a cell storage saved with stack keys loads with the same contents, the kind key
+ * format round-trips, a key of a kind no mod registers is kept as saved and never moved, and moves count as before.
+ */
+@EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
+public final class CellKindKeyGameTests {
+    private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_7x2x3");
+    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final StackKey STONE = ItemKey.of(Items.STONE);
+    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    /** A kind no mod registers, as a removed mod's resource kind would be saved. */
+    private static final String MISSING_KIND = "maxtech_missing:essence";
+    private static final long UNKNOWN_COUNT = 300;
+
+    private static final RegistryHelper.Registrar<Consumer<GameTestHelper>> FUNCTIONS = Platform.get().registry()
+            .registrar(MaxtechStorage.MOD_ID, GameTestRegistries.TEST_FUNCTION);
+    private static final List<String> NAMES = new ArrayList<>();
+
+    static {
+        TestStorage.init();
+        StorageTestEnvironment.init();
+        test("kindkey_cell_old_format_loads", CellKindKeyGameTests::oldFormatLoads);
+        test("kindkey_cell_round_trip", CellKindKeyGameTests::roundTrip);
+        test("kindkey_cell_unknown_kind_kept", CellKindKeyGameTests::unknownKindKept);
+        test("kindkey_cell_counts_unchanged", CellKindKeyGameTests::countsUnchanged);
+    }
+
+    private CellKindKeyGameTests() {
+    }
+
+    private static void test(String name, Consumer<GameTestHelper> function) {
+        NAMES.add(name);
+        FUNCTIONS.register(name, () -> StorageTestEnvironment.clearing(function));
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechStorage.id("kindkey"),
+                StorageTestEnvironment.plain());
+        for (String name : NAMES) {
+            event.registerTest(MaxtechStorage.id(name),
+                    new FunctionGameTestInstance(
+                            ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechStorage.id(name)),
+                            new TestData<>(environment, STRUCTURE, 100, 0, true)));
+        }
+    }
+
+    private static CellData data(CellType type, long id) {
+        ResourceLocation typeId = type.kind() == StackKey.Kind.FLUID
+                ? CellContent.FLUID_TYPE.id()
+                : CellContent.ITEM_TYPE.id();
+        return CellData.of(typeId, Collections.nCopies(4, CellContent.MEMORY_MODULE_1.get())).withId(id);
+    }
+
+    private static CellInventory mount(CellStorage storage, long id, CellType type) {
+        CellInventory cell = storage.mount(id, type, CellCasing.SMALL, data(type, id), () -> {
+        });
+        if (cell == null) {
+            throw new GameTestAssertException("cell " + id + " not mounted");
+        }
+        return cell;
+    }
+
+    /** One saved cell entry as the cell storage writes it: its id and a key palette of {@code keys}. */
+    private static CompoundTag entry(long id, ListTag keys, int[] indices, long[] counts) {
+        CompoundTag contents = new CompoundTag();
+        contents.put("keys", keys);
+        contents.putIntArray("indices", indices);
+        contents.putLongArray("counts", counts);
+        CompoundTag entry = new CompoundTag();
+        entry.putLong("id", id);
+        entry.put("contents", contents);
+        return entry;
+    }
+
+    private static CompoundTag contentsOf(CompoundTag saved, long id) {
+        for (Tag cell : Nbt.getListOrEmpty(saved, "cells")) {
+            if (cell instanceof CompoundTag tag && Nbt.getLongOr(tag, "id", 0) == id) {
+                return Nbt.getCompoundOrEmpty(tag, "contents");
+            }
+        }
+        throw new GameTestAssertException("no saved cell " + id);
+    }
+
+    /**
+     * A cell storage as Storage saved it before kind keys (saved data version 1, keys in {@code StackKey.CODEC}'s
+     * format, here written by that codec) loads with identical contents, kept entries and bytes, and saves its keys as
+     * kind keys at version 2; loading that save gives the same contents again.
+     */
+    private static void oldFormatLoads(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        StackKey named = CellGameTests.named("old");
+        Codec<KeyPalette<StackKey>> oldPalette = KeyPalette.codec(StackKey.CODEC);
+        CompoundTag items = (CompoundTag) oldPalette.encodeStart(ops,
+                new KeyPalette<>(List.of(COBBLE, named, STONE), new int[]{0, 1, 2, 0}, new long[]{100, 3, 40, 28}))
+                .getOrThrow();
+        ListTag itemKeys = Nbt.getListOrEmpty(items, "keys");
+        itemKeys.add(KeptEntriesGameTests.unknownKey());
+        items.putIntArray("indices", new int[]{0, 1, 2, 0, 3});
+        items.putLongArray("counts", new long[]{100, 3, 40, 28, KeptEntriesGameTests.KEPT_COUNT});
+        CompoundTag fluids = (CompoundTag) oldPalette
+                .encodeStart(ops, new KeyPalette<>(List.of(WATER), new int[]{0}, new long[]{2_500})).getOrThrow();
+        helper.assertValueEqual(Nbt.getStringOr(Nbt.getCompoundOrEmpty(itemKeys, 0), "kind", ""), "item",
+                "the old format names the kind item");
+        // Read as it is, an old key would be of the kind minecraft:item, which nobody registers.
+        helper.assertTrue(KindKey.CODEC.parse(ops, itemKeys.get(0)).getOrThrow().isUnknown(),
+                "an old key read without the migration");
+        ListTag cells = new ListTag();
+        CompoundTag itemEntry = new CompoundTag();
+        itemEntry.putLong("id", 5);
+        itemEntry.put("contents", items);
+        itemEntry.putString("home_dimension", "minecraft:overworld");
+        itemEntry.putLong("home_pos", 77);
+        cells.add(itemEntry);
+        CompoundTag fluidEntry = new CompoundTag();
+        fluidEntry.putLong("id", 6);
+        fluidEntry.put("contents", fluids);
+        cells.add(fluidEntry);
+        CompoundTag old = new CompoundTag();
+        old.putInt(SaveFormat.VERSION_KEY, 1);
+        old.putLong("next_id", 9);
+        old.put("cells", cells);
+
+        Codec<CellStorage> codec = CellStorage.TYPE.codec();
+        CellStorage loaded = codec.parse(ops, old).getOrThrow();
+        helper.assertValueEqual(loaded.amount(5, COBBLE), 128L, "cobblestone after loading the old format");
+        helper.assertValueEqual(loaded.amount(5, named), 3L, "named diamonds after loading the old format");
+        helper.assertValueEqual(loaded.amount(5, STONE), 40L, "stone after loading the old format");
+        helper.assertValueEqual(loaded.amount(6, WATER), 2_500L, "water after loading the old format");
+        helper.assertValueEqual(loaded.amount(5, new KindKey<>(ResourceKinds.ITEM, (ItemKey) COBBLE)), 128L,
+                "cobblestone by kind key");
+        helper.assertValueEqual(loaded.keptKinds(5), 1, "the removed mod's item stays kept");
+        helper.assertValueEqual(loaded.kinds(5), 4, "kinds, kept included");
+        helper.assertValueEqual(loaded.homeDimension(5), "minecraft:overworld", "home after loading");
+        helper.assertValueEqual(loaded.homePos(5), 77L, "home position after loading");
+        CellStorage reference = new CellStorage();
+        long referenceId = reference.newId();
+        CellInventory fresh = mount(reference, referenceId, CellContent.ITEM_TYPE.get());
+        CellGameTests.insert(fresh, COBBLE, 128);
+        CellGameTests.insert(fresh, named, 3);
+        CellGameTests.insert(fresh, STONE, 40);
+        CellInventory cell = mount(loaded, 5, CellContent.ITEM_TYPE.get());
+        helper.assertValueEqual(cell.usedBytes(), fresh.usedBytes() + cell.keptBytes(), "bytes as a fresh cell's");
+
+        CompoundTag saved = (CompoundTag) codec.encodeStart(ops, loaded).getOrThrow();
+        helper.assertValueEqual(Nbt.getIntOr(saved, SaveFormat.VERSION_KEY, 0), 2, "saved at version 2");
+        ListTag savedKeys = Nbt.getListOrEmpty(contentsOf(saved, 5), "keys");
+        CompoundTag kept = KeptEntriesGameTests.unknownKey();
+        kept.putString("kind", "maxtech_lib:item");
+        helper.assertTrue(savedKeys.contains(kept), "the kept key in the kind key format: " + savedKeys);
+        for (Tag key : savedKeys) {
+            String kind = Nbt.getStringOr((CompoundTag) key, "kind", "");
+            helper.assertTrue(kind.equals("maxtech_lib:item"), "a saved item key of kind " + kind);
+        }
+        helper.assertValueEqual(Nbt
+                .getStringOr(Nbt.getCompoundOrEmpty(Nbt.getListOrEmpty(contentsOf(saved, 6), "keys"), 0), "kind", ""),
+                "maxtech_lib:fluid", "the saved water key's kind");
+        CellStorage again = codec.parse(ops, saved).getOrThrow();
+        helper.assertValueEqual(again.amount(5, COBBLE), 128L, "cobblestone after a second load");
+        helper.assertValueEqual(again.amount(5, named), 3L, "named diamonds after a second load");
+        helper.assertValueEqual(again.amount(6, WATER), 2_500L, "water after a second load");
+        helper.assertValueEqual(again.keptKinds(5), 1, "kept kinds after a second load");
+        helper.succeed();
+    }
+
+    /** The kind key format saves, loads and saves again to identical data, through the versioned codec. */
+    private static void roundTrip(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long items = storage.newId();
+        long fluids = storage.newId();
+        StackKey named = CellGameTests.named("round");
+        CellInventory itemCell = mount(storage, items, CellContent.ITEM_TYPE.get());
+        CellGameTests.insert(itemCell, COBBLE, 64);
+        CellGameTests.insert(itemCell, named, 2);
+        CellInventory fluidCell = mount(storage, fluids, CellContent.FLUID_TYPE.get());
+        CellGameTests.insert(fluidCell, WATER, 4_000);
+        Codec<CellStorage> codec = CellStorage.TYPE.codec();
+
+        CompoundTag saved = (CompoundTag) codec.encodeStart(ops, storage).getOrThrow();
+        List<KindKey<?>> savedKeys = new ArrayList<>();
+        for (Tag key : Nbt.getListOrEmpty(contentsOf(saved, items), "keys")) {
+            savedKeys.add(KindKey.CODEC.parse(ops, key).getOrThrow());
+        }
+        helper.assertTrue(
+                savedKeys.contains(new KindKey<>(ResourceKinds.ITEM, (ItemKey) COBBLE))
+                        && savedKeys.contains(new KindKey<>(ResourceKinds.ITEM, (ItemKey) named)),
+                "the saved keys are item kind keys: " + savedKeys);
+        CellStorage loaded = codec.parse(ops, saved).getOrThrow();
+        helper.assertValueEqual(loaded.amount(items, COBBLE), 64L, "cobblestone after a round trip");
+        helper.assertValueEqual(loaded.amount(items, named), 2L, "named diamonds after a round trip");
+        helper.assertValueEqual(loaded.amount(fluids, WATER), 4_000L, "water after a round trip");
+        helper.assertValueEqual(loaded.keptKinds(items), 0, "nothing kept");
+        helper.assertValueEqual(codec.encodeStart(ops, loaded).getOrThrow(), saved, "save, load, save");
+        CellInventory remounted = mount(loaded, items, CellContent.ITEM_TYPE.get());
+        CellGameTests.insert(remounted, COBBLE, 1);
+        CellGameTests.extract(remounted, COBBLE, 1);
+        helper.assertValueEqual(codec.encodeStart(ops, loaded).getOrThrow(), saved, "re-encoded from the counts");
+        helper.assertTrue(loaded.lastEncodedCells() > 0, "the cell was not encoded again");
+        helper.succeed();
+    }
+
+    /** A saved key of {@link #MISSING_KIND}. */
+    private static CompoundTag unknownKindKey() {
+        CompoundTag key = new CompoundTag();
+        key.putString("kind", MISSING_KIND);
+        key.putString("essence", "maxtech_missing:fire");
+        CompoundTag components = new CompoundTag();
+        components.putInt("maxtech_missing:purity", 3);
+        key.put("components", components);
+        return key;
+    }
+
+    /**
+     * A key of a kind no loaded mod registers loads as an unknown resource and stays in the cell as saved: in no view,
+     * never extracted or handed out, never counted as room (the cell takes nothing more), and written back byte for
+     * byte with its count, also after the rest of the cell changed.
+     */
+    private static void unknownKindKept(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        helper.assertTrue(KindKey.CODEC.parse(ops, unknownKindKey()).getOrThrow().isUnknown(),
+                "the key loads as an unknown resource");
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        CompoundTag cobbleKey = (CompoundTag) KindKey.CODEC
+                .encodeStart(ops, new KindKey<>(ResourceKinds.ITEM, (ItemKey) COBBLE)).getOrThrow();
+        ListTag keys = new ListTag();
+        keys.add(cobbleKey);
+        keys.add(unknownKindKey());
+        CompoundTag entry = entry(id, keys, new int[]{0, 1}, new long[]{50, UNKNOWN_COUNT});
+        storage.loadSavedCellForTests(ops, entry);
+        helper.assertValueEqual(storage.amount(id, COBBLE), 50L, "cobblestone next to the unknown kind");
+        helper.assertValueEqual(storage.keptKinds(id), 1, "the unknown kind is kept");
+        helper.assertValueEqual(storage.kinds(id), 2, "kinds, kept included");
+        Codec<CellStorage> codec = CellStorage.TYPE.codec();
+        CompoundTag saved = (CompoundTag) codec.encodeStart(ops, storage).getOrThrow();
+        helper.assertValueEqual(contentsOf(saved, id), Nbt.getCompoundOrEmpty(entry, "contents"),
+                "contents saved back byte for byte");
+
+        List<StackKey> handed = new ArrayList<>();
+        helper.assertTrue(storage.takeAll(id, (key, amount) -> handed.add(key)), "take all refused");
+        helper.assertValueEqual(handed, List.of(COBBLE), "only cobblestone handed out");
+        helper.assertValueEqual(storage.keptKinds(id), 1, "the unknown kind stays after take all");
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        List<StackKey> shown = new ArrayList<>();
+        cell.forEachStored((key, amount) -> shown.add(key));
+        helper.assertValueEqual(shown, List.of(), "the unknown kind is in no view");
+        helper.assertValueEqual(cell.keptKinds(), 1, "mounted kept kinds");
+        helper.assertValueEqual(cell.usedBytes(), Long.MAX_VALUE, "the unknown kind leaves no room");
+        helper.assertValueEqual(CellGameTests.insert(cell, STONE, 1), 0L, "an insert next to the unknown kind");
+        helper.assertValueEqual(CellGameTests.extract(cell, COBBLE, 1), 0L, "nothing else to extract");
+
+        CompoundTag after = (CompoundTag) codec.encodeStart(ops, storage).getOrThrow();
+        CompoundTag contents = contentsOf(after, id);
+        ListTag savedKeys = Nbt.getListOrEmpty(contents, "keys");
+        helper.assertValueEqual(savedKeys.size(), 1, "only the unknown kind is left");
+        helper.assertValueEqual(savedKeys.get(0), unknownKindKey(), "the unknown kind's key byte for byte");
+        helper.assertValueEqual(Nbt.getLongArray(contents, "counts").orElseThrow()[0], UNKNOWN_COUNT,
+                "the unknown kind's count");
+        CellStorage loaded = codec.parse(ops, after).getOrThrow();
+        helper.assertValueEqual(loaded.keptKinds(id), 1, "kept after a reload");
+        helper.assertValueEqual(contentsOf((CompoundTag) codec.encodeStart(ops, loaded).getOrThrow(), id), contents,
+                "save, load, save");
+        helper.succeed();
+    }
+
+    /**
+     * Inserts and extracts count exactly as before: only what fits moves, an aborted transaction changes nothing, and a
+     * key released by a save and its id reused by another key leaves neither reading the other's count.
+     */
+    private static void countsUnchanged(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        long total = cell.totalBytes();
+        helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 100), 100L, "cobblestone inserted");
+        try (Transaction transaction = Transaction.openRoot()) {
+            helper.assertValueEqual(cell.insert(STONE, 30, transaction), 30L, "stone in the aborted transaction");
+            helper.assertValueEqual(cell.extract(COBBLE, 60, transaction), 60L, "cobblestone in the aborted one");
+            try (Transaction nested = Transaction.open(transaction)) {
+                helper.assertValueEqual(cell.extract(COBBLE, 1_000, nested), 40L, "only what is held");
+                nested.commit();
+            }
+            helper.assertValueEqual(cell.amount(COBBLE), 0L, "cobblestone inside the transaction");
+        }
+        helper.assertValueEqual(cell.amount(COBBLE), 100L, "cobblestone after the abort");
+        helper.assertValueEqual(cell.amount(STONE), 0L, "stone after the abort");
+        long used = cell.usedBytes();
+        long fits = CellGameTests.insert(cell, STONE, Long.MAX_VALUE / 2);
+        helper.assertTrue(fits > 0 && cell.usedBytes() <= total, "stone fills the cell: " + fits);
+        helper.assertValueEqual(CellGameTests.insert(cell, STONE, 1_000_000), 0L, "a full cell takes no more");
+        helper.assertValueEqual(CellGameTests.extract(cell, STONE, fits), fits, "all the stone back out");
+        helper.assertValueEqual(cell.usedBytes(), used, "bytes after the stone left");
+
+        helper.assertValueEqual(CellGameTests.extract(cell, COBBLE, 100), 100L, "cobblestone out");
+        // The save releases cobblestone's id; dirt may get it next.
+        CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
+        StackKey dirt = ItemKey.of(Items.DIRT);
+        helper.assertValueEqual(CellGameTests.insert(cell, dirt, 7), 7L, "dirt inserted");
+        helper.assertValueEqual(cell.amount(COBBLE), 0L, "cobblestone does not read dirt's count");
+        helper.assertValueEqual(cell.amount(STONE), 0L, "stone does not read dirt's count");
+        helper.assertValueEqual(cell.amount(dirt), 7L, "dirt");
+        helper.assertValueEqual(CellGameTests.extract(cell, COBBLE, 7), 0L, "cobblestone does not take dirt");
+        helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 5), 5L, "cobblestone again");
+        helper.assertValueEqual(cell.amount(dirt), 7L, "dirt next to cobblestone");
+        helper.assertValueEqual(cell.amount(COBBLE), 5L, "cobblestone next to dirt");
+        helper.succeed();
+    }
+}

@@ -10,6 +10,8 @@ import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -38,6 +40,8 @@ public final class StorageSaveFormats {
             ResourceLocation.fromNamespaceAndPath("maxtech_storage", "lithograph"),
             ResourceLocation.fromNamespaceAndPath("maxtech_storage", "fabricator"),
             ResourceLocation.fromNamespaceAndPath("maxtech_storage", "assembler"));
+    /** The field a saved resource key names its kind in. */
+    private static final String KIND = "kind";
     /** The saved energy key of {@link #FE_HOLDERS}. */
     static final String ENERGY = "energy";
     /**
@@ -105,6 +109,15 @@ public final class StorageSaveFormats {
      * The stamp makes it run once. Other block entities pass through.
      */
     public static final MigrationStep FE_TO_MU = StorageSaveFormats::feToMu;
+    /** The cell storage's saved data ({@code data/maxtech_storage/cells.dat}). */
+    static final ResourceLocation CELLS = ResourceLocation.fromNamespaceAndPath("maxtech_storage", "cells");
+    /**
+     * Saved data version 1 to 2 (ADR-0017): the cell storage saves its keys as Lib's kind keys. A key's {@code kind}
+     * names the resource kind's id ({@code maxtech_lib:item}, {@code maxtech_lib:fluid}) instead of {@code item} or
+     * {@code fluid}; its other fields stay. Keys of a removed mod's item change the same way and stay kept. Other saved
+     * data passes through.
+     */
+    public static final MigrationStep CELL_KEYS_TO_KIND_KEYS = StorageSaveFormats::cellKeysToKindKeys;
     /** Every Storage block entity: devices, machines, chests and workbenches. Kind: the block entity type id. */
     public static final SaveFormat BLOCK_ENTITIES = SaveFormat.builder("maxtech_storage:block_entities")
             .step(CONTROLLER_CLUSTER_TO_MULTIBLOCK).step(CONTROLLER_MODULES_TO_CARDS)
@@ -113,11 +126,48 @@ public final class StorageSaveFormats {
     /** The parts in a storage cable (terminals, ports, switches), each saved apart. Kind: the part type id. */
     public static final SaveFormat CABLE_PARTS = SaveFormat.builder("maxtech_storage:cable_parts").build();
     /** Storage's level saved data: cells, network names and snapshots, crafting jobs and the rest. Kind: its id. */
-    public static final SaveFormat SAVED_DATA = SaveFormat.builder("maxtech_storage:saved_data").build();
+    public static final SaveFormat SAVED_DATA = SaveFormat.builder("maxtech_storage:saved_data")
+            .step(CELL_KEYS_TO_KIND_KEYS).build();
     /** Item data components saved as maps (a storage cell's parts and id). Kind: the component id. */
     public static final SaveFormat ITEMS = SaveFormat.builder("maxtech_storage:items").build();
 
     private StorageSaveFormats() {
+    }
+
+    /**
+     * A saved key in the kind key format: for a {@code StackKey.CODEC} tag (its {@code kind} is {@code item} or
+     * {@code fluid}) a copy naming the kind's id, for any other tag the tag itself. Pure; shared by
+     * {@link #CELL_KEYS_TO_KIND_KEYS} and the cells' key decoder, which also gets keys without a version (test hooks).
+     */
+    public static CompoundTag stackKeyToKindKey(CompoundTag key) {
+        String id = switch (Nbt.getStringOr(key, KIND, "")) {
+            case "item" -> "maxtech_lib:item";
+            case "fluid" -> "maxtech_lib:fluid";
+            default -> "";
+        };
+        if (id.isEmpty()) {
+            return key;
+        }
+        CompoundTag copy = key.copy();
+        copy.putString(KIND, id);
+        return copy;
+    }
+
+    private static CompoundTag cellKeysToKindKeys(ResourceLocation kind, CompoundTag tag) {
+        if (!kind.equals(CELLS)) {
+            return tag;
+        }
+        for (Tag cell : Nbt.getListOrEmpty(tag, "cells")) {
+            if (cell instanceof CompoundTag entry && entry.get("contents") instanceof CompoundTag contents
+                    && contents.get("keys") instanceof ListTag keys) {
+                for (int i = 0; i < keys.size(); i++) {
+                    if (keys.get(i) instanceof CompoundTag key) {
+                        keys.set(i, stackKeyToKindKey(key));
+                    }
+                }
+            }
+        }
+        return tag;
     }
 
     private static CompoundTag controllerToMultiblock(ResourceLocation kind, CompoundTag tag) {
