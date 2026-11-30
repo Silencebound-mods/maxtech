@@ -18,8 +18,8 @@ import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * {@code standalone.json} gives every server config value of Farms a default, and neither built-in preset names a value
- * no config defines. A new option without a preset entry fails here instead of at the next server start.
+ * Every server config value of Farms has a value in every built-in preset, and neither built-in preset names a value no
+ * config defines. A new option without a preset entry fails here instead of at the next server start.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class PresetGameTests {
