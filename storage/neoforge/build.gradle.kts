@@ -28,8 +28,18 @@ dependencies {
         runtimeOnly(libs.rhino)
     }
     // FTB Teams is compiled against only, as Lib's optional compat; Storage's own compat packages for it (and for
-    // Curios, CC: Tweaked) are not on 1.21.1 yet, so those mods do not join its dev runs.
+    // CC: Tweaked) are not on 1.21.1 yet, so those mods do not join its dev runs.
     compileOnly(libs.ftb.teams.neoforge) { isTransitive = false }
+    // Curios is optional (compat.curios: gadgets in accessory slots); compiled against only, never bundled. It joins the
+    // dev runs only with withCurios=true, for trying the gadgets in its slots by hand and for the curios_* GameTests
+    // (-PwithCurios=true; on 1.21.1 -Pgametest picks a namespace only, so that run is Storage's whole suite with Curios
+    // loaded); never the jar, datagen or CI.
+    compileOnly(libs.curios)
+    val withCurios = providers.gradleProperty("withCurios").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withCurios) {
+        runtimeOnly(libs.curios)
+    }
     // JEI and Jade join the dev runs; never the jar.
     // With withRei=true, REI (plus the Architectury and Cloth Config it requires) replaces JEI in the dev runs, since two
     // viewers would draw their overlays over each other. Never GameTest or datagen, never the jar.

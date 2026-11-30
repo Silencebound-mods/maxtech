@@ -1400,7 +1400,22 @@ Parts, by topic. A new section goes at the end of the part it fits:
 - `storage/neoforge` adds them as `runtimeOnly` only when the Gradle property `withFtbChunks` is `true` (never for GameTest or runData tasks), so they join that project's client, server and GameTest runs only with `-PwithFtbChunks=true` (MDG has no per-run classpath for 26.1, see `SKILL.md`). Without the property the runtime classpath has no FTB artifact. `runtimeOnly` in a `neoforge` project reaches neither the jar nor a POM.
 - How to test claims: `./gradlew :storage:neoforge:runClient -PwithFtbChunks=true`, claim chunks with FTB Chunks' map screen, then point a port, sensor or pattern provider owned by a second player (or with `claims.checkUnowned`) at a container in the claim; it shows "Blocked by a land claim" in Jade and its screen. The server reached "Done" with FTB Chunks 26.1.2.8, FTB Library 26.1.2.9 and FTB Teams 26.1.2.4 loaded beside Storage and Lib.
 
-## Curios and carried gadgets (2026-10-09; verified in the Curios 15.0.0+26.1.2 sources jar, by `runData`, the `carried_*` GameTests and `curios_gadgets_in_slots` with `-PwithCurios=true`)
+## Curios on 1.21.1 (2026-11-30; verified in the curios-neoforge 9.6.1+1.21.1 sources jar, by `runData` and `curios_gadgets_in_slots` with `-PwithCurios=true`)
+
+- Newest Curios for 1.21.1 NeoForge: 9.6.1+1.21.1 (Modrinth `maven.modrinth:curios:9.6.1+1.21.1`; the sources jar is at
+  `maven.theillusivec4.top/top/theillusivec4/curios/curios-neoforge/9.6.1+1.21.1/`). Mod id `curios`.
+- Same API and data format as the 26.1 section below, except: there is no `CuriosSlotTypes`; use
+  `CuriosApi.getItemStackSlots(stack, level)` (a `Map<String, ISlotType>` by slot id). `CuriosCapability.INVENTORY`,
+  `ICuriosItemHandler.getCurios()/getStacksHandler/setEquippedCurio/reset`, `ICurioStacksHandler.getStacks()/getActiveStates()`
+  exist unchanged. Item tags live at `data/curios/tags/item/<slot>.json`, entity slots at
+  `data/<ns>/curios/entities/<name>.json` (unchanged).
+- Datagen on 1.21.1: `JsonCodecProvider` takes a `PackType` and an `ExistingFileHelper`; the item tags use
+  `IntrinsicHolderTagsProvider<Item>`.
+- With `-PwithCurios=true` on 1.21.1 the whole Storage suite runs with Curios loaded (`-Pgametest` takes a namespace
+  only): 11 tests that use mock players fail with `Payload curios:sync_data may not be sent to the client!`;
+  `curios_gadgets_in_slots` passes. CI never has Curios.
+
+## Curios and carried gadgets (26.1; 2026-10-09; verified in the Curios 15.0.0+26.1.2 sources jar, by `runData`, the `carried_*` GameTests and `curios_gadgets_in_slots` with `-PwithCurios=true`)
 
 - Curios for 26.1.2 is `maven.modrinth:curios:15.0.0+26.1.2` (Modrinth's maven, already allowed for `maven.modrinth`
   in `settings.gradle.kts`); LGPL-3.0-or-later, mod id `curios`, needs NeoForge `[26.1.0.0,)`. Its `-api` and
