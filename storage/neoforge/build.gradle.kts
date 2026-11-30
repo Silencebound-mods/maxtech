@@ -64,7 +64,7 @@ dependencies {
     if (withBuildingGadgets) {
         runtimeOnly(buildingGadgets)
     }
-    // JEI and Jade join the dev runs; never the jar.
+    // JEI and Jade join the dev runs (JEI not with withRei or withEmi); never the jar.
     // With withRei=true, REI (plus the Architectury and Cloth Config it requires) replaces JEI in the dev runs, since two
     // viewers would draw their overlays over each other. Never GameTest or datagen, never the jar.
     val withRei = providers.gradleProperty("withRei").map { it.trim().toBoolean() }.getOrElse(false) &&
@@ -73,7 +73,8 @@ dependencies {
         runtimeOnly(libs.rei.neoforge)
         runtimeOnly(libs.architectury.neoforge)
         runtimeOnly(libs.cloth.config.neoforge)
-    } else {
+    } else if (!providers.gradleProperty("withEmi").map { it.trim().toBoolean() }.getOrElse(false)) {
+        // withEmi=true leaves JEI out too: EMI would load JEI's plugins a second time through its JEI bridge.
         runtimeOnly(libs.jei.neoforge)
     }
     runtimeOnly(libs.jade.neoforge)

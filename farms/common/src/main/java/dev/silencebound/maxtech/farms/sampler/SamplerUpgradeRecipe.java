@@ -106,7 +106,7 @@ public final class SamplerUpgradeRecipe extends CustomRecipe {
                 ItemStack result = new ItemStack(FarmsContent.SAMPLER.get());
                 SamplerUpgrades.setTier(result, kind, tier);
                 ResourceLocation id = MaxtechFarms
-                        .id("sampler_upgrade/" + kind.name().toLowerCase(Locale.ROOT) + "_" + tier);
+                        .id("/sampler_upgrade/" + kind.name().toLowerCase(Locale.ROOT) + "_" + tier);
                 displays.add(new Display(id, new ItemStack(FarmsContent.SAMPLER.get()),
                         new ItemStack(FarmsContent.upgrade(kind, tier).get()), result));
             }
