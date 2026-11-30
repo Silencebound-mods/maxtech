@@ -92,7 +92,6 @@ public final class FarmsServerConfig {
     private static final Supplier<VirtualKills.Mode> DROPS_VIRTUAL_KILLS;
     private static final IntSupplier TRAITS_GROWTH_AT_10;
     private static final IntSupplier TRAITS_STRENGTH_AT_10;
-    private static final IntSupplier LIMITS_DIMINISHING;
     private static final IntSupplier LIMITS_MAX_VATS;
     private static final IntSupplier LIMITS_MIN_CYCLE_SECONDS;
     private static final DoubleSupplier LIMITS_YIELD_MULTIPLIER;
@@ -280,10 +279,6 @@ public final class FarmsServerConfig {
                 .defineInRange("strengthPercentAt10", CONFIG.intDefault("traits.strengthPercentAt10"), 0, 100);
         BUILDER.pop();
         BUILDER.push("limits");
-        LIMITS_DIMINISHING = BUILDER.comment("Server limit, off at 100: each further gel vat of a lab on the same mob"
-                + " yields this percent of the one before, so with 80 the second yields 80 %, the third 64 % and a lab"
-                + " gets at most five vats' worth of one mob.")
-                .defineInRange("diminishingPercent", CONFIG.intDefault("limits.diminishingPercent"), 1, 100);
         LIMITS_MAX_VATS = BUILDER
                 .comment("Server limit, off at 0: most gel vats one lab rolls; further vats show that the lab is full.")
                 .defineInRange("maxVatsPerLab", CONFIG.intDefault("limits.maxVatsPerLab"), 0, 100_000);
@@ -348,14 +343,6 @@ public final class FarmsServerConfig {
     /** Vials one vial recipe makes ({@code sampler.vialsPerCraft}); the preset default while none is loaded. */
     public static int samplerVialsPerCraft() {
         return loadedInt(SAMPLER_VIALS_PER_CRAFT, "sampler.vialsPerCraft");
-    }
-
-    /**
-     * Yield in percent of each further gel vat of a lab on the same mob, of the vat before
-     * ({@code limits.diminishingPercent}); 100 is off.
-     */
-    public static int limitsDiminishingPercent() {
-        return loadedInt(LIMITS_DIMINISHING, "limits.diminishingPercent");
     }
 
     /** Most gel vats one lab rolls ({@code limits.maxVatsPerLab}); 0 is no limit. */

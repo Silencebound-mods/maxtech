@@ -68,10 +68,9 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * Server limits (Farms PRD 9; all off by default, read once per pass): a lab rolls only its first
  * {@code limits.maxVatsPerLab} vats; no cycle is shorter than {@code limits.minCycleSeconds}; a success's kills are
- * scaled by {@code limits.yieldMultiplier} and, for the second and later vat of the lab on the same mob, by
- * {@code limits.diminishingPercent} once per such vat before it ({@link CycleNumbers#yieldBasisPoints}), the cost
- * unchanged; {@code limits.xpDrops} stores each kill's vanilla experience in the hub, and
- * {@code limits.playerKillDrops} off turns the player-kill upgrades off.
+ * scaled by {@code limits.yieldMultiplier} ({@link CycleNumbers#yieldBasisPoints}), the cost unchanged;
+ * {@code limits.xpDrops} stores each kill's vanilla experience in the hub, and {@code limits.playerKillDrops} off turns
+ * the player-kill upgrades off.
  */
 public final class LabRolls extends ScheduledTask {
     private final LabNetwork lab;
@@ -96,7 +95,6 @@ public final class LabRolls extends ScheduledTask {
     /** The server limits, read once per pass. */
     private int maxVats;
     private int floorTicks;
-    private int diminishing = 100;
     private long baseYield = CycleNumbers.CERTAIN_YIELD;
     private double yieldMultiplier = 1.0;
     private boolean xpDrops;
@@ -261,9 +259,8 @@ public final class LabRolls extends ScheduledTask {
     private void readLimits() {
         maxVats = FarmsServerConfig.limitsMaxVatsPerLab();
         floorTicks = FarmsServerConfig.limitsMinCycleTicks();
-        diminishing = FarmsServerConfig.limitsDiminishingPercent();
         yieldMultiplier = FarmsServerConfig.limitsYieldMultiplier();
-        baseYield = CycleNumbers.yieldBasisPoints(yieldMultiplier, 100, 0);
+        baseYield = CycleNumbers.yieldBasisPoints(yieldMultiplier);
         xpDrops = FarmsServerConfig.limitsXpDrops();
         playerKillDrops = FarmsServerConfig.limitsPlayerKillDrops();
     }
@@ -403,7 +400,7 @@ public final class LabRolls extends ScheduledTask {
         }
         // A vat's batch kills are one slice: they roll in this pass, however many there are.
         // The yield limits multiply a vat's rolls: each whole multiple above one is another slice.
-        int slices = baseYield <= CycleNumbers.CERTAIN_YIELD && diminishing >= 100 ? paid.size() : slices();
+        int slices = baseYield <= CycleNumbers.CERTAIN_YIELD ? paid.size() : slices();
         group.spendOps(slices);
         slicesSpent += slices;
         if (hub.energy().stored() < muCost) {
@@ -480,21 +477,10 @@ public final class LabRolls extends ScheduledTask {
         open.clear();
     }
 
-    /** {@code vat}'s yield in basis points of its kills under the server limits; 10 000 with them off. */
-    private long yieldOf(GelVatBlockEntity vat) {
-        if (diminishing >= 100) {
-            return baseYield;
-        }
-        return CycleNumbers.yieldBasisPoints(yieldMultiplier, diminishing, vat.sameMobRank());
-    }
-
     /** Task slices of the paid vats under the yield limits: one per vat and one per whole multiple above one. */
     private int slices() {
-        long slices = 0;
-        for (int i = 0; i < paid.size(); i++) {
-            long yield = yieldOf(paid.get(i));
-            slices += Math.max(1, (yield + CycleNumbers.CERTAIN_YIELD - 1) / CycleNumbers.CERTAIN_YIELD);
-        }
+        long slices = (long) paid.size()
+                * Math.max(1, (baseYield + CycleNumbers.CERTAIN_YIELD - 1) / CycleNumbers.CERTAIN_YIELD);
         return (int) Math.min(slices, Integer.MAX_VALUE);
     }
 
@@ -514,7 +500,7 @@ public final class LabRolls extends ScheduledTask {
         }
         // A missing table is LootTable.EMPTY, which rolls nothing.
         DropTiers.Tables tiers = DropTiers.of(level, key, level.getServer().reloadableRegistries().getLootTable(key));
-        int kills = CycleNumbers.scaledKills(vat.kills(), yieldOf(vat), random);
+        int kills = CycleNumbers.scaledKills(vat.kills(), baseYield, random);
         if (kills <= 0) {
             return;
         }
