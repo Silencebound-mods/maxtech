@@ -10,7 +10,9 @@ import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
 import dev.silencebound.maxtech.lib.neoforge.compat.ftbteams.FtbTeamsCompat;
 import dev.silencebound.maxtech.lib.neoforge.transfer.ResourceHandlerBridge;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 
@@ -21,6 +23,8 @@ public final class MaxtechLibNeoForge {
 
     public MaxtechLibNeoForge() {
         MaxtechLib.init();
+        // saved data writes join the IO worker chain the game's own saved data uses, which a stopping server waits for
+        SavedDataFiles.useWriteQueue(IOUtilities::withIOWorker);
         Handlers.install(new LibHandlerBridge());
         // Toolkit menu layouts throw on problems in dev runs only (MenuDefinition).
         LibMenus menus = new LibMenus(!FMLEnvironment.production);
