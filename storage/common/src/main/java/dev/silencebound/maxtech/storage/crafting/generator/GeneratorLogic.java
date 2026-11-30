@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.generator;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -299,7 +300,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
     }
 
     @Override
-    public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
+    public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
         return false;
     }
 
@@ -340,7 +341,7 @@ public final class GeneratorLogic implements PatternProvider, GeneratorSource {
             stuck = null;
             orders.fill(moved);
             saved.run();
-            CraftingDeliveries.delivered(transfer.network(), key, moved);
+            CraftingDeliveries.delivered(transfer.network(), transfer.kindKey(key), moved);
             if (orders.isEmpty()) {
                 signal.apply(false);
                 return StorageTask.WAIT;

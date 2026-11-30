@@ -3256,6 +3256,15 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return found;
     }
 
+    /**
+     * The index's interned key equal to {@code key}, or {@code key} itself when the network holds none of it; one map
+     * lookup, no allocation. Moves with the interned key find its id without a second lookup.
+     */
+    public KindKey<?> interned(KindKey<?> key) {
+        KindKey<?> found = index.kindKey(index.rawId(key));
+        return found != null ? found : key;
+    }
+
     /** The key {@link #kindKey(StackKey)} handed out last and its id (-1 when it was not interned). */
     private @Nullable KindKey<?> lastLookedUp;
     private int lastLookedUpId = -1;

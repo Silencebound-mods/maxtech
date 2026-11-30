@@ -1,9 +1,11 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.crafting.provider.CraftingDeliveries;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import net.minecraft.server.level.ServerLevel;
 // PLATFORM-LEAK: counted outputs leave storage in NeoForge's transfer transaction (PRD 7.2, cache is a view).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -23,11 +25,13 @@ public final class CraftingOutputs implements CraftingDeliveries.Listener {
     private CraftingOutputs() {
     }
 
+    // Jobs count stack keys until KindKey part c2; no job waits for any other kind.
     @Override
-    public boolean expects(NetworkState network, StackKey key) {
+    public boolean expects(NetworkState network, KindKey<?> delivered) {
         ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
-        if (runs.all().isEmpty()) {
+        StackKey key = StorageKeys.stack(delivered);
+        if (runs.all().isEmpty() || key == null) {
             return false;
         }
         CraftingJobs jobs = CraftingJobs.get(level);
@@ -42,10 +46,11 @@ public final class CraftingOutputs implements CraftingDeliveries.Listener {
 
     /** O(1) while the level has no unfinished job. */
     @Override
-    public void delivered(NetworkState network, StackKey key, long amount) {
+    public void delivered(NetworkState network, KindKey<?> delivered, long amount) {
         ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
-        if (runs.all().isEmpty() || amount <= 0) {
+        StackKey key = StorageKeys.stack(delivered);
+        if (runs.all().isEmpty() || amount <= 0 || key == null) {
             return;
         }
         CraftingJobs jobs = CraftingJobs.get(level);

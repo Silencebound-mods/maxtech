@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -31,6 +32,7 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.redstone.RedstoneSignal;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
@@ -157,11 +159,14 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                         .apply(instance, Batch::new));
     }
 
-    /** One output key still expected, for saving. */
-    record Expected(StackKey key, long amount) {
+    /**
+     * One output key still expected, for saving. Keys saved before they were kind keys load through
+     * {@link StorageKeys#CODEC}.
+     */
+    record Expected(KindKey<?> key, long amount) {
         static final Codec<Expected> CODEC = RecordCodecBuilder
                 .create(instance -> instance
-                        .group(StackKey.CODEC.fieldOf("key").forGetter(Expected::key),
+                        .group(StorageKeys.CODEC.fieldOf("key").forGetter(Expected::key),
                                 Codec.LONG.fieldOf("amount").forGetter(Expected::amount))
                         .apply(instance, Expected::new));
     }
@@ -170,10 +175,10 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      * A returned input of a processing batch (M7C item 3) to take back once the batch's outputs are in: from the
      * machine's output face, else from the face it went into.
      */
-    record Returned(StackKey key, long amount, Direction face) {
+    record Returned(KindKey<?> key, long amount, Direction face) {
         static final Codec<Returned> CODEC = RecordCodecBuilder
                 .create(instance -> instance
-                        .group(StackKey.CODEC.fieldOf("key").forGetter(Returned::key),
+                        .group(StorageKeys.CODEC.fieldOf("key").forGetter(Returned::key),
                                 Codec.LONG.fieldOf("amount").forGetter(Returned::amount),
                                 Direction.CODEC.fieldOf("face").forGetter(Returned::face))
                         .apply(instance, Returned::new));
@@ -198,9 +203,9 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     private List<Tag> keptChanceExpected = List.of();
     private List<Tag> keptReturns = List.of();
     /** Guaranteed outputs still due from the batches pushed, by key; never more than they declared. */
-    private final Object2LongOpenHashMap<StackKey> expected = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<KindKey<?>> expected = new Object2LongOpenHashMap<>();
     /** Chance outputs that may still come while a batch is in flight; dropped once none is. */
-    private final Object2LongOpenHashMap<StackKey> chanceExpected = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<KindKey<?>> chanceExpected = new Object2LongOpenHashMap<>();
     /**
      * Game time until which guaranteed byproducts are still pulled after the last batch's main output came (M7C item
      * 3), -1 while a batch is in flight or before the first pull after it.
@@ -227,12 +232,12 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     /** Pulse mode: a batch went and no rising edge came since. */
     private boolean awaitingPulse;
     /** Result mode: the main output the last batch owes before the next may go, or null while unlocked. */
-    private @Nullable StackKey resultKey;
+    private @Nullable KindKey<?> resultKey;
     private long resultOwed;
     /** Set by an output pass when the network could operate but took nothing. */
     private boolean refused;
     /** What the last item output operation moved, credited once it committed; reused by every pass. */
-    private final OperationMoves<StackKey> outputMoves = new OperationMoves<>();
+    private final OperationMoves<KindKey<?>> outputMoves = new OperationMoves<>();
     private int usable = BASE_SLOTS;
     private int inFlight;
     private long lastProgress;
@@ -408,7 +413,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      * {@code amount} of {@code key} entered the network (a {@link CraftingDeliveries} report): counts against the main
      * output a result lock waits for; every provider that waits for the key counts the whole report, as in AE2.
      */
-    void resultDelivered(StackKey key, long amount) {
+    void resultDelivered(KindKey<?> key, long amount) {
         if (amount <= 0 || !awaitsResult(key)) {
             return;
         }
@@ -422,8 +427,8 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /** Whether a result lock waits for {@code key}. */
-    boolean awaitsResult(StackKey key) {
-        StackKey waiting = resultKey;
+    boolean awaitsResult(KindKey<?> key) {
+        KindKey<?> waiting = resultKey;
         return waiting != null && waiting.equals(key);
     }
 
@@ -711,7 +716,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
             if (resource.isEmpty() || handler.getAmountAsLong(i) <= 0) {
                 continue;
             }
-            StackKey key = StackKeys.of(resource);
+            KindKey<?> key = StorageKeys.of(resource);
             for (PatternInput input : pattern.inputs()) {
                 if (input.ingredient().matches(key)) {
                     return true;
@@ -726,7 +731,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      * any open transaction: it commits its own.
      */
     @Override
-    public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
+    public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
         if (crafts < 1 || !canAccept(pattern)) {
             return false;
         }
@@ -747,7 +752,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
             }
         } else {
             CraftingPattern filled = PatternFaces.fill(pattern, rule());
-            StackKey[] keys = insertAll(filled, crafts, inputs);
+            KindKey<?>[] keys = insertAll(filled, crafts, inputs);
             pushed = keys != null;
             if (keys != null) {
                 pushed(pattern, crafts, current.getGameTime());
@@ -764,8 +769,8 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /** Puts the batch's inputs into their faces in one transaction; the key used for each input, or null for none. */
-    private StackKey @Nullable [] insertAll(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
-        StackKey[] keys = InputAssignment.assign(pattern, crafts, inputs);
+    private KindKey<?> @Nullable [] insertAll(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
+        KindKey<?>[] keys = InputAssignment.assign(pattern, crafts, inputs);
         if (keys == null) {
             return null;
         }
@@ -777,7 +782,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                     return null;
                 }
                 Direction face = input.face().orElse(providerFace());
-                int put = switch (keys[i]) {
+                int put = switch (keys[i].key()) {
                     case ItemKey item -> {
                         ResourceHandler<ItemResource> handler = items(face);
                         yield handler == null ? 0 : handler.insert(StackKeys.toResource(item), (int) need, root);
@@ -786,6 +791,8 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                         ResourceHandler<FluidResource> handler = fluids(face);
                         yield handler == null ? 0 : handler.insert(StackKeys.toResource(fluid), (int) need, root);
                     }
+                    // Only items and fluids reach a machine; the batch is refused whole.
+                    default -> -1;
                 };
                 if (put != need) {
                     return null;
@@ -801,7 +808,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
      * pattern lists as an output too is taken back the same way and no longer expected as an output, so the provider
      * never pulls it out of the machine while the craft still needs it.
      */
-    private void expectReturns(CraftingPattern pattern, int crafts, StackKey[] keys) {
+    private void expectReturns(CraftingPattern pattern, int crafts, KindKey<?>[] keys) {
         for (int i = 0; i < keys.length; i++) {
             if (!PatternReturns.returned(pattern, i)) {
                 continue;
@@ -809,7 +816,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
             long amount = InputAssignment.need(pattern, i, crafts);
             int catalyst = PatternReturns.catalystOutput(pattern, i);
             if (catalyst >= 0) {
-                StackKey output = pattern.outputs().get(catalyst).key();
+                KindKey<?> output = pattern.outputs().get(catalyst).key();
                 long left = expected.getLong(output) - amount;
                 if (left > 0) {
                     expected.put(output, left);
@@ -957,8 +964,13 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         return core == null || core.isEmpty();
     }
 
-    /** How much of {@code key} the provider still means to take back as a returned input; for tests. */
+    /** {@link #returnOwed(KindKey)} for a stack key; for tests until KindKey part e. */
     public long returnOwed(StackKey key) {
+        return returnOwed(StorageKeys.of(key));
+    }
+
+    /** How much of {@code key} the provider still means to take back as a returned input; for tests. */
+    public long returnOwed(KindKey<?> key) {
         long total = 0;
         for (int i = 0; i < returns.size(); i++) {
             if (returns.get(i).key().equals(key)) {
@@ -991,14 +1003,15 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /** Moves up to {@code amount} of {@code key} from {@code face} of the machine into the network; returns it. */
-    private long pullKey(StackKey key, long amount, Direction face, StorageTransfer transfer) {
-        return switch (key) {
+    private long pullKey(KindKey<?> key, long amount, Direction face, StorageTransfer transfer) {
+        return switch (key.key()) {
             case ItemKey item -> pullKey(items(face), key, amount, transfer);
             case FluidKey fluid -> pullKey(fluids(face), key, amount, transfer);
+            default -> 0;
         };
     }
 
-    private static <T extends Resource> long pullKey(@Nullable ResourceHandler<T> handler, StackKey key, long amount,
+    private static <T extends Resource> long pullKey(@Nullable ResourceHandler<T> handler, KindKey<?> key, long amount,
             StorageTransfer transfer) {
         if (handler == null) {
             return 0;
@@ -1006,7 +1019,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         long total = 0;
         for (int i = 0; i < handler.size() && total < amount; i++) {
             T resource = handler.getResource(i);
-            if (resource.isEmpty() || handler.getAmountAsLong(i) <= 0 || !StackKeys.of(resource).equals(key)) {
+            if (resource.isEmpty() || handler.getAmountAsLong(i) <= 0 || !StackKeys.of(resource).equals(key.key())) {
                 continue;
             }
             long want = Math.min(Math.min(handler.getAmountAsLong(i), amount - total),
@@ -1105,7 +1118,8 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
             if (resource.isEmpty() || amount <= 0) {
                 continue;
             }
-            StackKey key = StackKeys.of(resource);
+            // The network's interned key: no kind key per slot for what the network holds.
+            KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
             long want = everything ? amount : Math.min(amount, expected.getLong(key) + chanceExpected.getLong(key));
             want = Math.min(Math.min(want, transfer.batchLimit(key.kind())), Integer.MAX_VALUE);
             if (want <= 0) {
@@ -1153,7 +1167,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
                         if (resource.isEmpty() || amount <= 0) {
                             continue;
                         }
-                        StackKey key = StackKeys.of(resource);
+                        KindKey<?> key = transfer.kindKey(StackKeys.of(resource));
                         // What this operation took of the key already counts against what is expected of it.
                         long want = everything
                                 ? amount
@@ -1198,7 +1212,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /** One slot's share of {@link #pullItems} in a transaction nested in {@code root}; what it moved. */
-    private static <T extends Resource> long movePart(ResourceHandler<T> handler, int index, T resource, StackKey key,
+    private static <T extends Resource> long movePart(ResourceHandler<T> handler, int index, T resource, KindKey<?> key,
             int amount, StorageTransfer transfer, Transaction root) {
         try (Transaction part = Transaction.open(root)) {
             long stored = transfer.insert(key, amount, part);
@@ -1215,7 +1229,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     }
 
     /** One operation: into the network first, then exactly that much out of the machine, or nothing. */
-    private static <T extends Resource> long move(ResourceHandler<T> handler, int index, T resource, StackKey key,
+    private static <T extends Resource> long move(ResourceHandler<T> handler, int index, T resource, KindKey<?> key,
             int amount, StorageTransfer transfer) {
         try (Transaction root = Transaction.openRoot()) {
             long stored = transfer.insert(key, amount, root);
@@ -1234,7 +1248,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     /**
      * Counts {@code amount} of {@code key} against the expected outputs and the batches' main outputs, oldest first.
      */
-    private void credit(StackKey key, long amount) {
+    private void credit(KindKey<?> key, long amount) {
         long fromGuaranteed = Math.min(amount, expected.getLong(key));
         reduce(expected, key, fromGuaranteed);
         reduce(chanceExpected, key, amount - fromGuaranteed);
@@ -1264,7 +1278,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         }
     }
 
-    private static void reduce(Object2LongOpenHashMap<StackKey> map, StackKey key, long amount) {
+    private static void reduce(Object2LongOpenHashMap<KindKey<?>> map, KindKey<?> key, long amount) {
         if (amount <= 0) {
             return;
         }
@@ -1289,7 +1303,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         if (awaitingPulse) {
             output.putBoolean(LOCK_PULSE, true);
         }
-        StackKey waiting = resultKey;
+        KindKey<?> waiting = resultKey;
         if (waiting != null) {
             output.store(LOCK_RESULT, Expected.CODEC, new Expected(waiting, resultOwed));
         }
@@ -1304,10 +1318,10 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         }
     }
 
-    private static void store(ValueOutput output, String name, Object2LongOpenHashMap<StackKey> map, List<Tag> kept) {
+    private static void store(ValueOutput output, String name, Object2LongOpenHashMap<KindKey<?>> map, List<Tag> kept) {
         if (!map.isEmpty() || !kept.isEmpty()) {
             List<Expected> keys = new ArrayList<>(map.size());
-            for (Object2LongMap.Entry<StackKey> entry : map.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : map.object2LongEntrySet()) {
                 keys.add(new Expected(entry.getKey(), entry.getLongValue()));
             }
             output.store(name, EXPECTED_CODEC, KeptList.of(keys, kept));

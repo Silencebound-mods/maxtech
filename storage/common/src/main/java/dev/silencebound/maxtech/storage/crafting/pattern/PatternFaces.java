@@ -113,7 +113,7 @@ public final class PatternFaces {
     }
 
     private static boolean sideInput(PatternIngredient ingredient) {
-        if (ingredient instanceof PatternIngredient.Exact(ItemKey key)) {
+        if (ingredient instanceof PatternIngredient.Exact exact && exact.key().key() instanceof ItemKey key) {
             Item item = key.item();
             return item instanceof PotionItem || item.equals(Items.GLASS_BOTTLE) || item.equals(Items.BLAZE_POWDER);
         }

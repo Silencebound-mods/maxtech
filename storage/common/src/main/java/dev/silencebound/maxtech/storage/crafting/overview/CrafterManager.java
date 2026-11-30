@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import dev.silencebound.maxtech.storage.terminal.RemoteCost;
 import dev.silencebound.maxtech.storage.terminal.TerminalSource;
@@ -292,7 +293,10 @@ public final class CrafterManager {
         List<CraftingPattern> patterns = logic.patterns();
         List<StackKey> outputs = new ArrayList<>(Math.min(patterns.size(), MAX_OUTPUTS));
         for (int p = 0; p < patterns.size() && p < MAX_OUTPUTS; p++) {
-            outputs.add(patterns.get(p).mainOutput().key());
+            StackKey output = StorageKeys.stack(patterns.get(p).mainOutput().key());
+            if (output != null) {
+                outputs.add(output);
+            }
         }
         return new Provider(logic.pos(), logic.facing(), logic.device() instanceof PatternProviderPart,
                 logic.device().label(), logic.usableSlots(), NetworkAccess.canConfigure(viewer, logic.device()),

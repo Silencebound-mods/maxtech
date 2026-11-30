@@ -723,7 +723,7 @@ public final class CraftingSession {
             return;
         }
         craftablesGeneration = generation;
-        Set<StackKey> current = net == null ? Set.of() : net.patterns().craftableKeys();
+        Set<StackKey> current = net == null ? Set.of() : net.patterns().craftableStackKeys();
         for (ObjectIterator<Object2IntMap.Entry<StackKey>> it = craftableIds.object2IntEntrySet().fastIterator(); it
                 .hasNext();) {
             Object2IntMap.Entry<StackKey> entry = it.next();

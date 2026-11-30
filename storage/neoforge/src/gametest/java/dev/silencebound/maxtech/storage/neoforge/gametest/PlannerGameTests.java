@@ -210,9 +210,9 @@ public final class PlannerGameTests {
         List<CraftingPlanner.Result> answers = new ArrayList<>();
         CraftingPlanner.discard(null, STICK, 4, 0, () -> true, answers::add);
         helper.assertValueEqual(answers.size(), 1, "one answer for a throw");
-        helper.assertTrue(answers.getFirst().tree().failure().equals(Optional.of(PlanTree.Failure.ERROR)),
+        helper.assertTrue(answers.getFirst().plan().failure().equals(Optional.of(PlanTree.Failure.ERROR)),
                 "an error result");
-        CraftingPlanner.Result plan = new CraftingPlanner.Result(STICK, 4, answers.getFirst().tree(), List.of(), false);
+        CraftingPlanner.Result plan = new CraftingPlanner.Result(STICK, 4, answers.getFirst().plan(), List.of(), false);
         answers.clear();
         CraftingPlanner.discard(plan, STICK, 4, 0, () -> true, answers::add);
         helper.assertTrue(answers.isEmpty(), "retried, no answer yet");

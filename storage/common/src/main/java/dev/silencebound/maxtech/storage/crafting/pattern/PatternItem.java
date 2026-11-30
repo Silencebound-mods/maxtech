@@ -2,12 +2,15 @@ package dev.silencebound.maxtech.storage.crafting.pattern;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
+import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.List;
@@ -154,11 +157,19 @@ public final class PatternItem extends Item {
 
     private static String amount(PatternIngredient ingredient, long amount) {
         return ingredient instanceof PatternIngredient.FluidTag
-                || ingredient instanceof PatternIngredient.Exact(FluidKey fluid) ? amount + " mB" : amount + "x";
+                || (ingredient instanceof PatternIngredient.Exact exact && exact.key().key() instanceof FluidKey)
+                        ? amount + " mB"
+                        : amount + "x";
     }
 
-    private static String amount(StackKey key, long amount) {
-        return key instanceof FluidKey ? amount + " mB" : amount + "x";
+    private static String amount(KindKey<?> key, long amount) {
+        return key.key() instanceof FluidKey ? amount + " mB" : amount + "x";
+    }
+
+    /** The display name of a pattern's key: an item's hover name, a fluid's name, else the kind id. */
+    public static Component name(KindKey<?> key) {
+        StackKey stack = StorageKeys.stack(key);
+        return stack != null ? name(stack) : Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
     }
 
     /** The display name of a key: an item's hover name, a fluid's name. */

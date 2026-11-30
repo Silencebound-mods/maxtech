@@ -780,7 +780,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
             long report = Math.min(free, orders.remaining());
             orders.fill(report);
             changed = true;
-            CraftingDeliveries.delivered(network, key, report);
+            CraftingDeliveries.delivered(network, network.kindKey(key), report);
         }
         // What jobs took out is gone from the total; what they could not take yet is counted, not new.
         baseline = unaccounted(network, key);
@@ -908,7 +908,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
         }
 
         @Override
-        public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
+        public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
             return false;
         }
     }

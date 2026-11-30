@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.assembler;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
 import dev.silencebound.maxtech.lib.save.VersionedBlockEntity;
 import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
@@ -76,7 +76,7 @@ public final class CraftingAssemblerBlockEntity extends VersionedBlockEntity imp
     }
 
     /** See {@link AssemblerCore#craft}; the network pays {@code crafting.assemblerEnergyPerCraft} MU per craft. */
-    public boolean craft(ServerLevel level, CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs,
+    public boolean craft(ServerLevel level, CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs,
             NetworkState network, DeviceLink payer) {
         return core.craft(level, pattern, crafts, inputs, network, payer);
     }

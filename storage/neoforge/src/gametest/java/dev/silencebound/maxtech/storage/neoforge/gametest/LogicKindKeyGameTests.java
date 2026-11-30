@@ -44,6 +44,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -295,7 +296,7 @@ public final class LogicKindKeyGameTests {
 
     /**
      * A graph counting a key of a kind no mod registers loads it as an unknown resource, reads 0 on a network full of
-     * other things, is saved back with the key unchanged, and no port moves or reads it.
+     * other things, is saved back with the key unchanged, and neither a port nor an interface moves or reads it.
      */
     private static void unknownKindKept(GameTestHelper helper) {
         LogicControllerBlockEntity first = LogicControllerGameTests.setUp(helper, "lk_unknown");
@@ -304,6 +305,7 @@ public final class LogicKindKeyGameTests {
         helper.assertTrue(unknown.isUnknown(), "an unknown resource");
         PortBlockEntity port = port(helper);
         chest(helper);
+        InterfaceBlockEntity iface = iface(helper);
         BlockPos pos = NetworkGameTests.at(3);
         LogicControllerBlockEntity[] loaded = new LogicControllerBlockEntity[1];
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, first)).thenExecute(() -> {
@@ -325,24 +327,32 @@ public final class LogicKindKeyGameTests {
             helper.assertValueEqual(port.logicMove(unknown, 10, true, now), 0L, "moved into the chest");
             helper.assertValueEqual(port.logicMove(unknown, 10, false, now), 0L, "moved out of the chest");
             helper.assertValueEqual(port.logicHeld(unknown), 0L, "held by the chest");
+            iface.worker().config().setItem(0, new ItemStack(Items.COBBLESTONE, 16));
+            helper.assertValueEqual(iface.logicMove(unknown, 10, true, now), 0L, "moved into the interface");
+            helper.assertValueEqual(iface.logicMove(unknown, 10, false, now), 0L, "moved out of the interface");
             helper.assertValueEqual(LogicControllerGameTests.network(helper, loaded[0]).amount(StorageKeys.of(COBBLE)),
                     64L, "cobblestone stored");
         }).thenSucceed();
     }
 
+    /** An interface next to the network's controller, on the other side from the logic controller. */
+    private static InterfaceBlockEntity iface(GameTestHelper helper) {
+        BlockPos ifacePos = NetworkGameTests.at(0);
+        helper.setBlock(ifacePos, InterfaceContent.INTERFACE.get());
+        return GameTestHelpers.getBlockEntity(helper, ifacePos, InterfaceBlockEntity.class);
+    }
+
     /**
      * The energy key counts 0 in an item count although the network stores energy, and neither a port nor an interface
-     * moves it either way: energy reaches logic only through its energy nodes.
+     * moves it either way, while the same interface moves cobblestone into its stock: energy reaches logic only through
+     * its energy nodes.
      */
     private static void energyNeverMoved(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lk_energy");
         KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
         PortBlockEntity port = port(helper);
         chest(helper);
-        // Next to the network's controller, on the other side from the logic controller.
-        BlockPos ifacePos = NetworkGameTests.at(0);
-        helper.setBlock(ifacePos, InterfaceContent.INTERFACE.get());
-        InterfaceBlockEntity iface = GameTestHelpers.getBlockEntity(helper, ifacePos, InterfaceBlockEntity.class);
+        InterfaceBlockEntity iface = iface(helper);
         helper.startSequence().thenWaitUntil(() -> LogicControllerGameTests.network(helper, entity)).thenExecute(() -> {
             NetworkGameTests.insert(LogicControllerGameTests.network(helper, entity), COBBLE, 64);
             entity.worker().setGraph(0, "Energy", count(LogicKey.of(energy), ""));
@@ -355,10 +365,15 @@ public final class LogicKindKeyGameTests {
             helper.assertValueEqual(port.logicMove(energy, 100, true, now), 0L, "the port moved energy out");
             helper.assertValueEqual(port.logicMove(energy, 100, false, now), 0L, "the port moved energy in");
             helper.assertValueEqual(port.logicHeld(energy), 0L, "the port's held energy");
+            iface.worker().config().setItem(0, new ItemStack(Items.COBBLESTONE, 16));
             helper.assertValueEqual(iface.logicMove(energy, 100, true, now), 0L, "the interface moved energy out");
             helper.assertValueEqual(iface.logicMove(energy, 100, false, now), 0L, "the interface moved energy in");
             helper.assertValueEqual(network.amount(energy), 0L, "energy as a stored resource");
-            helper.assertValueEqual(network.amount(StorageKeys.of(COBBLE)), 64L, "cobblestone stored");
+            helper.assertValueEqual(network.storedEnergy(), stored, "the network's energy");
+            // In the same tick, before the stock task fills the slot itself.
+            helper.assertValueEqual(iface.logicMove(StorageKeys.of(COBBLE), 10, true, now), 10L,
+                    "the interface moved cobblestone in");
+            helper.assertValueEqual(network.amount(StorageKeys.of(COBBLE)), 54L, "cobblestone stored");
         }).thenSucceed();
     }
 

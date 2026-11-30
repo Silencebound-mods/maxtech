@@ -274,7 +274,7 @@ public final class MachineExportGameTests {
                     helper.assertValueEqual(count(player, PatternContent.BLANK_PATTERN.get()), 1, "one blank used");
                     ItemStack encoded = player.getInventory().getItem(findEncoded(player));
                     CraftingPattern pattern = patternOn(encoded);
-                    helper.assertValueEqual(pattern.mainOutput().key(),
+                    helper.assertValueEqual(pattern.mainOutput().key().key(),
                             (StackKey) ItemKey.of(MaterialContent.BASIC_LOGIC_PROCESSOR.get()), "main output");
                     helper.assertValueEqual(pattern.recipeType(),
                             Optional.ofNullable(
@@ -312,7 +312,7 @@ public final class MachineExportGameTests {
                     helper.assertValueEqual(MachineExport.export(player, assembler), MachineExport.Result.EXPORTED,
                             "exports the last run");
                     helper.assertValueEqual(
-                            patternOn(player.getInventory().getItem(findEncoded(player))).mainOutput().key(),
+                            patternOn(player.getInventory().getItem(findEncoded(player))).mainOutput().key().key(),
                             (StackKey) ItemKey.of(MaterialContent.BASIC_LOGIC_PROCESSOR.get()),
                             "the last run's output");
                 }).thenSucceed();

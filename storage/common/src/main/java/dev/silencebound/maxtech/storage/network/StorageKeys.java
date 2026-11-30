@@ -110,6 +110,17 @@ public final class StorageKeys {
         return key.key() instanceof StackKey stack ? stack : null;
     }
 
+    /**
+     * The item or fluid key inside {@code key}, for adapters only items and fluids reach (a plan's keys). Throws
+     * {@link IllegalArgumentException} for every other kind.
+     */
+    public static StackKey requireStack(KindKey<?> key) {
+        if (key.key() instanceof StackKey stack) {
+            return stack;
+        }
+        throw new IllegalArgumentException("Not an item or fluid key: " + key.kindId());
+    }
+
     /** Whether {@code key} is a fluid: moves of it count in mB for energy, rates and batches. */
     public static boolean fluid(KindKey<?> key) {
         return key.kind() == ResourceKinds.FLUID;

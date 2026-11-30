@@ -611,7 +611,7 @@ public final class InterfaceWorker {
         }
         long batch = Math.max(1, transfer.batchLimit(key.kind()));
         // The network's own key, so each slot's move finds its id without a second lookup.
-        KindKey<?> interned = transfer.kindKey(key);
+        KindKey<?> interned = transfer.network().interned(moving);
         long moved = 0;
         running = true;
         try {
@@ -703,11 +703,14 @@ public final class InterfaceWorker {
         if (transfer == null) {
             return 0;
         }
-        long moved = transfer.insert(key, amount, transaction);
+        // The network's own key: the insert finds its id without a second lookup, the reports allocate none.
+        KindKey<?> interned = transfer.kindKey(key);
+        long moved = transfer.insert(interned, amount, transaction);
         NetworkState network = transfer.network();
-        if (moved > 0 && CraftingDeliveries.expects(network, key)) {
+        if (moved > 0 && CraftingDeliveries.expects(network, interned)) {
             // Counted only if the inserter's transaction commits; a simulation reports nothing.
-            new RootCommitJournal(() -> CraftingDeliveries.delivered(network, key, moved)).updateSnapshots(transaction);
+            new RootCommitJournal(() -> CraftingDeliveries.delivered(network, interned, moved))
+                    .updateSnapshots(transaction);
         }
         return moved;
     }

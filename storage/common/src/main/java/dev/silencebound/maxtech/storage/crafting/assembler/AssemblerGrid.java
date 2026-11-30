@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.assembler;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import java.util.ArrayList;
@@ -57,12 +57,12 @@ final class AssemblerGrid {
     }
 
     /** The layouts to try for {@code pattern} with {@code keys} as its inputs; empty when nothing fits a 3 x 3 grid. */
-    static List<Layout> layouts(@Nullable CraftingRecipe recipe, CraftingPattern pattern, StackKey[] keys) {
+    static List<Layout> layouts(@Nullable CraftingRecipe recipe, CraftingPattern pattern, KindKey<?>[] keys) {
         List<ItemStack> stacks = new ArrayList<>(9);
         List<Boolean> returned = new ArrayList<>(9);
         for (int i = 0; i < keys.length; i++) {
             PatternInput input = pattern.inputs().get(i);
-            if (!(keys[i] instanceof ItemKey item) || stacks.size() + input.amount() > 9) {
+            if (!(keys[i].key() instanceof ItemKey item) || stacks.size() + input.amount() > 9) {
                 return List.of();
             }
             for (long n = 0; n < input.amount(); n++) {

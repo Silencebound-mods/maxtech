@@ -4,7 +4,7 @@ import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
@@ -97,7 +97,7 @@ final class CraftingTestContent {
         }
 
         @Override
-        public boolean push(CraftingPattern pattern, int crafts, Object2LongMap<StackKey> inputs) {
+        public boolean pushKinds(CraftingPattern pattern, int crafts, Object2LongMap<KindKey<?>> inputs) {
             pushed += crafts;
             return true;
         }
