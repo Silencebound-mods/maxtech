@@ -9,12 +9,14 @@ Api changes are marked **Api**.
 ### Added
 - Display layout script, the advanced mode of "Edit as text": lines place widgets (big number, progress, light, gauge, ring, sparkline, icon, grid, table, stacked bar, ETA, histogram, ticker, bar, text) in `row:` and `columns` blocks, with the template editor's placeholders, limits, autocomplete and live preview.
 - Network Stock Link (with Create 6.0.10 or later): a Create packager against it reads the network as one inventory, so Stock Keepers and Stock Tickers list the network's items, orders leave it as packages and arriving packages unpack into it.
+- EMI recipe pages for the lithograph, fabricator and assembler (and for Lib-based machines such as the Farms mixer), with the machines as workstations.
 - EMI (1.1.24 or later) compat: the fill button on the terminals, the pattern terminal and the crafting tablet, and ingredient drags onto filter and pattern slots; the terminal's stored amounts count for EMI's craftable markers.
 - A storage bus never mounts a backpack (block tag `maxtech_storage:bus_blacklist`, Sophisticated Backpacks listed; packs can add blocks).
 - Curios compat on 1.21.1 again: the restock belt, wireless terminal, crafting tablet, logic remote, pocket uplink and portable cell work from Curios' belt and charm slots (Curios 9.6.1 or later).
 - Network bridges reach AE2 (19.2.20 or later) and Refined Storage (2.0.9 or later) networks on 1.21.1 again.
 - Controllers are a CC: Tweaked peripheral on 1.21.1 again (CC: Tweaked 1.122.0), behind the `computercraft.enabled` switch.
 - KubeJS (2101.7.2 or later) compat is back on 1.21.1: machine recipe schemas and the `MaxtechLogicEvents` group.
+- Building Gadgets 2 and Construction Wands Revived (4.2.2 or later) take building blocks from the network of a bound pocket uplink carried in the inventory or a Curios slot, within its wireless reach and paid from the network's energy. No other mod takes from the network through the uplink.
 - Display copier pick mode: sneak-use in the air, click a display, then a drive, energy cell, chest, tank or machine, and the display shows it (a chest, tank or machine up to `display.pickRange` blocks away). `DisplaySettings` gains an optional `target` position (saved as `target`, sent in the settings packet).
 - Display panels: a new panel placed against a chest, tank, energy store or machine starts showing that block: a chest its items as the icon grid, a machine what it does (running, idle, no energy), a tank or energy store its fill or charge in percent ("Block behind"); against anything else it keeps the power default. The settings still override it.
 - Display copier: sneak-use on a display copies its settings, use on a display pastes them on its whole wall (every screen of it); panels you may not configure keep theirs.

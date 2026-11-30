@@ -6,8 +6,9 @@ import dev.emi.emi.api.EmiRegistry;
 
 /**
  * Storage's EMI plugin: the fill button on the terminals, the pattern terminal and the crafting tablet
- * ({@link EmiTransferHandlers}) and ghost-item drags onto Storage's filter and draft slots ({@link EmiGhostTargets}).
- * EMI finds it by its annotation and loads it only when EMI is installed; Storage compiles against EMI's API only.
+ * ({@link EmiTransferHandlers}) and ghost-item drags onto Storage's filter and draft slots ({@link EmiGhostTargets}),
+ * and a category for each processing machine ({@link EmiMachineCategories}). EMI finds it by its annotation and loads
+ * it only when EMI is installed; Storage compiles against EMI's API only.
  */
 @EmiEntrypoint
 public final class StorageEmiPlugin implements EmiPlugin {
@@ -15,5 +16,6 @@ public final class StorageEmiPlugin implements EmiPlugin {
     public void register(EmiRegistry registry) {
         EmiTransferHandlers.register(registry);
         EmiGhostTargets.register(registry);
+        EmiMachineCategories.register(registry);
     }
 }
