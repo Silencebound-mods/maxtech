@@ -1630,7 +1630,12 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - `TestStorage.TestDevice` holds 100,000 items in total and a network without power refuses inserts, so a test with many kinds stores one item each behind a creative energy source.
 - `ProductionStats.lease`/`release` start and stop the any-key move listener for a screen that watches; `of` keeps it for good.
 
-## CC: Tweaked peripheral (2026-11-29; verified in the 1.120.0 sources jars, by compiling and the `cc_*` GameTests with `-PwithCc=true`)
+## CC: Tweaked peripheral on 1.21.1 (2026-11-30; verified in the 1.122.0 jars, by compiling and the `cc_*` GameTests with `-PwithCc=true`)
+
+- 1.21.1 artifacts, same maven and group: `cc.tweaked:cc-tweaked-1.21.1-forge-api:1.122.0` (pulls `-core-api`) to compile against, `cc-tweaked-1.21.1-forge:1.122.0` for dev runs; 1.122.0 is the newest 1.21.1 release on 2026-11-30. Mod id `computercraft`, needs NeoForge `[21.1.265,21.2)`, so 21.1.268 is fine. The `1.21.11-*` artifacts are a different Minecraft version, not 1.21.1.
+- `PeripheralCapability.get()` is the same `BlockCapability<IPeripheral, Direction>` as on 26.1.2 (its `ID` is a `ResourceLocation`); `@LuaFunction`, `MethodResult.pullEvent`, `IComputerAccess.queueEvent` and `IPeripheral.equals(IPeripheral)` compile unchanged. The 26.1 code needed only `Identifier` to `ResourceLocation` and the GameTest shims.
+
+## CC: Tweaked peripheral (2026-11-29; 26.1.2 facts, verified in the 1.120.0 sources jars, by compiling and the `cc_*` GameTests with `-PwithCc=true`)
 
 - CC: Tweaked for 26.1.2 is on its own maven, `https://maven.squiddev.cc` (group `cc.tweaked`, not on Modrinth's maven or Central): `cc-tweaked-26.1.2-forge-api:1.120.0` (the `forge` in the name is NeoForge; its Gradle metadata pulls `-core-api`) to compile against, `cc-tweaked-26.1.2-forge:1.120.0` (a self-contained mod jar) for dev runs. Mod id `computercraft`, needs NeoForge `[26.1.2.29-beta,26.2)`. Newer lines exist (`26.2`, `26.3`); Storage targets 26.1.2. Licence: the core API (`IPeripheral` and friends) is the ComputerCraft Public License ("may be redistributed unmodified and in full only"), the rest MPL-2.0; compiling against it and not bundling it is fine.
 - A block entity becomes a peripheral through the capability `PeripheralCapability.get()` (`BlockCapability<IPeripheral, Direction>`, `dan200.computercraft.api.peripheral`), registered like any block capability in `RegisterCapabilitiesEvent`. `IPeripheral` needs `getType()` and `equals(@Nullable IPeripheral)` (Error Prone flags the latter as `NonOverridingEquals`; suppress with the reason).
