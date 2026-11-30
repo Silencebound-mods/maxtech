@@ -9,14 +9,11 @@ import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.inventory.RoleView;
-import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 // PLATFORM-LEAK: port moves are NeoForge transfer transactions against the real handlers (ADR-0002, ADR-0018).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
@@ -48,7 +45,11 @@ final class ItemChannel extends PortChannel {
     private final RoleView[] buffers;
     private final boolean[] pushes;
     private final boolean[] pulls;
-    private final @Nullable Face[] faces = new Face[6];
+    /** Lib's item caches; asks the platform for the lookup each time a face makes a cache. */
+    private static final FaceLookup<ResourceHandler<ItemResource>> LOOKUP = (level, pos, side, isValid,
+            onInvalidate) -> Platform.get().transfer().items().cache(level, pos, side, isValid, onInvalidate);
+
+    private final @Nullable Face<ResourceHandler<ItemResource>>[] faces = newFaces();
     private @Nullable PortFilter<ItemKey> filter;
     /** The resource the filter last answered for, by identity, so a slot full of one item is tested once. */
     private @Nullable ItemResource tested;
@@ -66,27 +67,12 @@ final class ItemChannel extends PortChannel {
 
     @Override
     void open(LibTransferPort port, ServerLevel level, BlockPos pos, int packed) {
-        for (int i = 0; i < 6; i++) {
-            boolean active = PortFaces.get(packed, FACES[i]) != PortFaceMode.OFF;
-            Face face = faces[i];
-            if (active && face == null) {
-                faces[i] = new Face(port, level, pos.relative(FACES[i]), FACES[i].getOpposite());
-            } else if (!active && face != null) {
-                face.live = false;
-                faces[i] = null;
-            }
-        }
+        openFaces(faces, LOOKUP, port, level, pos, packed);
     }
 
     @Override
     void close() {
-        for (int i = 0; i < 6; i++) {
-            Face face = faces[i];
-            if (face != null) {
-                face.live = false;
-                faces[i] = null;
-            }
-        }
+        closeFaces(faces);
         status = PortStatus.OFF;
     }
 
@@ -118,7 +104,7 @@ final class ItemChannel extends PortChannel {
         for (int step = 0; step < 6; step++) {
             int i = cursor + step < 6 ? cursor + step : cursor + step - 6;
             PortFaceMode mode = PortFaces.get(packed, FACES[i]);
-            Face face = faces[i];
+            Face<ResourceHandler<ItemResource>> face = faces[i];
             if (mode == PortFaceMode.OFF || face == null) {
                 continue;
             }
@@ -132,9 +118,7 @@ final class ItemChannel extends PortChannel {
             }
             // Covers a chunk reloaded from disk (a new block entity), which a GameTest cannot reach; kept on purpose.
             if (face.stale) {
-                face.live = false;
-                face = new Face(port, port.level(), port.neighbourPos(i), FACES[i].getOpposite());
-                faces[i] = face;
+                face = renewFace(faces, LOOKUP, port, i, face);
             }
             LibTransferPort neighbour = port.neighbour(i);
             ItemChannel other = neighbour == null ? null : neighbour.items();
@@ -554,35 +538,6 @@ final class ItemChannel extends PortChannel {
         @Override
         public long simulateExtract(ItemResource resource, long amount, TransactionContext transaction) {
             return 0;
-        }
-    }
-
-    /**
-     * The item handler cache of one active face, with its own validity so a face turned off or a stopped port never
-     * hears from its old cache. The level keeps the listener weakly; the channel keeps the face.
-     */
-    private static final class Face implements BooleanSupplier, Runnable {
-        private final LibTransferPort port;
-        final CachedBlockLookup<ResourceHandler<ItemResource>> lookup;
-        boolean live = true;
-        /** The neighbour was seen outside full status: the cache may be stale, make a new one when it is back. */
-        boolean stale;
-
-        Face(LibTransferPort port, ServerLevel level, BlockPos pos, Direction side) {
-            this.port = port;
-            this.lookup = Platform.get().transfer().items().cache(level, pos, side, this, this);
-        }
-
-        @Override
-        public boolean getAsBoolean() {
-            return live;
-        }
-
-        @Override
-        public void run() {
-            if (live) {
-                port.wakeForEvent();
-            }
         }
     }
 }
