@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
@@ -650,9 +649,11 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
      * cell holds none.
      */
     static long unloadOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
-        StackKey stack = StorageKeys.stack(key);
-        long want = stack == null ? 0 : Math.min(cell.amount(key), transfer.batchLimit(stack.kind()));
-        if (stack == null || want <= 0) {
+        if (!StorageKeys.movable(key)) {
+            return -1;
+        }
+        long want = Math.min(cell.amount(key), transfer.batchLimit(key.kind()));
+        if (want <= 0) {
             return -1;
         }
         try (Transaction root = Transaction.openRoot()) {
@@ -672,11 +673,10 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
      * what moved; -1 when the cell takes none of {@code key}, 0 when the network gave none.
      */
     static long loadOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
-        StackKey stack = StorageKeys.stack(key);
-        if (stack == null) {
+        if (!StorageKeys.movable(key)) {
             return -1;
         }
-        long want = transfer.batchLimit(stack.kind());
+        long want = transfer.batchLimit(key.kind());
         try (Transaction root = Transaction.openRoot()) {
             long room = room(cell, key, want, root);
             if (room <= 0) {

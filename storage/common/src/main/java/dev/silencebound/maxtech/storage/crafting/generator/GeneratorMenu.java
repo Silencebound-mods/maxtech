@@ -2,13 +2,14 @@ package dev.silencebound.maxtech.storage.crafting.generator;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.priority.PriorityControl;
 import dev.silencebound.maxtech.storage.priority.PriorityMenu;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
@@ -210,7 +211,7 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
     public void broadcastChanges() {
         GeneratorProviderBlockEntity current = generator;
         if (current != null) {
-            StackKey key = current.logic().settings().output().orElse(null);
+            Object key = StorageKeys.inner(current.logic().settings().output().orElse(null));
             ItemStack item = key instanceof ItemKey stack ? stack.toStack(1) : ItemStack.EMPTY;
             ItemStack bucket = key instanceof FluidKey fluid
                     ? new ItemStack(fluid.fluid().getBucket())
@@ -290,23 +291,25 @@ public final class GeneratorMenu extends AbstractContainerMenu implements LabelM
 
     private static void set(GeneratorProviderBlockEntity current, int slot, ItemStack carried) {
         GeneratorSettings settings = current.logic().settings();
-        Optional<StackKey> shown = settings.output();
-        boolean fluidShown = shown.isPresent() && shown.get() instanceof FluidKey;
+        Optional<KindKey<?>> shown = settings.output();
+        boolean fluidShown = shown.isPresent() && StorageKeys.fluid(shown.get());
         if (carried.isEmpty()) {
             if (shown.isPresent() && fluidShown == (slot == FLUID_SLOT)) {
                 current.logic().setSettings(settings.withOutput(Optional.empty()));
             }
             return;
         }
-        Optional<StackKey> next = slot == FLUID_SLOT ? fluidOf(carried) : Optional.of(ItemKey.of(carried));
+        Optional<KindKey<?>> next = slot == FLUID_SLOT
+                ? fluidOf(carried)
+                : Optional.of(StorageKeys.of(ItemKey.of(carried)));
         if (next.isPresent()) {
             current.logic().setSettings(settings.withOutput(next));
         }
     }
 
-    private static Optional<StackKey> fluidOf(ItemStack stack) {
+    private static Optional<KindKey<?>> fluidOf(ItemStack stack) {
         if (stack.getItem() instanceof BucketItem bucket && !bucket.content.isSame(Fluids.EMPTY)) {
-            return Optional.of(FluidKey.of(bucket.content));
+            return Optional.of(StorageKeys.of(FluidKey.of(bucket.content)));
         }
         return Optional.empty();
     }

@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.storage.board;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
@@ -318,11 +317,11 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
      * Client to server: post a request on open board {@code containerId} for Post button {@code amount}'s amount of
      * {@code item}, picked on the grid or dragged from a recipe viewer. Only the kind of item travels.
      */
-    public record Post(int containerId, StackKey item, int amount) implements CustomPacketPayload {
+    public record Post(int containerId, KindKey<?> item, int amount) implements CustomPacketPayload {
         public static final Type<Post> TYPE = new Type<>(MaxtechStorage.id("board_post"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Post> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Post::containerId, StackKey.STREAM_CODEC, Post::item, ByteBufCodecs.VAR_INT,
-                Post::amount, Post::new);
+                ByteBufCodecs.VAR_INT, Post::containerId, StorageKeys.STACK_STREAM_FORMAT, Post::item,
+                ByteBufCodecs.VAR_INT, Post::amount, Post::new);
 
         @Override
         public Type<Post> type() {
@@ -333,7 +332,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
         static void handle(Post post, Player player) {
             if (player instanceof ServerPlayer serverPlayer && player.containerMenu instanceof BoardMenu menu
                     && menu.containerId == post.containerId() && menu.stillValid(player)
-                    && post.item() instanceof ItemKey item) {
+                    && post.item().key() instanceof ItemKey item) {
                 menu.post(serverPlayer, item, post.amount());
             }
         }

@@ -72,7 +72,7 @@ public final class NetworkPatterns {
         }
         providers.put(provider, List.copyOf(entries));
         if (provider instanceof GeneratorSource generator && generator.output().isPresent()) {
-            KindKey<?> key = StorageKeys.of(generator.output().get());
+            KindKey<?> key = generator.output().get();
             generators.computeIfAbsent(key, k -> new ObjectArrayList<>()).add(generator);
             generatorKeys.put(provider, key);
         }
@@ -135,7 +135,7 @@ public final class NetworkPatterns {
         return false;
     }
 
-    /** {@link #isCraftable(KindKey)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #isCraftable(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
     public boolean isCraftable(StackKey key) {
         return isCraftable(StorageKeys.of(key));
     }
@@ -146,7 +146,7 @@ public final class NetworkPatterns {
         return list == null ? List.of() : Collections.unmodifiableList(list);
     }
 
-    /** {@link #generatorsFor(KindKey)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #generatorsFor(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
     public List<GeneratorSource> generatorsFor(StackKey key) {
         return generatorsFor(StorageKeys.of(key));
     }
@@ -206,7 +206,7 @@ public final class NetworkPatterns {
         return all == null ? own : Collections.unmodifiableList(all);
     }
 
-    /** {@link #allPatternsFor(KindKey)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #allPatternsFor(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
     public List<Entry> allPatternsFor(StackKey key) {
         return allPatternsFor(StorageKeys.of(key));
     }
@@ -217,18 +217,17 @@ public final class NetworkPatterns {
         return entries == null ? List.of() : Collections.unmodifiableList(entries);
     }
 
-    /** {@link #patternsFor(KindKey)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #patternsFor(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
     public List<Entry> patternsFor(StackKey key) {
         return patternsFor(StorageKeys.of(key));
     }
 
-    /** {@link #craftableKeys()} as stack keys, a new set; an adapter until KindKey part e. */
+    /** {@link #craftableKeys()} as stack keys, a new set; for the GameTests until KindKey part e2. */
     public Set<StackKey> craftableStackKeys() {
         Set<KindKey<?>> keys = craftableKeys();
         ObjectOpenHashSet<StackKey> stacks = new ObjectOpenHashSet<>(keys.size());
         for (KindKey<?> key : keys) {
-            StackKey stack = StorageKeys.stack(key);
-            if (stack != null) {
+            if (key.key() instanceof StackKey stack) {
                 stacks.add(stack);
             }
         }

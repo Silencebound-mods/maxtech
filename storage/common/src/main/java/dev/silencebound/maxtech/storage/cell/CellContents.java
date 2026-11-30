@@ -4,10 +4,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipStack;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
@@ -30,7 +31,7 @@ public final class CellContents {
     public static final CellContents EMPTY = new CellContents(List.of(), 0);
 
     private static final Codec<Entry> ENTRY_CODEC = RecordCodecBuilder
-            .create(i -> i.group(StackKey.CODEC.fieldOf("key").forGetter(Entry::key),
+            .create(i -> i.group(StorageKeys.STACK_FORMAT.fieldOf("key").forGetter(Entry::key),
                     Codec.LONG.fieldOf("amount").forGetter(Entry::amount)).apply(i, Entry::new));
     /** The summary as saved; a bad entry turns the whole summary into {@link #EMPTY} instead of failing the stack. */
     public static final Codec<CellContents> CODEC = RecordCodecBuilder.<CellContents>create(i -> i
@@ -38,8 +39,8 @@ public final class CellContents {
                     .forGetter(CellContents::top), Codec.INT.fieldOf("kinds").forGetter(CellContents::kinds))
             .apply(i, CellContents::new)).orElse(EMPTY);
     public static final StreamCodec<RegistryFriendlyByteBuf, CellContents> STREAM_CODEC = StreamCodec.composite(
-            StreamCodec.composite(StackKey.STREAM_CODEC, Entry::key, ByteBufCodecs.VAR_LONG, Entry::amount, Entry::new)
-                    .apply(ByteBufCodecs.list(TooltipBuilder.PREVIEW_MAX)),
+            StreamCodec.composite(StorageKeys.STACK_STREAM_FORMAT, Entry::key, ByteBufCodecs.VAR_LONG, Entry::amount,
+                    Entry::new).apply(ByteBufCodecs.list(TooltipBuilder.PREVIEW_MAX)),
             CellContents::top, ByteBufCodecs.VAR_INT, CellContents::kinds, CellContents::new);
 
     private final List<Entry> top;
@@ -66,7 +67,7 @@ public final class CellContents {
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
             long amount = entry.getLongValue();
-            if (amount <= 0 || keys.stackKey(entry.getIntKey()) == null) {
+            if (amount <= 0 || keys.storedKey(entry.getIntKey()) == null) {
                 continue;
             }
             kinds++;
@@ -87,7 +88,7 @@ public final class CellContents {
         }
         List<Entry> top = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
-            StackKey key = keys.stackKey(ids[i]);
+            KindKey<?> key = keys.storedKey(ids[i]);
             if (key != null) {
                 top.add(new Entry(base(key), amounts[i]));
             }
@@ -95,10 +96,11 @@ public final class CellContents {
         return new CellContents(top, kinds);
     }
 
-    private static StackKey base(StackKey key) {
-        return switch (key) {
-            case ItemKey item -> ItemKey.of(item.item());
-            case FluidKey fluid -> FluidKey.of(fluid.fluid());
+    private static KindKey<?> base(KindKey<?> key) {
+        return switch (key.key()) {
+            case ItemKey item -> StorageKeys.of(ItemKey.of(item.item()));
+            case FluidKey fluid -> StorageKeys.of(FluidKey.of(fluid.fluid()));
+            default -> key;
         };
     }
 
@@ -123,11 +125,13 @@ public final class CellContents {
         if (cells == null) {
             List<TooltipStack> built = new ArrayList<>(top.size());
             for (Entry entry : top) {
-                built.add(switch (entry.key()) {
-                    case ItemKey item -> TooltipStack.item(item.toStack(1), entry.amount());
-                    case FluidKey fluid ->
-                        TooltipStack.fluid(fluid.fluid(), StackKeys.toResource(fluid).getHoverName(), entry.amount());
-                });
+                switch (entry.key().key()) {
+                    case ItemKey item -> built.add(TooltipStack.item(item.toStack(1), entry.amount()));
+                    case FluidKey fluid -> built.add(TooltipStack.fluid(fluid.fluid(),
+                            StackKeys.toResource(fluid).getHoverName(), entry.amount()));
+                    default -> {
+                    }
+                }
             }
             cells = List.copyOf(built);
             preview = cells;
@@ -154,10 +158,10 @@ public final class CellContents {
      * One kind of the summary.
      *
      * @param key
-     *            the kind, without components
+     *            the item or fluid, without components
      * @param amount
      *            how much the cell held
      */
-    public record Entry(StackKey key, long amount) {
+    public record Entry(KindKey<?> key, long amount) {
     }
 }

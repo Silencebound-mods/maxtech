@@ -116,7 +116,7 @@ public final class CollectorWorker extends WorldWorker {
     private static boolean store(ItemEntity item, ItemStack stack, StorageTransfer transfer) {
         long moved;
         try (Transaction transaction = Transaction.openRoot()) {
-            moved = transfer.insert(ItemKey.of(stack), stack.getCount(), transaction);
+            moved = transfer.insert(transfer.kindKey(ItemKey.of(stack)), stack.getCount(), transaction);
             transaction.commit();
         }
         if (moved <= 0) {

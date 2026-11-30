@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.stock.client;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.crafting.stock.StockPayloads;
 import dev.silencebound.maxtech.storage.crafting.stock.StockRule;
 import dev.silencebound.maxtech.storage.crafting.stock.StockTexts;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalSubScreen;
@@ -151,7 +152,7 @@ public final class StockTabScreen extends TerminalSubScreen {
         if (held.isEmpty()) {
             return;
         }
-        StackKey key = ItemKey.of(held);
+        KindKey<?> key = StorageKeys.of(ItemKey.of(held));
         long keep = held.getMaxStackSize();
         edit(current -> StockPayloads.withKey(current, Optional.of(key), keep));
     }

@@ -2,10 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge.compat.jei;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.terminal.client.TerminalScreen;
@@ -48,7 +49,7 @@ final class GhostTargets {
 
                     @Override
                     public void accept(I dropped) {
-                        StackKey key = key(dropped);
+                        KindKey<?> key = key(dropped);
                         if (key != null) {
                             gui.dropOnEntry(target, key);
                         }
@@ -64,12 +65,12 @@ final class GhostTargets {
     }
 
     /** The key an ingredient stands for: an item or a fluid, one of it; null for anything else. */
-    private static @Nullable StackKey key(Object ingredient) {
+    private static @Nullable KindKey<?> key(Object ingredient) {
         if (ingredient instanceof ItemStack stack && !stack.isEmpty()) {
-            return ItemKey.of(stack.copyWithCount(1));
+            return StorageKeys.of(ItemKey.of(stack.copyWithCount(1)));
         }
         if (ingredient instanceof FluidStack fluid && !fluid.isEmpty()) {
-            return FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch());
+            return StorageKeys.of(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch()));
         }
         return null;
     }
@@ -95,7 +96,7 @@ final class GhostTargets {
 
                         @Override
                         public void accept(I dropped) {
-                            StackKey key = key(dropped);
+                            KindKey<?> key = key(dropped);
                             if (key != null) {
                                 gui.dropOnPattern(target, key);
                             }
@@ -116,7 +117,7 @@ final class GhostTargets {
         @Override
         public <I> List<Target<I>> getTargetsTyped(BoardScreen gui, ITypedIngredient<I> ingredient, boolean doStart) {
             List<Target<I>> targets = new ArrayList<>(1);
-            if (!(key(ingredient.getIngredient()) instanceof ItemKey)) {
+            if (StorageKeys.item(key(ingredient.getIngredient())) == null) {
                 return targets;
             }
             Rect2i area = gui.requestSlotArea();
@@ -128,7 +129,7 @@ final class GhostTargets {
 
                 @Override
                 public void accept(I dropped) {
-                    if (key(dropped) instanceof ItemKey item) {
+                    if (StorageKeys.inner(key(dropped)) instanceof ItemKey item) {
                         gui.pick(item);
                     }
                 }

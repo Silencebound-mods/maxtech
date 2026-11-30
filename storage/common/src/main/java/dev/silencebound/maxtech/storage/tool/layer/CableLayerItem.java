@@ -239,7 +239,7 @@ public final class CableLayerItem extends Item {
         ItemKey key = ItemKey.of(cable);
         long taken;
         try (Transaction transaction = Transaction.openRoot()) {
-            taken = network.extract(key, affordable, transaction, player);
+            taken = network.extract(network.kindKey(key), affordable, transaction, player);
             transaction.commit();
         }
         int laid = 0;
@@ -289,7 +289,7 @@ public final class CableLayerItem extends Item {
     private static void giveBack(ServerPlayer player, NetworkState network, ItemKey key, long amount) {
         long stored;
         try (Transaction transaction = Transaction.openRoot()) {
-            stored = network.insert(key, amount, transaction, player);
+            stored = network.insert(network.kindKey(key), amount, transaction, player);
             transaction.commit();
         }
         long rest = amount - stored;

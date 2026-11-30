@@ -7,7 +7,6 @@ import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.PanView;
 import dev.silencebound.maxtech.lib.client.gui.PixelScale;
@@ -52,6 +51,7 @@ import dev.silencebound.maxtech.storage.logic.editor.Palette;
 import dev.silencebound.maxtech.storage.logic.editor.SettingRules;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -968,11 +968,12 @@ public final class LogicEditorScreen extends ExtractScreen {
         return switch (key) {
             // A kind the editor can't draw (an unknown one) shows as a barrier.
             case LogicKey.Stack stack ->
-                stack.key().key() instanceof StackKey single ? KeyDisplay.icon(single) : new ItemStack(Items.BARRIER);
+                StorageKeys.movable(stack.key()) ? KeyDisplay.icon(stack.key()) : new ItemStack(Items.BARRIER);
             case LogicKey.Tag tag -> BuiltInRegistries.ITEM.getTag(tag.tag()).filter(set -> set.size() > 0)
                     .map(set -> new ItemStack(set.get(0).value())).orElse(new ItemStack(Items.NAME_TAG));
             case LogicKey.FluidTag tag -> BuiltInRegistries.FLUID.getTag(tag.tag()).filter(set -> set.size() > 0)
-                    .map(set -> KeyDisplay.icon(FluidKey.of(set.get(0).value()))).orElse(new ItemStack(Items.BUCKET));
+                    .map(set -> KeyDisplay.icon(StorageKeys.of(FluidKey.of(set.get(0).value()))))
+                    .orElse(new ItemStack(Items.BUCKET));
         };
     }
 
@@ -1399,7 +1400,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             FluidKey key = FluidKey.of(fluid);
             ResourceLocation id = BuiltInRegistries.FLUID.getKey(fluid);
             if ((id != null && id.toString().contains(query))
-                    || KeyDisplay.name(key).getString().toLowerCase(Locale.ROOT).contains(query)) {
+                    || KeyDisplay.name(StorageKeys.of(key)).getString().toLowerCase(Locale.ROOT).contains(query)) {
                 found.add(LogicKey.of(key));
                 if (found.size() == ITEM_RESULTS) {
                     break;

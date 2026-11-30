@@ -108,7 +108,7 @@ public final class BoardService {
         }
         long taken;
         try (Transaction transaction = Transaction.openRoot()) {
-            taken = network.extract(ItemKey.of(request.item()), wanted, transaction, player);
+            taken = network.extract(network.kindKey(ItemKey.of(request.item())), wanted, transaction, player);
             if (taken > 0 && crossing && !DimensionBridge.pay(network, transaction)) {
                 taken = 0;
             } else {

@@ -105,7 +105,9 @@ public final class LogicKindKeyGameTests {
         if (tag instanceof CompoundTag compound) {
             String kind = compound.getString(KindKey.KIND_FIELD);
             if (kind.equals(ResourceKinds.ITEM.id().toString()) || kind.equals(ResourceKinds.FLUID.id().toString())) {
-                StackKey stack = StorageKeys.stack(KindKey.CODEC.parse(ops, compound).getOrThrow());
+                StackKey stack = KindKey.CODEC.parse(ops, compound).getOrThrow().key() instanceof StackKey found
+                        ? found
+                        : null;
                 if (stack == null) {
                     throw new GameTestAssertException("not an item or fluid key: " + compound);
                 }

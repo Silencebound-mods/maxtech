@@ -470,7 +470,7 @@ public final class TabletGameTests {
             NetworkState network = joined(helper, host);
             NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 100);
             for (int i = 0; i < 3; i++) {
-                TabletRequests.planned(player, network, helper.getLevel(), PLANKS, 4);
+                TabletRequests.planned(player, network, helper.getLevel(), (ItemKey) PLANKS, 4);
             }
         }).thenWaitUntil(() -> helper.assertTrue(plannedJobs(helper, player, PLANKS) > 0, "a plank job arrived"))
                 .thenIdle(10).thenExecute(() -> {

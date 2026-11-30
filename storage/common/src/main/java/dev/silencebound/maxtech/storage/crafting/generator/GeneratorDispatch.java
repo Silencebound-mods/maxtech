@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.generator;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.crafting.pattern.GeneratorSource;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -147,7 +146,7 @@ public final class GeneratorDispatch {
      * The fastest measured rate of the network's own generators for {@code key}, as ticks per 1,000 units, or 0 when
      * none has measured one yet.
      */
-    public static long ticksPerThousand(NetworkState network, StackKey key) {
+    public static long ticksPerThousand(NetworkState network, KindKey<?> key) {
         List<GeneratorSource> generators = network.patterns().generatorsFor(key);
         long best = 0;
         for (int i = 0; i < generators.size(); i++) {

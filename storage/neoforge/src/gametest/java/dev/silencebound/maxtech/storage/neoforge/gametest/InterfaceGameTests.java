@@ -27,6 +27,7 @@ import dev.silencebound.maxtech.storage.iface.InterfaceMenu;
 import dev.silencebound.maxtech.storage.iface.InterfacePart;
 import dev.silencebound.maxtech.storage.iface.InterfaceWorker;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -180,7 +181,7 @@ public final class InterfaceGameTests {
             }
         }).thenWaitUntil(() -> {
             for (Item kind : kinds) {
-                helper.assertValueEqual(worker.stockAmount(ItemKey.of(kind)), 4L, kind + " stocked");
+                helper.assertValueEqual(worker.stockAmount(StorageKeys.of(ItemKey.of(kind))), 4L, kind + " stocked");
             }
         }).thenIdle(5).thenExecute(() -> {
             before[0] = NetworkGameTests.net(helper, drive).storedEnergy();
@@ -193,7 +194,8 @@ public final class InterfaceGameTests {
             }
         }).thenIdle(5).thenExecute(() -> {
             for (Item kind : kinds) {
-                helper.assertValueEqual(worker.stockAmount(ItemKey.of(kind)), 0L, kind + " left in the stock");
+                helper.assertValueEqual(worker.stockAmount(StorageKeys.of(ItemKey.of(kind))), 0L,
+                        kind + " left in the stock");
                 helper.assertValueEqual(drive.provider.amount(ItemKey.of(kind)), 4L, kind + " in the drive");
             }
             helper.assertValueEqual(before[0] - NetworkGameTests.net(helper, drive).storedEnergy(), 4L,

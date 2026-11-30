@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.crafting.terminal;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import java.util.List;
@@ -188,7 +189,7 @@ public final class PatternPanel {
      * Sets slot {@code slot} to one of {@code key} without any item: a click on the item grid with the slot selected,
      * or a recipe viewer's drag ({@link Ghost}). False for a slot out of range or a player without craft access.
      */
-    public boolean ghost(ServerPlayer player, int slot, StackKey key) {
+    public boolean ghost(ServerPlayer player, int slot, KindKey<?> key) {
         PatternTerminal current = terminal;
         if (current == null || !current.canUse(player) || slot < 0 || slot >= SLOTS) {
             return false;
@@ -254,11 +255,11 @@ public final class PatternPanel {
      * Client to server: set draft slot {@code slot} of open pattern terminal {@code containerId} to one of {@code key}
      * (a bucket of a fluid). Nothing but the draft changes; the key is the client's, like a recipe viewer's.
      */
-    public record Ghost(int containerId, int slot, StackKey key) implements CustomPacketPayload {
+    public record Ghost(int containerId, int slot, KindKey<?> key) implements CustomPacketPayload {
         public static final Type<Ghost> TYPE = new Type<>(MaxtechStorage.id("pattern_ghost"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Ghost> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Ghost::containerId, ByteBufCodecs.VAR_INT, Ghost::slot, StackKey.STREAM_CODEC,
-                Ghost::key, Ghost::new);
+                ByteBufCodecs.VAR_INT, Ghost::containerId, ByteBufCodecs.VAR_INT, Ghost::slot,
+                StorageKeys.STACK_STREAM_FORMAT, Ghost::key, Ghost::new);
 
         @Override
         public Type<Ghost> type() {

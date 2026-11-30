@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.storage.display.task.TaskBoardSync;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import dev.silencebound.maxtech.storage.research.ResearchUnlocks;
 import java.util.List;
@@ -405,7 +406,8 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
             return;
         }
         List<TagKey<Item>> tags = ConditionMenu.tags(stack.getItem());
-        device.applySettings(settings.withItem(ItemKey.of(stack)).withTag(tags.isEmpty() ? null : tags.get(0)));
+        device.applySettings(
+                settings.withItem(StorageKeys.of(ItemKey.of(stack))).withTag(tags.isEmpty() ? null : tags.get(0)));
     }
 
     @Override

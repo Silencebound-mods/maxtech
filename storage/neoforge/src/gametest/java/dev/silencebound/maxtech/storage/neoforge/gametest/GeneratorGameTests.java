@@ -116,7 +116,7 @@ public final class GeneratorGameTests {
                 .setValue(GeneratorProviderBlock.FACING, Direction.EAST));
         GeneratorProviderBlockEntity generator = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3),
                 GeneratorProviderBlockEntity.class);
-        generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(COBBLE)));
+        generator.logic().setSettings(GeneratorSettings.DEFAULT.withOutput(Optional.of(StorageKeys.of(COBBLE))));
         return generator;
     }
 

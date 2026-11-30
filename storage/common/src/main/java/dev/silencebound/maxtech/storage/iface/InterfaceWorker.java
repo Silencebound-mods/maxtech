@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -129,10 +129,10 @@ public final class InterfaceWorker {
     private final Card card = new Card();
     private final ItemResource[] itemTargets = new ItemResource[ITEM_SLOTS];
     private final int[] itemAmounts = new int[ITEM_SLOTS];
-    private final @Nullable StackKey[] itemKeys = new StackKey[ITEM_SLOTS];
+    private final @Nullable KindKey<?>[] itemKeys = new KindKey<?>[ITEM_SLOTS];
     private final FluidResource[] fluidTargets = new FluidResource[FLUID_SLOTS];
     private final int[] fluidAmounts = new int[FLUID_SLOTS];
-    private final @Nullable StackKey[] fluidKeys = new StackKey[FLUID_SLOTS];
+    private final @Nullable KindKey<?>[] fluidKeys = new KindKey<?>[FLUID_SLOTS];
     private final ItemBuffer items = new ItemBuffer();
     private final FluidBuffer fluids = new FluidBuffer();
     /**
@@ -147,7 +147,7 @@ public final class InterfaceWorker {
     private final Task task = new Task();
     private final KeyListener listener = this::keyChanged;
     /** Keys this worker listens to now: those of its pending slots. */
-    private final List<StackKey> listened = new ArrayList<>(CONFIG_SIZE);
+    private final List<KindKey<?>> listened = new ArrayList<>(CONFIG_SIZE);
     /** The pending slots {@link #listened} was built for, one bit per slot. */
     private int listenedMask = -1;
     private @Nullable ServerLevel level;
@@ -287,14 +287,14 @@ public final class InterfaceWorker {
             ItemStack stack = config.getItem(i);
             itemTargets[i] = ItemResource.of(stack);
             itemAmounts[i] = stack.isEmpty() ? 0 : Math.min(stack.getCount(), MAX_ITEM_TARGET);
-            itemKeys[i] = stack.isEmpty() ? null : ItemKey.of(stack);
+            itemKeys[i] = stack.isEmpty() ? null : StorageKeys.of(ItemKey.of(stack));
         }
         for (int i = 0; i < FLUID_SLOTS; i++) {
             ItemStack stack = config.getItem(ITEM_SLOTS + i);
             if (stack.getItem() instanceof BucketItem bucket && !bucket.content.isSame(Fluids.EMPTY)) {
                 fluidTargets[i] = FluidResource.of(bucket.content);
                 fluidAmounts[i] = (int) Math.min((long) stack.getCount() * BUCKET_MB, tank);
-                fluidKeys[i] = FluidKey.of(bucket.content);
+                fluidKeys[i] = StorageKeys.of(FluidKey.of(bucket.content));
             } else {
                 fluidTargets[i] = FluidResource.EMPTY;
                 fluidAmounts[i] = 0;
@@ -343,7 +343,7 @@ public final class InterfaceWorker {
         }
     }
 
-    private void listen(@Nullable StackKey key) {
+    private void listen(@Nullable KindKey<?> key) {
         if (key != null && !listened.contains(key)) {
             listened.add(key);
             link.listen(key, listener);
@@ -450,7 +450,7 @@ public final class InterfaceWorker {
             // The surplus went back in this run's one operation for all item slots (giveBackItems).
             return SATISFIED;
         }
-        StackKey key = itemKeys[slot];
+        KindKey<?> key = itemKeys[slot];
         if (key == null || amount >= want) {
             return SATISFIED;
         }
@@ -464,9 +464,9 @@ public final class InterfaceWorker {
         int want = fluidAmounts[tank];
         if (amount > 0 && (!held.equals(target) || amount > want)) {
             int surplus = held.equals(target) ? amount - want : amount;
-            return giveBack(fluids, tank, held, StackKeys.of(held), surplus, transfer);
+            return giveBack(fluids, tank, held, transfer.kindKey(held), surplus, transfer);
         }
-        StackKey key = fluidKeys[tank];
+        KindKey<?> key = fluidKeys[tank];
         if (key == null || amount >= want) {
             return SATISFIED;
         }
@@ -475,7 +475,7 @@ public final class InterfaceWorker {
     }
 
     /** A slot left waiting for a key the network lacks asks the crafting card's handler, when there is a card. */
-    private int missing(int slot, StackKey key, long need, int result, StorageTransfer transfer) {
+    private int missing(int slot, KindKey<?> key, long need, int result, StorageTransfer transfer) {
         InterfaceCrafting.Handler handler = InterfaceCrafting.handler();
         if (result == WAITING && handler != null && !card.isEmpty() && device instanceof InterfaceDevice self) {
             handler.missing(self, transfer.network(), card.getItem(0), slot, key, need);
@@ -484,9 +484,9 @@ public final class InterfaceWorker {
     }
 
     /** One operation taking up to {@code need} of {@code key} from the network into the stock, in one transaction. */
-    private static <T extends Resource> int topUp(ResourceHandler<T> stock, int index, T resource, StackKey key,
+    private static <T extends Resource> int topUp(ResourceHandler<T> stock, int index, T resource, KindKey<?> key,
             int need, StorageTransfer transfer) {
-        if (transfer.network().contents().amount(key) <= 0) {
+        if (transfer.network().amount(key) <= 0) {
             return WAITING;
         }
         if (!transfer.canOperate()) {
@@ -534,7 +534,7 @@ public final class InterfaceWorker {
         if (!any) {
             return SATISFIED;
         }
-        long budget = transfer.beginOperation(StackKey.Kind.ITEM);
+        long budget = transfer.beginOperation(ResourceKinds.ITEM);
         if (budget <= 0) {
             return REFUSED;
         }
@@ -549,7 +549,7 @@ public final class InterfaceWorker {
                     }
                 }
             } finally {
-                paid = transfer.finishOperation(StackKey.Kind.ITEM, moved, root);
+                paid = transfer.finishOperation(ResourceKinds.ITEM, moved, root);
             }
             if (!paid) {
                 return moved > 0 || !transfer.canOperate() ? REFUSED : BLOCKED;
@@ -563,7 +563,7 @@ public final class InterfaceWorker {
     private long giveBackPart(int slot, int surplus, StorageTransfer transfer, Transaction root) {
         ItemResource held = items.getResource(slot);
         try (Transaction part = Transaction.open(root)) {
-            long stored = transfer.insert(StackKeys.of(held), surplus, part);
+            long stored = transfer.insert(transfer.kindKey(held), surplus, part);
             if (stored <= 0) {
                 return 0;
             }
@@ -577,7 +577,7 @@ public final class InterfaceWorker {
     }
 
     /** One operation returning {@code surplus} of what the stock holds to the network, in one transaction. */
-    private static <T extends Resource> int giveBack(ResourceHandler<T> stock, int index, T held, StackKey key,
+    private static <T extends Resource> int giveBack(ResourceHandler<T> stock, int index, T held, KindKey<?> key,
             int surplus, StorageTransfer transfer) {
         if (!transfer.canOperate()) {
             return REFUSED;
@@ -605,24 +605,23 @@ public final class InterfaceWorker {
      */
     public long logicMove(KindKey<?> moving, long amount, boolean intoDevice) {
         StorageTransfer transfer = link.transfer();
-        StackKey key = StorageKeys.stack(moving);
-        if (key == null || transfer == null || amount <= 0 || link.stopped() || !unlocked()) {
+        if (!StorageKeys.movable(moving) || transfer == null || amount <= 0 || link.stopped() || !unlocked()) {
             return 0;
         }
-        long batch = Math.max(1, transfer.batchLimit(key.kind()));
+        long batch = Math.max(1, transfer.batchLimit(moving.kind()));
         // The network's own key, so each slot's move finds its id without a second lookup.
         KindKey<?> interned = transfer.network().interned(moving);
         long moved = 0;
         running = true;
         try {
-            boolean item = key.kind() == StackKey.Kind.ITEM;
+            boolean item = moving.kind() == ResourceKinds.ITEM;
             int slots = item ? ITEM_SLOTS : FLUID_SLOTS;
             for (int i = 0; i < slots && moved < amount; i++) {
                 int step = (int) Math.min(Math.min(amount - moved, batch), Integer.MAX_VALUE);
                 moved += item
-                        ? logicSlot(items, i, itemTargets[i], itemKeys[i], itemAmounts[i], key, interned, step,
-                                intoDevice, transfer)
-                        : logicSlot(fluids, i, fluidTargets[i], fluidKeys[i], fluidAmounts[i], key, interned, step,
+                        ? logicSlot(items, i, itemTargets[i], itemKeys[i], itemAmounts[i], interned, step, intoDevice,
+                                transfer)
+                        : logicSlot(fluids, i, fluidTargets[i], fluidKeys[i], fluidAmounts[i], interned, step,
                                 intoDevice, transfer);
             }
         } finally {
@@ -635,9 +634,9 @@ public final class InterfaceWorker {
     }
 
     /** How much of {@code key} the stock holds in the slots configured for it; for logic's "least full" pools. */
-    public long stockAmount(StackKey key) {
+    public long stockAmount(KindKey<?> key) {
         long total = 0;
-        if (key.kind() == StackKey.Kind.ITEM) {
+        if (key.kind() == ResourceKinds.ITEM) {
             for (int i = 0; i < ITEM_SLOTS; i++) {
                 if (key.equals(itemKeys[i])) {
                     total += items.getAmountAsLong(i);
@@ -654,11 +653,11 @@ public final class InterfaceWorker {
     }
 
     private static <T extends Resource> long logicSlot(ResourceHandler<T> stock, int index, T target,
-            @Nullable StackKey configured, int want, StackKey key, KindKey<?> moving, int step, boolean intoDevice,
+            @Nullable KindKey<?> configured, int want, KindKey<?> moving, int step, boolean intoDevice,
             StorageTransfer transfer) {
         if (intoDevice) {
             int room = want - (int) stock.getAmountAsLong(index);
-            if (!key.equals(configured) || room <= 0 || !transfer.canOperate()) {
+            if (!moving.equals(configured) || room <= 0 || !transfer.canOperate()) {
                 return 0;
             }
             try (Transaction root = Transaction.openRoot()) {
@@ -672,7 +671,7 @@ public final class InterfaceWorker {
         }
         T held = stock.getResource(index);
         int amount = (int) Math.min(stock.getAmountAsLong(index), step);
-        if (amount <= 0 || held.isEmpty() || !key.equals(StackKeys.of(held)) || !transfer.canOperate()) {
+        if (amount <= 0 || held.isEmpty() || !moving.key().equals(StackKeys.of(held)) || !transfer.canOperate()) {
             return 0;
         }
         try (Transaction root = Transaction.openRoot()) {
@@ -695,7 +694,7 @@ public final class InterfaceWorker {
     }
 
     /** An external insert: one operation of this device into the network; 0 without a network or the unlock. */
-    private long insertIntoNetwork(StackKey key, int amount, TransactionContext transaction) {
+    private long insertIntoNetwork(Resource resource, int amount, TransactionContext transaction) {
         if (!onServerThread() || device.isRemoved() || link.stopped() || !unlocked()) {
             return 0;
         }
@@ -704,7 +703,7 @@ public final class InterfaceWorker {
             return 0;
         }
         // The network's own key: the insert finds its id without a second lookup, the reports allocate none.
-        KindKey<?> interned = transfer.kindKey(key);
+        KindKey<?> interned = transfer.kindKey(resource);
         long moved = transfer.insert(interned, amount, transaction);
         NetworkState network = transfer.network();
         if (moved > 0 && CraftingDeliveries.expects(network, interned)) {
@@ -716,7 +715,7 @@ public final class InterfaceWorker {
     }
 
     /** The rest of an external extract the stock could not serve: one operation from the network. */
-    private long extractFromNetwork(@Nullable StackKey key, int amount, TransactionContext transaction) {
+    private long extractFromNetwork(@Nullable KindKey<?> key, int amount, TransactionContext transaction) {
         if (key == null || amount <= 0 || !onServerThread() || device.isRemoved() || link.stopped() || !unlocked()) {
             return 0;
         }
@@ -1033,7 +1032,7 @@ public final class InterfaceWorker {
             if (index != ITEM_SLOTS || amount == 0) {
                 return 0;
             }
-            return (int) insertIntoNetwork(StackKeys.of(resource), amount, transaction);
+            return (int) insertIntoNetwork(resource, amount, transaction);
         }
 
         @Override
@@ -1087,7 +1086,7 @@ public final class InterfaceWorker {
             if (index != FLUID_SLOTS || amount == 0) {
                 return 0;
             }
-            return (int) insertIntoNetwork(StackKeys.of(resource), amount, transaction);
+            return (int) insertIntoNetwork(resource, amount, transaction);
         }
 
         @Override

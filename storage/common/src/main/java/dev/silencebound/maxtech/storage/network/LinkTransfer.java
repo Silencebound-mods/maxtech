@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.network;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 // PLATFORM-LEAK: every network transfer runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
@@ -31,7 +30,8 @@ final class LinkTransfer implements StorageTransfer {
      * The kind of the multi-key operation open now ({@link #beginOperation}), or null: its moves pay nothing of their
      * own, {@link #finishOperation} pays for all of them at once.
      */
-    StackKey.@Nullable Kind open;
+    @Nullable
+    ResourceKind<?> open;
     /** Multi-key operations paid in a transaction that is still open; counted once its root commits. */
     private final OperationCounter counter = new OperationCounter();
 
@@ -81,11 +81,6 @@ final class LinkTransfer implements StorageTransfer {
 
     @Override
     public long batchLimit(ResourceKind<?> kind) {
-        return bound().batchLimit(StorageKeys.stackKind(kind));
-    }
-
-    @Override
-    public long batchLimit(StackKey.Kind kind) {
         return bound().batchLimit(kind);
     }
 
@@ -105,27 +100,12 @@ final class LinkTransfer implements StorageTransfer {
     }
 
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
-        return bound().operateStack(true, key, amount, transaction, this);
-    }
-
-    @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
-        return bound().operateStack(false, key, amount, transaction, this);
-    }
-
-    @Override
     public long beginOperation(ResourceKind<?> kind) {
         if (kind != ResourceKinds.ITEM && kind != ResourceKinds.FLUID) {
             // Energy and unknown resources never move through the network (ADR-0017).
             open = null;
             return 0;
         }
-        return bound().beginOperation(StorageKeys.stackKind(kind), this);
-    }
-
-    @Override
-    public long beginOperation(StackKey.Kind kind) {
         return bound().beginOperation(kind, this);
     }
 
@@ -134,11 +114,6 @@ final class LinkTransfer implements StorageTransfer {
         if (kind != ResourceKinds.ITEM && kind != ResourceKinds.FLUID) {
             return false;
         }
-        return bound().finishOperation(StorageKeys.stackKind(kind), moved, transaction, this);
-    }
-
-    @Override
-    public boolean finishOperation(StackKey.Kind kind, long moved, TransactionContext transaction) {
         return bound().finishOperation(kind, moved, transaction, this);
     }
 

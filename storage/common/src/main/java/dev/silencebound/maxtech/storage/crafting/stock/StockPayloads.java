@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -46,20 +45,20 @@ public final class StockPayloads {
     }
 
     static final StreamCodec<RegistryFriendlyByteBuf, StockRule> RULE_CODEC = StreamCodecs.composite(
-            ByteBufCodecs.optional(StackKey.STREAM_CODEC).map(key -> key.map(StorageKeys::of), StockPayloads::wireKey),
+            ByteBufCodecs.optional(StorageKeys.STACK_STREAM_FORMAT).map(key -> key, StockPayloads::wireKey),
             StockRule::key, ByteBufCodecs.VAR_LONG, StockRule::keep, ByteBufCodecs.VAR_LONG, StockRule::restart,
             ByteBufCodecs.VAR_LONG, StockRule::batch, ByteBufCodecs.VAR_INT, StockRule::priority, ByteBufCodecs.VAR_INT,
             StockRule::cpuTier, ByteBufCodecs.VAR_INT.map(StockRule.Redstone::byId, StockRule.Redstone::id),
             StockRule::redstone, ByteBufCodecs.BOOL, StockRule::switchedOff, StockRule::new);
 
     /**
-     * A rule's key as the tab sends it, both ways: items and fluids as stack keys, the only kinds a rule can request. A
-     * key of another kind (energy, or an unknown resource from a removed addon) goes as none, and {@link #edit} keeps
-     * it on the server, so the tab never changes a key it cannot show: such a rule can only be cleared from the stock
-     * keeper's own screen.
+     * A rule's key as the tab sends it, both ways: items and fluids in the stack key format, the only kinds a rule can
+     * request. A key of another kind (energy, or an unknown resource from a removed addon) goes as none, and
+     * {@link #edit} keeps it on the server, so the tab never changes a key it cannot show: such a rule can only be
+     * cleared from the stock keeper's own screen.
      */
-    private static Optional<StackKey> wireKey(Optional<KindKey<?>> key) {
-        return key.isPresent() && key.get().key() instanceof StackKey stack ? Optional.of(stack) : Optional.empty();
+    private static Optional<KindKey<?>> wireKey(Optional<KindKey<?>> key) {
+        return key.isPresent() && StorageKeys.movable(key.get()) ? key : Optional.empty();
     }
 
     /** Client to server: send the keepers of terminal menu {@code containerId}'s network. */
@@ -231,8 +230,8 @@ public final class StockPayloads {
     }
 
     /** The rule with {@code key}; a new key on a rule that keeps nothing starts at {@code defaultKeep}. */
-    public static StockRule withKey(StockRule rule, Optional<StackKey> key, long defaultKeep) {
-        StockRule changed = rule.withKey(key.map(StorageKeys::of));
+    public static StockRule withKey(StockRule rule, Optional<KindKey<?>> key, long defaultKeep) {
+        StockRule changed = rule.withKey(key);
         return key.isPresent() && changed.keep() == 0 ? changed.withKeep(defaultKeep) : changed;
     }
 }

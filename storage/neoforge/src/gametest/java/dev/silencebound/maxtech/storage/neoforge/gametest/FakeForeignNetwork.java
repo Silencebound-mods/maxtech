@@ -135,7 +135,7 @@ final class FakeForeignNetwork {
 
         @Override
         public long insert(KindKey<?> kindKey, long amount, boolean simulate) {
-            StackKey key = StorageKeys.stack(kindKey);
+            StackKey key = kindKey.key() instanceof StackKey stack ? stack : null;
             if (key == null) {
                 return 0;
             }
@@ -166,7 +166,7 @@ final class FakeForeignNetwork {
 
         @Override
         public long extract(KindKey<?> kindKey, long amount, boolean simulate) {
-            StackKey key = StorageKeys.stack(kindKey);
+            StackKey key = kindKey.key() instanceof StackKey stack ? stack : null;
             if (key == null) {
                 return 0;
             }

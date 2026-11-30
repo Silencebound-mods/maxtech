@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.iface;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.LogicMover;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.redstone.RedstoneControl;
@@ -35,8 +34,7 @@ public interface InterfaceDevice extends SettingsCopyable, LogicMover, RedstoneC
 
     @Override
     default long logicHeld(KindKey<?> key) {
-        StackKey stack = StorageKeys.stack(key);
-        return stack == null ? 0 : worker().stockAmount(stack);
+        return StorageKeys.movable(key) ? worker().stockAmount(key) : 0;
     }
 
     /** Whether {@code player}'s open GUI stays open: the interface is still there and within reach. */

@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.overview;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -127,12 +127,13 @@ public final class CrafterManager {
      *            the main output of each of its patterns, in slot order, at most {@link #MAX_OUTPUTS}
      */
     public record Provider(BlockPos pos, Direction facing, boolean part, DeviceLabel label, int usable,
-            boolean editable, List<StackKey> outputs) {
+            boolean editable, List<KindKey<?>> outputs) {
         static final StreamCodec<RegistryFriendlyByteBuf, Provider> CODEC = StreamCodecs.composite(
                 BlockPos.STREAM_CODEC, Provider::pos, Direction.STREAM_CODEC, Provider::facing, ByteBufCodecs.BOOL,
                 Provider::part, DeviceLabel.STREAM_CODEC, Provider::label, ByteBufCodecs.VAR_INT, Provider::usable,
-                ByteBufCodecs.BOOL, Provider::editable, StackKey.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_OUTPUTS)),
-                Provider::outputs, Provider::new);
+                ByteBufCodecs.BOOL, Provider::editable,
+                StorageKeys.STACK_STREAM_FORMAT.apply(ByteBufCodecs.list(MAX_OUTPUTS)), Provider::outputs,
+                Provider::new);
 
         /** Whether this row names the provider at {@code pos} facing {@code facing}. */
         public boolean is(BlockPos at, Direction side) {
@@ -291,10 +292,10 @@ public final class CrafterManager {
 
     private static Provider row(ProviderLogic logic, Player viewer) {
         List<CraftingPattern> patterns = logic.patterns();
-        List<StackKey> outputs = new ArrayList<>(Math.min(patterns.size(), MAX_OUTPUTS));
+        List<KindKey<?>> outputs = new ArrayList<>(Math.min(patterns.size(), MAX_OUTPUTS));
         for (int p = 0; p < patterns.size() && p < MAX_OUTPUTS; p++) {
-            StackKey output = StorageKeys.stack(patterns.get(p).mainOutput().key());
-            if (output != null) {
+            KindKey<?> output = patterns.get(p).mainOutput().key();
+            if (StorageKeys.movable(output)) {
                 outputs.add(output);
             }
         }

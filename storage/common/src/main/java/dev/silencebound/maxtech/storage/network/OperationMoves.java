@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import java.util.Arrays;
 
 /**
@@ -74,8 +73,6 @@ public final class OperationMoves<K> {
         for (int i = 0; i < size; i++) {
             if (keys[i] instanceof KindKey<?> key) {
                 network.transferred(key, amounts[i]);
-            } else if (keys[i] instanceof StackKey key) {
-                network.transferred(network.kindKey(key), amounts[i]);
             }
         }
     }

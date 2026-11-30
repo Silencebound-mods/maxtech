@@ -25,27 +25,28 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>
  * Keys are {@link KindKey}s (ADR-0017), interned once; an unknown resource is never indexed, so it is never listed and
- * never found to extract. For the code that still speaks {@link StackKey}s, a second map finds the id of the item or
- * fluid inside an interned key without making a kind key per lookup (until KindKey part e). Server thread only.
+ * never found to extract. A second map finds the id of the item or fluid key inside an interned kind key, so a device
+ * that reads items and fluids off a foreign inventory finds the interned key without making a kind key per lookup.
+ * Server thread only.
  */
 final class StorageIndex implements StorageContents {
     /** Keys at 0 are released this often (ticks), so ids stay few without churning on items that come and go. */
     static final int RELEASE_INTERVAL = 200;
     /** Most keys {@link #appeared} holds before it starts over. */
     static final int APPEARED_LIMIT = 1024;
-    /** Most kind keys {@link #kindKey(int, StackKey)} caches for keys not interned before it starts over. */
+    /** Most kind keys {@link #kindKey(int, Object)} caches for keys not interned before it starts over. */
     private static final int FRESH_LIMIT = 256;
 
     private final KeyRegistry<KindKey<?>> keys = new KeyRegistry<>(StorageIndex::base);
-    /** The id of the stack key inside an interned kind key, for the stack key adapters. */
-    private final Object2IntOpenHashMap<StackKey> stackIds = new Object2IntOpenHashMap<>();
+    /** The id of the item or fluid key inside an interned kind key. */
+    private final Object2IntOpenHashMap<Object> payloadIds = new Object2IntOpenHashMap<>();
     /**
-     * By id, the stack key {@link #stackIds} holds it under; the registry has cleared the key when it reports a
-     * release.
+     * By id, the item or fluid key {@link #payloadIds} holds it under; the registry has cleared the key when it reports
+     * a release.
      */
-    private final ObjectArrayList<@Nullable StackKey> stackById = new ObjectArrayList<>();
-    /** Kind keys made for stack keys not interned; cleared past {@link #FRESH_LIMIT}. */
-    private final Object2ObjectOpenHashMap<StackKey, KindKey<?>> fresh = new Object2ObjectOpenHashMap<>();
+    private final ObjectArrayList<@Nullable Object> payloadById = new ObjectArrayList<>();
+    /** Kind keys made for item and fluid keys not interned; cleared past {@link #FRESH_LIMIT}. */
+    private final Object2ObjectOpenHashMap<Object, KindKey<?>> fresh = new Object2ObjectOpenHashMap<>();
     private final CowSnapshot<Int2LongOpenHashMap> totals = CowSnapshot.int2Long();
     /** Key id -> the providers holding it; each entry knows its own amount. */
     private final Int2ObjectOpenHashMap<ObjectArrayList<Entry>> holders = new Int2ObjectOpenHashMap<>();
@@ -78,12 +79,12 @@ final class StorageIndex implements StorageContents {
     private long appearedBase;
 
     StorageIndex() {
-        stackIds.defaultReturnValue(-1);
+        payloadIds.defaultReturnValue(-1);
         keys.onRelease(this::released);
     }
 
     private static Object base(KindKey<?> key) {
-        return key.key() instanceof StackKey stack ? stack.base() : key.key();
+        return StorageKeys.base(key);
     }
 
     /** One indexed provider, what the index was told it holds, and the listener it reports to. */
@@ -109,7 +110,7 @@ final class StorageIndex implements StorageContents {
         @Override
         public void changed(StackKey key, long delta) {
             // A provider still on stack keys: find the interned kind key instead of making one per change.
-            apply(this, kindKey(stackIds.getInt(key), key), delta);
+            apply(this, kindKey(payloadIds.getInt(key), key), delta);
         }
 
         @Override
@@ -369,10 +370,10 @@ final class StorageIndex implements StorageContents {
     }
 
     private void released(int id) {
-        StackKey stack = stackById.get(id);
-        if (stack != null) {
-            stackIds.removeInt(stack);
-            stackById.set(id, null);
+        Object payload = payloadById.get(id);
+        if (payload != null) {
+            payloadIds.removeInt(payload);
+            payloadById.set(id, null);
         }
         for (int i = 0; i < watchers.size(); i++) {
             watchers.get(i).released(id);
@@ -399,17 +400,16 @@ final class StorageIndex implements StorageContents {
         keys.releaseUnused();
     }
 
-    /** Interns {@code key}, and the stack key inside it for the adapters. */
+    /** Interns {@code key}, and the item or fluid key inside it for {@link #payloadId}. */
     private int intern(KindKey<?> key) {
         int id = keys.intern(key);
         // Grown for every id, so a released id of any kind finds its slot.
-        if (stackById.size() <= id) {
-            stackById.size(id + 1);
+        if (payloadById.size() <= id) {
+            payloadById.size(id + 1);
         }
-        StackKey stack = StorageKeys.stack(key);
-        if (stack != null && stackIds.getInt(stack) < 0) {
-            stackIds.put(stack, id);
-            stackById.set(id, stack);
+        if (StorageKeys.movable(key) && payloadIds.getInt(key.key()) < 0) {
+            payloadIds.put(key.key(), id);
+            payloadById.set(id, key.key());
         }
         return id;
     }
@@ -419,17 +419,21 @@ final class StorageIndex implements StorageContents {
         return keys.id(key);
     }
 
-    /** {@link #rawId(KindKey)} for a stack key; one map lookup, no allocation. */
-    int rawId(StackKey key) {
-        return stackIds.getInt(key);
+    /**
+     * {@link #rawId(KindKey)} for the item or fluid key ({@code ItemKey}, {@code FluidKey}) inside a kind key; one map
+     * lookup, no allocation; -1 for any other object.
+     */
+    int payloadId(Object key) {
+        return payloadIds.getInt(key);
     }
 
     /**
-     * The kind key of {@code key}, whose id {@link #rawId(StackKey)} gave as {@code id}: the interned one, or for a key
-     * not interned (-1) one from a small cache, so repeated tries of a key the network holds none of allocate nothing.
-     * A cached key that gets stored is the one interned, so the cache never hands out a second instance for long.
+     * The kind key of the item or fluid key {@code key}, whose id {@link #payloadId(Object)} gave as {@code id}: the
+     * interned one, or for a key not interned (-1) one from a small cache, so repeated tries of a key the network holds
+     * none of allocate nothing. A cached key that gets stored is the one interned, so the cache never hands out a
+     * second instance for long. Throws for a key that is no item or fluid key.
      */
-    KindKey<?> kindKey(int id, StackKey key) {
+    KindKey<?> kindKey(int id, Object key) {
         KindKey<?> interned = keys.key(id);
         if (interned != null) {
             return interned;
@@ -439,7 +443,7 @@ final class StorageIndex implements StorageContents {
             if (fresh.size() >= FRESH_LIMIT) {
                 fresh.clear();
             }
-            cached = StorageKeys.of(key);
+            cached = StorageKeys.wrap(key);
             fresh.put(key, cached);
         }
         return cached;
@@ -458,19 +462,19 @@ final class StorageIndex implements StorageContents {
 
     @Override
     public long amount(StackKey key) {
-        return keys.total(stackIds.getInt(key));
+        return keys.total(payloadIds.getInt(key));
     }
 
     @Override
     public int keyId(StackKey key) {
-        int id = stackIds.getInt(key);
+        int id = payloadIds.getInt(key);
         return id >= 0 && keys.total(id) > 0 ? id : -1;
     }
 
     @Override
     public @Nullable StackKey key(int id) {
         KindKey<?> key = keys.key(id);
-        return key == null ? null : StorageKeys.stack(key);
+        return key != null && key.key() instanceof StackKey stack ? stack : null;
     }
 
     @Override

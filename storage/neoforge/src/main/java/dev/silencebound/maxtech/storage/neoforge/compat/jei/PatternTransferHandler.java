@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternFaces;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import java.util.ArrayList;
@@ -77,10 +78,12 @@ final class PatternTransferHandler implements IUniversalRecipeTransferHandler<Te
             Optional<ResourceLocation> tag = view.getTagKey().map(TagKey::location);
             Object ingredient = shown.get().getIngredient();
             if (ingredient instanceof ItemStack stack && !stack.isEmpty()) {
-                entries.add(new PatternTransfer.Entry(ItemKey.of(stack.copyWithCount(1)), stack.getCount(), tag, 1f));
+                entries.add(new PatternTransfer.Entry(StorageKeys.of(ItemKey.of(stack.copyWithCount(1))),
+                        stack.getCount(), tag, 1f));
             } else if (ingredient instanceof FluidStack fluid && !fluid.isEmpty()) {
-                entries.add(new PatternTransfer.Entry(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch()),
-                        fluid.getAmount(), tag, 1f));
+                entries.add(new PatternTransfer.Entry(
+                        StorageKeys.of(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch())), fluid.getAmount(),
+                        tag, 1f));
             }
         }
         return entries;

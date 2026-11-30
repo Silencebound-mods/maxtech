@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.cell;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import java.util.function.LongSupplier;
 
 /**
@@ -13,30 +14,30 @@ import java.util.function.LongSupplier;
  * a drive and for every insert, so they must be cheap.
  */
 public class CellType {
-    private final StackKey.Kind kind;
+    private final ResourceKind<?> kind;
     private final LongSupplier unitsPerByte;
 
     /**
      * A type that stores keys of {@code kind} only, {@code unitsPerByte} items or mB to a byte (read from config each
      * time a cell of the type enters a drive).
      */
-    public CellType(StackKey.Kind kind, LongSupplier unitsPerByte) {
+    public CellType(ResourceKind<?> kind, LongSupplier unitsPerByte) {
         this.kind = kind;
         this.unitsPerByte = unitsPerByte;
     }
 
     /** Whether a cell of this type may hold {@code key}. */
-    public boolean accepts(StackKey key) {
+    public boolean accepts(KindKey<?> key) {
         return key.kind() == kind;
     }
 
     /** Items, or mB of fluid, one byte holds for keys of {@code kind}; at least 1. Only asked for accepted kinds. */
-    public long unitsPerByte(StackKey.Kind kind) {
+    public long unitsPerByte(ResourceKind<?> kind) {
         return Math.max(1, unitsPerByte.getAsLong());
     }
 
     /** The kind of key this type stores. */
-    public StackKey.Kind kind() {
+    public ResourceKind<?> kind() {
         return kind;
     }
 }

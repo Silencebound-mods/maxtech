@@ -292,7 +292,7 @@ public final class NetworkInfo {
             if (i > 0) {
                 text.append(", ");
             }
-            text.append(Component.translatable(STACK_KEY, JobToastPayload.name(stack.key()),
+            text.append(Component.translatable(STACK_KEY, JobToastPayload.name(StorageKeys.wrap(stack.key())),
                     InfoFormat.compact(stack.amount())));
         }
         sink.stacks(text, stacks);

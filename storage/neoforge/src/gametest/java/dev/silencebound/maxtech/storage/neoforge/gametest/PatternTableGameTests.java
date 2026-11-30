@@ -224,7 +224,7 @@ public final class PatternTableGameTests {
         helper.assertValueEqual(input(menu, 1), 500L, "water /8");
 
         PatternDraft large = panel(menu).draft().withOutput(0,
-                new PatternDraft.Output(ItemKey.of(Items.IRON_INGOT), PatternCodecs.MAX_AMOUNT, 1f));
+                new PatternDraft.Output(StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), PatternCodecs.MAX_AMOUNT, 1f));
         helper.assertTrue(large.scaleBlock(2, true) == PatternDraft.ScaleBlock.TOO_LARGE, "past the largest");
         helper.assertValueEqual(large.scaled(2, true), large, "a refused x2 changes nothing");
         helper.assertTrue(PatternDraft.EMPTY.withMode(PatternDraft.Mode.PROCESSING).scaleBlock(2,
@@ -256,16 +256,17 @@ public final class PatternTableGameTests {
                         List.of(new PatternTransfer.Entry(STONE, 1, Optional.empty(), 1f)),
                         List.of(new PatternTransfer.Entry(SLAB, 2, Optional.empty(), 1f))));
         helper.assertValueEqual(panel(menu).draft().mode(), PatternDraft.Mode.STONECUTTING, "a stonecutting draft");
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), SLAB, "slabs");
+        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key().key(), SLAB, "slabs");
         helper.assertValueEqual(output(menu, 0), 2L, "two per stone");
         helper.assertValueEqual(encode(helper, menu, player), stonecuttingPattern(), "the encoded pattern");
 
         click(menu, player, Action.MORE, PatternDraft.INPUTS);
-        StackKey other = panel(menu).draft().outputs().getFirst().orElseThrow().key();
-        helper.assertTrue(!other.equals(SLAB), "another stonecutter recipe for stone");
+        KindKey<?> other = panel(menu).draft().outputs().getFirst().orElseThrow().key();
+        helper.assertTrue(!other.equals(StorageKeys.of(SLAB)), "another stonecutter recipe for stone");
         helper.assertTrue(!panel(menu).draft().recipe().equals(Optional.of(SLAB_RECIPE)), "its recipe named");
         click(menu, player, Action.LESS, PatternDraft.INPUTS);
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), SLAB, "back to slabs");
+        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key().key(), SLAB,
+                "back to slabs");
 
         menu.setCarried(PatternItem.encode(stonecuttingPattern()));
         click(menu, player, Action.MODE_PROCESSING, 0);
@@ -300,9 +301,9 @@ public final class PatternTableGameTests {
                         List.of(new PatternTransfer.Entry(NETHERITE_SWORD, 1, Optional.empty(), 1f))));
         PatternDraft draft = panel(menu).draft();
         helper.assertValueEqual(draft.mode(), PatternDraft.Mode.SMITHING, "a smithing draft");
-        helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key(), TEMPLATE, "template first");
-        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key(), DIAMOND_SWORD, "base second");
-        helper.assertValueEqual(draft.inputs().get(2).orElseThrow().key(), NETHERITE, "addition third");
+        helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key().key(), TEMPLATE, "template first");
+        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key().key(), DIAMOND_SWORD, "base second");
+        helper.assertValueEqual(draft.inputs().get(2).orElseThrow().key().key(), NETHERITE, "addition third");
         helper.assertValueEqual(encode(helper, menu, player), smithingPattern(), "the encoded pattern");
 
         click(menu, player, Action.CLEAR, 0);
@@ -313,7 +314,7 @@ public final class PatternTableGameTests {
         set(menu, player, 1, Items.DIAMOND_SWORD, 1);
         helper.assertTrue(panel(menu).draft().outputs().getFirst().isEmpty(), "no output before the addition");
         set(menu, player, 2, Items.NETHERITE_INGOT, 1);
-        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key(), NETHERITE_SWORD,
+        helper.assertValueEqual(panel(menu).draft().outputs().getFirst().orElseThrow().key().key(), NETHERITE_SWORD,
                 "the output from the recipe");
         CraftingPattern byHand = encode(helper, menu, player);
         helper.assertValueEqual(byHand.recipe(), Optional.of(SWORD_RECIPE), "the recipe named");
@@ -322,7 +323,8 @@ public final class PatternTableGameTests {
         menu.setCarried(PatternItem.encode(smithingPattern()));
         click(menu, player, Action.LOAD, 0);
         menu.setCarried(ItemStack.EMPTY);
-        helper.assertValueEqual(panel(menu).draft().inputs().get(2).orElseThrow().key(), NETHERITE, "loads in place");
+        helper.assertValueEqual(panel(menu).draft().inputs().get(2).orElseThrow().key().key(), NETHERITE,
+                "loads in place");
         helper.succeed();
     }
 

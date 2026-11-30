@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.terminal;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
@@ -138,10 +138,10 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
      * @param returned
      *            whether the input comes back after the craft
      */
-    public record Input(StackKey key, long amount, Optional<PatternIngredient> tag, boolean exact,
+    public record Input(KindKey<?> key, long amount, Optional<PatternIngredient> tag, boolean exact,
             Optional<Direction> face, boolean returned) {
         public static final Codec<Input> CODEC = RecordCodecBuilder.create(instance -> instance
-                .group(StackKey.CODEC.fieldOf("key").forGetter(Input::key),
+                .group(StorageKeys.STACK_FORMAT.fieldOf("key").forGetter(Input::key),
                         Codec.LONG.fieldOf("amount").forGetter(Input::amount),
                         PatternCodecs.INGREDIENT.optionalFieldOf("tag").forGetter(Input::tag),
                         Codec.BOOL.optionalFieldOf("exact", false).forGetter(Input::exact),
@@ -157,7 +157,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
         }
 
         /** A plain exact input. */
-        public static Input of(StackKey key, long amount) {
+        public static Input of(KindKey<?> key, long amount) {
             return new Input(key, amount, Optional.empty(), false, Optional.empty(), false);
         }
 
@@ -184,14 +184,13 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
     }
 
     /** One output slot: key, amount per craft and chance. */
-    public record Output(StackKey key, long amount, float chance) {
-        // The draft holds stack keys until KindKey part d; an output of another kind is a decode error.
-        public static final Codec<Output> CODEC = PatternCodecs.OUTPUT.flatXmap(output -> {
-            StackKey key = StorageKeys.stack(output.key());
-            return key == null
-                    ? DataResult.error(() -> "not an item or fluid output")
-                    : DataResult.success(new Output(key, output.amount(), output.chance()));
-        }, output -> DataResult.success(new PatternOutput(StorageKeys.of(output.key), output.amount, output.chance)));
+    public record Output(KindKey<?> key, long amount, float chance) {
+        // The draft holds items and fluids only; an output of another kind is a decode error.
+        public static final Codec<Output> CODEC = PatternCodecs.OUTPUT.flatXmap(
+                output -> StorageKeys.movable(output.key())
+                        ? DataResult.success(new Output(output.key(), output.amount(), output.chance()))
+                        : DataResult.error(() -> "not an item or fluid output"),
+                output -> DataResult.success(new PatternOutput(output.key, output.amount, output.chance)));
 
         public Output {
             amount = Math.clamp(amount, 1, PatternCodecs.MAX_AMOUNT);

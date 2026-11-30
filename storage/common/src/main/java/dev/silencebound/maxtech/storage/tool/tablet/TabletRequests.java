@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.tool.tablet;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
@@ -34,7 +35,7 @@ public final class TabletRequests {
          * Asks for {@code amount} of {@code key} on {@code network} for {@code player}, who is told the outcome.
          * Returns false when the request could not even be queued (the planner pool is full). Server thread.
          */
-        boolean request(ServerPlayer player, NetworkState network, ServerLevel level, StackKey key, long amount);
+        boolean request(ServerPlayer player, NetworkState network, ServerLevel level, ItemKey key, long amount);
     }
 
     private static volatile Requester requester = TabletRequests::planned;
@@ -53,20 +54,21 @@ public final class TabletRequests {
     }
 
     /** The default: plan, then save a complete plan as a planned job. */
-    public static boolean planned(ServerPlayer player, NetworkState network, ServerLevel level, StackKey key,
+    public static boolean planned(ServerPlayer player, NetworkState network, ServerLevel level, ItemKey key,
             long amount) {
         UUID requester = player.getUUID();
-        return CraftingPlanner.submitCrafted(network, key, amount, result -> finished(level, requester, result));
+        return CraftingPlanner.submitCrafted(network, network.kindKey(key), amount,
+                result -> finished(level, requester, result));
     }
 
     private static void finished(ServerLevel level, UUID requester, CraftingPlanner.Result result) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(requester);
-        PlanTree<StackKey> tree = result.tree();
+        PlanTree<KindKey<?>> tree = result.plan();
         if (tree.failure().isPresent()) {
             tell(player, Component.translatable(CraftingTabletContent.PLAN_FAILED_KEY,
                     Component.translatable(CraftingTabletContent.failureKey(tree.failure().get()))));
         } else if (!tree.complete()) {
-            Object2LongMap.Entry<StackKey> first = tree.missing().object2LongEntrySet().iterator().next();
+            Object2LongMap.Entry<KindKey<?>> first = tree.missing().object2LongEntrySet().iterator().next();
             tell(player, Component.translatable(CraftingTabletContent.PLAN_MISSING_KEY, PatternItem.name(result.key()),
                     AmountFormat.compact(first.getLongValue()), PatternItem.name(first.getKey())));
         } else {

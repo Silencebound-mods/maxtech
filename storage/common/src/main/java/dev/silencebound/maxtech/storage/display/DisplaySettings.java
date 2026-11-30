@@ -180,7 +180,7 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
                 board, list, style, template, target);
     }
 
-    /** {@link #withItem(KindKey)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #withItem(KindKey)} for a stack key; for the dev showcase and the GameTests until KindKey part e2. */
     public DisplaySettings withItem(StackKey item) {
         return withItem(StorageKeys.of(item));
     }

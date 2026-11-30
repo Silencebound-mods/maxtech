@@ -404,7 +404,7 @@ public final class DeviceLink {
         }
     }
 
-    /** {@link #listen(KindKey, KeyListener)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #listen(KindKey, KeyListener)} for a stack key; for the GameTests until KindKey part e2. */
     public void listen(StackKey key, KeyListener listener) {
         listen(StorageKeys.of(key), listener);
     }
@@ -424,7 +424,7 @@ public final class DeviceLink {
         }
     }
 
-    /** {@link #unlisten(KindKey, KeyListener)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #unlisten(KindKey, KeyListener)} for a stack key; for the GameTests until KindKey part e2. */
     public void unlisten(StackKey key, KeyListener listener) {
         unlisten(StorageKeys.of(key), listener);
     }

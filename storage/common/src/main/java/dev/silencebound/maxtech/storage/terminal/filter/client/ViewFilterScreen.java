@@ -2,12 +2,11 @@ package dev.silencebound.maxtech.storage.terminal.filter.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
@@ -138,7 +137,7 @@ public final class ViewFilterScreen extends ExtractContainerScreen<ViewFilterMen
     }
 
     /** A recipe viewer's ingredient dropped on entry {@code index}: the server sets the entry; no item moves. */
-    public void dropOnEntry(int index, StackKey key) {
-        Platform.get().network().sendToServer(new ViewFilterMenu.Ghost(menu.containerId, index, StorageKeys.of(key)));
+    public void dropOnEntry(int index, KindKey<?> key) {
+        Platform.get().network().sendToServer(new ViewFilterMenu.Ghost(menu.containerId, index, key));
     }
 }

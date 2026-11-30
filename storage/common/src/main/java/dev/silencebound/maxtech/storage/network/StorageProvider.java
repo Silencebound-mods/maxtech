@@ -19,8 +19,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>
  * Keys are {@link KindKey}s (ADR-0017). A key of a kind the provider cannot hold moves nothing; an unknown resource
- * ({@link KindKey#isUnknown()}) is never moved, listed or reported. The {@link StackKey} overloads are adapters for
- * code not moved to kind keys yet; they allocate a kind key per call. A provider still written against stack keys
+ * ({@link KindKey#isUnknown()}) is never moved, listed or reported. The {@link StackKey} overloads are adapters for the
+ * GameTests until KindKey part e2; they allocate a kind key per call. A test provider still written against stack keys
  * implements {@link StackStorageProvider}.
  *
  * <p>
@@ -43,17 +43,17 @@ public interface StorageProvider {
     /** How much of {@code key} the provider holds now, committed changes only; 0 for a key it does not hold. */
     long amount(KindKey<?> key);
 
-    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; for the GameTests until KindKey part e2. */
     default long insert(StackKey key, long amount, TransactionContext transaction) {
         return insert(StorageKeys.of(key), amount, transaction);
     }
 
-    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; for the GameTests until KindKey part e2. */
     default long extract(StackKey key, long amount, TransactionContext transaction) {
         return extract(StorageKeys.of(key), amount, transaction);
     }
 
-    /** {@link #amount(KindKey)} for a stack key; an adapter until KindKey part e. */
+    /** {@link #amount(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
     default long amount(StackKey key) {
         return amount(StorageKeys.of(key));
     }

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -17,6 +18,7 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellContents;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.ArrayList;
@@ -104,10 +106,12 @@ public final class CellPreviewGameTests {
             CellContents contents = contents(out);
             helper.assertValueEqual(contents.kinds(), 14, "kinds counted");
             helper.assertValueEqual(contents.top().size(), TooltipBuilder.PREVIEW_MAX, "kinds kept");
-            StackKey first = contents.top().getFirst().key();
-            helper.assertValueEqual(first, ItemKey.of(Items.DIAMOND), "the biggest, without its components");
+            KindKey<?> first = contents.top().getFirst().key();
+            helper.assertValueEqual(first, StorageKeys.of(ItemKey.of(Items.DIAMOND)),
+                    "the biggest, without its components");
             helper.assertValueEqual(contents.top().getFirst().amount(), 500L, "its amount");
-            helper.assertValueEqual(contents.top().get(1).key(), ItemKey.of(Items.LAPIS_LAZULI), "next biggest");
+            helper.assertValueEqual(contents.top().get(1).key(), StorageKeys.of(ItemKey.of(Items.LAPIS_LAZULI)),
+                    "next biggest");
             helper.assertValueEqual(contents.top().getLast().amount(), 30L, "the smallest kept");
             for (int i = 1; i < contents.top().size(); i++) {
                 helper.assertTrue(contents.top().get(i - 1).amount() >= contents.top().get(i).amount(),
@@ -177,7 +181,8 @@ public final class CellPreviewGameTests {
         tag.putInt("kinds", 1);
         CellContents read = CellContents.CODEC.parse(ops, tag).getOrThrow();
         helper.assertValueEqual(read, CellContents.EMPTY, "unreadable summary");
-        CellContents kept = new CellContents(List.of(new CellContents.Entry(ItemKey.of(Items.STONE), 3)), 4);
+        CellContents kept = new CellContents(
+                List.of(new CellContents.Entry(StorageKeys.of(ItemKey.of(Items.STONE)), 3)), 4);
         Tag saved = CellContents.CODEC.encodeStart(ops, kept).getOrThrow();
         helper.assertValueEqual(CellContents.CODEC.parse(ops, saved).getOrThrow(), kept, "round trip");
         helper.succeed();

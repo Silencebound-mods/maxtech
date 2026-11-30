@@ -22,7 +22,6 @@ import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworkLogic;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -321,8 +320,8 @@ public final class DriveBlockEntity extends StorageDeviceBlockEntity implements 
         for (CellInventory inventory : mounted) {
             if (inventory != null) {
                 inventory.forEachStored((key, amount) -> {
-                    StackKey stack = StorageKeys.stack(key);
-                    if (stack != null) {
+                    // Lib's InfoStack still takes a StackKey (an item or a fluid key).
+                    if (key.key() instanceof StackKey stack) {
                         totals.addTo(stack, amount);
                     }
                 });

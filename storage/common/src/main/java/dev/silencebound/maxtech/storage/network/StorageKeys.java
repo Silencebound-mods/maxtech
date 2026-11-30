@@ -7,7 +7,6 @@ import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
@@ -17,17 +16,18 @@ import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Conversions between the {@link KindKey}s Storage's network and providers speak (ADR-0017) and the {@link StackKey}s
- * the code not moved yet still uses. The stack key adapters go when the last caller of them is moved (KindKey part e).
- * Pure; any thread.
+ * Conversions between the {@link KindKey}s Storage's network and providers speak (ADR-0017), the item and fluid keys
+ * inside them and NeoForge's transfer resources. Pure; any thread.
  */
 public final class StorageKeys {
     /**
      * {@link KindKey#CODEC} for Storage's saves, reading keys saved before they were kind keys too: a
-     * {@link StackKey#CODEC} tag (its {@code kind} is {@code item} or {@code fluid}) reads as its kind key, which a
+     * {@code StackKey.CODEC} tag (its {@code kind} is {@code item} or {@code fluid}) reads as its kind key, which a
      * plain {@link KindKey#CODEC} would read as an unknown resource of kind {@code minecraft:item}. Writes kind keys. A
      * key of a kind no loaded mod registers reads as an unknown resource and writes back unchanged.
      */
@@ -48,7 +48,36 @@ public final class StorageKeys {
         }
     };
 
+    /**
+     * An item or fluid kind key in {@code StackKey.CODEC}'s format ({@code kind} {@code item} or {@code fluid}), for
+     * the saves and item components that kept that format when Storage moved to kind keys. Encoding a key of another
+     * kind is an error.
+     */
+    public static final Codec<KindKey<?>> STACK_FORMAT = StackKey.CODEC.flatComapMap(StorageKeys::ofStack,
+            key -> key.key() instanceof StackKey stack
+                    ? DataResult.success(stack)
+                    : DataResult.error(() -> "Not an item or fluid key: " + key.kindId()));
+
+    /**
+     * An item or fluid kind key in {@code StackKey.STREAM_CODEC}'s format, for payloads that kept it. Encoding a key of
+     * another kind throws.
+     */
+    public static final StreamCodec<RegistryFriendlyByteBuf, KindKey<?>> STACK_STREAM_FORMAT = StackKey.STREAM_CODEC
+            .map(StorageKeys::ofStack, key -> {
+                if (key.key() instanceof StackKey stack) {
+                    return stack;
+                }
+                throw new IllegalArgumentException("Not an item or fluid key: " + key.kindId());
+            });
+
     private StorageKeys() {
+    }
+
+    private static KindKey<?> ofStack(StackKey key) {
+        return switch (key) {
+            case ItemKey item -> of(item);
+            case FluidKey fluid -> of(fluid);
+        };
     }
 
     /** {@code saved} in the kind key format; see {@link StorageSaveFormats#stackKeyToKindKey}. */
@@ -64,17 +93,36 @@ public final class StorageKeys {
         return saved;
     }
 
-    /** The kind key of an item or fluid key. Allocates: hot paths look the interned key up instead. */
+    /** The kind key of an item key. Allocates: hot paths look the interned key up instead. */
+    public static KindKey<ItemKey> of(ItemKey key) {
+        return new KindKey<>(ResourceKinds.ITEM, key);
+    }
+
+    /** The kind key of a fluid key. Allocates: hot paths look the interned key up instead. */
+    public static KindKey<FluidKey> of(FluidKey key) {
+        return new KindKey<>(ResourceKinds.FLUID, key);
+    }
+
+    /** The kind key of an item or fluid key; for the GameTests until they move off stack keys (KindKey part e2). */
     public static KindKey<?> of(StackKey key) {
+        return ofStack(key);
+    }
+
+    /**
+     * The kind key of {@code key}, an {@code ItemKey} or a {@code FluidKey}; throws for any other object. Allocates,
+     * for caches keyed by the item or fluid key.
+     */
+    public static KindKey<?> wrap(Object key) {
         return switch (key) {
-            case ItemKey item -> new KindKey<>(ResourceKinds.ITEM, item);
-            case FluidKey fluid -> new KindKey<>(ResourceKinds.FLUID, fluid);
+            case ItemKey item -> of(item);
+            case FluidKey fluid -> of(fluid);
+            default -> throw new IllegalArgumentException("Not an item or fluid key: " + key);
         };
     }
 
     /**
      * The kind key of an item or fluid resource. Allocates the key; a caller that moves it looks the network's interned
-     * key up ({@link NetworkState#kindKey(StackKey)}) or keeps the key for as long as the resource. Throws for an empty
+     * key up ({@link NetworkState#kindKey(Resource)}) or keeps the key for as long as the resource. Throws for an empty
      * resource or one of another kind.
      */
     public static KindKey<?> of(Resource resource) {
@@ -87,7 +135,11 @@ public final class StorageKeys {
 
     /** The item or fluid resource of {@code key}; {@code null} for every other kind. Allocates for keys with data. */
     public static @Nullable Resource resource(KindKey<?> key) {
-        return key.key() instanceof StackKey stack ? StackKeys.toResource(stack) : null;
+        return switch (key.key()) {
+            case ItemKey item -> StackKeys.toResource(item);
+            case FluidKey fluid -> StackKeys.toResource(fluid);
+            default -> null;
+        };
     }
 
     /** Whether {@code key} is an item or a fluid: the kinds the network stores and moves so far. */
@@ -95,30 +147,21 @@ public final class StorageKeys {
         return key.kind() == ResourceKinds.ITEM || key.kind() == ResourceKinds.FLUID;
     }
 
-    /** The resource kind of a stack kind; an adapter until KindKey part e. */
-    public static ResourceKind<?> kind(StackKey.Kind kind) {
-        return kind == StackKey.Kind.FLUID ? ResourceKinds.FLUID : ResourceKinds.ITEM;
-    }
-
-    /** The stack kind operations of {@code kind} are paid and capped as: fluids as fluid, everything else as items. */
-    public static StackKey.Kind stackKind(ResourceKind<?> kind) {
-        return kind == ResourceKinds.FLUID ? StackKey.Kind.FLUID : StackKey.Kind.ITEM;
-    }
-
-    /** The item or fluid key inside {@code key}; {@code null} for every other kind, unknown resources included. */
-    public static @Nullable StackKey stack(KindKey<?> key) {
-        return key.key() instanceof StackKey stack ? stack : null;
+    /** The item key inside {@code key}; {@code null} for null and every other kind. */
+    public static @Nullable ItemKey item(@Nullable KindKey<?> key) {
+        return key != null && key.key() instanceof ItemKey item ? item : null;
     }
 
     /**
-     * The item or fluid key inside {@code key}, for adapters only items and fluids reach (a plan's keys). Throws
-     * {@link IllegalArgumentException} for every other kind.
+     * The item or fluid of {@code key} without components, which fuzzy matches group variants by; the kind's own key
+     * for every other kind.
      */
-    public static StackKey requireStack(KindKey<?> key) {
-        if (key.key() instanceof StackKey stack) {
-            return stack;
-        }
-        throw new IllegalArgumentException("Not an item or fluid key: " + key.kindId());
+    public static Object base(KindKey<?> key) {
+        return switch (key.key()) {
+            case ItemKey item -> item.item();
+            case FluidKey fluid -> fluid.fluid();
+            default -> key.key();
+        };
     }
 
     /**
@@ -129,13 +172,20 @@ public final class StorageKeys {
         return key == null ? null : key.key();
     }
 
+    /**
+     * Whether {@code key} is an item or fluid key with components, which costs more to store (PRD 7.2, cell bytes);
+     * false for every other kind.
+     */
+    public static boolean hasComponents(KindKey<?> key) {
+        return switch (key.key()) {
+            case ItemKey item -> !item.components().isEmpty();
+            case FluidKey fluid -> !fluid.components().isEmpty();
+            default -> false;
+        };
+    }
+
     /** Whether {@code key} is a fluid: moves of it count in mB for energy, rates and batches. */
     public static boolean fluid(KindKey<?> key) {
         return key.kind() == ResourceKinds.FLUID;
-    }
-
-    /** The stack kind operations of {@code key} are paid and capped as: fluids as fluid, everything else as items. */
-    public static StackKey.Kind stackKind(KindKey<?> key) {
-        return fluid(key) ? StackKey.Kind.FLUID : StackKey.Kind.ITEM;
     }
 }

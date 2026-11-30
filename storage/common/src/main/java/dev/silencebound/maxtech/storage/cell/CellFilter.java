@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.KeptList;
@@ -99,9 +100,14 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
                 KindKey.CLIENTBOUND_STREAM_CODEC, Entry::key,
                 ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs::optional), Entry::tag, Entry::new);
 
-        /** An entry for {@code key} with {@code tag}; an adapter until KindKey part e. */
+        /** An entry for {@code key} with {@code tag}; for the GameTests until KindKey part e2. */
         public Entry(StackKey key, Optional<ResourceLocation> tag) {
             this(StorageKeys.of(key), tag);
+        }
+
+        /** An entry for {@code key} itself; for the GameTests until KindKey part e2. */
+        public static Entry of(StackKey key) {
+            return of(StorageKeys.of(key));
         }
 
         /** An entry for {@code key} itself. */
@@ -109,15 +115,6 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
             return new Entry(key, Optional.empty());
         }
 
-        /** An entry for {@code key} itself; an adapter until KindKey part e. */
-        public static Entry of(StackKey key) {
-            return of(StorageKeys.of(key));
-        }
-
-        /** The item or fluid key of the entry; {@code null} for another kind. An adapter until KindKey part e. */
-        public @Nullable StackKey stack() {
-            return StorageKeys.stack(key);
-        }
     }
 
     /** Whether the filter has no entries, kept ones included. */
@@ -203,19 +200,18 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
             ObjectArrayList<TagKey<Item>> items = new ObjectArrayList<>();
             ObjectArrayList<TagKey<Fluid>> fluids = new ObjectArrayList<>();
             for (Entry entry : filter.entries) {
-                StackKey stack = entry.stack();
-                if (stack == null) {
+                if (!StorageKeys.movable(entry.key)) {
                     // Only a client can make one (the stream codec skips unknown kinds); it matches nothing.
                     continue;
                 }
                 if (entry.tag.isPresent()) {
-                    if (stack.kind() == StackKey.Kind.ITEM) {
+                    if (entry.key.kind() == ResourceKinds.ITEM) {
                         items.add(TagKey.create(Registries.ITEM, entry.tag.get()));
                     } else {
                         fluids.add(TagKey.create(Registries.FLUID, entry.tag.get()));
                     }
                 } else if (filter.fuzzy) {
-                    bases.add(stack.base());
+                    bases.add(StorageKeys.base(entry.key));
                 } else {
                     keys.add(entry.key);
                 }
@@ -234,11 +230,6 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
             return CellFilter.accepts(blank, deny, !blank && matches(key));
         }
 
-        /** {@link #accepts(KindKey)} for a stack key; an adapter until KindKey part e. */
-        public boolean accepts(StackKey key) {
-            return CellFilter.accepts(blank, deny, !blank && matches(key));
-        }
-
         /**
          * Whether void overflow with this filter destroys the overflow of {@code key}; see {@link CellFilter#voids}.
          */
@@ -246,9 +237,19 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
             return !blank && CellFilter.voids(false, deny, matches(key));
         }
 
-        /** {@link #voids(KindKey)} for a stack key; an adapter until KindKey part e. */
+        /** {@link #accepts(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
+        public boolean accepts(StackKey key) {
+            return accepts(StorageKeys.of(key));
+        }
+
+        /** {@link #voids(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
         public boolean voids(StackKey key) {
-            return !blank && CellFilter.voids(false, deny, matches(key));
+            return voids(StorageKeys.of(key));
+        }
+
+        /** {@link #matches(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
+        public boolean matches(StackKey key) {
+            return matches(StorageKeys.of(key));
         }
 
         /** Whether the filter names nothing. */
@@ -262,20 +263,14 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
          * to decide. Allocates nothing.
          */
         public boolean matches(KindKey<?> key) {
-            StackKey stack = StorageKeys.stack(key);
-            return stack != null && (keys.contains(key) || matchesInexact(stack));
+            return StorageKeys.movable(key) && (keys.contains(key) || matchesInexact(key));
         }
 
-        /** {@link #matches(KindKey)} for a stack key; allocates a kind key. An adapter until KindKey part e. */
-        public boolean matches(StackKey key) {
-            return keys.contains(StorageKeys.of(key)) || matchesInexact(key);
-        }
-
-        private boolean matchesInexact(StackKey key) {
-            if (bases.contains(key.base())) {
+        private boolean matchesInexact(KindKey<?> key) {
+            if (bases.contains(StorageKeys.base(key))) {
                 return true;
             }
-            switch (key) {
+            switch (key.key()) {
                 case ItemKey item -> {
                     for (TagKey<Item> tag : itemTags) {
                         if (KeyMatch.inTag(item.item(), tag)) {
@@ -289,6 +284,8 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
                             return true;
                         }
                     }
+                }
+                default -> {
                 }
             }
             return false;

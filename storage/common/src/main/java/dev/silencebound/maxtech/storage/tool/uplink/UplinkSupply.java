@@ -41,8 +41,8 @@ public final class UplinkSupply {
         try (Transaction transaction = Transaction.openRoot()) {
             // A simulated take is not the player's: the ledger records only what left the network.
             long taken = simulate
-                    ? network.extract(key, amount, transaction)
-                    : network.extract(key, amount, transaction, player);
+                    ? network.extract(network.kindKey(key), amount, transaction)
+                    : network.extract(network.kindKey(key), amount, transaction, player);
             if (taken <= 0 || (crossing && !DimensionBridge.pay(network, transaction))) {
                 return 0;
             }

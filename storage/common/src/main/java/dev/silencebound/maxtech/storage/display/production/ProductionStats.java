@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.storage.display.production;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.iface.InterfaceDevice;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.ItemMoveListener;
@@ -85,8 +84,8 @@ public final class ProductionStats implements ItemMoveListener {
     }
 
     private final ServerLevel level;
-    private final KeyRates<StackKey> in = new KeyRates<>(RateRing.MINUTE);
-    private final KeyRates<StackKey> out = new KeyRates<>(RateRing.MINUTE);
+    private final KeyRates<ItemKey> in = new KeyRates<>(RateRing.MINUTE);
+    private final KeyRates<ItemKey> out = new KeyRates<>(RateRing.MINUTE);
     private final Long2ObjectOpenHashMap<Group> cpus = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<Group> keepers = new Long2ObjectOpenHashMap<>();
     /** Pools by label text as written; spellings that differ in case point to one group. */
@@ -271,7 +270,7 @@ public final class ProductionStats implements ItemMoveListener {
     }
 
     /** Items per minute of {@code key} that came in minus those that went out, at {@code now}. */
-    public long netPerMinute(StackKey key, long now) {
+    public long netPerMinute(ItemKey key, long now) {
         return in.perMinute(key, now) - out.perMinute(key, now);
     }
 
@@ -285,13 +284,13 @@ public final class ProductionStats implements ItemMoveListener {
         return out.totalPerMinute(now);
     }
 
-    private static List<Top> top(KeyRates<StackKey> rates, long now) {
-        StackKey[] keys = new StackKey[TOP];
+    private static List<Top> top(KeyRates<ItemKey> rates, long now) {
+        ItemKey[] keys = new ItemKey[TOP];
         long[] values = new long[TOP];
         int count = rates.top(now, keys, values);
         List<Top> tops = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            tops.add(new Top((ItemKey) keys[i], values[i]));
+            tops.add(new Top(keys[i], values[i]));
         }
         return tops;
     }

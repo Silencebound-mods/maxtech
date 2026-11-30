@@ -237,7 +237,7 @@ public final class PatternGameTests {
         helper.assertValueEqual(draft.inputs().get(0).orElseThrow().amount(), 4L, "ore after one more");
         helper.assertValueEqual(draft.inputs().get(0).orElseThrow().face(), Optional.of(Direction.UP),
                 "face after two steps");
-        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key(), (StackKey) FluidKey.of(Fluids.WATER),
+        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key().key(), (StackKey) FluidKey.of(Fluids.WATER),
                 "the bucket's fluid");
         helper.assertValueEqual(draft.inputs().get(1).orElseThrow().amount(), 1000L, "a bucket of water");
         helper.assertTrue(draft.inputs().get(2).orElseThrow().returned(), "shears returned");
@@ -298,8 +298,8 @@ public final class PatternGameTests {
         helper.assertTrue(draft.crafting(), "a crafting draft");
         helper.assertValueEqual(draft.inputs().get(0).orElseThrow().tag(),
                 Optional.<PatternIngredient>of(new PatternIngredient.ItemTag(ItemTags.PLANKS)), "planks tag");
-        helper.assertValueEqual(draft.outputs().get(0).orElseThrow().key(), (StackKey) ItemKey.of(Items.CRAFTING_TABLE),
-                "crafting table");
+        helper.assertValueEqual(draft.outputs().get(0).orElseThrow().key().key(),
+                (StackKey) ItemKey.of(Items.CRAFTING_TABLE), "crafting table");
         helper.assertTrue(draft.recipe().isPresent(), "recipe id");
 
         List<List<ItemStack>> single = new ArrayList<>();

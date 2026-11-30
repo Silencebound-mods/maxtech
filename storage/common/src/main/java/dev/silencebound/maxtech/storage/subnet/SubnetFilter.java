@@ -62,7 +62,7 @@ public final class SubnetFilter extends SimpleContainer {
         return StorageKeys.movable(key) && (keys.isEmpty() || keys.contains(key));
     }
 
-    /** {@link #allows(KindKey)} for a stack key; allocates a kind key. An adapter until KindKey part e. */
+    /** {@link #allows(KindKey)} for a stack key; allocates a kind key. For the GameTests until KindKey part e2. */
     public boolean allows(StackKey key) {
         return allows(StorageKeys.of(key));
     }

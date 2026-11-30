@@ -8,7 +8,6 @@ import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.VirtualGrid;
@@ -538,7 +537,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** A recipe viewer's ingredient dropped on draft slot {@code slot}: the slot is set to it, no item moves. */
-    public void dropOnPattern(int slot, StackKey key) {
+    public void dropOnPattern(int slot, KindKey<?> key) {
         PatternPanelView pattern = patternView;
         if (pattern != null) {
             pattern.ghost(slot, key);
@@ -677,9 +676,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         PatternPanelView pattern = patternView;
         if (pattern != null && clicked != null && pattern.selected() >= 0 && plainLeft(event)) {
             // A draft slot is selected: the entry only names what goes there.
-            StackKey ghost = StorageKeys.stack(clicked);
-            if (ghost != null) {
-                pattern.ghostSelected(ghost);
+            if (StorageKeys.movable(clicked)) {
+                pattern.ghostSelected(clicked);
             }
             return;
         }
@@ -780,9 +778,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             int entry = grid.entryAt(event.x(), event.y());
             KindKey<?> key = entry == -1 ? null : keyOf(entry);
             if (key != null && pattern.selected() >= 0) {
-                StackKey ghost = StorageKeys.stack(key);
-                if (ghost != null) {
-                    pattern.ghostSelected(ghost);
+                if (StorageKeys.movable(key)) {
+                    pattern.ghostSelected(key);
                 }
                 return true;
             }
@@ -819,9 +816,8 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             pressedEntry = -1;
             KindKey<?> key = keyOf(pressed);
             int slot = pattern.slotAt(event.x(), event.y());
-            StackKey ghost = key == null ? null : StorageKeys.stack(key);
-            if (ghost != null && slot >= 0) {
-                pattern.ghost(slot, ghost);
+            if (key != null && StorageKeys.movable(key) && slot >= 0) {
+                pattern.ghost(slot, key);
             } else if (grid != null && overCells(event.x(), event.y())
                     && grid.entryAt(event.x(), event.y()) == pressed) {
                 cellClicked(pressed, event);

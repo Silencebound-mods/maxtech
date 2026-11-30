@@ -126,13 +126,13 @@ public final class JobQueue {
      * node, say), and looks for a CPU at once. Classic mode refuses a plan with anything missing.
      */
     public static Submission submit(NetworkState network, long origin, CraftingPlanner.Result plan, Request request) {
-        if (plan.tree().failure().isPresent()) {
+        if (plan.plan().failure().isPresent()) {
             return new Submission(Optional.empty(), Optional.of(Refusal.PLAN_FAILED));
         }
-        if (plan.tree().steps().isEmpty()) {
+        if (plan.plan().steps().isEmpty()) {
             return new Submission(Optional.empty(), Optional.of(Refusal.EMPTY));
         }
-        if (!plan.tree().complete() && !CraftingMode.current().extended()) {
+        if (!plan.plan().complete() && !CraftingMode.current().extended()) {
             return new Submission(Optional.empty(), Optional.of(Refusal.INCOMPLETE));
         }
         ServerLevel level = (ServerLevel) network.level();
@@ -310,8 +310,8 @@ public final class JobQueue {
     private static void replan(ServerLevel level, UUID id, CraftingPlanner.Result plan) {
         CraftingJob job = CraftingJobs.get(level).get(id);
         JobRun old = CraftingRuns.get(level).get(id);
-        if (job == null || old == null || job.state() != JobState.PARTIAL || plan.tree().failure().isPresent()
-                || plan.tree().steps().isEmpty()) {
+        if (job == null || old == null || job.state() != JobState.PARTIAL || plan.plan().failure().isPresent()
+                || plan.plan().steps().isEmpty()) {
             return;
         }
         CraftingJob fresh = CraftingJob.planned(plan, job.requester(), job.created());

@@ -8,7 +8,6 @@ import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.TagEmiIngredient;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternFaces;
@@ -37,16 +36,16 @@ final class EmiRecipeInputs {
     }
 
     /** The key a stack stands for, one of it: an item or a fluid; null for an empty stack or any other kind. */
-    static @Nullable StackKey key(EmiStack stack) {
+    static @Nullable KindKey<?> key(EmiStack stack) {
         if (stack.isEmpty()) {
             return null;
         }
         Object key = stack.getKey();
         if (key instanceof Item item) {
-            return ItemKey.of(item, stack.getComponentChanges());
+            return StorageKeys.of(ItemKey.of(item, stack.getComponentChanges()));
         }
         if (key instanceof Fluid fluid) {
-            return FluidKey.of(fluid, stack.getComponentChanges());
+            return StorageKeys.of(FluidKey.of(fluid, stack.getComponentChanges()));
         }
         return null;
     }
@@ -59,9 +58,9 @@ final class EmiRecipeInputs {
             List<KindKey<?>> candidates = new ArrayList<>();
             long need = 0;
             for (EmiStack stack : ingredient.getEmiStacks()) {
-                StackKey key = key(stack);
+                KindKey<?> key = key(stack);
                 if (key != null) {
-                    candidates.add(StorageKeys.of(key));
+                    candidates.add(key);
                     need = Math.max(need, Math.max(stack.getAmount(), ingredient.getAmount()));
                 }
             }
@@ -81,7 +80,8 @@ final class EmiRecipeInputs {
             List<ItemStack> stacks = new ArrayList<>();
             if (cell < inputs.size()) {
                 for (EmiStack stack : inputs.get(cell).getEmiStacks()) {
-                    if (stacks.size() < CraftingGridMenus.MAX_CANDIDATES && key(stack) instanceof ItemKey item) {
+                    if (stacks.size() < CraftingGridMenus.MAX_CANDIDATES
+                            && StorageKeys.inner(key(stack)) instanceof ItemKey item) {
                         stacks.add(item.toStack(1));
                     }
                 }
@@ -121,7 +121,7 @@ final class EmiRecipeInputs {
                 break;
             }
             for (EmiStack stack : ingredient.getEmiStacks()) {
-                StackKey key = key(stack);
+                KindKey<?> key = key(stack);
                 if (key != null) {
                     long amount = Math.max(1, Math.max(stack.getAmount(), ingredient.getAmount()));
                     entries.add(new PatternTransfer.Entry(key, amount, tag(ingredient), 1f));
@@ -135,7 +135,7 @@ final class EmiRecipeInputs {
     private static List<PatternTransfer.Entry> outputs(List<EmiStack> stacks) {
         List<PatternTransfer.Entry> entries = new ArrayList<>();
         for (EmiStack stack : stacks) {
-            StackKey key = key(stack);
+            KindKey<?> key = key(stack);
             if (key != null && entries.size() < PatternTransfer.MAX_ENTRIES) {
                 entries.add(new PatternTransfer.Entry(key, Math.max(1, stack.getAmount()), Optional.empty(),
                         stack.getChance()));

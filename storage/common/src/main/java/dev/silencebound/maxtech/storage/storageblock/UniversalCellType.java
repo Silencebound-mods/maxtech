@@ -1,8 +1,11 @@
 package dev.silencebound.maxtech.storage.storageblock;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.cell.CellType;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 
 /**
  * The universal cell type ({@code maxtech_storage:universal}): items and fluids in one cell, each kind at its own cell
@@ -11,17 +14,17 @@ import dev.silencebound.maxtech.storage.config.StorageServerConfig;
  */
 public final class UniversalCellType extends CellType {
     public UniversalCellType() {
-        super(StackKey.Kind.ITEM, StorageServerConfig.CELL_ITEMS_PER_BYTE);
+        super(ResourceKinds.ITEM, StorageServerConfig.CELL_ITEMS_PER_BYTE);
     }
 
     @Override
-    public boolean accepts(StackKey key) {
-        return key.kind() == StackKey.Kind.ITEM || key.kind() == StackKey.Kind.FLUID;
+    public boolean accepts(KindKey<?> key) {
+        return StorageKeys.movable(key);
     }
 
     @Override
-    public long unitsPerByte(StackKey.Kind kind) {
-        long units = kind == StackKey.Kind.FLUID
+    public long unitsPerByte(ResourceKind<?> kind) {
+        long units = kind == ResourceKinds.FLUID
                 ? StorageServerConfig.CELL_FLUID_MB_PER_BYTE.getAsLong()
                 : StorageServerConfig.CELL_ITEMS_PER_BYTE.getAsLong();
         return Math.max(1, units);

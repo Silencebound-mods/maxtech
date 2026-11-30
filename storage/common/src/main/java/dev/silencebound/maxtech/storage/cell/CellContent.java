@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.cell;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
 import dev.silencebound.maxtech.lib.content.ItemModel;
@@ -38,9 +38,9 @@ public final class CellContent {
     private static final Registrar<CellType> TYPES = Registrars.create(MaxtechStorage.MOD_ID, CellTypes.REGISTRY_KEY);
 
     public static final RegistryEntry<CellType, CellType> ITEM_TYPE = TYPES.register("item",
-            () -> new CellType(StackKey.Kind.ITEM, StorageServerConfig.CELL_ITEMS_PER_BYTE));
+            () -> new CellType(ResourceKinds.ITEM, StorageServerConfig.CELL_ITEMS_PER_BYTE));
     public static final RegistryEntry<CellType, CellType> FLUID_TYPE = TYPES.register("fluid",
-            () -> new CellType(StackKey.Kind.FLUID, StorageServerConfig.CELL_FLUID_MB_PER_BYTE));
+            () -> new CellType(ResourceKinds.FLUID, StorageServerConfig.CELL_FLUID_MB_PER_BYTE));
 
     public static final TagKey<Item> ITEM_CONTROLLER_CHIP_TAG = tag("item_controller_chip");
     public static final TagKey<Item> FLUID_CONTROLLER_CHIP_TAG = tag("fluid_controller_chip");

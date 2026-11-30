@@ -51,7 +51,7 @@ public final class PickupOverflow {
         boolean crossing = UplinkReach.crossing(player, uplink);
         long stored;
         try (Transaction transaction = Transaction.openRoot()) {
-            stored = network.insert(ItemKey.of(stack), count, transaction, player);
+            stored = network.insert(network.kindKey(ItemKey.of(stack)), count, transaction, player);
             if (stored > 0 && crossing && !DimensionBridge.pay(network, transaction)) {
                 stored = 0;
             } else {

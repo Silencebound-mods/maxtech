@@ -158,7 +158,7 @@ public final class DisplayTerminal {
             if (room <= 0) {
                 return 0;
             }
-            long taken = network.extract(key, room, root, player);
+            long taken = network.extract(network.kindKey(key), room, root, player);
             if (taken <= 0 || inventory.insert(resource, (int) taken, root) != taken) {
                 return 0;
             }
@@ -176,7 +176,7 @@ public final class DisplayTerminal {
             return 0;
         }
         try (Transaction root = Transaction.openRoot()) {
-            long stored = network.insert(key, amount, root, player);
+            long stored = network.insert(network.kindKey(key), amount, root, player);
             if (stored <= 0 || slots.extract(index, resource, (int) stored, root) != stored) {
                 return 0;
             }

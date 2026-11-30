@@ -2,8 +2,9 @@ package dev.silencebound.maxtech.storage.crafting.generator;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Optional;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -22,13 +23,13 @@ import net.minecraft.network.codec.StreamCodec;
  *            where the planner tries it among the patterns making the same output, {@link PatternItem#MIN_PRIORITY} to
  *            {@link PatternItem#MAX_PRIORITY}, default 0 (owner decision 2026-10-10)
  */
-public record GeneratorSettings(Optional<StackKey> output, int strength, boolean allSides, int priority) {
+public record GeneratorSettings(Optional<KindKey<?>> output, int strength, boolean allSides, int priority) {
     public static final int MAX_STRENGTH = 15;
     public static final GeneratorSettings DEFAULT = new GeneratorSettings(Optional.empty(), MAX_STRENGTH, false, 0);
 
     public static final Codec<GeneratorSettings> CODEC = RecordCodecBuilder
             .create(instance -> instance
-                    .group(StackKey.CODEC.optionalFieldOf("output").forGetter(GeneratorSettings::output),
+                    .group(StorageKeys.STACK_FORMAT.optionalFieldOf("output").forGetter(GeneratorSettings::output),
                             Codec.intRange(1, MAX_STRENGTH).optionalFieldOf("strength", MAX_STRENGTH)
                                     .forGetter(GeneratorSettings::strength),
                             Codec.BOOL.optionalFieldOf("all_sides", false).forGetter(GeneratorSettings::allSides),
@@ -36,7 +37,7 @@ public record GeneratorSettings(Optional<StackKey> output, int strength, boolean
                                     .optionalFieldOf("priority", 0).forGetter(GeneratorSettings::priority))
                     .apply(instance, GeneratorSettings::new));
     public static final StreamCodec<RegistryFriendlyByteBuf, GeneratorSettings> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.optional(StackKey.STREAM_CODEC), GeneratorSettings::output, ByteBufCodecs.VAR_INT,
+            ByteBufCodecs.optional(StorageKeys.STACK_STREAM_FORMAT), GeneratorSettings::output, ByteBufCodecs.VAR_INT,
             GeneratorSettings::strength, ByteBufCodecs.BOOL, GeneratorSettings::allSides, ByteBufCodecs.VAR_INT,
             GeneratorSettings::priority, GeneratorSettings::new);
 
@@ -45,7 +46,7 @@ public record GeneratorSettings(Optional<StackKey> output, int strength, boolean
         priority = Math.clamp(priority, PatternItem.MIN_PRIORITY, PatternItem.MAX_PRIORITY);
     }
 
-    public GeneratorSettings withOutput(Optional<StackKey> next) {
+    public GeneratorSettings withOutput(Optional<KindKey<?>> next) {
         return new GeneratorSettings(next, strength, allSides, priority);
     }
 

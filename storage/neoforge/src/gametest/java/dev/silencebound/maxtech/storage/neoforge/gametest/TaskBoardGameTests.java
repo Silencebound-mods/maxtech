@@ -425,7 +425,7 @@ public final class TaskBoardGameTests {
                     helper.assertValueEqual(task(helper, key[0], 0).progress(), 8L, "counted once");
                     helper.assertValueEqual(task(helper, key[0], 0).how(), Task.BY_GOAL, "by the goal");
                     // The same job heard again (its CPU's network, say) adds nothing.
-                    data(helper).credit(key[0], id[0], STICK, 8);
+                    data(helper).credit(key[0], id[0], StorageKeys.of(STICK), 8);
                     helper.assertValueEqual(task(helper, key[0], 0).progress(), 8L, "still counted once");
                 }).thenSucceed();
     }

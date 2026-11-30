@@ -1,10 +1,8 @@
 package dev.silencebound.maxtech.storage.bridge;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.NetworkView;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -53,15 +51,10 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     private static final byte HELD = 2;
 
     /**
-     * A held key, saved in {@link StackKey#CODEC}'s format as before kind keys: a bridge moves items and fluids only,
+     * A held key, saved in {@code StackKey.CODEC}'s format as before kind keys: a bridge moves items and fluids only,
      * so it never holds another kind.
      */
-    static final Codec<KindKey<?>> HELD_KEY = StackKey.CODEC.flatComapMap(StorageKeys::of, key -> {
-        StackKey stack = StorageKeys.stack(key);
-        return stack == null
-                ? DataResult.error(() -> "A bridge holds items and fluids only, not " + key)
-                : DataResult.success(stack);
-    });
+    static final Codec<KindKey<?>> HELD_KEY = StorageKeys.STACK_FORMAT;
 
     /** One held key and amount, for saving. */
     record Held(KindKey<?> key, long amount) {
@@ -134,8 +127,7 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         ForeignNetwork foreign = host.mounted();
-        if (amount == 0 || foreign == null || StorageKeys.stack(key) == null || BridgeGuard.held()
-                || !foreign.connected()) {
+        if (amount == 0 || foreign == null || !StorageKeys.movable(key) || BridgeGuard.held() || !foreign.connected()) {
             return 0;
         }
         long wanted = Math.min(amount, room(key));
@@ -162,7 +154,7 @@ public final class BridgeStorage extends SnapshotJournal<Integer> implements Net
     @Override
     public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
-        if (amount == 0 || StorageKeys.stack(key) == null || BridgeGuard.held()) {
+        if (amount == 0 || !StorageKeys.movable(key) || BridgeGuard.held()) {
             return 0;
         }
         long wanted = Math.min(amount, room(key));

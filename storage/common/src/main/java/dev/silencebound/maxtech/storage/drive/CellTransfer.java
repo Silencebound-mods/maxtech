@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.drive;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -311,9 +310,11 @@ public final class CellTransfer {
      * cell refuses its share), then the cell gives exactly that. Returns what moved.
      */
     static long emptyOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
-        StackKey stack = StorageKeys.stack(key);
-        long want = stack == null ? 0 : Math.min(cell.amount(key), transfer.batchLimit(stack.kind()));
-        if (stack == null || want <= 0) {
+        if (!StorageKeys.movable(key)) {
+            return 0;
+        }
+        long want = Math.min(cell.amount(key), transfer.batchLimit(key.kind()));
+        if (want <= 0) {
             return 0;
         }
         try (Transaction root = Transaction.openRoot()) {
@@ -332,11 +333,10 @@ public final class CellTransfer {
      * count, so a void-overflow cell never reports as stored what it would destroy. Returns what moved.
      */
     static long fillOne(CellInventory cell, KindKey<?> key, StorageTransfer transfer) {
-        StackKey stack = StorageKeys.stack(key);
-        if (stack == null) {
+        if (!StorageKeys.movable(key)) {
             return 0;
         }
-        long want = transfer.batchLimit(stack.kind());
+        long want = transfer.batchLimit(key.kind());
         try (Transaction root = Transaction.openRoot()) {
             long room;
             try (Transaction simulation = Transaction.open(root)) {

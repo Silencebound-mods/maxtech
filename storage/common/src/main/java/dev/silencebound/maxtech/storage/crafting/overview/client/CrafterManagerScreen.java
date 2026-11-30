@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.overview.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.ScrollBar;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -123,7 +123,7 @@ public final class CrafterManagerScreen extends ExtractContainerScreen<CrafterMa
         if (row.label().text().toLowerCase(Locale.ROOT).contains(needle)) {
             return true;
         }
-        for (StackKey output : row.outputs()) {
+        for (KindKey<?> output : row.outputs()) {
             if (KeyDisplay.name(output).getString().toLowerCase(Locale.ROOT).contains(needle)) {
                 return true;
             }

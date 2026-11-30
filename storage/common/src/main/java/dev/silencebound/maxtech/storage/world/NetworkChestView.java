@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.world;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
@@ -10,6 +9,7 @@ import dev.silencebound.maxtech.storage.network.ContentsWatcher;
 import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.research.ResearchGates;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
@@ -258,11 +258,11 @@ public final class NetworkChestView implements WorldDevice {
 
     private void relisten() {
         for (ItemKey key : listened) {
-            link.unlisten(key, listener);
+            link.unlisten(StorageKeys.of(key), listener);
         }
         listened = filter.exactKeys();
         for (ItemKey key : listened) {
-            link.listen(key, listener);
+            link.listen(StorageKeys.of(key), listener);
         }
     }
 
@@ -473,7 +473,7 @@ public final class NetworkChestView implements WorldDevice {
                 return 0;
             }
             StorageTransfer transfer = link.transfer();
-            return transfer == null ? 0 : (int) transfer.insert(key, amount, transaction);
+            return transfer == null ? 0 : (int) transfer.insert(transfer.kindKey(key), amount, transaction);
         }
 
         @Override
@@ -508,12 +508,12 @@ public final class NetworkChestView implements WorldDevice {
             return key == null ? 0 : take(key, Math.min(amount, shown), transaction);
         }
 
-        private int take(StackKey key, long amount, TransactionContext transaction) {
+        private int take(ItemKey key, long amount, TransactionContext transaction) {
             if (amount <= 0 || network() == null) {
                 return 0;
             }
             StorageTransfer transfer = link.transfer();
-            return transfer == null ? 0 : (int) transfer.extract(key, amount, transaction);
+            return transfer == null ? 0 : (int) transfer.extract(transfer.kindKey(key), amount, transaction);
         }
     }
 }

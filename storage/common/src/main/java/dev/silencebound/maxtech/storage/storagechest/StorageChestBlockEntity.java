@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.storagechest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.KeyRegistry;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
@@ -68,7 +67,7 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     private final Slots items = new Slots();
     /** The view filter strip (#322), saved with the chest and kept in its item when it is broken. */
     private final ViewFilterSlots viewFilters = new ViewFilterSlots(this::setChanged);
-    private KeyRegistry<StackKey> keys = KeyRegistry.stackKeys();
+    private KeyRegistry<ItemKey> keys = new KeyRegistry<>(ItemKey::item);
     /** The kind key {@link #key} hands out for each id, kept while the id names the same item key. */
     private @Nullable KindKey<?>[] kindKeys = new KindKey<?>[0];
     private final ObjectArrayList<TerminalMenu> menus = new ObjectArrayList<>(1);
@@ -183,11 +182,13 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     @Override
     @SuppressWarnings("ReferenceEquality") // the registry interns one item key per id
     public @Nullable KindKey<?> key(int id) {
-        if (!(keys.key(id) instanceof ItemKey item)) {
+        ItemKey item = keys.key(id);
+        if (item == null) {
             return null;
         }
         if (id >= kindKeys.length) {
-            kindKeys = Arrays.copyOf(kindKeys, Math.max(id + 1, kindKeys.length * 2));
+            // Never past the registry's ids: they are bounded by the chest's slots and reused once released.
+            kindKeys = Arrays.copyOf(kindKeys, Math.min(keys.idLimit(), Math.max(id + 1, kindKeys.length * 2)));
         }
         KindKey<?> kindKey = kindKeys[id];
         if (kindKey == null || kindKey.key() != item) {
@@ -282,7 +283,7 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
 
     /** Rebuilds the totals from the slots, after loading; open menus get a fresh dump. */
     private void recount() {
-        keys = KeyRegistry.stackKeys();
+        keys = new KeyRegistry<>(ItemKey::item);
         kindKeys = new KindKey<?>[0];
         boolean wasFull = isFull();
         used = 0;

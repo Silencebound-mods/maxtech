@@ -3,14 +3,12 @@ package dev.silencebound.maxtech.storage.crafting.pattern;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.save.KeptValue;
 import java.util.List;
@@ -168,15 +166,10 @@ public final class PatternItem extends Item {
 
     /** The display name of a pattern's key: an item's hover name, a fluid's name, else the kind id. */
     public static Component name(KindKey<?> key) {
-        StackKey stack = StorageKeys.stack(key);
-        return stack != null ? name(stack) : Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
-    }
-
-    /** The display name of a key: an item's hover name, a fluid's name. */
-    public static Component name(StackKey key) {
-        return switch (key) {
+        return switch (key.key()) {
             case ItemKey item -> item.toStack(1).getHoverName();
             case FluidKey fluid -> StackKeys.toResource(fluid).getHoverName();
+            default -> Component.translatable(RecordTexts.UNKNOWN_KEY, key.kindId().toString());
         };
     }
 

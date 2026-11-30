@@ -95,9 +95,9 @@ class EmiRecipeInputsTest {
         PatternTransfer.Entry input = draft.inputs().get(0);
         assertEquals(Optional.empty(), input.tag(), "a plain list of stacks names no tag");
         assertEquals(1, input.amount());
-        assertTrue(input.key() instanceof ItemKey, "an item key");
+        assertTrue(input.key().key() instanceof ItemKey, "an item key");
         assertEquals(1, draft.outputs().size());
-        assertEquals(ItemKey.of(Items.STICK), draft.outputs().get(0).key());
+        assertEquals(ItemKey.of(Items.STICK), draft.outputs().get(0).key().key());
         assertEquals(4, draft.outputs().get(0).amount());
     }
 
@@ -106,7 +106,7 @@ class EmiRecipeInputsTest {
         Fake recipe = new Fake(List.of(EmiStack.of(Fluids.WATER, 250), EmiStack.of(Items.SAND, 2)),
                 List.of(EmiStack.of(Items.CLAY_BALL, 2)));
         PatternTransfer draft = EmiRecipeInputs.pattern(1, recipe);
-        assertEquals(FluidKey.of(Fluids.WATER), draft.inputs().get(0).key());
+        assertEquals(FluidKey.of(Fluids.WATER), draft.inputs().get(0).key().key());
         assertEquals(250, draft.inputs().get(0).amount());
         assertEquals(2, draft.inputs().get(1).amount());
     }
