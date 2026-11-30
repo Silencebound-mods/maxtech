@@ -61,11 +61,12 @@ public final class GelVatBlockEntity extends BlockEntity {
     public static final int FILTER_TAGS = 4;
     /**
      * The slots' shape, from which a client menu builds its empty copy too: one specimen, and upgrade slots that take
-     * nothing until speed and batch upgrades exist.
+     * one gel vat upgrade each ({@link VatUpgradeItem}).
      */
     public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE)
             .input(SPECIMEN, SPECIMEN + 1, GelVatBlockEntity::accepts).limit(SPECIMEN, SPECIMEN + 1, 1)
-            .input(UPGRADE_FIRST, SIZE, stack -> false).limit(UPGRADE_FIRST, SIZE, 1);
+            .input(UPGRADE_FIRST, SIZE, stack -> stack.getItem() instanceof VatUpgradeItem)
+            .limit(UPGRADE_FIRST, SIZE, 1);
     /** A new vat's filter: an empty deny list, which passes every drop. */
     public static final SlotFilter<ItemKey> NO_FILTER = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
 
@@ -103,6 +104,15 @@ public final class GelVatBlockEntity extends BlockEntity {
      * it, not put on the dropped item), so a reload pays the rate the cycle ran at.
      */
     private boolean boosting;
+    /**
+     * Whether {@link #speedTier}, {@link #batchTier}, {@link #growth} and {@link #strength} were read from the slots
+     * since they last changed; the lab reads them every pass, so they are kept rather than looked up.
+     */
+    private boolean numbersKnown;
+    private int speedTier;
+    private int batchTier;
+    private int growth = Specimen.MIN_VALUE;
+    private int strength = Specimen.MIN_VALUE;
 
     public GelVatBlockEntity(BlockPos pos, BlockState state) {
         super(FarmsContent.GEL_VAT_ENTITY.get(), pos, state);
@@ -154,7 +164,16 @@ public final class GelVatBlockEntity extends BlockEntity {
 
     private void slotChanged(int slot) {
         setChanged();
+        numbersKnown = false;
         if (slot != SPECIMEN) {
+            // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running cycle is kept
+            // otherwise and pays the upgrades in the vat when it ends.
+            if (slot >= UPGRADE_FIRST) {
+                LabNetwork current = lab;
+                if (current != null && current.isAlive()) {
+                    current.vatChanged();
+                }
+            }
             return;
         }
         rollEntity = null;
@@ -219,6 +238,54 @@ public final class GelVatBlockEntity extends BlockEntity {
     public int generation() {
         Specimen data = SpecimenItem.data(specimen());
         return data == null ? 0 : data.generation();
+    }
+
+    /** The highest speed upgrade tier in the vat's upgrade slots; 0 for none. */
+    public int speedTier() {
+        readNumbers();
+        return speedTier;
+    }
+
+    /** The highest batch upgrade tier in the vat's upgrade slots; 0 for none. */
+    public int batchTier() {
+        readNumbers();
+        return batchTier;
+    }
+
+    /** The specimen's Growth, {@link Specimen#MIN_VALUE} for an empty vat. */
+    public int growth() {
+        readNumbers();
+        return growth;
+    }
+
+    /** The specimen's Strength, {@link Specimen#MIN_VALUE} for an empty vat. */
+    public int strength() {
+        readNumbers();
+        return strength;
+    }
+
+    /** Reads the upgrade tiers and the specimen's values from the slots, once after each change. */
+    private void readNumbers() {
+        if (numbersKnown) {
+            return;
+        }
+        numbersKnown = true;
+        int speed = 0;
+        int batch = 0;
+        for (int slot = UPGRADE_FIRST; slot < SIZE; slot++) {
+            if (slots.stack(slot).getItem() instanceof VatUpgradeItem upgrade) {
+                if (upgrade.kind() == VatUpgradeItem.Kind.SPEED) {
+                    speed = Math.max(speed, upgrade.tier());
+                } else {
+                    batch = Math.max(batch, upgrade.tier());
+                }
+            }
+        }
+        speedTier = speed;
+        batchTier = batch;
+        Specimen data = SpecimenItem.data(specimen());
+        growth = data == null ? Specimen.MIN_VALUE : data.growth();
+        strength = data == null ? Specimen.MIN_VALUE : data.strength();
     }
 
     /** The saved rate {@code name}; Normal for none or an unknown name. */
@@ -397,5 +464,6 @@ public final class GelVatBlockEntity extends BlockEntity {
         boosting = Nbt.getBooleanOr(in, BOOSTING, false);
         rollEntity = null;
         rollEntityKnown = false;
+        numbersKnown = false;
     }
 }

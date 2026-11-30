@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
 import dev.silencebound.maxtech.farms.vat.GelVatBlock;
 import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
@@ -105,6 +106,20 @@ public final class FarmsContent {
             }
         }
     }
+    private static final Map<VatUpgradeItem.Kind, List<RegistryEntry<Item, VatUpgradeItem>>> VAT_UPGRADES = new EnumMap<>(
+            VatUpgradeItem.Kind.class);
+    static {
+        for (VatUpgradeItem.Kind kind : VatUpgradeItem.Kind.values()) {
+            List<RegistryEntry<Item, VatUpgradeItem>> tiers = new ArrayList<>();
+            VAT_UPGRADES.put(kind, tiers);
+            for (int tier = 1; tier <= kind.maxTier(); tier++) {
+                int fixedTier = tier;
+                tiers.add(ITEMS.register("vat_" + kind.id() + "_upgrade_" + tier,
+                        (ResourceLocation id) -> new VatUpgradeItem(new Item.Properties().stacksTo(16), kind,
+                                fixedTier)));
+            }
+        }
+    }
     /** Applies an upgrade item to a sampler by crafting; see {@link SamplerUpgradeRecipe}. */
     public static final RegistryEntry<RecipeSerializer<?>, RecipeSerializer<SamplerUpgradeRecipe>> SAMPLER_UPGRADE_RECIPE = RECIPE_SERIALIZERS
             .register("sampler_upgrade", () -> SamplerUpgradeRecipe.SERIALIZER);
@@ -145,6 +160,11 @@ public final class FarmsContent {
             (ResourceLocation id) -> new BlockItem(GEL_VAT.get(), new Item.Properties()));
     public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<GelVatBlockEntity>> GEL_VAT_ENTITY = BLOCK_ENTITIES
             .register("gel_vat", () -> new BlockEntityType<>(GelVatBlockEntity::new, Set.of(GEL_VAT.get()), null));
+
+    /** The gel vat upgrade item for {@code kind} at {@code tier} (1 to {@link VatUpgradeItem.Kind#maxTier()}). */
+    public static RegistryEntry<Item, VatUpgradeItem> vatUpgrade(VatUpgradeItem.Kind kind, int tier) {
+        return Objects.requireNonNull(VAT_UPGRADES.get(kind)).get(tier - 1);
+    }
 
     /** The upgrade item for {@code kind} at {@code tier} (1 to 3). */
     public static RegistryEntry<Item, UpgradeItem> upgrade(SamplerUpgrades.Kind kind, int tier) {

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "maxtech_farms:vat_speed_upgrade_4"
+    },
+    "M": {
+      "tag": "c:ingots/netherite"
+    },
+    "X": {
+      "tag": "c:dusts/redstone"
+    }
+  },
+  "pattern": [
+    "XMX",
+    "MCM",
+    "XMX"
+  ],
+  "result": {
+    "count": 1,
+    "id": "maxtech_farms:vat_speed_upgrade_5"
+  }
+}

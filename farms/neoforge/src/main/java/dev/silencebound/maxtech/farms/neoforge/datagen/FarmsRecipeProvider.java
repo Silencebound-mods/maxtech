@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgradeRecipe;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeBuilder;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -41,6 +42,8 @@ final class FarmsRecipeProvider extends RecipeProvider {
         vial(output, "gold", Tags.Items.NUGGETS_GOLD);
         upgrade(output, SamplerUpgrades.Kind.RANGE, Tags.Items.ENDER_PEARLS);
         upgrade(output, SamplerUpgrades.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
+        vatUpgrade(output, VatUpgradeItem.Kind.SPEED, Tags.Items.DUSTS_REDSTONE);
+        vatUpgrade(output, VatUpgradeItem.Kind.BATCH, Tags.Items.GEMS_LAPIS);
         SpecialRecipeBuilder.special(SamplerUpgradeRecipe::new).save(output, MaxtechFarms.MOD_ID + ":sampler_upgrade");
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.LAB_HUB_ITEM.get()).pattern("IGI").pattern("CFC")
                 .pattern("IRI").define('I', Tags.Items.INGOTS_IRON).define('G', Tags.Items.GLASS_BLOCKS)
@@ -101,6 +104,27 @@ final class FarmsRecipeProvider extends RecipeProvider {
             ShapedRecipeBuilder.shaped(RecipeCategory.MISC, FarmsContent.upgrade(kind, tier).get()).pattern(" M ")
                     .pattern("MCM").pattern(" M ").define('M', metal).define('C', centre)
                     .unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get())).save(output);
+        }
+    }
+
+    /**
+     * A gel vat upgrade: four of the tier's metal (copper, iron, gold, diamond, netherite) and four of the kind's
+     * ingredient around a slime ball for tier 1, around the tier below for the others.
+     */
+    private void vatUpgrade(RecipeOutput output, VatUpgradeItem.Kind kind, TagKey<Item> ingredient) {
+        List<TagKey<Item>> metals = List.of(Tags.Items.INGOTS_COPPER, Tags.Items.INGOTS_IRON, Tags.Items.INGOTS_GOLD,
+                Tags.Items.GEMS_DIAMOND, Tags.Items.INGOTS_NETHERITE);
+        for (int tier = 1; tier <= kind.maxTier(); tier++) {
+            ShapedRecipeBuilder recipe = ShapedRecipeBuilder
+                    .shaped(RecipeCategory.MISC, FarmsContent.vatUpgrade(kind, tier).get()).pattern("XMX")
+                    .pattern("MCM").pattern("XMX").define('M', metals.get(tier - 1)).define('X', ingredient)
+                    .unlockedBy("has_gel_vat", has(FarmsContent.GEL_VAT_ITEM.get()));
+            if (tier == 1) {
+                recipe.define('C', Tags.Items.SLIME_BALLS);
+            } else {
+                recipe.define('C', FarmsContent.vatUpgrade(kind, tier - 1).get());
+            }
+            recipe.save(output);
         }
     }
 

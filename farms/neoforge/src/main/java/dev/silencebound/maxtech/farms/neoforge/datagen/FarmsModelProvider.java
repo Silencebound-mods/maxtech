@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.neoforge.api.client.conduit.ConduitItemModels;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
@@ -81,6 +82,11 @@ final class FarmsModelProvider {
             for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
                 for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
                     basicItem(FarmsContent.upgrade(kind, tier).get());
+                }
+            }
+            for (VatUpgradeItem.Kind kind : VatUpgradeItem.Kind.values()) {
+                for (int tier = 1; tier <= kind.maxTier(); tier++) {
+                    basicItem(FarmsContent.vatUpgrade(kind, tier).get());
                 }
             }
         }
