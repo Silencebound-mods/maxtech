@@ -24,7 +24,8 @@ public interface StorageContents {
 
     /**
      * The key with {@code id}, or empty for an id not in use. An id whose total dropped to 0 is released after a while
-     * and may then name another key, so resolve ids from a snapshot of the same generation, or soon after.
+     * and may then name another key, so resolve ids from a snapshot of the same generation, or soon after. Each call
+     * may allocate an {@code Optional}; don't call it per entry on a hot path.
      */
     Optional<KindKey<?>> kindKey(int id);
 
