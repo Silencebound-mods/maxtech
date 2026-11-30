@@ -2,6 +2,11 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.EnergyKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
@@ -106,6 +111,7 @@ public final class PortGameTests {
         register("port_menu_ghost_filter", PortGameTests::menuGhostFilter);
         register("port_recipes_craft", PortGameTests::recipesCraft);
         register("port_import_through_controller_join", PortGameTests::importThroughControllerJoin);
+        register("port_kindkey_transfer_moves_items_and_fluids_only", PortGameTests::kindKeyTransfer);
     }
 
     private PortGameTests() {
@@ -268,6 +274,56 @@ public final class PortGameTests {
                     helper.assertValueEqual(drive.provider.amount(COBBLE), 20L, "cobblestone after a plain insert");
                     helper.assertValueEqual(network.storedEnergy(), POWER - 8, "FE after a plain insert");
                     helper.assertValueEqual(network.operations(), operations + 2, "operations after a plain insert");
+                }).thenSucceed();
+    }
+
+    /**
+     * A port's transfer on kind keys (ADR-0017): an item key moves exactly what was asked in one paid operation, also
+     * inside a multi-key operation of the item kind; energy and an unknown resource move nothing, cost nothing and open
+     * no operation.
+     */
+    private static void kindKeyTransfer(GameTestHelper helper) {
+        TestStorage.TestDevice drive = network(helper);
+        PortBlockEntity port = port(helper, PortMode.IMPORT);
+        KindKey<?> cobble = StorageKeys.of(COBBLE);
+        KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
+        CompoundTag raw = new CompoundTag();
+        raw.putString(KindKey.KIND_FIELD, "maxtech_missing:essence");
+        KindKey<?> unknown = UnknownResource.key(ResourceLocation.parse("maxtech_missing:essence"), raw);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(port.network() != null, "port not in a network"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.net(helper, drive);
+                    StorageTransfer transfer = port.deviceLink().transfer();
+                    if (transfer == null) {
+                        throw new GameTestAssertException("no transfer");
+                    }
+                    long operations = network.operations();
+                    try (Transaction root = Transaction.openRoot()) {
+                        helper.assertValueEqual(transfer.insert(energy, 10, root), 0L, "energy stored");
+                        helper.assertValueEqual(transfer.insert(unknown, 10, root), 0L, "unknown stored");
+                        helper.assertValueEqual(transfer.extract(energy, 10, root), 0L, "energy taken");
+                        helper.assertValueEqual(transfer.insert(cobble, 10, root), 10L, "cobblestone stored");
+                        root.commit();
+                    }
+                    helper.assertValueEqual(drive.provider.amount(COBBLE), 10L, "cobblestone in the drive");
+                    helper.assertValueEqual(network.amount(energy), 0L, "energy indexed");
+                    helper.assertValueEqual(network.operations(), operations + 1, "operations");
+                    helper.assertValueEqual(network.storedEnergy(), POWER - 4, "FE after one operation");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ENERGY), 0L, "energy budget");
+                    try (Transaction root = Transaction.openRoot()) {
+                        helper.assertFalse(transfer.finishOperation(ResourceKinds.ENERGY, 5, root),
+                                "energy operation paid");
+                    }
+                    helper.assertValueEqual(transfer.batchLimit(ResourceKinds.ITEM), 64L, "item batch");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ITEM), 64L, "item budget");
+                    try (Transaction root = Transaction.openRoot()) {
+                        helper.assertValueEqual(transfer.extract(cobble, 4, root), 4L, "cobblestone taken");
+                        helper.assertValueEqual(transfer.insert(unknown, 4, root), 0L, "unknown in an operation");
+                        helper.assertTrue(transfer.finishOperation(ResourceKinds.ITEM, 4, root), "not paid");
+                        root.commit();
+                    }
+                    helper.assertValueEqual(drive.provider.amount(COBBLE), 6L, "cobblestone after the operation");
+                    helper.assertValueEqual(network.operations(), operations + 2, "operations after the operation");
                 }).thenSucceed();
     }
 

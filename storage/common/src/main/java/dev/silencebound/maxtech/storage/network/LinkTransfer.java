@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.network;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 // PLATFORM-LEAK: every network transfer runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
@@ -77,6 +80,11 @@ final class LinkTransfer implements StorageTransfer {
     }
 
     @Override
+    public long batchLimit(ResourceKind<?> kind) {
+        return bound().batchLimit(StorageKeys.stackKind(kind));
+    }
+
+    @Override
     public long batchLimit(StackKey.Kind kind) {
         return bound().batchLimit(kind);
     }
@@ -84,6 +92,16 @@ final class LinkTransfer implements StorageTransfer {
     @Override
     public boolean canOperate() {
         return retryTicks() == 0;
+    }
+
+    @Override
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+        return bound().operateKind(true, key, amount, transaction, this);
+    }
+
+    @Override
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+        return bound().operateKind(false, key, amount, transaction, this);
     }
 
     @Override
@@ -97,8 +115,26 @@ final class LinkTransfer implements StorageTransfer {
     }
 
     @Override
+    public long beginOperation(ResourceKind<?> kind) {
+        if (kind != ResourceKinds.ITEM && kind != ResourceKinds.FLUID) {
+            // Energy and unknown resources never move through the network (ADR-0017).
+            open = null;
+            return 0;
+        }
+        return bound().beginOperation(StorageKeys.stackKind(kind), this);
+    }
+
+    @Override
     public long beginOperation(StackKey.Kind kind) {
         return bound().beginOperation(kind, this);
+    }
+
+    @Override
+    public boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction) {
+        if (kind != ResourceKinds.ITEM && kind != ResourceKinds.FLUID) {
+            return false;
+        }
+        return bound().finishOperation(StorageKeys.stackKind(kind), moved, transaction, this);
     }
 
     @Override

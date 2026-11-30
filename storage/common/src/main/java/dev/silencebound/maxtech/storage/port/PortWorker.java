@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.port;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.Owned;
 import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
@@ -87,9 +89,9 @@ public final class PortWorker {
     private final PortRate itemRate = new PortRate();
     private final PortRate fluidRate = new PortRate();
     /** What the last item import moved, reused by every run. */
-    private final OperationMoves itemMoves = new OperationMoves();
+    private final OperationMoves<KindKey<?>> itemMoves = new OperationMoves<>();
     /** What the last item export moved, reused by every run. */
-    private final OperationMoves exportMoves = new OperationMoves();
+    private final OperationMoves<KindKey<?>> exportMoves = new OperationMoves<>();
     /** What an export of each kind tries, in order (B09 item 18). */
     private final PortExports itemExports = new PortExports(false);
     private final PortExports fluidExports = new PortExports(true);
@@ -678,13 +680,13 @@ public final class PortWorker {
             ResourceHandler<ItemResource> itemHandler = itemLookup == null ? null : itemLookup.find();
             if (itemHandler != null) {
                 next = Math.min(next, kind(itemHandler, itemRate, itemsPerSecond(),
-                        transfer.batchLimit(StackKey.Kind.ITEM), true, importing, transfer, gameTime));
+                        transfer.batchLimit(ResourceKinds.ITEM), true, importing, transfer, gameTime));
             }
             CachedBlockLookup<ResourceHandler<FluidResource>> fluidLookup = fluids;
             ResourceHandler<FluidResource> fluidHandler = fluidLookup == null ? null : fluidLookup.find();
             if (fluidHandler != null && next != REFUSED) {
                 next = Math.min(next, kind(fluidHandler, fluidRate, fluidMbPerSecond(),
-                        transfer.batchLimit(StackKey.Kind.FLUID), false, importing, transfer, gameTime));
+                        transfer.batchLimit(ResourceKinds.FLUID), false, importing, transfer, gameTime));
             }
             if (next == REFUSED) {
                 return Math.max(2, transfer.retryTicks());
@@ -717,11 +719,11 @@ public final class PortWorker {
             ResourceHandler<FluidResource> fluidHandler = fluidLookup == null ? null : fluidLookup.find();
             for (int i = 0; i < pulses && transfer.canOperate(); i++) {
                 if (itemHandler != null) {
-                    pulseKind(itemHandler, itemRate, itemsPerSecond(), transfer.batchLimit(StackKey.Kind.ITEM), true,
+                    pulseKind(itemHandler, itemRate, itemsPerSecond(), transfer.batchLimit(ResourceKinds.ITEM), true,
                             importing, transfer, gameTime);
                 }
                 if (fluidHandler != null && transfer.canOperate()) {
-                    pulseKind(fluidHandler, fluidRate, fluidMbPerSecond(), transfer.batchLimit(StackKey.Kind.FLUID),
+                    pulseKind(fluidHandler, fluidRate, fluidMbPerSecond(), transfer.batchLimit(ResourceKinds.FLUID),
                             false, importing, transfer, gameTime);
                 }
             }
@@ -788,7 +790,7 @@ public final class PortWorker {
     private <T extends Resource> long pull(ResourceHandler<T> handler, int amount, boolean item,
             StorageTransfer transfer) {
         if (item) {
-            long moved = PortTransfers.pullMany(handler, itemIndex, filter, amount, StackKey.Kind.ITEM, transfer,
+            long moved = PortTransfers.pullMany(handler, itemIndex, filter, amount, ResourceKinds.ITEM, transfer,
                     itemMoves);
             if (moved > 0) {
                 itemIndex = itemMoves.lastIndex();
@@ -839,15 +841,15 @@ public final class PortWorker {
         PortFilter.Entry[] entries = list.filterEntries();
         for (int e = 0; e < entries.length; e++) {
             PortFilter.Entry entry = entries[e];
-            if (entry.mode == MatchMode.EXACT && room[e] > 0 && network.contents().amount(entry.key) <= 0) {
-                requestCraft(transfer, entry.key);
+            if (entry.mode == MatchMode.EXACT && room[e] > 0 && network.amount(entry.key) <= 0) {
+                requestCraft(transfer, entry.stack);
             }
         }
         int tries = StorageServerConfig.PORT_EXPORT_KEYS_PER_OPERATION.getAsInt();
         boolean roundRobin = order == PortOrder.ROUND_ROBIN;
         int start = roundRobin ? (item ? itemTurn : fluidTurn) : 0;
         if (item) {
-            long moved = PortTransfers.pushMany(handler, list, start, room, tries, amount, StackKey.Kind.ITEM, transfer,
+            long moved = PortTransfers.pushMany(handler, list, start, room, tries, amount, ResourceKinds.ITEM, transfer,
                     exportMoves);
             if (moved > 0 && roundRobin) {
                 itemTurn = (exportMoves.lastIndex() + 1) % size;
@@ -860,8 +862,8 @@ public final class PortWorker {
         for (int n = 0; n < size && tried < tries && looks < maxLooks; n++) {
             int i = (start + n) % size;
             long allowed = Math.min(amount, room[list.entry(i)]);
-            StackKey key = list.key(i);
-            if (allowed <= 0 || network.contents().amount(key) <= 0) {
+            KindKey<?> key = list.key(i);
+            if (allowed <= 0 || network.amount(key) <= 0) {
                 continue;
             }
             looks++;
@@ -981,6 +983,7 @@ public final class PortWorker {
             return 0;
         }
         long batch = transfer.batchLimit(key.kind());
+        KindKey<?> moving = transfer.network().kindKey(key);
         running = true;
         try {
             if (item) {
@@ -988,14 +991,14 @@ public final class PortWorker {
                 ResourceHandler<ItemResource> handler = lookup == null ? null : lookup.find();
                 return handler == null
                         ? 0
-                        : logicSteps(handler, key, (ItemResource) StackKeys.toResource(key), budget, batch, intoDevice,
-                                rate, transfer);
+                        : logicSteps(handler, moving, (ItemResource) StackKeys.toResource(key), budget, batch,
+                                intoDevice, rate, transfer);
             }
             CachedBlockLookup<ResourceHandler<FluidResource>> lookup = fluids;
             ResourceHandler<FluidResource> handler = lookup == null ? null : lookup.find();
             return handler == null
                     ? 0
-                    : logicSteps(handler, key, (FluidResource) StackKeys.toResource(key), budget, batch, intoDevice,
+                    : logicSteps(handler, moving, (FluidResource) StackKeys.toResource(key), budget, batch, intoDevice,
                             rate, transfer);
         } finally {
             running = false;
@@ -1039,7 +1042,7 @@ public final class PortWorker {
         return total;
     }
 
-    private static <T extends Resource> long logicSteps(ResourceHandler<T> handler, StackKey key, T resource,
+    private static <T extends Resource> long logicSteps(ResourceHandler<T> handler, KindKey<?> key, T resource,
             long budget, long batch, boolean intoDevice, PortRate rate, StorageTransfer transfer) {
         long moved = 0;
         while (moved < budget) {

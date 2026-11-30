@@ -140,7 +140,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         checkAmount(amount);
         StackKey key = StorageKeys.stack(kindKey);
         if (amount == 0 || key == null || closed || draining || readOnly || !type.accepts(key)
-                || (partition && !filter.accepts(key))) {
+                || (partition && !filter.accepts(kindKey))) {
             return 0;
         }
         int id = keys.id(kindKey);
@@ -149,7 +149,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
                 ? 0
                 : CellBytes.room(count, overhead(key), usedBytes, totalBytes, unitsPerByte(key));
         long moved = Math.min(amount, room);
-        long voided = voidOverflow && filter.voids(key) ? amount - Math.max(0, moved) : 0;
+        long voided = voidOverflow && filter.voids(kindKey) ? amount - Math.max(0, moved) : 0;
         if (moved > 0 || voided > 0) {
             updateSnapshots(transaction);
         }

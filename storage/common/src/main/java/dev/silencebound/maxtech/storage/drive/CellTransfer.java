@@ -317,7 +317,7 @@ public final class CellTransfer {
             return 0;
         }
         try (Transaction root = Transaction.openRoot()) {
-            long stored = transfer.insert(stack, want, root);
+            long stored = transfer.insert(key, want, root);
             if (stored <= 0 || cell.extract(key, stored, root) != stored) {
                 return 0;
             }
@@ -350,7 +350,7 @@ public final class CellTransfer {
             long taken;
             cell.holdExtracts(true);
             try {
-                taken = transfer.extract(stack, room, root);
+                taken = transfer.extract(key, room, root);
             } finally {
                 cell.holdExtracts(false);
             }

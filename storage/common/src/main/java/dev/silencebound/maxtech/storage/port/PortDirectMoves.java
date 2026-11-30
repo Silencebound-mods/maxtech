@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.port;
 
 import com.mojang.logging.LogUtils;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal;
@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.network.OperationMoves;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -43,7 +44,7 @@ final class PortDirectMoves {
     }
 
     /** The network as the transactional side of one move; each call is one operation, kept only when it moved. */
-    private record Network<T>(StackKey key, StorageTransfer transfer) implements LegacyForeignLast.LibSide<T> {
+    private record Network<T>(KindKey<?> key, StorageTransfer transfer) implements LegacyForeignLast.LibSide<T> {
         @Override
         public int insert(T resource, int amount, TransactionContext transaction) {
             try (Transaction move = Transaction.open(transaction)) {
@@ -69,7 +70,7 @@ final class PortDirectMoves {
         }
     }
 
-    private static <T extends Resource> int from(LegacyDirect<T> source, T resource, StackKey key, int amount,
+    private static <T extends Resource> int from(LegacyDirect<T> source, T resource, KindKey<?> key, int amount,
             StorageTransfer transfer) {
         try (Transaction root = Transaction.openRoot()) {
             int moved = LegacyForeignLast.from(source, new Network<>(key, transfer), resource, amount, root);
@@ -78,7 +79,7 @@ final class PortDirectMoves {
         }
     }
 
-    private static <T extends Resource> int into(LegacyDirect<T> target, T resource, StackKey key, int amount,
+    private static <T extends Resource> int into(LegacyDirect<T> target, T resource, KindKey<?> key, int amount,
             StorageTransfer transfer) {
         try (Transaction root = Transaction.openRoot()) {
             int moved = LegacyForeignLast.into(new Network<>(key, transfer), target, resource, amount, root);
@@ -110,7 +111,7 @@ final class PortDirectMoves {
 
     /** {@link PortTransfers#pull} on a direct handler. */
     static <T extends Resource> long pull(LegacyDirect<T> source, T resource, int amount, StorageTransfer transfer) {
-        StackKey key = StackKeys.of(resource);
+        KindKey<?> key = StorageKeys.of(resource);
         int moved = amount <= 0 ? 0 : from(source, resource, key, amount, transfer);
         if (moved > 0) {
             transfer.network().transferred(key, moved);
@@ -119,7 +120,7 @@ final class PortDirectMoves {
     }
 
     /** {@link PortTransfers#push} on a direct handler. */
-    static <T extends Resource> long push(LegacyDirect<T> target, StackKey key, T resource, int amount,
+    static <T extends Resource> long push(LegacyDirect<T> target, KindKey<?> key, T resource, int amount,
             StorageTransfer transfer) {
         int moved = amount <= 0 ? 0 : into(target, resource, key, amount, transfer);
         if (moved > 0) {
@@ -137,7 +138,8 @@ final class PortDirectMoves {
      * rather than lose or duplicate the items.
      */
     static <T extends Resource> long pullMany(LegacyDirect<T> direct, ResourceHandler<T> source, int start,
-            PortFilter filter, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
+            PortFilter filter, int amount, ResourceKind<?> kind, StorageTransfer transfer,
+            OperationMoves<KindKey<?>> moves) {
         long moved = pullSlots(direct, source, start, filter, amount, kind, transfer, moves);
         if (moved > 0) {
             moves.reportTo(transfer.network());
@@ -149,7 +151,8 @@ final class PortDirectMoves {
     // The refused resource is skipped by identity, as in PortTransfers.pullMany.
     @SuppressWarnings("ReferenceEquality")
     static <T extends Resource> long pullSlots(LegacyDirect<T> direct, ResourceHandler<T> source, int start,
-            PortFilter filter, int amount, StackKey.Kind kind, StorageTransfer transfer, OperationMoves moves) {
+            PortFilter filter, int amount, ResourceKind<?> kind, StorageTransfer transfer,
+            OperationMoves<KindKey<?>> moves) {
         moves.clear();
         int size = source.size();
         if (amount <= 0 || size == 0) {
@@ -188,7 +191,7 @@ final class PortDirectMoves {
                             || !filter.accepts(resource)) {
                         continue;
                     }
-                    StackKey key = StackKeys.of(resource);
+                    KindKey<?> key = StorageKeys.of(resource);
                     int part = LegacyForeignLast.from(direct, new Network<>(key, transfer), resource,
                             (int) Math.min(budget - moved, Integer.MAX_VALUE), root);
                     if (part > 0) {
@@ -211,8 +214,8 @@ final class PortDirectMoves {
      */
     @SuppressWarnings("unchecked") // the list of a kind holds resources of the target's kind only
     static <T extends Resource> long pushMany(LegacyDirect<T> direct, ResourceHandler<T> target, PortExports list,
-            int start, long[] room, int maxTries, int amount, StackKey.Kind kind, StorageTransfer transfer,
-            OperationMoves moves) {
+            int start, long[] room, int maxTries, int amount, ResourceKind<?> kind, StorageTransfer transfer,
+            OperationMoves<KindKey<?>> moves) {
         moves.clear();
         int size = list.size();
         if (amount <= 0 || size == 0) {
@@ -236,8 +239,8 @@ final class PortDirectMoves {
                     if (allowed <= 0) {
                         continue;
                     }
-                    StackKey key = list.key(i);
-                    if (transfer.network().contents().amount(key) <= 0) {
+                    KindKey<?> key = list.key(i);
+                    if (transfer.network().amount(key) <= 0) {
                         continue;
                     }
                     looks++;
@@ -273,7 +276,7 @@ final class PortDirectMoves {
      * the moves stay unpaid; that is practically unreachable (the budget is capped by the energy
      * {@link StorageTransfer#beginOperation} found affordable), and then the transfer is free, never a loss or a dupe.
      */
-    static void settle(StackKey.Kind kind, long moved, StorageTransfer transfer, Transaction root) {
+    static void settle(ResourceKind<?> kind, long moved, StorageTransfer transfer, Transaction root) {
         try {
             if (!transfer.finishOperation(kind, moved, root) && moved > 0) {
                 LOGGER.warn("Port operation of {} x {} moved without a transaction but could not be paid; kept unpaid",

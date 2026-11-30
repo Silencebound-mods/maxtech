@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.network;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 // PLATFORM-LEAK: every network transfer runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
@@ -26,8 +28,16 @@ public interface StorageTransfer {
     /** The network the device is in. */
     NetworkState network();
 
-    /** Most of {@code key}'s kind one operation moves: items, or mB of fluid. */
-    long batchLimit(StackKey.Kind kind);
+    /**
+     * Most of {@code kind} one operation moves: items, or mB of fluid. Kinds the network does not move (energy, unknown
+     * resources) count as items here, and their operations move nothing.
+     */
+    long batchLimit(ResourceKind<?> kind);
+
+    /** {@link #batchLimit(ResourceKind)} for a stack kind; an adapter until KindKey part e. */
+    default long batchLimit(StackKey.Kind kind) {
+        return batchLimit(StorageKeys.kind(kind));
+    }
 
     /**
      * Whether an operation could run now: the network is working and has energy for one. Changes nothing. Use it to
@@ -38,26 +48,45 @@ public interface StorageTransfer {
     /**
      * Stores up to {@code amount} of {@code key}, capped at one batch, in the network's providers as part of
      * {@code transaction}, and returns how much went in. One operation when anything moved; a refused or empty
-     * operation costs nothing. {@code amount} must not be negative.
+     * operation costs nothing. {@code amount} must not be negative. The network moves items and fluids only (ADR-0017):
+     * a key of any other kind, an unknown resource included, moves nothing. Pass the network's interned key where the
+     * caller has it ({@link NetworkState#kindKey(int)}), so the move finds it without a second key.
      */
-    long insert(StackKey key, long amount, TransactionContext transaction);
+    long insert(KindKey<?> key, long amount, TransactionContext transaction);
+
+    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    default long insert(StackKey key, long amount, TransactionContext transaction) {
+        return insert(StorageKeys.of(key), amount, transaction);
+    }
 
     /**
      * Takes up to {@code amount} of {@code key}, capped at one batch, out of the network's providers as part of
      * {@code transaction}, and returns how much came out. One operation when anything moved; a refused or empty
-     * operation costs nothing. {@code amount} must not be negative.
+     * operation costs nothing. {@code amount} must not be negative. Moves only items and fluids, like
+     * {@link #insert(KindKey, long, TransactionContext)}.
      */
-    long extract(StackKey key, long amount, TransactionContext transaction);
+    long extract(KindKey<?> key, long amount, TransactionContext transaction);
+
+    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
+    default long extract(StackKey key, long amount, TransactionContext transaction) {
+        return extract(StorageKeys.of(key), amount, transaction);
+    }
 
     /**
      * Opens one operation over several keys of {@code kind} (M7E: a port taking mixed slots pays one operation per
      * batch, not per slot). Returns the most the whole operation may move: one batch, less when the energy buffer pays
      * for less; 0 when an operation is refused now, and then no operation is open ({@link #retryTicks()} says when to
-     * try again). While it is open, {@link #insert} and {@link #extract} of {@code kind} move what they are asked
-     * without a batch cap or a cost of their own; the caller keeps their total within the returned amount. Every open
-     * operation must be closed with {@link #finishOperation}, in the same transaction its moves ran in.
+     * try again); always 0 for a kind the network does not move. While it is open, {@link #insert} and {@link #extract}
+     * of {@code kind} move what they are asked without a batch cap or a cost of their own; the caller keeps their total
+     * within the returned amount. Every open operation must be closed with {@link #finishOperation}, in the same
+     * transaction its moves ran in.
      */
-    long beginOperation(StackKey.Kind kind);
+    long beginOperation(ResourceKind<?> kind);
+
+    /** {@link #beginOperation(ResourceKind)} for a stack kind; an adapter until KindKey part e. */
+    default long beginOperation(StackKey.Kind kind) {
+        return beginOperation(StorageKeys.kind(kind));
+    }
 
     /**
      * Closes the operation {@link #beginOperation} opened and pays for {@code moved}, the total its moves kept, as one
@@ -66,7 +95,12 @@ public interface StorageTransfer {
      * must roll {@code transaction} back. Without an open operation it returns false and changes nothing. Call it in a
      * {@code finally}, so an exception still closes the operation; the root then rolls back and nothing is counted.
      */
-    boolean finishOperation(StackKey.Kind kind, long moved, TransactionContext transaction);
+    boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction);
+
+    /** {@link #finishOperation(ResourceKind, long, TransactionContext)} for a stack kind; an adapter until part e. */
+    default boolean finishOperation(StackKey.Kind kind, long moved, TransactionContext transaction) {
+        return finishOperation(StorageKeys.kind(kind), moved, transaction);
+    }
 
     /**
      * Ticks to wait before an operation can pass again: 0 when {@link #canOperate()}, 10 when the network is not

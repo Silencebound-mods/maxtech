@@ -1,11 +1,14 @@
 package dev.silencebound.maxtech.storage.port;
 
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirectJournal;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.NetworkView;
-import dev.silencebound.maxtech.storage.network.StackStorageProvider;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -48,7 +51,7 @@ import org.jspecify.annotations.Nullable;
  * out, like a bridge. A move that comes back into the same port while it is moving (a loop that slipped past the port's
  * check) moves nothing. Server thread only.
  */
-public final class PortStorage extends SnapshotJournal<Integer> implements NetworkView, StackStorageProvider {
+public final class PortStorage extends SnapshotJournal<Integer> implements NetworkView, StorageProvider {
     private static final byte INSERT = 0;
     private static final byte EXTRACT = 1;
 
@@ -84,15 +87,15 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     /** 1.21.1: the moves on handlers without transactions, undone when their transaction rolls back. */
     private final LegacyDirectJournal direct = new LegacyDirectJournal();
     /** What the network was told the inventory holds: the last look, changed since by committed moves. */
-    private Object2LongOpenHashMap<StackKey> seen = new Object2LongOpenHashMap<>();
+    private Object2LongOpenHashMap<KindKey<?>> seen = new Object2LongOpenHashMap<>();
     /** The next look, swapped with {@link #seen}. */
-    private Object2LongOpenHashMap<StackKey> fresh = new Object2LongOpenHashMap<>();
+    private Object2LongOpenHashMap<KindKey<?>> fresh = new Object2LongOpenHashMap<>();
     /** The moves of the open transactions, oldest first; a snapshot is the log's size. */
     private final ByteArrayList logKinds = new ByteArrayList();
-    private final ObjectArrayList<StackKey> logKeys = new ObjectArrayList<>();
+    private final ObjectArrayList<KindKey<?>> logKeys = new ObjectArrayList<>();
     private final LongArrayList logAmounts = new LongArrayList();
     /** Per key, what the open transactions took; kept with the log so the cap is O(1). */
-    private final Object2LongOpenHashMap<StackKey> logExtracts = new Object2LongOpenHashMap<>();
+    private final Object2LongOpenHashMap<KindKey<?>> logExtracts = new Object2LongOpenHashMap<>();
     private @Nullable Listener listener;
     /** Whether the last look showed the contents to the network (read access, mounted, usable). */
     private boolean visible;
@@ -106,7 +109,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     // --- StorageProvider -----------------------------------------------------------------------------------------
 
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         if (amount == 0 || busy || !host.access().writes() || !host.filter().acceptsKey(key) || !host.usable()) {
             return 0;
@@ -115,18 +118,18 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         long moved;
         busy = true;
         try {
-            if (key.kind() == StackKey.Kind.ITEM) {
+            if (key.key() instanceof ItemKey item) {
                 ResourceHandler<ItemResource> handler = host.items();
                 moved = handler == null
                         ? 0
-                        : PortDirectMoves.busInsert(direct, handler, (ItemResource) StackKeys.toResource(key), ask,
-                                transaction);
-            } else {
+                        : PortDirectMoves.busInsert(direct, handler, StackKeys.toResource(item), ask, transaction);
+            } else if (key.key() instanceof FluidKey fluid) {
                 ResourceHandler<FluidResource> handler = host.fluids();
                 moved = handler == null
                         ? 0
-                        : PortDirectMoves.busInsert(direct, handler, (FluidResource) StackKeys.toResource(key), ask,
-                                transaction);
+                        : PortDirectMoves.busInsert(direct, handler, StackKeys.toResource(fluid), ask, transaction);
+            } else {
+                moved = 0;
             }
         } finally {
             busy = false;
@@ -139,7 +142,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     }
 
     @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
         checkAmount(amount);
         if (amount == 0 || busy || !visible || !host.access().reads() || !host.filter().acceptsKey(key)
                 || !host.usable()) {
@@ -154,18 +157,18 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         long moved;
         busy = true;
         try {
-            if (key.kind() == StackKey.Kind.ITEM) {
+            if (key.key() instanceof ItemKey item) {
                 ResourceHandler<ItemResource> handler = host.items();
                 moved = handler == null
                         ? 0
-                        : PortDirectMoves.busExtract(direct, handler, (ItemResource) StackKeys.toResource(key), ask,
-                                transaction);
-            } else {
+                        : PortDirectMoves.busExtract(direct, handler, StackKeys.toResource(item), ask, transaction);
+            } else if (key.key() instanceof FluidKey fluid) {
                 ResourceHandler<FluidResource> handler = host.fluids();
                 moved = handler == null
                         ? 0
-                        : PortDirectMoves.busExtract(direct, handler, (FluidResource) StackKeys.toResource(key), ask,
-                                transaction);
+                        : PortDirectMoves.busExtract(direct, handler, StackKeys.toResource(fluid), ask, transaction);
+            } else {
+                moved = 0;
             }
         } finally {
             busy = false;
@@ -179,13 +182,13 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     }
 
     @Override
-    public long amount(StackKey key) {
+    public long amount(KindKey<?> key) {
         return seen.getLong(key);
     }
 
     @Override
     public void forEachStored(Visitor visitor) {
-        for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(seen)) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(seen)) {
             visitor.visit(entry.getKey(), entry.getLongValue());
         }
     }
@@ -212,7 +215,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         }
     }
 
-    private void log(byte kind, StackKey key, long amount) {
+    private void log(byte kind, KindKey<?> key, long amount) {
         logKinds.add(kind);
         logKeys.add(key);
         logAmounts.add(amount);
@@ -227,7 +230,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         } else {
             for (int i = logKeys.size() - 1; i >= size; i--) {
                 if (logKinds.getByte(i) == EXTRACT) {
-                    StackKey key = logKeys.get(i);
+                    KindKey<?> key = logKeys.get(i);
                     long amount = logAmounts.getLong(i);
                     if (logExtracts.addTo(key, -amount) - amount <= 0) {
                         logExtracts.removeLong(key);
@@ -240,7 +243,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         logAmounts.size(size);
     }
 
-    private void addSeen(StackKey key, long delta) {
+    private void addSeen(KindKey<?> key, long delta) {
         if (seen.addTo(key, delta) + delta <= 0) {
             seen.removeLong(key);
         }
@@ -272,7 +275,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         if (visible) {
             Listener current = listener;
             for (int i = 0; i < size; i++) {
-                StackKey key = logKeys.get(i);
+                KindKey<?> key = logKeys.get(i);
                 long delta = logKinds.getByte(i) == INSERT ? logAmounts.getLong(i) : -logAmounts.getLong(i);
                 addSeen(key, delta);
                 if (current != null) {
@@ -317,7 +320,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
         visible = show;
         boolean changed = false;
         Listener current = listener;
-        for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(fresh)) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(fresh)) {
             long delta = entry.getLongValue() - seen.getLong(entry.getKey());
             if (delta != 0) {
                 changed = true;
@@ -326,7 +329,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
                 }
             }
         }
-        for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(seen)) {
+        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(seen)) {
             if (!fresh.containsKey(entry.getKey())) {
                 changed = true;
                 if (current != null) {
@@ -334,7 +337,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
                 }
             }
         }
-        Object2LongOpenHashMap<StackKey> last = seen;
+        Object2LongOpenHashMap<KindKey<?>> last = seen;
         seen = fresh;
         fresh = last;
         return changed;
@@ -349,7 +352,7 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
             }
             long amount = handler.getAmountAsLong(index);
             if (amount > 0 && filter.accepts(resource)) {
-                fresh.addTo(StackKeys.of(resource), amount);
+                fresh.addTo(StorageKeys.of(resource), amount);
             }
         }
     }
@@ -407,7 +410,12 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     }
 
     /** The amount of {@code key} the network was told about; tests read it. */
-    public long shown(StackKey key) {
+    public long shown(KindKey<?> key) {
         return seen.getLong(key);
+    }
+
+    /** {@link #shown(KindKey)} for a stack key; for tests, until KindKey part e. */
+    public long shown(StackKey key) {
+        return shown(StorageKeys.of(key));
     }
 }

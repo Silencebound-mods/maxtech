@@ -2,6 +2,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -142,7 +144,7 @@ public final class LogicCostBenchGameTests {
     /** The sensor ignores the transfer it is handed; anything else would be a bug in this bench. */
     private record NoTransfer(NetworkState network) implements StorageTransfer {
         @Override
-        public long batchLimit(StackKey.Kind kind) {
+        public long batchLimit(ResourceKind<?> kind) {
             throw new UnsupportedOperationException();
         }
 
@@ -152,22 +154,22 @@ public final class LogicCostBenchGameTests {
         }
 
         @Override
-        public long insert(StackKey key, long amount, TransactionContext transaction) {
+        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public long extract(StackKey key, long amount, TransactionContext transaction) {
+        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public long beginOperation(StackKey.Kind kind) {
+        public long beginOperation(ResourceKind<?> kind) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public boolean finishOperation(StackKey.Kind kind, long moved, TransactionContext transaction) {
+        public boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction) {
             throw new UnsupportedOperationException();
         }
 

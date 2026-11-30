@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.bridge.legacy.LegacyDirect;
 import dev.silencebound.maxtech.lib.shim.transfer.item.ItemResource;
@@ -31,7 +33,7 @@ class PortDirectMovesTest {
 
     private static long pull(Inventory handler, Network network) {
         return PortDirectMoves.pullSlots(handler, handler, 0, new PortFilter(() -> {
-        }), 1000, StackKey.Kind.ITEM, network, new OperationMoves());
+        }), 1000, ResourceKinds.ITEM, network, new OperationMoves<>());
     }
 
     @Test
@@ -67,8 +69,8 @@ class PortDirectMovesTest {
         });
         filter.setItem(0, new ItemStack(Items.DIRT));
         var network = new Network();
-        assertEquals(20, PortDirectMoves.pullSlots(handler, handler, 0, filter, 1000, StackKey.Kind.ITEM, network,
-                new OperationMoves()));
+        assertEquals(20, PortDirectMoves.pullSlots(handler, handler, 0, filter, 1000, ResourceKinds.ITEM, network,
+                new OperationMoves<>()));
         assertEquals(20, network.count, "the network got the dirt");
         assertArrayEquals(new int[]{64, 64, 64, 0}, handler.count, "the stone stays, the dirt left");
         // The read-only look reads the first stone and the dirt, skipping the other stone slots as the resource the
@@ -91,7 +93,7 @@ class PortDirectMovesTest {
         }
 
         @Override
-        public long batchLimit(StackKey.Kind kind) {
+        public long batchLimit(ResourceKind<?> kind) {
             return Long.MAX_VALUE;
         }
 
@@ -101,8 +103,8 @@ class PortDirectMovesTest {
         }
 
         @Override
-        public long insert(StackKey key, long amount, TransactionContext transaction) {
-            if (failOn != null && key instanceof ItemKey item && item.item().equals(failOn)) {
+        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+            if (failOn != null && key.key() instanceof ItemKey item && item.item().equals(failOn)) {
                 throw new IllegalStateException("broken network");
             }
             updateSnapshots(transaction);
@@ -111,17 +113,17 @@ class PortDirectMovesTest {
         }
 
         @Override
-        public long extract(StackKey key, long amount, TransactionContext transaction) {
+        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public long beginOperation(StackKey.Kind kind) {
+        public long beginOperation(ResourceKind<?> kind) {
             return Long.MAX_VALUE;
         }
 
         @Override
-        public boolean finishOperation(StackKey.Kind kind, long moved, TransactionContext transaction) {
+        public boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction) {
             paid++;
             paidFor += moved;
             return true;

@@ -6,9 +6,6 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.KeyRegistry;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
-import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -33,13 +30,7 @@ final class CellKeys {
      * unknown resource.
      */
     static <T> DataResult<KindKey<?>> decode(DynamicOps<T> ops, T saved) {
-        if (ops.convertTo(NbtOps.INSTANCE, saved) instanceof CompoundTag compound) {
-            CompoundTag current = StorageSaveFormats.stackKeyToKindKey(compound);
-            if (!current.equals(compound)) {
-                return KindKey.CODEC.parse(ops, NbtOps.INSTANCE.convertTo(ops, current));
-            }
-        }
-        return KindKey.CODEC.parse(ops, saved);
+        return StorageKeys.CODEC.parse(ops, saved);
     }
 
     KeyRegistry<KindKey<?>> registry() {

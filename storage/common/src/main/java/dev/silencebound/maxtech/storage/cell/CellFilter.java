@@ -1,10 +1,13 @@
 package dev.silencebound.maxtech.storage.cell;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.save.KeptList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
@@ -25,11 +28,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The keys a cell's partition and void overflow add-ons act on (PRD 7.2, the cell builder): up to {@link #SIZE}
- * entries, each an item or fluid key, or a tag of the key's item or fluid. In fuzzy mode a key entry also matches the
- * key's variants with other data components (damaged, enchanted, named). In deny mode the filter names everything
- * except what its entries match (B09 item 10); a blank filter names nothing in either mode, so a blank deny list
- * neither limits a partition nor makes void overflow destroy anything. Immutable; part of {@link CellData}; cells saved
- * before deny mode load as allow lists.
+ * entries, each an item or fluid key (a Lib kind key, ADR-0017), or a tag of the key's item or fluid. In fuzzy mode a
+ * key entry also matches the key's variants with other data components (damaged, enchanted, named). In deny mode the
+ * filter names everything except what its entries match (B09 item 10); a blank filter names nothing in either mode, so
+ * a blank deny list neither limits a partition nor makes void overflow destroy anything. Immutable; part of
+ * {@link CellData}; cells saved before deny mode load as allow lists, and entries saved before kind keys
+ * ({@code StackKey.CODEC}) load as their kind keys ({@link StorageKeys#CODEC}).
  *
  * @param entries
  *            the entries in the order the workbench shows them, at most {@link #SIZE}
@@ -38,9 +42,10 @@ import org.jspecify.annotations.Nullable;
  * @param deny
  *            whether the entries are excluded instead of named: the filter names everything else
  * @param kept
- *            saved entries that no longer load (an item of a removed mod), kept as their NBT and written back
- *            unchanged; they match nothing but keep the filter from being blank, so an allow list of only such entries
- *            takes nothing instead of everything. They count towards {@link #SIZE}.
+ *            saved entries that no longer load (an item of a removed mod, a kind no loaded mod registers, a kind cells
+ *            cannot hold), kept as their NBT and written back unchanged; they match nothing but keep the filter from
+ *            being blank, so an allow list of only such entries takes nothing instead of everything. They count towards
+ *            {@link #SIZE}.
  */
 public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<Tag> kept) {
     /** Most entries a filter holds. */
@@ -76,21 +81,42 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
 
     /**
      * One entry: {@code key}, or with {@code tag} set, everything in that item tag (for an item key) or fluid tag (for
-     * a fluid key); the key then only shows which tag it was picked from.
+     * a fluid key); the key then only shows which tag it was picked from. Saved and decoded only for items and fluids:
+     * an entry of another kind, an unknown resource included, fails to decode and stays in {@link CellFilter#kept}.
      */
-    public record Entry(StackKey key, Optional<ResourceLocation> tag) {
+    public record Entry(KindKey<?> key, Optional<ResourceLocation> tag) {
+        private static final Codec<KindKey<?>> KEY_CODEC = StorageKeys.CODEC.validate(key -> StorageKeys.movable(key)
+                ? DataResult.success(key)
+                : DataResult.error(() -> "A cell filter holds items and fluids only, not " + key.kindId()));
         public static final Codec<Entry> CODEC = RecordCodecBuilder
                 .create(i -> i
-                        .group(StackKey.CODEC.fieldOf("key").forGetter(Entry::key),
+                        .group(KEY_CODEC.fieldOf("key").forGetter(Entry::key),
                                 ResourceLocation.CODEC.optionalFieldOf("tag").forGetter(Entry::tag))
                         .apply(i, Entry::new));
+        // Item components travel both ways (a creative client sends whole stacks), so this is the codec that skips
+        // unknown kinds instead of refusing them; the matcher never matches one.
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
-                StackKey.STREAM_CODEC, Entry::key, ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs::optional),
-                Entry::tag, Entry::new);
+                KindKey.CLIENTBOUND_STREAM_CODEC, Entry::key,
+                ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs::optional), Entry::tag, Entry::new);
+
+        /** An entry for {@code key} with {@code tag}; an adapter until KindKey part e. */
+        public Entry(StackKey key, Optional<ResourceLocation> tag) {
+            this(StorageKeys.of(key), tag);
+        }
 
         /** An entry for {@code key} itself. */
-        public static Entry of(StackKey key) {
+        public static Entry of(KindKey<?> key) {
             return new Entry(key, Optional.empty());
+        }
+
+        /** An entry for {@code key} itself; an adapter until KindKey part e. */
+        public static Entry of(StackKey key) {
+            return of(StorageKeys.of(key));
+        }
+
+        /** The item or fluid key of the entry; {@code null} for another kind. An adapter until KindKey part e. */
+        public @Nullable StackKey stack() {
+            return StorageKeys.stack(key);
         }
     }
 
@@ -165,7 +191,7 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
      * Built when a cell is mounted; any thread, immutable after construction.
      */
     public static final class Matcher {
-        private final ObjectOpenHashSet<StackKey> keys = new ObjectOpenHashSet<>();
+        private final ObjectOpenHashSet<KindKey<?>> keys = new ObjectOpenHashSet<>();
         private final ReferenceOpenHashSet<Object> bases = new ReferenceOpenHashSet<>();
         private final TagKey<Item>[] itemTags;
         private final TagKey<Fluid>[] fluidTags;
@@ -177,14 +203,19 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
             ObjectArrayList<TagKey<Item>> items = new ObjectArrayList<>();
             ObjectArrayList<TagKey<Fluid>> fluids = new ObjectArrayList<>();
             for (Entry entry : filter.entries) {
+                StackKey stack = entry.stack();
+                if (stack == null) {
+                    // Only a client can make one (the stream codec skips unknown kinds); it matches nothing.
+                    continue;
+                }
                 if (entry.tag.isPresent()) {
-                    if (entry.key.kind() == StackKey.Kind.ITEM) {
+                    if (stack.kind() == StackKey.Kind.ITEM) {
                         items.add(TagKey.create(Registries.ITEM, entry.tag.get()));
                     } else {
                         fluids.add(TagKey.create(Registries.FLUID, entry.tag.get()));
                     }
                 } else if (filter.fuzzy) {
-                    bases.add(entry.key.base());
+                    bases.add(stack.base());
                 } else {
                     keys.add(entry.key);
                 }
@@ -195,7 +226,15 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
             this.deny = filter.deny;
         }
 
-        /** Whether a partition with this filter takes {@code key}; see {@link CellFilter#accepts}. */
+        /**
+         * Whether a partition with this filter takes {@code key}; see {@link CellFilter#accepts}. A blank filter takes
+         * every key; what a cell can hold at all is its type's and the network's decision.
+         */
+        public boolean accepts(KindKey<?> key) {
+            return CellFilter.accepts(blank, deny, !blank && matches(key));
+        }
+
+        /** {@link #accepts(KindKey)} for a stack key; an adapter until KindKey part e. */
         public boolean accepts(StackKey key) {
             return CellFilter.accepts(blank, deny, !blank && matches(key));
         }
@@ -203,6 +242,11 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
         /**
          * Whether void overflow with this filter destroys the overflow of {@code key}; see {@link CellFilter#voids}.
          */
+        public boolean voids(KindKey<?> key) {
+            return !blank && CellFilter.voids(false, deny, matches(key));
+        }
+
+        /** {@link #voids(KindKey)} for a stack key; an adapter until KindKey part e. */
         public boolean voids(StackKey key) {
             return !blank && CellFilter.voids(false, deny, matches(key));
         }
@@ -213,11 +257,22 @@ public record CellFilter(List<Entry> entries, boolean fuzzy, boolean deny, List<
         }
 
         /**
-         * Whether an entry matches {@code key}: the key itself, a variant of it in fuzzy mode, or a tag holding it.
-         * Ignores deny mode; use {@link #accepts} or {@link #voids} to decide.
+         * Whether an entry matches {@code key}: the key itself, a variant of it in fuzzy mode, or a tag holding it;
+         * never a key of another kind than items and fluids. Ignores deny mode; use {@link #accepts} or {@link #voids}
+         * to decide. Allocates nothing.
          */
+        public boolean matches(KindKey<?> key) {
+            StackKey stack = StorageKeys.stack(key);
+            return stack != null && (keys.contains(key) || matchesInexact(stack));
+        }
+
+        /** {@link #matches(KindKey)} for a stack key; allocates a kind key. An adapter until KindKey part e. */
         public boolean matches(StackKey key) {
-            if (keys.contains(key) || bases.contains(key.base())) {
+            return keys.contains(StorageKeys.of(key)) || matchesInexact(key);
+        }
+
+        private boolean matchesInexact(StackKey key) {
+            if (bases.contains(key.base())) {
                 return true;
             }
             switch (key) {

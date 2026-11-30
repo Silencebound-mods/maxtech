@@ -176,12 +176,13 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
         if (index >= filter.entries().size()) {
             return ItemStack.EMPTY;
         }
-        return switch (filter.entries().get(index).key()) {
+        return switch (filter.entries().get(index).key().key()) {
             case ItemKey item -> item.toStack(1);
             case FluidKey fluid -> {
                 Item bucket = fluid.fluid().getBucket();
                 yield new ItemStack(new ItemStack(bucket).isEmpty() ? Items.BUCKET : bucket);
             }
+            default -> ItemStack.EMPTY;
         };
     }
 

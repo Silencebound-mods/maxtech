@@ -394,6 +394,14 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     /** Tells the observer that a device moved {@code amount} of {@code key} (a port), after its commit. */
+    public void transferred(KindKey<?> key, long amount) {
+        StackKey stack = StorageKeys.stack(key);
+        if (stack != null) {
+            transferred(stack, amount);
+        }
+    }
+
+    /** {@link #transferred(KindKey, long)} for a stack key; an adapter until KindKey part e. */
     public void transferred(StackKey key, long amount) {
         if (observer != null && amount > 0) {
             observer.transferred(key, amount);
@@ -2009,7 +2017,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     /** The key that appeared at log position {@code position}, from {@link #appearedStart()} to before the end. */
-    public StackKey appearedKey(long position) {
+    public KindKey<?> appearedKey(long position) {
         return index.appeared(position);
     }
 
@@ -3200,9 +3208,23 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return operate(insert, index.kindKey(id, key), id, amount, transaction, transfer);
     }
 
+    /** {@link #operate} for a device's kind key: one lookup finds its id. */
+    long operateKind(boolean insert, KindKey<?> key, long amount, TransactionContext transaction,
+            LinkTransfer transfer) {
+        return operate(insert, key, index.rawId(key), amount, transaction, transfer);
+    }
+
     /** The kind key the network's index interned under {@code id}; {@code null} for an id not in use. */
     public @Nullable KindKey<?> kindKey(int id) {
         return index.kindKey(id);
+    }
+
+    /**
+     * The kind key of {@code key}: the one the index interned, or for a key the network holds none of one from a small
+     * cache, so repeated calls allocate nothing. For code that still holds stack keys; an adapter until KindKey part e.
+     */
+    public KindKey<?> kindKey(StackKey key) {
+        return index.kindKey(index.rawId(key), key);
     }
 
     /** {@link #insert} for {@code player}, who a ledger module records it for; see {@link NetworkActor}. */
