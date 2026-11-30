@@ -3169,7 +3169,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * first.
      */
     public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
-        return operate(true, key, amount, transaction, null);
+        return operate(true, key, index.rawId(key), amount, transaction, null);
     }
 
     /**
@@ -3177,29 +3177,39 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * {@link #insert(KindKey, long, TransactionContext)}.
      */
     public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
-        return operate(false, key, amount, transaction, null);
+        return operate(false, key, index.rawId(key), amount, transaction, null);
     }
 
     /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
     public long insert(StackKey key, long amount, TransactionContext transaction) {
-        return operate(true, index.kindKey(key), amount, transaction, null);
+        return operateStack(true, key, amount, transaction, null);
     }
 
     /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
     public long extract(StackKey key, long amount, TransactionContext transaction) {
-        return operate(false, index.kindKey(key), amount, transaction, null);
+        return operateStack(false, key, amount, transaction, null);
     }
 
-    /** The interned kind key of {@code key}, or a new one when the network holds none of it; for the adapters. */
-    KindKey<?> kindKey(StackKey key) {
-        return index.kindKey(key);
+    /**
+     * {@link #operate} for a stack key: one lookup finds the id and the interned kind key; a key the network holds none
+     * of gets a kind key the index caches, so repeated tries allocate nothing.
+     */
+    long operateStack(boolean insert, StackKey key, long amount, TransactionContext transaction,
+            @Nullable LinkTransfer transfer) {
+        int id = index.rawId(key);
+        return operate(insert, index.kindKey(id, key), id, amount, transaction, transfer);
+    }
+
+    /** The kind key the network's index interned under {@code id}; {@code null} for an id not in use. */
+    public @Nullable KindKey<?> kindKey(int id) {
+        return index.kindKey(id);
     }
 
     /** {@link #insert} for {@code player}, who a ledger module records it for; see {@link NetworkActor}. */
     public long insert(StackKey key, long amount, TransactionContext transaction, Player player) {
         UUID previous = NetworkActor.begin(player);
         try {
-            return operate(true, index.kindKey(key), amount, transaction, null);
+            return operateStack(true, key, amount, transaction, null);
         } finally {
             NetworkActor.end(previous);
         }
@@ -3209,7 +3219,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     public long extract(StackKey key, long amount, TransactionContext transaction, Player player) {
         UUID previous = NetworkActor.begin(player);
         try {
-            return operate(false, index.kindKey(key), amount, transaction, null);
+            return operateStack(false, key, amount, transaction, null);
         } finally {
             NetworkActor.end(previous);
         }
@@ -3221,7 +3231,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * network does not work or the energy does not pay for one unit. No route work: a device in the network holds its
      * channels already (M7N), and only its own rate per cadence limits how often it calls.
      */
-    long operate(boolean insert, KindKey<?> key, long amount, TransactionContext transaction,
+    long operate(boolean insert, KindKey<?> key, int id, long amount, TransactionContext transaction,
             @Nullable LinkTransfer transfer) {
         NetworkDevice device = transfer == null ? null : transfer.device();
         if (amount < 0) {
@@ -3237,7 +3247,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             return 0;
         }
         if (transfer != null && transfer.open != null) {
-            return operatePart(insert, key, stack, amount, transaction, transfer);
+            return operatePart(insert, key, id, stack, amount, transaction, transfer);
         }
         long limit = amount;
         if (transfer != null && device != null) {
@@ -3263,7 +3273,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         }
         limit = Math.min(limit, affordable);
         try (Transaction nested = Transaction.open(transaction)) {
-            long moved = insert ? insertInto(key, limit, nested, true) : extractFrom(key, limit, nested, true);
+            long moved = insert ? insertInto(key, id, limit, nested, true) : extractFrom(key, id, limit, nested, true);
             if (moved <= 0) {
                 return 0;
             }
@@ -3298,13 +3308,15 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * own, {@link #finishOperation} pays for the whole operation. The caller keeps the total within what
      * {@link #beginOperation} allowed.
      */
-    private long operatePart(boolean insert, KindKey<?> key, StackKey stack, long amount,
+    private long operatePart(boolean insert, KindKey<?> key, int id, StackKey stack, long amount,
             TransactionContext transaction, LinkTransfer transfer) {
         if (stack.kind() != transfer.open) {
             throw new IllegalStateException("A " + stack.kind() + " move inside a " + transfer.open + " operation");
         }
         try (Transaction nested = Transaction.open(transaction)) {
-            long moved = insert ? insertInto(key, amount, nested, true) : extractFrom(key, amount, nested, true);
+            long moved = insert
+                    ? insertInto(key, id, amount, nested, true)
+                    : extractFrom(key, id, amount, nested, true);
             if (moved <= 0) {
                 return 0;
             }
@@ -3380,10 +3392,12 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         operations += count;
     }
 
-    /** Inserts into the providers, those holding the key first; {@code views} false leaves out {@link NetworkView}s. */
-    private long insertInto(KindKey<?> key, long amount, TransactionContext transaction, boolean views) {
+    /**
+     * Inserts into the providers, those holding the key first; {@code views} false leaves out {@link NetworkView}s.
+     * {@code id} is {@code key}'s id in the index, -1 when it is not interned.
+     */
+    private long insertInto(KindKey<?> key, int id, long amount, TransactionContext transaction, boolean views) {
         long left = amount;
-        int id = index.rawId(key);
         ObjectArrayList<StorageIndex.Entry> holding = id < 0 ? null : index.holders(id);
         if (holding != null) {
             for (int i = 0; i < holding.size() && left > 0; i++) {
@@ -3403,8 +3417,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return amount - left;
     }
 
-    private long extractFrom(KindKey<?> key, long amount, TransactionContext transaction, boolean views) {
-        int id = index.rawId(key);
+    private long extractFrom(KindKey<?> key, int id, long amount, TransactionContext transaction, boolean views) {
         ObjectArrayList<StorageIndex.Entry> holding = id < 0 ? null : index.holders(id);
         if (holding == null) {
             return 0;
@@ -3427,7 +3440,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     public long nativeInsert(KindKey<?> key, long amount, TransactionContext transaction) {
         return amount <= 0 || closed || key.isUnknown() || status() != Status.ONLINE || bytesCapped()
                 ? 0
-                : insertInto(key, amount, transaction, false);
+                : insertInto(key, index.rawId(key), amount, transaction, false);
     }
 
     /**
@@ -3437,7 +3450,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     public long nativeExtract(KindKey<?> key, long amount, TransactionContext transaction) {
         return amount <= 0 || closed || key.isUnknown() || status() != Status.ONLINE
                 ? 0
-                : extractFrom(key, amount, transaction, false);
+                : extractFrom(key, index.rawId(key), amount, transaction, false);
     }
 
     /** How much of {@code key} this network's own providers hold, views left out. */
@@ -3452,17 +3465,24 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
 
     /** {@link #nativeInsert(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
     public long nativeInsert(StackKey key, long amount, TransactionContext transaction) {
-        return nativeInsert(index.kindKey(key), amount, transaction);
+        int id = index.rawId(key);
+        return amount <= 0 || closed || status() != Status.ONLINE || bytesCapped()
+                ? 0
+                : insertInto(index.kindKey(id, key), id, amount, transaction, false);
     }
 
     /** {@link #nativeExtract(KindKey, long, TransactionContext)} for a stack key; an adapter until KindKey part e. */
     public long nativeExtract(StackKey key, long amount, TransactionContext transaction) {
-        return nativeExtract(index.kindKey(key), amount, transaction);
+        int id = index.rawId(key);
+        // Nothing to take of a key the index does not know.
+        return amount <= 0 || id < 0 || closed || status() != Status.ONLINE
+                ? 0
+                : extractFrom(index.kindKey(id, key), id, amount, transaction, false);
     }
 
     /** {@link #nativeAmount(KindKey)} for a stack key; an adapter until KindKey part e. */
     public long nativeAmount(StackKey key) {
-        return nativeAmount(index.kindKey(key));
+        return index.nativeAmount(index.rawId(key));
     }
 
     /** Visits what this network's own providers hold, each key once; views left out. */

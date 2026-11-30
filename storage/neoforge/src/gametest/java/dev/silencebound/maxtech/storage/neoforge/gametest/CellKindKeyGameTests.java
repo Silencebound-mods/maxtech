@@ -44,6 +44,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Cells on Lib's kind keys (ADR-0017): a cell storage saved with stack keys loads with the same contents, the kind key
@@ -76,6 +77,9 @@ public final class CellKindKeyGameTests {
         test("kindkey_cell_unknown_reserves_saved_bytes", h -> unknownReservesSavedBytes(h, true));
         test("kindkey_cell_unknown_plain_reserves_saved_bytes", h -> unknownReservesSavedBytes(h, false));
         test("kindkey_cell_save_without_bytes_loads", CellKindKeyGameTests::saveWithoutBytesLoads);
+        test("kindkey_cell_bytes_of_wrong_length_ignored", CellKindKeyGameTests::bytesOfWrongLengthIgnored);
+        test("kindkey_cell_kept_bytes_mixed_entries", CellKindKeyGameTests::keptBytesMixedEntries);
+        test("kindkey_cell_mod_returns_within_capacity", CellKindKeyGameTests::modReturnsWithinCapacity);
     }
 
     private CellKindKeyGameTests() {
@@ -505,6 +509,86 @@ public final class CellKindKeyGameTests {
         CellInventory again = mount(loaded, id, CellContent.ITEM_TYPE.get());
         helper.assertValueEqual(again.keptBytes(), reservedBytes(), "the estimate after a reload");
         helper.assertValueEqual(again.amount(COBBLE), 65L, "cobblestone after a reload");
+        helper.succeed();
+    }
+
+    /**
+     * A cell entry of one key {@code key} over palette entries {@code indices} and {@code counts}, saved with
+     * {@code bytes} if not null.
+     */
+    private static CompoundTag unknownEntry(long id, CompoundTag key, int[] indices, long[] counts,
+            long @Nullable [] bytes) {
+        ListTag keys = new ListTag();
+        keys.add(key);
+        CompoundTag entry = entry(id, keys, indices, counts);
+        return bytes == null ? entry : withBytes(entry, bytes);
+    }
+
+    /** A saved {@code bytes} list of another length than the palette's entries is ignored: the estimate applies. */
+    private static void bytesOfWrongLengthIgnored(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        storage.loadSavedCellForTests(ops,
+                unknownEntry(id, unknownKindKey(), new int[]{0}, new long[]{UNKNOWN_COUNT}, new long[]{5, 6}));
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        helper.assertValueEqual(cell.keptBytes(), reservedBytes(), "the estimate, not a misread list");
+        helper.succeed();
+    }
+
+    /**
+     * A kept key over several palette entries reserves the sum of their saved bytes; when one of them has none (-1),
+     * the key's bytes are not known and the estimate applies to the key.
+     */
+    private static void keptBytesMixedEntries(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long known = storage.newId();
+        storage.loadSavedCellForTests(ops, unknownEntry(known, unknownKindKey(), new int[]{0, 0},
+                new long[]{UNKNOWN_COUNT - 100, 100}, new long[]{50, 30}));
+        long mixed = storage.newId();
+        storage.loadSavedCellForTests(ops, unknownEntry(mixed, unknownKindKey(), new int[]{0, 0},
+                new long[]{UNKNOWN_COUNT - 100, 100}, new long[]{50, -1}));
+        helper.assertValueEqual(mount(storage, known, CellContent.ITEM_TYPE.get()).keptBytes(), 80L,
+                "the sum of the entries' bytes");
+        helper.assertValueEqual(mount(storage, mixed, CellContent.ITEM_TYPE.get()).keptBytes(), reservedBytes(),
+                "the estimate when one entry has none");
+        helper.succeed();
+    }
+
+    /**
+     * An unknown kind saved without components but with its bytes (a kind with components costs more) reserves those;
+     * the cell fills up next to it, and when its mod returns and the key loads with its components, the cell is still
+     * within its capacity.
+     */
+    private static void modReturnsWithinCapacity(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellType type = CellContent.ITEM_TYPE.get();
+        StackKey returned = CellGameTests.named("returned");
+        long count = 1;
+        // What the key costs once its mod is back: a kind with components.
+        long cost = CellBytes.bytes(count, StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong(),
+                type.unitsPerByte(StackKey.Kind.ITEM));
+        CompoundTag missing = unknownKindKey();
+        missing.remove("components");
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        storage.loadSavedCellForTests(ops,
+                unknownEntry(id, missing, new int[]{0}, new long[]{count}, new long[]{cost}));
+        CellInventory cell = mount(storage, id, type);
+        helper.assertTrue(CellGameTests.insert(cell, STONE, Long.MAX_VALUE / 2) > 0, "stone fills the cell");
+        CompoundTag saved = (CompoundTag) CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
+        // The mod is back: the unknown key's tag is what its kind now reads as the named item.
+        ListTag keys = Nbt.getListOrEmpty(contentsOf(saved, id), "keys");
+        int at = keys.indexOf(missing);
+        helper.assertTrue(at >= 0, "the unknown key saved: " + keys);
+        keys.set(at, KindKey.CODEC.encodeStart(ops, StorageKeys.of(returned)).getOrThrow());
+        CellStorage back = CellStorage.CODEC.parse(ops, saved).getOrThrow();
+        CellInventory again = mount(back, id, type);
+        helper.assertValueEqual(again.keptKinds(), 0, "the key loads again");
+        helper.assertValueEqual(again.amount(returned), count, "its count");
+        helper.assertTrue(again.usedBytes() <= again.totalBytes(),
+                "within capacity: " + again.usedBytes() + " of " + again.totalBytes());
         helper.succeed();
     }
 

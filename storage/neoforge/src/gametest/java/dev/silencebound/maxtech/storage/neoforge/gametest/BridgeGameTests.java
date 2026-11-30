@@ -269,10 +269,10 @@ public final class BridgeGameTests {
     }
 
     /**
-     * KindKey part b1: a foreign network listing an unknown resource next to cobblestone leaves it out of the index,
-     * and neither the network nor the bridge moves it. A listed key of a kind the cells cannot hold (energy here) is
-     * indexed; once it is gone its id is released, which the index's stack key adapter must survive (its by-id list is
-     * shorter than that id), and the next key reads right.
+     * KindKey part b1: a foreign network listing an unknown resource and an energy key next to cobblestone leaves both
+     * out of the index (energy is for gauges and menu values only), and neither the network nor the bridge moves the
+     * unknown resource. Once cobblestone is gone its id is released, and the next key reads right through the stack key
+     * adapters.
      */
     private static void unknownNotIndexed(GameTestHelper helper) {
         FakeForeignNetwork fake = new FakeForeignNetwork();
@@ -282,16 +282,18 @@ public final class BridgeGameTests {
         KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
         fake.other.put(energy, 50);
         fake.other.put(unknown, 30);
+        fake.own.put(COBBLE, 5);
         BlockPos controller = network(helper);
         BridgeBlockEntity bridge = bridge(helper, PortTier.TIER_3, fake);
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = mounted(helper, controller, bridge);
-            helper.assertValueEqual(network.amount(energy), 50L, "the energy key is indexed");
+            helper.assertValueEqual(network.amount(StorageKeys.of(COBBLE)), 5L, "cobblestone indexed");
         }).thenExecute(() -> {
             NetworkGameTests.power(helper, controller, 100_000);
             NetworkState network = NetworkGameTests.state(helper, controller);
             helper.assertValueEqual(network.amount(unknown), 0L, "the unknown resource is not indexed");
-            helper.assertValueEqual(network.contents().size(), 1, "only the energy key listed");
+            helper.assertValueEqual(network.amount(energy), 0L, "the energy key is not indexed");
+            helper.assertValueEqual(network.contents().size(), 1, "only cobblestone listed");
             try (Transaction transaction = Transaction.openRoot()) {
                 helper.assertValueEqual(network.extract(unknown, 30, transaction), 0L, "no extract of it");
                 helper.assertValueEqual(network.insert(unknown, 30, transaction), 0L, "no insert of it");
@@ -301,15 +303,16 @@ public final class BridgeGameTests {
                 transaction.commit();
             }
             helper.assertValueEqual(fake.other.getLong(unknown), 30L, "the foreign network still holds it");
-            fake.setOther(energy, 0);
-        }).thenWaitUntil(() -> helper.assertValueEqual(NetworkGameTests.state(helper, controller).amount(energy), 0L,
-                "the energy key gone")).thenIdle(RELEASE_WAIT).thenExecute(() -> fake.setDirect(COBBLE, 7))
-                .thenWaitUntil(() -> {
+            fake.setDirect(COBBLE, 0);
+        }).thenWaitUntil(() -> helper.assertValueEqual(
+                NetworkGameTests.state(helper, controller).contents().amount(COBBLE), 0L, "cobblestone gone"))
+                .thenIdle(RELEASE_WAIT).thenExecute(() -> fake.setDirect(IRON, 7)).thenWaitUntil(() -> {
                     NetworkState network = NetworkGameTests.state(helper, controller);
-                    helper.assertValueEqual(network.contents().amount(COBBLE), 7L, "cobblestone after the release");
-                    int id = network.contents().keyId(COBBLE);
-                    helper.assertTrue(id >= 0 && COBBLE.equals(network.contents().key(id)), "cobblestone by id");
-                    helper.assertValueEqual(network.contents().size(), 1, "only cobblestone listed");
+                    helper.assertValueEqual(network.contents().amount(IRON), 7L, "iron after the release");
+                    helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "cobblestone does not read iron");
+                    int id = network.contents().keyId(IRON);
+                    helper.assertTrue(id >= 0 && IRON.equals(network.contents().key(id)), "iron by id");
+                    helper.assertValueEqual(network.contents().size(), 1, "only iron listed");
                 }).thenExecute(() -> FAKES.values().remove(fake)).thenSucceed();
     }
 

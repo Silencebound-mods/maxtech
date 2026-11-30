@@ -2,9 +2,9 @@ package dev.silencebound.maxtech.storage.drive;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageTask;
@@ -259,7 +259,7 @@ public final class CellTransfer {
                         end(slot, FINISHED);
                         return budget;
                     }
-                    startPass(state, cell, transfer.network().contents());
+                    startPass(state, cell, transfer.network());
                     if (state.keys.isEmpty()) {
                         end(slot, BLOCKED);
                         return budget;
@@ -282,7 +282,7 @@ public final class CellTransfer {
             return budget;
         }
 
-        private void startPass(Slot state, CellInventory cell, StorageContents contents) {
+        private void startPass(Slot state, CellInventory cell, NetworkState network) {
             state.keys.clear();
             state.cursor = 0;
             state.started = true;
@@ -292,12 +292,11 @@ public final class CellTransfer {
                 cell.forEachStored(this);
                 return;
             }
-            IntIterator ids = contents.snapshot().totals().keySet().iterator();
+            IntIterator ids = network.contents().snapshot().totals().keySet().iterator();
             while (ids.hasNext()) {
-                StackKey key = contents.key(ids.nextInt());
+                KindKey<?> key = network.kindKey(ids.nextInt());
                 if (key != null) {
-                    // Once per key and pass; the moves then hand the cell this kind key.
-                    state.keys.add(StorageKeys.of(key));
+                    state.keys.add(key);
                 }
             }
         }

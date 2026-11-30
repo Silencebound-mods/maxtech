@@ -33,6 +33,8 @@ final class StorageIndex implements StorageContents {
     static final int RELEASE_INTERVAL = 200;
     /** Most keys {@link #appeared} holds before it starts over. */
     static final int APPEARED_LIMIT = 1024;
+    /** Most kind keys {@link #kindKey(int, StackKey)} caches for keys not interned before it starts over. */
+    private static final int FRESH_LIMIT = 256;
 
     private final KeyRegistry<KindKey<?>> keys = new KeyRegistry<>(StorageIndex::base);
     /** The id of the stack key inside an interned kind key, for the stack key adapters. */
@@ -42,6 +44,8 @@ final class StorageIndex implements StorageContents {
      * release.
      */
     private final ObjectArrayList<@Nullable StackKey> stackById = new ObjectArrayList<>();
+    /** Kind keys made for stack keys not interned; cleared past {@link #FRESH_LIMIT}. */
+    private final Object2ObjectOpenHashMap<StackKey, KindKey<?>> fresh = new Object2ObjectOpenHashMap<>();
     private final CowSnapshot<Int2LongOpenHashMap> totals = CowSnapshot.int2Long();
     /** Key id -> the providers holding it; each entry knows its own amount. */
     private final Int2ObjectOpenHashMap<ObjectArrayList<Entry>> holders = new Int2ObjectOpenHashMap<>();
@@ -105,7 +109,7 @@ final class StorageIndex implements StorageContents {
         @Override
         public void changed(StackKey key, long delta) {
             // A provider still on stack keys: find the interned kind key instead of making one per change.
-            apply(this, kindKey(key), delta);
+            apply(this, kindKey(stackIds.getInt(key), key), delta);
         }
 
         @Override
@@ -160,7 +164,8 @@ final class StorageIndex implements StorageContents {
     }
 
     void apply(Entry entry, KindKey<?> key, long delta) {
-        if (delta == 0 || key.isUnknown()) {
+        // Unknown resources are never moved, energy is for gauges and menu values only (ADR-0017).
+        if (delta == 0 || key.isUnknown() || key.kind() == ResourceKinds.ENERGY) {
             return;
         }
         int id = intern(key);
@@ -250,7 +255,11 @@ final class StorageIndex implements StorageContents {
 
     /** How much of {@code key} the providers that are no view hold. O(holders of the key). */
     long nativeAmount(KindKey<?> key) {
-        int id = keys.id(key);
+        return nativeAmount(keys.id(key));
+    }
+
+    /** {@link #nativeAmount(KindKey)} by id; 0 for -1. */
+    long nativeAmount(int id) {
         ObjectArrayList<Entry> list = id < 0 ? null : holders.get(id);
         if (list == null) {
             return 0;
@@ -359,7 +368,7 @@ final class StorageIndex implements StorageContents {
     }
 
     private void released(int id) {
-        StackKey stack = id < stackById.size() ? stackById.get(id) : null;
+        StackKey stack = stackById.get(id);
         if (stack != null) {
             stackIds.removeInt(stack);
             stackById.set(id, null);
@@ -392,12 +401,13 @@ final class StorageIndex implements StorageContents {
     /** Interns {@code key}, and the stack key inside it for the adapters. */
     private int intern(KindKey<?> key) {
         int id = keys.intern(key);
+        // Grown for every id, so a released id of any kind finds its slot.
+        if (stackById.size() <= id) {
+            stackById.size(id + 1);
+        }
         StackKey stack = StorageKeys.stack(key);
         if (stack != null && stackIds.getInt(stack) < 0) {
             stackIds.put(stack, id);
-            if (stackById.size() <= id) {
-                stackById.size(id + 1);
-            }
             stackById.set(id, stack);
         }
         return id;
@@ -414,12 +424,24 @@ final class StorageIndex implements StorageContents {
     }
 
     /**
-     * The interned kind key of {@code key}; a new one when it is not interned (it is interned once something of it is
-     * stored).
+     * The kind key of {@code key}, whose id {@link #rawId(StackKey)} gave as {@code id}: the interned one, or for a key
+     * not interned (-1) one from a small cache, so repeated tries of a key the network holds none of allocate nothing.
+     * A cached key that gets stored is the one interned, so the cache never hands out a second instance for long.
      */
-    KindKey<?> kindKey(StackKey key) {
-        KindKey<?> interned = keys.key(stackIds.getInt(key));
-        return interned != null ? interned : StorageKeys.of(key);
+    KindKey<?> kindKey(int id, StackKey key) {
+        KindKey<?> interned = keys.key(id);
+        if (interned != null) {
+            return interned;
+        }
+        KindKey<?> cached = fresh.get(key);
+        if (cached == null) {
+            if (fresh.size() >= FRESH_LIMIT) {
+                fresh.clear();
+            }
+            cached = StorageKeys.of(key);
+            fresh.put(key, cached);
+        }
+        return cached;
     }
 
     /** How much of {@code key} every provider together holds; 0 for a key not indexed. */

@@ -97,6 +97,8 @@ public final class CellStorage extends CodecSavedData {
     private final Long2ObjectOpenHashMap<StoredCell> cells = new Long2ObjectOpenHashMap<>();
     private long nextId = 1;
     private int lastEncoded;
+    /** Per entry bytes of the cell being encoded, reused across cells and saves; the ops copy it out. */
+    private long[] entryBytes = new long[16];
 
     /** An empty storage. The game's is the Overworld's ({@link #get}); others are for tests. */
     public CellStorage() {
@@ -508,7 +510,10 @@ public final class CellStorage extends CodecSavedData {
         int size = held.size() + (kept == null ? 0 : kept.size());
         int[] indices = new int[size];
         long[] counts = new long[size];
-        long[] bytes = new long[size];
+        if (entryBytes.length < size) {
+            entryBytes = new long[Math.max(size, entryBytes.length * 2)];
+        }
+        long[] bytes = entryBytes;
         boolean anyBytes = false;
         CellInventory priced = cell.priced;
         ListBuilder<T> list = ops.listBuilder();
@@ -552,7 +557,7 @@ public final class CellStorage extends CodecSavedData {
                 .add(PALETTE_INDICES, ops.createIntList(IntStream.of(indices)))
                 .add(PALETTE_COUNTS, ops.createLongList(LongStream.of(counts)));
         if (anyBytes) {
-            builder.add(PALETTE_BYTES, ops.createLongList(LongStream.of(bytes)));
+            builder.add(PALETTE_BYTES, ops.createLongList(Arrays.stream(bytes, 0, size)));
         }
         return builder.build(ops.empty());
     }

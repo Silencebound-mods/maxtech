@@ -9,7 +9,6 @@ import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
-import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
@@ -19,6 +18,7 @@ import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.Glance;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
+import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
@@ -581,7 +581,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                 if (pass.cursor >= pass.keys.size()) {
                     boolean done = IoPortLogic.finished(mode, empty, full) || (pass.started && !pass.moved);
                     if (!done) {
-                        startPass(pass, cell, transfer.network().contents());
+                        startPass(pass, cell, transfer.network());
                         done = pass.keys.isEmpty();
                     }
                     if (done) {
@@ -624,7 +624,7 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
             return Turn.PARKED;
         }
 
-        private void startPass(Pass pass, CellInventory cell, StorageContents contents) {
+        private void startPass(Pass pass, CellInventory cell, NetworkState network) {
             pass.keys.clear();
             pass.cursor = 0;
             pass.started = true;
@@ -634,12 +634,11 @@ public final class IoPortBlockEntity extends StorageDeviceBlockEntity implements
                 cell.forEachStored(this);
                 return;
             }
-            IntIterator ids = contents.snapshot().totals().keySet().iterator();
+            IntIterator ids = network.contents().snapshot().totals().keySet().iterator();
             while (ids.hasNext()) {
-                StackKey key = contents.key(ids.nextInt());
+                KindKey<?> key = network.kindKey(ids.nextInt());
                 if (key != null) {
-                    // Once per key and pass; the moves then hand the cell this kind key.
-                    pass.keys.add(StorageKeys.of(key));
+                    pass.keys.add(key);
                 }
             }
         }
