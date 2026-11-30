@@ -675,8 +675,8 @@ public final class ScreenPainter {
     /** A custom display's layout script, top-aligned inside the frame like a template; kept like {@link #template}. */
     private static void script(PoseStack pose, SubmitNodeCollector collector, Font font, Quads quads, DisplayView view,
             DisplaySettings settings, float bezel, float w, float h, int accent, long time) {
-        int key = ((generation * 31 + view.templateVersion()) * 31 + Float.floatToIntBits(w)) * 31
-                + Float.floatToIntBits(h);
+        int key = (((generation * 31 + view.templateVersion()) * 31 + view.rowsVersion()) * 31
+                + Float.floatToIntBits(w)) * 31 + Float.floatToIntBits(h);
         FittedScript fitted = view.cachedLayout(settings.template(), key) instanceof FittedScript cached
                 ? cached
                 : null;

@@ -135,3 +135,16 @@ Lists the controller's [alarms](controller.md#alarms); right-click a new one to 
 
 Lists the network's unfinished crafting jobs, newest first: item, amount, a progress bar and whether the job waits for a CPU,
 runs, waits for ingredients or is stuck (and why). Up to 32 rows.
+
+## Crafting blockers and steps
+
+Two more list sources follow one crafting job. Put an item in the slot to follow the newest job making it; without one the
+screen follows the newest running job and moves on when it ends.
+
+- **Crafting blockers** lists only what holds the job up: no free CPU, no power, a machine's stuck reason, or an ingredient
+  the network lacks ("Iron gear: waiting for 12 Iron ingot").
+- **Crafting steps** lists one row per crafting step in the order they run: crafts done of total, a bar, and done, running or
+  waiting with the reason.
+
+A layout script can place either as a widget: `blockers` or `steps`, optionally followed by an item
+(`steps iron_gear`). A script takes one of the two. Not yet seen in a running client.

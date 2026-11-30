@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Display sources "Crafting blockers" (only the stuck steps of one crafting job, each with its reason and missing amount) and "Crafting steps" (one row per step with crafts done of total and its state), following the job for the item picked in the setup or else the newest running job, and the layout script widgets `blockers` and `steps`.
 - Display layout script, the advanced mode of "Edit as text": lines place widgets (big number, progress, light, gauge, ring, sparkline, icon, grid, table, stacked bar, ETA, histogram, ticker, bar, text) in `row:` and `columns` blocks, with the template editor's placeholders, limits, autocomplete and live preview.
 - Network Stock Link (with Create 6.0.10 or later): a Create packager against it reads the network as one inventory, so Stock Keepers and Stock Tickers list the network's items, orders leave it as packages and arriving packages unpack into it.
 - EMI recipe pages for the lithograph, fabricator and assembler (and for Lib-based machines such as the Farms mixer), with the machines as workstations.

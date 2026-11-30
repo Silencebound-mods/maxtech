@@ -134,7 +134,8 @@ public final class TemplateCompletion {
         String prefix = text.substring(wordStart, end);
         boolean second = body.indexOf(' ', space + 1) < 0;
         return switch (name) {
-            case "icon" -> second ? new Context(Need.ITEM, prefix, wordStart, List.of(), false) : Context.NONE;
+            case "icon", "blockers", "steps" ->
+                second ? new Context(Need.ITEM, prefix, wordStart, List.of(), false) : Context.NONE;
             case "grid", "table" ->
                 prefix.startsWith("{") ? Context.NONE : new Context(Need.ITEM, prefix, wordStart, List.of(), false);
             case "columns" -> word(prefix, wordStart, List.of("1", "2", "3", "4"));

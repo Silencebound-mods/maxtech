@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.display;
 
 import dev.silencebound.maxtech.storage.display.alarm.AlarmFeed;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingDetail;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingDetailFeed;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
 import dev.silencebound.maxtech.storage.display.material.MaterialFeed;
 import dev.silencebound.maxtech.storage.display.production.ProductionFeed;
@@ -20,6 +22,10 @@ public final class RowFeeds {
             case MATERIAL_LIST -> new MaterialFeed(screen);
             case PRODUCTION -> new ProductionFeed(screen);
             case CRAFTING_STATUS -> new CraftingFeed(screen);
+            case CRAFTING_BLOCKERS -> new CraftingDetailFeed(screen, CraftingDetail.View.BLOCKERS,
+                    screen.host().settings().item().orElse(null));
+            case CRAFTING_STEPS ->
+                new CraftingDetailFeed(screen, CraftingDetail.View.STEPS, screen.host().settings().item().orElse(null));
             default -> null;
         };
     }

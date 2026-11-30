@@ -80,4 +80,10 @@ class ScriptLayoutTest {
             assertTrue(cell.y() + cell.h() <= result.height(), cell.toString());
         }
     }
+
+    @Test
+    void aJobWidgetIsAHeaderAndFourRowsTall() {
+        ScriptLayout.Result result = place("steps");
+        assertEquals(ScriptLayout.LINE * (1 + ScriptLayout.JOB_ROWS), result.height());
+    }
 }
