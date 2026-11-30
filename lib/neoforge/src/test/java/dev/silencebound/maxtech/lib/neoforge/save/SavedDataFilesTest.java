@@ -26,11 +26,21 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.neoforged.neoforge.common.IOUtilities;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Saved data keeps a backup of its last good save and loads it when the file is missing or broken. */
 class SavedDataFilesTest {
+    /**
+     * A load queues NeoForge's temp file cleanup on its IO worker chain; it must finish before the temp folder goes, or
+     * it fails and with it every later task on the chain.
+     */
+    @AfterEach
+    void waitForTheIoWorker() {
+        IOUtilities.waitUntilIOWorkerComplete();
+    }
+
     private static final HolderLookup.Provider REGISTRIES = RegistryAccess
             .fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
 

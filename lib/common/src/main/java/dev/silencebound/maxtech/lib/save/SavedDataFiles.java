@@ -106,9 +106,9 @@ public final class SavedDataFiles {
         queue.execute(() -> {
             try {
                 write(file, fileTag);
-            } catch (RuntimeException e) {
-                // a task that throws would fail every later task on NeoForge's IO worker chain
-                LOGGER.error("Could not save data {}", file, e);
+            } catch (Throwable e) {
+                // a task that throws would fail every later task on NeoForge's IO worker chain, so nothing else saves
+                LOGGER.error("Could not save data {}: the file was not written", file, e);
             }
         });
     }

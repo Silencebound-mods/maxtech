@@ -31,10 +31,20 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /** The saving shims Storage's 1.21.1 port adds: codec saved data, container items, block entity data, array getters. */
 class SavingShimsTest {
+    /**
+     * A load queues NeoForge's temp file cleanup on its IO worker chain; it must finish before the temp folder goes, or
+     * it fails and with it every later task on the chain.
+     */
+    @AfterEach
+    void waitForTheIoWorker() {
+        IOUtilities.waitUntilIOWorkerComplete();
+    }
+
     private static final HolderLookup.Provider REGISTRIES = RegistryAccess
             .fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
 
