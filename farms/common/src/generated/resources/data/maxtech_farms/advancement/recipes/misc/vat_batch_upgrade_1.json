@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_gel_vat": {
+      "conditions": {
+        "items": [
+          {
+            "items": "maxtech_farms:gel_vat"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "maxtech_farms:vat_batch_upgrade_1"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_gel_vat"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "maxtech_farms:vat_batch_upgrade_1"
+    ]
+  }
+}

@@ -57,5 +57,16 @@
   "rates.boostNutrientPercent": 250,
   "rates.autoBoostAbovePercent": 60,
   "rates.autoNormalBelowPercent": 40,
-  "rates.lockedMode": "off"
+  "rates.lockedMode": "off",
+  "upgrades.speedPercentTier1": 150,
+  "upgrades.speedPercentTier2": 250,
+  "upgrades.speedPercentTier3": 500,
+  "upgrades.speedPercentTier4": 1000,
+  "upgrades.speedPercentTier5": 2000,
+  "upgrades.batchKillsTier1": 2,
+  "upgrades.batchKillsTier2": 4,
+  "upgrades.batchKillsTier3": 8,
+  "upgrades.batchKillsTier4": 16,
+  "traits.growthPercentAt10": 55,
+  "traits.strengthPercentAt10": 64
 }

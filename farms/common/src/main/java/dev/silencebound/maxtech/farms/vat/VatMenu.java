@@ -23,9 +23,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The gel vat's screen: the specimen slot, the four upgrade slots, the drop filter (items and tags, allow or deny), the
  * status line, the specimen's danger class, chance, cycle time and cost per cycle, the rate switch and the player's
- * inventory. Shift-clicked stacks go to the specimen slot. A menu's layout cannot depend on config, so there are two
- * definitions: {@link #SWITCH} with the rate switch and {@link #LOCKED} without it, for packs that lock the rate
- * ({@code rates.lockedMode}); {@link #open} picks one. The handles are public for tests.
+ * inventory. Shift-clicked stacks go to the specimen slot, then the upgrade slots. A menu's layout cannot depend on
+ * config, so there are two definitions: {@link #SWITCH} with the rate switch and {@link #LOCKED} without it, for packs
+ * that lock the rate ({@code rates.lockedMode}); {@link #open} picks one. The handles are public for tests.
  */
 public final class VatMenu {
     public static final String SPECIMEN_KEY = "gui.maxtech_farms.gel_vat.specimen";
@@ -90,7 +90,7 @@ public final class VatMenu {
             Layout rateNode = action == null
                     ? Layout.spacer(INFO_WIDTH, Layout.BUTTON_HEIGHT)
                     : Layout.cycleButton(action, RATE_KEY, INFO_WIDTH);
-            m.shiftClick(h.specimen);
+            m.shiftClick(h.specimen, h.upgrades);
             m.theme(HubMenu.THEME);
             m.title(TITLE_KEY);
             m.layout(Layout.column(
@@ -161,17 +161,19 @@ public final class VatMenu {
     /** One cycle of {@code vat}'s specimen in seconds, rounded to the nearest; 0 for none. */
     static int cycleSeconds(GelVatBlockEntity vat) {
         DangerClass danger = vat.dangerClass();
-        return danger == null ? 0 : (CycleNumbers.cycleTicks(danger, boosted(vat)) + 10) / 20;
+        return danger == null
+                ? 0
+                : (CycleNumbers.cycleTicks(danger, boosted(vat), vat.speedPercent(), vat.growth()) + 10) / 20;
     }
 
     private static long nutrient(GelVatBlockEntity vat) {
         DangerClass danger = vat.dangerClass();
-        return danger == null ? 0 : CycleNumbers.nutrientPerCycle(danger, boosted(vat));
+        return danger == null ? 0 : CycleNumbers.nutrientPerCycle(danger, boosted(vat), vat.kills(), vat.strength());
     }
 
     private static long mu(GelVatBlockEntity vat) {
         DangerClass danger = vat.dangerClass();
-        return danger == null ? 0 : CycleNumbers.muPerCycle(danger);
+        return danger == null ? 0 : CycleNumbers.muPerCycle(danger, vat.kills(), vat.strength());
     }
 
     /** The handles the definition's body makes, carried out of the lambda into the fields. */

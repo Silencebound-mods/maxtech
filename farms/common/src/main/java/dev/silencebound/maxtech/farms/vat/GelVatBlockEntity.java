@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.farms.vat;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
@@ -61,11 +62,12 @@ public final class GelVatBlockEntity extends BlockEntity {
     public static final int FILTER_TAGS = 4;
     /**
      * The slots' shape, from which a client menu builds its empty copy too: one specimen, and upgrade slots that take
-     * nothing until speed and batch upgrades exist.
+     * one gel vat upgrade each ({@link VatUpgradeItem}).
      */
     public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE)
             .input(SPECIMEN, SPECIMEN + 1, GelVatBlockEntity::accepts).limit(SPECIMEN, SPECIMEN + 1, 1)
-            .input(UPGRADE_FIRST, SIZE, stack -> false).limit(UPGRADE_FIRST, SIZE, 1);
+            .input(UPGRADE_FIRST, SIZE, stack -> stack.getItem() instanceof VatUpgradeItem)
+            .limit(UPGRADE_FIRST, SIZE, 1);
     /** A new vat's filter: an empty deny list, which passes every drop. */
     public static final SlotFilter<ItemKey> NO_FILTER = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
 
@@ -103,6 +105,22 @@ public final class GelVatBlockEntity extends BlockEntity {
      * it, not put on the dropped item), so a reload pays the rate the cycle ran at.
      */
     private boolean boosting;
+    /**
+     * Whether {@link #speedPercent}, {@link #kills}, {@link #growth} and {@link #strength} were read from the slots
+     * since they last changed, at config {@link #numbersGeneration}; the lab reads them every pass, so they are kept
+     * rather than summed again.
+     */
+    private boolean numbersKnown;
+    private int numbersGeneration;
+    private int speedPercent = 100;
+    private int kills = 1;
+    /** Each upgrade slot's speed and batch tier (0 for none) and the config's tier tables, while the sums are read. */
+    private final int[] speedTiers = new int[UPGRADES];
+    private final int[] batchTiers = new int[UPGRADES];
+    private final int[] speedTable = new int[CycleNumbers.SPEED_TIERS];
+    private final int[] killsTable = new int[CycleNumbers.BATCH_TIERS];
+    private int growth = Specimen.MIN_VALUE;
+    private int strength = Specimen.MIN_VALUE;
 
     public GelVatBlockEntity(BlockPos pos, BlockState state) {
         super(FarmsContent.GEL_VAT_ENTITY.get(), pos, state);
@@ -154,7 +172,16 @@ public final class GelVatBlockEntity extends BlockEntity {
 
     private void slotChanged(int slot) {
         setChanged();
+        numbersKnown = false;
         if (slot != SPECIMEN) {
+            // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running cycle is kept
+            // otherwise and pays the upgrades in the vat when it ends.
+            if (slot >= UPGRADE_FIRST) {
+                LabNetwork current = lab;
+                if (current != null && current.isAlive()) {
+                    current.vatChanged();
+                }
+            }
             return;
         }
         rollEntity = null;
@@ -219,6 +246,64 @@ public final class GelVatBlockEntity extends BlockEntity {
     public int generation() {
         Specimen data = SpecimenItem.data(specimen());
         return data == null ? 0 : data.generation();
+    }
+
+    /**
+     * Cycle speed in percent of the speed upgrades in the vat's slots, stacked by bonus
+     * ({@link CycleNumbers#stackedSpeedPercent}); 100 for none.
+     */
+    public int speedPercent() {
+        readNumbers();
+        return speedPercent;
+    }
+
+    /**
+     * Kills per cycle of the batch upgrades in the vat's slots, stacked ({@link CycleNumbers#stackedKills}); 1 for
+     * none.
+     */
+    public int kills() {
+        readNumbers();
+        return kills;
+    }
+
+    /** The specimen's Growth, {@link Specimen#MIN_VALUE} for an empty vat. */
+    public int growth() {
+        readNumbers();
+        return growth;
+    }
+
+    /** The specimen's Strength, {@link Specimen#MIN_VALUE} for an empty vat. */
+    public int strength() {
+        readNumbers();
+        return strength;
+    }
+
+    /** Sums the upgrades and reads the specimen's values from the slots, once after each slot or config change. */
+    private void readNumbers() {
+        int generation = FarmsServerConfig.generation();
+        if (numbersKnown && numbersGeneration == generation) {
+            return;
+        }
+        numbersKnown = true;
+        numbersGeneration = generation;
+        for (int i = 0; i < UPGRADES; i++) {
+            speedTiers[i] = 0;
+            batchTiers[i] = 0;
+            if (slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem upgrade) {
+                if (upgrade.kind() == VatUpgradeItem.Kind.SPEED) {
+                    speedTiers[i] = upgrade.tier();
+                } else {
+                    batchTiers[i] = upgrade.tier();
+                }
+            }
+        }
+        CycleNumbers.speedTable(speedTable);
+        CycleNumbers.killsTable(killsTable);
+        speedPercent = CycleNumbers.stackedSpeedPercent(speedTiers, speedTable);
+        kills = CycleNumbers.stackedKills(batchTiers, killsTable);
+        Specimen data = SpecimenItem.data(specimen());
+        growth = data == null ? Specimen.MIN_VALUE : data.growth();
+        strength = data == null ? Specimen.MIN_VALUE : data.strength();
     }
 
     /** The saved rate {@code name}; Normal for none or an unknown name. */
@@ -397,5 +482,6 @@ public final class GelVatBlockEntity extends BlockEntity {
         boosting = Nbt.getBooleanOr(in, BOOSTING, false);
         rollEntity = null;
         rollEntityKnown = false;
+        numbersKnown = false;
     }
 }

@@ -105,6 +105,15 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("item.maxtech_farms.sampler_speed_upgrade_3", "Sampler Speed Upgrade III");
         add("item.maxtech_farms.specimen", "Specimen");
         add("item.maxtech_farms.vial", "Vial");
+        add("item.maxtech_farms.vat_speed_upgrade_1", "Gel Vat Speed Upgrade I");
+        add("item.maxtech_farms.vat_speed_upgrade_2", "Gel Vat Speed Upgrade II");
+        add("item.maxtech_farms.vat_speed_upgrade_3", "Gel Vat Speed Upgrade III");
+        add("item.maxtech_farms.vat_speed_upgrade_4", "Gel Vat Speed Upgrade IV");
+        add("item.maxtech_farms.vat_speed_upgrade_5", "Gel Vat Speed Upgrade V");
+        add("item.maxtech_farms.vat_batch_upgrade_1", "Gel Vat Batch Upgrade I");
+        add("item.maxtech_farms.vat_batch_upgrade_2", "Gel Vat Batch Upgrade II");
+        add("item.maxtech_farms.vat_batch_upgrade_3", "Gel Vat Batch Upgrade III");
+        add("item.maxtech_farms.vat_batch_upgrade_4", "Gel Vat Batch Upgrade IV");
         add("item.maxtech_farms.specimen.named", "%s Specimen");
         add("itemGroup.maxtech_farms", "MaxTech Farms");
         add("maxtech_farms.configuration.canister", "Canisters");
@@ -288,6 +297,41 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("maxtech_farms.configuration.rates.lockedMode", "Locked rate");
         add("maxtech_farms.configuration.rates.lockedMode.tooltip",
                 "Runs every gel vat at one rate and hides the rate switch: off (players choose), normal, boost or auto.");
+        add("maxtech_farms.configuration.upgrades", "Gel vat upgrades");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier1", "Speed upgrade I (%)");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier1.tooltip",
+                "Cycle speed of speed upgrade I, in percent of the normal rate; 200 halves the cycle time.");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier2", "Speed upgrade II (%)");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier2.tooltip",
+                "Cycle speed of speed upgrade II, in percent of the normal rate; 200 halves the cycle time.");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier3", "Speed upgrade III (%)");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier3.tooltip",
+                "Cycle speed of speed upgrade III, in percent of the normal rate; 200 halves the cycle time.");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier4", "Speed upgrade IV (%)");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier4.tooltip",
+                "Cycle speed of speed upgrade IV, in percent of the normal rate; 200 halves the cycle time.");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier5", "Speed upgrade V (%)");
+        add("maxtech_farms.configuration.upgrades.speedPercentTier5.tooltip",
+                "Cycle speed of speed upgrade V, in percent of the normal rate; 200 halves the cycle time.");
+        add("maxtech_farms.configuration.upgrades.batchKillsTier1", "Batch upgrade I (kills)");
+        add("maxtech_farms.configuration.upgrades.batchKillsTier1.tooltip",
+                "Kills per cycle of batch upgrade I; nutrient and MU per cycle scale with them.");
+        add("maxtech_farms.configuration.upgrades.batchKillsTier2", "Batch upgrade II (kills)");
+        add("maxtech_farms.configuration.upgrades.batchKillsTier2.tooltip",
+                "Kills per cycle of batch upgrade II; nutrient and MU per cycle scale with them.");
+        add("maxtech_farms.configuration.upgrades.batchKillsTier3", "Batch upgrade III (kills)");
+        add("maxtech_farms.configuration.upgrades.batchKillsTier3.tooltip",
+                "Kills per cycle of batch upgrade III; nutrient and MU per cycle scale with them.");
+        add("maxtech_farms.configuration.upgrades.batchKillsTier4", "Batch upgrade IV (kills)");
+        add("maxtech_farms.configuration.upgrades.batchKillsTier4.tooltip",
+                "Kills per cycle of batch upgrade IV; nutrient and MU per cycle scale with them.");
+        add("maxtech_farms.configuration.traits", "Specimen values");
+        add("maxtech_farms.configuration.traits.growthPercentAt10", "Growth 10: cycle time (%)");
+        add("maxtech_farms.configuration.traits.growthPercentAt10.tooltip",
+                "Cycle time of a specimen with Growth 10, in percent of the base; linear from 100 at Growth 1.");
+        add("maxtech_farms.configuration.traits.strengthPercentAt10", "Strength 10: cost (%)");
+        add("maxtech_farms.configuration.traits.strengthPercentAt10.tooltip",
+                "Nutrient and MU per cycle of a specimen with Strength 10, in percent of the base; linear from 100 at Strength 1.");
         add("gui.maxtech_farms.gel_vat.rate", "Rate: %s");
         add("gui.maxtech_farms.gel_vat.rate.normal", "Normal");
         add("gui.maxtech_farms.gel_vat.rate.normal.hint", "Standard speed and nutrient per cycle");
@@ -331,6 +375,9 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("tooltip.maxtech_farms.sampler.vial", "Uses one vial from your inventory per sample");
         add("tooltip.maxtech_farms.upgrade.effect", "%s: %s");
         add("tooltip.maxtech_farms.upgrade.usage", "Craft with a sampler to upgrade it");
+        add("tooltip.maxtech_farms.vat_upgrade.speed", "Cycle speed: x%s");
+        add("tooltip.maxtech_farms.vat_upgrade.batch", "Kills per cycle: x%s, at the cost of as many");
+        add("tooltip.maxtech_farms.vat_upgrade.usage", "Goes into a gel vat; only the best of each kind counts");
         add("tooltip.maxtech_farms.specimen.generation", "Generation %s");
         add("tooltip.maxtech_farms.specimen.kind", "%s: %s");
         add("tooltip.maxtech_farms.specimen.no_traits", "none");

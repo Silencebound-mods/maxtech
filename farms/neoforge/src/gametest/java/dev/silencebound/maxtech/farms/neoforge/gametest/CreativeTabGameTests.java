@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.farms.registry.FarmsCreativeTab;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,9 +55,9 @@ public final class CreativeTabGameTests {
 
     private static void listsFarms(GameTestHelper helper) {
         List<Item> farms = items(helper, FarmsCreativeTab.FARMS.get());
-        List<Item> expected = List.of(FarmsContent.LAB_HUB_ITEM.get(), FarmsContent.FLUID_PORT_ITEM.get(),
-                LabTubes.TUBE.item().get(), FarmsContent.GEL_VAT_ITEM.get(), FarmsContent.MIXER_ITEM.get(),
-                FarmsContent.CANISTER_SMALL.get(), FarmsContent.CANISTER_MEDIUM.get(),
+        List<Item> expected = new ArrayList<>(List.of(FarmsContent.LAB_HUB_ITEM.get(),
+                FarmsContent.FLUID_PORT_ITEM.get(), LabTubes.TUBE.item().get(), FarmsContent.GEL_VAT_ITEM.get(),
+                FarmsContent.MIXER_ITEM.get(), FarmsContent.CANISTER_SMALL.get(), FarmsContent.CANISTER_MEDIUM.get(),
                 FarmsContent.CANISTER_LARGE.get(), NutrientFluids.BASIC_BUCKET.get(),
                 NutrientFluids.ENRICHED_BUCKET.get(), NutrientFluids.ADVANCED_BUCKET.get(), FarmsContent.SAMPLER.get(),
                 FarmsContent.VIAL.get(), FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 1).get(),
@@ -64,7 +65,12 @@ public final class CreativeTabGameTests {
                 FarmsContent.upgrade(SamplerUpgrades.Kind.RANGE, 3).get(),
                 FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 1).get(),
                 FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 2).get(),
-                FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 3).get());
+                FarmsContent.upgrade(SamplerUpgrades.Kind.SPEED, 3).get()));
+        for (VatUpgradeItem.Kind kind : VatUpgradeItem.Kind.values()) {
+            for (int tier = 1; tier <= kind.maxTier(); tier++) {
+                expected.add(FarmsContent.vatUpgrade(kind, tier).get());
+            }
+        }
         helper.assertValueEqual(farms, expected, "Farms tab");
         for (ResourceKey<CreativeModeTab> key : List.of(CreativeModeTabs.FUNCTIONAL_BLOCKS,
                 CreativeModeTabs.TOOLS_AND_UTILITIES)) {

@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.farms.MaxtechFarms;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
@@ -41,6 +42,11 @@ public final class FarmsCreativeTab {
                         for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
                             for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
                                 output.accept(FarmsContent.upgrade(kind, tier).get());
+                            }
+                        }
+                        for (VatUpgradeItem.Kind kind : VatUpgradeItem.Kind.values()) {
+                            for (int tier = 1; tier <= kind.maxTier(); tier++) {
+                                output.accept(FarmsContent.vatUpgrade(kind, tier).get());
                             }
                         }
                     }).build());

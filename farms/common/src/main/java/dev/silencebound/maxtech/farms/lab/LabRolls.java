@@ -43,17 +43,19 @@ import org.jspecify.annotations.Nullable;
  * specimen that is due and sleeps until the next one is. A specimen above the class the hub's medium allows
  * ({@link ClassGate}) does not roll. Each rolled specimen pays {@link RollCost} from the hub's tank and MU store, then
  * succeeds with the chance of its generation and class ({@link SuccessCurve}); a failed cycle pays too and drops
- * nothing. A success rolls the mob's loot table once, as a kill by a generic damage source with no player (so no
- * player-kill drops, looting or XP), and every drop the vat's filter passes goes into the hub's output buffer as stacks
- * (the others are discarded; the cost stays the same). The success rolls use a random seeded from the world seed, the
- * hub's position and the pass's game time, so the same pass rolls the same. The nutrient comes out in a transaction,
- * the MU right after its commit from a store checked before; only then the specimens roll and their drops go in. What
- * does not fit waits in the hub's roll overflow (saved with the hub), so no drop is lost. A lab short of nutrient or MU
- * rolls the due specimens it can pay, in order, and the others wait for their next cycle.
+ * nothing. A success rolls the mob's loot table once per kill (one, or the vat's batch upgrade's kills, which the cycle
+ * pays for and which count as one slice of the task group's budget), as a kill by a generic damage source with no
+ * player (so no player-kill drops, looting or XP), and every drop the vat's filter passes goes into the hub's output
+ * buffer as stacks (the others are discarded; the cost stays the same). The success rolls use a random seeded from the
+ * world seed, the hub's position and the pass's game time, so the same pass rolls the same. The nutrient comes out in a
+ * transaction, the MU right after its commit from a store checked before; only then the specimens roll and their drops
+ * go in. What does not fit waits in the hub's roll overflow (saved with the hub), so no drop is lost. A lab short of
+ * nutrient or MU rolls the due specimens it can pay, in order, and the others wait for their next cycle.
  * <p>
  * Each cycle runs at the rate its vat's {@link dev.silencebound.maxtech.farms.vat.RateMode} gives when the cycle starts
  * ({@link GelVatBlockEntity#updateBoost}, from the hub tank's fill at that pass, so a tank change never wakes the lab)
- * and pays that rate at its end: a boosted cycle is shorter and takes more nutrient ({@link CycleNumbers}).
+ * and pays that rate at its end: a boosted cycle is shorter and takes more nutrient ({@link CycleNumbers}). The vat's
+ * speed upgrade and the specimen's Growth shorten the cycle, its Strength lowers the cost.
  * <p>
  * Nothing runs between passes: the task sleeps on a timer until the next specimen is due. Without a hub or without
  * specimens it waits for an event (a vat or the hub joining, a specimen put in) with no timer. A full output, or drops
@@ -62,9 +64,6 @@ import org.jspecify.annotations.Nullable;
  * the lab's next pass ({@link LabHubBlockEntity#nextRoll()}). Server thread only.
  */
 public final class LabRolls extends ScheduledTask {
-    /** Kills each specimen rolls per cycle; batch upgrades multiply it later (FM2). */
-    static final int KILLS_PER_SPECIMEN = 1;
-
     private final LabNetwork lab;
     private final ServerLevel level;
     private final ObjectArrayList<GelVatBlockEntity> rolling = new ObjectArrayList<>();
@@ -77,6 +76,8 @@ public final class LabRolls extends ScheduledTask {
     private final Consumer<ItemStack> collect = loot::add;
     /** The pass's drops merged into full stacks, so the output is searched once per stack, not once per drop. */
     private final ObjectArrayList<ItemStack> merged = new ObjectArrayList<>();
+    /** The stacks of {@link #merged} that are not full yet, while {@link #mergeLoot} runs. */
+    private final ObjectArrayList<ItemStack> open = new ObjectArrayList<>();
     /** Auto's thresholds, read once per pass. */
     private int boostAbove;
     private int normalBelow;
@@ -213,6 +214,7 @@ public final class LabRolls extends ScheduledTask {
             paid.clear();
             loot.clear();
             merged.clear();
+            open.clear();
             working = false;
         }
     }
@@ -275,7 +277,8 @@ public final class LabRolls extends ScheduledTask {
      */
     private int cycleOf(GelVatBlockEntity vat) {
         DangerClass danger = dangerOf(vat);
-        return CycleNumbers.cycleTicks(danger == null ? DangerClass.I : danger, vat.isBoosting());
+        return CycleNumbers.cycleTicks(danger == null ? DangerClass.I : danger, vat.isBoosting(), vat.speedPercent(),
+                vat.growth());
     }
 
     /** The hub tank's fill in percent, which Auto reads; any fluid counts, as the tank holds only media. */
@@ -311,9 +314,11 @@ public final class LabRolls extends ScheduledTask {
         FluidKey medium = tank.resource().filter(key -> key.fluid().is(NutrientTags.MEDIA)).orElse(null);
         long nutrient = medium == null ? 0 : tank.amount();
         long mu = hub.energy().stored();
+        // The pass's config, read once; the same math as CycleNumbers' public numbers, which the screen shows.
         long nutrientPerKill = FarmsServerConfig.rollsNutrientPerRoll();
         long muPerKill = FarmsServerConfig.rollsMuPerRoll();
         int boostNutrient = FarmsServerConfig.ratesBoostNutrientPercent();
+        int strengthAtTen = FarmsServerConfig.traitsStrengthPercentAt10();
         // Without a medium nothing runs; the tier sets the highest class that does.
         DangerClass allowed = ClassGate.maxClass(hub.storage().mediumTier().orElse(null));
         if (medium == null || allowed == null) {
@@ -327,12 +332,12 @@ public final class LabRolls extends ScheduledTask {
             if (danger == null || danger.isAbove(allowed)) {
                 continue;
             }
-            int percent = FarmsServerConfig.rollsCostPercent(danger);
-            long nutrientEach = RollCost.forSpecimen(nutrientPerKill, KILLS_PER_SPECIMEN, percent);
-            if (vat.isBoosting()) {
-                nutrientEach = RollCost.forSpecimen(nutrientEach, 1, boostNutrient);
-            }
-            long muEach = RollCost.forSpecimen(muPerKill, KILLS_PER_SPECIMEN, percent);
+            int classPercent = FarmsServerConfig.rollsCostPercent(danger);
+            int kills = vat.kills();
+            int strength = CycleNumbers.traitPercent(vat.strength(), strengthAtTen);
+            long nutrientEach = CycleNumbers.cost(nutrientPerKill, kills, classPercent,
+                    vat.isBoosting() ? boostNutrient : 100, strength);
+            long muEach = CycleNumbers.cost(muPerKill, kills, classPercent, 100, strength);
             if (RollCost.fits(nutrientCost, nutrientEach, nutrient) && RollCost.fits(muCost, muEach, mu)) {
                 paid.add(vat);
                 nutrientCost += nutrientEach;
@@ -342,6 +347,7 @@ public final class LabRolls extends ScheduledTask {
         if (paid.isEmpty()) {
             return;
         }
+        // A vat's batch kills are one slice: they roll in this pass, however many there are.
         group.spendOps(paid.size());
         if (hub.energy().stored() < muCost) {
             return;
@@ -383,24 +389,38 @@ public final class LabRolls extends ScheduledTask {
         for (int i = 0; i < loot.size(); i++) {
             ItemStack drop = loot.get(i);
             int left = drop.getCount();
-            for (int j = 0; j < merged.size() && left > 0; j++) {
-                ItemStack into = merged.get(j);
-                int room = into.getMaxStackSize() - into.getCount();
-                if (room > 0 && ItemStack.isSameItemSameComponents(into, drop)) {
-                    int moved = Math.min(room, left);
+            // Only the stacks with room are searched: at most one per item, so a batch's many drops stay cheap.
+            for (int j = 0; j < open.size() && left > 0; j++) {
+                ItemStack into = open.get(j);
+                if (ItemStack.isSameItemSameComponents(into, drop)) {
+                    int max = into.getMaxStackSize();
+                    int moved = Math.min(max - into.getCount(), left);
                     into.grow(moved);
                     left -= moved;
+                    if (into.getCount() >= max) {
+                        open.set(j, open.top());
+                        open.pop();
+                        j--;
+                    }
                 }
             }
-            if (left > 0) {
-                merged.add(drop.copyWithCount(left));
+            while (left > 0) {
+                int max = drop.getMaxStackSize();
+                int count = Math.min(left, max);
+                ItemStack stack = drop.copyWithCount(count);
+                merged.add(stack);
+                left -= count;
+                if (count < max) {
+                    open.add(stack);
+                }
             }
         }
+        open.clear();
     }
 
     /**
-     * Rolls {@code vat}'s mob loot table once into {@link #loot}, keeping only the drops its filter passes; the others
-     * are discarded, as the player chose (PRD 9).
+     * Rolls {@code vat}'s mob loot table once per kill of its batch upgrade into {@link #loot}, keeping only the drops
+     * its filter passes; the others are discarded, as the player chose (PRD 9).
      */
     private void roll(GelVatBlockEntity vat) {
         Entity mob = vat.rollEntity(level);
@@ -417,7 +437,10 @@ public final class LabRolls extends ScheduledTask {
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
                 .create(LootContextParamSets.ENTITY);
         int first = loot.size();
-        table.getRandomItems(params, collect);
+        int kills = vat.kills();
+        for (int kill = 0; kill < kills; kill++) {
+            table.getRandomItems(params, collect);
+        }
         if (vat.keepsEveryDrop()) {
             return;
         }

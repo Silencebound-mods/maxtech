@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.farms.config;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.SuccessCurve;
 import dev.silencebound.maxtech.farms.mixer.MixerNumbers;
 import dev.silencebound.maxtech.farms.nutrient.MediumTier;
@@ -13,6 +14,7 @@ import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -76,12 +78,21 @@ public final class FarmsServerConfig {
     private static final IntSupplier RATES_AUTO_BOOST_ABOVE;
     private static final IntSupplier RATES_AUTO_NORMAL_BELOW;
     private static final Supplier<RateLock> RATES_LOCKED_MODE;
+    /** Gel vat speed upgrade tiers 1 to 5 and batch upgrade tiers 1 to 4, by tier - 1. */
+    private static final String[] SPEED_PATHS = perTier("upgrades.speedPercentTier", 5);
+    private static final String[] BATCH_PATHS = perTier("upgrades.batchKillsTier", 4);
+    private static final IntSupplier[] UPGRADES_SPEED = new IntSupplier[5];
+    private static final IntSupplier[] UPGRADES_BATCH = new IntSupplier[4];
+    private static final IntSupplier TRAITS_GROWTH_AT_10;
+    private static final IntSupplier TRAITS_STRENGTH_AT_10;
     /** The last parsed {@code success.curve}, with the text it came from. */
     private static volatile ParsedCurve curve = new ParsedCurve("", null);
 
     private static volatile @Nullable ConfigFile file;
     /** Values GameTests set for a batch, by config path; empty outside tests. */
     private static volatile Map<String, Object> testOverrides = Map.of();
+    /** Counts loads, reloads and test override changes, so values derived from the config know when to read again. */
+    private static final AtomicInteger GENERATION = new AtomicInteger();
 
     static {
         BUILDER.push("sampler");
@@ -211,6 +222,30 @@ public final class FarmsServerConfig {
                 .comment("Runs every gel vat at one rate and hides the rate switch: off (players choose), normal,"
                         + " boost or auto.")
                 .defineEnum("lockedMode", CONFIG.enumDefault("rates.lockedMode", RateLock.class));
+        BUILDER.pop();
+        BUILDER.push("upgrades");
+        for (int tier = 1; tier <= UPGRADES_SPEED.length; tier++) {
+            UPGRADES_SPEED[tier - 1] = BUILDER
+                    .comment("Cycle speed of gel vat speed upgrade " + tier
+                            + ", in percent of the normal rate; 200 halves the cycle time.")
+                    .defineInRange("speedPercentTier" + tier, CONFIG.intDefault(SPEED_PATHS[tier - 1]), 100, 100_000);
+        }
+        for (int tier = 1; tier <= UPGRADES_BATCH.length; tier++) {
+            UPGRADES_BATCH[tier - 1] = BUILDER.comment(
+                    "Kills per cycle of gel vat batch upgrade " + tier + "; nutrient and MU per cycle scale with them.")
+                    .defineInRange("batchKillsTier" + tier, CONFIG.intDefault(BATCH_PATHS[tier - 1]), 1,
+                            CycleNumbers.MAX_KILLS);
+        }
+        BUILDER.pop();
+        BUILDER.push("traits");
+        TRAITS_GROWTH_AT_10 = BUILDER
+                .comment(
+                        "Cycle time of a specimen with Growth 10, in percent of the base; linear from 100 at Growth 1.")
+                .defineInRange("growthPercentAt10", CONFIG.intDefault("traits.growthPercentAt10"), 1, 100);
+        TRAITS_STRENGTH_AT_10 = BUILDER
+                .comment("Nutrient and MU per cycle of a specimen with Strength 10, in percent of the base; linear"
+                        + " from 100 at Strength 1.")
+                .defineInRange("strengthPercentAt10", CONFIG.intDefault("traits.strengthPercentAt10"), 0, 100);
         BUILDER.pop();
     }
 
@@ -432,12 +467,14 @@ public final class FarmsServerConfig {
             }
         }
         testOverrides = Map.copyOf(values);
+        GENERATION.incrementAndGet();
     }
 
     /** Drops the values {@link #setTestOverrides} set; reads follow the loaded file again. */
     @VisibleForTesting
     public static void clearTestOverrides() {
         testOverrides = Map.of();
+        GENERATION.incrementAndGet();
     }
 
     /**
@@ -466,6 +503,15 @@ public final class FarmsServerConfig {
         return loadedInt(DANGER_SCORES[danger.level() - 1], SCORE_PATHS[danger.level() - 1]);
     }
 
+    /** {@code prefix + tier} for tiers 1 to {@code tiers}, by tier - 1. */
+    private static String[] perTier(String prefix, int tiers) {
+        String[] paths = new String[tiers];
+        for (int tier = 1; tier <= tiers; tier++) {
+            paths[tier - 1] = prefix + tier;
+        }
+        return paths;
+    }
+
     /** {@code prefix + numeral + suffix} for each class, by {@link DangerClass#level()} - 1. */
     private static String[] perClass(String prefix, String suffix) {
         DangerClass[] classes = DangerClass.values();
@@ -492,6 +538,29 @@ public final class FarmsServerConfig {
         return CONFIG.stringDefault(path);
     }
 
+    /**
+     * Cycle speed of gel vat speed upgrade {@code tier} (1 to 5) in percent of the normal rate
+     * ({@code upgrades.speedPercentTier<n>}).
+     */
+    public static int upgradesSpeedPercent(int tier) {
+        return loadedInt(UPGRADES_SPEED[tier - 1], SPEED_PATHS[tier - 1]);
+    }
+
+    /** Kills per cycle of gel vat batch upgrade {@code tier} (1 to 4) ({@code upgrades.batchKillsTier<n>}). */
+    public static int upgradesBatchKills(int tier) {
+        return loadedInt(UPGRADES_BATCH[tier - 1], BATCH_PATHS[tier - 1]);
+    }
+
+    /** Cycle time at Growth 10 in percent of the base ({@code traits.growthPercentAt10}). */
+    public static int traitsGrowthPercentAt10() {
+        return loadedInt(TRAITS_GROWTH_AT_10, "traits.growthPercentAt10");
+    }
+
+    /** Nutrient and MU per cycle at Strength 10 in percent of the base ({@code traits.strengthPercentAt10}). */
+    public static int traitsStrengthPercentAt10() {
+        return loadedInt(TRAITS_STRENGTH_AT_10, "traits.strengthPercentAt10");
+    }
+
     private record ParsedCurve(String text, @Nullable SuccessCurve curve) {
     }
 
@@ -514,7 +583,17 @@ public final class FarmsServerConfig {
 
     /** Registers the file; called once from {@link MaxtechFarms#init()}. */
     public static void register() {
-        file = CONFIG.register();
+        ConfigFile registered = CONFIG.register();
+        registered.onLoad(path -> GENERATION.incrementAndGet());
+        file = registered;
+    }
+
+    /**
+     * A number that changes whenever the values may have: on each load or reload of the file and each change of the
+     * test overrides. Code that caches values derived from the config reads them again when it changes. Any thread.
+     */
+    public static int generation() {
+        return GENERATION.get();
     }
 
     private static int loadedInt(IntSupplier value, String path) {

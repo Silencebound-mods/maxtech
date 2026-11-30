@@ -3,10 +3,10 @@ package dev.silencebound.maxtech.farms.lab;
 /**
  * What a lab's rolls cost (Farms PRD 9: cost scales with output and danger class). One cycle of one specimen costs the
  * configured nutrient and MU per kill it rolls, times its class's cost percent ({@code rolls.costPercentI} to
- * {@code V}); in FM2 every specimen rolls one kill per cycle (batch upgrades multiply it later), so twice the kills
- * cost twice the nutrient and MU. A cycle costs the same whether it succeeds or not and whatever the loot table gives.
- * A lab short of nutrient or MU rolls the specimens it can pay, in order (brownout slows the lab instead of stopping
- * it). Pure; results saturate at {@link Long#MAX_VALUE}.
+ * {@code V}); a gel vat's batch upgrade multiplies the kills per cycle, so twice the kills cost twice the nutrient and
+ * MU. A cycle costs the same whether it succeeds or not and whatever the loot table gives. A lab short of nutrient or
+ * MU rolls the specimens it can pay, in order (brownout slows the lab instead of stopping it). Pure; results saturate
+ * at {@link Long#MAX_VALUE}.
  */
 final class RollCost {
     private RollCost() {
