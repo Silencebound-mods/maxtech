@@ -78,7 +78,8 @@ public final class VatUpgradeNumbersGameTests {
 
     private static final Map<String, Consumer<GameTestHelper>> DEFAULTS = Map.of("vat_upgrade_numbers_default",
             helper -> pinned(helper, DEFAULT_NUMBERS), "vat_upgrade_config_reload",
-            VatUpgradeNumbersGameTests::configReload, "vat_upgrade_old_save", VatUpgradeNumbersGameTests::oldSave);
+            VatUpgradeNumbersGameTests::configReload, "vat_upgrade_old_save", VatUpgradeNumbersGameTests::oldSave,
+            "vat_upgrade_one_card_per_slot", VatUpgradeNumbersGameTests::oneCardPerSlot);
     private static final Map<String, Consumer<GameTestHelper>> CAPS = Map.of("vat_upgrade_numbers_caps",
             helper -> pinned(helper, CAP_NUMBERS));
 
@@ -182,6 +183,16 @@ public final class VatUpgradeNumbersGameTests {
             FarmsServerConfig.clearTestOverrides();
         }
         helper.assertValueEqual(vat.speedPercent(), 250, "speed II after the reset");
+        helper.succeed();
+    }
+
+    /** A slot holding a stack of two cards counts one, as the vat did before the move. */
+    private static void oneCardPerSlot(GameTestHelper helper) {
+        GelVatBlockEntity vat = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow");
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST, card("s2").copyWithCount(2));
+        vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + 1, card("b2").copyWithCount(2));
+        helper.assertValueEqual(vat.speedPercent(), 250, "one speed II");
+        helper.assertValueEqual(vat.kills(), 4, "one batch II");
         helper.succeed();
     }
 

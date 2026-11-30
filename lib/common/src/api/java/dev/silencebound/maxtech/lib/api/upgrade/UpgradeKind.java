@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 @ApiStatus.Experimental
 public final class UpgradeKind {
     /** How cards of one kind add up. */
+    @ApiStatus.Experimental
     public enum Stacking {
         /** Each card adds its value above the neutral value (a speed percent: neutral 100). */
         BONUS,
@@ -159,6 +160,7 @@ public final class UpgradeKind {
     }
 
     /** Builds an {@link UpgradeKind}; {@link #value} and {@link #describe} must be set. Not thread-safe. */
+    @ApiStatus.Experimental
     public static final class Builder {
         private final ResourceLocation id;
         private final int maxTier;

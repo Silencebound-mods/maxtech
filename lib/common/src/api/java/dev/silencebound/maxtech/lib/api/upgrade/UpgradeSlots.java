@@ -8,6 +8,7 @@ import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A block entity's upgrade slots: a run of slots in its {@link ItemSlots} read through a {@link Spec}, with each
@@ -15,27 +16,23 @@ import org.jetbrains.annotations.ApiStatus;
  * slots' change listener and after a load) or after the spec's config generation changed, and read from the cache
  * otherwise, so reading a total per tick or per roll allocates nothing and sums nothing.
  * <p>
- * A slot counts when it holds an {@link UpgradeCard} the spec {@link Spec#accepts accepts}; a stack of several cards
- * counts each. Empty slots, other items, unknown items and cards of a kind or tier the spec does not take count
- * nothing. Server thread, like the slots; not thread-safe.
+ * A slot counts when it holds an {@link UpgradeCard} the spec {@link Spec#accepts accepts}, as one card whatever the
+ * stack's count (one card per slot). Empty slots, other items, unknown items and cards of a kind or tier the spec does
+ * not take count nothing. Server thread, like the slots; not thread-safe.
  */
 @ApiStatus.Experimental
 public final class UpgradeSlots {
     private final Spec spec;
-    private final ItemSlots slots;
+    private final CardSource source;
     private final int first;
     private final long[] totals;
     private final int[] cards;
     private boolean known;
     private int generation;
 
-    private UpgradeSlots(Spec spec, ItemSlots slots, int first) {
-        if (first < 0 || first + spec.count > slots.size()) {
-            throw new IllegalArgumentException(
-                    spec.count + " upgrade slots from " + first + " do not fit " + slots.size() + " slots");
-        }
+    private UpgradeSlots(Spec spec, CardSource source, int first) {
         this.spec = spec;
-        this.slots = slots;
+        this.source = source;
         this.first = first;
         this.totals = new long[spec.kinds.length];
         this.cards = new int[spec.kinds.length];
@@ -103,20 +100,25 @@ public final class UpgradeSlots {
             totals[i] = 0;
             cards[i] = 0;
         }
-        for (int slot = first; slot < first + spec.count; slot++) {
-            ItemStack stack = slots.stack(slot);
-            if (stack.isEmpty() || !spec.accepts(stack) || !(stack.getItem() instanceof UpgradeCard card)) {
+        for (int slot = 0; slot < spec.count; slot++) {
+            UpgradeCard card = source.cardAt(slot);
+            int index = card == null ? -1 : spec.acceptedIndex(card);
+            if (card == null || index < 0) {
                 continue;
             }
-            int index = spec.indexOf(card.upgradeKind());
-            int count = stack.getCount();
-            totals[index] = UpgradeKind.saturatedAdd(totals[index],
-                    kinds[index].contribution(card.upgradeValue(), count));
-            cards[index] += count;
+            totals[index] = UpgradeKind.saturatedAdd(totals[index], kinds[index].contribution(card.upgradeValue(), 1));
+            cards[index]++;
         }
         for (int i = 0; i < kinds.length; i++) {
             totals[i] = kinds[i].total(totals[i], cards[i]);
         }
+    }
+
+    /** Reads the card in each upgrade slot; package-private so tests need no items. */
+    interface CardSource {
+        /** The card in upgrade slot {@code slot} (0 to the spec's count - 1), or null for none or another item. */
+        @Nullable
+        UpgradeCard cardAt(int slot);
     }
 
     /**
@@ -124,6 +126,7 @@ public final class UpgradeSlots {
      * filter, and the config generation its totals follow. Immutable; any thread. Use {@link #accepts} as the slots'
      * input filter in {@link ItemSlots.Builder#input(int, int, Predicate)}, and {@link #over} for each block entity.
      */
+    @ApiStatus.Experimental
     public static final class Spec {
         private final int count;
         private final UpgradeKind[] kinds;
@@ -167,17 +170,20 @@ public final class UpgradeSlots {
          * filter passes; false for an empty stack.
          */
         public boolean accepts(ItemStack stack) {
-            if (stack.isEmpty() || !(stack.getItem() instanceof UpgradeCard card)) {
-                return false;
-            }
+            return !stack.isEmpty() && stack.getItem() instanceof UpgradeCard card && acceptedIndex(card) >= 0
+                    && filter.test(stack);
+        }
+
+        /** The index of {@code card}'s kind when its kind and tier are accepted, else -1. */
+        int acceptedIndex(UpgradeCard card) {
             UpgradeKind kind = card.upgradeKind();
             int tier = card.upgradeTier();
             for (int i = 0; i < kinds.length; i++) {
                 if (kinds[i] == kind) {
-                    return tier >= 1 && tier <= maxTiers[i] && filter.test(stack);
+                    return tier >= 1 && tier <= maxTiers[i] ? i : -1;
                 }
             }
-            return false;
+            return -1;
         }
 
         /**
@@ -185,7 +191,19 @@ public final class UpgradeSlots {
          * Throws {@link IllegalArgumentException} when they do not fit.
          */
         public UpgradeSlots over(ItemSlots slots, int first) {
-            return new UpgradeSlots(this, slots, first);
+            if (first < 0 || first + count > slots.size()) {
+                throw new IllegalArgumentException(
+                        count + " upgrade slots from " + first + " do not fit " + slots.size() + " slots");
+            }
+            return new UpgradeSlots(this, slot -> {
+                ItemStack stack = slots.stack(first + slot);
+                return accepts(stack) ? (UpgradeCard) stack.getItem() : null;
+            }, first);
+        }
+
+        /** Upgrade slots read from {@code source}, for tests without items. */
+        UpgradeSlots over(CardSource source) {
+            return new UpgradeSlots(this, source, 0);
         }
 
         int indexOf(UpgradeKind kind) {
@@ -198,6 +216,7 @@ public final class UpgradeSlots {
         }
 
         /** Builds a {@link Spec}; at least one kind must be accepted. Not thread-safe. */
+        @ApiStatus.Experimental
         public static final class Builder {
             private final int count;
             private final List<UpgradeKind> kinds = new ArrayList<>();
