@@ -91,6 +91,19 @@ class LootTiersTest {
     }
 
     @Test
+    void namedPredicateCountsAsKillerAndNeverHolds() {
+        String table = """
+                {"pools":[{"rolls":1,"conditions":[{"condition":"minecraft:reference","name":"some:predicate"}],
+                  "entries":[{"type":"minecraft:item","name":"minecraft:blaze_rod"}]}]}
+                """;
+        LootTiers.Split split = LootTiers.split(json(table), LootTiersTest::skull);
+        assertEquals(List.of(new LootTiers.Classified("minecraft:blaze_rod", LootTiers.Tier.CONDITIONAL)),
+                split.entries());
+        JsonObject pool = split.common().getAsJsonArray("pools").get(0).getAsJsonObject();
+        assertEquals(json(FALSE), pool.getAsJsonArray("conditions").get(0));
+    }
+
+    @Test
     void killedByPlayerHoldsForOtherDrops() {
         String blaze = """
                 {"pools":[{"rolls":1,"conditions":[{"condition":"minecraft:killed_by_player"}],

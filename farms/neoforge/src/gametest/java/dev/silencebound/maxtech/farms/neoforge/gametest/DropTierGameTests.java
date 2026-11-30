@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.farms.hub.HubStorage;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.lab.DropTiers;
 import dev.silencebound.maxtech.farms.lab.LabRolls;
+import dev.silencebound.maxtech.farms.neoforge.MaxtechFarmsNeoForge;
 import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -56,7 +57,8 @@ public final class DropTierGameTests {
     private static final Map<String, Consumer<GameTestHelper>> DEFAULT = Map.of("drops_player_kill_off",
             DropTierGameTests::playerKillOff, "drops_player_kill_card", DropTierGameTests::playerKillCard,
             "drops_common_unchanged", DropTierGameTests::commonUnchanged, "drops_virtual_kill_empty_table",
-            DropTierGameTests::virtualKillEmptyTable);
+            DropTierGameTests::virtualKillEmptyTable, "drops_card_chance_exact", DropTierGameTests::cardChanceExact,
+            "drops_cache_cleared_on_reload", DropTierGameTests::cacheClearedOnReload);
 
     private DropTierGameTests() {
     }
@@ -141,6 +143,46 @@ public final class DropTierGameTests {
             // 1600 kills at 2 %: 32 expected, standard deviation 5.6.
             helper.assertTrue(skulls >= 10 && skulls <= 64, "skulls in 1600 kills at 2 %, got " + skulls);
         });
+    }
+
+    /**
+     * The card's 2 % replaces the skull's own 2.5 %: 40000 seeded rolls of the split table give about 800 skulls
+     * (standard deviation 28), where 2.5 % would give 1000.
+     */
+    private static void cardChanceExact(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        LivingEntity mob = java.util.Objects.requireNonNull(EntityType.WITHER_SKELETON.create(level), "a mob");
+        LootTable original = level.getServer().reloadableRegistries().getLootTable(mob.getLootTable());
+        LootTable split = DropTiers.of(level, mob.getLootTable(), original).table(level, 2);
+        LootParams params = params(level, mob);
+        int skulls = 0;
+        for (long seed = 1; seed <= 40000; seed++) {
+            for (ItemStack stack : split.getRandomItems(params, seed)) {
+                skulls += stack.is(Items.WITHER_SKELETON_SKULL) ? stack.getCount() : 0;
+            }
+        }
+        helper.assertTrue(skulls >= 720 && skulls <= 880, "skulls in 40000 kills at 2 %, got " + skulls);
+        helper.succeed();
+    }
+
+    /**
+     * A server data load (tags or datapacks) forgets the splits; a client's tag packet, which can fire on the client
+     * thread in singleplayer, does not touch them.
+     */
+    private static void cacheClearedOnReload(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        LivingEntity mob = java.util.Objects.requireNonNull(EntityType.WITHER_SKELETON.create(level), "a mob");
+        LootTable original = level.getServer().reloadableRegistries().getLootTable(mob.getLootTable());
+        DropTiers.Tables first = DropTiers.of(level, mob.getLootTable(), original);
+        helper.assertTrue(first == DropTiers.of(level, mob.getLootTable(), original), "cached between rolls");
+        MaxtechFarmsNeoForge
+                .onTagsUpdated(new net.neoforged.neoforge.event.TagsUpdatedEvent(level.registryAccess(), true, true));
+        helper.assertTrue(first == DropTiers.of(level, mob.getLootTable(), original), "kept on a client tag packet");
+        MaxtechFarmsNeoForge
+                .onTagsUpdated(new net.neoforged.neoforge.event.TagsUpdatedEvent(level.registryAccess(), false, false));
+        helper.assertTrue(first != DropTiers.of(level, mob.getLootTable(), original),
+                "split again after a server data load");
+        helper.succeed();
     }
 
     /**
@@ -236,6 +278,15 @@ public final class DropTierGameTests {
             helper.assertValueEqual(drops.getOrDefault(Items.NETHER_STAR, 0), 5, "code drops of 5 kills");
             helper.assertTrue(drops.getOrDefault(Items.BEEF, 0) >= 5, "beef from the table");
             helper.assertValueEqual(virtualKillOtherDrops, 0, "table drops in the virtual kills");
+            AABB around = new AABB(helper.absolutePos(RollGameTests.VAT)).inflate(16);
+            helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).isEmpty(),
+                    "no item entity left in the world");
+            helper.assertTrue(helper.getLevel()
+                    .getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, around).isEmpty(),
+                    "no experience orb left in the world");
+            helper.assertTrue(
+                    helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, around).isEmpty(),
+                    "no mob left in the world");
         });
     }
 

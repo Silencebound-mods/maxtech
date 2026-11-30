@@ -274,10 +274,17 @@ public final class LootTiers {
         return copy;
     }
 
-    /** Whether {@code condition} asks about the killer or the damage source, which a vat roll never has. */
+    /**
+     * Whether {@code condition} asks about the killer or the damage source, which a vat roll never has, or names a
+     * predicate that could.
+     */
     private static boolean isKillerCondition(JsonObject condition) {
         String type = stringOf(condition, CONDITION);
         if ("minecraft:damage_source_properties".equals(type)) {
+            return true;
+        }
+        if ("minecraft:reference".equals(type)) {
+            // A predicate by name is not resolved here; it may ask about the killer, so it counts as one (fail safe).
             return true;
         }
         if ("minecraft:entity_properties".equals(type) || "minecraft:entity_scores".equals(type)) {
