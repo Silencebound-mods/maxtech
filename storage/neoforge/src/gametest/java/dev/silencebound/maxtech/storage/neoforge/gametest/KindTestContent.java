@@ -96,11 +96,13 @@ final class KindTestContent {
         int executes;
         /** Whether nothing can be extracted, simulated or not (a one-way input). */
         boolean oneWay;
+        /** Whether nothing can be inserted, simulated or not (its configuration changed to output only). */
+        boolean noInserts;
         /** How many more executing inserts throw instead of moving. */
         int throwingInserts;
 
         int insert(int what, int asked, boolean simulate) {
-            if (asked <= 0 || (amount > 0 && what != key)) {
+            if (noInserts || asked <= 0 || (amount > 0 && what != key)) {
                 return 0;
             }
             int room = Math.min(asked, CAPACITY - amount);

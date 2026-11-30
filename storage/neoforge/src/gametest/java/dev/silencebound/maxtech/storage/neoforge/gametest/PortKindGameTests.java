@@ -38,6 +38,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -79,6 +80,8 @@ public final class PortKindGameTests {
         test("port_kind_bus_one_way_store", PortKindGameTests::busOneWayStore);
         test("port_kind_bus_undo_throws", PortKindGameTests::busUndoThrows);
         test("port_kind_bus_stranded_saved", PortKindGameTests::busStrandedSaved);
+        test("port_kind_bus_rechecks_undo_side", PortKindGameTests::busRechecksUndoSide);
+        test("port_kind_bus_rollback_marks_port", PortKindGameTests::busRollbackMarksPort);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             test("mekanism_port_import_tank", PortKindGameTests::mekanismImport);
             test("mekanism_port_logic_export_tank", PortKindGameTests::mekanismExport);
@@ -297,6 +300,56 @@ public final class PortKindGameTests {
                             PortBlockEntity.class);
                     helper.assertValueEqual(placed.worker().storage().stranded(key), 0L, "settled");
                     helper.assertValueEqual(store.amount + drive.provider.amount(key), 5_000L, "nothing made or lost");
+                }).thenSucceed();
+    }
+
+    /**
+     * The bus remembers the side that takes back what it took; when that changes (the store stops taking anything), the
+     * next take checks it again and is refused before anything moves.
+     */
+    private static void busRechecksUndoSide(GameTestHelper helper) {
+        ForeignBus.network(helper);
+        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 5_000, false);
+        ForeignBus.bus(helper);
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, KEY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, ForeignBus.CONTROLLER).contents().amount(key), 5_000L,
+                        "indexed"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+                    helper.assertValueEqual(extract(network, key, 1_000, true), 1_000L, "taken, side remembered");
+                    store.noInserts = true;
+                    int executes = store.executes;
+                    helper.assertValueEqual(extract(network, key, 1_000, true), 0L, "refused");
+                    helper.assertValueEqual(store.executes, executes, "nothing moved");
+                    helper.assertValueEqual(store.amount, 4_000, "the store unchanged");
+                }).thenSucceed();
+    }
+
+    /**
+     * A rolled-back take that leaves something stranded marks the port for saving at once, not at its next run: its
+     * chunk is unsaved right after the rollback.
+     */
+    private static void busRollbackMarksPort(GameTestHelper helper) {
+        ForeignBus.network(helper);
+        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 5_000, false);
+        PortBlockEntity bus = ForeignBus.bus(helper);
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, KEY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, ForeignBus.CONTROLLER).contents().amount(key), 5_000L,
+                        "indexed"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+                    LevelChunk chunk = helper.getLevel().getChunkAt(helper.absolutePos(ForeignBus.PORT));
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        helper.assertValueEqual(network.extract(key, 300, transaction), 300L, "taken");
+                        store.throwingInserts = 1;
+                        chunk.setUnsaved(false);
+                    }
+                    helper.assertValueEqual(bus.worker().storage().stranded(key), 300L, "stranded");
+                    helper.assertTrue(chunk.isUnsaved(), "the port is marked for saving");
                 }).thenSucceed();
     }
 

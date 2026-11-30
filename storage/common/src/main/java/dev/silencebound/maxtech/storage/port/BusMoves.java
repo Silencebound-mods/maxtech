@@ -98,6 +98,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
             // The side no longer undoes all of it (the block changed in between): put back what goes back now and
             // forget the side; what stays has really moved and is credited, without an undo.
             lane.forgetUndoSide(resource, !store);
+            lane.forgetFaces();
             long kept = moved - putBack(lane, resource, moved, !store, transaction);
             LOGGER.warn("Storage bus: no side of {} undoes a move of {} x {} any more; {} kept", handler, moved, key,
                     kept);
@@ -293,6 +294,8 @@ final class BusMoves extends SnapshotJournal<Integer> {
             }
         }
         if (back < amount) {
+            // The block's configuration may have changed: read it again before the next move.
+            lane.forgetFaces();
             // A take that did not go back left the block: the network gets it. A store that did not come back stayed in
             // the block while its source got it back: the network gives it up.
             long left = amount - back;

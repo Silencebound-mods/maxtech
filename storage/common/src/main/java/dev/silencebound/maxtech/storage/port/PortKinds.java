@@ -188,6 +188,12 @@ final class PortKinds {
             }
         }
 
+        /** Reads the block's configured faces again at the next move (an undo or a check after a move failed). */
+        void forgetFaces() {
+            facesIn = UNREAD;
+            facesOut = UNREAD;
+        }
+
         /**
          * The faces of the faced block that let the kind in ({@code insert}) or out by its configuration, as a mask of
          * {@code 1 << Direction.get3DDataValue()}; -1 when unknown. Read once per handler.
