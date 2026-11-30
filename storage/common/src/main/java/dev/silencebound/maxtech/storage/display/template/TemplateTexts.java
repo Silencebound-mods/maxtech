@@ -17,6 +17,9 @@ public final class TemplateTexts {
     public static final String BACK_TO_PRESET = KEY + "back_to_preset";
     public static final String CONFIRM = KEY + "confirm";
     public static final String BACK_TIP = KEY + "back_tip";
+    /** The button that turns a template into a layout script, and its tooltip. */
+    public static final String ADVANCED = KEY + "advanced";
+    public static final String ADVANCED_TIP = KEY + "advanced_tip";
     public static final String SAVE = KEY + "save";
     public static final String CANCEL = KEY + "cancel";
     public static final String PREVIEW = KEY + "preview";
@@ -75,6 +78,9 @@ public final class TemplateTexts {
         add(BACK_TO_PRESET, "Back to preset");
         add(CONFIRM, "Click again to reset");
         add(BACK_TIP, "Drops the template and shows what the preset showed before.");
+        add(ADVANCED, "Layout script");
+        add(ADVANCED_TIP, "Turns this text into a layout script: lines that place widgets such as gauges, rings and "
+                + "sparklines in rows and columns. Cancel keeps the template.");
         add(SAVE, "Save");
         add(CANCEL, "Cancel");
         add(PREVIEW, "Preview");
@@ -115,6 +121,31 @@ public final class TemplateTexts {
                 "\"%s\" is no amount or placeholder, such as 500, 1.5k or {count item}");
         add(DisplayTemplate.PROBLEM_KEY + DisplayTemplate.NESTED,
                 "{%s} takes no braces inside; only {bar} and {light} take a placeholder");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.BAD_INDENT,
+                "indented without a columns line above, or not like the lines of its block");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.UNKNOWN_WIDGET, "unknown widget \"%s\"");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.BAD_COLUMNS, "write columns 1 to %s");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.EMPTY_COLUMNS, "columns needs indented widget lines below it");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.EMPTY_PART, "nothing between the | signs");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.TOO_WIDE, "more than %s widgets in a row");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.NOT_HERE, "%s does not go inside columns");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.NO_INLINE, "text and ticker take no {bar}, {light} or {icon}");
+        add(DisplayTemplate.PROBLEM_KEY + LayoutScript.NO_MARKER, "a layout script starts with the line %s");
+        add(usage("script.text"), "write text followed by a line such as {cyan}Iron{/} {count iron_ingot}");
+        add(usage("script.ticker"), "write ticker followed by a line, which scrolls when it is too long");
+        add(usage("script.big"), "write big value, such as big {count iron_ingot}");
+        add(usage("script.eta"), "write eta value, such as eta {eta full}");
+        add(usage("script.sparkline"), "write sparkline value, such as sparkline {rate iron_ingot 5m}");
+        add(usage("script.progress"), "write progress value max, such as progress {count iron_ingot} 10k");
+        add(usage("script.light"), "write light value warn bad, such as light {alarms count} 1 3");
+        add(usage("script.gauge"), "write gauge value [max], such as gauge {power stored}; max is 100 without one");
+        add(usage("script.ring"), "write ring value [max], such as ring {bytes percent}; max is 100 without one");
+        add(usage("script.histogram"), "write histogram with one to 16 values, such as histogram {count a} {count b}");
+        add(usage("script.stacked"), "write stacked with one to 16 values, such as stacked {bytes used} {bytes free}");
+        add(usage("script.icon"), "write icon item, such as icon diamond");
+        add(usage("script.grid"), "write grid with one to 16 items or placeholders, such as grid diamond {top 1}");
+        add(usage("script.table"), "write table with one to 16 items or placeholders, such as table diamond {top 1}");
+        add(usage("script.bar"), "write bar value max, such as bar {count iron_ingot} 10k");
         add(usage("bar"), "write {bar value max}, such as {bar {count item} 10k}");
         add(usage("icon"), "write {icon item}");
         add(usage("light"), "write {light value warn bad}, such as {light {alarms count} 1 3}");

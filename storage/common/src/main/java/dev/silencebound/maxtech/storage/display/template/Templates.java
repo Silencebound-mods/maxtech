@@ -43,6 +43,25 @@ public final class Templates {
                 StorageServerConfig.DISPLAY_TEMPLATE_PLACEHOLDERS.getAsInt(), Templates::isItem);
     }
 
+    /** {@code text} parsed as a layout script ({@link LayoutScript}) with the config's limits and the item registry. */
+    public static LayoutScript parseScript(String text) {
+        return LayoutScript.parse(text, StorageServerConfig.DISPLAY_TEMPLATE_LINES.getAsInt(),
+                StorageServerConfig.DISPLAY_TEMPLATE_PLACEHOLDERS.getAsInt(), Templates::isItem);
+    }
+
+    /** The placeholders {@code text} reads, as a template or as a script, in slot order. */
+    public static List<DisplayTemplate.Slot> slots(String text) {
+        return LayoutScript.isScript(text) ? parseScript(text).slots() : parse(text).slots();
+    }
+
+    /** The first problem of {@code text} as a template or script, or null when it may be saved. */
+    public static DisplayTemplate.@Nullable Problem firstProblem(String text) {
+        List<DisplayTemplate.Problem> problems = LayoutScript.isScript(text)
+                ? parseScript(text).problems()
+                : parse(text).problems();
+        return problems.isEmpty() ? null : problems.getFirst();
+    }
+
     /** Whether {@code id} is an item other than air. */
     public static boolean isItem(String id) {
         return item(id) != null;

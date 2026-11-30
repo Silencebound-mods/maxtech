@@ -150,6 +150,7 @@ public final class DisplayGameTests {
         register("display_template_widgets", DisplayTemplateGameTests::widgets);
         register("display_template_refusal_reason", DisplayTemplateGameTests::refusalReason);
         register("display_template_rate_after_gap", DisplayTemplateGameTests::rateAfterGap);
+        register("display_template_script", DisplayTemplateGameTests::script);
     }
 
     private DisplayGameTests() {

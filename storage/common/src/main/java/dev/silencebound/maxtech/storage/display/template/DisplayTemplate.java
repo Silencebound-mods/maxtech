@@ -366,21 +366,21 @@ public final class DisplayTemplate {
     private record OpenTag(@Nullable Colour colour) {
     }
 
-    private static final class Parser {
-        private final int maxLines;
+    static final class Parser {
+        final int maxLines;
         private final int maxSlots;
         private final Ids ids;
-        private final List<Line> lines = new ArrayList<>();
-        private final List<Slot> slots = new ArrayList<>();
-        private final List<Problem> problems = new ArrayList<>();
+        final List<Line> lines = new ArrayList<>();
+        final List<Slot> slots = new ArrayList<>();
+        final List<Problem> problems = new ArrayList<>();
         /** The open tags of the line, the newest last. */
         private final List<OpenTag> open = new ArrayList<>();
         private List<Run> left = new ArrayList<>();
         private List<Run> right = new ArrayList<>();
         private boolean inRight;
         private final StringBuilder text = new StringBuilder();
-        private int line;
-        private int widgets;
+        int line;
+        int widgets;
 
         Parser(int maxLines, int maxSlots, Ids ids) {
             this.maxLines = maxLines;
@@ -409,7 +409,7 @@ public final class DisplayTemplate {
             return new DisplayTemplate(lines, slots, problems, widgets);
         }
 
-        private void line(String source) {
+        void line(String source) {
             open.clear();
             left = new ArrayList<>();
             right = new ArrayList<>();
@@ -518,7 +518,7 @@ public final class DisplayTemplate {
         }
 
         /** Whether one more placeholder or widget fits the limit; adds the problem when not. */
-        private boolean room(int column) {
+        boolean room(int column) {
             if (slots.size() + widgets < maxSlots) {
                 return true;
             }
@@ -578,7 +578,8 @@ public final class DisplayTemplate {
             return value == null || warn == null || bad == null ? null : new Light(value, warn, bad, style());
         }
 
-        private @Nullable Widget icon(String word, int column) {
+        @Nullable
+        Widget icon(String word, int column) {
             if (word.startsWith("#") || word.indexOf('{') >= 0) {
                 return null;
             }
@@ -591,7 +592,8 @@ public final class DisplayTemplate {
         }
 
         /** A widget's number: an amount, or a placeholder in braces (which takes a slot); null after the problem. */
-        private @Nullable Operand operand(String word, int column) {
+        @Nullable
+        Operand operand(String word, int column) {
             if (word.length() >= 2 && word.startsWith("{") && word.endsWith("}")) {
                 String inner = word.substring(1, word.length() - 1).trim();
                 String[] words = inner.indexOf('{') >= 0 ? new String[]{""} : words(inner);

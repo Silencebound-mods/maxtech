@@ -355,7 +355,7 @@ public final class ScreenWorker
         DisplaySettings settings = host.settings();
         if (settings.custom()) {
             // A custom display reads its template instead of the source underneath.
-            template = new TemplateReader(Templates.parse(settings.template()), templateWiring);
+            template = new TemplateReader(Templates.slots(settings.template()), templateWiring);
             tagTotals = new long[tags.size()];
             if (!tags.isEmpty()) {
                 watchTag(network);

@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- Display layout script, the advanced mode of "Edit as text": lines place widgets (big number, progress, light, gauge, ring, sparkline, icon, grid, table, stacked bar, ETA, histogram, ticker, bar, text) in `row:` and `columns` blocks, with the template editor's placeholders, limits, autocomplete and live preview.
 - Curios compat on 1.21.1 again: the restock belt, wireless terminal, crafting tablet, logic remote, pocket uplink and portable cell work from Curios' belt and charm slots (Curios 9.6.1 or later).
 - Network bridges reach AE2 (19.2.20 or later) and Refined Storage (2.0.9 or later) networks on 1.21.1 again.
 - Controllers are a CC: Tweaked peripheral on 1.21.1 again (CC: Tweaked 1.122.0), behind the `computercraft.enabled` switch.

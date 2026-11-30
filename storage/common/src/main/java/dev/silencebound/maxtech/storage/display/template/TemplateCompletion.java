@@ -29,7 +29,9 @@ public final class TemplateCompletion {
         /** An item id, or a tag id after {@code #}. */
         ITEM_OR_TAG,
         /** One of {@link Context#choices()}. */
-        WORD
+        WORD,
+        /** A layout script's widget keyword (or {@code row:}, {@code columns}) at a line's or part's start. */
+        KEYWORD
     }
 
     /**
@@ -83,6 +85,59 @@ public final class TemplateCompletion {
             case "eta" -> index == 1 ? word(prefix, wordStart, List.of("full", "empty")) : Context.NONE;
             case "jobs" -> index == 1 ? word(prefix, wordStart, List.of("running")) : Context.NONE;
             case "alarms" -> index == 1 ? word(prefix, wordStart, List.of("count")) : Context.NONE;
+            default -> Context.NONE;
+        };
+    }
+
+    /**
+     * What the word before {@code cursor} in the layout script {@code text} completes: inside braces the placeholders
+     * (a text or ticker widget's braces also take the tags), else a widget keyword where one starts (the line's start,
+     * after {@code row:} or {@code |}), an item id after {@code icon}, {@code grid} or {@code table}, a count after
+     * {@code columns}.
+     */
+    public static Context atScript(String text, int cursor) {
+        int end = Math.clamp(cursor, 0, text.length());
+        int lineStart = text.lastIndexOf('\n', end - 1) + 1;
+        String before = text.substring(lineStart, end);
+        Context inBraces = at(text, end);
+        String stripped = before.stripLeading();
+        int indent = before.length() - stripped.length();
+        boolean row = stripped.regionMatches(true, 0, "row:", 0, 4);
+        int partStart = row ? 4 : 0;
+        int bar = stripped.lastIndexOf('|');
+        if (bar >= 0 && row) {
+            partStart = bar + 1;
+        }
+        String part = stripped.substring(Math.min(partStart, stripped.length()));
+        String body = part.stripLeading();
+        boolean freeText = body.regionMatches(true, 0, "text ", 0, 5) || body.regionMatches(true, 0, "ticker ", 0, 7);
+        if (inBraces.need() != Need.NONE) {
+            return inBraces.need() == Need.NAME && !freeText
+                    ? new Context(Need.INNER_NAME, inBraces.prefix(), inBraces.start(), List.of(), false)
+                    : inBraces;
+        }
+        int bodyAt = lineStart + indent + partStart + (part.length() - body.length());
+        int space = body.indexOf(' ');
+        if (space < 0) {
+            List<String> words = new ArrayList<>(LayoutScript.WIDGETS);
+            if (!row && indent == 0) {
+                words.add("row:");
+                words.add("columns");
+            }
+            return new Context(Need.KEYWORD, body, bodyAt, words, false);
+        }
+        String name = body.substring(0, space).toLowerCase(Locale.ROOT);
+        int wordStart = end;
+        while (wordStart > lineStart && !Character.isWhitespace(text.charAt(wordStart - 1))) {
+            wordStart--;
+        }
+        String prefix = text.substring(wordStart, end);
+        boolean second = body.indexOf(' ', space + 1) < 0;
+        return switch (name) {
+            case "icon" -> second ? new Context(Need.ITEM, prefix, wordStart, List.of(), false) : Context.NONE;
+            case "grid", "table" ->
+                prefix.startsWith("{") ? Context.NONE : new Context(Need.ITEM, prefix, wordStart, List.of(), false);
+            case "columns" -> word(prefix, wordStart, List.of("1", "2", "3", "4"));
             default -> Context.NONE;
         };
     }

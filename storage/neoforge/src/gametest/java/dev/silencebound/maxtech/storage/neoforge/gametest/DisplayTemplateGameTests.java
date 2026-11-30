@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.display.DisplayTemplateUpdate;
 import dev.silencebound.maxtech.storage.display.DisplayTextSave;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
+import dev.silencebound.maxtech.storage.display.template.LayoutScript;
 import dev.silencebound.maxtech.storage.display.template.TemplateReader;
 import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.storage.display.template.Templates;
@@ -445,5 +446,63 @@ final class DisplayTemplateGameTests {
         Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("minecraft:air"));
         helper.assertTrue(Items.AIR.equals(item) && !Templates.isItem("minecraft:air"), "air counts as an item");
         helper.succeed();
+    }
+
+    /**
+     * A layout script saves through the same menu path, is kept across the settings codecs, runs on a live network (the
+     * placeholders of its widgets are the slots the server reads and sends) and goes back to the preset like a
+     * template; a script with a problem is refused with its reason.
+     */
+    static void script(GameTestHelper helper) {
+        String script = "#script\nrow: icon diamond | big {count cobblestone}\ncolumns 2\n  gauge {count cobblestone} 1k\n"
+                + "  ring {bytes percent}";
+        DisplayPanelBlockEntity panel = DisplayGameTests.poweredPanel(helper,
+                DisplaySettings.DEFAULT.withSource(DisplaySourceKind.ITEM_COUNT).withItem(COBBLE));
+        ServerPlayer editor = DisplayGameTests.editor(helper, "template_script", NetworkGameTests.at(3), panel);
+        List<DisplayGameTests.Sent> sent = DisplayGameTests.collect(helper, editor);
+        long chunk = DisplayGameTests.chunk(helper, NetworkGameTests.at(3));
+        helper.startSequence().thenWaitUntil(() -> helper
+                .assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running"))
+                .thenExecute(() -> {
+                    LayoutScript parsed = Templates.parseScript(script);
+                    helper.assertTrue(parsed.ok(), "the script: " + parsed.problems());
+                    helper.assertValueEqual(DisplayTemplateSave.save(editor, 7, script), DisplayTextSave.Result.SAVED,
+                            "the save");
+                    helper.assertValueEqual(panel.settings().template(), script, "the saved script");
+                    helper.assertTrue(panel.settings().custom(), "the display is not custom");
+                    var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+                    Tag saved = DisplaySettings.CODEC.encodeStart(ops, panel.settings()).getOrThrow();
+                    helper.assertValueEqual(DisplaySettings.CODEC.parse(ops, saved).getOrThrow().template(), script,
+                            "the script after a save and load");
+                    NetworkGameTests.insert(panel.network(), COBBLE, 100);
+                    DisplayViewers.watch(helper.getLevel(), editor, chunk);
+                }).thenWaitUntil(() -> helper.assertFalse(updates(sent, panel).isEmpty(), "no update"))
+                .thenExecute(() -> {
+                    TemplateReader reader = Objects.requireNonNull(panel.worker().template(), "no reader");
+                    helper.assertValueEqual(reader.size(), 3, "slots read");
+                    long[] values = Objects.requireNonNull(panel.worker().sentTemplateValues(), "nothing sent");
+                    helper.assertValueEqual(values[0], 100L, "the big number");
+                    helper.assertValueEqual(values[1], 100L, "the gauge");
+                    NetworkGameTests.insert(panel.network(), COBBLE, 150);
+                }).thenWaitUntil(() -> {
+                    long[] values = panel.worker().sentTemplateValues();
+                    helper.assertTrue(values != null && values[0] == 250 && values[1] == 250,
+                            "the counts after more cobblestone");
+                }).thenIdle(1).thenExecute(() -> {
+                    helper.assertValueEqual(DisplayTemplateSave.save(editor, 7, "#script\n  big 1"),
+                            DisplayTextSave.Result.INVALID, "a script with a bad indent");
+                    DisplayTemplateReply reply = last(helper, sent);
+                    helper.assertFalse(reply.saved(), "a refused script says saved");
+                    Component reason = Component.translatable(TemplateTexts.REFUSED_PROBLEM,
+                            TemplateTexts.problem(new DisplayTemplate.Problem(2, 1, LayoutScript.BAD_INDENT, "")));
+                    helper.assertValueEqual(reply.reason(), reason, "the reason");
+                    helper.assertValueEqual(panel.settings().template(), script, "the script after the refusal");
+                }).thenIdle(1).thenExecute(() -> {
+                    helper.assertTrue(menu(editor).clickMenuButton(editor, DisplayMenu.BACK_TO_PRESET),
+                            "back to preset refused");
+                    helper.assertValueEqual(panel.settings().template(), "", "the template after the reset");
+                    helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ITEM_COUNT,
+                            "the source after the reset");
+                }).thenSucceed();
     }
 }
