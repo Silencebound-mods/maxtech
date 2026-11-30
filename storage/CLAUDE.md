@@ -17,7 +17,7 @@ Rules for the Storage addon (`maxtech_storage`). The root `CLAUDE.md` holds the 
 - Storage networks are limited by channels (1 device = 1 channel along its route; cable, hub and root-link capacities), counted on topology changes only, never per transfer or tick. Access is instant; only port and bus speed limit automation. One controller per network; a second one goes on standby.
 - Storage network: intern keys to int IDs, primitive maps only, palette-based cell persistence, delta sync to terminals, snapshot reads. See `storage/PRD.md` §7.2. Never store `ItemStack` objects in the index or serialise full stacks per slot.
 - Storage cell types go through the `CellType` registry; item/fluid/universal/void/creative in v1. Type limits are per-cell and config-gated (off by default); never bake a type cap into the data model.
-- AE2/RS bridges are a 1.0 requirement (M7b); they are not in main on 1.21.1 yet and return as normal compat. Bridge code lives in `storage.compat.<modid>` and follows the optional-dependency rules; bridges are read-through views, never copies of foreign storage.
+- AE2/RS bridges are a 1.0 requirement (M7b). Bridge code lives in `storage.compat.<modid>` and follows the optional-dependency rules; bridges are read-through views, never copies of foreign storage.
 
 ## Autocrafting
 

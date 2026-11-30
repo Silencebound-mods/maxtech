@@ -1,7 +1,7 @@
 # PRD: MaxTech Lib and Storage — Minecraft NeoForge mods
 
-**Target:** Minecraft 26.1.2, Java 25 — **NeoForge 26.1.2.x** (latest 26.1.2 build; 26.1.2.95+ known good), Gradle 9.4+. NeoForge-only, structured so a Fabric port is a bounded task later.
-**Version note:** staying on 26.1.2 for v1 (decided). 26.2/26.3 exist and 26.2+ adds a Vulkan backend; a port is a post-v1 task. Keep rendering code behind Blaze3D APIs (no raw GL) so the port stays cheap.
+**Target:** Minecraft 1.21.1, Java 21 — **NeoForge 21.1.x** (21.1.268), Gradle 9.4+. NeoForge-only, structured so a Fabric port is a bounded task later.
+**Version note:** 1.21.1 is the main version for v1 (owner, 2026-11-29, for the compat mods that exist only there). The code was written for 26.1.2 first; internal `shim` packages keep the 26.1 names so a later move to 26.x stays cheap. Keep rendering code behind Blaze3D APIs (no raw GL) so that port stays cheap too.
 **Status:** Draft v1
 **Owner:** Silencebound
 **License:** LGPL-3.0-only for both mods, code and assets (decided 2026-10-15). Addon authors may depend on the api jar freely; free to use in any modpack.
@@ -80,7 +80,7 @@ Each mod ships as one NeoForge jar. Lib additionally publishes an `-api` jar.
 - **Semantic versioning per mod, independent releases.** Lib: `MAJOR.MINOR.PATCH`; api jar version tracks Lib. Storage uses internal Lib packages, so each Storage release pins exactly one Lib minor in its `neoforge.mods.toml` (e.g. `[0.9,0.10)`); third-party addons on the api jar may declare a wider range.
 - Breaking `api` change → Lib MAJOR bump; addons re-release only if they need the new version.
 - Each mod has its own changelog and tag (`lib-v0.2.0`, `storage-v0.9.1`). CI publishes per-mod jars to CurseForge/Modrinth.
-- Minecraft version support: one MC version line at a time (26.1.2 for v1); port when a new line stabilises.
+- Minecraft version support: one MC version line at a time (1.21.1 for v1); port when a new line stabilises.
 - **Repository:** public GitHub repo `Silencebound/maxtech` (all MaxTech mods as folders). CI via GitHub Actions on GitHub-hosted runners.
 
 ### 5.9 Code quality
