@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.display.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayView;
@@ -52,11 +52,11 @@ final class ScreenIcon {
         Object basis;
         if (settings.source() == DisplaySourceKind.ITEM_COUNT
                 || (settings.source() == DisplaySourceKind.TAG_COUNT && settings.style().pinIcon())) {
-            StackKey set = settings.item().orElse(null);
-            if (!(set instanceof ItemKey)) {
+            KindKey<?> set = settings.item().orElse(null);
+            if (set == null || !(set.key() instanceof ItemKey item)) {
                 return null;
             }
-            basis = set;
+            basis = item;
         } else if (settings.source() == DisplaySourceKind.TAG_COUNT) {
             basis = view.held();
             if (view.held().isEmpty()) {

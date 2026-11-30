@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.display.material;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
 import dev.silencebound.maxtech.storage.crafting.job.QueueBackgroundCrafting;
@@ -111,7 +112,7 @@ public final class MaterialFeed implements RowFeed, KeyListener {
     }
 
     @Override
-    public void keyChanged(StackKey key, long total) {
+    public void keyChanged(KindKey<?> key, long total) {
         screen.rowsChanged();
     }
 

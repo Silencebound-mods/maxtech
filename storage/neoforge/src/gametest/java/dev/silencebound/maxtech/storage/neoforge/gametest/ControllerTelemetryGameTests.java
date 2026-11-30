@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.controller.module.TelemetryRecorder;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.network.NetworkHistory;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -79,7 +80,7 @@ public final class ControllerTelemetryGameTests {
                 helper.assertValueEqual(device.energyInput().insert(800, transaction), 800, "FE in");
                 transaction.commit();
             }
-            helper.assertTrue(history(helper, core).track(COBBLE), "tracked");
+            helper.assertTrue(history(helper, core).track(StorageKeys.of(COBBLE)), "tracked");
             NetworkState network = NetworkGameTests.state(helper, core);
             helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 64), 64L, "insert");
             helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 64), 64L, "insert");
@@ -98,7 +99,7 @@ public final class ControllerTelemetryGameTests {
             helper.assertValueEqual(sum(values, count), 800L, "FE fed in");
             count = history.read(NetworkHistory.Series.ITEMS, values);
             helper.assertValueEqual(values[count - 1], 128L, "items now");
-            count = history.readKey(COBBLE, values);
+            count = history.readKey(StorageKeys.of(COBBLE), values);
             helper.assertValueEqual(values[count - 1], 128L, "tracked key now");
             helper.assertValueEqual(values[0], -1L, "before it was tracked");
             // Display screens get the same history: the newest stored-FE point is the newest sample.
@@ -126,8 +127,9 @@ public final class ControllerTelemetryGameTests {
                     "longs held");
             StackKey dirt = ItemKey.of(Items.DIRT);
             StackKey stone = ItemKey.of(Items.STONE);
-            helper.assertTrue(recorder.track(COBBLE) && recorder.track(dirt), "two keys");
-            helper.assertTrue(!recorder.track(stone), "a third key is refused");
+            helper.assertTrue(recorder.track(StorageKeys.of(COBBLE)) && recorder.track(StorageKeys.of(dirt)),
+                    "two keys");
+            helper.assertTrue(!recorder.track(StorageKeys.of(stone)), "a third key is refused");
             for (int i = 0; i < 20; i++) {
                 NetworkGameTests.power(helper, core, 1);
                 recorder.sample(network, i);
@@ -139,9 +141,9 @@ public final class ControllerTelemetryGameTests {
             recorder.read(NetworkHistory.Series.ENERGY_STORED, stored);
             helper.assertValueEqual(stored[7] - stored[0], 7L, "the newest eight, oldest first");
             helper.assertValueEqual(recorder.lastSampleTime(), 19L, "last sample");
-            recorder.untrack(dirt);
-            helper.assertValueEqual(recorder.readKey(dirt, values), 0, "untracked key");
-            helper.assertTrue(recorder.track(stone), "room again");
+            recorder.untrack(StorageKeys.of(dirt));
+            helper.assertValueEqual(recorder.readKey(StorageKeys.of(dirt), values), 0, "untracked key");
+            helper.assertTrue(recorder.track(StorageKeys.of(stone)), "room again");
             helper.assertValueEqual(recorder.trackedKeys(), 2, "two keys");
         }).thenSucceed();
     }

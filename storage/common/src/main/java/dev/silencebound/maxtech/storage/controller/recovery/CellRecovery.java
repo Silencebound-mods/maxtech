@@ -1,6 +1,5 @@
 package dev.silencebound.maxtech.storage.controller.recovery;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
@@ -47,9 +46,8 @@ public final class CellRecovery {
         CellStorage storage = CellStorage.get(level.getServer());
         ControllerBlockEntity core = home(level, storage, id);
         return core != null && storage.takeAll(id, (key, amount) -> {
-            StackKey stack = StorageKeys.stack(key);
-            if (stack != null) {
-                core.voided(stack, amount);
+            if (StorageKeys.movable(key)) {
+                core.voided(key, amount);
             }
         });
     }

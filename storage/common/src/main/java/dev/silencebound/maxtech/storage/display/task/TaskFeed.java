@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.display.task;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.crafting.job.JobEvents;
 import dev.silencebound.maxtech.storage.display.RowFeed;
@@ -8,6 +9,7 @@ import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
@@ -33,7 +35,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
     private final Runnable goalWatcher = this::goalsMoved;
     private @Nullable NetworkState bound;
     private @Nullable String key;
-    private final ObjectArrayList<StackKey> listened = new ObjectArrayList<>();
+    private final ObjectArrayList<KindKey<?>> listened = new ObjectArrayList<>();
     private boolean watchesDevices;
     private boolean watchesJobs;
     private boolean watchesResearch;
@@ -114,7 +116,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
                 case ITEM_COUNT -> {
                     Optional<Item> item = task.goal().item();
                     if (item.isPresent()) {
-                        StackKey stack = ItemKey.of(item.get());
+                        KindKey<?> stack = StorageKeys.of(ItemKey.of(item.get()));
                         if (!listened.contains(stack)) {
                             listened.add(stack);
                             network.listenKey(stack, this);
@@ -171,7 +173,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
     }
 
     @Override
-    public void keyChanged(StackKey stack, long total) {
+    public void keyChanged(KindKey<?> stack, long total) {
         goalsMoved();
     }
 

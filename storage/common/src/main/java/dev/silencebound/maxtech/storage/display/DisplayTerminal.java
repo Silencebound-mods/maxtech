@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.display;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
@@ -52,7 +51,7 @@ public final class DisplayTerminal {
     /** The item a screen with {@code settings} shows on its own, or null when it shows anything else. */
     public static @Nullable ItemKey item(DisplaySettings settings) {
         return settings.source() == DisplaySourceKind.ITEM_COUNT && settings.item().isPresent()
-                && settings.item().get() instanceof ItemKey key ? key : null;
+                && settings.item().get().key() instanceof ItemKey key ? key : null;
     }
 
     /** Whether {@code stack} is the item a screen with {@code settings} shows; both sides. */

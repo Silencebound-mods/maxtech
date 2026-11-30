@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -16,5 +16,5 @@ public interface ItemMoveListener {
      * {@code amount} of {@code key} went into the network (positive) or out of it (negative) through {@code device}, or
      * through a player's own operation at a terminal when {@code device} is null.
      */
-    void itemsMoved(StackKey key, long amount, @Nullable NetworkDevice device);
+    void itemsMoved(KindKey<?> key, long amount, @Nullable NetworkDevice device);
 }

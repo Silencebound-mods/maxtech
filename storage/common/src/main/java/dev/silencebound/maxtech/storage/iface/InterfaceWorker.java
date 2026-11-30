@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.iface;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
@@ -272,7 +273,7 @@ public final class InterfaceWorker {
     }
 
     /** Only pending slots' keys are listened to, so any change may let a slot move. */
-    private void keyChanged(StackKey key, long total) {
+    private void keyChanged(KindKey<?> key, long total) {
         if (!running) {
             link.wake(task);
         }

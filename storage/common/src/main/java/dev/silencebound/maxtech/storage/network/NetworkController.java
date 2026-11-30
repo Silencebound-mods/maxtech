@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -129,7 +129,7 @@ public interface NetworkController {
      * its recovery bin for a while. Called after the commit, on the server thread, possibly every tick: no more than a
      * map update. Does nothing by default.
      */
-    default void voided(StackKey key, long amount) {
+    default void voided(KindKey<?> key, long amount) {
     }
 
     /**

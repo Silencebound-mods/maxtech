@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.controller.recorder;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.module.LedgerBook;
 import dev.silencebound.maxtech.storage.network.MoveWatcher;
@@ -36,7 +36,7 @@ public final class LedgerRecorder implements MoveWatcher {
     }
 
     private final Host host;
-    private LedgerBook<StackKey> book = new LedgerBook<>();
+    private LedgerBook<KindKey<?>> book = new LedgerBook<>();
     private @Nullable NetworkState bound;
     /** Counts every change to the book, so views know when to send it again. Not saved. */
     private int version;
@@ -70,7 +70,7 @@ public final class LedgerRecorder implements MoveWatcher {
     }
 
     @Override
-    public void moved(StackKey key, long amount, @Nullable UUID player, long gameTime) {
+    public void moved(KindKey<?> key, long amount, @Nullable UUID player, long gameTime) {
         if (!host.records()) {
             return;
         }
@@ -82,7 +82,7 @@ public final class LedgerRecorder implements MoveWatcher {
     }
 
     /** The book with old days dropped; for the views and info lines. */
-    public LedgerBook<StackKey> book() {
+    public LedgerBook<KindKey<?>> book() {
         book.expire(Math.floorDiv(host.gameTime(), LedgerBook.TICKS_PER_DAY),
                 StorageServerConfig.LEDGER_DAYS.getAsInt());
         return book;
@@ -96,17 +96,17 @@ public final class LedgerRecorder implements MoveWatcher {
     /**
      * The busiest keys of the kept days for {@code player}, or summed over everyone with null; at most {@code limit}.
      */
-    public List<LedgerBook.Row<StackKey>> totals(int limit, @Nullable UUID player) {
+    public List<LedgerBook.Row<KindKey<?>>> totals(int limit, @Nullable UUID player) {
         return book().totals(limit, player);
     }
 
     /** The book to save. */
-    public LedgerBook<StackKey> saved() {
+    public LedgerBook<KindKey<?>> saved() {
         return book;
     }
 
     /** Replaces the book with a loaded or handed-over one. */
-    public void load(LedgerBook<StackKey> loaded) {
+    public void load(LedgerBook<KindKey<?>> loaded) {
         book = loaded;
         version++;
     }
@@ -115,7 +115,7 @@ public final class LedgerRecorder implements MoveWatcher {
      * Adds every row of {@code other} (a merged controller's, or an old ledger module's) to this book, within the
      * config's days and rows; see {@link LedgerBook#merge}.
      */
-    public void merge(LedgerBook<StackKey> other) {
+    public void merge(LedgerBook<KindKey<?>> other) {
         if (other.rows() == 0 && other.unrecorded() == 0) {
             return;
         }
@@ -126,9 +126,9 @@ public final class LedgerRecorder implements MoveWatcher {
     }
 
     /** Takes the book out (a handover or merge): this ledger is empty afterwards and hears nothing. */
-    public LedgerBook<StackKey> takeAll() {
+    public LedgerBook<KindKey<?>> takeAll() {
         bind(null);
-        LedgerBook<StackKey> out = book;
+        LedgerBook<KindKey<?>> out = book;
         book = new LedgerBook<>();
         version++;
         return out;

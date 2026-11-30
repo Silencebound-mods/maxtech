@@ -36,6 +36,7 @@ import dev.silencebound.maxtech.storage.energy.EnergyCellBlockEntity;
 import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.network.NetworkNames;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
@@ -289,7 +290,7 @@ public final class ControllerClusterGameTests {
                     ControllerBlockEntity primary = NetworkGameTests.controllerEntity(helper, core);
                     NetworkGameTests.power(helper, core, 25_000);
                     helper.assertValueEqual(primary.rename("Kept Vault"), NetworkNames.Renamed.DONE, "renamed");
-                    primary.voided(COBBLE, 5);
+                    primary.voided(StorageKeys.of(COBBLE), 5);
                     helper.getLevel().destroyBlock(helper.absolutePos(core), true);
                     helper.assertFalse(dropsCarryState(helper, core), "the broken primary's item is plain");
                 }).thenWaitUntil(() -> {
@@ -355,7 +356,7 @@ public final class ControllerClusterGameTests {
                             NetworkNames.Renamed.DONE, "A named");
                     helper.assertValueEqual(NetworkGameTests.controllerEntity(helper, b).rename("Beta Net"),
                             NetworkNames.Renamed.DONE, "B named");
-                    NetworkGameTests.controllerEntity(helper, b).voided(COBBLE, 7);
+                    NetworkGameTests.controllerEntity(helper, b).voided(StorageKeys.of(COBBLE), 7);
                     helper.setBlock(gap, ControllerContent.CONTROLLER.get());
                 }).thenWaitUntil(() -> {
                     ControllerBlockEntity primary = block(helper, a);

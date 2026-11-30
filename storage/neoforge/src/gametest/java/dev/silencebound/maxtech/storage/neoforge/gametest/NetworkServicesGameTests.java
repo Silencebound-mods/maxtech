@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
@@ -27,6 +28,7 @@ import dev.silencebound.maxtech.storage.mail.MailData;
 import dev.silencebound.maxtech.storage.mail.MailService;
 import dev.silencebound.maxtech.storage.mail.ServiceBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -113,8 +115,9 @@ public final class NetworkServicesGameTests {
         return today(helper, ledger.book(), player, key);
     }
 
-    private static long[] today(GameTestHelper helper, LedgerBook<StackKey> book, UUID player, StackKey key) {
-        return book.dayTotals(player, key, Math.floorDiv(helper.getLevel().getGameTime(), LedgerBook.TICKS_PER_DAY));
+    private static long[] today(GameTestHelper helper, LedgerBook<KindKey<?>> book, UUID player, StackKey key) {
+        return book.dayTotals(player, StorageKeys.of(key),
+                Math.floorDiv(helper.getLevel().getGameTime(), LedgerBook.TICKS_PER_DAY));
     }
 
     /**
@@ -186,7 +189,8 @@ public final class NetworkServicesGameTests {
                 }).thenIdle(2).thenExecute(() -> {
                     LedgerRecorder recorder = ledger(helper, module);
                     helper.assertValueEqual(today(helper, recorder, DIRT)[1], 5L, "dirt out");
-                    helper.assertValueEqual(recorder.totals(10, null).get(0).key(), COBBLE, "busiest first");
+                    helper.assertValueEqual(recorder.totals(10, null).get(0).key(), StorageKeys.of(COBBLE),
+                            "busiest first");
                     List<RecordsView.LedgerView> views = RecordsView
                             .build(NetworkGameTests.controllerEntity(helper, core), alice, RecordsView.LEDGER).ledger()
                             .views();
@@ -202,7 +206,7 @@ public final class NetworkServicesGameTests {
                     ControllerBlockEntity copy = new ControllerBlockEntity(entity.getBlockPos(),
                             entity.getBlockState());
                     copy.loadCustomOnly(saved, helper.getLevel().registryAccess());
-                    LedgerBook<StackKey> book = copy.recorders().ledger().saved();
+                    LedgerBook<KindKey<?>> book = copy.recorders().ledger().saved();
                     long[] cobble = today(helper, book, LedgerBook.AUTOMATION, COBBLE);
                     helper.assertValueEqual(cobble[0], 64L, "in after a reload");
                     helper.assertValueEqual(cobble[1], 10L, "out after a reload");

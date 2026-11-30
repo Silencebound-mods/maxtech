@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.controller.module;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.misc.ComponentInputs;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
 import dev.silencebound.maxtech.storage.network.ClusterNode;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -46,13 +47,13 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     private static final String CORE = "core";
     private static final String ALARM = "alarm";
     private static final String LEDGER = "ledger";
-    private static final Codec<LedgerBook<StackKey>> LEDGER_CODEC = LedgerBook.codec(StackKey.CODEC);
+    private static final Codec<LedgerBook<KindKey<?>>> LEDGER_CODEC = LedgerBook.codec(StorageKeys.CODEC);
 
     private long core = NO_CORE;
     /** An old alarm module's settings not yet moved into a controller; null once moved, and for other kinds. */
     private @Nullable AlarmSettings oldAlarm;
     /** An old ledger module's book not yet moved into a controller; null once moved, and for other kinds. */
-    private @Nullable LedgerBook<StackKey> oldLedger;
+    private @Nullable LedgerBook<KindKey<?>> oldLedger;
 
     public ExpansionBlockEntity(BlockPos pos, BlockState state) {
         super(ExpansionContent.EXPANSION_BLOCK_ENTITY.get(), pos, state);
@@ -79,8 +80,8 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
     }
 
     /** The old ledger module's book, given up: null afterwards, and for other kinds. Server side. */
-    public @Nullable LedgerBook<StackKey> takeOldLedger() {
-        LedgerBook<StackKey> book = oldLedger;
+    public @Nullable LedgerBook<KindKey<?>> takeOldLedger() {
+        LedgerBook<KindKey<?>> book = oldLedger;
         if (book != null) {
             oldLedger = null;
             setChanged();
@@ -224,7 +225,7 @@ public final class ExpansionBlockEntity extends StorageDeviceBlockEntity impleme
         if (settings != null) {
             output.store(ALARM, AlarmSettings.CODEC, settings);
         }
-        LedgerBook<StackKey> book = oldLedger;
+        LedgerBook<KindKey<?>> book = oldLedger;
         if (book != null) {
             output.store(LEDGER, LEDGER_CODEC, book);
         }

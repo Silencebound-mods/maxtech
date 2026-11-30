@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.display.template.TemplateReader;
 import dev.silencebound.maxtech.storage.display.template.TemplateTexts;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
@@ -109,7 +110,8 @@ final class DisplayTemplateGameTests {
                     helper.assertValueEqual(panel.settings().template(), "", "the template after the reset");
                     helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ITEM_COUNT,
                             "the source after the reset");
-                    helper.assertValueEqual(panel.settings().item(), Optional.of(COBBLE), "the item after the reset");
+                    helper.assertValueEqual(panel.settings().item(), Optional.of(StorageKeys.of(COBBLE)),
+                            "the item after the reset");
                     helper.assertFalse(menu(editor).clickMenuButton(editor, DisplayMenu.BACK_TO_PRESET),
                             "back to preset on a display that is not custom");
                 }).thenIdle(1).thenExecute(() -> {

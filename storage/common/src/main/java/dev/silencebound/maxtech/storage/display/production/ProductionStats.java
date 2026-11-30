@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.display.production;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.iface.InterfaceDevice;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
@@ -133,22 +134,22 @@ public final class ProductionStats implements ItemMoveListener {
         if (stats == null) {
             stats = new ProductionStats(network.level());
             ALL.put(network, stats);
-            network.listenItemMoves(null, stats);
+            network.listenItemMoves((KindKey<?>) null, stats);
         }
         return stats;
     }
 
     @Override
-    public void itemsMoved(StackKey key, long amount, @Nullable NetworkDevice device) {
-        if (amount == 0 || !(key instanceof ItemKey)) {
+    public void itemsMoved(KindKey<?> key, long amount, @Nullable NetworkDevice device) {
+        if (amount == 0 || !(key.key() instanceof ItemKey item)) {
             return;
         }
         long now = level.getGameTime();
         long moved = Math.abs(amount);
         if (amount > 0) {
-            in.add(key, moved, now);
+            in.add(item, moved, now);
         } else {
-            out.add(key, moved, now);
+            out.add(item, moved, now);
         }
         // Ports and interfaces sharing a label are a machine pool; no other device's moves make a group.
         if (device instanceof PortDevice || device instanceof InterfaceDevice) {

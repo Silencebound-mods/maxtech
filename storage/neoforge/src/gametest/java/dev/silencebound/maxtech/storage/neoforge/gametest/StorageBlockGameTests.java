@@ -275,7 +275,7 @@ public final class StorageBlockGameTests {
     private static long binned(ControllerBlockEntity core, StackKey key, long now) {
         long sum = 0;
         for (RecoveryBin.Row row : core.recovery().rows(now)) {
-            if (row.key().equals(key)) {
+            if (row.key().key().equals(key)) {
                 sum += row.amount();
             }
         }

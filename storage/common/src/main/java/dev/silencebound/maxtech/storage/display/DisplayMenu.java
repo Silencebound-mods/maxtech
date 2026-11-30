@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardSync;
@@ -275,7 +276,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         DisplayDevice current = device;
         if (current != null) {
             ItemStack shown = current.settings().item()
-                    .map(key -> key instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY)
+                    .map(key -> key.key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY)
                     .orElse(ItemStack.EMPTY);
             if (!ItemStack.isSameItemSameComponents(shown, ghost.getItem(0))) {
                 ghost.setItem(0, shown);
@@ -356,7 +357,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     }
 
     private static Optional<TagKey<Item>> nextTag(DisplaySettings settings) {
-        if (settings.item().isEmpty() || !(settings.item().get() instanceof ItemKey key)) {
+        if (settings.item().isEmpty() || !(settings.item().get().key() instanceof ItemKey key)) {
             return Optional.empty();
         }
         List<TagKey<Item>> tags = ConditionMenu.tags(key.item());
@@ -400,7 +401,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
     private static void setItem(DisplayDevice device, ItemStack stack) {
         DisplaySettings settings = device.settings();
         if (stack.isEmpty()) {
-            device.applySettings(settings.withItem(null).withTag(null));
+            device.applySettings(settings.withItem((KindKey<?>) null).withTag(null));
             return;
         }
         List<TagKey<Item>> tags = ConditionMenu.tags(stack.getItem());
@@ -454,7 +455,7 @@ public final class DisplayMenu extends AbstractContainerMenu implements LabelMen
         }
 
         private static int tagIndex(DisplaySettings settings) {
-            return settings.item().isPresent() && settings.item().get() instanceof ItemKey key
+            return settings.item().isPresent() && settings.item().get().key() instanceof ItemKey key
                     && settings.tag().isPresent() ? ConditionMenu.tags(key.item()).indexOf(settings.tag().get()) : -1;
         }
 

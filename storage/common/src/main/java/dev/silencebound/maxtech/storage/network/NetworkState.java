@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.network;
 
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.crafting.job.CraftLimits;
 import dev.silencebound.maxtech.storage.history.HistoryClaims;
 
@@ -297,9 +299,10 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     private final ObjectArrayList<MoveWatcher> moveWatchers = new ObjectArrayList<>(0);
     /**
      * Logic's listeners for committed moves of one key (M7L2 item moves); usually empty, so an operation pays two
-     * emptiness checks and nothing else.
+     * emptiness checks and nothing else. Keyed by the key inside the kind key ({@link KindKey#key()}): kinds have key
+     * types of their own, and hashing an item key alone is cheaper than the kind key record.
      */
-    private final Object2ObjectOpenHashMap<StackKey, ObjectArrayList<ItemMoveListener>> itemMoveListeners = new Object2ObjectOpenHashMap<>(
+    private final Object2ObjectOpenHashMap<Object, ObjectArrayList<ItemMoveListener>> itemMoveListeners = new Object2ObjectOpenHashMap<>(
             0);
     /** Logic's listeners for committed moves of any key (an item tag, or any item); usually empty. */
     private final ObjectArrayList<ItemMoveListener> anyMoveListeners = new ObjectArrayList<>(0);
@@ -360,10 +363,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             @Override
             public void voided(KindKey<?> key, long amount) {
                 NetworkController controller = activeController();
-                StackKey stack = StorageKeys.stack(key);
                 // An ad-hoc network has no recovery bin; the overflow is gone as before.
-                if (controller != null && stack != null) {
-                    controller.voided(stack, amount);
+                if (controller != null && StorageKeys.movable(key)) {
+                    controller.voided(key, amount);
                 }
             }
         };
@@ -395,15 +397,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
 
     /** Tells the observer that a device moved {@code amount} of {@code key} (a port), after its commit. */
     public void transferred(KindKey<?> key, long amount) {
-        StackKey stack = StorageKeys.stack(key);
-        if (stack != null) {
-            transferred(stack, amount);
-        }
-    }
-
-    /** {@link #transferred(KindKey, long)} for a stack key; an adapter until KindKey part e. */
-    public void transferred(StackKey key, long amount) {
-        if (observer != null && amount > 0) {
+        if (observer != null && amount > 0 && StorageKeys.movable(key)) {
             observer.transferred(key, amount);
         }
     }
@@ -1802,7 +1796,7 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         linksDirty = true;
         // After the device's own providers are indexed, so the first call sees the full total.
         for (int i = 0; i < link.listeners.size(); i++) {
-            StackKey key = link.listenedKeys.get(i);
+            KindKey<?> key = link.listenedKeys.get(i);
             link.listeners.get(i).keyChanged(key, index.amount(key));
         }
         refreshControllers();
@@ -3062,16 +3056,21 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * split: the listener moves itself.
      */
     @SuppressWarnings("ReferenceEquality") // listeners are their owners' objects, compared by identity
-    public void listenItemMoves(@Nullable StackKey key, ItemMoveListener listener) {
+    public void listenItemMoves(@Nullable KindKey<?> key, ItemMoveListener listener) {
         ObjectArrayList<ItemMoveListener> list = key == null
                 ? anyMoveListeners
-                : itemMoveListeners.computeIfAbsent(key, k -> new ObjectArrayList<>(1));
+                : itemMoveListeners.computeIfAbsent(key.key(), k -> new ObjectArrayList<>(1));
         for (int i = 0; i < list.size(); i++) {
             if (list.get(i) == listener) {
                 return;
             }
         }
         list.add(listener);
+    }
+
+    /** {@link #listenItemMoves(KindKey, ItemMoveListener)} for a stack key; an adapter until KindKey part e. */
+    public void listenItemMoves(StackKey key, ItemMoveListener listener) {
+        listenItemMoves(StorageKeys.of(key), listener);
     }
 
     /** Stops telling {@code listener} about any key; nothing happens if it was not listening. */
@@ -3096,14 +3095,15 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     }
 
     /** Whether some logic listener wants committed moves of {@code key}; two emptiness checks when none listens. */
-    private boolean itemMovesWanted(StackKey key) {
-        return !anyMoveListeners.isEmpty() || (!itemMoveListeners.isEmpty() && itemMoveListeners.containsKey(key));
+    private boolean itemMovesWanted(KindKey<?> key) {
+        return !anyMoveListeners.isEmpty()
+                || (!itemMoveListeners.isEmpty() && itemMoveListeners.containsKey(key.key()));
     }
 
     /** Tells the logic listeners of {@code key} (and of every key) about one committed move. */
-    private void tellItemMoves(StackKey key, long amount, @Nullable NetworkDevice device) {
+    private void tellItemMoves(KindKey<?> key, long amount, @Nullable NetworkDevice device) {
         if (!itemMoveListeners.isEmpty()) {
-            ObjectArrayList<ItemMoveListener> list = itemMoveListeners.get(key);
+            ObjectArrayList<ItemMoveListener> list = itemMoveListeners.get(key.key());
             if (list != null) {
                 for (int i = 0; i < list.size(); i++) {
                     list.get(i).itemsMoved(key, amount, device);
@@ -3155,13 +3155,23 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * Registers a device's key listener with this network's index; see {@link DeviceLink#listen}. A logic controller
      * that reads another network's counts (M7L2 row 13) listens here directly and unlistens before it lets go.
      */
-    public void listenKey(StackKey key, KeyListener listener) {
+    public void listenKey(KindKey<?> key, KeyListener listener) {
         index.listen(key, listener);
     }
 
+    /** {@link #listenKey(KindKey, KeyListener)} for a stack key; an adapter until KindKey part e. */
+    public void listenKey(StackKey key, KeyListener listener) {
+        index.listen(StorageKeys.of(key), listener);
+    }
+
     /** Removes a device's key listener from this network's index. */
-    public void unlistenKey(StackKey key, KeyListener listener) {
+    public void unlistenKey(KindKey<?> key, KeyListener listener) {
         index.unlisten(key, listener);
+    }
+
+    /** {@link #unlistenKey(KindKey, KeyListener)} for a stack key; an adapter until KindKey part e. */
+    public void unlistenKey(StackKey key, KeyListener listener) {
+        index.unlisten(StorageKeys.of(key), listener);
     }
 
     /** Keys some device of this network listens to; for diagnostics and tests. */
@@ -3251,6 +3261,16 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
     private int lastLookedUpId = -1;
 
     /** {@link #insert} for {@code player}, who a ledger module records it for; see {@link NetworkActor}. */
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction, Player player) {
+        UUID previous = NetworkActor.begin(player);
+        try {
+            return insert(key, amount, transaction);
+        } finally {
+            NetworkActor.end(previous);
+        }
+    }
+
+    /** {@link #insert(KindKey, long, TransactionContext, Player)} for a stack key; an adapter until KindKey part e. */
     public long insert(StackKey key, long amount, TransactionContext transaction, Player player) {
         UUID previous = NetworkActor.begin(player);
         try {
@@ -3339,9 +3359,9 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 group.spendOps(1);
             }
             operations++;
-            if (!moveWatchers.isEmpty() || itemMovesWanted(stack)) {
+            if (!moveWatchers.isEmpty() || itemMovesWanted(key)) {
                 // A player's own operation carries who it was for; a device's is automation whoever set the actor.
-                moves.add(stack, insert ? moved : -moved, transfer == null ? NetworkActor.current() : null, device,
+                moves.add(key, insert ? moved : -moved, transfer == null ? NetworkActor.current() : null, device,
                         transaction);
             }
             return moved;
@@ -3366,8 +3386,8 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
                 return 0;
             }
             nested.commit();
-            if (!moveWatchers.isEmpty() || itemMovesWanted(stack)) {
-                moves.add(stack, insert ? moved : -moved, null, transfer.device(), transaction);
+            if (!moveWatchers.isEmpty() || itemMovesWanted(key)) {
+                moves.add(key, insert ? moved : -moved, null, transfer.device(), transaction);
             }
             return moved;
         }
@@ -3627,13 +3647,14 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * exactly the returned amount in the same {@code transaction} and rolls everything back if that fails, which
      * refunds the energy. {@code amount} must not be negative. Server thread only.
      */
-    public long operateBetween(NetworkDevice from, NetworkDevice to, StackKey.Kind kind, long amount,
+    public long operateBetween(NetworkDevice from, NetworkDevice to, ResourceKind<?> kind, long amount,
             TransactionContext transaction) {
         if (amount < 0) {
             throw new IllegalArgumentException("Negative amount " + amount);
         }
-        if (amount == 0 || status() != Status.ONLINE || from.deviceLink().network != this
-                || to.deviceLink().network != this) {
+        // Links carry items and fluids so far (ADR-0017): energy is no stored resource, unknown kinds never move.
+        if (amount == 0 || (kind != ResourceKinds.ITEM && kind != ResourceKinds.FLUID) || status() != Status.ONLINE
+                || from.deviceLink().network != this || to.deviceLink().network != this) {
             return 0;
         }
         FeBuffer buffer = energyBuffer();
@@ -3645,12 +3666,12 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
             throttle(from.deviceLink());
             return 0;
         }
-        boolean fluid = kind == StackKey.Kind.FLUID;
+        boolean fluid = kind == ResourceKinds.FLUID;
         int energyPercent = energyPercent();
         long affordable = OperationCost.affordable(fluid, buffer.stored(),
                 StorageServerConfig.ENERGY_PER_OPERATION.getAsLong(), StorageServerConfig.ENERGY_PER_UNIT.getAsLong(),
                 StorageServerConfig.ENERGY_FLUID_MB_PER_UNIT.getAsInt(), energyPercent);
-        long limit = Math.min(Math.min(amount, batchLimit(kind)), affordable);
+        long limit = Math.min(Math.min(amount, batchLimit(StorageKeys.stackKind(kind))), affordable);
         if (limit <= 0) {
             return 0;
         }
@@ -4102,13 +4123,13 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
      * Server thread.
      */
     private final class Moves extends SnapshotJournal<Integer> {
-        private final ObjectArrayList<StackKey> keys = new ObjectArrayList<>();
+        private final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
         private final LongArrayList amounts = new LongArrayList();
         private final ObjectArrayList<@Nullable UUID> players = new ObjectArrayList<>();
         /** The device whose operation it was; null for a player's own. */
         private final ObjectArrayList<@Nullable NetworkDevice> devices = new ObjectArrayList<>();
 
-        void add(StackKey key, long amount, @Nullable UUID player, @Nullable NetworkDevice device,
+        void add(KindKey<?> key, long amount, @Nullable UUID player, @Nullable NetworkDevice device,
                 TransactionContext transaction) {
             updateSnapshots(transaction);
             keys.add(key);

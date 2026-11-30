@@ -254,7 +254,8 @@ public final class KeptEntriesGameTests {
      */
     private static void listRoundTrip(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
-        Tag known = RecoveryBin.Row.CODEC.encodeStart(ops, new RecoveryBin.Row(0, COBBLE, 5, 7)).getOrThrow();
+        Tag known = RecoveryBin.Row.CODEC.encodeStart(ops, new RecoveryBin.Row(0, StorageKeys.of(COBBLE), 5, 7))
+                .getOrThrow();
         CompoundTag unknown = ((CompoundTag) known).copy();
         unknown.put("key", unknownKey());
         ListTag list = new ListTag();
@@ -379,8 +380,8 @@ public final class KeptEntriesGameTests {
         helper.assertValueEqual(mail.room(player, 3), 1, "room, kept mail included");
         helper.assertValueEqual(MailData.CODEC.encodeStart(ops, mail).getOrThrow(), inboxes, "mail saved back");
 
-        CompoundTag row = (CompoundTag) RecoveryBin.Row.CODEC.encodeStart(ops, new RecoveryBin.Row(0, COBBLE, 5, 7))
-                .getOrThrow();
+        CompoundTag row = (CompoundTag) RecoveryBin.Row.CODEC
+                .encodeStart(ops, new RecoveryBin.Row(0, StorageKeys.of(COBBLE), 5, 7)).getOrThrow();
         CompoundTag unknownRow = row.copy();
         unknownRow.put("key", unknownKey());
         ListTag rows = new ListTag();

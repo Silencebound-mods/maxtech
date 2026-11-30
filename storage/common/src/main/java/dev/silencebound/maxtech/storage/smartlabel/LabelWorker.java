@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.smartlabel;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.part.CableParts;
@@ -64,7 +65,7 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
     private long chunk;
     /** The players who see the chunk, kept up to date by {@link DisplayViewers} while started; empty otherwise. */
     private List<ServerPlayer> viewers = List.of();
-    private @Nullable StackKey listened;
+    private @Nullable KindKey<?> listened;
     private @Nullable SensorRef itemRef;
     private @Nullable ProviderLogic provider;
     private @Nullable GeneratorProviderBlockEntity generator;
@@ -161,14 +162,14 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
         Optional<Item> item = device.settings().item();
         itemRef = item.isPresent() ? SensorRef.item(item.get()) : null;
         if (item.isPresent()) {
-            StackKey key = ItemKey.of(item.get());
+            KindKey<?> key = StorageKeys.of(ItemKey.of(item.get()));
             listened = key;
             device.deviceLink().listen(key, this);
         }
     }
 
     private void unsubscribe() {
-        StackKey key = listened;
+        KindKey<?> key = listened;
         if (key != null) {
             device.deviceLink().unlisten(key, this);
             listened = null;
@@ -177,7 +178,7 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
     }
 
     @Override
-    public void keyChanged(StackKey key, long total) {
+    public void keyChanged(KindKey<?> key, long total) {
         if (hasViewers()) {
             wake();
         }
@@ -238,13 +239,13 @@ public final class LabelWorker implements StorageTask, KeyListener, DisplayViewe
     }
 
     private void readItem(ServerLevel level, NetworkState network, long gameTime, int interval) {
-        StackKey key = listened;
+        KindKey<?> key = listened;
         SensorRef ref = itemRef;
         if (key == null || ref == null) {
             return;
         }
         if (linked(network)) {
-            show(LabelUpdate.FROM_NETWORK, network.contents().amount(key), 0);
+            show(LabelUpdate.FROM_NETWORK, network.amount(key), 0);
         } else if (readBlock(level, gameTime, interval)) {
             show(LabelUpdate.FROM_BLOCK, reader.value(ref), 0);
         }

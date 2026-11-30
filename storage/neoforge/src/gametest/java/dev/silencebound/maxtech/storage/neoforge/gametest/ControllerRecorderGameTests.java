@@ -20,6 +20,7 @@ import dev.silencebound.maxtech.storage.controller.recorder.ControllerRecorders;
 import dev.silencebound.maxtech.storage.controller.recorder.LedgerRecorder;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordsView;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
@@ -115,7 +116,7 @@ public final class ControllerRecorderGameTests {
 
     /** What went in ({@code [0]}) and out of {@code key} today for automation in the ledger of {@code controller}. */
     private static long[] row(GameTestHelper helper, ControllerBlockEntity controller, UUID player, StackKey key) {
-        return controller.recorders().ledger().book().dayTotals(player, key, today(helper));
+        return controller.recorders().ledger().book().dayTotals(player, StorageKeys.of(key), today(helper));
     }
 
     private static long[] row(GameTestHelper helper, ControllerBlockEntity controller, StackKey key) {
@@ -125,7 +126,7 @@ public final class ControllerRecorderGameTests {
     /** Records a move of {@code amount} of {@code key} by automation in {@code controller}'s ledger. */
     private static void move(GameTestHelper helper, ControllerBlockEntity controller, StackKey key, long amount) {
         LedgerRecorder ledger = controller.recorders().ledger();
-        ledger.moved(key, amount, null, helper.getLevel().getGameTime());
+        ledger.moved(StorageKeys.of(key), amount, null, helper.getLevel().getGameTime());
     }
 
     /** Loads {@code tag} into the block entity at {@code pos}, as a chunk load does. */
