@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silencebound.maxtech.lib.text.RichText;
@@ -145,16 +147,41 @@ public final class ScreenPainter {
         return SOURCE_NAMES[source.id()];
     }
 
-    /** The value with its unit, made again only when the value, source or language changed. */
-    private static FormattedCharSequence valueText(DisplayView view, DisplaySourceKind source) {
-        Object cached = view.cachedText(view.value(), source.id(), generation);
+    /**
+     * The lang key of the screen's value with its unit: a count of a key of another kind than items (a fluid, a
+     * chemical) is in its kind's unit, everything else in the source's.
+     */
+    static String unitKey(DisplaySettings settings) {
+        ResourceKind<?> kind = countedKind(settings);
+        return kind == null ? settings.source().unitKey() : kind.unit().langKey();
+    }
+
+    /** What tells {@link #unitKey}'s answers apart in a text cache's tag: 0 for the source's own unit. */
+    static int unitTag(DisplaySettings settings) {
+        ResourceKind<?> kind = countedKind(settings);
+        return kind == null ? 0 : (kind.index() + 1) << 16;
+    }
+
+    private static @Nullable ResourceKind<?> countedKind(DisplaySettings settings) {
+        DisplaySourceKind source = settings.source();
+        if ((source == DisplaySourceKind.ITEM_COUNT || source == DisplaySourceKind.TAG_COUNT)
+                && settings.item().isPresent() && settings.item().get().kind() != ResourceKinds.ITEM) {
+            return settings.item().get().kind();
+        }
+        return null;
+    }
+
+    /** The value with its unit, made again only when the value, source, unit or language changed. */
+    private static FormattedCharSequence valueText(DisplayView view, DisplaySettings settings) {
+        DisplaySourceKind source = settings.source();
+        Object cached = view.cachedText(view.value(), source.id() + unitTag(settings), generation);
         if (cached instanceof FormattedCharSequence text) {
             return text;
         }
         FormattedCharSequence text = (source == DisplaySourceKind.ATTACHED_STATUS
                 ? Component.translatable(AttachedBlock.statusKey(view.value()))
-                : Component.translatable(source.unitKey(), AmountFormat.compact(view.value()))).getVisualOrderText();
-        view.cacheText(text, view.value(), source.id(), generation);
+                : Component.translatable(unitKey(settings), AmountFormat.compact(view.value()))).getVisualOrderText();
+        view.cacheText(text, view.value(), source.id() + unitTag(settings), generation);
         return text;
     }
 
@@ -298,7 +325,7 @@ public final class ScreenPainter {
             pose.popPose();
             return;
         }
-        FormattedCharSequence shown = valueText(view, settings.source());
+        FormattedCharSequence shown = valueText(view, settings);
         if (!settings.mode().isGraph()) {
             float areaW = w - 2 * margin;
             float nominal = 0.32F * h;

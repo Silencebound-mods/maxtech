@@ -3299,7 +3299,7 @@ public final class LogicWorker
 
     /** The count of {@code key} in the network or in the devices labelled {@code labelKey}; tags add up their items. */
     private long count(NetworkState network, LogicKey key, String labelKey) {
-        if (key instanceof LogicKey.Stack stack && !StorageKeys.movable(stack.key())) {
+        if (key instanceof LogicKey.Stack stack && !StorageKeys.storable(stack.key())) {
             // Energy is no stored resource (logic reads power through its energy nodes); unknown kinds count 0.
             return 0;
         }

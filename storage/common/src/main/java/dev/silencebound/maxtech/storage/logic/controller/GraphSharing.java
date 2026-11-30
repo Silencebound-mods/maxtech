@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
+import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
+import dev.silencebound.maxtech.storage.network.KindPicks;
+import java.util.Objects;
 import com.mojang.serialization.Dynamic;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
@@ -302,8 +305,9 @@ public final class GraphSharing {
             case SettingValue.Item<LogicKey>(LogicKey key) -> switch (key) {
                 case LogicKey.Tag(TagKey<Item> tag) -> "#" + tag.location();
                 case LogicKey.FluidTag fluid -> "";
-                case LogicKey.Stack(KindKey<?> stack) ->
-                    stack.key() instanceof ItemKey item ? BuiltInRegistries.ITEM.getKey(item.item()).toString() : "";
+                case LogicKey.Stack(KindKey<?> stack) -> stack.key() instanceof ItemKey item
+                        ? BuiltInRegistries.ITEM.getKey(item.item()).toString()
+                        : KindPicks.other(stack.kind()) ? Objects.toString(KindDescriptions.id(stack), "") : "";
             };
         };
     }
@@ -339,8 +343,12 @@ public final class GraphSharing {
                 }
                 ResourceLocation item = ResourceLocation.tryParse(clean);
                 Optional<Item> found = item == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(item);
-                return found.filter(value -> !Items.AIR.equals(value))
-                        .map(value -> new SettingValue.Item<>(LogicKey.of(ItemKey.of(value))));
+                Optional<SettingValue<LogicKey>> value = found.filter(single -> !Items.AIR.equals(single))
+                        .map(single -> new SettingValue.Item<>(LogicKey.of(ItemKey.of(single))));
+                // No item has the id: a resource of another kind may (mekanism:hydrogen).
+                return value.isPresent() || item == null
+                        ? value
+                        : KindPicks.otherById(item).map(other -> new SettingValue.Item<>(LogicKey.of(other)));
             }
             default -> {
                 String label = clean.length() > NetworkRef.MAX_REF ? clean.substring(0, NetworkRef.MAX_REF) : clean;

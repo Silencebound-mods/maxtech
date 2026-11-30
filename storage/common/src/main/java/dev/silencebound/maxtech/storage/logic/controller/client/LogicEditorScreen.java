@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller.client;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.network.KindPicks;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
@@ -956,6 +958,15 @@ public final class LogicEditorScreen extends ExtractScreen {
         }
     }
 
+    /** Draws {@code key}'s icon: {@code icon} (from {@link #icon}), or the sprite of a key of another stored kind. */
+    static void drawKey(GuiGraphicsExtractor graphics, @Nullable LogicKey key, ItemStack icon, int x, int y) {
+        if (icon.isEmpty() && key instanceof LogicKey.Stack stack) {
+            KeyDisplay.draw(graphics, stack.key(), x, y);
+        } else if (!icon.isEmpty()) {
+            graphics.item(icon, x, y);
+        }
+    }
+
     static String keyName(LogicKey key) {
         return switch (key) {
             case LogicKey.Stack stack -> KeyDisplay.name(stack.key()).getString();
@@ -966,9 +977,11 @@ public final class LogicEditorScreen extends ExtractScreen {
 
     static ItemStack icon(LogicKey key) {
         return switch (key) {
-            // A kind the editor can't draw (an unknown one) shows as a barrier.
-            case LogicKey.Stack stack ->
-                StorageKeys.movable(stack.key()) ? KeyDisplay.icon(stack.key()) : new ItemStack(Items.BARRIER);
+            // A kind the editor can't draw (an unknown one) shows as a barrier; another stored kind as its sprite
+            // (drawKey), with no stack.
+            case LogicKey.Stack stack -> StorageKeys.movable(stack.key())
+                    ? KeyDisplay.icon(stack.key())
+                    : StorageKeys.storable(stack.key()) ? ItemStack.EMPTY : new ItemStack(Items.BARRIER);
             case LogicKey.Tag tag -> BuiltInRegistries.ITEM.getTag(tag.tag()).filter(set -> set.size() > 0)
                     .map(set -> new ItemStack(set.get(0).value())).orElse(new ItemStack(Items.NAME_TAG));
             case LogicKey.FluidTag tag -> BuiltInRegistries.FLUID.getTag(tag.tag()).filter(set -> set.size() > 0)
@@ -1339,7 +1352,10 @@ public final class LogicEditorScreen extends ExtractScreen {
         return y + (results.size() + perRow - 1) / perRow * 18;
     }
 
-    /** Items whose id or name contains {@code text}, or the tag {@code #text}; at most {@link #ITEM_RESULTS}. */
+    /**
+     * Items whose id or name contains {@code text}, then resources of other stored kinds, or the tag {@code #text}; at
+     * most {@link #ITEM_RESULTS}.
+     */
     static List<LogicKey> search(String text) {
         String query = text.strip().toLowerCase(Locale.ROOT);
         List<LogicKey> found = new ArrayList<>();
@@ -1365,16 +1381,17 @@ public final class LogicEditorScreen extends ExtractScreen {
                     || I18n.get(item.getDescriptionId()).toLowerCase(Locale.ROOT).contains(query)) {
                 found.add(LogicKey.of(ItemKey.of(item)));
                 if (found.size() == ITEM_RESULTS) {
-                    break;
+                    return found;
                 }
             }
         }
+        addOthers(query, found);
         return found;
     }
 
     /**
-     * Fluids (source fluids only) whose id or name contains {@code text}, or the fluid tag {@code #text}; at most
-     * {@link #ITEM_RESULTS}.
+     * Fluids (source fluids only) whose id or name contains {@code text}, then resources of other stored kinds, or the
+     * fluid tag {@code #text}; at most {@link #ITEM_RESULTS}.
      */
     static List<LogicKey> searchFluids(String text) {
         String query = text.strip().toLowerCase(Locale.ROOT);
@@ -1403,11 +1420,22 @@ public final class LogicEditorScreen extends ExtractScreen {
                     || KeyDisplay.name(StorageKeys.of(key)).getString().toLowerCase(Locale.ROOT).contains(query)) {
                 found.add(LogicKey.of(key));
                 if (found.size() == ITEM_RESULTS) {
-                    break;
+                    return found;
                 }
             }
         }
+        addOthers(query, found);
         return found;
+    }
+
+    /** Adds resources of other stored kinds (Mekanism's chemicals) whose id or name contains {@code query}. */
+    private static void addOthers(String query, List<LogicKey> found) {
+        List<KindKey<?>> others = new ArrayList<>();
+        KindPicks.search(query, key -> KeyDisplay.name(key).getString().toLowerCase(Locale.ROOT).contains(query),
+                ITEM_RESULTS - found.size(), others);
+        for (KindKey<?> other : others) {
+            found.add(LogicKey.of(other));
+        }
     }
 
     /** Item tags whose id contains {@code text} (a leading {@code #} is ignored); at most {@link #ITEM_RESULTS}. */
@@ -1964,9 +1992,7 @@ public final class LogicEditorScreen extends ExtractScreen {
             }
             case ITEM -> {
                 AccentFrame.slot(graphics, x + 1, y + 1);
-                if (!control.icon().isEmpty()) {
-                    graphics.item(control.icon(), x + 1, y + 1);
-                }
+                drawKey(graphics, control.key(), control.icon(), x + 1, y + 1);
                 TextScale.text(graphics, font, shown, x + 21, y + 5,
                         control.key() == null ? AccentFrame.LABEL : AccentFrame.TEXT, false);
             }
@@ -1975,7 +2001,7 @@ public final class LogicEditorScreen extends ExtractScreen {
                     graphics.fill(x, y, x + w, y + h, HOVER);
                     tooltip = List.of(Component.literal(shown));
                 }
-                graphics.item(control.icon(), x + 1, y + 1);
+                drawKey(graphics, control.key(), control.icon(), x + 1, y + 1);
             }
             case LINE -> {
             }

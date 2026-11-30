@@ -1,5 +1,9 @@
 package dev.silencebound.maxtech.storage.smartlabel;
 
+import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
+import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import java.util.Optional;
 import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -152,8 +156,9 @@ public final class SmartLabelBlock extends StorageDeviceBlock {
     }
 
     /**
-     * An item in hand: the label shows that item's count. Another smart label passes, so labels can be placed next to
-     * each other; sneaking places blocks against the label as usual.
+     * An item in hand: the label shows that item's count, or a filled container's resource of another kind. Another
+     * smart label passes, so labels can be placed next to each other; sneaking places blocks against the label as
+     * usual.
      */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
@@ -166,9 +171,17 @@ public final class SmartLabelBlock extends StorageDeviceBlock {
         }
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SmartLabelBlockEntity label
                 && NetworkAccess.canConfigure(player, label)) {
-            label.setSettings(label.settings().withItem(stack.getItem()));
+            // A container of another kind than items or fluids (a chemical tank) stands for what it holds.
+            Optional<KindKey<?>> other = KindPicks.contained(stack, false);
+            if (other.isPresent()) {
+                label.setSettings(label.settings().withOther(other.get()));
+            } else {
+                label.setSettings(label.settings().withItem(stack.getItem()));
+            }
             player.displayClientMessage(
-                    Component.translatable(SmartLabelContent.SHOWS_ITEM_KEY, stack.getItem().getName(stack)), true);
+                    Component.translatable(SmartLabelContent.SHOWS_ITEM_KEY,
+                            other.isPresent() ? KindDescriptions.name(other.get()) : stack.getItem().getName(stack)),
+                    true);
         }
         return ItemInteractionResult.SUCCESS;
     }

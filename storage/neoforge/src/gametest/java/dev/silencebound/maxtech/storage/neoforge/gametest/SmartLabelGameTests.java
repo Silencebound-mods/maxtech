@@ -98,8 +98,7 @@ public final class SmartLabelGameTests {
     }
 
     /** A label at {@code pos} facing {@code facing}, so it sits on the block behind it. */
-    private static SmartLabelBlockEntity label(GameTestHelper helper, BlockPos pos, Direction facing,
-            LabelSettings settings) {
+    static SmartLabelBlockEntity label(GameTestHelper helper, BlockPos pos, Direction facing, LabelSettings settings) {
         helper.setBlock(pos,
                 SmartLabelContent.LABEL.get().defaultBlockState().setValue(SmartLabelBlock.FACING, facing));
         SmartLabelBlockEntity label = GameTestHelpers.getBlockEntity(helper, pos, SmartLabelBlockEntity.class);
@@ -108,7 +107,7 @@ public final class SmartLabelGameTests {
     }
 
     /** Starts showing {@code label} to {@code viewer}; fails (to be retried) until the label has started. */
-    private static void watch(GameTestHelper helper, ServerPlayer viewer, SmartLabelBlockEntity label) {
+    static void watch(GameTestHelper helper, ServerPlayer viewer, SmartLabelBlockEntity label) {
         helper.assertTrue(label.worker().isStarted(), "the label has not started");
         DisplayViewers.watch(helper.getLevel(), viewer, ChunkPos.asLong(label.getBlockPos()));
     }
@@ -125,8 +124,7 @@ public final class SmartLabelGameTests {
         return update;
     }
 
-    private static void assertSent(GameTestHelper helper, SmartLabelBlockEntity label, int detail, long value,
-            long max) {
+    static void assertSent(GameTestHelper helper, SmartLabelBlockEntity label, int detail, long value, long max) {
         LabelUpdate update = sent(label);
         helper.assertValueEqual(update.status(), LabelUpdate.SHOWN, "status");
         helper.assertValueEqual(update.detail(), detail, "detail");

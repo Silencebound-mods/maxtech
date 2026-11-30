@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.display.template;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.network.KindPicks;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.text.RichText;
@@ -75,6 +77,19 @@ public final class Templates {
         }
         Item item = BuiltInRegistries.ITEM.get(parsed);
         return Items.AIR.equals(item) ? null : item;
+    }
+
+    /**
+     * The key named by {@code id}: an item's, else the resource of another kind with that id
+     * ({@code mekanism:hydrogen}); null when nothing has it. Allocates; for parsing, never per frame or tick.
+     */
+    public static @Nullable KindKey<?> key(String id) {
+        Item item = item(id);
+        if (item != null) {
+            return StorageKeys.of(ItemKey.of(item));
+        }
+        ResourceLocation parsed = ResourceLocation.tryParse(id);
+        return parsed == null ? null : KindPicks.otherById(parsed).orElse(null);
     }
 
     /**

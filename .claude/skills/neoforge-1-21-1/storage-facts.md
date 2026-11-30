@@ -1722,3 +1722,12 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 - Part d (terminals, payloads, CC): Lib's `ServerSyncedList` treats a null definition as "gone", so a menu's definitions function that returns null for keys it must not send (energy, unknown kinds) keeps them off the client with no extra filter; the id is asked again on each change. `KindKey.SERVERBOUND_STREAM_CODEC` throws `EncoderException` on the client for an unknown resource and `DecoderException` for length -1 on the server; a kind only the client has decodes to an `UnknownResource`, so serverbound handlers still check `StorageKeys.movable` (`kindkey_terminal_serverbound_unknown_refused`). Error Prone's `BadInstanceof` fails the build on `entry(id) instanceof KindKey<?> k && k.key() instanceof ItemKey` (a null check in disguise); `StorageKeys.inner(key) instanceof ItemKey item` reads the same. `assertValueEqual(listUpdate.definition(0), STICK)` and similar compare a `KindKey` with a `StackKey` silently (false); `craft_request_craftables` caught one.
 
 - Display crafting views (verified 2026-11-30): `RowFeed` rows also work for a custom layout-script display: `ScreenWorker.subscribe` makes a `CraftingDetailFeed` for the script's `blockers`/`steps` widget and `runTemplate` calls `runFeed`; the client draws `DisplayView.rows()` inside the widget, and the script scene cache key includes `rowsVersion`. `-Pgametest` filters by namespace only, so run `maxtech_storage:*`.
+
+- Kind icons in the world (verified 2026-11-30 in the 21.1.268 sources jar; the drawing not yet seen in a running client):
+  `RenderType.text(ResourceLocation)` (NeoForge's `NeoForgeRenderTypes.getText`) is `POSITION_COLOR_TEX_LIGHTMAP`,
+  translucent, with back-face culling on, so a quad needs `addVertex(pose, x, y, z).setColor(argb).setUv(u, v).setLight(l)`
+  wound counter-clockwise as the viewer sees it; `display.client.KindSprite` draws a `ResourceLook` sprite that way
+  (the atlas is `sprite.atlasLocation()`). The 1.21.1 `SubmitNodeCollector` shim renders a custom geometry submission at
+  once, so one reused renderer object per icon is safe. A kind key by registry id (`network.KindPicks.byId`): parse
+  `{"kind": <kind>, "id": <id>}` (a `MapCodec` kind such as Mekanism's chemicals) or `"value"` (a plain `Codec` kind)
+  with `KindKey.CODEC` and check `KindDescriptions.id(key)` equals the id (by the `mekanism_kind_ids_resolve` GameTest).

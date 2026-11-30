@@ -28,6 +28,10 @@ presets button goes back to the grid. Graphs need the Holographic Displays [rese
 machine starts with that block, no setup: a chest shows its items as an icon grid, a machine what it does
 (running, idle, no energy), a tank or energy store its fill or charge ("Block behind").
 
+An item counter counts the item you put in its slot. Right-click the slot with a filled bucket or another filled
+container (a chemical tank) to count what it holds instead, in its own unit. A smart label used with a filled chemical
+tank counts the chemical.
+
 A panel links to a [cable](cables.md) only through its back, where the plate sits against the block behind it, so run
 the cable behind the screen.
 
@@ -73,7 +77,7 @@ under the editor names the first mistake by line and column. Item ids without a 
 
 | Placeholder | Shows |
 | --- | --- |
-| `{count iron_ingot}`, `{count #c:ingots/iron}` | stored amount of an item or a tag |
+| `{count iron_ingot}`, `{count #c:ingots/iron}` | stored amount of an item or a tag; an id no item has names another resource (`{count mekanism:hydrogen}`) |
 | `{rate iron_ingot 5m}` | change of that amount per minute over `10s` to `1h` (default `1m`) |
 | `{top 1}` | the most stored item and its count (up to `{top 16}`) |
 | `{bytes used}`, `{bytes free}`, `{bytes percent}` | cell bytes |

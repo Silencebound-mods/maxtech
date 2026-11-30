@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.storage.network.KindPicks;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
@@ -53,8 +55,14 @@ public final class DisplayText {
         return RichText.parse(source, PLACEHOLDERS);
     }
 
-    /** What a {@code count} placeholder counts: one item, or the items of a tag. Exactly one is set. */
-    public record CountTarget(@Nullable Item item, @Nullable TagKey<Item> tag) {
+    /**
+     * What a {@code count} placeholder counts: one item, the items of a tag, or one resource of another kind named by
+     * its id ({@code mekanism:hydrogen}, when no item has it). Exactly one is set.
+     */
+    public record CountTarget(@Nullable Item item, @Nullable TagKey<Item> tag, @Nullable KindKey<?> other) {
+        public CountTarget(@Nullable Item item, @Nullable TagKey<Item> tag) {
+            this(item, tag, null);
+        }
     }
 
     /** What a {@code sensor} placeholder reads: the label's lookup key and the sensor's value id. */
@@ -71,7 +79,11 @@ public final class DisplayText {
                     : Optional.of(new CountTarget(null, TagKey.create(Registries.ITEM, id)));
         }
         Item item = item(text);
-        return item == null ? Optional.empty() : Optional.of(new CountTarget(item, null));
+        if (item != null) {
+            return Optional.of(new CountTarget(item, null));
+        }
+        ResourceLocation id = ResourceLocation.tryParse(text);
+        return id == null ? Optional.empty() : KindPicks.otherById(id).map(other -> new CountTarget(null, null, other));
     }
 
     /** The target of a {@code sensor} placeholder's argument; empty without a label or with an unknown value id. */

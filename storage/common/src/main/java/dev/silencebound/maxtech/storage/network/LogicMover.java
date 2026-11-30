@@ -12,8 +12,9 @@ public interface LogicMover {
      * Moves up to {@code amount} of {@code key} between the network's storage and the device's side: into the device's
      * side when {@code intoDevice}, out of it into the network otherwise. Capped by the device's rate (a port's rate
      * credit, one batch per operation). Returns what moved, 0 when the device is off, in no network, faces nothing that
-     * holds or takes the key, or the network refused, and always 0 for a key that is not an item or a fluid (energy is
-     * no stored resource; an unknown kind is never moved). Must be called outside any transaction.
+     * holds or takes the key, or the network refused, and always 0 for a key the network does not store (energy is no
+     * stored resource; an unknown kind is never moved) or a kind the device cannot move. Must be called outside any
+     * transaction.
      */
     long logicMove(KindKey<?> key, long amount, boolean intoDevice, long gameTime);
 
