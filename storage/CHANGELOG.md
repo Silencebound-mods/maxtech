@@ -91,7 +91,7 @@ Api changes are marked **Api**.
   a controller that still lists one as a module drops it.
 
 ### Changed
-- Storage cells are saved in 16 files (`data/maxtech_storage_cells_<n>.dat`, each with its own backup) instead of one, so a damaged file takes only its cells out of use and a save writes only the files whose cells changed. A world's single `maxtech_storage_cells.dat` is split on load and kept as `.migrated`.
+- Storage cells are saved in 16 files (`data/maxtech_storage_cells_<n>.dat`, each with its own backup) instead of one, so a damaged file takes only its cells out of use and a save writes only the files whose cells changed. A world's single `maxtech_storage_cells.dat` is split when the world first loads (all 16 files are written before the game goes on) and kept as `.migrated`; if neither it nor its backup can be read, its cells stay out of use until a readable copy is put back, and new cells get ids above theirs.
 - Dev showcase: pads are 15 x 15 instead of 9 x 9, each station shows one idea (23 stations, up from 12: terminals,
   chests, P2P, display, world devices, hubs, controllers, antennas, CPU clusters, stock keeper and crafting card are
   new) and every part has a small display label naming what it does. `showcase` builds all stations in rows of five.

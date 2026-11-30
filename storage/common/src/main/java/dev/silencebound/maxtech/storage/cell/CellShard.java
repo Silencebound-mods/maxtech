@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.nbt.Tag;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -38,9 +39,23 @@ final class CellShard extends CodecSavedData {
     List<Dynamic<?>> loaded;
     long @Nullable [] loadedIds;
     long loadedNextId = 1;
+    /** The saved {@code CellStorage.lostBelow}; 0 when nothing was lost. */
+    long loadedLostBelow;
+    /** How often this shard was encoded for a save. */
+    long saves;
+    /**
+     * Entries of cells that belong to another shard but were found in this file: written back here until their own
+     * shard was encoded for a save (in an earlier save, or before this one in the same save, whose write is queued
+     * first), so a stop between the two writes never loses them. On load the copy in the own file wins.
+     */
+    final List<Stray> strays = new ArrayList<>();
 
     CellShard(int index) {
         this.index = index;
+    }
+
+    /** A stray entry of the cell {@code id}, kept until its own shard has been encoded more than {@code homeSaves}. */
+    record Stray(long id, Tag entry, long homeSaves) {
     }
 
     /** The saved data type of shard {@code index}: {@code maxtech_storage:cells/<index>}. */
@@ -76,6 +91,8 @@ final class CellShard extends CodecSavedData {
         CellShard shard = new CellShard(index);
         T next = fields.get(CellStorage.NEXT_ID);
         shard.loadedNextId = next == null ? 1 : ops.getNumberValue(next).result().map(Number::longValue).orElse(1L);
+        T lost = fields.get(CellStorage.LOST_BELOW);
+        shard.loadedLostBelow = lost == null ? 0 : ops.getNumberValue(lost).result().map(Number::longValue).orElse(0L);
         List<Dynamic<?>> entries = new ArrayList<>();
         T list = fields.get(CellStorage.CELLS);
         if (list != null) {

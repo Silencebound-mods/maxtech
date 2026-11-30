@@ -25,6 +25,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
@@ -49,6 +50,11 @@ public final class CellShardGameTests {
     private static final String BROKEN = "cell_shards_broken_file_keeps_others";
     private static final String BACKUP = "cell_shards_backup_per_file";
     private static final String CHANGED = "cell_shards_save_changed_only";
+    private static final String LOST = "cell_shards_lost_single_file";
+    private static final String WRITE_FAILS = "cell_shards_split_write_fails";
+    private static final String RENAME_FAILS = "cell_shards_split_rename_fails";
+    private static final String STRAY = "cell_shards_stray_kept_until_home_saved";
+    private static final String ALL_BROKEN = "cell_shards_all_broken_refuses_new";
     /** Cells in file 0 and file 2. */
     private static final long FIRST = 3;
     private static final long OTHER = 20;
@@ -58,6 +64,11 @@ public final class CellShardGameTests {
         StorageTests.function(BROKEN, CellShardGameTests::broken);
         StorageTests.function(BACKUP, CellShardGameTests::backup);
         StorageTests.function(CHANGED, CellShardGameTests::changedOnly);
+        StorageTests.function(LOST, CellShardGameTests::lost);
+        StorageTests.function(WRITE_FAILS, CellShardGameTests::writeFails);
+        StorageTests.function(RENAME_FAILS, CellShardGameTests::renameFails);
+        StorageTests.function(STRAY, CellShardGameTests::stray);
+        StorageTests.function(ALL_BROKEN, CellShardGameTests::allBroken);
     }
 
     private CellShardGameTests() {
@@ -66,7 +77,8 @@ public final class CellShardGameTests {
     @SubscribeEvent
     static void register(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(MaxtechStorage.id("cell_shards"), StorageTestEnvironment.plain());
-        for (String name : new String[]{MIGRATE, BROKEN, BACKUP, CHANGED}) {
+        for (String name : new String[]{MIGRATE, BROKEN, BACKUP, CHANGED, LOST, WRITE_FAILS, RENAME_FAILS, STRAY,
+                ALL_BROKEN}) {
             StorageTests.test(event, environment, name, StorageTests.SMALL, 20);
         }
     }
@@ -109,6 +121,139 @@ public final class CellShardGameTests {
         });
     }
 
+    /**
+     * The old file and its backup are unreadable: nothing is split as empty. The file is kept, every cell id it could
+     * hold stays out of use, new ids start above them, and putting a readable file back brings its cells back.
+     */
+    private static void lost(GameTestHelper helper) {
+        withFolder(helper, data -> {
+            CellStorage original = filled(10);
+            Path file = data.resolve(CellStorage.TYPE.fileName() + ".dat");
+            byte[] garbage = {9, 8, 7, 6};
+            Files.write(file, garbage);
+            Files.write(SavedDataFiles.backupOf(file), garbage);
+
+            DimensionDataStorage first = storage(helper, data);
+            CellStorage cells = CellStorage.load(first, data, helper.getLevel().registryAccess());
+            helper.assertTrue(cells.outOfUse(5), "an id of the lost file is out of use");
+            helper.assertTrue(tryMount(cells, 5) == null, "a cell of the lost file does not mount");
+            Path migrated = data.resolve(file.getFileName() + LegacySavedData.MIGRATED_SUFFIX);
+            helper.assertTrue(Arrays.equals(garbage, Files.readAllBytes(migrated)), "the lost file is kept");
+            long fresh = cells.newId();
+            helper.assertTrue(fresh >= 1L << 32, "a new id is above every id of the lost file: " + fresh);
+            insert(mount(cells, fresh), Items.DIRT, 4);
+            save(first);
+            CellStorage again = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
+            helper.assertTrue(again.outOfUse(5), "the ids stay out of use after a restart");
+            helper.assertTrue(again.newId() > fresh, "new ids stay above the lost file's after a restart");
+
+            writeFile(file, CellStorage.TYPE.codec().encodeStart(CellGameTests.ops(helper), original).getOrThrow());
+            DimensionDataStorage third = storage(helper, data);
+            CellStorage restored = CellStorage.load(third, data, helper.getLevel().registryAccess());
+            helper.assertTrue(!restored.outOfUse(5), "the put back file's cells are in use again");
+            helper.assertValueEqual(restored.amount(5, ItemKey.of(Items.DIRT)),
+                    original.amount(5, ItemKey.of(Items.DIRT)), "dirt of a put back cell");
+            helper.assertValueEqual(restored.amount(fresh, ItemKey.of(Items.DIRT)), 4L, "the new cell is kept");
+            helper.assertTrue(!Files.exists(file), "the put back file is renamed again");
+            save(third);
+            CellStorage last = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
+            helper.assertTrue(tryMount(last, 5) != null, "a put back cell mounts after a restart");
+            helper.assertValueEqual(last.amount(fresh, ItemKey.of(Items.DIRT)), 4L, "the new cell after a restart");
+        });
+    }
+
+    /** The first shard write of a split fails: the old file stays, takes this session's saves, and splits next time. */
+    private static void writeFails(GameTestHelper helper) {
+        withFolder(helper, data -> {
+            Path file = data.resolve(CellStorage.TYPE.fileName() + ".dat");
+            writeFile(file, CellStorage.TYPE.codec().encodeStart(CellGameTests.ops(helper), filled(20)).getOrThrow());
+            SavedDataFiles.failNextWriteAfterTempForTests();
+            splitFailed(helper, data, file);
+        });
+    }
+
+    /** A split stops after writing every shard, before renaming the old file: the same as a failed write. */
+    private static void renameFails(GameTestHelper helper) {
+        withFolder(helper, data -> {
+            Path file = data.resolve(CellStorage.TYPE.fileName() + ".dat");
+            writeFile(file, CellStorage.TYPE.codec().encodeStart(CellGameTests.ops(helper), filled(20)).getOrThrow());
+            CellStorage.failNextSplitRenameForTests();
+            splitFailed(helper, data, file);
+        });
+    }
+
+    private static void splitFailed(GameTestHelper helper, Path data, Path file) throws IOException {
+        byte[] before = Files.readAllBytes(file);
+        DimensionDataStorage first = storage(helper, data);
+        CellStorage cells = CellStorage.load(first, data, helper.getLevel().registryAccess());
+        helper.assertTrue(Arrays.equals(before, Files.readAllBytes(file)), "the old file is kept unchanged");
+        helper.assertValueEqual(cells.amount(5, ItemKey.of(Items.DIRT)), 14L, "dirt in a cell");
+        insert(mount(cells, 5), Items.DIRT, 100);
+        long fresh = cells.newId();
+        insert(mount(cells, fresh), Items.COBBLESTONE, 3);
+        save(first);
+        helper.assertTrue(Files.isRegularFile(file), "the old file takes the session's saves");
+        CellStorage split = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
+        helper.assertTrue(!Files.exists(file), "the old file is split on the next load");
+        helper.assertValueEqual(split.amount(5, ItemKey.of(Items.DIRT)), 114L, "dirt after the next load");
+        helper.assertValueEqual(split.amount(fresh, ItemKey.of(Items.COBBLESTONE)), 3L, "the session's new cell");
+        helper.assertValueEqual(split.amount(12, ItemKey.of(Items.DIRT)), 21L, "dirt in another cell");
+    }
+
+    /** A cell found in another shard's file stays there until its own shard was saved, so no stop can lose it. */
+    private static void stray(GameTestHelper helper) {
+        withFolder(helper, data -> {
+            DimensionDataStorage first = storage(helper, data);
+            CellStorage cells = CellStorage.load(first, data, helper.getLevel().registryAccess());
+            insert(mount(cells, FIRST), Items.COBBLESTONE, 5);
+            insert(mount(cells, OTHER), Items.DIRT, 7);
+            save(first);
+            Path home = shardFile(data, CellStorage.shardOf(OTHER));
+            Path elsewhere = shardFile(data, CellStorage.shardOf(FIRST));
+            CompoundTag homeFile = NbtIo.readCompressed(home, NbtAccounter.unlimitedHeap());
+            CompoundTag elsewhereFile = NbtIo.readCompressed(elsewhere, NbtAccounter.unlimitedHeap());
+            ListTag homeCells = homeFile.getCompound("data").getList("cells", Tag.TAG_COMPOUND);
+            elsewhereFile.getCompound("data").getList("cells", Tag.TAG_COMPOUND).add(homeCells.remove(0));
+            NbtIo.writeCompressed(homeFile, home);
+            NbtIo.writeCompressed(elsewhereFile, elsewhere);
+
+            CellStorage loaded = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
+            helper.assertValueEqual(loaded.amount(OTHER, ItemKey.of(Items.DIRT)), 7L, "dirt of the stray cell");
+            var ops = CellGameTests.ops(helper);
+            helper.assertTrue(
+                    byId((CompoundTag) loaded.encodeShardForTests(CellStorage.shardOf(FIRST), ops)).containsKey(OTHER),
+                    "the stray stays in its file before its own file is saved");
+            helper.assertTrue(
+                    byId((CompoundTag) loaded.encodeShardForTests(CellStorage.shardOf(OTHER), ops)).containsKey(OTHER),
+                    "the stray is saved in its own file");
+            helper.assertTrue(
+                    !byId((CompoundTag) loaded.encodeShardForTests(CellStorage.shardOf(FIRST), ops)).containsKey(OTHER),
+                    "the stray leaves its file after its own file is saved");
+        });
+    }
+
+    /** Every shard is unreadable: no new cell gets an id, and none mounts. */
+    private static void allBroken(GameTestHelper helper) {
+        withFolder(helper, data -> {
+            for (int i = 0; i < CellStorage.SHARDS; i++) {
+                Files.write(shardFile(data, i), new byte[]{9, 8, 7, 6});
+            }
+            CellStorage cells = CellStorage.load(storage(helper, data), data, helper.getLevel().registryAccess());
+            long id = cells.newId();
+            helper.assertValueEqual(id, CellData.NO_ID, "the id of a new cell");
+            helper.assertTrue(tryMount(cells, id) == null, "a new cell does not mount");
+        });
+    }
+
+    /** {@code count} cells with ids 1 to {@code count}, cell {@code n} holding {@code 9 + n} dirt. */
+    private static CellStorage filled(int count) {
+        CellStorage storage = new CellStorage();
+        for (int i = 1; i <= count; i++) {
+            insert(mount(storage, storage.newId()), Items.DIRT, 9 + i);
+        }
+        return storage;
+    }
+
     /** A damaged shard without a backup: the other shards' cells work, its cells stay out of use, its file stays. */
     private static void broken(GameTestHelper helper) {
         withFolder(helper, data -> {
@@ -124,12 +269,12 @@ public final class CellShardGameTests {
             DimensionDataStorage second = storage(helper, data);
             CellStorage loaded = CellStorage.load(second, data, helper.getLevel().registryAccess());
             helper.assertValueEqual(loaded.amount(OTHER, ItemKey.of(Items.DIRT)), 7L, "dirt in the other file");
-            helper.assertTrue(loaded.inBrokenFile(FIRST), "the cell of the damaged file is marked");
+            helper.assertTrue(loaded.outOfUse(FIRST), "the cell of the damaged file is marked");
             helper.assertTrue(tryMount(loaded, FIRST) == null, "the cell of the damaged file does not mount");
             helper.assertValueEqual(loaded.requiredBytes(FIRST, CellContent.ITEM_TYPE.get()), Long.MAX_VALUE,
                     "the cell of the damaged file fits nowhere");
             for (int i = 0; i < 64; i++) {
-                helper.assertTrue(!loaded.inBrokenFile(loaded.newId()), "a new id in the damaged file");
+                helper.assertTrue(!loaded.outOfUse(loaded.newId()), "a new id in the damaged file");
             }
             CellInventory other = mount(loaded, OTHER);
             insert(other, Items.DIRT, 1);
@@ -156,7 +301,7 @@ public final class CellShardGameTests {
 
             DimensionDataStorage second = storage(helper, data);
             CellStorage loaded = CellStorage.load(second, data, helper.getLevel().registryAccess());
-            helper.assertTrue(!loaded.inBrokenFile(FIRST), "the shard loaded from its backup");
+            helper.assertTrue(!loaded.outOfUse(FIRST), "the shard loaded from its backup");
             helper.assertValueEqual(loaded.amount(FIRST, ItemKey.of(Items.COBBLESTONE)), 5L,
                     "cobblestone from the backup");
             insert(mount(loaded, FIRST), Items.COBBLESTONE, 1);

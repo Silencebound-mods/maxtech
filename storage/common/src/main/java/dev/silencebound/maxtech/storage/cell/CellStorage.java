@@ -34,13 +34,21 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.DimensionDataStorage;
@@ -84,6 +92,14 @@ public final class CellStorage extends CodecSavedData {
     public static final int SHARDS = 16;
     /** Consecutive ids per block dealt to one file: 8. */
     private static final int BLOCK_BITS = 3;
+    /**
+     * Where new ids start after the single old file was lost: ids are handed out one by one from 1, so every cell item
+     * of that world has a smaller id unless it made over four billion cells.
+     */
+    static final long LOST_FILE_IDS = 1L << 32;
+    private static volatile boolean failRename;
+    /** How long a split waits for the write queue to start its files. */
+    private static final long SPLIT_WAIT_SECONDS = 60;
     static final Codec<KeyPalette<KindKey<?>>> PALETTE = KeyPalette.codec(KindKey.CODEC);
     /** The palette with its keys left undecoded, so each key can fail on its own. */
     private static final Codec<KeyPalette<Dynamic<?>>> RAW_PALETTE = KeyPalette.codec(Codec.PASSTHROUGH);
@@ -99,6 +115,7 @@ public final class CellStorage extends CodecSavedData {
     static final String NEXT_ID = "next_id";
     static final String CELLS = "cells";
     static final String ID = "id";
+    static final String LOST_BELOW = "lost_below";
     private static final String CONTENTS = "contents";
     private static final String HOME_DIMENSION = "home_dimension";
     private static final String HOME_POS = "home_pos";
@@ -127,6 +144,13 @@ public final class CellStorage extends CodecSavedData {
     private int brokenShards;
     /** Saving into the single old file, because splitting it failed; the next load splits it again. */
     private boolean singleFile;
+    /** Read from a file (or its backup) by {@link #CODEC}; false for a storage made empty. */
+    private boolean decoded;
+    /**
+     * Ids below this, of cells this storage does not know, belong to a lost single old file: they stay out of use until
+     * the file is put back, and new ids start here. 0 when nothing was lost.
+     */
+    private long lostBelow;
     private long nextId = 1;
     private int lastEncoded;
     /** Per entry bytes of the cell being encoded, reused across cells and saves; the ops copy it out. */
@@ -171,12 +195,15 @@ public final class CellStorage extends CodecSavedData {
                         LOGGER.warn("Storage cell {} was saved in file {}; moving it to its own", id,
                                 shardFileName(shard.index));
                         load(entries.get(i));
-                        shard.setDirty();
+                        // Kept in this file until its own file has been written ({@link CellShard#strays}).
+                        shard.strays.add(new CellShard.Stray(id, entries.get(i).convert(NbtOps.INSTANCE).getValue(),
+                                shards[shardOf(id)].saves));
                         changed(id);
                     }
                 }
                 if (pass == 1) {
-                    nextId = Math.max(nextId, shard.loadedNextId);
+                    lostBelow = Math.max(lostBelow, shard.loadedLostBelow);
+                    nextId = Math.max(nextId, Math.max(shard.loadedNextId, lostBelow));
                     shard.loaded = null;
                     shard.loadedIds = null;
                 }
@@ -222,63 +249,189 @@ public final class CellStorage extends CodecSavedData {
         if (Files.isRegularFile(folder.resolve(TYPE.fileName() + ".dat"))) {
             return split(data, folder, registries);
         }
-        CellShard[] loaded = new CellShard[SHARDS];
-        for (int i = 0; i < SHARDS; i++) {
-            loaded[i] = LegacySavedData.computeIfAbsent(data, folder, registries, SHARD_TYPES.get(i));
-        }
+        CellShard[] loaded = loadShards(data, folder, registries);
         CellStorage owner = loaded[0].owner;
         return owner != null ? owner : new CellStorage(loaded);
     }
 
+    private static CellShard[] loadShards(DimensionDataStorage data, Path folder, HolderLookup.Provider registries) {
+        CellShard[] loaded = new CellShard[SHARDS];
+        for (int i = 0; i < SHARDS; i++) {
+            loaded[i] = LegacySavedData.computeIfAbsent(data, folder, registries, SHARD_TYPES.get(i));
+        }
+        return loaded;
+    }
+
     /**
      * Splits the single old file in {@code folder} (or its backup, when the file cannot be loaded): writes every shard
-     * at once, then renames the file and its backup to {@code .migrated}. When that fails the storage saves into the
-     * old file for this session and the next load splits it again, so the old file is never older than the shards.
+     * at once, then renames the file and its backup to {@code .migrated}. When neither loads, nothing is split: the ids
+     * its cells could have stay out of use ({@link #lostBelow}, saved in every shard) and new ids start above them;
+     * putting a readable file back adds its cells to the shards on the next load. When writing or renaming fails, a
+     * first split saves into the old file for this session and the next load splits it again, so the old file is never
+     * older than the shards; a lost or restored file is split again from the same state on the next load.
      */
     private static CellStorage split(DimensionDataStorage data, Path folder, HolderLookup.Provider registries) {
-        CellStorage storage = LegacySavedData.computeIfAbsent(data, folder, registries, TYPE);
-        if (storage.singleFile) {
-            return storage;
+        CellStorage legacy = LegacySavedData.computeIfAbsent(data, folder, registries, TYPE);
+        if (legacy.singleFile) {
+            return legacy;
         }
+        CellShard[] loaded = loadShards(data, folder, registries);
+        CellStorage owner = loaded[0].owner;
+        if (owner != null) {
+            return owner;
+        }
+        CellStorage current = new CellStorage(loaded);
         Path file = folder.resolve(TYPE.fileName() + ".dat");
-        int cells = 0;
+        CellStorage target;
+        if (!legacy.decoded) {
+            target = current;
+            target.lostBelow = Math.max(target.lostBelow, LOST_FILE_IDS);
+            target.nextId = Math.max(target.nextId, target.lostBelow);
+            LOGGER.error(
+                    "The storage cell file {} and its backup could not be loaded; cells saved in it cannot be used"
+                            + " until a readable copy is put back as {}. The file is kept as {}",
+                    file, file.getFileName(), file.getFileName() + LegacySavedData.MIGRATED_SUFFIX);
+        } else if (current.lostBelow > 0) {
+            target = current;
+            int restored = target.restore(legacy, registries);
+            LOGGER.info("Restored {} cells from the storage cell file {}", restored, file);
+        } else {
+            target = legacy;
+        }
+        Throwable failure;
         try {
-            for (CellShard shard : storage.shards) {
-                cells += shard.cells.size();
+            List<Path> files = new ArrayList<>(SHARDS);
+            List<CompoundTag> tags = new ArrayList<>(SHARDS);
+            for (CellShard shard : target.shards) {
+                if (target.broken(shard.index)) {
+                    continue;
+                }
                 SavedDataType<CellShard> type = SHARD_TYPES.get(shard.index);
                 type.bind(shard);
                 CompoundTag fileTag = new CompoundTag();
                 fileTag.put("data", shard.save(new CompoundTag(), registries));
                 NbtUtils.addCurrentDataVersion(fileTag);
-                Path shardFile = folder.resolve(type.fileName() + ".dat");
-                // A shard left by a split cut off before the rename; the old file is still the truth.
-                SavedDataFiles.backUp(shardFile);
-                SavedDataFiles.writeAtomically(shardFile, fileTag);
+                files.add(folder.resolve(type.fileName() + ".dat"));
+                tags.add(fileTag);
             }
-            Files.move(file, unused(file.resolveSibling(file.getFileName() + LegacySavedData.MIGRATED_SUFFIX)));
-        } catch (IOException | RuntimeException e) {
-            LOGGER.error("Could not split the storage cell file {}; saving into it until the next load", file, e);
-            storage.singleFile = true;
-            return storage;
+            failure = writeSplit(file, files, tags).orElse(null);
+        } catch (RuntimeException e) {
+            failure = e;
         }
-        Path backup = SavedDataFiles.backupOf(file);
-        if (Files.isRegularFile(backup)) {
-            try {
-                Files.move(backup,
-                        unused(backup.resolveSibling(backup.getFileName() + LegacySavedData.MIGRATED_SUFFIX)));
-            } catch (IOException e) {
-                LOGGER.warn("Could not rename the backup {} of the split cell file", backup, e);
+        if (failure != null) {
+            Throwable e = failure;
+            if (target == legacy) {
+                LOGGER.error("Could not split the storage cell file {}; saving into it until the next load", file, e);
+                legacy.singleFile = true;
+                return legacy;
             }
+            // The shards hold everything; they save as usual, and the next load does the same from the old file.
+            LOGGER.error("Could not finish with the storage cell file {}; trying again on the next load", file, e);
+            for (CellShard shard : target.shards) {
+                if (!target.broken(shard.index)) {
+                    shard.setDirty();
+                }
+            }
+            return target;
         }
         // Data loaded from the backup is marked to be saved; the old file must not be written again.
-        storage.setDirty(false);
-        for (CellShard shard : storage.shards) {
+        legacy.setDirty(false);
+        int cells = 0;
+        for (CellShard shard : target.shards) {
+            cells += shard.cells.size();
             shard.setDirty(false);
             data.set(SHARD_TYPES.get(shard.index).fileName(), shard);
         }
         LOGGER.info("Split the storage cell file {} ({} cells) into {} files; the old file is kept as {}", file, cells,
                 SHARDS, file.getFileName() + LegacySavedData.MIGRATED_SUFFIX);
-        return storage;
+        return target;
+    }
+
+    /**
+     * Adds the cells of the old single file {@code legacy}, put back after it was lost, that this storage does not
+     * know, and ends the lost state. {@return how many cells were added}
+     */
+    private int restore(CellStorage legacy, HolderLookup.Provider registries) {
+        RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        CompoundTag whole = (CompoundTag) CODEC.encodeStart(ops, legacy).getOrThrow();
+        ListTag list = whole.getList(CELLS, Tag.TAG_COMPOUND);
+        int restored = 0;
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag entry = list.getCompound(i);
+            long id = entry.getLong(ID);
+            if (id == CellData.NO_ID || cells(id).containsKey(id)) {
+                continue;
+            }
+            if (broken(shardOf(id))) {
+                LOGGER.warn("Storage cell {} of the restored file belongs to a file that could not be loaded; it stays"
+                        + " in the old file only", id);
+                continue;
+            }
+            load(ops, entry);
+            changed(id);
+            restored++;
+        }
+        lostBelow = 0;
+        return restored;
+    }
+
+    /**
+     * Writes the shard {@code tags} to {@code files}, then renames the old {@code file} and its backup to
+     * {@code .migrated}, as one task on Lib's write queue: file work in the data folder must not race the queue, whose
+     * temp file cleanup lists the folder. Waits for the task; {@return what failed, or empty when all was done}. A task
+     * that has not started within {@link #SPLIT_WAIT_SECONDS} (the queue is stuck) is called off.
+     */
+    private static Optional<Throwable> writeSplit(Path file, List<Path> files, List<CompoundTag> tags) {
+        CompletableFuture<Optional<Throwable>> done = new CompletableFuture<>();
+        AtomicBoolean started = new AtomicBoolean();
+        SavedDataFiles.runOnWriteQueue(() -> {
+            if (!started.compareAndSet(false, true)) {
+                return;
+            }
+            try {
+                for (int i = 0; i < files.size(); i++) {
+                    // A shard left by a split cut off before the rename; the old file is still the truth.
+                    SavedDataFiles.backUp(files.get(i));
+                    SavedDataFiles.writeAtomically(files.get(i), tags.get(i));
+                }
+                if (failRename) {
+                    failRename = false;
+                    throw new IOException("Test: rename of " + file + " failed");
+                }
+                Files.move(file, unused(file.resolveSibling(file.getFileName() + LegacySavedData.MIGRATED_SUFFIX)));
+                Path backup = SavedDataFiles.backupOf(file);
+                if (Files.isRegularFile(backup)) {
+                    try {
+                        Files.move(backup,
+                                unused(backup.resolveSibling(backup.getFileName() + LegacySavedData.MIGRATED_SUFFIX)));
+                    } catch (IOException e) {
+                        LOGGER.warn("Could not rename the backup {} of the split cell file", backup, e);
+                    }
+                }
+                done.complete(Optional.empty());
+            } catch (Throwable e) {
+                done.complete(Optional.of(e));
+            }
+        });
+        try {
+            return done.get(SPLIT_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            if (started.compareAndSet(false, true)) {
+                return Optional.of(e);
+            }
+            // Running: it ends with its own result.
+            return done.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return started.compareAndSet(false, true) ? Optional.of(e) : done.join();
+        } catch (ExecutionException e) {
+            return Optional.of(e);
+        }
+    }
+
+    /** Tests only: the next split fails after writing its shards, before renaming the old file. */
+    public static void failNextSplitRenameForTests() {
+        failRename = true;
     }
 
     /** {@code path}, or {@code path-<n>} with the first {@code n} not taken. */
@@ -299,9 +452,12 @@ public final class CellStorage extends CodecSavedData {
         return (brokenShards & (1 << shard)) != 0;
     }
 
-    /** Whether the cell {@code id} is saved in a file that could not be loaded, so it cannot be used. */
-    public boolean inBrokenFile(long id) {
-        return broken(shardOf(id));
+    /**
+     * Whether the cell {@code id} cannot be used because the file its contents are in could not be loaded: its shard,
+     * or the lost single old file ({@link #lostBelow}).
+     */
+    public boolean outOfUse(long id) {
+        return broken(shardOf(id)) || (id < lostBelow && !cells(id).containsKey(id));
     }
 
     /** Whether the cell {@code id}'s file is to be written on the next save. */
@@ -361,11 +517,16 @@ public final class CellStorage extends CodecSavedData {
 
     /**
      * A fresh cell id; cells get one when they first enter a drive. Ids of a file that could not be loaded are skipped,
-     * as such a cell could not be used.
+     * as such a cell could not be used; when no file can be written, it is {@link CellData#NO_ID}, which never mounts,
+     * so no new cell can be used until a file is repaired.
      */
     public long newId() {
+        if (brokenShards == (1 << SHARDS) - 1) {
+            LOGGER.error("No storage cell file could be loaded, so no new cell can be used until one is repaired");
+            return CellData.NO_ID;
+        }
         long id = nextId++;
-        for (int skipped = 0; broken(shardOf(id)) && skipped < SHARDS << BLOCK_BITS; skipped++) {
+        while (broken(shardOf(id))) {
             id = nextId++;
         }
         // Its file saves the next id, so it is never handed out twice.
@@ -394,7 +555,7 @@ public final class CellStorage extends CodecSavedData {
 
     private @Nullable CellInventory mount(long id, CellType type, long totalBytes, boolean bulk, CellData data,
             Runnable onCommit) {
-        if (inBrokenFile(id)) {
+        if (id == CellData.NO_ID || outOfUse(id)) {
             return null;
         }
         Long2ObjectOpenHashMap<StoredCell> cells = cells(id);
@@ -570,7 +731,7 @@ public final class CellStorage extends CodecSavedData {
      * ever enough. Walks the cell's kinds: for the workbench, not for hot paths.
      */
     public long requiredBytes(long id, CellType type) {
-        if (inBrokenFile(id)) {
+        if (outOfUse(id)) {
             return Long.MAX_VALUE;
         }
         StoredCell cell = cells(id).get(id);
@@ -664,7 +825,27 @@ public final class CellStorage extends CodecSavedData {
             return result.map(count -> prefix);
         }
         lastEncoded = result.getOrThrow();
-        return ops.mapBuilder().add(NEXT_ID, ops.createLong(nextId)).add(CELLS, list.build(ops.empty())).build(prefix);
+        // A stray goes once its own file was encoded in an earlier or this save: that write is queued before this one.
+        for (int i = shard.strays.size() - 1; i >= 0; i--) {
+            CellShard.Stray stray = shard.strays.get(i);
+            if (shards[shardOf(stray.id())].saves > stray.homeSaves()) {
+                shard.strays.remove(i);
+            } else {
+                list.add(NbtOps.INSTANCE.convertTo(ops, stray.entry()));
+            }
+        }
+        shard.saves++;
+        RecordBuilder<T> map = ops.mapBuilder().add(NEXT_ID, ops.createLong(nextId)).add(CELLS,
+                list.build(ops.empty()));
+        if (lostBelow > 0) {
+            map.add(LOST_BELOW, ops.createLong(lostBelow));
+        }
+        return map.build(prefix);
+    }
+
+    /** Test hook: encodes shard {@code index} as a save does, without writing it. */
+    public Tag encodeShardForTests(int index, DynamicOps<Tag> ops) {
+        return encodeShard(shards[index], ops, ops.empty()).getOrThrow();
     }
 
     /**
@@ -738,6 +919,7 @@ public final class CellStorage extends CodecSavedData {
                 }
             }
             storage.nextId = Math.max(storage.nextId, nextId);
+            storage.decoded = true;
             return DataResult.success(storage);
         });
     }
