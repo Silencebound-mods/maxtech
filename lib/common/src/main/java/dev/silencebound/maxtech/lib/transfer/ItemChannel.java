@@ -49,7 +49,7 @@ final class ItemChannel extends PortChannel {
     private static final FaceLookup<ResourceHandler<ItemResource>> LOOKUP = (level, pos, side, isValid,
             onInvalidate) -> Platform.get().transfer().items().cache(level, pos, side, isValid, onInvalidate);
 
-    private final Faces<ResourceHandler<ItemResource>> faces = new Faces<>(LOOKUP);
+    private final @Nullable Face<ResourceHandler<ItemResource>>[] faces = newFaces();
     private @Nullable PortFilter<ItemKey> filter;
     /** The resource the filter last answered for, by identity, so a slot full of one item is tested once. */
     private @Nullable ItemResource tested;
@@ -67,12 +67,12 @@ final class ItemChannel extends PortChannel {
 
     @Override
     void open(LibTransferPort port, ServerLevel level, BlockPos pos, int packed) {
-        faces.open(port, level, pos, packed);
+        openFaces(faces, LOOKUP, port, level, pos, packed);
     }
 
     @Override
     void close() {
-        faces.close();
+        closeFaces(faces);
         status = PortStatus.OFF;
     }
 
@@ -104,7 +104,7 @@ final class ItemChannel extends PortChannel {
         for (int step = 0; step < 6; step++) {
             int i = cursor + step < 6 ? cursor + step : cursor + step - 6;
             PortFaceMode mode = PortFaces.get(packed, FACES[i]);
-            Face<ResourceHandler<ItemResource>> face = faces.at(i);
+            Face<ResourceHandler<ItemResource>> face = faces[i];
             if (mode == PortFaceMode.OFF || face == null) {
                 continue;
             }
@@ -118,7 +118,7 @@ final class ItemChannel extends PortChannel {
             }
             // Covers a chunk reloaded from disk (a new block entity), which a GameTest cannot reach; kept on purpose.
             if (face.stale) {
-                face = faces.renew(port, i, face);
+                face = renewFace(faces, LOOKUP, port, i, face);
             }
             LibTransferPort neighbour = port.neighbour(i);
             ItemChannel other = neighbour == null ? null : neighbour.items();

@@ -86,57 +86,48 @@ abstract class PortChannel {
                 Runnable onInvalidate);
     }
 
-    /** The neighbour caches of a channel's six faces in {@link #FACES} order; a slot is null while its face is off. */
-    static final class Faces<T> {
-        private final FaceLookup<T> lookup;
-        private final @Nullable Face<T>[] faces;
+    /** Six empty face slots in {@link #FACES} order; a slot is null while its face is off. */
+    @SuppressWarnings("unchecked") // an empty array of the caller's element type
+    static <T> @Nullable Face<T>[] newFaces() {
+        return (Face<T>[]) new Face<?>[6];
+    }
 
-        @SuppressWarnings("unchecked") // an empty array of this class's own element type
-        Faces(FaceLookup<T> lookup) {
-            this.lookup = lookup;
-            this.faces = (Face<T>[]) new Face<?>[6];
-        }
-
-        /** The cache of face {@code index}, or null while that face is off. */
-        @Nullable
-        Face<T> at(int index) {
-            return faces[index];
-        }
-
-        /** Makes caches for the faces active in {@code packed} that have none; drops those of faces turned off. */
-        void open(LibTransferPort port, ServerLevel level, BlockPos pos, int packed) {
-            for (int i = 0; i < 6; i++) {
-                boolean active = PortFaces.get(packed, FACES[i]) != PortFaceMode.OFF;
-                Face<T> face = faces[i];
-                if (active && face == null) {
-                    faces[i] = new Face<>(port, lookup, level, pos.relative(FACES[i]), FACES[i].getOpposite());
-                } else if (!active && face != null) {
-                    face.live = false;
-                    faces[i] = null;
-                }
+    /**
+     * Makes caches through {@code lookup} for the faces active in {@code packed} that have none in {@code faces}, and
+     * drops those of faces turned off.
+     */
+    static <T> void openFaces(@Nullable Face<T>[] faces, FaceLookup<T> lookup, LibTransferPort port, ServerLevel level,
+            BlockPos pos, int packed) {
+        for (int i = 0; i < 6; i++) {
+            boolean active = PortFaces.get(packed, FACES[i]) != PortFaceMode.OFF;
+            Face<T> face = faces[i];
+            if (active && face == null) {
+                faces[i] = new Face<>(port, lookup, level, pos.relative(FACES[i]), FACES[i].getOpposite());
+            } else if (!active && face != null) {
+                face.live = false;
+                faces[i] = null;
             }
         }
+    }
 
-        /** Drops every cache. */
-        void close() {
-            for (int i = 0; i < 6; i++) {
-                Face<T> face = faces[i];
-                if (face != null) {
-                    face.live = false;
-                    faces[i] = null;
-                }
+    /** Drops every cache in {@code faces}. */
+    static void closeFaces(@Nullable Face<?>[] faces) {
+        for (int i = 0; i < 6; i++) {
+            Face<?> face = faces[i];
+            if (face != null) {
+                face.live = false;
+                faces[i] = null;
             }
         }
+    }
 
-        /**
-         * Replaces the stale cache {@code old} of face {@code index} with a new one; only while the port is started.
-         */
-        Face<T> renew(LibTransferPort port, int index, Face<T> old) {
-            old.live = false;
-            Face<T> face = new Face<>(port, lookup, port.level(), port.neighbourPos(index), FACES[index].getOpposite());
-            faces[index] = face;
-            return face;
-        }
+    /** Replaces the stale cache {@code old} of face {@code index} with a new one; only while the port is started. */
+    static <T> Face<T> renewFace(@Nullable Face<T>[] faces, FaceLookup<T> lookup, LibTransferPort port, int index,
+            Face<T> old) {
+        old.live = false;
+        Face<T> face = new Face<>(port, lookup, port.level(), port.neighbourPos(index), FACES[index].getOpposite());
+        faces[index] = face;
+        return face;
     }
 
     /**

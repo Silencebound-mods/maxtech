@@ -70,7 +70,7 @@ final class EnergyChannel extends PortChannel {
     private static final FaceLookup<EnergyHandler> LOOKUP = (level, pos, side, isValid, onInvalidate) -> FeLookups.BLOCK
             .cache(level, pos, side, isValid, onInvalidate);
 
-    private final Faces<EnergyHandler> faces = new Faces<>(LOOKUP);
+    private final @Nullable Face<EnergyHandler>[] faces = newFaces();
     private boolean filterAllows = true;
 
     EnergyChannel(EnergyEndpoint[] endpoints, Runnable[] onChange, boolean[] pushes, boolean[] pulls,
@@ -84,12 +84,12 @@ final class EnergyChannel extends PortChannel {
 
     @Override
     void open(LibTransferPort port, ServerLevel level, BlockPos pos, int packed) {
-        faces.open(port, level, pos, packed);
+        openFaces(faces, LOOKUP, port, level, pos, packed);
     }
 
     @Override
     void close() {
-        faces.close();
+        closeFaces(faces);
         status = PortStatus.OFF;
     }
 
@@ -149,7 +149,7 @@ final class EnergyChannel extends PortChannel {
         for (int step = 0; step < 6; step++) {
             int i = cursor + step < 6 ? cursor + step : cursor + step - 6;
             PortFaceMode mode = PortFaces.get(packed, FACES[i]);
-            Face<EnergyHandler> face = faces.at(i);
+            Face<EnergyHandler> face = faces[i];
             if (mode == PortFaceMode.OFF || face == null) {
                 continue;
             }
@@ -162,7 +162,7 @@ final class EnergyChannel extends PortChannel {
             }
             // Covers a chunk reloaded from disk (a new block entity), which a GameTest cannot reach; kept on purpose.
             if (face.stale) {
-                face = faces.renew(port, i, face);
+                face = renewFace(faces, LOOKUP, port, i, face);
             }
             LibTransferPort neighbour = port.neighbour(i);
             EnergyChannel other = neighbour == null ? null : sameKind(neighbour.channel(ResourceKinds.ENERGY));

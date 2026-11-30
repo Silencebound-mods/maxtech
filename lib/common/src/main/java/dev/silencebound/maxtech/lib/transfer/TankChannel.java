@@ -47,7 +47,8 @@ final class TankChannel<K> extends PortChannel {
     private final boolean[] pushes;
     private final boolean[] pulls;
     private final KindStorage<K> pullSide = new PullTanks();
-    private final Faces<KindStorage<K>> faces;
+    private final FaceLookup<KindStorage<K>> lookup;
+    private final @Nullable Face<KindStorage<K>>[] faces = newFaces();
     private @Nullable PortFilter<K> filter;
     /** The key the filter last answered for, so a tank full of one resource is tested once. */
     private @Nullable K tested;
@@ -67,17 +68,17 @@ final class TankChannel<K> extends PortChannel {
         this.storages = own;
         this.pushes = pushes;
         this.pulls = pulls;
-        this.faces = new Faces<>(lookup::cache);
+        this.lookup = lookup::cache;
     }
 
     @Override
     void open(LibTransferPort port, ServerLevel level, BlockPos pos, int packed) {
-        faces.open(port, level, pos, packed);
+        openFaces(faces, lookup, port, level, pos, packed);
     }
 
     @Override
     void close() {
-        faces.close();
+        closeFaces(faces);
         status = PortStatus.OFF;
     }
 
@@ -109,7 +110,7 @@ final class TankChannel<K> extends PortChannel {
         for (int step = 0; step < 6; step++) {
             int i = cursor + step < 6 ? cursor + step : cursor + step - 6;
             PortFaceMode mode = PortFaces.get(packed, FACES[i]);
-            Face<KindStorage<K>> face = faces.at(i);
+            Face<KindStorage<K>> face = faces[i];
             if (mode == PortFaceMode.OFF || face == null) {
                 continue;
             }
@@ -122,7 +123,7 @@ final class TankChannel<K> extends PortChannel {
             }
             // Covers a chunk reloaded from disk (a new block entity), which a GameTest cannot reach; kept on purpose.
             if (face.stale) {
-                face = faces.renew(port, i, face);
+                face = renewFace(faces, lookup, port, i, face);
             }
             LibTransferPort neighbour = port.neighbour(i);
             TankChannel<K> other = neighbour == null ? null : sameKind(neighbour.channel(tankKind));
