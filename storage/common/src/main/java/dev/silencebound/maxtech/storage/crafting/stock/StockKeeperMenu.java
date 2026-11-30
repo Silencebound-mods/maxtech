@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.label.LabelMenu;
 import dev.silencebound.maxtech.storage.network.NetworkAccess;
@@ -215,8 +215,8 @@ public final class StockKeeperMenu extends AbstractContainerMenu implements Labe
     public void broadcastChanges() {
         StockKeeperBlockEntity current = keeper;
         if (current != null) {
-            StackKey key = current.worker().rule(selected).key().orElse(null);
-            ItemStack shown = key instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY;
+            KindKey<?> key = current.worker().rule(selected).key().orElse(null);
+            ItemStack shown = key != null && key.key() instanceof ItemKey item ? item.toStack(1) : ItemStack.EMPTY;
             if (!ItemStack.isSameItemSameComponents(shown, ghost.getItem(0))) {
                 ghost.setItem(0, shown);
             }
@@ -324,7 +324,7 @@ public final class StockKeeperMenu extends AbstractContainerMenu implements Labe
             current.worker().setRule(selected, rule.withKey(Optional.empty()));
             return;
         }
-        StockRule changed = rule.withKey(Optional.of(ItemKey.of(stack)));
+        StockRule changed = rule.withKey(ItemKey.of(stack));
         if (changed.keep() == 0) {
             changed = changed.withKeep(stack.getMaxStackSize());
         }

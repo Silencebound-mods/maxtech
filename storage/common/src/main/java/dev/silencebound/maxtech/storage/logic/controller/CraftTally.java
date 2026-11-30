@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.crafting.job.JobDriver;
@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class CraftTally {
     private final ObjectArrayList<UUID> ids = new ObjectArrayList<>();
-    private final ObjectArrayList<StackKey> keys = new ObjectArrayList<>();
+    private final ObjectArrayList<KindKey<?>> keys = new ObjectArrayList<>();
     private final ObjectArrayList<JobState> states = new ObjectArrayList<>();
     private final Object2IntOpenHashMap<UUID> index = new Object2IntOpenHashMap<>();
 
@@ -86,7 +86,7 @@ final class CraftTally {
     }
 
     /** Jobs for {@code key} (any item when null) in {@code state}. O(this network's jobs); allocates nothing. */
-    int count(@Nullable StackKey key, JobState state) {
+    int count(@Nullable KindKey<?> key, JobState state) {
         int count = 0;
         for (int i = 0; i < ids.size(); i++) {
             if (states.get(i) == state && (key == null || key.equals(keys.get(i)))) {

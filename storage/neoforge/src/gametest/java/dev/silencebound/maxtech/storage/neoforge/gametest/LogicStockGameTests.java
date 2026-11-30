@@ -104,7 +104,7 @@ public final class LogicStockGameTests {
     }
 
     private static StockRule rule(long keep, long restart, long batch) {
-        return StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(keep).withRestart(restart).withBatch(batch);
+        return StockRule.EMPTY.withKey(COBBLE).withKeep(keep).withRestart(restart).withBatch(batch);
     }
 
     private static NetworkState network(GameTestHelper helper, LogicControllerBlockEntity entity) {
@@ -298,7 +298,7 @@ public final class LogicStockGameTests {
                     List<StockKeepingGameTests.Call> calls = StockKeepingGameTests.QUEUE.calls(network(helper, entity));
                     StockKeepingGameTests.Call call = calls.get(calls.size() - 1);
                     helper.assertTrue(call.taken(), "the third try is taken");
-                    NetworkGameTests.insert(network(helper, entity), call.request().key(), call.request().amount());
+                    NetworkGameTests.insert(network(helper, entity), call.request().stack(), call.request().amount());
                     call.done().accept(BackgroundCrafting.Outcome.DONE);
                 }).thenWaitUntil(() -> helper.assertValueEqual(notices(entity, "back"), 1L, "recovered")).thenIdle(5)
                 .thenExecute(() -> {
@@ -406,7 +406,7 @@ public final class LogicStockGameTests {
         StackKey dirt = ItemKey.of(Items.DIRT);
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             keeper.worker().setRule(0, rule(10, 0, 0));
-            keeper.worker().setRule(1, rule(10, 0, 0).withKey(Optional.of(dirt)));
+            keeper.worker().setRule(1, rule(10, 0, 0).withKey(dirt));
         }).thenWaitUntil(() -> {
             helper.assertValueEqual(StockKeepingGameTests.QUEUE.calls(network(helper, entity)).size(), 2, "requests");
             helper.assertTrue(keeper.worker().outstanding(0) && keeper.worker().outstanding(1), "both jobs out");
@@ -415,7 +415,7 @@ public final class LogicStockGameTests {
             keeper.worker().setRule(1, keeper.worker().rule(1).withSwitchedOff(true));
             helper.assertTrue(keeper.worker().outstanding(0), "the job still counts for the rule");
             for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
-                if (call.request().key().equals(COBBLE)) {
+                if (call.request().stack().equals(COBBLE)) {
                     NetworkGameTests.insert(network(helper, entity), COBBLE, call.request().amount());
                     call.done().accept(BackgroundCrafting.Outcome.DONE);
                 } else {

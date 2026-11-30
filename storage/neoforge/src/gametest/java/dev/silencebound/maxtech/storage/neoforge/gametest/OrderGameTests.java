@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
@@ -331,11 +332,11 @@ public final class OrderGameTests {
                     List<CraftingPlanner.Root> four = List.of(new CraftingPlanner.Root(STICK, 1),
                             new CraftingPlanner.Root(PLANKS, 2), new CraftingPlanner.Root(LOG, 3),
                             new CraftingPlanner.Root(ItemKey.of(Items.TORCH), 4));
-                    CraftingJob job = new CraftingJob(UUID.randomUUID(), Optional.empty(), STICK, 1, List.of(),
-                            List.of(), JobState.DONE, 0, four.subList(1, 4));
+                    CraftingJob job = new CraftingJob(UUID.randomUUID(), Optional.empty(), StorageKeys.of(STICK), 1,
+                            List.of(), List.of(), JobState.DONE, 0, four.subList(1, 4));
                     // The codec carries the notice's extras (B09 item 21d) too.
-                    JobToastPayload toast = JobToastPayload.of(job, JobNotice.MISSING).withMissing(PLANKS, 3)
-                            .withBy("someone").forTeam("teammate");
+                    JobToastPayload toast = JobToastPayload.of(job, JobNotice.MISSING)
+                            .withMissing(StorageKeys.of(PLANKS), 3).withBy("someone").forTeam("teammate");
                     helper.assertValueEqual(toast.total(), 4, "four requests");
                     helper.assertValueEqual(toast.named(), four.subList(0, 3), "the first three named");
                     RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),

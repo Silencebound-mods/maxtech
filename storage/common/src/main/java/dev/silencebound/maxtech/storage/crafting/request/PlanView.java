@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.crafting.generator.GeneratorContent;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
@@ -262,7 +263,8 @@ public record PlanView(StackKey key, long amount, Status status, boolean stale, 
                         step.pattern() == PlanTree.GENERATOR);
             }
         }
-        return builder.build(result.key(), result.amount(), Status.of(tree), result.stale(), tree.missing());
+        return builder.build(StorageKeys.requireStack(result.key()), result.amount(), Status.of(tree), result.stale(),
+                tree.missing());
     }
 
     /** The view of a saved job. */
@@ -270,27 +272,31 @@ public record PlanView(StackKey key, long amount, Status status, boolean stale, 
         return of(job, level, extended, key -> 0);
     }
 
-    /** The view of a saved job, with generator estimates as for a plan. */
+    /**
+     * The view of a saved job, with generator estimates as for a plan. Jobs are made from plans, which hold only items
+     * and fluids; the view sends stack keys until KindKey part d.
+     */
     public static PlanView of(CraftingJob job, ServerLevel level, boolean extended,
             ToLongFunction<StackKey> generatorTicks) {
         List<CraftingJob.Step> steps = job.steps();
         Builder builder = new Builder(level, extended, steps.size(), generatorTicks);
         for (int i = 0; i < steps.size(); i++) {
             CraftingJob.Step step = steps.get(i);
-            builder.tile(step.key(), step.stored(), step.toCraft(), step.missing());
+            StackKey key = StorageKeys.requireStack(step.key());
+            builder.tile(key, step.stored(), step.toCraft(), step.missing());
             if (builder.wants()) {
-                builder.add(step.parent(), step.key(), step.needed(), step.stored(), step.toCraft(), step.missing(),
+                builder.add(step.parent(), key, step.needed(), step.stored(), step.toCraft(), step.missing(),
                         step.crafts(), job.pattern(i).orElse(null), step.pattern() == PlanTree.GENERATOR);
             }
         }
         Object2LongLinkedOpenHashMap<StackKey> missing = new Object2LongLinkedOpenHashMap<>();
         for (CraftingJob.Step step : steps) {
             if (step.missing() > 0) {
-                missing.addTo(step.key(), step.missing());
+                missing.addTo(StorageKeys.requireStack(step.key()), step.missing());
             }
         }
-        return builder.build(job.key(), job.amount(), missing.isEmpty() ? Status.COMPLETE : Status.MISSING, false,
-                missing);
+        return builder.build(StorageKeys.requireStack(job.key()), job.amount(),
+                missing.isEmpty() ? Status.COMPLETE : Status.MISSING, false, missing);
     }
 
     /** Collects nodes and palettes; the estimate is the sum of every node's ticks. */

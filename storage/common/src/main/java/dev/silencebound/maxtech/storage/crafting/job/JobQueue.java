@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.crafting.generator.GeneratorDispatch;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
@@ -139,8 +139,8 @@ public final class JobQueue {
         CraftingJob job = CraftingJob.planned(plan, request.requester(), level.getGameTime());
         JobRun run = new JobRun(job.id(), origin, job.steps().size(), request.priority(), request.cpuTier());
         run.onEnd = request.onEnd();
-        run.need.putAll(plan.tree().used());
-        run.missing.putAll(plan.tree().missing());
+        run.need.putAll(plan.plan().used());
+        run.missing.putAll(plan.plan().missing());
         CraftingJobs.get(level).put(job);
         CraftingRuns.get(level).put(run);
         changed(level, job);
@@ -319,8 +319,8 @@ public final class JobQueue {
                 fresh.patterns(), JobState.PLANNED, job.created(), fresh.more());
         JobRun run = new JobRun(id, old.origin(), next.steps().size(), old.priority(), old.cpuTier());
         run.onEnd = old.onEnd;
-        run.need.putAll(plan.tree().used());
-        run.missing.putAll(plan.tree().missing());
+        run.need.putAll(plan.plan().used());
+        run.missing.putAll(plan.plan().missing());
         CraftingJobs.get(level).put(next);
         CraftingRuns.get(level).put(run);
         changed(level, next);
@@ -523,7 +523,7 @@ public final class JobQueue {
             }
         }
         if (failed) {
-            Object2LongSortedMap<StackKey> missing = Object2LongSortedMaps.unmodifiable(run.missing);
+            Object2LongSortedMap<KindKey<?>> missing = Object2LongSortedMaps.unmodifiable(run.missing);
             NetworkState network = JobDriver.network(level, run.origin());
             List<CraftingPlanner.Root> roots = job.roots();
             for (int i = 0; i < roots.size(); i++) {

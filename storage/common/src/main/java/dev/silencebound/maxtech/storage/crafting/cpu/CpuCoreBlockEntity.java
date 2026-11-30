@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
@@ -64,7 +63,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
     private final Task task = new Task();
     private final Runnable wake = this::wakeTask;
     private final KeyListener missingListener = this::missingChanged;
-    private final ObjectArrayList<StackKey> listened = new ObjectArrayList<>();
+    private final ObjectArrayList<KindKey<?>> listened = new ObjectArrayList<>();
     private boolean resumeCheck;
     private boolean registered;
 
@@ -237,9 +236,9 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         if (target != null && JobDriver.flushTo(target, run)) {
             return;
         }
-        Object2LongMap<StackKey> left = JobDriver.drain(run);
-        for (Object2LongMap.Entry<StackKey> entry : left.object2LongEntrySet()) {
-            if (entry.getKey() instanceof ItemKey item) {
+        Object2LongMap<KindKey<?>> left = JobDriver.drain(run);
+        for (Object2LongMap.Entry<KindKey<?>> entry : left.object2LongEntrySet()) {
+            if (entry.getKey().key() instanceof ItemKey item) {
                 long amount = entry.getLongValue();
                 int max = item.item().getDefaultMaxStackSize();
                 while (amount > 0) {
@@ -262,7 +261,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         for (JobRun run : CraftingRuns.get(server).all()) {
             CraftingJob partial = CraftingJobs.get(server).get(run.job());
             if (run.cpu() == self && partial != null && partial.state() == JobState.PARTIAL) {
-                for (StackKey key : run.missing().keySet()) {
+                for (KindKey<?> key : run.missing().keySet()) {
                     if (!listened.contains(key)) {
                         listened.add(key);
                         deviceLink().listen(key, missingListener);
@@ -295,8 +294,8 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
                 continue;
             }
             boolean all = true;
-            for (Object2LongMap.Entry<StackKey> entry : run.missing().object2LongEntrySet()) {
-                if (network.contents().amount(entry.getKey()) < entry.getLongValue()) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : run.missing().object2LongEntrySet()) {
+                if (network.amount(entry.getKey()) < entry.getLongValue()) {
                     all = false;
                     break;
                 }

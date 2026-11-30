@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -391,7 +392,8 @@ public final class CraftingCpuGameTests {
                     NetworkState network = network(setup);
                     helper.assertValueEqual(network.contents().amount(STICK), 4L, "intermediates back in storage");
                     JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
-                    helper.assertTrue(run != null && run.missing().getLong(COAL) == 1, "coal reported missing");
+                    helper.assertTrue(run != null && run.missing().getLong(StorageKeys.of(COAL)) == 1,
+                            "coal reported missing");
                     helper.assertTrue(cpu(helper, setup.cpu()).job() == null, "CPU free while partial");
                     NetworkGameTests.insert(network, COAL, 1);
                 }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "resumed: torch craft sent"))
@@ -615,7 +617,7 @@ public final class CraftingCpuGameTests {
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancel taken");
             JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
             helper.assertTrue(run != null && run.cancelling() && !run.buffer().isEmpty(), "the planks stay owed");
-            long owed = Objects.requireNonNull(run).buffer().getLong(PLANKS);
+            long owed = Objects.requireNonNull(run).buffer().getLong(StorageKeys.of(PLANKS));
             JobQueue.register(helper.getLevel(), cpu(helper, setup.cpu()));
             cpu(helper, setup.cpu()).work(helper.getLevel().getGameTime());
             helper.assertTrue(job(helper, id[0]) == null, "cancelled once the CPU ran");

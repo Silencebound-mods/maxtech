@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.job;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.List;
@@ -21,7 +21,7 @@ public final class CraftingDemand {
      * {@code key} and has not got all of it back. A job counts for the network its storage belongs to and the networks
      * its CPU last saw, as for counting outputs.
      */
-    public static boolean making(NetworkState network, StackKey key) {
+    public static boolean making(NetworkState network, KindKey<?> key) {
         ServerLevel level = (ServerLevel) network.level();
         CraftingRuns runs = CraftingRuns.get(level);
         if (runs.all().isEmpty()) {
@@ -48,7 +48,7 @@ public final class CraftingDemand {
      * Units of {@code key} job {@code job} still waits for from generator sources: the sum over its generator steps for
      * the key of what was ordered and has not arrived. 0 for a job that is gone, not running or being cancelled.
      */
-    public static long generatorWaiting(ServerLevel level, UUID job, StackKey key) {
+    public static long generatorWaiting(ServerLevel level, UUID job, KindKey<?> key) {
         CraftingJob found = CraftingJobs.get(level).get(job);
         JobRun run = CraftingRuns.get(level).get(job);
         if (found == null || run == null || found.state() != JobState.RUNNING || run.cancelling) {
@@ -70,7 +70,7 @@ public final class CraftingDemand {
      * (their pull failed or waits for a transaction to close). They are in storage, but already counted. Jobs of other
      * networks pull from their own storage and are left out.
      */
-    public static long counted(NetworkState network, StackKey key) {
+    public static long counted(NetworkState network, KindKey<?> key) {
         ServerLevel level = (ServerLevel) network.level();
         long total = 0;
         for (JobRun run : CraftingRuns.get(level).all()) {

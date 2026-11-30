@@ -41,7 +41,7 @@ public final class CraftingDispatcher {
     /**
      * {@link #dispatch(NetworkState, CraftingPattern, int, Object2LongMap)} for inputs keyed by stack keys, which it
      * looks up as the network's kind keys; what was handed over is taken out of {@code inputs} the same way. An adapter
-     * for the job driver until KindKey part c2; allocates one map per call.
+     * for the GameTests until KindKey part e; allocates one map per call.
      */
     public static int dispatchStacks(NetworkState network, CraftingPattern pattern, int crafts,
             Object2LongMap<StackKey> inputs) {

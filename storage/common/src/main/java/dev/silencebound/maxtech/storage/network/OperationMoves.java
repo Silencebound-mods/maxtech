@@ -11,8 +11,7 @@ import java.util.Arrays;
  * Server thread only.
  *
  * @param <K>
- *            the key type: {@link KindKey} for ports, {@link StackKey} for code not moved to kind keys yet (crafting,
- *            until KindKey part c2)
+ *            the key type: {@link KindKey} wherever the network moves; any key type works
  */
 public final class OperationMoves<K> {
     private Object[] keys = new Object[4];

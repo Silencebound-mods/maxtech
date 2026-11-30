@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.world.WorldActors;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
@@ -374,7 +375,7 @@ public final class CcStorage {
             crafts += Math.max(0, job.steps().get(i).crafts());
             left += left(job, run, i);
         }
-        Map<String, Object> out = describe(job.key());
+        Map<String, Object> out = describe(StorageKeys.requireStack(job.key()));
         out.put("job", job.id().toString());
         out.put("amount", job.amount());
         out.put("state", job.state().getSerializedName());

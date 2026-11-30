@@ -2,7 +2,9 @@ package dev.silencebound.maxtech.storage.crafting.stock;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.util.StringRepresentable;
@@ -31,7 +33,7 @@ import net.minecraft.util.StringRepresentable;
  *            the rule requests nothing until switched on again (from the keeper's screen or by a logic rule, M7L2 chunk
  *            15); it still tracks whether it is filling
  */
-public record StockRule(Optional<StackKey> key, long keep, long restart, long batch, int priority, int cpuTier,
+public record StockRule(Optional<KindKey<?>> key, long keep, long restart, long batch, int priority, int cpuTier,
         Redstone redstone, boolean switchedOff) {
     /** Amounts stay well inside a long, so a step button never overflows. */
     public static final long MAX_AMOUNT = Long.MAX_VALUE / 16;
@@ -39,8 +41,9 @@ public record StockRule(Optional<StackKey> key, long keep, long restart, long ba
     public static final StockRule EMPTY = new StockRule(Optional.empty(), 0, 0, 0, 0, 0, Redstone.ALWAYS, false);
 
     public static final Codec<StockRule> CODEC = RecordCodecBuilder.create(instance -> instance
-            // A key of a removed mod reads as none, so the rule keeps its slot and numbers.
-            .group(StackKey.CODEC.lenientOptionalFieldOf("key").forGetter(StockRule::key),
+            // An item or fluid of a removed mod reads as none, so the rule keeps its slot and numbers; a key of a kind
+            // no loaded mod registers stays as an unknown resource and saves back unchanged. Stack keys load too.
+            .group(StorageKeys.CODEC.lenientOptionalFieldOf("key").forGetter(StockRule::key),
                     Codec.LONG.optionalFieldOf("keep", 0L).forGetter(StockRule::keep),
                     Codec.LONG.optionalFieldOf("restart", 0L).forGetter(StockRule::restart),
                     Codec.LONG.optionalFieldOf("batch", 0L).forGetter(StockRule::batch),
@@ -59,13 +62,21 @@ public record StockRule(Optional<StackKey> key, long keep, long restart, long ba
         cpuTier = Math.clamp(cpuTier, 0, 3);
     }
 
-    /** Whether the rule names a key and something to keep. */
+    /**
+     * Whether the rule names a key and something to keep. A rule for a kind the network does not craft (energy, an
+     * unknown resource) is never active, so it never requests.
+     */
     public boolean active() {
-        return key.isPresent() && keep > 0;
+        return key.isPresent() && keep > 0 && StorageKeys.movable(key.get());
     }
 
-    public StockRule withKey(Optional<StackKey> key) {
+    public StockRule withKey(Optional<KindKey<?>> key) {
         return new StockRule(key, keep, restart, batch, priority, cpuTier, redstone, switchedOff);
+    }
+
+    /** The rule for an item or fluid key; allocates its kind key. An adapter until KindKey part e. */
+    public StockRule withKey(StackKey key) {
+        return withKey(Optional.of(StorageKeys.of(key)));
     }
 
     /** A new keep amount; a restart threshold that sat at the old keep amount follows it up. */

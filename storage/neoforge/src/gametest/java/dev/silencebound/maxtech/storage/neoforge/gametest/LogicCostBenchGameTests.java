@@ -275,7 +275,7 @@ public final class LogicCostBenchGameTests {
         keeper.setOwner(owner);
         keeper.setLabel(DeviceLabel.of("keeper", null));
         // Keeps 0, so the keeper never asks for a craft while its rule is edited.
-        keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)));
+        keeper.worker().setRule(0, StockRule.EMPTY.withKey(COBBLE));
         DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(3).north(), Direction.NORTH);
         panel.setOwner(owner);
         panel.setLabel(DeviceLabel.of("panel", null));

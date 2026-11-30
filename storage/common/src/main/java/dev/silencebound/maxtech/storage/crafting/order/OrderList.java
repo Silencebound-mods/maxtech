@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.order;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
@@ -66,10 +67,13 @@ public final class OrderList {
     private OrderList() {
     }
 
-    /** One request of a list: {@code amount} of {@code key}. */
+    /**
+     * One request of a list: {@code amount} of {@code key}. Sent as a stack key until KindKey part d; a list holds only
+     * items and fluids ({@link #key(ListCode.Entry)}).
+     */
     static final StreamCodec<RegistryFriendlyByteBuf, CraftingPlanner.Root> ROOT_CODEC = StreamCodec.composite(
-            StackKey.STREAM_CODEC, CraftingPlanner.Root::key, ByteBufCodecs.VAR_LONG, CraftingPlanner.Root::amount,
-            CraftingPlanner.Root::new);
+            StackKey.STREAM_CODEC, root -> StorageKeys.requireStack(root.key()), ByteBufCodecs.VAR_LONG,
+            CraftingPlanner.Root::amount, (key, amount) -> new CraftingPlanner.Root(key, amount));
 
     /** Client to server: plan {@code roots} as one order for terminal menu {@code containerId}. */
     public record Plan(int containerId, int request, List<CraftingPlanner.Root> roots) implements CustomPacketPayload {
@@ -157,11 +161,12 @@ public final class OrderList {
     public static String encode(List<CraftingPlanner.Root> roots) {
         List<ListCode.Entry> entries = new ArrayList<>(roots.size());
         for (CraftingPlanner.Root root : roots) {
-            switch (root.key()) {
-                case ItemKey item -> entries.add(new ListCode.Entry(false,
-                        BuiltInRegistries.ITEM.getKey(item.item()).toString(), root.amount()));
-                case FluidKey fluid -> entries.add(new ListCode.Entry(true,
-                        BuiltInRegistries.FLUID.getKey(fluid.fluid()).toString(), root.amount()));
+            if (root.key().key() instanceof ItemKey item) {
+                entries.add(new ListCode.Entry(false, BuiltInRegistries.ITEM.getKey(item.item()).toString(),
+                        root.amount()));
+            } else if (root.key().key() instanceof FluidKey fluid) {
+                entries.add(new ListCode.Entry(true, BuiltInRegistries.FLUID.getKey(fluid.fluid()).toString(),
+                        root.amount()));
             }
         }
         return ListCode.encode(entries);

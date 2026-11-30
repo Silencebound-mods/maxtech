@@ -185,7 +185,7 @@ public record PatternDraft(Mode mode, List<Optional<Input>> inputs, List<Optiona
 
     /** One output slot: key, amount per craft and chance. */
     public record Output(StackKey key, long amount, float chance) {
-        // The draft holds stack keys until KindKey part c2; an output of another kind is a decode error.
+        // The draft holds stack keys until KindKey part d; an output of another kind is a decode error.
         public static final Codec<Output> CODEC = PatternCodecs.OUTPUT.flatXmap(output -> {
             StackKey key = StorageKeys.stack(output.key());
             return key == null

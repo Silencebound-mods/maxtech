@@ -99,7 +99,8 @@ public final class InterfaceCardCrafting implements InterfaceCrafting.Handler {
                 return;
             }
             out = true;
-            BackgroundCrafting.Request request = new BackgroundCrafting.Request(key, missing, 0, 0, node.ownerRecord());
+            BackgroundCrafting.Request request = new BackgroundCrafting.Request(network.kindKey(key), missing, 0, 0,
+                    node.ownerRecord());
             if (BackgroundCrafts.get().submit(network, request, this::ended)) {
                 requests++;
             } else {

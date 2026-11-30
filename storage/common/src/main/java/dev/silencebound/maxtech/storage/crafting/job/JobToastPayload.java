@@ -2,10 +2,12 @@ package dev.silencebound.maxtech.storage.crafting.job;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +46,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param requester
  *            the requester's name when this goes to a team member; empty for the requester
  */
-public record JobToastPayload(UUID job, JobNotice notice, boolean toast, StackKey key, long amount,
+public record JobToastPayload(UUID job, JobNotice notice, boolean toast, KindKey<?> key, long amount,
         List<CraftingPlanner.Root> more, int total, Optional<CraftingPlanner.Root> missing, String by,
         String requester) implements CustomPacketPayload {
     /** Further requests a toast carries at most. */
@@ -53,11 +55,11 @@ public record JobToastPayload(UUID job, JobNotice notice, boolean toast, StackKe
     public static final int NAME_LENGTH = 64;
     public static final Type<JobToastPayload> TYPE = new Type<>(MaxtechStorage.id("job_toast"));
     private static final StreamCodec<RegistryFriendlyByteBuf, CraftingPlanner.Root> ROOT = StreamCodec.composite(
-            StackKey.STREAM_CODEC, CraftingPlanner.Root::key, ByteBufCodecs.VAR_LONG, CraftingPlanner.Root::amount,
-            CraftingPlanner.Root::new);
+            KindKey.CLIENTBOUND_STREAM_CODEC, CraftingPlanner.Root::key, ByteBufCodecs.VAR_LONG,
+            CraftingPlanner.Root::amount, (key, amount) -> new CraftingPlanner.Root(key, amount));
     public static final StreamCodec<RegistryFriendlyByteBuf, JobToastPayload> STREAM_CODEC = StreamCodecs.composite(
             UUIDUtil.STREAM_CODEC, JobToastPayload::job, JobNotice.STREAM_CODEC.cast(), JobToastPayload::notice,
-            ByteBufCodecs.BOOL, JobToastPayload::toast, StackKey.STREAM_CODEC, JobToastPayload::key,
+            ByteBufCodecs.BOOL, JobToastPayload::toast, KindKey.CLIENTBOUND_STREAM_CODEC, JobToastPayload::key,
             ByteBufCodecs.VAR_LONG, JobToastPayload::amount, ROOT.apply(ByteBufCodecs.list(MORE)),
             JobToastPayload::more, ByteBufCodecs.VAR_INT, JobToastPayload::total, ByteBufCodecs.optional(ROOT).cast(),
             JobToastPayload::missing, ByteBufCodecs.stringUtf8(NAME_LENGTH), JobToastPayload::by,
@@ -78,7 +80,7 @@ public record JobToastPayload(UUID job, JobNotice notice, boolean toast, StackKe
     }
 
     /** This notice with the first missing item. */
-    public JobToastPayload withMissing(StackKey missingKey, long missingAmount) {
+    public JobToastPayload withMissing(KindKey<?> missingKey, long missingAmount) {
         return new JobToastPayload(job, notice, toast, key, amount, more, total,
                 Optional.of(new CraftingPlanner.Root(missingKey, missingAmount)), by, requester);
     }
@@ -113,6 +115,14 @@ public record JobToastPayload(UUID job, JobNotice notice, boolean toast, StackKe
     @Override
     public Type<JobToastPayload> type() {
         return TYPE;
+    }
+
+    /**
+     * The display name of {@code key}, for toasts and info lines; "Unknown (kind)" for a kind other than items and
+     * fluids.
+     */
+    public static Component name(KindKey<?> key) {
+        return PatternItem.name(key);
     }
 
     /** The display name of {@code key}, for toasts and info lines. */

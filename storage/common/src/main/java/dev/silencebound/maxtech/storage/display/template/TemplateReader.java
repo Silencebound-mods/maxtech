@@ -252,7 +252,7 @@ public final class TemplateReader {
         CraftingJob newest = null;
         for (int i = 0; i < jobs.size(); i++) {
             CraftingJob job = jobs.get(i);
-            if (item != null && job.key() instanceof ItemKey key && key.item().equals(item)
+            if (item != null && job.key().key() instanceof ItemKey key && key.item().equals(item)
                     && (newest == null || job.created() > newest.created())) {
                 newest = job;
             }

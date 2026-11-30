@@ -2,11 +2,12 @@ package dev.silencebound.maxtech.storage.crafting.job;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +20,8 @@ import net.minecraft.core.UUIDUtil;
  * state. The steps keep the planner's pre-order with parent links and sub-tree sizes ({@link PlanTree}), so a v2 split
  * of sub-trees across CPUs hands out step ranges without a format change. Immutable; a state change makes a new job.
  * The executor's progress (what each step has made so far) is area A's and lives beside this, keyed by {@link #id()}.
+ * Keys are {@link KindKey}s (ADR-0017) and read through {@link StorageKeys#CODEC}, so jobs saved with stack keys load
+ * unchanged; a key of a kind no loaded mod registers loads as an unknown resource and saves back as it was.
  *
  * @param requester
  *            the player who asked for it, empty for stock keeping
@@ -32,21 +35,21 @@ import net.minecraft.core.UUIDUtil;
  *            an order list's further requests (M7C item 6), one more root of {@link #steps()} each, in order; empty for
  *            a single request
  */
-public record CraftingJob(UUID id, Optional<UUID> requester, StackKey key, long amount, List<Step> steps,
+public record CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, long amount, List<Step> steps,
         List<CraftingPattern> patterns, JobState state, long created, List<CraftingPlanner.Root> more) {
     private static final Codec<CraftingPlanner.Root> ROOT_CODEC = RecordCodecBuilder.create(instance -> instance
-            .group(StackKey.CODEC.fieldOf("key").forGetter(CraftingPlanner.Root::key),
+            .group(StorageKeys.CODEC.fieldOf("key").forGetter(CraftingPlanner.Root::key),
                     Codec.LONG.fieldOf("amount").forGetter(CraftingPlanner.Root::amount))
             .apply(instance, CraftingPlanner.Root::new));
 
     /** One saved step; the fields of {@link PlanTree.Step}. */
-    public record Step(int parent, int size, StackKey key, long needed, long stored, long toCraft, long missing,
+    public record Step(int parent, int size, KindKey<?> key, long needed, long stored, long toCraft, long missing,
             long crafts, int pattern) {
         public static final Codec<Step> CODEC = RecordCodecBuilder
                 .create(instance -> instance
                         .group(Codec.INT.fieldOf("parent").forGetter(Step::parent),
                                 Codec.INT.fieldOf("size").forGetter(Step::size),
-                                StackKey.CODEC.fieldOf("key").forGetter(Step::key),
+                                StorageKeys.CODEC.fieldOf("key").forGetter(Step::key),
                                 Codec.LONG.fieldOf("needed").forGetter(Step::needed),
                                 Codec.LONG.optionalFieldOf("stored", 0L).forGetter(Step::stored),
                                 Codec.LONG.optionalFieldOf("to_craft", 0L).forGetter(Step::toCraft),
@@ -59,7 +62,7 @@ public record CraftingJob(UUID id, Optional<UUID> requester, StackKey key, long 
     public static final Codec<CraftingJob> CODEC = RecordCodecBuilder.create(instance -> instance
             .group(UUIDUtil.CODEC.fieldOf("id").forGetter(CraftingJob::id),
                     UUIDUtil.CODEC.optionalFieldOf("requester").forGetter(CraftingJob::requester),
-                    StackKey.CODEC.fieldOf("key").forGetter(CraftingJob::key),
+                    StorageKeys.CODEC.fieldOf("key").forGetter(CraftingJob::key),
                     Codec.LONG.fieldOf("amount").forGetter(CraftingJob::amount),
                     Step.CODEC.listOf().fieldOf("steps").forGetter(CraftingJob::steps),
                     PatternCodecs.PATTERN.listOf().fieldOf("patterns").forGetter(CraftingJob::patterns),
@@ -75,7 +78,7 @@ public record CraftingJob(UUID id, Optional<UUID> requester, StackKey key, long 
     }
 
     /** A job for a single request. */
-    public CraftingJob(UUID id, Optional<UUID> requester, StackKey key, long amount, List<Step> steps,
+    public CraftingJob(UUID id, Optional<UUID> requester, KindKey<?> key, long amount, List<Step> steps,
             List<CraftingPattern> patterns, JobState state, long created) {
         this(id, requester, key, amount, steps, patterns, state, created, List.of());
     }
@@ -96,8 +99,8 @@ public record CraftingJob(UUID id, Optional<UUID> requester, StackKey key, long 
         List<CraftingPattern> used = new ArrayList<>();
         int[] remap = new int[plan.patterns().size()];
         Arrays.fill(remap, -1);
-        List<Step> steps = new ArrayList<>(plan.tree().steps().size());
-        for (PlanTree.Step<StackKey> step : plan.tree().steps()) {
+        List<Step> steps = new ArrayList<>(plan.plan().steps().size());
+        for (PlanTree.Step<KindKey<?>> step : plan.plan().steps()) {
             int pattern = step.pattern();
             if (pattern >= 0) {
                 if (remap[pattern] < 0) {

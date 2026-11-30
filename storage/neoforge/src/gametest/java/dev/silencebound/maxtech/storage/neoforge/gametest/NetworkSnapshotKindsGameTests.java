@@ -188,7 +188,7 @@ public final class NetworkSnapshotKindsGameTests {
         STOCK("stock") {
             @Override
             void configure(GameTestHelper helper, Layout layout) {
-                layout.keeper().worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(64));
+                layout.keeper().worker().setRule(0, StockRule.EMPTY.withKey(COBBLE).withKeep(64));
             }
 
             @Override
@@ -199,7 +199,7 @@ public final class NetworkSnapshotKindsGameTests {
             @Override
             void check(GameTestHelper helper, Layout layout) {
                 helper.assertValueEqual(layout.keeper().worker().usedRules(),
-                        List.of(StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(64)), "stock rules back");
+                        List.of(StockRule.EMPTY.withKey(COBBLE).withKeep(64)), "stock rules back");
             }
         },
         P2P("p2p") {

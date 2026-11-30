@@ -436,7 +436,7 @@ public final class TabletGameTests {
             if (job == null) {
                 throw new GameTestAssertException("no planned job yet");
             }
-            helper.assertValueEqual(job.key(), PLANKS, "the job crafts planks");
+            helper.assertValueEqual(job.key().key(), PLANKS, "the job crafts planks");
             helper.assertValueEqual(job.amount(), 4L, "four planks");
             helper.assertValueEqual(job.requester(), Optional.of(player.getUUID()), "for the player");
         }).thenExecute(() -> menu[0].removed(player)).thenSucceed();
@@ -445,7 +445,7 @@ public final class TabletGameTests {
     private static int plannedJobs(GameTestHelper helper, ServerPlayer player, @Nullable StackKey key) {
         int count = 0;
         for (CraftingJob job : CraftingJobs.get(helper.getLevel()).all()) {
-            if (job.requester().equals(Optional.of(player.getUUID())) && (key == null || job.key().equals(key))) {
+            if (job.requester().equals(Optional.of(player.getUUID())) && (key == null || job.key().key().equals(key))) {
                 count++;
             }
         }

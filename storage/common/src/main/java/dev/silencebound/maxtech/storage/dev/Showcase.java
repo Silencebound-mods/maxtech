@@ -1091,8 +1091,7 @@ public final class Showcase {
         StockKeeperBlockEntity keeper = pad.entity(pad.place(12, 0, DEVICES, StockKeeperContent.KEEPER.get(), null),
                 StockKeeperBlockEntity.class);
         if (keeper != null) {
-            keeper.worker().setRule(0,
-                    StockRule.EMPTY.withKey(Optional.of(ItemKey.of(Items.STICK))).withKeep(32).withBatch(16));
+            keeper.worker().setRule(0, StockRule.EMPTY.withKey(ItemKey.of(Items.STICK)).withKeep(32).withBatch(16));
         }
         pad.label(12, 2, "Stock keeper", "keeps 32 sticks");
         pad.limitJobs(controller);
