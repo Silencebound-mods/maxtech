@@ -1,11 +1,16 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.viewer;
 
+import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeShape;
+import dev.silencebound.maxtech.lib.viewer.MachineRecipeView;
 import dev.silencebound.maxtech.lib.viewer.RecipeViewText;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
+import dev.silencebound.maxtech.storage.machine.StorageMachineRecipe;
+import dev.silencebound.maxtech.storage.research.ResearchNode;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeType;
 
@@ -54,5 +59,17 @@ public final class StorageRecipeViews {
             case ASSEMBLER -> "Assembling";
             case FUEL_GENERATOR -> "Fuel Generator";
         };
+    }
+
+    /** The slots and modes of a machine's recipe page. */
+    public static MachineRecipeShape shape(MachineKind kind) {
+        return new MachineRecipeShape(kind.inputs(), kind.catalysts(), kind.outputs(), 0, 0, kind.modes());
+    }
+
+    /** What a viewer page shows of a recipe: its items, energy, duration, mode and a note for the research it needs. */
+    public static MachineRecipeView view(StorageMachineRecipe recipe) {
+        return new MachineRecipeView(recipe.inputs(), List.of(), recipe.outputs(), List.of(), recipe.energyPerTick(),
+                recipe.duration(), recipe.mode(), recipe.research().map(research -> Component.translatable(RESEARCH_KEY,
+                        Component.translatable(ResearchNode.unlockKey(research)))));
     }
 }
