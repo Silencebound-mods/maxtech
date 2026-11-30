@@ -8,6 +8,7 @@ Api changes are marked **Api**.
 
 ### Added
 - Display layout script, the advanced mode of "Edit as text": lines place widgets (big number, progress, light, gauge, ring, sparkline, icon, grid, table, stacked bar, ETA, histogram, ticker, bar, text) in `row:` and `columns` blocks, with the template editor's placeholders, limits, autocomplete and live preview.
+- Network Stock Link (with Create 6.0.10 or later): a Create packager against it reads the network as one inventory, so Stock Keepers and Stock Tickers list the network's items, orders leave it as packages and arriving packages unpack into it.
 - Curios compat on 1.21.1 again: the restock belt, wireless terminal, crafting tablet, logic remote, pocket uplink and portable cell work from Curios' belt and charm slots (Curios 9.6.1 or later).
 - Network bridges reach AE2 (19.2.20 or later) and Refined Storage (2.0.9 or later) networks on 1.21.1 again.
 - Controllers are a CC: Tweaked peripheral on 1.21.1 again (CC: Tweaked 1.122.0), behind the `computercraft.enabled` switch.

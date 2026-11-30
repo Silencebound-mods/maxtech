@@ -82,6 +82,7 @@
   "block.maxtech_storage.network_bridge_tier_2": "Network Bridge (Tier 2)",
   "block.maxtech_storage.network_bridge_tier_3": "Network Bridge (Tier 3)",
   "block.maxtech_storage.network_chest": "Network Chest",
+  "block.maxtech_storage.network_stock_link": "Network Stock Link",
   "block.maxtech_storage.p2p_energy_link": "P2P Energy Link",
   "block.maxtech_storage.p2p_fluid_link": "P2P Fluid Link",
   "block.maxtech_storage.p2p_item_link": "P2P Item Link",

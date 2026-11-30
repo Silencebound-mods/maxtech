@@ -1517,6 +1517,34 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   An insert into an RS network's root storage also fills a mounted Storage export (up to the bridge rate), so a test
   that wants items only on an RS disk inserts into the `StorageImpl` before `addSource`.
 
+## Create 6.0.10 on 1.21.1 (network stock link; verified 2026-11-30 by decompiling the Modrinth jar with Vineflower, by compiling and by the `create_*` GameTests with `-PwithCreate=true`)
+
+- Maven: `maven.modrinth:create:6.0.10+mc1.21.1` (`create-1.21.1-6.0.10.jar`, NeoForge `[21.1.219,)`). Create publishes
+  to its own maven, which the build does not declare. The jar nests Flywheel 1.0.6, Ponder 1.0.82 and Registrate as
+  jar-in-jar; Create's API names Ponder's `net.createmod.catnip.math.BlockFace`, so the compile classpath takes the
+  nested jars out of the resolved Create jar (`storage/neoforge/build.gradle.kts`); Modrinth has no project under the slug `ponder`.
+- A packager (`content.logistics.packager.PackagerBlockEntity`, also `RepackagerBlock extends PackagerBlock`) reads the
+  block behind its front: `InvManipulationBehaviour` with `oppositeOfBlockFacing()` calls
+  `level.getCapability(Capabilities.ItemHandler.BLOCK, pos, face)` for the block at `packagerPos - FACING`, face =
+  the packager's `FACING` (`BlockStateProperties.FACING`). It looks again every 64 ticks, on a neighbour change and
+  every 5 ticks while it has none, and keeps the handler object it got. There is no other hook: Create's Stock Link
+  (`PackagerLinkBlock`) on the packager puts that one `IItemHandler` on a logistics frequency.
+- Stock summary (`getAvailableItems`): `InventorySummary.add(getStackInSlot(i))` for every slot, counting
+  `getCount()`, so a slot may show more than a stack. Only Create's own `VersionedInventoryWrapper` is cached; any
+  other handler is rescanned on each request. `LogisticsManager` caches network summaries for 20 ticks (1 for
+  "accurate") and dedupes links by `InventoryIdentifier` equality; the fallback identifier is null for non-`WorldlyContainer`
+  blocks, so register a `Finder` in `InventoryIdentifier.REGISTRY` (a `SimpleRegistry<Block, Finder>`) to count
+  one inventory once. `InventoryIdentifier.get` runs on each use, not cached.
+- Packing (`attemptToSend(List<PackagingRequest>)`): for up to 9 package slots it walks all slots, calls
+  `extractItem(slot, min(64, wanted), true)`, inserts that into a 9-slot `ItemStackHandler`, then
+  `extractItem(slot, transferred, false)` **ignoring the result**. A handler must make the real extract give what the
+  simulation gave, and a slot must keep its item between the two calls, or Create packs items the inventory did not
+  give. The package is `PackageItem.containing(handler)`; `PackageItem.getContents(box)` reads it back.
+  `PackagingRequest.create(stack, count, address, linkIndex, MutableBoolean finalLink, packageCounter, orderId,
+  @Nullable PackageOrderWithCrafts)`; `heldBox` and `queuedExitingPackages` are public.
+- `DepotBlockEntity.setHeldItem(ItemStack)` / `getHeldItem()`; its item handler lets a Storage import port pull
+  (`create_depot_into_port`).
+
 ## Refined Storage 3.2.1 (M7b item 3; verified 2026-10-10 in the refinedstorage2 `v3.2.1` sources, by compiling and by the `rs_*` GameTests with `-PwithRs=true`)
 
 - No public maven: RS publishes to GitHub Packages (needs a token), not to Maven Central. Use Modrinth's maven by

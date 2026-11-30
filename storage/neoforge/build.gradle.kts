@@ -91,6 +91,23 @@ dependencies {
     if (withCc) {
         runtimeOnly(libs.cc.tweaked)
     }
+    // Create is optional (compat.create, the network stock link; Create Mod License): its NeoForge jar from Modrinth's
+    // maven, compiled against only, never bundled. The jar carries Flywheel, Ponder and Registrate as jar-in-jar. It
+    // joins the dev client, server and GameTest runs only with withCreate=true (-PwithCreate=true runs the create_*
+    // GameTests, with Storage's whole suite since -Pgametest picks a namespace only); never the jar or datagen.
+    // Create's API names Ponder's catnip types (BlockFace), which ship only nested in its jar, so the compile classpath
+    // takes the nested jars from the resolved Create jar.
+    val create = "maven.modrinth:create:6.0.10+mc1.21.1"
+    val createJar = configurations.detachedConfiguration(dependencies.create(create)).apply { isTransitive = false }
+    compileOnly(create) { isTransitive = false }
+    compileOnly(files(provider {
+        zipTree(createJar.singleFile).matching { include("META-INF/jarjar/*.jar") }.files
+    }))
+    val withCreate = providers.gradleProperty("withCreate").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withCreate) {
+        runtimeOnly(create) { isTransitive = false }
+    }
     // Unit tests run inside FML with both mods loaded; they compile against both.
     testImplementation(project(":storage:common"))
     testImplementation(project(":lib:neoforge"))
