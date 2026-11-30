@@ -34,6 +34,8 @@ public final class RecipeViewerGameTests {
     private static final String NAME = "recipe_types_have_viewer_categories";
     /** A crafting recipe (vanilla's type, shown by the crafting viewers), not a machine recipe. */
     private static final ResourceLocation SAMPLER_UPGRADE = MaxtechFarms.id("sampler_upgrade");
+    /** A shapeless crafting recipe with the config's count, which the crafting viewers show as any shapeless one. */
+    private static final ResourceLocation VIAL = MaxtechFarms.id("vial");
     private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
 
     private RecipeViewerGameTests() {
@@ -78,7 +80,7 @@ public final class RecipeViewerGameTests {
         }
         for (ResourceLocation id : BuiltInRegistries.RECIPE_SERIALIZER.keySet()) {
             if (id.getNamespace().equals(MaxtechFarms.MOD_ID)) {
-                helper.assertTrue(viewed.contains(id) || id.equals(SAMPLER_UPGRADE),
+                helper.assertTrue(viewed.contains(id) || id.equals(SAMPLER_UPGRADE) || id.equals(VIAL),
                         "recipe serializer " + id + " has no recipe type of its own");
             }
         }

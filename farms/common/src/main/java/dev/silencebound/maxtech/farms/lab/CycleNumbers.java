@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.farms.lab;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
+import net.minecraft.util.RandomSource;
 
 /**
  * One specimen's cycle as the lab rolls it and the gel vat's screen shows it: the cycle time, the kills, the nutrient
@@ -21,6 +22,11 @@ import dev.silencebound.maxtech.farms.specimen.Specimen;
  * Upgrades of one kind stack (owner 2026-11-30): each speed upgrade adds its percent above 100 and the batch upgrades'
  * kills add up, so two speed II at 250 % run at 400 % and two batch x4 roll 8 kills; none is 100 % and 1 kill. The vat
  * sums them when its slots change ({@link #stackedSpeedPercent}, {@link #stackedKills}).
+ * <p>
+ * Server limits (Farms PRD 9, all off by default): a floor on the cycle time ({@code limits.minCycleSeconds}), and a
+ * yield in basis points that scales a successful cycle's kills ({@link #yieldBasisPoints}, {@link #scaledKills}) from
+ * the global multiplier ({@code limits.yieldMultiplier}) and the diminishing returns of several vats of a lab on one
+ * mob ({@code limits.diminishingPercent}). The cost of a cycle does not change with them.
  */
 public final class CycleNumbers {
     /** Highest tier of the gel vat's speed upgrade. */
@@ -37,12 +43,22 @@ public final class CycleNumbers {
 
     /**
      * Ticks one cycle of a {@code danger} specimen with {@code growth} takes, boosted or not, with the vat's speed
-     * upgrades at {@code speedPercent} (100 for none); at least 1.
+     * upgrades at {@code speedPercent} (100 for none); at least 1 and at least the server's floor
+     * ({@code limits.minCycleSeconds}).
      */
     public static int cycleTicks(DangerClass danger, boolean boosted, int speedPercent, int growth) {
-        return cycleTicks(FarmsServerConfig.rollsCycleTicks(danger),
-                boosted ? FarmsServerConfig.ratesBoostSpeedPercent() : 100, speedPercent,
-                traitPercent(growth, FarmsServerConfig.traitsGrowthPercentAt10()));
+        return cycleTicks(danger, boosted, speedPercent, growth, FarmsServerConfig.limitsMinCycleTicks());
+    }
+
+    /**
+     * {@link #cycleTicks(DangerClass, boolean, int, int)} with the floor in ticks given, for the lab's pass, which
+     * reads it once (0 for none).
+     */
+    public static int cycleTicks(DangerClass danger, boolean boosted, int speedPercent, int growth, int floorTicks) {
+        return Math.max(floorTicks,
+                cycleTicks(FarmsServerConfig.rollsCycleTicks(danger),
+                        boosted ? FarmsServerConfig.ratesBoostSpeedPercent() : 100, speedPercent,
+                        traitPercent(growth, FarmsServerConfig.traitsGrowthPercentAt10())));
     }
 
     /**
@@ -173,6 +189,40 @@ public final class CycleNumbers {
     public static int chance(int generation, DangerClass danger) {
         return FarmsServerConfig.successCurve().chance(generation, danger, FarmsServerConfig.successStart(danger),
                 FarmsServerConfig.successMaxPercent());
+    }
+
+    /** The yield in basis points that keeps the kills as they are. */
+    public static final int CERTAIN_YIELD = 10_000;
+
+    /**
+     * A vat's yield in basis points of its kills: {@code multiplier} times {@code diminishingPercent} / 100 to the
+     * power of {@code rank}, the number of vats of the lab on the same mob before it. 10 000 with the limits off (1.0,
+     * 100).
+     */
+    public static long yieldBasisPoints(double multiplier, int diminishingPercent, int rank) {
+        double factor = multiplier;
+        if (diminishingPercent < 100 && rank > 0) {
+            factor *= Math.pow(diminishingPercent / 100.0, rank);
+        }
+        return Math.max(0L, Math.round(factor * CERTAIN_YIELD));
+    }
+
+    /**
+     * {@code kills} scaled by {@code yieldBasisPoints}: the whole kills, plus one more at the chance of the fraction.
+     * {@code random} is drawn from only when there is a fraction, so the limits off draw nothing. At most
+     * {@link Integer#MAX_VALUE}.
+     */
+    public static int scaledKills(int kills, long yieldBasisPoints, RandomSource random) {
+        if (yieldBasisPoints == CERTAIN_YIELD) {
+            return kills;
+        }
+        long scaled = kills * yieldBasisPoints;
+        long whole = scaled / CERTAIN_YIELD;
+        long fraction = scaled % CERTAIN_YIELD;
+        if (fraction > 0 && random.nextInt(CERTAIN_YIELD) < fraction) {
+            whole++;
+        }
+        return (int) Math.min(whole, Integer.MAX_VALUE);
     }
 
     /** The hub tank's fill in whole percent, rounded down; 0 for no capacity. */

@@ -118,6 +118,8 @@ public final class LabHubBlockEntity extends BlockEntity {
     private long nextCharge = Long.MIN_VALUE;
     /** Game time of the lab's next roll, or -1 while it has no cycle running ({@code LabRolls}); saved. */
     private long nextRoll = -1;
+    /** Experience the lab's kills stored ({@code limits.xpDrops}), at most {@code limits.xpCapacity}. */
+    private int storedXp;
 
     public LabHubBlockEntity(BlockPos pos, BlockState state) {
         super(FarmsContent.LAB_HUB_ENTITY.get(), pos, state);
@@ -254,7 +256,32 @@ public final class LabHubBlockEntity extends BlockEntity {
 
     /** Whether the hub holds nothing worth keeping on its dropped item. */
     public boolean isPristine() {
-        return storage.isEmpty() && energy.stored() == 0 && !burner.isBurning();
+        return storage.isEmpty() && energy.stored() == 0 && !burner.isBurning() && storedXp == 0;
+    }
+
+    /** Experience points the hub stores. */
+    public int storedXp() {
+        return storedXp;
+    }
+
+    /** Stores {@code amount} experience points up to {@code limits.xpCapacity}; the rest is lost. */
+    public void addXp(long amount) {
+        int stored = (int) Math.clamp(storedXp + Math.max(0, amount), 0,
+                Math.max(storedXp, FarmsServerConfig.limitsXpCapacity()));
+        if (stored != storedXp) {
+            storedXp = stored;
+            setChanged();
+        }
+    }
+
+    /** Takes all the stored experience out; returns the points. */
+    public int takeXp() {
+        int taken = storedXp;
+        if (taken > 0) {
+            storedXp = 0;
+            setChanged();
+        }
+        return taken;
     }
 
     /** The hub's item with everything it holds, for drops. */
@@ -338,6 +365,9 @@ public final class LabHubBlockEntity extends BlockEntity {
         if (nextRoll >= 0) {
             out.putLong("next_roll", nextRoll);
         }
+        if (storedXp > 0) {
+            out.putInt("xp", storedXp);
+        }
     }
 
     @Override
@@ -348,6 +378,7 @@ public final class LabHubBlockEntity extends BlockEntity {
         energy.setStored(Nbt.getLongOr(in, "energy", 0));
         burner.load(Nbt.getIntOr(in, "burn_left", 0), Nbt.getIntOr(in, "burn_total", 0));
         nextRoll = Nbt.getLongOr(in, "next_roll", -1);
+        storedXp = Math.max(0, Nbt.getIntOr(in, "xp", 0));
     }
 
     /** Charges the sampler and burns fuel into the MU store while there is work; sleeps otherwise. */

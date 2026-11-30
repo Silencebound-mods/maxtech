@@ -12,6 +12,8 @@ public enum VatStatus implements MenuStatus {
     EMPTY("empty", Tone.OFF),
     /** Not joined to a lab with a hub. */
     NO_LAB("no_lab", Tone.WARN),
+    /** The lab already has the server's most vats ({@code limits.maxVatsPerLab}); this one does not roll. */
+    LAB_FULL("lab_full", Tone.ERROR),
     /** The hub's tank holds no medium. */
     NO_MEDIUM("no_medium", Tone.WARN),
     /** The hub's medium does not allow the specimen's danger class. */
@@ -39,6 +41,9 @@ public enum VatStatus implements MenuStatus {
         LabHubBlockEntity hub = lab == null ? null : lab.hub().orElse(null);
         if (lab == null || hub == null) {
             return NO_LAB;
+        }
+        if (lab.isOverVatLimit(vat)) {
+            return LAB_FULL;
         }
         DangerClass allowed = ClassGate.maxClass(hub.storage().mediumTier().orElse(null));
         if (allowed == null || hub.storage().tank().amount() <= 0) {

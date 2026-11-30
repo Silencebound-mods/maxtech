@@ -7,6 +7,7 @@
   "sampler.scanSpeedTier1": 150,
   "sampler.scanSpeedTier2": 200,
   "sampler.scanSpeedTier3": 300,
+  "sampler.vialsPerCraft": 4,
   "hub.tankCapacity": 16000,
   "hub.energyCapacity": 100000,
   "hub.fuelMuPerTick": 20,
@@ -72,5 +73,12 @@
   "upgrades.playerKillPercent": 2,
   "drops.virtualKills": "empty_tables",
   "traits.growthPercentAt10": 55,
-  "traits.strengthPercentAt10": 64
+  "traits.strengthPercentAt10": 64,
+  "limits.diminishingPercent": 100,
+  "limits.maxVatsPerLab": 0,
+  "limits.minCycleSeconds": 0,
+  "limits.yieldMultiplier": 1.0,
+  "limits.xpDrops": false,
+  "limits.xpCapacity": 1395,
+  "limits.playerKillDrops": true
 }

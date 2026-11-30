@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.farms.lab;
 
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.hub.FarmsTasks;
 import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
 import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
@@ -21,8 +22,13 @@ import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -67,6 +73,11 @@ public final class LabNetwork {
     private final ObjectArrayList<FluidPortBlockEntity> ports = new ObjectArrayList<>();
     private final ObjectArrayList<MixerBlockEntity> mixers = new ObjectArrayList<>();
     private final ObjectArrayList<GelVatBlockEntity> vats = new ObjectArrayList<>();
+    /** Placement time, then position. */
+    private static final Comparator<GelVatBlockEntity> PLACEMENT_ORDER = Comparator
+            .comparingLong(GelVatBlockEntity::placedAt).thenComparingLong(vat -> vat.getBlockPos().asLong());
+    /** The live labs of the server, woken when the config changes. Server thread. */
+    private static final Set<LabNetwork> LIVE = Collections.newSetFromMap(new WeakHashMap<>());
     private final LabRolls rolls;
     private boolean dirty = true;
     /** Networks this lab merged into or split into since its last update; a hub on them keeps running. */
@@ -86,6 +97,19 @@ public final class LabNetwork {
         this.energy = EnergyNetworks.of(level).createNetwork();
         this.rolls = new LabRolls(this, level);
         FarmsTasks.group(level).add(rolls);
+        LIVE.add(this);
+    }
+
+    /**
+     * Wakes every live lab, so a changed server limit (more vats per lab, for one) takes effect without waiting for an
+     * event. Called on the server thread after a config reload; a lab mid-cycle only looks again.
+     */
+    public static void wakeAll() {
+        for (LabNetwork lab : List.copyOf(LIVE)) {
+            if (lab.isAlive()) {
+                lab.rolls.changed();
+            }
+        }
     }
 
     /**
@@ -138,6 +162,19 @@ public final class LabNetwork {
     /** Gel vats in this lab. */
     public int vatCount() {
         return vats.size();
+    }
+
+    /**
+     * Whether {@code vat} is beyond the server's most vats per lab ({@code limits.maxVatsPerLab}), so the lab does not
+     * roll it; vats the lab took earlier come first. Server thread.
+     */
+    public boolean isOverVatLimit(GelVatBlockEntity vat) {
+        int max = FarmsServerConfig.limitsMaxVatsPerLab();
+        if (max <= 0 || vats.size() <= max) {
+            return false;
+        }
+        int index = vats.indexOf(vat);
+        return index >= max;
     }
 
     /** The vats the lab took, as of its last look at the tubes; live, read only. */
@@ -363,6 +400,9 @@ public final class LabNetwork {
                 vats.add(vat);
             }
         }
+        // Placement order, saved with the vats, so the vat refused by limits.maxVatsPerLab is the newest, after a
+        // reload too.
+        vats.sort(PLACEMENT_ORDER);
         successors.clear();
         // A lab without vats has nothing to roll: its task stays asleep and costs the group nothing.
         if (hadVats || !vats.isEmpty()) {
@@ -478,6 +518,7 @@ public final class LabNetwork {
 
     /** Lets go of the hub and ports and ends the energy network; the tubes are gone or joined another network. */
     void dispose() {
+        LIVE.remove(this);
         LabHubBlockEntity previous = hub;
         hub = null;
         if (previous != null) {

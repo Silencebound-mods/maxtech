@@ -46,13 +46,14 @@ import org.jspecify.annotations.Nullable;
  * nothing. A success rolls the mob's loot table once per kill (one, or the vat's batch upgrade's kills, which the cycle
  * pays for and which count as one slice of the task group's budget), as a kill by a generic damage source with no
  * killer, in its drop tiers ({@link DropTiers}: common drops as if a player killed the mob, conditional drops never,
- * player-kill drops only at the vat's player-kill card chance; no looting or XP), with the virtual-kill fallback for
- * drops added in code ({@link VirtualKills}), and every drop the vat's filter passes goes into the hub's output buffer
- * as stacks (the others are discarded; the cost stays the same). The success rolls use a random seeded from the world
- * seed, the hub's position and the pass's game time, so the same pass rolls the same. The nutrient comes out in a
- * transaction, the MU right after its commit from a store checked before; only then the specimens roll and their drops
- * go in. What does not fit waits in the hub's roll overflow (saved with the hub), so no drop is lost. A lab short of
- * nutrient or MU rolls the due specimens it can pay, in order, and the others wait for their next cycle.
+ * player-kill drops only at the vat's player-kill card chance; no looting, and XP only with the server limit below),
+ * with the virtual-kill fallback for drops added in code ({@link VirtualKills}), and every drop the vat's filter passes
+ * goes into the hub's output buffer as stacks (the others are discarded; the cost stays the same). The success rolls
+ * use a random seeded from the world seed, the hub's position and the pass's game time, so the same pass rolls the
+ * same. The nutrient comes out in a transaction, the MU right after its commit from a store checked before; only then
+ * the specimens roll and their drops go in. What does not fit waits in the hub's roll overflow (saved with the hub), so
+ * no drop is lost. A lab short of nutrient or MU rolls the due specimens it can pay, in order, and the others wait for
+ * their next cycle.
  * <p>
  * Each cycle runs at the rate its vat's {@link dev.silencebound.maxtech.farms.vat.RateMode} gives when the cycle starts
  * ({@link GelVatBlockEntity#updateBoost}, from the hub tank's fill at that pass, so a tank change never wakes the lab)
@@ -64,6 +65,13 @@ import org.jspecify.annotations.Nullable;
  * waiting in the roll overflow, pause the lab: it does not roll at all and waits for the output to change (an
  * extraction), never polling; the overflow goes into the output before the next roll. The hub keeps the game time of
  * the lab's next pass ({@link LabHubBlockEntity#nextRoll()}). Server thread only.
+ * <p>
+ * Server limits (Farms PRD 9; all off by default, read once per pass): a lab rolls only its first
+ * {@code limits.maxVatsPerLab} vats; no cycle is shorter than {@code limits.minCycleSeconds}; a success's kills are
+ * scaled by {@code limits.yieldMultiplier} and, for the second and later vat of the lab on the same mob, by
+ * {@code limits.diminishingPercent} once per such vat before it ({@link CycleNumbers#yieldBasisPoints}), the cost
+ * unchanged; {@code limits.xpDrops} stores each kill's vanilla experience in the hub, and
+ * {@code limits.playerKillDrops} off turns the player-kill upgrades off.
  */
 public final class LabRolls extends ScheduledTask {
     private final LabNetwork lab;
@@ -85,6 +93,18 @@ public final class LabRolls extends ScheduledTask {
     private int normalBelow;
     /** When the pass kills mobs virtually, read once per pass. */
     private VirtualKills.Mode virtualKills = VirtualKills.Mode.OFF;
+    /** The server limits, read once per pass. */
+    private int maxVats;
+    private int floorTicks;
+    private int diminishing = 100;
+    private long baseYield = CycleNumbers.CERTAIN_YIELD;
+    private double yieldMultiplier = 1.0;
+    private boolean xpDrops;
+    private boolean playerKillDrops = true;
+    /** Experience the pass's kills give. */
+    private long xp;
+    private long xpAwarded;
+    private long slicesSpent;
     private boolean paused;
     /** Set while the task runs, so its own output changes do not wake it. */
     private boolean working;
@@ -128,6 +148,18 @@ public final class LabRolls extends ScheduledTask {
         return discarded;
     }
 
+    /** Task slices the lab's passes charged their group beyond one run each, for tests. */
+    @VisibleForTesting
+    public long slicesSpent() {
+        return slicesSpent;
+    }
+
+    /** Experience the lab's kills gave so far, for tests. */
+    @VisibleForTesting
+    public long xpAwarded() {
+        return xpAwarded;
+    }
+
     /**
      * Runs the task once now, outside its group's pass, as the scheduler would at {@code gameTime}; for perf tests that
      * time one batched pass. Returns what the run returned, or {@link #DONE} when the task is in no group.
@@ -169,6 +201,7 @@ public final class LabRolls extends ScheduledTask {
             if (!lab.isAlive()) {
                 return DONE;
             }
+            readLimits();
             LabHubBlockEntity hub = lab.hub().orElse(null);
             if (hub == null || !collectSpecimens()) {
                 paused = false;
@@ -219,16 +252,33 @@ public final class LabRolls extends ScheduledTask {
             loot.clear();
             merged.clear();
             open.clear();
+            xp = 0;
             working = false;
         }
     }
 
-    /** Fills {@link #rolling} with the lab's vats that hold a mob that can be rolled; whether there is any. */
+    /** Reads the server limits for this pass. */
+    private void readLimits() {
+        maxVats = FarmsServerConfig.limitsMaxVatsPerLab();
+        floorTicks = FarmsServerConfig.limitsMinCycleTicks();
+        diminishing = FarmsServerConfig.limitsDiminishingPercent();
+        yieldMultiplier = FarmsServerConfig.limitsYieldMultiplier();
+        baseYield = CycleNumbers.yieldBasisPoints(yieldMultiplier, 100, 0);
+        xpDrops = FarmsServerConfig.limitsXpDrops();
+        playerKillDrops = FarmsServerConfig.limitsPlayerKillDrops();
+    }
+
+    /**
+     * Fills {@link #rolling} with the lab's vats, the first {@code limits.maxVatsPerLab} of them, that hold a mob that
+     * can be rolled; whether there is any.
+     */
     private boolean collectSpecimens() {
         ObjectArrayList<GelVatBlockEntity> vats = lab.vats();
-        for (int i = 0; i < vats.size(); i++) {
+        int count = maxVats > 0 ? Math.min(maxVats, vats.size()) : vats.size();
+        for (int i = 0; i < count; i++) {
             GelVatBlockEntity vat = vats.get(i);
-            if (!vat.isRemoved() && dangerOf(vat) != null) {
+            Entity mob = vat.isRemoved() ? null : vat.rollEntity(level);
+            if (mob != null && DangerClasses.classOf(mob.getType()) != null) {
                 rolling.add(vat);
             }
         }
@@ -282,7 +332,7 @@ public final class LabRolls extends ScheduledTask {
     private int cycleOf(GelVatBlockEntity vat) {
         DangerClass danger = dangerOf(vat);
         return CycleNumbers.cycleTicks(danger == null ? DangerClass.I : danger, vat.isBoosting(), vat.speedPercent(),
-                vat.growth());
+                vat.growth(), floorTicks);
     }
 
     /** The hub tank's fill in percent, which Auto reads; any fluid counts, as the tank holds only media. */
@@ -352,7 +402,10 @@ public final class LabRolls extends ScheduledTask {
             return;
         }
         // A vat's batch kills are one slice: they roll in this pass, however many there are.
-        group.spendOps(paid.size());
+        // The yield limits multiply a vat's rolls: each whole multiple above one is another slice.
+        int slices = baseYield <= CycleNumbers.CERTAIN_YIELD && diminishing >= 100 ? paid.size() : slices();
+        group.spendOps(slices);
+        slicesSpent += slices;
         if (hub.energy().stored() < muCost) {
             return;
         }
@@ -385,6 +438,10 @@ public final class LabRolls extends ScheduledTask {
         mergeLoot();
         for (int i = 0; i < merged.size(); i++) {
             hub.storage().insertRollDrop(merged.get(i));
+        }
+        if (xp > 0) {
+            xpAwarded += xp;
+            hub.addXp(xp);
         }
         rolled += paid.size();
     }
@@ -423,6 +480,24 @@ public final class LabRolls extends ScheduledTask {
         open.clear();
     }
 
+    /** {@code vat}'s yield in basis points of its kills under the server limits; 10 000 with them off. */
+    private long yieldOf(GelVatBlockEntity vat) {
+        if (diminishing >= 100) {
+            return baseYield;
+        }
+        return CycleNumbers.yieldBasisPoints(yieldMultiplier, diminishing, vat.sameMobRank());
+    }
+
+    /** Task slices of the paid vats under the yield limits: one per vat and one per whole multiple above one. */
+    private int slices() {
+        long slices = 0;
+        for (int i = 0; i < paid.size(); i++) {
+            long yield = yieldOf(paid.get(i));
+            slices += Math.max(1, (yield + CycleNumbers.CERTAIN_YIELD - 1) / CycleNumbers.CERTAIN_YIELD);
+        }
+        return (int) Math.min(slices, Integer.MAX_VALUE);
+    }
+
     /**
      * Rolls {@code vat}'s mob loot table once per kill of its batch upgrade into {@link #loot}, in its drop tiers
      * ({@link DropTiers}: common drops as if a player killed the mob, conditional ones never, player-kill ones at the
@@ -439,13 +514,19 @@ public final class LabRolls extends ScheduledTask {
         }
         // A missing table is LootTable.EMPTY, which rolls nothing.
         DropTiers.Tables tiers = DropTiers.of(level, key, level.getServer().reloadableRegistries().getLootTable(key));
-        LootTable table = tiers.table(level, vat.playerKillPercent());
+        int kills = CycleNumbers.scaledKills(vat.kills(), yieldOf(vat), random);
+        if (kills <= 0) {
+            return;
+        }
+        if (xpDrops && mob instanceof LivingEntity living) {
+            xp += (long) Math.max(0, living.getExperienceReward(level, null)) * kills;
+        }
+        LootTable table = tiers.table(level, playerKillDrops ? vat.playerKillPercent() : 0);
         LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, mob)
                 .withParameter(LootContextParams.ORIGIN, mob.position())
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
                 .create(LootContextParamSets.ENTITY);
         int first = loot.size();
-        int kills = vat.kills();
         for (int kill = 0; kill < kills; kill++) {
             table.getRandomItems(params, collect);
         }

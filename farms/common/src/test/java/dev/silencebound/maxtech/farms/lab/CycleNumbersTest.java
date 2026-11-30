@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import net.minecraft.util.RandomSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,41 @@ class CycleNumbersTest {
         assertEquals(44, CycleNumbers.cycleTicks(400, 200, 250, 55));
         assertEquals(1, CycleNumbers.cycleTicks(20, 10_000, 100, 100));
         assertEquals(1, CycleNumbers.cycleTicks(20, 200, 2000, 55));
+    }
+
+    @Test
+    void yieldLimitsOffKeepTheKills() {
+        assertEquals(CycleNumbers.CERTAIN_YIELD, CycleNumbers.yieldBasisPoints(1.0, 100, 0));
+        assertEquals(CycleNumbers.CERTAIN_YIELD, CycleNumbers.yieldBasisPoints(1.0, 100, 7));
+        // No fraction draws nothing from the random, so the limits off leave the pass's rolls as they were.
+        RandomSource random = RandomSource.create(1);
+        long before = RandomSource.create(1).nextLong();
+        assertEquals(16, CycleNumbers.scaledKills(16, CycleNumbers.CERTAIN_YIELD, random));
+        assertEquals(before, random.nextLong());
+    }
+
+    @Test
+    void diminishingReturnsAreGeometricPerVatBefore() {
+        assertEquals(10_000, CycleNumbers.yieldBasisPoints(1.0, 80, 0));
+        assertEquals(8_000, CycleNumbers.yieldBasisPoints(1.0, 80, 1));
+        assertEquals(6_400, CycleNumbers.yieldBasisPoints(1.0, 80, 2));
+        assertEquals(12_800, CycleNumbers.yieldBasisPoints(2.0, 80, 2));
+        assertEquals(0, CycleNumbers.yieldBasisPoints(0.0, 100, 0));
+    }
+
+    @Test
+    void scaledKillsRollTheFraction() {
+        RandomSource random = RandomSource.create(42);
+        assertEquals(32, CycleNumbers.scaledKills(16, 20_000, random));
+        assertEquals(0, CycleNumbers.scaledKills(16, 0, random));
+        // 1 kill at 50 %: about half the cycles get one.
+        int total = 0;
+        for (int i = 0; i < 10_000; i++) {
+            total += CycleNumbers.scaledKills(1, 5_000, random);
+        }
+        assertTrue(total > 4_500 && total < 5_500, "kills at 50 %: " + total);
+        // 4 kills at 1.25: 5 whole, never more.
+        assertEquals(5, CycleNumbers.scaledKills(4, 12_500, random));
     }
 
     private static final int[] SPEED = {150, 250, 500, 1000, 2000};

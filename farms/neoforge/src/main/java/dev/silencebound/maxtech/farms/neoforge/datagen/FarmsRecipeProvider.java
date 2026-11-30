@@ -7,10 +7,13 @@ import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgradeRecipe;
 import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import dev.silencebound.maxtech.farms.sampler.VialRecipe;
 import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
 import dev.silencebound.maxtech.lib.api.recipe.MachineRecipeBuilder;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
@@ -20,11 +23,16 @@ import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
 import net.minecraft.data.recipes.SpecialRecipeBuilder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.common.conditions.ICondition;
+import org.jspecify.annotations.Nullable;
 
 /** Farms' crafting recipes; inputs by {@code c:} tags where one exists. */
 final class FarmsRecipeProvider extends RecipeProvider {
@@ -96,10 +104,23 @@ final class FarmsRecipeProvider extends RecipeProvider {
                 .save(output, MaxtechFarms.id("mixer/" + name));
     }
 
+    /** A vial recipe; the count it makes is the config's ({@code sampler.vialsPerCraft}), so the JSON says 1. */
     private void vial(RecipeOutput output, String metal, TagKey<Item> nugget) {
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, FarmsContent.VIAL.get(), 4).requires(Items.GLASS_BOTTLE)
+        RecipeOutput vials = new RecipeOutput() {
+            @Override
+            public void accept(ResourceLocation id, Recipe<?> recipe, @Nullable AdvancementHolder advancement,
+                    ICondition... conditions) {
+                output.accept(id, new VialRecipe((ShapelessRecipe) recipe), advancement, conditions);
+            }
+
+            @Override
+            public Advancement.Builder advancement() {
+                return output.advancement();
+            }
+        };
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, FarmsContent.VIAL.get()).requires(Items.GLASS_BOTTLE)
                 .requires(nugget).unlockedBy("has_sampler", has(FarmsContent.SAMPLER.get()))
-                .save(output, MaxtechFarms.MOD_ID + ":vial_from_" + metal + "_nugget");
+                .save(vials, MaxtechFarms.MOD_ID + ":vial_from_" + metal + "_nugget");
     }
 
     /** An upgrade item: four of the tier's metal around the kind's centre ingredient (copper, iron, diamond). */

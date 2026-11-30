@@ -60,7 +60,7 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class RollGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_7x2x3");
-    private static final BlockPos HUB = new BlockPos(1, 1, 1);
+    static final BlockPos HUB = new BlockPos(1, 1, 1);
     private static final BlockPos TUBE = new BlockPos(2, 1, 1);
     static final BlockPos VAT = new BlockPos(3, 1, 1);
     static final BlockPos VAT_2 = new BlockPos(2, 1, 2);
@@ -415,14 +415,14 @@ public final class RollGameTests {
     }
 
     @SuppressWarnings("removal") // GameTestHelper's only way to a ServerPlayer with a connection; no replacement yet
-    private static ServerPlayer player(GameTestHelper helper) {
+    static ServerPlayer player(GameTestHelper helper) {
         ServerPlayer player = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
                 .makeMockServerPlayerInLevel(helper);
         player.setGameMode(GameType.SURVIVAL);
         return player;
     }
 
-    private static void use(GameTestHelper helper, ServerPlayer player, ItemStack stack, BlockPos pos) {
+    static void use(GameTestHelper helper, ServerPlayer player, ItemStack stack, BlockPos pos) {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockPos absolute = helper.absolutePos(pos);
         player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,

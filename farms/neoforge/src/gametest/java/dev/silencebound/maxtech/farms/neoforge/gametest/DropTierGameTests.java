@@ -291,8 +291,7 @@ public final class DropTierGameTests {
     }
 
     /** A vat of {@code mob} with batch upgrade IV and {@code cards} player-kill upgrades. */
-    private static GelVatBlockEntity vat(GameTestHelper helper, net.minecraft.core.BlockPos pos, String mob,
-            int cards) {
+    static GelVatBlockEntity vat(GameTestHelper helper, net.minecraft.core.BlockPos pos, String mob, int cards) {
         GelVatBlockEntity vat = RollGameTests.vatAt(helper, pos, mob);
         vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST,
                 UpgradeGameTests.upgrade(VatUpgradeItem.Kind.BATCH, BATCH_TIER));
@@ -303,7 +302,7 @@ public final class DropTierGameTests {
         return vat;
     }
 
-    private static void whenRolling(GameTestHelper helper, LabHubBlockEntity hub, Runnable check) {
+    static void whenRolling(GameTestHelper helper, LabHubBlockEntity hub, Runnable check) {
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(hub.nextRoll() >= 0, "a cycle started"))
                 .thenExecute(check).thenSucceed();
     }
@@ -311,7 +310,7 @@ public final class DropTierGameTests {
     /**
      * Runs {@code count} passes of the lab now, every vat due, and returns the drops, emptying the output each time.
      */
-    private static Map<Item, Integer> passes(GameTestHelper helper, LabHubBlockEntity hub, int count) {
+    static Map<Item, Integer> passes(GameTestHelper helper, LabHubBlockEntity hub, int count) {
         LabRolls rolls = RollGameTests.rolls(helper);
         Map<Item, Integer> drops = new java.util.HashMap<>();
         for (int pass = 0; pass < count; pass++) {

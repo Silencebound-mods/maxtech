@@ -1,15 +1,19 @@
 package dev.silencebound.maxtech.farms.neoforge;
 
 import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
 import dev.silencebound.maxtech.farms.lab.DropTiers;
+import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.VirtualKills;
 import dev.silencebound.maxtech.farms.specimen.DangerClasses;
+import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 @Mod(MaxtechFarms.MOD_ID)
 public final class MaxtechFarmsNeoForge {
@@ -28,6 +32,13 @@ public final class MaxtechFarmsNeoForge {
             }
         });
         VirtualKills.install();
+        // A changed server limit (more vats per lab) reaches labs that wait for an event.
+        FarmsServerConfig.onChange(() -> {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server != null) {
+                server.execute(LabNetwork::wakeAll);
+            }
+        });
     }
 
     public static void onTagsUpdated(TagsUpdatedEvent event) {

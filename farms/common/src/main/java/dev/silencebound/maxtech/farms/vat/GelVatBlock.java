@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -54,6 +55,17 @@ public final class GelVatBlock extends Block implements EntityBlock {
     @Override
     public GelVatBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new GelVatBlockEntity(pos, state);
+    }
+
+    /** The placing player owns the vat, for the per-owner server limits. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
+            ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide() && placer instanceof Player player
+                && level.getBlockEntity(pos) instanceof GelVatBlockEntity vat) {
+            vat.setOwner(player.getUUID());
+        }
     }
 
     @Override
