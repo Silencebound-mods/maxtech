@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.terminal;
 
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.sync.SyncedListType;
@@ -33,9 +33,13 @@ import net.minecraft.world.phys.AABB;
  * texts. Its block state and panel model are written by Storage's model provider ({@code TerminalModels}).
  */
 public final class TerminalContent {
-    /** The contents list of every terminal-style GUI: key ids with their counts, keys sent once each. */
-    public static final SyncedListType<StackKey> LIST = SyncedListType.register(MaxtechStorage.MOD_ID,
-            MaxtechStorage.id("terminal_contents"), StackKey.STREAM_CODEC);
+    /**
+     * The contents list of every terminal-style GUI: key ids with their counts, keys sent once each in
+     * {@link KindKey#CLIENTBOUND_STREAM_CODEC} (a client without a kind gets an unknown resource; the menus send items
+     * and fluids only).
+     */
+    public static final SyncedListType<KindKey<?>> LIST = SyncedListType.register(MaxtechStorage.MOD_ID,
+            MaxtechStorage.id("terminal_contents"), KindKey.CLIENTBOUND_STREAM_CODEC);
 
     public static final String DENIED_KEY = "message.maxtech_storage.terminal.denied";
     public static final String SEARCH_KEY = key("search");

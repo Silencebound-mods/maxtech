@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
@@ -317,7 +318,7 @@ public final class DimensionBridgeGameTests {
 
     private static long extract(WirelessTerminalSource source, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
-            long moved = source.extract(COBBLE, amount, transaction);
+            long moved = source.extract(StorageKeys.of(COBBLE), amount, transaction);
             transaction.commit();
             return moved;
         }

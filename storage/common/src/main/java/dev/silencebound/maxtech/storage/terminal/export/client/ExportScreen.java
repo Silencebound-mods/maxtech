@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -56,7 +56,7 @@ public final class ExportScreen extends TerminalSubScreen {
     private int labelIndex;
     private @Nullable Component status;
     private boolean statusError;
-    private List<StackKey> cachedKeys = List.of();
+    private List<KindKey<?>> cachedKeys = List.of();
     private int cachedStored = -1;
     private int cachedCraftables = -1;
     private boolean cachedAll;
@@ -138,7 +138,7 @@ public final class ExportScreen extends TerminalSubScreen {
      * The keys exported: the terminal grid's current list, or everything the client knows (stored entries, then
      * craftable ones not stored), by name. Rebuilt only when the contents or the choice changed.
      */
-    private List<StackKey> keys() {
+    private List<KindKey<?>> keys() {
         int stored = menu.clientList().version();
         int craftables = menu.craftingData().craftables().version();
         if (stored != cachedStored || craftables != cachedCraftables || all != cachedAll) {
@@ -151,11 +151,11 @@ public final class ExportScreen extends TerminalSubScreen {
         return cachedKeys;
     }
 
-    private List<StackKey> everything() {
-        Object2LongOpenHashMap<StackKey> stored = stored();
-        List<StackKey> keys = new ArrayList<>(stored.keySet());
+    private List<KindKey<?>> everything() {
+        Object2LongOpenHashMap<KindKey<?>> stored = stored();
+        List<KindKey<?>> keys = new ArrayList<>(stored.keySet());
         for (IntIterator it = menu.craftingData().craftables().ids().iterator(); it.hasNext();) {
-            StackKey key = menu.craftingData().craftables().entry(it.nextInt());
+            KindKey<?> key = menu.craftingData().craftables().entry(it.nextInt());
             if (key != null && !stored.containsKey(key)) {
                 keys.add(key);
             }
@@ -165,11 +165,11 @@ public final class ExportScreen extends TerminalSubScreen {
     }
 
     /** What the client's copy of the contents holds, by key. */
-    private Object2LongOpenHashMap<StackKey> stored() {
-        Object2LongOpenHashMap<StackKey> stored = new Object2LongOpenHashMap<>();
+    private Object2LongOpenHashMap<KindKey<?>> stored() {
+        Object2LongOpenHashMap<KindKey<?>> stored = new Object2LongOpenHashMap<>();
         for (IntIterator it = menu.clientList().ids().iterator(); it.hasNext();) {
             int id = it.nextInt();
-            StackKey key = menu.clientList().entry(id);
+            KindKey<?> key = menu.clientList().entry(id);
             if (key != null) {
                 stored.addTo(key, menu.clientList().count(id));
             }
@@ -178,25 +178,26 @@ public final class ExportScreen extends TerminalSubScreen {
     }
 
     private List<InventoryExport.Row> rows() {
-        Object2LongOpenHashMap<StackKey> stored = stored();
-        List<StackKey> keys = keys();
+        Object2LongOpenHashMap<KindKey<?>> stored = stored();
+        List<KindKey<?>> keys = keys();
         List<InventoryExport.Row> rows = new ArrayList<>(keys.size());
-        for (StackKey key : keys) {
-            String id = switch (key) {
+        for (KindKey<?> key : keys) {
+            String id = switch (key.key()) {
                 case ItemKey item -> BuiltInRegistries.ITEM.getKey(item.item()).toString();
                 case FluidKey fluid -> BuiltInRegistries.FLUID.getKey(fluid.fluid()).toString();
+                default -> key.kindId().toString();
             };
-            rows.add(new InventoryExport.Row(KeyDisplay.name(key).getString(), id, key instanceof FluidKey,
+            rows.add(new InventoryExport.Row(KeyDisplay.name(key).getString(), id, key.key() instanceof FluidKey,
                     stored.getLong(key), menu.craftingData().isCraftable(key)));
         }
         return rows;
     }
 
     /** The exported keys the client counts above 0, in order, at most {@code max}; for the server outputs. */
-    private List<StackKey> storedKeys(int max) {
-        Object2LongOpenHashMap<StackKey> stored = stored();
-        List<StackKey> out = new ArrayList<>();
-        for (StackKey key : keys()) {
+    private List<KindKey<?>> storedKeys(int max) {
+        Object2LongOpenHashMap<KindKey<?>> stored = stored();
+        List<KindKey<?>> out = new ArrayList<>();
+        for (KindKey<?> key : keys()) {
             if (out.size() >= max) {
                 break;
             }
@@ -249,10 +250,10 @@ public final class ExportScreen extends TerminalSubScreen {
         if (labels.isEmpty()) {
             return;
         }
-        List<StackKey> items = new ArrayList<>();
+        List<KindKey<?>> items = new ArrayList<>();
         if (!all) {
-            for (StackKey key : storedKeys(Integer.MAX_VALUE)) {
-                if (key instanceof ItemKey && items.size() < ExportOutputs.MAX_DISPLAY_ENTRIES) {
+            for (KindKey<?> key : storedKeys(Integer.MAX_VALUE)) {
+                if (key.key() instanceof ItemKey && items.size() < ExportOutputs.MAX_DISPLAY_ENTRIES) {
                     items.add(key);
                 }
             }

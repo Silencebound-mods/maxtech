@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
@@ -550,17 +551,19 @@ public final class SignalGameTests {
                 throw new GameTestAssertException("charged terminal did not open");
             }
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(source.insert(cobble, 10, transaction), 10L, "stored");
+                helper.assertValueEqual(source.insert(StorageKeys.of(cobble), 10, transaction), 10L, "stored");
                 transaction.commit();
             }
             helper.assertValueEqual(WirelessTerminalItem.energy(player.getMainHandItem()), 1_950, "after one insert");
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(source.extract(cobble, 4, transaction), 4L, "simulated extract");
+                helper.assertValueEqual(source.extract(StorageKeys.of(cobble), 4, transaction), 4L,
+                        "simulated extract");
             }
             helper.assertValueEqual(WirelessTerminalItem.energy(player.getMainHandItem()), 1_950, "after a rollback");
             player.getMainHandItem().set(ModDataComponents.WIRELESS_ENERGY.get(), 40);
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(source.extract(cobble, 4, transaction), 0L, "taken without the FE");
+                helper.assertValueEqual(source.extract(StorageKeys.of(cobble), 4, transaction), 0L,
+                        "taken without the FE");
                 transaction.commit();
             }
             helper.assertValueEqual(source.status(TerminalMenu.STATUS), TerminalStatus.NO_POWER.index(),

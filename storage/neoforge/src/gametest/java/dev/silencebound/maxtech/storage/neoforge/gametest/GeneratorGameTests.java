@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -207,7 +208,7 @@ public final class GeneratorGameTests {
                     helper.assertValueEqual(stuck.getFirst().reason(), StuckReason.NOTHING_ARRIVED, "why");
                     helper.assertValueEqual(stuck.getFirst().pos(), helper.absolutePos(NetworkGameTests.at(3)),
                             "where");
-                    helper.assertValueEqual(stuck.getFirst().key(), COBBLE, "the held-up step");
+                    helper.assertValueEqual(stuck.getFirst().key(), StorageKeys.of(COBBLE), "the held-up step");
                 }).thenExecute(() -> JobQueue.cancel(helper.getLevel(), id[0])).thenSucceed();
     }
 

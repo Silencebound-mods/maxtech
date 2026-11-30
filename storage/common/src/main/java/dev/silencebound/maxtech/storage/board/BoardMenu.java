@@ -1,7 +1,9 @@
 package dev.silencebound.maxtech.storage.board;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.lib.sync.ServerSyncedList;
@@ -62,8 +64,8 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
     private long sentVersion = -1;
     private long lastAction = Long.MIN_VALUE;
     private List<BoardView.Entry> entries = List.of();
-    private final @Nullable ServerSyncedList<StackKey> list;
-    private final ClientSyncedList<StackKey> clientList = new ClientSyncedList<>();
+    private final @Nullable ServerSyncedList<KindKey<?>> list;
+    private final ClientSyncedList<KindKey<?>> clientList = new ClientSyncedList<>();
     /** The network whose contents the grid shows now; null for none (no network, or no view access). */
     private @Nullable NetworkState watched;
     /** The board's network when the grid was last dumped, whether or not the viewer may see it. */
@@ -72,7 +74,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
     private boolean listed;
 
     private BoardMenu(int containerId, Inventory inventory, @Nullable ServiceBlockEntity board,
-            ServerSyncedList.@Nullable Sink<StackKey> sink) {
+            ServerSyncedList.@Nullable Sink<KindKey<?>> sink) {
         super(ModMenus.REQUEST_BOARD.get(), containerId);
         this.board = board;
         this.viewer = inventory.player;
@@ -89,7 +91,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
 
     /** A server menu over {@code board} for {@code player} whose grid goes to {@code sink}; for tests. */
     public static BoardMenu server(int containerId, ServerPlayer player, ServiceBlockEntity board,
-            ServerSyncedList.Sink<StackKey> sink) {
+            ServerSyncedList.Sink<KindKey<?>> sink) {
         return new BoardMenu(containerId, player.getInventory(), board, sink);
     }
 
@@ -122,7 +124,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
     }
 
     /** The client's copy of the board network's contents; empty without a network or view access. */
-    public ClientSyncedList<StackKey> clientList() {
+    public ClientSyncedList<KindKey<?>> clientList() {
         return clientList;
     }
 
@@ -131,9 +133,11 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
         return watched;
     }
 
-    private @Nullable StackKey key(int id) {
+    /** The network's interned key for {@code id} when it is an item or a fluid; the grid lists nothing else. */
+    private @Nullable KindKey<?> key(int id) {
         NetworkState network = watched;
-        return network == null ? null : network.contents().key(id);
+        KindKey<?> key = network == null ? null : network.kindKey(id);
+        return key != null && StorageKeys.movable(key) ? key : null;
     }
 
     @Override
@@ -144,7 +148,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
 
     @Override
     public void changed(int id, long total) {
-        ServerSyncedList<StackKey> current = list;
+        ServerSyncedList<KindKey<?>> current = list;
         if (listed && current != null) {
             current.changed(id, total);
         }
@@ -152,7 +156,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
 
     @Override
     public void released(int id) {
-        ServerSyncedList<StackKey> current = list;
+        ServerSyncedList<KindKey<?>> current = list;
         if (listed && current != null) {
             // The id may name another key soon; whatever the client still has to learn about it goes now.
             current.tick(viewer.level().getGameTime(), 0);
@@ -258,7 +262,7 @@ public final class BoardMenu extends AbstractContainerMenu implements LabelMenu,
      * view access. A reference check per tick while the menu is open, no lookup.
      */
     private void syncGrid(ServiceBlockEntity current, ServerPlayer player) {
-        ServerSyncedList<StackKey> synced = list;
+        ServerSyncedList<KindKey<?>> synced = list;
         if (synced == null) {
             return;
         }

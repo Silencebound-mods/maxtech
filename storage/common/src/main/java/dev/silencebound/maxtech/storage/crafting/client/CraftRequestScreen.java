@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.InputWithModifiers;
@@ -54,7 +54,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
         AMOUNT, PLAN
     }
 
-    private final StackKey key;
+    private final KindKey<?> key;
     private final long initialAmount;
     /** An order list's requests (M7C item 6), empty for a single request. */
     private final List<CraftingPlanner.Root> order;
@@ -78,13 +78,13 @@ public final class CraftRequestScreen extends TerminalSubScreen {
      *            plan {@code initialAmount} at once, skipping the amount step (a recipe viewer asked for exactly that
      *            much)
      */
-    public CraftRequestScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle, StackKey key,
-            long initialAmount, boolean autoPlan) {
+    public CraftRequestScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
+            KindKey<?> key, long initialAmount, boolean autoPlan) {
         this(menu, parent, terminalTitle, key, initialAmount, autoPlan, List.of(), "");
     }
 
     private CraftRequestScreen(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
-            StackKey key, long initialAmount, boolean autoPlan, List<CraftingPlanner.Root> order, String orderText) {
+            KindKey<?> key, long initialAmount, boolean autoPlan, List<CraftingPlanner.Root> order, String orderText) {
         super(order.isEmpty()
                 ? Component.translatable(RequestContent.REQUEST_TITLE_KEY, KeyDisplay.name(key))
                 : Component.translatable(OrderList.ORDER_TITLE_KEY, order.size()), menu, parent, terminalTitle, WIDTH,
@@ -107,7 +107,7 @@ public final class CraftRequestScreen extends TerminalSubScreen {
     public static CraftRequestScreen order(TerminalMenu menu, @Nullable TerminalScreen parent, Component terminalTitle,
             List<CraftingPlanner.Root> roots, String text) {
         CraftingPlanner.Root first = roots.getFirst();
-        return new CraftRequestScreen(menu, parent, terminalTitle, first.stack(), first.amount(), true, roots, text);
+        return new CraftRequestScreen(menu, parent, terminalTitle, first.key(), first.amount(), true, roots, text);
     }
 
     private CraftingClientData data() {

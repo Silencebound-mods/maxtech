@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
@@ -275,7 +276,7 @@ public final class PartGameTests {
         NetworkGameTests.cables(helper, 2, 2, tier1());
         TestStorage.TestDevice drive = NetworkGameTests.device(helper, NetworkGameTests.at(3));
         ServerPlayer player = player(helper, "part_viewer");
-        List<SyncedListUpdate<StackKey>> sent = new ArrayList<>();
+        List<SyncedListUpdate<KindKey<?>>> sent = new ArrayList<>();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
                         drive.network() == NetworkGameTests.state(helper, NetworkGameTests.at(1)), "not formed"))
@@ -292,7 +293,7 @@ public final class PartGameTests {
                     helper.assertTrue(TerminalGameTests.click(menu, player, TerminalAction.Kind.REFRESH, -1),
                             "refresh");
                     menu.broadcastChanges();
-                    ClientSyncedList<StackKey> client = TerminalGameTests.replay(helper, sent);
+                    ClientSyncedList<KindKey<?>> client = TerminalGameTests.replay(helper, sent);
                     NetworkState network = NetworkGameTests.state(helper, NetworkGameTests.at(1));
                     int id = network.contents().keyId(COBBLE);
                     helper.assertValueEqual(client.count(id), 100L, "the dump shows the drive's cobblestone");

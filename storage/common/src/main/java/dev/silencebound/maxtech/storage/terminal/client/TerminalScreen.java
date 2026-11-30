@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.IconButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
@@ -24,6 +25,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonInfo;
 import dev.silencebound.maxtech.lib.sync.ListSort;
 import dev.silencebound.maxtech.lib.sync.SyncedListIndex;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.config.StorageClientConfig;
 import dev.silencebound.maxtech.storage.crafting.client.CraftRequestScreen;
@@ -157,13 +159,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private static final int TAB_HEIGHT = 14;
     private static final int TAB_STEP = 16;
 
-    private final SyncedListIndex<StackKey> index;
-    private final SyncedListIndex<StackKey> craftIndex;
-    private final Object2IntOpenHashMap<StackKey> storedIds = new Object2IntOpenHashMap<>();
+    private final SyncedListIndex<KindKey<?>> index;
+    private final SyncedListIndex<KindKey<?>> craftIndex;
+    private final Object2IntOpenHashMap<KindKey<?>> storedIds = new Object2IntOpenHashMap<>();
     private int storedVersion = -1;
     private @Nullable IntList arrangedCraftFrom;
     private boolean arrangedFilter;
-    private final TerminalPrefs<StackKey> prefs;
+    private final TerminalPrefs<KindKey<?>> prefs;
     private final IntArrayList arranged = new IntArrayList();
     private @Nullable IntList arrangedFrom;
     private int arrangedVersion = -1;
@@ -186,7 +188,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     /** The view filters the grid's filter was built from, by slot; compared each tick, rebuilt only on a change. */
     private final @Nullable CellFilter[] shownFilters = new CellFilter[TerminalLayout.FILTER_SLOTS];
     private @Nullable TerminalView filterView;
-    private @Nullable Predicate<StackKey> gridFilter;
+    private @Nullable Predicate<KindKey<?>> gridFilter;
     /** The pattern terminal's panel; null for other terminals. */
     private final @Nullable PatternPanelView patternView;
     /**
@@ -205,7 +207,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** A cached icon for one list entry; rebuilt when the id names another key. */
-    private record Icon(StackKey key, ItemStack stack) {
+    private record Icon(KindKey<?> key, ItemStack stack) {
     }
 
     public TerminalScreen(TerminalMenu menu, Inventory inventory, Component title) {
@@ -237,7 +239,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** The layout of the player's size for this kind in a window {@code windowHeight} high. */
-    private static TerminalLayout layoutFor(TerminalMenu menu, TerminalPrefs<StackKey> prefs, int windowHeight) {
+    private static TerminalLayout layoutFor(TerminalMenu menu, TerminalPrefs<KindKey<?>> prefs, int windowHeight) {
         return TerminalLayout.of(prefs.size(kind(menu)), windowHeight,
                 menu.craftingPanel() != null || menu.patternPanel() != null);
     }
@@ -358,7 +360,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             patternView.tick();
         }
         TerminalView view = prefs.view();
-        Predicate<StackKey> filter = gridFilter(view);
+        Predicate<KindKey<?>> filter = gridFilter(view);
         index.setFilter(filter);
         index.setSearch(lastSearch);
         index.setSort(sort(), lastReversed);
@@ -372,7 +374,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * with the ones the last filter was built from, so a new filter object (and an index rebuild) comes only when a
      * filter was put in, taken out or changed.
      */
-    private @Nullable Predicate<StackKey> gridFilter(TerminalView view) {
+    private @Nullable Predicate<KindKey<?>> gridFilter(TerminalView view) {
         if (!menu.hasViewFilters()) {
             return view.filter();
         }
@@ -454,7 +456,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 arranged.clear();
                 for (int i = 0; i < craftView.size(); i++) {
                     int craftable = craftView.getInt(i);
-                    StackKey key = menu.craftingData().craftables().entry(craftable);
+                    KindKey<?> key = menu.craftingData().craftables().entry(craftable);
                     int stored = key == null ? -1 : storedId(key);
                     arranged.add(stored >= 0 ? stored : CRAFT_ONLY - craftable);
                 }
@@ -463,7 +465,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 // Craftable keys the network does not hold come last, so they can be requested from the grid.
                 for (int i = 0; i < craftView.size(); i++) {
                     int craftable = craftView.getInt(i);
-                    StackKey key = menu.craftingData().craftables().entry(craftable);
+                    KindKey<?> key = menu.craftingData().craftables().entry(craftable);
                     if (key != null && storedId(key) < 0) {
                         arranged.add(CRAFT_ONLY - craftable);
                     }
@@ -477,11 +479,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * The keys the grid lists now, in its order: the current search and craftable filter, pinned and recent entries
      * first, then craftable ones the network does not hold (M7C item 10's "only what is shown" export). Allocates.
      */
-    public List<StackKey> shownKeys() {
+    public List<KindKey<?>> shownKeys() {
         IntList ids = arranged();
-        List<StackKey> keys = new ArrayList<>(ids.size());
+        List<KindKey<?>> keys = new ArrayList<>(ids.size());
         for (int i = 0; i < ids.size(); i++) {
-            StackKey key = keyOf(ids.getInt(i));
+            KindKey<?> key = keyOf(ids.getInt(i));
             if (key != null) {
                 keys.add(key);
             }
@@ -490,13 +492,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** The contents id of {@code key}, or -1 when it is not stored; the lookup is rebuilt when the contents change. */
-    private int storedId(StackKey key) {
+    private int storedId(KindKey<?> key) {
         if (storedVersion != menu.clientList().version()) {
             storedVersion = menu.clientList().version();
             storedIds.clear();
             for (IntIterator it = menu.clientList().ids().iterator(); it.hasNext();) {
                 int id = it.nextInt();
-                StackKey stored = menu.clientList().entry(id);
+                KindKey<?> stored = menu.clientList().entry(id);
                 if (stored != null) {
                     storedIds.put(stored, id);
                 }
@@ -506,16 +508,16 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /** The key a grid id shows: a stored entry, or a craftable one that is not stored. */
-    private @Nullable StackKey keyOf(int id) {
+    private @Nullable KindKey<?> keyOf(int id) {
         return id <= CRAFT_ONLY ? menu.craftingData().craftables().entry(CRAFT_ONLY - id) : menu.clientList().entry(id);
     }
 
-    private boolean craftable(@Nullable StackKey key) {
+    private boolean craftable(@Nullable KindKey<?> key) {
         return key != null && menu.craftingData().isCraftable(key);
     }
 
     /** Opens the planner for {@code key}, one craft's worth by default. */
-    private void request(StackKey key) {
+    private void request(KindKey<?> key) {
         if (minecraft != null) {
             minecraft.setScreen(new CraftRequestScreen(menu, this, title, key, 1, false));
         }
@@ -585,12 +587,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     private boolean pinned(int id) {
-        StackKey key = menu.clientList().entry(id);
+        KindKey<?> key = menu.clientList().entry(id);
         return key != null && prefs.isPinned(key);
     }
 
     private int recentRank(int id) {
-        StackKey key = menu.clientList().entry(id);
+        KindKey<?> key = menu.clientList().entry(id);
         return key == null ? -1 : prefs.recentRank(key);
     }
 
@@ -621,7 +623,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             graphics.fill(x + 1, y + 2, x + 2, y + 4, AccentFrame.BAR_TOP);
         }
         long amount = menu.clientList().count(id);
-        boolean fluid = icon.key() instanceof FluidKey;
+        boolean fluid = icon.key().key() instanceof FluidKey;
         graphics.itemDecorations(font, icon.stack(), x + 1, y + 1, "");
         boolean full = StorageClientConfig.amountStyle() == StorageClientConfig.AmountStyle.FULL;
         String label = fluid
@@ -650,18 +652,19 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     private @Nullable Icon icon(int id) {
-        StackKey key = keyOf(id);
+        KindKey<?> key = keyOf(id);
         if (key == null) {
             return null;
         }
         Icon icon = icons.get(id);
         if (icon == null || !icon.key().equals(key)) {
-            ItemStack stack = switch (key) {
+            ItemStack stack = switch (key.key()) {
                 case ItemKey item -> item.toStack(1);
                 case FluidKey fluid -> {
                     ItemStack bucket = new ItemStack(fluid.fluid().getBucket());
                     yield bucket.isEmpty() ? new ItemStack(Items.BUCKET) : bucket;
                 }
+                default -> ItemStack.EMPTY;
             };
             icon = new Icon(key, stack);
             icons.put(id, icon);
@@ -670,11 +673,14 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     private void cellClicked(int id, MouseButtonEvent event) {
-        StackKey clicked = keyOf(id);
+        KindKey<?> clicked = keyOf(id);
         PatternPanelView pattern = patternView;
         if (pattern != null && clicked != null && pattern.selected() >= 0 && plainLeft(event)) {
             // A draft slot is selected: the entry only names what goes there.
-            pattern.ghostSelected(clicked);
+            StackKey ghost = StorageKeys.stack(clicked);
+            if (ghost != null) {
+                pattern.ghostSelected(ghost);
+            }
             return;
         }
         if (clicked != null && menu.getCarried().isEmpty() && requests(id, clicked, event)) {
@@ -690,13 +696,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
         int button = event.button();
         if (button == 1 && event.hasShiftDown()) {
-            StackKey key = menu.clientList().entry(id);
+            KindKey<?> key = menu.clientList().entry(id);
             if (key != null) {
                 prefs.togglePin(key);
             }
             return;
         }
-        if (!(menu.clientList().entry(id) instanceof ItemKey)) {
+        if (!(StorageKeys.inner(menu.clientList().entry(id)) instanceof ItemKey)) {
             return;
         }
         TerminalAction.Kind kind;
@@ -709,7 +715,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         } else {
             kind = TerminalAction.Kind.TAKE_STACK;
         }
-        StackKey key = menu.clientList().entry(id);
+        KindKey<?> key = menu.clientList().entry(id);
         if (key != null) {
             prefs.used(key);
         }
@@ -721,7 +727,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * craftable entry the network does not hold; on a stored craftable one a middle, control or alt click (AE2's
      * bindings; alt is the older one), which on other entries take one item.
      */
-    private boolean requests(int id, StackKey clicked, MouseButtonEvent event) {
+    private boolean requests(int id, KindKey<?> clicked, MouseButtonEvent event) {
         int button = event.button();
         if (id <= CRAFT_ONLY) {
             return button == 0 || button == 2;
@@ -731,7 +737,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
 
     /** A click with a stack on the cursor: on a fluid it fills the container, elsewhere it stores. */
     private void depositOrFill(int id, MouseButtonEvent event) {
-        if (id >= 0 && menu.clientList().entry(id) instanceof FluidKey) {
+        if (id >= 0 && StorageKeys.inner(menu.clientList().entry(id)) instanceof FluidKey) {
             send(TerminalAction.Kind.FILL_CONTAINER, id);
         } else if (event.button() == 1) {
             // The server empties a fluid container, or stores one item of anything else.
@@ -772,9 +778,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         }
         if (pattern != null && grid != null && plainLeft(event) && overCells(event.x(), event.y())) {
             int entry = grid.entryAt(event.x(), event.y());
-            StackKey key = entry == -1 ? null : keyOf(entry);
+            KindKey<?> key = entry == -1 ? null : keyOf(entry);
             if (key != null && pattern.selected() >= 0) {
-                pattern.ghostSelected(key);
+                StackKey ghost = StorageKeys.stack(key);
+                if (ghost != null) {
+                    pattern.ghostSelected(ghost);
+                }
                 return true;
             }
             if (key != null && entry >= 0) {
@@ -808,10 +817,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         PatternPanelView pattern = patternView;
         if (pressed >= 0 && pattern != null) {
             pressedEntry = -1;
-            StackKey key = keyOf(pressed);
+            KindKey<?> key = keyOf(pressed);
             int slot = pattern.slotAt(event.x(), event.y());
-            if (key != null && slot >= 0) {
-                pattern.ghost(slot, key);
+            StackKey ghost = key == null ? null : StorageKeys.stack(key);
+            if (ghost != null && slot >= 0) {
+                pattern.ghost(slot, ghost);
             } else if (grid != null && overCells(event.x(), event.y())
                     && grid.entryAt(event.x(), event.y()) == pressed) {
                 cellClicked(pressed, event);
@@ -941,7 +951,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         } else if (icon != null && minecraft != null) {
             long amount = menu.clientList().count(id);
             List<Component> lines = new ArrayList<>();
-            if (icon.key() instanceof FluidKey fluid) {
+            if (icon.key().key() instanceof FluidKey fluid) {
                 lines.add(StackKeys.toResource(fluid).getHoverName());
                 lines.add(Component.translatable(TerminalContent.FLUID_STORED_KEY, String.format("%,d", amount)));
                 lines.add(Component.translatable(TerminalContent.FLUID_HINT_KEY));

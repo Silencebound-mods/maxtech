@@ -2,6 +2,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dan200.computercraft.api.peripheral.IPeripheral;
 import dan200.computercraft.api.peripheral.PeripheralCapability;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import java.util.Set;
+import net.minecraft.world.level.material.Fluids;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
@@ -66,6 +69,7 @@ public final class CcGameTests {
             register("cc_security", CcGameTests::security);
             register("cc_request_craft", CcGameTests::requestCraft);
             register("cc_peripheral_capability", helper -> WithCc.capability(helper));
+            register("cc_kindkey_same_shape", CcGameTests::sameShape);
         }
     }
 
@@ -166,6 +170,45 @@ public final class CcGameTests {
                         refusal(() -> CcStorage.count(controller, "minecraft:nothing", null)).startsWith("unknown"),
                         "unknown name");
                 helper.assertTrue(refusal(() -> CcStorage.list(controller, 0, 0, "gas")).contains("kind"), "bad kind");
+            } catch (CcStorage.CcError e) {
+                throw new GameTestAssertException(String.valueOf(e.getMessage()));
+            }
+        }).thenSucceed();
+    }
+
+    /**
+     * The Lua tables keep their shape on kind keys (KindKey part d): a stored row has exactly name, displayName, kind,
+     * data and count, a craftable row the same without count; kind is "item" or "fluid" as before, and fluids count in
+     * mB.
+     */
+    private static void sameShape(GameTestHelper helper) {
+        ControllerBlockEntity controller = setUp(helper);
+        helper.startSequence().thenWaitUntil(() -> network(controller)).thenExecute(() -> {
+            NetworkState network = network(controller);
+            NetworkGameTests.insert(network, PLANKS, 16);
+            NetworkGameTests.insert(network, FluidKey.of(Fluids.WATER), 1500);
+            try {
+                List<?> items = items(CcStorage.list(controller, 0, 0, "item"));
+                helper.assertValueEqual(items.size(), 1, "one item");
+                Map<?, ?> planks = (Map<?, ?>) items.getFirst();
+                helper.assertValueEqual(planks.keySet(), Set.of("name", "displayName", "kind", "data", "count"),
+                        "an item row's fields");
+                helper.assertValueEqual(planks.get("name"), "minecraft:oak_planks", "its name");
+                helper.assertValueEqual(planks.get("kind"), "item", "its kind");
+                helper.assertValueEqual(planks.get("data"), false, "no data components");
+                helper.assertValueEqual(planks.get("count"), 16L, "its count");
+                List<?> fluids = items(CcStorage.list(controller, 0, 0, "fluid"));
+                helper.assertValueEqual(fluids.size(), 1, "one fluid");
+                Map<?, ?> water = (Map<?, ?>) fluids.getFirst();
+                helper.assertValueEqual(water.keySet(), planks.keySet(), "a fluid row's fields");
+                helper.assertValueEqual(water.get("name"), "minecraft:water", "its name");
+                helper.assertValueEqual(water.get("kind"), "fluid", "its kind");
+                helper.assertValueEqual(water.get("count"), 1500L, "in mB");
+                helper.assertValueEqual(CcStorage.count(controller, "minecraft:water", "fluid"), 1500L, "count");
+                Map<?, ?> stick = (Map<?, ?>) items(CcStorage.listCraftable(controller, 0, 0, null)).getFirst();
+                helper.assertValueEqual(stick.keySet(), Set.of("name", "displayName", "kind", "data"),
+                        "a craftable row's fields");
+                helper.assertValueEqual(stick.get("kind"), "item", "the craftable's kind");
             } catch (CcStorage.CcError e) {
                 throw new GameTestAssertException(String.valueOf(e.getMessage()));
             }

@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -23,7 +25,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestBlockEntity;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestContent;
-import dev.silencebound.maxtech.storage.terminal.StackKeyDescriber;
+import dev.silencebound.maxtech.storage.terminal.KeyDescriber;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
@@ -105,7 +107,7 @@ public final class StorageChestGameTests {
 
     private static long amount(StorageChestBlockEntity chest, StackKey key) {
         for (Int2LongMap.Entry entry : chest.contents().int2LongEntrySet()) {
-            if (key.equals(chest.key(entry.getIntKey()))) {
+            if (StorageKeys.of(key).equals(chest.key(entry.getIntKey()))) {
                 return entry.getLongValue();
             }
         }
@@ -125,7 +127,7 @@ public final class StorageChestGameTests {
     private static void hoppersAndView(GameTestHelper helper) {
         StorageChestBlockEntity chest = chest(helper, CHEST);
         ServerPlayer player = player(helper);
-        List<SyncedListUpdate<StackKey>> sent = new ArrayList<>();
+        List<SyncedListUpdate<KindKey<?>>> sent = new ArrayList<>();
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), chest, sent::add);
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
         menu.broadcastChanges();
@@ -136,7 +138,7 @@ public final class StorageChestGameTests {
         StackKey cobble = ItemKey.of(Items.COBBLESTONE);
         helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(amount(chest, cobble), 10L, "filled"))
                 .thenIdle(6).thenExecute(() -> {
-                    ClientSyncedList<StackKey> client = replay(sent);
+                    ClientSyncedList<KindKey<?>> client = replay(sent);
                     int id = idOf(client, cobble);
                     helper.assertValueEqual(client.count(id), 10L, "the GUI saw the hopper's items");
                     helper.assertTrue(menu.clickMenuButton(player,
@@ -150,18 +152,18 @@ public final class StorageChestGameTests {
                 }).thenExecute(() -> helper.assertValueEqual(chest.usedSlots(), 0, "empty")).thenSucceed();
     }
 
-    private static int idOf(ClientSyncedList<StackKey> client, StackKey key) {
+    private static int idOf(ClientSyncedList<KindKey<?>> client, StackKey key) {
         for (int id : client.ids()) {
-            if (key.equals(client.entry(id))) {
+            if (StorageKeys.of(key).equals(client.entry(id))) {
                 return id;
             }
         }
         throw new GameTestAssertException((key + " not in the list"));
     }
 
-    private static ClientSyncedList<StackKey> replay(List<SyncedListUpdate<StackKey>> sent) {
-        ClientSyncedList<StackKey> client = new ClientSyncedList<>();
-        for (SyncedListUpdate<StackKey> update : sent) {
+    private static ClientSyncedList<KindKey<?>> replay(List<SyncedListUpdate<KindKey<?>>> sent) {
+        ClientSyncedList<KindKey<?>> client = new ClientSyncedList<>();
+        for (SyncedListUpdate<KindKey<?>> update : sent) {
             client.apply(update);
         }
         return client;
@@ -182,12 +184,12 @@ public final class StorageChestGameTests {
         named.set(DataComponents.CUSTOM_NAME, Component.literal("Aardvark Stone"));
         insert(chest, named);
         ServerPlayer player = player(helper);
-        List<SyncedListUpdate<StackKey>> sent = new ArrayList<>();
+        List<SyncedListUpdate<KindKey<?>>> sent = new ArrayList<>();
         TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), chest, sent::add);
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
         menu.broadcastChanges();
-        ClientSyncedList<StackKey> client = replay(sent);
-        SyncedListIndex<StackKey> index = new SyncedListIndex<>(client, StackKeyDescriber.INSTANCE);
+        ClientSyncedList<KindKey<?>> client = replay(sent);
+        SyncedListIndex<KindKey<?>> index = new SyncedListIndex<>(client, KeyDescriber.INSTANCE);
         helper.assertValueEqual(client.size(), 5, "kinds, the cobblestone of two slots merged");
         helper.assertValueEqual(client.count(idOf(client, ItemKey.of(Items.COBBLESTONE))), 100L, "cobble");
         helper.assertValueEqual(names(client, index),
@@ -212,11 +214,11 @@ public final class StorageChestGameTests {
         helper.succeed();
     }
 
-    private static List<String> names(ClientSyncedList<StackKey> client, SyncedListIndex<StackKey> index) {
+    private static List<String> names(ClientSyncedList<KindKey<?>> client, SyncedListIndex<KindKey<?>> index) {
         List<String> names = new ArrayList<>();
         IntList view = index.view();
         for (int i = 0; i < view.size(); i++) {
-            names.add(StackKeyDescriber.INSTANCE.name(Objects.requireNonNull(client.entry(view.getInt(i)))));
+            names.add(KeyDescriber.INSTANCE.name(Objects.requireNonNull(client.entry(view.getInt(i)))));
         }
         return names;
     }

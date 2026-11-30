@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.terminal;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
@@ -61,10 +63,17 @@ public final class ItemLocator {
     static void init() {
     }
 
-    /** Every place of {@code network} that holds {@code key}, largest amount first; empty when none does. */
-    public static List<Place> places(NetworkState network, StackKey key) {
+    /**
+     * Every place of {@code network} that holds {@code key}, largest amount first; empty when none does and for kinds
+     * other than items and fluids.
+     */
+    public static List<Place> places(NetworkState network, KindKey<?> key) {
         List<Place> places = new ArrayList<>();
-        network.forEachHolder(key, (owner, device, provider, amount) -> places
+        StackKey stack = StorageKeys.stack(key);
+        if (stack == null) {
+            return places;
+        }
+        network.forEachHolder(stack, (owner, device, provider, amount) -> places
                 .add(new Place(BlockPos.of(device.blockPos()), slot(device, provider), amount, name(device))));
         places.sort(Comparator.comparingLong(Place::amount).reversed());
         return places;
@@ -74,7 +83,7 @@ public final class ItemLocator {
      * Tells {@code player} where {@code key} is stored in {@code network} (chat lines, {@link #lines}) and outlines
      * those blocks; returns how many places hold it.
      */
-    public static int locate(ServerPlayer player, NetworkState network, StackKey key, Component keyName) {
+    public static int locate(ServerPlayer player, NetworkState network, KindKey<?> key, Component keyName) {
         List<Place> places = places(network, key);
         List<Component> lines = lines(places, keyName);
         // A player with no connection (a GameTest's) cannot receive chat.

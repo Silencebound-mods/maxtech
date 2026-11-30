@@ -12,7 +12,6 @@ import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.network.NetworkState;
-import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.ArrayList;
@@ -89,7 +88,7 @@ public final class CraftingDetail {
         }
         for (int i = 0; i < stuck.size(); i++) {
             RequestPayloads.Stuck one = stuck.get(i);
-            KindKey<?> key = StorageKeys.of(one.key());
+            KindKey<?> key = one.key();
             rows.add(row(key, remaining(job, run, key), one.reason().lock() ? ScreenRows.WARN : ScreenRows.BAD,
                     Component.translatable(one.reason().translationKey())));
         }
@@ -162,7 +161,7 @@ public final class CraftingDetail {
         CraftingJob.Step step = job.steps().get(index);
         for (int i = 0; i < stuck.size(); i++) {
             RequestPayloads.Stuck one = stuck.get(i);
-            if (StorageKeys.of(one.key()).equals(step.key())) {
+            if (one.key().equals(step.key())) {
                 return waiting(text, done, crafts, one.reason().lock() ? ScreenRows.WARN : ScreenRows.BAD,
                         Component.translatable(one.reason().translationKey()));
             }

@@ -2,7 +2,8 @@ package dev.silencebound.maxtech.storage.terminal.filter;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
@@ -115,9 +116,12 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
         return changed != null && set(changed);
     }
 
-    /** Sets entry {@code index} to {@code key}, as a recipe viewer's drop does; false when there is no such entry. */
-    public boolean setEntry(int index, StackKey key) {
-        if (index < 0 || index >= CellFilter.SIZE) {
+    /**
+     * Sets entry {@code index} to {@code key}, as a recipe viewer's drop does; false when there is no such entry or the
+     * key is no item or fluid (a client can name a kind the server lacks, which arrives as an unknown resource).
+     */
+    public boolean setEntry(int index, KindKey<?> key) {
+        if (index < 0 || index >= CellFilter.SIZE || !StorageKeys.movable(key)) {
             return false;
         }
         return set(filter().with(index, CellFilter.Entry.of(key)));
@@ -199,13 +203,14 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
 
     /**
      * Client to server: set entry {@code index} of the open view filter GUI {@code containerId} to {@code key} (a
-     * recipe viewer's ingredient). Only the filter changes; no item moves.
+     * recipe viewer's ingredient), sent in {@link KindKey#SERVERBOUND_STREAM_CODEC}. Only the filter changes; no item
+     * moves.
      */
-    public record Ghost(int containerId, int index, StackKey key) implements CustomPacketPayload {
+    public record Ghost(int containerId, int index, KindKey<?> key) implements CustomPacketPayload {
         public static final Type<Ghost> TYPE = new Type<>(MaxtechStorage.id("view_filter_ghost"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Ghost> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, Ghost::containerId, ByteBufCodecs.VAR_INT, Ghost::index, StackKey.STREAM_CODEC,
-                Ghost::key, Ghost::new);
+                ByteBufCodecs.VAR_INT, Ghost::containerId, ByteBufCodecs.VAR_INT, Ghost::index,
+                KindKey.SERVERBOUND_STREAM_CODEC, Ghost::key, Ghost::new);
 
         @Override
         public Type<Ghost> type() {

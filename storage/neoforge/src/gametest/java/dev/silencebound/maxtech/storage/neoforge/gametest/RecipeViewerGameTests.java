@@ -1,5 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.sync.ServerSyncedList;
@@ -93,7 +95,7 @@ public final class RecipeViewerGameTests {
         // No view filter slots, as for a wireless terminal.
         open.writeBoolean(false);
         TerminalMenu menu = TerminalMenu.fromNetwork(1, player.getInventory(), open);
-        StackKey[] keys = {cobble, diamond};
+        KindKey<?>[] keys = {StorageKeys.of(cobble), StorageKeys.of(diamond)};
         Int2LongOpenHashMap stored = new Int2LongOpenHashMap();
         stored.put(0, 64);
         new ServerSyncedList<>(TerminalContent.LIST, 1, id -> keys[id], menu.clientList()::apply).open(stored, 0);
@@ -103,11 +105,13 @@ public final class RecipeViewerGameTests {
                 .open(craftable, 0);
 
         TerminalShortfall.Result result = new TerminalShortfall().compute(menu, player,
-                List.of(new TerminalShortfall.Input(List.of(cobble), 4), new TerminalShortfall.Input(List.of(stick), 2),
-                        new TerminalShortfall.Input(List.of(diamond), 1), new TerminalShortfall.Input(List.of(gold), 1),
+                List.of(new TerminalShortfall.Input(List.of(StorageKeys.of(cobble)), 4),
+                        new TerminalShortfall.Input(List.of(StorageKeys.of(stick)), 2),
+                        new TerminalShortfall.Input(List.of(StorageKeys.of(diamond)), 1),
+                        new TerminalShortfall.Input(List.of(StorageKeys.of(gold)), 1),
                         new TerminalShortfall.Input(List.of(), 1)));
         helper.assertValueEqual(result.missing(), List.of(2, 3), "only the diamond and the gold are missing");
-        helper.assertTrue(diamond.equals(result.craftable()), "the craftable missing input");
+        helper.assertTrue(StorageKeys.of(diamond).equals(result.craftable()), "the craftable missing input");
         helper.assertValueEqual(result.amount(), 1L, "its amount");
         helper.assertValueEqual(result.craftables().size(), 1, "the gold is not craftable");
         helper.succeed();
