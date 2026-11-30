@@ -44,6 +44,16 @@ public final class CraftingGridMenus {
         Platform.get().lifecycle().onServerStopped(server -> LAST_TRANSFER.clear());
     }
 
+    /** Drops a player's last transfer time when they log out, so the map holds only players who are online. */
+    public static void forget(UUID player) {
+        LAST_TRANSFER.removeLong(player);
+    }
+
+    /** Whether a transfer time is kept for {@code player}; for tests. */
+    public static boolean remembers(UUID player) {
+        return LAST_TRANSFER.containsKey(player);
+    }
+
     /** Lets recipe viewers fill the grid of menus of {@code menuClass} and {@code menuType}. Mod construction. */
     public static <M extends AbstractContainerMenu & CraftingGridMenu> void register(Class<M> menuClass,
             Supplier<? extends MenuType<M>> menuType) {

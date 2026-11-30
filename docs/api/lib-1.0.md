@@ -1,6 +1,6 @@
 # MaxTech Lib api for 1.0
 
-Inventory of Lib's public api before the 1.0 freeze (PRD §5.8, §5.10), as of Lib 0.9.0. The api is everything under
+Inventory of Lib's public api before the 1.0 freeze (PRD §5.8, §5.10), as of Lib 0.22.0. The api is everything under
 `dev.silencebound.maxtech.lib.api`, built from `lib/common/src/api` and published as `maxtech_lib-api`; addons compile
 against it with `compileOnly(project(":lib:common", "modApi"))` or the published jar. Everything else in
 `dev.silencebound.maxtech.lib` is internal, even where it is public Java.
@@ -34,7 +34,7 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.api.config`](lib/config.md)
 - [`lib.api.energy`](lib/energy.md)
 - [`lib.api.filter`](lib/filter.md)
-- [`lib.api.guide`](lib/guide.md)
+- [`lib.api.guide`, `lib.neoforge.api.guide`](lib/guide.md)
 - [`lib.api.info`](lib/info.md)
 - [`lib.api.inventory`, `lib.neoforge.api.inventory`](lib/inventory.md)
 - [`lib.api.machine`](lib/machine.md)
@@ -50,31 +50,101 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.api.text`](lib/text.md)
 - [`lib.api.transfer`, `lib.neoforge.api.transfer`](lib/transfer.md)
 
+### Counts
+
+Generated from the api source sets by `python3 scripts/api-counts.py --update` (public top-level types per package;
+the `lib.shim.*` packages are internal and left out). Run it when a PR adds or removes api types or changes a label.
+
+<!-- api-counts:begin -->
+
+| Package | Types | Stable | Experimental | Internal |
+|---|---|---|---|---|
+| `lib.api.carried` | 4 | 0 | 4 | 0 |
+| `lib.api.client.gui` | 20 | 0 | 20 | 0 |
+| `lib.api.client.resource` | 2 | 0 | 2 | 0 |
+| `lib.api.conduit` | 17 | 0 | 17 | 0 |
+| `lib.api.conduit.model` | 6 | 0 | 6 | 0 |
+| `lib.api.config` | 5 | 0 | 5 | 0 |
+| `lib.api.energy` | 11 | 0 | 11 | 0 |
+| `lib.api.filter` | 1 | 0 | 1 | 0 |
+| `lib.api.guide` | 2 | 0 | 2 | 0 |
+| `lib.api.info` | 4 | 4 | 0 | 0 |
+| `lib.api.inventory` | 5 | 0 | 4 | 1 |
+| `lib.api.machine` | 5 | 0 | 4 | 1 |
+| `lib.api.menu` | 21 | 0 | 21 | 0 |
+| `lib.api.network` | 8 | 0 | 8 | 0 |
+| `lib.api.recipe` | 12 | 2 | 10 | 0 |
+| `lib.api.registry` | 3 | 0 | 3 | 0 |
+| `lib.api.resource` | 10 | 3 | 7 | 0 |
+| `lib.api.schedule` | 5 | 0 | 5 | 0 |
+| `lib.api.security` | 4 | 4 | 0 | 0 |
+| `lib.api.style` | 1 | 0 | 1 | 0 |
+| `lib.api.text` | 10 | 0 | 9 | 1 |
+| `lib.api.transfer` | 9 | 0 | 8 | 1 |
+| `lib.neoforge.api.client.conduit` | 3 | 0 | 3 | 0 |
+| `lib.neoforge.api.guide` | 1 | 0 | 1 | 0 |
+| `lib.neoforge.api.inventory` | 1 | 0 | 1 | 0 |
+| `lib.neoforge.api.perf` | 1 | 0 | 1 | 0 |
+| `lib.neoforge.api.transfer` | 3 | 0 | 3 | 0 |
+| **27 packages** | **174** | **13** | **157** | **4** |
+
+| Internal package | Imports in `storage/` and `farms/` |
+|---|---|
+| `lib.shim` | 2072 |
+| `lib.platform` | 445 |
+| `lib.content` | 175 |
+| `lib.conduit` | 95 |
+| `lib.info` | 67 |
+| `lib.client` | 51 |
+| `lib.energy` | 48 |
+| `lib.resource` | 38 |
+| `lib.save` | 38 |
+| `lib.sync` | 34 |
+| `lib.gui` | 25 |
+| `lib.config` | 20 |
+| `lib.highlight` | 16 |
+| `lib.text` | 12 |
+| `lib.schedule` | 9 |
+| `lib.facade` | 5 |
+| `lib.neoforge.compat` | 5 |
+| `lib.tool` | 5 |
+| `lib.neoforge.datagen` | 4 |
+| `lib.neoforge.platform` | 4 |
+| `lib.registry` | 4 |
+| `lib.viewer` | 4 |
+| `lib.MaxtechLib` | 3 |
+| `lib.concurrent` | 3 |
+| `lib.neoforge.guide` | 2 |
+| `lib.neoforge.ContentEnabledCondition` | 1 |
+| `lib.neoforge.client` | 1 |
+
+<!-- api-counts:end -->
+
 ## Lib internals that Storage uses
 
 Storage compiles against all of `lib:common` (`storage/common/build.gradle.kts`), not only the api jar, and imports
-these internal packages. A third-party addon cannot use them through the api jar. Counts are import lines in `storage/`
-on 2026-10-15.
+these internal packages (the import counts are in the generated table above). A third-party addon cannot use them
+through the api jar.
 
-| Package | Purpose | Imports | Label |
-|---|---|---|---|
-| `lib.platform` | Loader seam for `common` code. | 233 | internal |
-| `lib.client.gui` | Screen helpers, side tabs and the editor toolkit; the Accent widgets are api since Lib 0.15.0. | 113 | internal |
-| `lib.content` | Content builder (blocks, items, datagen declarations). | 72 | internal ("until it settles") |
-| `lib.conduit` | Conduit block, block entity, item and per-conduit data. | 70 | internal |
-| `lib.client` (top level) | Client glue. | 60 | internal |
-| `lib.info` | Scanner and info formatting. | 52 | internal |
-| `lib.energy` | FE buffers and transfer helpers. | 26 | internal; waits for the energy decision |
-| `lib.resource` | Key interning, counts, palette codec. | 26 | internal |
-| `lib.network` | `NetworkBootstrap`: config and lifecycle for `lib.api.network.NetworkManager`. | 25 | internal |
-| `lib.text` | Rich text (text fitting is api since Lib 0.15.0). | 25 | internal |
-| `lib.schedule` | `LevelTasks`: one scheduler per level, behind `lib.api.schedule.TaskSchedulers`. | 15 | internal |
-| `lib.sync` | Synced lists for open screens. | 15 | internal |
-| `lib.highlight` | World highlights. | 11 | internal |
-| `lib.config` | Lib's own configs and the preset machinery behind `lib.api.config`. | 10 | internal |
-| `lib.save` | Save versions and migrations. | 8 | internal |
-| `lib.facade`, `lib.tool`, `lib.registry`, `lib.viewer`, `lib.concurrent` | Smaller helpers. | 2-5 each | internal |
-| `lib.neoforge.datagen`, `.platform`, `.compat` | Datagen providers, loader glue (the perf budgets became `lib.neoforge.api.perf` in Lib 0.19.0). | 25 | internal |
+| Package | Purpose | Label |
+|---|---|---|
+| `lib.platform` | Loader seam for `common` code. | internal |
+| `lib.client.gui` | Screen helpers, side tabs and the editor toolkit; the Accent widgets are api since Lib 0.15.0. | internal |
+| `lib.content` | Content builder (blocks, items, datagen declarations). | internal ("until it settles") |
+| `lib.conduit` | Conduit block, block entity, item and per-conduit data. | internal |
+| `lib.client` (top level) | Client glue. | internal |
+| `lib.info` | Scanner and info formatting. | internal |
+| `lib.energy` | FE buffers and transfer helpers. | internal; waits for the energy decision |
+| `lib.resource` | Key interning, counts, palette codec. | internal |
+| `lib.network` | `NetworkBootstrap`: config and lifecycle for `lib.api.network.NetworkManager`. | internal |
+| `lib.text` | Rich text (text fitting is api since Lib 0.15.0). | internal |
+| `lib.schedule` | `LevelTasks`: one scheduler per level, behind `lib.api.schedule.TaskSchedulers`. | internal |
+| `lib.sync` | Synced lists for open screens. | internal |
+| `lib.highlight` | World highlights. | internal |
+| `lib.config` | Lib's own configs and the preset machinery behind `lib.api.config`. | internal |
+| `lib.save` | Save versions and migrations. | internal |
+| `lib.facade`, `lib.tool`, `lib.registry`, `lib.viewer`, `lib.concurrent` | Smaller helpers. | internal |
+| `lib.neoforge.datagen`, `.platform`, `.compat` | Datagen providers, loader glue (the perf budgets became `lib.neoforge.api.perf` in Lib 0.19.0). | internal |
 
 ## Conduits from other mods
 
