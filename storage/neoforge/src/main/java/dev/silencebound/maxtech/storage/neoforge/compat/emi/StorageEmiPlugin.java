@@ -3,6 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.compat.emi;
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
+import dev.emi.emi.api.stack.EmiStack;
+import dev.silencebound.maxtech.storage.cell.CellContent;
 
 /**
  * Storage's EMI plugin: the fill button on the terminals, the pattern terminal and the crafting tablet
@@ -17,5 +19,7 @@ public final class StorageEmiPlugin implements EmiPlugin {
         EmiTransferHandlers.register(registry);
         EmiGhostTargets.register(registry);
         EmiMachineCategories.register(registry);
+        // Filter slots' stand-in for other kinds' keys is never an ingredient of its own.
+        registry.removeEmiStacks(EmiStack.of(CellContent.KIND_GHOST.get()));
     }
 }

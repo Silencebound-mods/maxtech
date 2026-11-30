@@ -1723,6 +1723,18 @@ The 26.1 sections below hold for 1.21.1 except for these points.
 
 - Display crafting views (verified 2026-11-30): `RowFeed` rows also work for a custom layout-script display: `ScreenWorker.subscribe` makes a `CraftingDetailFeed` for the script's `blockers`/`steps` widget and `runTemplate` calls `runFeed`; the client draws `DisplayView.rows()` inside the widget, and the script scene cache key includes `rowsVersion`. `-Pgametest` filters by namespace only, so run `maxtech_storage:*`.
 
+- Mekanism 10.7.19 recipe viewers and chemicals (verified 2026-11-30 with javap on the jars): JEI shows chemicals as
+  `mekanism.api.chemical.ChemicalStack` (`MekanismJEI.TYPE_CHEMICAL`, main jar); EMI's `ChemicalEmiStack.getKey()`
+  returns the `Chemical`. Both are api classes, so Storage's ghost targets need only the api jar
+  (`compat.mekanism.ChemicalIngredients`). `Chemical.isEmptyType()` and `MekanismAPI.EMPTY_CHEMICAL` are deprecated for
+  removal (fail `-Werror`); compare with `MekanismAPI.EMPTY_CHEMICAL_HOLDER.value().equals(chemical)`. Chemical tags
+  live in `data/<ns>/tags/mekanism/chemical/`; `mekanism:gaseous` holds hydrogen and oxygen, `mekanism:carbon` the
+  carbon infuse type. JEI 19.76: `IIngredientManager.removeIngredientsAtRuntime(type, list)` in `onRuntimeAvailable`;
+  EMI 1.1.24: `EmiRegistry.removeEmiStacks(EmiStack)`.
+- Port filter ghosts (3b1): a slot holding a key of another kind holds a `cell.KindGhostItem` whose `ghost_key`
+  component is the `KindKey` (saved with `KindKey.CODEC`, synced with the clientbound stream codec), so filter slots,
+  item components, blueprints and vanilla slot sync stay item stacks. A test kind's container store kept by stack
+  identity (`KindTestContent.store`) is only seen on that stack object: read a stack of one as it is, never a copy.
 - Kind icons in the world (verified 2026-11-30 in the 21.1.268 sources jar; the drawing not yet seen in a running client):
   `RenderType.text(ResourceLocation)` (NeoForge's `NeoForgeRenderTypes.getText`) is `POSITION_COLOR_TEX_LIGHTMAP`,
   translucent, with back-face culling on, so a quad needs `addVertex(pose, x, y, z).setColor(argb).setUv(u, v).setLight(l)`

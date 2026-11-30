@@ -17,6 +17,10 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import java.util.Set;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,7 +46,8 @@ import org.jspecify.annotations.Nullable;
  * GameTest-only resource kinds and a block for the ports' kind tests ({@link PortKindGameTests}): a one-key store with
  * {@code int} amounts and only simulate-flag calls, reached through Lib's {@link SimulatingKindBridge} as one of two
  * kinds, one that simulates and one that only executes. A store can be set to lie: its executes then move half of what
- * they are asked while its simulations promise all of it.
+ * they are asked while its simulations promise all of it. A third kind has only a container item, whose store journals
+ * its changes in the transaction ({@link TxStore}), for the transactional container tests.
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class KindTestContent {
@@ -62,6 +67,8 @@ final class KindTestContent {
     /** A kind over the same store whose handler only executes ({@link KindHandler.Mode#EXECUTE_ONLY}). */
     static final ResourceKind<Integer> EXECUTE_ONLY = kind("test_port_execute_only", EXECUTE_ONLY_STORE,
             KindHandler.Mode.EXECUTE_ONLY, null);
+    /** Each transactional container stack's store, by stack identity. */
+    private static final Map<ItemStack, TxStore> TX_STORES = Collections.synchronizedMap(new IdentityHashMap<>());
     /** Each container stack's store, by stack identity (the stack is the container, as with Mekanism's tanks). */
     private static final Map<ItemStack, Store> ITEM_STORES = Collections.synchronizedMap(new IdentityHashMap<>());
 
@@ -72,6 +79,11 @@ final class KindTestContent {
     /** A container item of the simulating kind for the terminal's container tests ({@link KindTerminalGameTests}). */
     static final RegistryEntry<Item, Item> CONTAINER = ITEMS.register("test_kind_container",
             id -> new Item(new Item.Properties()));
+    /** A container item of the {@link #TRANSACTIONAL} kind, whose store rolls back with the transaction. */
+    static final RegistryEntry<Item, Item> TX_CONTAINER = ITEMS.register("test_kind_tx_container",
+            id -> new Item(new Item.Properties()));
+    /** A kind with only a transactional container item side, no block side. */
+    static final ResourceKind<Integer> TRANSACTIONAL = transactionalKind();
     static final RegistryEntry<Block, StoreBlock> STORE = BLOCKS.register("test_kind_store",
             id -> new StoreBlock(BlockBehaviour.Properties.of()));
     static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StoreEntity>> STORE_TYPE = BLOCK_ENTITIES
@@ -92,6 +104,29 @@ final class KindTestContent {
                 SimulatingKindHandler.INT_LIMIT, KindTestContent::faces);
         KindBridges.register(kind, items == null ? bridge : bridge.withItems(items));
         return kind;
+    }
+
+    private static ResourceKind<Integer> transactionalKind() {
+        ResourceKind<Integer> kind = ResourceKinds.register(MaxtechStorage.id("test_kind_transactional"), Codec.INT,
+                ByteBufCodecs.VAR_INT.cast(), key -> key, AmountUnit.MILLIBUCKETS);
+        KindBridges.register(kind, new KindBridge<Integer>() {
+            @Override
+            public Cache<Integer> cache(ServerLevel level, BlockPos pos, Direction side, BooleanSupplier isValid,
+                    Runnable onInvalidate) {
+                return Optional::empty;
+            }
+
+            @Override
+            public Optional<KindHandler<Integer>> item(ItemStack stack) {
+                return stack.is(TX_CONTAINER.get()) ? Optional.of(txStore(stack)) : Optional.empty();
+            }
+        });
+        return kind;
+    }
+
+    /** The transactional store inside the container stack {@code stack}, made empty the first time. */
+    static TxStore txStore(ItemStack stack) {
+        return TX_STORES.computeIfAbsent(stack, ignored -> new TxStore());
     }
 
     /** The store inside the container stack {@code stack}, made empty the first time it is asked for. */
@@ -170,6 +205,73 @@ final class KindTestContent {
             int moved = lies ? (out + 1) / 2 : out;
             amount -= moved;
             return moved;
+        }
+    }
+
+    /** One key with an amount, up to {@link #CAPACITY}, journalled in the transaction it is changed in. */
+    static final class TxStore extends SnapshotJournal<int[]> implements KindHandler<Integer> {
+        int key;
+        int amount;
+        /** How many inserts and extracts changed it, rolled back or not. */
+        int executes;
+
+        @Override
+        public int size() {
+            return 1;
+        }
+
+        @Override
+        public Optional<Integer> resourceAt(int index) {
+            return amount > 0 ? Optional.of(key) : Optional.empty();
+        }
+
+        @Override
+        public long amountAt(int index) {
+            return amount;
+        }
+
+        @Override
+        public long insert(Integer what, long asked, TransactionContext transaction) {
+            if (asked <= 0 || (amount > 0 && what != key)) {
+                return 0;
+            }
+            int room = (int) Math.min(asked, CAPACITY - amount);
+            if (room <= 0) {
+                return 0;
+            }
+            updateSnapshots(transaction);
+            executes++;
+            key = what;
+            amount += room;
+            return room;
+        }
+
+        @Override
+        public long extract(Integer what, long asked, TransactionContext transaction) {
+            if (asked <= 0 || amount <= 0 || what != key) {
+                return 0;
+            }
+            int out = (int) Math.min(asked, amount);
+            updateSnapshots(transaction);
+            executes++;
+            amount -= out;
+            return out;
+        }
+
+        @Override
+        public boolean transactional() {
+            return true;
+        }
+
+        @Override
+        protected int[] createSnapshot() {
+            return new int[]{key, amount};
+        }
+
+        @Override
+        protected void revertToSnapshot(int[] snapshot) {
+            key = snapshot[0];
+            amount = snapshot[1];
         }
     }
 

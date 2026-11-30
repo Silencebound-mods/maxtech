@@ -6,6 +6,9 @@ import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
+import dev.silencebound.maxtech.storage.cell.FilterKeys;
+import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
+import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalIngredients;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortFilter;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
@@ -17,15 +20,19 @@ import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jspecify.annotations.Nullable;
 
 /**
  * JEI's ingredients dragged onto Storage's ghost slots: the pattern terminal's draft slots (an item or a fluid sets the
  * slot, B09 item 30), the request board's request slot (an item picks what to ask for), a port's filter slots and the
- * view filter's entries (an item or a fluid sets the entry, B09 item 24). Only the key travels; no item moves.
+ * view filter's entries (an item or a fluid sets the entry, B09 item 24). With Mekanism, its chemicals (JEI shows them
+ * as Mekanism's chemical stacks) set filter entries and draft slots too. Only the key travels; no item moves.
  */
 final class GhostTargets {
+    private static final boolean MEKANISM = ModList.get().isLoaded(ChemicalCellContent.MEKANISM);
+
     private GhostTargets() {
     }
 
@@ -64,8 +71,14 @@ final class GhostTargets {
         }
     }
 
-    /** The key an ingredient stands for: an item or a fluid, one of it; null for anything else. */
+    /** The key an ingredient stands for: an item, a fluid or a chemical, one of it; null for anything else. */
     private static @Nullable KindKey<?> key(Object ingredient) {
+        if (MEKANISM) {
+            KindKey<?> chemical = ChemicalIngredients.key(ingredient);
+            if (chemical != null) {
+                return chemical;
+            }
+        }
         if (ingredient instanceof ItemStack stack && !stack.isEmpty()) {
             return StorageKeys.of(ItemKey.of(stack.copyWithCount(1)));
         }
@@ -142,7 +155,7 @@ final class GhostTargets {
         }
     }
 
-    /** A port's filter slots (B09 item 18): an item names itself, a fluid its filled bucket. */
+    /** A port's filter slots (B09 item 18): an item names itself, a fluid its filled bucket, a chemical a ghost. */
     static final class Port implements IGhostIngredientHandler<PortScreen> {
         @Override
         public <I> List<Target<I>> getTargetsTyped(PortScreen gui, ITypedIngredient<I> ingredient, boolean doStart) {
@@ -169,7 +182,8 @@ final class GhostTargets {
         }
 
         /**
-         * What a filter slot holds for an ingredient: the item, or a fluid's filled bucket; empty for anything else.
+         * What a filter slot holds for an ingredient: the item, a fluid's filled bucket, a chemical's ghost
+         * ({@link FilterKeys#slotStack}); empty for anything else.
          */
         private static ItemStack ghost(Object ingredient) {
             if (ingredient instanceof ItemStack stack && !stack.isEmpty()) {
@@ -178,7 +192,8 @@ final class GhostTargets {
             if (ingredient instanceof FluidStack fluid && !fluid.isEmpty()) {
                 return new ItemStack(fluid.getFluid().getBucket());
             }
-            return ItemStack.EMPTY;
+            KindKey<?> key = key(ingredient);
+            return key == null ? ItemStack.EMPTY : FilterKeys.slotStack(key);
         }
 
         @Override

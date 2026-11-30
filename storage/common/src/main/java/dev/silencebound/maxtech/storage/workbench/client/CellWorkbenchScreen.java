@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellCasingItem;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
+import dev.silencebound.maxtech.storage.terminal.client.KindIcons;
 import dev.silencebound.maxtech.storage.cell.CellTypes;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
@@ -130,6 +131,8 @@ public final class CellWorkbenchScreen extends ExtractContainerScreen<CellWorkbe
             label(graphics, WorkbenchContent.FILTER_KEY, CellWorkbenchMenu.FILTER_X, CellWorkbenchMenu.FILTER_Y - 10);
             List<CellFilter.Entry> entries = data.filter().entries();
             for (int i = 0; i < entries.size(); i++) {
+                KindIcons.drawGhost(graphics, entries.get(i).key(), CellWorkbenchMenu.FILTER_X + (i % 3) * 18,
+                        CellWorkbenchMenu.FILTER_Y + (i / 3) * 18);
                 if (entries.get(i).tag().isPresent()) {
                     TextScale.text(graphics, font, "#", CellWorkbenchMenu.FILTER_X + (i % 3) * 18 + 11,
                             CellWorkbenchMenu.FILTER_Y + (i / 3) * 18 - 1, AccentFrame.TEXT, true);

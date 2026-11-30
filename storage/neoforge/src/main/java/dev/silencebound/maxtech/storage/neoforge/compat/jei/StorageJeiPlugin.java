@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.ClientStorageRecipes;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeViews;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
+import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
@@ -22,6 +23,7 @@ import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
@@ -32,6 +34,7 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
@@ -148,6 +151,9 @@ public final class StorageJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
+        // Filter slots' stand-in for other kinds' keys is never an ingredient of its own.
+        runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK,
+                List.of(new ItemStack(CellContent.KIND_GHOST.get())));
         // The gui runtime holds the filter since JEI 19.75; read at each call, so a rebuilt overlay is never stale.
         TerminalSearchSync.install(new TerminalSearchSync.Bridge() {
             @Override

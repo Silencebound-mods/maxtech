@@ -140,6 +140,10 @@ final class PortKinds {
         final PortRate rate = new PortRate();
         /** Where the next import looks first. */
         int index;
+        /** What an export of this kind tries, in order, from the filter's entries of the kind. */
+        final PortExports exports;
+        /** Where the next round-robin export starts in {@link #exports}. */
+        int turn;
         private final Object2ObjectOpenHashMap<K, KindKey<K>> keys = new Object2ObjectOpenHashMap<>();
 
         @SuppressWarnings("unchecked") // an array of a generic type
@@ -153,6 +157,7 @@ final class PortKinds {
             this.side = side;
             this.loaded = loaded;
             this.faces = new CachedBlockLookup[SIDES.length];
+            this.exports = new PortExports(kind);
         }
 
         /**

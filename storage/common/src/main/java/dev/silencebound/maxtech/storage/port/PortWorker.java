@@ -65,8 +65,8 @@ import org.jspecify.annotations.Nullable;
  * until a node completes for its owner's team ({@link PortResearchWaits}). A port a land claim keeps from the inventory
  * moves nothing and sleeps until its claim answer runs out ({@link FacingAccess}). Other resource kinds with a transfer
  * bridge (Mekanism's chemicals) move through {@link PortKinds}' lanes, the faced block's side last
- * ({@link PortKindMoves}); an export port moves none of them until filter slots can name them. Never ticks. Server
- * thread.
+ * ({@link PortKindMoves}); an export port moves only what its filter names of them (a ghost slot per key). Never ticks.
+ * Server thread.
  *
  * <p>
  * In {@link PortMode#STORAGE} the port moves nothing itself: it adds {@link PortStorage} to its network's storage, and
@@ -98,8 +98,8 @@ public final class PortWorker {
     /** What the last item export moved, reused by every run. */
     private final OperationMoves<KindKey<?>> exportMoves = new OperationMoves<>();
     /** What an export of each kind tries, in order (B09 item 18). */
-    private final PortExports itemExports = new PortExports(false);
-    private final PortExports fluidExports = new PortExports(true);
+    private final PortExports itemExports = new PortExports(ResourceKinds.ITEM);
+    private final PortExports fluidExports = new PortExports(ResourceKinds.FLUID);
     /** What each entry may still move this operation (the regulator, B09 item 22); reused. */
     private final long[] room = new long[PortFilter.SIZE];
     /** Which key of each kind's export list a round-robin export tries first. */
@@ -404,6 +404,9 @@ public final class PortWorker {
         order = next;
         itemTurn = 0;
         fluidTurn = 0;
+        for (int i = 0; i < kinds.size(); i++) {
+            kinds.lane(i).turn = 0;
+        }
         settingsChanged();
     }
 
@@ -809,11 +812,14 @@ public final class PortWorker {
     }
 
     /**
-     * {@link #kind} for one of the other kinds: imports through the lane's handler. Exports of these kinds need a
-     * filter entry naming them, which slots cannot hold yet, so an export port moves none of them.
+     * {@link #kind} for one of the other kinds, through the lane's handler. An export moves only what the filter's
+     * entries of the kind name, so an export port without one costs nothing here.
      */
     private <K> int lane(PortKinds.Lane<K> lane, boolean importing, StorageTransfer transfer, long gameTime) {
-        KindStorage<K> handler = importing ? lane.find() : null;
+        if (!importing && filter.entries(lane.kind).length == 0) {
+            return Integer.MAX_VALUE;
+        }
+        KindStorage<K> handler = lane.find();
         if (handler == null) {
             return Integer.MAX_VALUE;
         }
@@ -826,7 +832,9 @@ public final class PortWorker {
         }
         boolean movedAny = false;
         while (available >= step) {
-            long moved = pullLane(lane, handler, Math.min(available, batch), transfer);
+            long moved = importing
+                    ? pullLane(lane, handler, Math.min(available, batch), transfer)
+                    : pushLane(lane, handler, Math.min(available, batch), transfer);
             if (moved <= 0) {
                 break;
             }
@@ -840,16 +848,21 @@ public final class PortWorker {
         return transfer.canOperate() ? Integer.MAX_VALUE : REFUSED;
     }
 
-    /** {@link #pulseKind} for one of the other kinds; imports only, like {@link #lane}. */
+    /** {@link #pulseKind} for one of the other kinds, like {@link #lane}. */
     private <K> void pulseLane(PortKinds.Lane<K> lane, boolean importing, StorageTransfer transfer, long gameTime) {
-        KindStorage<K> handler = importing ? lane.find() : null;
+        if (!importing && filter.entries(lane.kind).length == 0) {
+            return;
+        }
+        KindStorage<K> handler = lane.find();
         if (handler == null) {
             return;
         }
         long perSecond = perSecond(lane.kind);
         long amount = Math.min(PortRate.step(perSecond, transfer.batchLimit(lane.kind)),
                 lane.rate.available(gameTime, perSecond));
-        long moved = amount <= 0 ? 0 : pullLane(lane, handler, amount, transfer);
+        long moved = amount <= 0
+                ? 0
+                : importing ? pullLane(lane, handler, amount, transfer) : pushLane(lane, handler, amount, transfer);
         if (moved > 0) {
             lane.rate.spend(moved);
         }
@@ -883,6 +896,75 @@ public final class PortWorker {
             }
         }
         return 0;
+    }
+
+    /**
+     * One export operation of a lane, as {@link #push} does for fluids: over the kind's export list from the first key
+     * in filter order or, in round robin, after the key the last operation moved, the first key the network holds that
+     * the handler takes ({@link PortKindMoves#push}, the handler's side last); keep amounts and the crafting card as
+     * for items and fluids.
+     */
+    private <K> long pushLane(PortKinds.Lane<K> lane, KindStorage<K> handler, long amount, StorageTransfer transfer) {
+        NetworkState network = transfer.network();
+        PortExports list = lane.exports;
+        list.refresh(filter, network);
+        int size = list.size();
+        PortFilter.Entry[] entries = list.filterEntries();
+        if (size == 0 || !laneRoom(lane, handler, entries)) {
+            return 0;
+        }
+        for (int e = 0; e < entries.length; e++) {
+            PortFilter.Entry entry = entries[e];
+            if (entry.mode == MatchMode.EXACT && room[e] > 0 && network.amount(entry.key) <= 0) {
+                requestCraft(transfer, entry.key);
+            }
+        }
+        int tries = StorageServerConfig.PORT_EXPORT_KEYS_PER_OPERATION.getAsInt();
+        boolean roundRobin = order == PortOrder.ROUND_ROBIN;
+        int start = roundRobin ? lane.turn % size : 0;
+        int tried = 0;
+        for (int n = 0; n < size && tried < tries; n++) {
+            int i = (start + n) % size;
+            long allowed = Math.min(amount, room[list.entry(i)]);
+            KindKey<?> key = list.key(i);
+            if (allowed <= 0 || network.amount(key) <= 0) {
+                continue;
+            }
+            tried++;
+            long moved = PortKindMoves.push(handler, key, lane.unwrap(key), allowed, transfer);
+            if (moved > 0) {
+                if (roundRobin) {
+                    lane.turn = (i + 1) % size;
+                }
+                return moved;
+            }
+            if (!transfer.canOperate()) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    /** {@link #room} for a lane's handler: what each entry of the kind may still move into it this operation. */
+    private <K> boolean laneRoom(PortKinds.Lane<K> lane, KindStorage<K> handler, PortFilter.Entry[] entries) {
+        boolean any = false;
+        for (int e = 0; e < entries.length; e++) {
+            PortFilter.Entry entry = entries[e];
+            long left = Long.MAX_VALUE;
+            if (entry.keep > 0) {
+                long held = 0;
+                for (int index = 0; index < handler.size(); index++) {
+                    K resource = handler.resourceAt(index);
+                    if (resource != null && entry.matches(lane.wrap(resource))) {
+                        held += Math.max(0, handler.amountAt(index));
+                    }
+                }
+                left = Math.max(0, entry.keep - held);
+            }
+            room[e] = left;
+            any |= left > 0;
+        }
+        return any;
     }
 
     /** {@link #kind}'s answer when the network refused an operation. */

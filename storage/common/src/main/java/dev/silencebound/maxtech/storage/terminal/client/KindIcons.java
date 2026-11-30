@@ -5,6 +5,7 @@ import dev.silencebound.maxtech.lib.api.client.resource.ResourceLooks;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.RenderPipelines;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -27,6 +28,16 @@ public final class KindIcons {
     private static <K> @Nullable Component lookName(KindKey<K> key) {
         ResourceLook<K> look = ResourceLooks.getOrNull(key.kind());
         return look == null ? null : look.name(key.key());
+    }
+
+    /**
+     * Draws {@code key} over a filter slot at {@code x}, {@code y} when the slot shows it as a ghost: a key of a kind
+     * other than items and fluids (a {@code KindGhostItem}); items and fluids draw as their own stacks.
+     */
+    public static void drawGhost(GuiGraphicsExtractor graphics, KindKey<?> key, int x, int y) {
+        if (!StorageKeys.movable(key) && StorageKeys.storable(key)) {
+            draw(graphics, key, x, y);
+        }
     }
 
     /** Draws {@code key}'s sprite, tinted, as a 16 by 16 icon at {@code x}, {@code y}. */

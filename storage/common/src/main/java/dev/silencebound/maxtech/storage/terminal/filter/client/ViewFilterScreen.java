@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractContainerScreen;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
+import dev.silencebound.maxtech.storage.terminal.client.KindIcons;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
 import dev.silencebound.maxtech.storage.machine.client.MenuClick;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
@@ -92,6 +93,8 @@ public final class ViewFilterScreen extends ExtractContainerScreen<ViewFilterMen
                 ViewFilterMenu.ENTRY_Y - 10, AccentFrame.LABEL, false);
         List<CellFilter.Entry> entries = menu.filter().entries();
         for (int i = 0; i < entries.size(); i++) {
+            KindIcons.drawGhost(graphics, entries.get(i).key(), ViewFilterMenu.ENTRY_X + (i % 3) * 18,
+                    ViewFilterMenu.ENTRY_Y + (i / 3) * 18);
             if (entries.get(i).tag().isPresent()) {
                 TextScale.text(graphics, font, "#", ViewFilterMenu.ENTRY_X + (i % 3) * 18 + 11,
                         ViewFilterMenu.ENTRY_Y + (i / 3) * 18 - 1, AccentFrame.TEXT, true);

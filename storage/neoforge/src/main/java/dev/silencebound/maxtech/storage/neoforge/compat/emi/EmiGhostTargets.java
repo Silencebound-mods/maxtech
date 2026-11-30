@@ -9,6 +9,9 @@ import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
+import dev.silencebound.maxtech.storage.cell.FilterKeys;
+import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
+import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalIngredients;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternPanel;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortFilter;
@@ -21,14 +24,17 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.ModList;
 import org.jspecify.annotations.Nullable;
 
 /**
  * EMI's ingredients dragged onto Storage's ghost slots, the counterpart of the JEI and REI ghost targets: the pattern
- * terminal's draft slots, the request board's request slot, a port's filter slots and the view filter's entries. Only
- * the key travels; no item moves.
+ * terminal's draft slots, the request board's request slot, a port's filter slots and the view filter's entries. With
+ * Mekanism, its chemicals (EMI stacks keyed by the chemical) set filter entries and draft slots too. Only the key
+ * travels; no item moves.
  */
 final class EmiGhostTargets {
+    private static final boolean MEKANISM = ModList.get().isLoaded(ChemicalCellContent.MEKANISM);
     private static final int HIGHLIGHT = 0x6646B2BD;
 
     private EmiGhostTargets() {
@@ -85,10 +91,13 @@ final class EmiGhostTargets {
         });
     }
 
-    /** The key an ingredient stands for: the first item or fluid it shows; null for anything else. */
+    /** The key an ingredient stands for: the first item, fluid or chemical it shows; null for anything else. */
     static @Nullable KindKey<?> key(EmiIngredient ingredient) {
         for (EmiStack stack : ingredient.getEmiStacks()) {
             KindKey<?> key = EmiRecipeInputs.key(stack);
+            if (key == null && MEKANISM && !stack.isEmpty()) {
+                key = ChemicalIngredients.key(stack.getKey());
+            }
             if (key != null) {
                 return key;
             }
@@ -96,16 +105,13 @@ final class EmiGhostTargets {
         return null;
     }
 
-    /** What a port filter slot holds for an ingredient: the item, or a fluid's filled bucket; empty for the rest. */
+    /**
+     * What a port filter slot holds for an ingredient: the item, a fluid's filled bucket, another kind's ghost
+     * ({@link FilterKeys#slotStack}); empty for the rest.
+     */
     static ItemStack ghost(EmiIngredient ingredient) {
-        Object key = StorageKeys.inner(key(ingredient));
-        if (key instanceof ItemKey item) {
-            return item.toStack(1);
-        }
-        if (key instanceof FluidKey fluid) {
-            return new ItemStack(fluid.fluid().getBucket());
-        }
-        return ItemStack.EMPTY;
+        KindKey<?> key = key(ingredient);
+        return key == null ? ItemStack.EMPTY : FilterKeys.slotStack(key);
     }
 
     private record Drop(Rect2i area, Runnable apply) {

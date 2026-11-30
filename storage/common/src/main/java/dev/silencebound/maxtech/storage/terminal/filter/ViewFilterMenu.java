@@ -7,6 +7,7 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
+import dev.silencebound.maxtech.storage.cell.KindGhostItem;
 import dev.silencebound.maxtech.storage.workbench.CellWorkbenchMenu;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -118,10 +119,10 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
 
     /**
      * Sets entry {@code index} to {@code key}, as a recipe viewer's drop does; false when there is no such entry or the
-     * key is no item or fluid (a client can name a kind the server lacks, which arrives as an unknown resource).
+     * key cannot be stored (energy, or a kind the server lacks, which arrives as an unknown resource).
      */
     public boolean setEntry(int index, KindKey<?> key) {
-        if (index < 0 || index >= CellFilter.SIZE || !StorageKeys.movable(key)) {
+        if (index < 0 || index >= CellFilter.SIZE || !StorageKeys.storable(key)) {
             return false;
         }
         return set(filter().with(index, CellFilter.Entry.of(key)));
@@ -186,7 +187,7 @@ public final class ViewFilterMenu extends AbstractContainerMenu {
                 Item bucket = fluid.fluid().getBucket();
                 yield new ItemStack(new ItemStack(bucket).isEmpty() ? Items.BUCKET : bucket);
             }
-            default -> ItemStack.EMPTY;
+            default -> KindGhostItem.of(filter.entries().get(index).key());
         };
     }
 

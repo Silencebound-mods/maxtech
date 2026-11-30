@@ -157,8 +157,8 @@ public final class PortKindGameTests {
     }
 
     /**
-     * An export port has no filter entry of the kind (slots hold items and buckets), so it moves none of it either way:
-     * the store keeps its 500 and the network its 1,000.
+     * An export port without a filter entry of the kind moves none of it either way: the store keeps its 500 and the
+     * network its 1,000.
      */
     private static void exportModeMovesNone(GameTestHelper helper) {
         TestStorage.TestDevice drive = ForeignBus.network(helper);
@@ -612,7 +612,7 @@ public final class PortKindGameTests {
     }
 
     /** A basic chemical tank at the target with its front (Mekanism's only output face by default) to {@code front}. */
-    private static void tank(GameTestHelper helper, Direction front) {
+    static void tank(GameTestHelper helper, Direction front) {
         place(helper, block("mekanism:basic_chemical_tank"), front);
     }
 
@@ -668,7 +668,7 @@ public final class PortKindGameTests {
     }
 
     /** What the target holds of {@code key}, read through its handler on {@code side}. */
-    private static <K> long held(GameTestHelper helper, KindKey<?> key, Direction side) {
+    static <K> long held(GameTestHelper helper, KindKey<?> key, Direction side) {
         KindHandler<K> handler = handler(helper, key, side);
         long total = 0;
         for (int i = 0; i < handler.size(); i++) {

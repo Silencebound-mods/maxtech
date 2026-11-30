@@ -3,16 +3,23 @@ package dev.silencebound.maxtech.storage.port;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
+import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.cell.FilterKeys;
 import dev.silencebound.maxtech.storage.cell.KeyMatch;
+import dev.silencebound.maxtech.storage.cell.KindGhostItem;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.SimpleContainer;
@@ -31,14 +38,17 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A port's filter: nine ghost slots holding one item each, never real items. An item stands for itself; a filled bucket
- * stands for its fluid. Each slot also has a {@link MatchMode} (B09 item 18: exact with its data components, fuzzy, one
- * of its tags, or its whole mod) and a keep amount for export ports (B09 item 22, the regulator). Imports take anything
- * while every slot is empty, else only what a slot matches; exports move only what a slot matches. The entries are
- * compiled when a slot or its settings change, so matching allocates nothing and tags are the registry holder's cached
- * sets. Server thread for the port's own filter; the client menu holds a plain container and data slots instead.
+ * stands for its fluid; a {@link KindGhostItem} for its key of any other stored kind (a Mekanism chemical, named by
+ * clicking with a filled tank, {@link FilterKeys#slotStack}), so a storage bus and export port can name every kind.
+ * Each slot also has a {@link MatchMode} (B09 item 18: exact with its data components, fuzzy, one of its tags, or its
+ * whole mod) and a keep amount for export ports (B09 item 22, the regulator). Imports take anything while every slot is
+ * empty, else only what a slot matches; exports move only what a slot matches. The entries are compiled when a slot or
+ * its settings change, so matching allocates nothing and tags are the registry holder's cached sets. Server thread for
+ * the port's own filter; the client menu holds a plain container and data slots instead.
  */
 public final class PortFilter extends SimpleContainer {
     public static final int SIZE = 9;
+    private static final Entry[] NONE = new Entry[0];
 
     private final Runnable onChanged;
     private final MatchMode[] modes = new MatchMode[SIZE];
@@ -46,6 +56,10 @@ public final class PortFilter extends SimpleContainer {
     private final int[] keeps = new int[SIZE];
     private Entry[] itemEntries = new Entry[0];
     private Entry[] fluidEntries = new Entry[0];
+    /** The entries of other kinds (ghosts), and the same by kind index; empty arrays while there are none. */
+    private Entry[] otherEntries = NONE;
+    private Entry[][] byKind = new Entry[0][];
+    private boolean[] inexactByKind = new boolean[0];
     private boolean inexactItems;
     private boolean inexactFluids;
     private boolean keeping;
@@ -89,6 +103,7 @@ public final class PortFilter extends SimpleContainer {
     void rebuild() {
         ObjectArrayList<Entry> itemList = new ObjectArrayList<>();
         ObjectArrayList<Entry> fluidList = new ObjectArrayList<>();
+        ObjectArrayList<Entry> otherList = null;
         boolean anyInexactItem = false;
         boolean anyInexactFluid = false;
         boolean anyKeep = false;
@@ -104,7 +119,12 @@ public final class PortFilter extends SimpleContainer {
             if (entry.mode != MatchMode.TAG) {
                 tags[i] = null;
             }
-            if (entry.fluid) {
+            if (entry.other) {
+                if (otherList == null) {
+                    otherList = new ObjectArrayList<>();
+                }
+                otherList.add(entry);
+            } else if (entry.fluid) {
                 fluidList.add(entry);
                 anyInexactFluid |= entry.mode != MatchMode.EXACT;
             } else {
@@ -115,15 +135,45 @@ public final class PortFilter extends SimpleContainer {
         }
         itemEntries = itemList.toArray(new Entry[0]);
         fluidEntries = fluidList.toArray(new Entry[0]);
+        buildOthers(otherList);
         inexactItems = anyInexactItem;
         inexactFluids = anyInexactFluid;
         keeping = anyKeep;
         version++;
     }
 
+    /** Sorts the other kinds' entries by kind index, so matching one key looks at its own kind's entries only. */
+    private void buildOthers(@Nullable ObjectArrayList<Entry> list) {
+        if (list == null) {
+            otherEntries = NONE;
+            byKind = new Entry[0][];
+            inexactByKind = new boolean[0];
+            return;
+        }
+        otherEntries = list.toArray(new Entry[0]);
+        int max = 0;
+        for (Entry entry : otherEntries) {
+            max = Math.max(max, entry.key.kind().index());
+        }
+        Entry[][] sorted = new Entry[max + 1][];
+        boolean[] inexact = new boolean[max + 1];
+        for (int index = 0; index <= max; index++) {
+            ObjectArrayList<Entry> ofKind = new ObjectArrayList<>();
+            for (Entry entry : otherEntries) {
+                if (entry.key.kind().index() == index) {
+                    ofKind.add(entry);
+                    inexact[index] |= entry.mode != MatchMode.EXACT;
+                }
+            }
+            sorted[index] = ofKind.isEmpty() ? NONE : ofKind.toArray(new Entry[0]);
+        }
+        byKind = sorted;
+        inexactByKind = inexact;
+    }
+
     /** Whether no slot names anything. */
     public boolean isBlank() {
-        return itemEntries.length == 0 && fluidEntries.length == 0;
+        return itemEntries.length == 0 && fluidEntries.length == 0 && otherEntries.length == 0;
     }
 
     /**
@@ -143,9 +193,8 @@ public final class PortFilter extends SimpleContainer {
     }
 
     /**
-     * {@link #accepts} for a key: everything the network stores while the filter is blank, else what an entry matches.
-     * Slots hold items and filled buckets only so far, so a key of another kind (a chemical) passes only a blank
-     * filter. For a storage bus's stores and takes and the imports of other kinds; allocates nothing.
+     * {@link #accepts} for a key: everything the network stores while the filter is blank, else what an entry of its
+     * kind matches. For a storage bus's stores and takes and the imports of other kinds; allocates nothing.
      */
     public boolean acceptsKey(KindKey<?> key) {
         Entry[] entries;
@@ -153,9 +202,11 @@ public final class PortFilter extends SimpleContainer {
             entries = itemEntries;
         } else if (key.kind() == ResourceKinds.FLUID) {
             entries = fluidEntries;
-        } else {
+        } else if (!StorageKeys.storable(key)) {
             // Energy and unknown resources never pass, blank or not (ADR-0017).
-            return StorageKeys.storable(key) && isBlank();
+            return false;
+        } else {
+            entries = entries(key.kind());
         }
         if (isBlank()) {
             return true;
@@ -281,6 +332,10 @@ public final class PortFilter extends SimpleContainer {
         if (stack.isEmpty()) {
             return List.of();
         }
+        KindKey<?> ghost = KindGhostItem.key(stack);
+        if (ghost != null) {
+            return FilterKeys.tags(ghost);
+        }
         List<ResourceLocation> out = new ArrayList<>();
         Fluid fluid = fluidOf(stack);
         if (fluid != null) {
@@ -297,6 +352,10 @@ public final class PortFilter extends SimpleContainer {
 
     /** The namespace a mod entry for {@code stack} matches: its fluid's for a filled bucket, else its item's. */
     public static String modOf(ItemStack stack) {
+        KindKey<?> ghost = KindGhostItem.key(stack);
+        if (ghost != null) {
+            return FilterKeys.mod(ghost);
+        }
         Fluid fluid = fluidOf(stack);
         return fluid != null ? KeyMatch.mod(fluid) : KeyMatch.mod(stack.getItem());
     }
@@ -354,6 +413,29 @@ public final class PortFilter extends SimpleContainer {
         return fluid ? inexactFluids : inexactItems;
     }
 
+    /** The entries of {@code kind} in slot order (none for energy); the array must not be changed. */
+    Entry[] entries(ResourceKind<?> kind) {
+        if (kind == ResourceKinds.ITEM) {
+            return itemEntries;
+        }
+        if (kind == ResourceKinds.FLUID) {
+            return fluidEntries;
+        }
+        int index = kind.index();
+        Entry[][] sorted = byKind;
+        return index >= 0 && index < sorted.length ? sorted[index] : NONE;
+    }
+
+    /** Whether an entry of {@code kind} matches more than its own key. */
+    boolean inexact(ResourceKind<?> kind) {
+        if (kind == ResourceKinds.ITEM || kind == ResourceKinds.FLUID) {
+            return inexact(kind == ResourceKinds.FLUID);
+        }
+        int index = kind.index();
+        boolean[] inexact = inexactByKind;
+        return index >= 0 && index < inexact.length && inexact[index];
+    }
+
     /** Whether an entry keeps an amount (the regulator). */
     boolean keeping() {
         return keeping;
@@ -366,25 +448,37 @@ public final class PortFilter extends SimpleContainer {
 
     /**
      * One compiled entry: its slot, mode and keep amount, the key it names, and what it matches by (the base item or
-     * fluid, a tag, a namespace). Immutable.
+     * fluid, a tag, a namespace). An entry of another kind ({@code other}) matches keys only, never item or fluid
+     * resources, and holds an empty item resource. Immutable.
      */
     static final class Entry {
         final int slot;
         final MatchMode mode;
         final boolean fluid;
+        final boolean other;
         final KindKey<?> key;
         final Resource resource;
         final Object base;
         final @Nullable TagKey<Item> itemTag;
         final @Nullable TagKey<Fluid> fluidTag;
+        /** An entry of another kind's tag test, resolved once; null without one. */
+        final @Nullable Predicate<Object> kindTag;
         final String mod;
         final int keep;
 
         private Entry(int slot, MatchMode mode, boolean fluid, KindKey<?> key, Resource resource, Object base,
                 @Nullable TagKey<Item> itemTag, @Nullable TagKey<Fluid> fluidTag, String mod, int keep) {
+            this(slot, mode, fluid, false, key, resource, base, itemTag, fluidTag, null, mod, keep);
+        }
+
+        private Entry(int slot, MatchMode mode, boolean fluid, boolean other, KindKey<?> key, Resource resource,
+                Object base, @Nullable TagKey<Item> itemTag, @Nullable TagKey<Fluid> fluidTag,
+                @Nullable Predicate<Object> kindTag, String mod, int keep) {
             this.slot = slot;
             this.mode = mode;
             this.fluid = fluid;
+            this.other = other;
+            this.kindTag = kindTag;
             this.key = key;
             this.resource = resource;
             this.base = base;
@@ -399,6 +493,18 @@ public final class PortFilter extends SimpleContainer {
             MatchMode effective = mode;
             if (mode == MatchMode.TAG && (tag == null || !tagOptions(stack).contains(tag))) {
                 effective = MatchMode.EXACT;
+            }
+            if (stack.getItem() instanceof KindGhostItem) {
+                // A ghost without a key (a client-made stack) names the unknown kind and matches nothing.
+                KindKey<?> ghost = KindGhostItem.key(stack);
+                KindKey<?> key = ghost != null
+                        ? ghost
+                        : UnknownResource.key(MaxtechStorage.id("ghost"), new CompoundTag());
+                Predicate<Object> kindTag = effective == MatchMode.TAG && tag != null
+                        ? FilterKeys.tagTest(key, tag)
+                        : null;
+                return new Entry(slot, effective, false, true, key, ItemResource.EMPTY, StorageKeys.base(key), null,
+                        null, kindTag, FilterKeys.mod(key), keep);
             }
             if (fluid != null) {
                 FluidKey key = FluidKey.of(fluid);
@@ -420,6 +526,9 @@ public final class PortFilter extends SimpleContainer {
         // The base is an Item or Fluid, compared by identity like the registries do.
         @SuppressWarnings("ReferenceEquality")
         boolean matches(Resource resource) {
+            if (other) {
+                return false;
+            }
             if (fluid) {
                 if (!(resource instanceof FluidResource other)) {
                     return false;
@@ -446,6 +555,9 @@ public final class PortFilter extends SimpleContainer {
         // As above.
         @SuppressWarnings("ReferenceEquality")
         boolean matches(KindKey<?> key) {
+            if (other) {
+                return matchesOther(key);
+            }
             if (key.kind() != this.key.kind() || !StorageKeys.movable(key)) {
                 return false;
             }
@@ -463,6 +575,19 @@ public final class PortFilter extends SimpleContainer {
                         ? fluidTag != null && KeyMatch.inFluidTag(liquid.fluid(), fluidTag)
                         : KeyMatch.fluidFromMod(liquid.fluid(), mod));
                 default -> false;
+            };
+        }
+
+        /** {@link #matches(KindKey)} for an entry of another kind: a stored key of that kind. Allocates nothing. */
+        private boolean matchesOther(KindKey<?> key) {
+            if (key.kind() != this.key.kind() || !StorageKeys.storable(key) || this.key.isUnknown()) {
+                return false;
+            }
+            return switch (mode) {
+                case EXACT -> this.key.equals(key);
+                case FUZZY -> base.equals(StorageKeys.base(key));
+                case TAG -> kindTag != null && kindTag.test(key.key());
+                case MOD -> mod.equals(FilterKeys.mod(key));
             };
         }
     }
