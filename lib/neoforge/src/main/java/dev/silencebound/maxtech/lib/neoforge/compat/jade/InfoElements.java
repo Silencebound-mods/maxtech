@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.lib.neoforge.compat.jade;
 
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.info.InfoStack;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.info.InfoBars;
 import dev.silencebound.maxtech.lib.info.InfoEntry;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

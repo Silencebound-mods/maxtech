@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.tool.goggles;
 
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerReport;
 import dev.silencebound.maxtech.storage.analyzer.RouteTrace;

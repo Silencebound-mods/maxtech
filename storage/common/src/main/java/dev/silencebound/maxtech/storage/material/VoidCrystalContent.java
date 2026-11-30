@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.material;
 
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.registry.ModContent;

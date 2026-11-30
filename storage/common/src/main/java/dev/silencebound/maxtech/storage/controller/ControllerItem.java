@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.controller;
 
-import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.SecuritySettings;
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;

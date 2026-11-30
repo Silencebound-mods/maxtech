@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.lib.client.tooltip;
 
 import com.mojang.datafixers.util.Either;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBuilder;
 import dev.silencebound.maxtech.lib.api.text.TooltipLayout;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.chat.Component;

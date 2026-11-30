@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.tool.zone;
 
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
 import dev.silencebound.maxtech.lib.highlight.Highlights;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.StorageCableConduitType;
 import dev.silencebound.maxtech.storage.network.AccessLevel;

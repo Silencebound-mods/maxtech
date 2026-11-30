@@ -1,10 +1,11 @@
 package dev.silencebound.maxtech.storage.drive;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -40,13 +41,13 @@ public final class DriveContent {
                     .save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<DriveBlockEntity>> DRIVE_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<DriveBlockEntity>> DRIVE_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("storage_drive", () -> new BlockEntityType<>(DriveBlockEntity::new, Set.of(DRIVE.get()), null));
 
     /** The drive's screen: its cell slots and the priority tab. */
-    public static final RegistryEntry<MenuType<?>, MenuType<DriveMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<DriveMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("storage_drive", () -> Platform.get().menus().menuType(DriveMenu::fromNetwork));
 
     static {

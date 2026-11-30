@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.energy;
 
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.style.AccentTheme;
 import dev.silencebound.maxtech.lib.api.text.TooltipBar;
 import dev.silencebound.maxtech.lib.api.text.Tooltips;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.research.ResearchNode;

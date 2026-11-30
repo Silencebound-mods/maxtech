@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.registry;
 
 import com.mojang.serialization.Codec;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.cell.CellContents;
@@ -51,8 +51,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
 
 /** Storage's data component types. Shared by every Storage area; add entries, don't reorder them. */
 public final class ModDataComponents {
-    private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE);
+    private static final Registrar<DataComponentType<?>> COMPONENTS = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.DATA_COMPONENT_TYPE);
 
     /** A storage cell's parts, id and cached stats. Synced for its name and tooltip. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<CellData>> CELL = COMPONENTS.register(

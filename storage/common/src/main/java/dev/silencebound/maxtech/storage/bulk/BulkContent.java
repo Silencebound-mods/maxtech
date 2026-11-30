@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.storage.bulk;
 
 import com.mojang.serialization.Codec;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.drive.DriveContent;
@@ -35,8 +36,8 @@ public final class BulkContent {
     /** The research unlock that gates placing a bulk drive, from the Void branch. */
     public static final ResourceLocation UNLOCK = ResearchGates.BULK_DRIVE;
 
-    private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE);
+    private static final Registrar<DataComponentType<?>> COMPONENTS = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.DATA_COMPONENT_TYPE);
 
     /**
      * A bulk drive item's contents, kept as saved when their item no longer loads (a removed mod). Synced for its
@@ -53,8 +54,8 @@ public final class BulkContent {
                     .networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
     /** The drive's screen: its contents and the priority tab. */
-    public static final RegistryEntry<MenuType<?>, MenuType<BulkDriveMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<BulkDriveMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("bulk_drive", () -> Platform.get().menus().menuType(BulkDriveMenu::fromNetwork));
 
     // A drive and the largest memory, held to one kind by elite memory processors.
@@ -74,8 +75,8 @@ public final class BulkContent {
                     .save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<BulkDriveBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("bulk_drive",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<BulkDriveBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("bulk_drive",
                     () -> new BlockEntityType<>(BulkDriveBlockEntity::new, Set.of(BULK_DRIVE.get()), null));
 
     static {

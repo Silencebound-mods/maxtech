@@ -1,12 +1,12 @@
 package dev.silencebound.maxtech.storage.signal;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -87,8 +87,8 @@ public final class SignalContent {
     public static final List<BlockEntry<AntennaBlock, AntennaItem>> ANTENNAS = List.of(ANTENNA_TIER_1, ANTENNA_TIER_2,
             ANTENNA_TIER_3);
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<AntennaBlockEntity>> ANTENNA_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<AntennaBlockEntity>> ANTENNA_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("antenna", () -> new BlockEntityType<>(AntennaBlockEntity::new,
                     Set.of(ANTENNA_TIER_1.get(), ANTENNA_TIER_2.get(), ANTENNA_TIER_3.get()), null));
 

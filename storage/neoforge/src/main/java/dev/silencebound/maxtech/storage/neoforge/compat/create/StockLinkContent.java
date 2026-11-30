@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.create;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -47,9 +47,8 @@ public final class StockLinkContent {
                     .save(recipes.output().withConditions(new ModLoadedCondition(CREATE))))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StockLinkBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("network_stock_link",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StockLinkBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("network_stock_link",
                     () -> new BlockEntityType<>(StockLinkBlockEntity::new, Set.of(STOCK_LINK.get()), null));
 
     private StockLinkContent() {

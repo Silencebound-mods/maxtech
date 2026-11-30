@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.controller.recovery;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;

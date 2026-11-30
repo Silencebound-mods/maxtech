@@ -1,9 +1,10 @@
 package dev.silencebound.maxtech.storage.storageblock;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
@@ -32,19 +33,18 @@ import net.minecraft.world.level.material.MapColor;
  */
 public final class StorageBlockContent {
     /** Items and fluids in one cell; registered like every cell type (storage/CLAUDE.md). */
-    public static final RegistryEntry<CellType, CellType> UNIVERSAL = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, CellTypes.REGISTRY_KEY)
-            .register("universal", () -> new UniversalCellType());
+    public static final RegistryEntry<CellType, CellType> UNIVERSAL = Registrars
+            .create(MaxtechStorage.MOD_ID, CellTypes.REGISTRY_KEY).register("universal", () -> new UniversalCellType());
 
     /** A storage block item's cell id, priority and stats. Synced for its tooltip. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<StorageBlockData>> DATA = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<StorageBlockData>> DATA = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
             .register("storage_block", () -> DataComponentType.<StorageBlockData>builder()
                     .persistent(StorageBlockData.CODEC).networkSynchronized(StorageBlockData.STREAM_CODEC).build());
 
     /** The block's screen: bytes, kinds and the priority tab. */
-    public static final RegistryEntry<MenuType<?>, MenuType<StorageBlockMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<StorageBlockMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("storage_block", () -> Platform.get().menus().menuType(StorageBlockMenu::fromNetwork));
 
     public static final BlockEntry<StorageBlock, StorageBlockItem> STORAGE_BLOCK_1 = tier(StorageBlockTier.ONE,
@@ -54,8 +54,8 @@ public final class StorageBlockContent {
     public static final BlockEntry<StorageBlock, StorageBlockItem> STORAGE_BLOCK_3 = tier(StorageBlockTier.THREE,
             CellContent.MEMORY_MODULE_4_TAG, CellCasing.LARGE);
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<StorageBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("storage_block", () -> new BlockEntityType<>(StorageBlockEntity::new,
                     Set.of(STORAGE_BLOCK_1.get(), STORAGE_BLOCK_2.get(), STORAGE_BLOCK_3.get()), null));
 

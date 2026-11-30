@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.hub;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -34,8 +34,8 @@ public final class HubContent {
     public static final BlockEntry<HubBlock, BlockItem> TIER_3 = hub(HubTier.TIER_3, CableContent.TIER_3_TAG,
             "advanced_signal_processor");
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<HubBlockEntity>> BLOCK_ENTITY = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<HubBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("storage_hub", () -> new BlockEntityType<>(HubBlockEntity::new,
                     Set.of(TIER_1.get(), TIER_2.get(), TIER_3.get()), null));
 

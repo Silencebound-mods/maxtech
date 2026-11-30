@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.bridge;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.port.PortTier;
@@ -36,8 +36,8 @@ public final class BridgeContent {
             MaterialTags.component("superconductor_wire"), MaterialTags.component("advanced_signal_processor"),
             MaterialTags.component("advanced_io_processor"));
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<BridgeBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<BridgeBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("network_bridge", () -> new BlockEntityType<>(BridgeBlockEntity::new,
                     Set.of(BRIDGE_TIER_1.get(), BRIDGE_TIER_2.get(), BRIDGE_TIER_3.get()), null));
 

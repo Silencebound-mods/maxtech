@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.hub;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.storage.network.ChannelHub;
 import dev.silencebound.maxtech.storage.network.Channels;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;

@@ -1,9 +1,10 @@
 package dev.silencebound.maxtech.storage.tool.tablet;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.crafting.plan.PlanTree;
@@ -34,8 +35,8 @@ public final class CraftingTabletContent {
     public static final String ENERGY_KEY = "gui." + PREFIX + "crafting_tablet.energy";
 
     /** The tablet's grid; its screen is registered by the loader's client setup. */
-    public static final RegistryEntry<MenuType<?>, MenuType<CraftingTabletMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<CraftingTabletMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("crafting_tablet", () -> Platform.get().menus().menuType(CraftingTabletMenu::fromNetwork));
 
     // A crafting table behind display glass, powered like the wireless terminal and linked by an I/O processor.

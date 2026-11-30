@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.terminal.filter;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -33,8 +34,8 @@ public final class ViewFilterContent {
     public static final String SLOTS_HINT_KEY = GUI + "slots_hint";
 
     /** The filter a view filter carries; synced, so the client's terminal screen can match against it. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<CellFilter>> FILTER = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<CellFilter>> FILTER = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
             .register("view_filter", () -> DataComponentType.<CellFilter>builder().persistent(CellFilter.CODEC)
                     .networkSynchronized(CellFilter.STREAM_CODEC).build());
 
@@ -42,13 +43,13 @@ public final class ViewFilterContent {
      * The view filters a wireless terminal or portable cell carries in its filter strip (#322); saved, and synced as
      * NBT like any component without a stream codec.
      */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<CarriedFilters>> CARRIED = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE).register("view_filters",
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<CarriedFilters>> CARRIED = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE).register("view_filters",
                     () -> DataComponentType.<CarriedFilters>builder().persistent(CarriedFilters.CODEC).build());
 
     /** The view filter's GUI, opened from the main hand. */
-    public static final RegistryEntry<MenuType<?>, MenuType<ViewFilterMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<ViewFilterMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("view_filter", () -> Platform.get().menus().menuType(ViewFilterMenu::fromNetwork));
 
     // Display glass to look through, a logic processor to sort and lumen quartz, as for the other filter parts.
