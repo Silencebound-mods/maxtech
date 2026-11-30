@@ -59,6 +59,7 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechLib.MOD_ID)
 public final class RuntimeGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechLib.id("empty_7x2x3");
+    private static final long WAIT_NANOS = 5_000_000_000L;
     private static final String[] NAMES = {"fe_buffer_capability", "scheduler_budget_in_level",
             "scheduler_wakes_on_event", "worker_pool_commits_on_server_thread"};
 
@@ -99,7 +100,7 @@ public final class RuntimeGameTests {
             event.registerTest(MaxtechLib.id(name),
                     new FunctionGameTestInstance(
                             ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechLib.id(name)),
-                            new TestData<>(environment, STRUCTURE, name.equals(NAMES[3]) ? 600 : 100, 0, true)));
+                            new TestData<>(environment, STRUCTURE, name.equals(NAMES[3]) ? 20000 : 100, 0, true)));
         }
     }
 
@@ -191,13 +192,15 @@ public final class RuntimeGameTests {
         }).thenSucceed();
     }
 
-    /** GameTest ticks run unthrottled, so a tick limit alone is not time for a worker thread; each wait tick sleeps. */
-    private static void letWorkersRun() {
-        try {
-            Thread.sleep(10);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+    /**
+     * GameTest ticks run unthrottled, so a tick limit is not time for a worker thread: a wait that is not met yet keeps
+     * polling and fails only after {@code WAIT_NANOS} of real time (the tick limit is a far backstop).
+     */
+    private static void waitFor(GameTestHelper helper, long startNanos, boolean met, String what) {
+        if (!met && System.nanoTime() - startNanos > WAIT_NANOS) {
+            throw new IllegalStateException(what + " after 5 s");
         }
+        helper.assertTrue(met, what);
     }
 
     /**
@@ -239,19 +242,19 @@ public final class RuntimeGameTests {
             }
         };
         helper.assertTrue(WorkerPool.server().submit(sum), "the server pool refused a job");
-        helper.startSequence().thenWaitUntil(() -> {
-            letWorkersRun();
-            helper.assertTrue(!events.isEmpty(), "no commit yet");
-        }).thenExecute(() -> {
-            helper.assertValueEqual(events, List.of("server 42"), "events");
-            helper.assertTrue(!Objects.equals(computedOn.get(), serverThread), "the job ran on the server thread");
-            events.clear();
-            helper.assertTrue(WorkerPool.server().submit(sum), "the server pool refused a job");
-            totals.write().put(3, 1);
-        }).thenWaitUntil(() -> {
-            letWorkersRun();
-            helper.assertTrue(!events.isEmpty(), "no result yet");
-        }).thenExecute(() -> helper.assertValueEqual(events, List.of("discarded 42"), "events")).thenSucceed();
+        long first = System.nanoTime();
+        long[] second = new long[1];
+        helper.startSequence().thenWaitUntil(() -> waitFor(helper, first, !events.isEmpty(), "no commit yet"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(events, List.of("server 42"), "events");
+                    helper.assertTrue(!Objects.equals(computedOn.get(), serverThread),
+                            "the job ran on the server thread");
+                    events.clear();
+                    helper.assertTrue(WorkerPool.server().submit(sum), "the server pool refused a job");
+                    totals.write().put(3, 1);
+                }).thenExecute(() -> second[0] = System.nanoTime())
+                .thenWaitUntil(() -> waitFor(helper, second[0], !events.isEmpty(), "no result yet"))
+                .thenExecute(() -> helper.assertValueEqual(events, List.of("discarded 42"), "events")).thenSucceed();
     }
 
     /** Counts its runs into a shared slot and returns a fixed result. */
