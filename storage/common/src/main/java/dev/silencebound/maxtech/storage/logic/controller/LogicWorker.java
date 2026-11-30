@@ -3230,7 +3230,7 @@ public final class LogicWorker
         KindKey<?> key = null;
         if (watch.item().isPresent()) {
             // A tag, energy or an unknown kind names no job.
-            if (!(watch.item().get() instanceof LogicKey.Stack stack && StorageKeys.movable(stack.key()))) {
+            if (!(watch.item().get() instanceof LogicKey.Stack stack && StorageKeys.storable(stack.key()))) {
                 return 0;
             }
             key = stack.key();
@@ -3435,7 +3435,7 @@ public final class LogicWorker
             int r = remoteIndex(network);
             on = r < 0 ? null : remotes.get(r).usable();
         }
-        if (on == null || !(item instanceof LogicKey.Stack stack && StorageKeys.movable(stack.key()))) {
+        if (on == null || !(item instanceof LogicKey.Stack stack && StorageKeys.storable(stack.key()))) {
             return false;
         }
         KindKey<?> key = stack.key();
@@ -3926,7 +3926,7 @@ public final class LogicWorker
         if (network == null) {
             return;
         }
-        if (!(item instanceof LogicKey.Stack stack && StorageKeys.movable(stack.key()))) {
+        if (!(item instanceof LogicKey.Stack stack && StorageKeys.storable(stack.key()))) {
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }
@@ -4562,7 +4562,7 @@ public final class LogicWorker
         if (network == null) {
             return;
         }
-        if (!(item instanceof LogicKey.Stack stack && StorageKeys.movable(stack.key()))) {
+        if (!(item instanceof LogicKey.Stack stack && StorageKeys.storable(stack.key()))) {
             why(LogicLang.WHY_TAG, 0, 0);
             return;
         }

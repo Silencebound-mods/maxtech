@@ -20,8 +20,10 @@ import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestPayloads;
 import dev.silencebound.maxtech.storage.crafting.stock.BackgroundCrafting;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
+import dev.silencebound.maxtech.storage.network.KindPicks;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.terminal.KindDescriptions;
 import dev.silencebound.maxtech.storage.world.WorldActors;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
@@ -143,8 +145,9 @@ public final class CcStorage {
 
     /**
      * One page of what the network holds: {@code offset} entries skipped, at most {@code limit} returned (default
-     * {@link #DEFAULT_PAGE}, never over {@link #MAX_PAGE}), of one {@code kind} ("item" or "fluid") or both. The order
-     * is stable while {@code generation} does not change.
+     * {@link #DEFAULT_PAGE}, never over {@link #MAX_PAGE}), of one {@code kind} ("item", "fluid" or another stored
+     * kind's id, such as {@code maxtech_lib:mekanism_chemical}) or every kind. The order is stable while
+     * {@code generation} does not change.
      */
     public static Map<String, Object> list(ControllerBlockEntity host, int offset, int limit, @Nullable String kind)
             throws CcError {
@@ -205,18 +208,27 @@ public final class CcStorage {
 
     /**
      * What the network holds of the item or fluid {@code name}, all variants (with data components) added up; fluids in
-     * mB. {@code kind} limits it to "item" or "fluid" when both registries know the name. O(distinct keys).
+     * mB. {@code kind} limits it to "item" or "fluid" when both registries know the name. A resource of another stored
+     * kind (a chemical, in mB) is counted by its id when {@code kind} names its kind, or when no item or fluid has the
+     * name. O(distinct keys).
      */
     public static long count(ControllerBlockEntity host, String name, @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
         ResourceKind<?> only = kind(kind);
         ResourceLocation id = id(name);
+        if (only != null && only != ResourceKinds.ITEM && only != ResourceKinds.FLUID) {
+            return network.contents().amount(other(only, id, name));
+        }
         Item item = only == ResourceKinds.FLUID ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
         Fluid fluid = only == ResourceKinds.ITEM ? null : BuiltInRegistries.FLUID.getOptional(id).orElse(null);
         if (fluid == Fluids.EMPTY) {
             fluid = null;
         }
         if (item == null && fluid == null) {
+            Optional<KindKey<?>> other = only == null ? KindPicks.otherById(id) : Optional.empty();
+            if (other.isPresent()) {
+                return network.contents().amount(other.get());
+            }
             throw new CcError("unknown " + kindName(only) + ": " + name);
         }
         long total = 0;
@@ -235,8 +247,8 @@ public final class CcStorage {
     }
 
     /**
-     * What the network holds of everything in the item or fluid tag {@code tag} ("c:ingots/iron", a leading "#" is
-     * fine), counted as {@link #count}. A tag nothing is in counts 0.
+     * What the network holds of everything in the item, fluid or other kind's tag {@code tag} ("c:ingots/iron", a
+     * leading "#" is fine), counted as {@link #count}. A tag nothing is in counts 0.
      */
     public static long countByTag(ControllerBlockEntity host, String tag, @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
@@ -255,7 +267,7 @@ public final class CcStorage {
             boolean in = switch (key.key()) {
                 case ItemKey stack -> BuiltInRegistries.ITEM.wrapAsHolder(stack.item()).is(items);
                 case FluidKey fluid -> BuiltInRegistries.FLUID.wrapAsHolder(fluid.fluid()).is(fluids);
-                default -> false;
+                default -> KindDescriptions.tags(key).contains(id);
             };
             if (in) {
                 total += entry.getLongValue();
@@ -264,7 +276,7 @@ public final class CcStorage {
         return total;
     }
 
-    /** Whether the network can craft the plain (no data components) item or fluid {@code name}. */
+    /** Whether the network can craft the plain (no data components) item, fluid or other resource {@code name}. */
     public static boolean isCraftable(ControllerBlockEntity host, String name, @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
         return network.patterns().isCraftable(key(name, kind));
@@ -273,13 +285,13 @@ public final class CcStorage {
     // ---- crafting ----
 
     /**
-     * Asks for {@code amount} of the plain item or fluid {@code name}, as a stock keeper does: planned on the worker
-     * pool, then queued as a background job that waits for a CPU the network keeps free for automation, at most the
-     * network's per-job maximum (the answer's {@code amount} says how much). Needs {@link AccessLevel#CRAFT}.
-     * {@code done} is called once on the server thread, never inside this call: with the new job ({@code job} is its
-     * id) and no error, or with an error text when the plan failed. Returns an error text instead (and never calls
-     * {@code done}) when the request is refused now: not craftable, crafting automation off (classic mode), or the
-     * planner busy; null when taken.
+     * Asks for {@code amount} of the plain item, fluid or other resource {@code name}, as a stock keeper does: planned
+     * on the worker pool, then queued as a background job that waits for a CPU the network keeps free for automation,
+     * at most the network's per-job maximum (the answer's {@code amount} says how much). Needs
+     * {@link AccessLevel#CRAFT}. {@code done} is called once on the server thread, never inside this call: with the new
+     * job ({@code job} is its id) and no error, or with an error text when the plan failed. Returns an error text
+     * instead (and never calls {@code done}) when the request is refused now: not craftable, crafting automation off
+     * (classic mode), or the planner busy; null when taken.
      */
     public static @Nullable String requestCraft(ControllerBlockEntity host, String name, @Nullable String kind,
             long amount, BiConsumer<@Nullable Map<String, Object>, @Nullable String> done) throws CcError {
@@ -365,9 +377,9 @@ public final class CcStorage {
         jobs.sort((a, b) -> Long.compare(b.created(), a.created()));
         List<Object> out = new ArrayList<>(Math.min(jobs.size(), MAX_JOBS));
         for (int i = 0; i < jobs.size() && out.size() < MAX_JOBS; i++) {
-            // Jobs are only ever made for items and fluids; one of another kind (a hand-edited save) is left out, as
-            // on the terminal.
-            if (StorageKeys.movable(jobs.get(i).key())) {
+            // Jobs are never made for energy or unknown resources; one of them (a hand-edited save) is left out, as on
+            // the terminal.
+            if (StorageKeys.storable(jobs.get(i).key())) {
                 out.add(describe(network, jobs.get(i)));
             }
         }
@@ -414,8 +426,8 @@ public final class CcStorage {
 
     /**
      * {@code name}, {@code displayName}, {@code kind} and {@code data} (whether it has data components) of a key; the
-     * same fields as before kind keys. {@code kind} is "item" or "fluid"; a key of another kind (only a job's, from a
-     * hand-edited save) is named by its kind id there and in {@code name}.
+     * same fields as before kind keys. {@code kind} is "item" or "fluid", else the kind's id; {@code name} is the
+     * resource's registry id ({@code mekanism:hydrogen}), or the kind id for a key without one.
      */
     static Map<String, Object> describe(KindKey<?> key) {
         Map<String, Object> row = new HashMap<>(8);
@@ -429,23 +441,38 @@ public final class CcStorage {
         return row;
     }
 
-    /** The registry id of a key's item or fluid; the kind id for a key of another kind. */
+    /** The registry id of a key's item, fluid or other resource; the kind id for a key without one. */
     static String name(KindKey<?> key) {
         return switch (key.key()) {
             case ItemKey item -> BuiltInRegistries.ITEM.getKey(item.item()).toString();
             case FluidKey fluid -> BuiltInRegistries.FLUID.getKey(fluid.fluid()).toString();
-            default -> key.kindId().toString();
+            default -> {
+                ResourceLocation id = KindDescriptions.id(key);
+                yield id == null ? key.kindId().toString() : id.toString();
+            }
         };
     }
 
-    /** Whether the list calls show {@code key}: an item or a fluid, of {@code only} when that is set. */
+    /** Whether the list calls show {@code key}: a stored key, of {@code only} when that is set. */
     private static boolean listed(KindKey<?> key, @Nullable ResourceKind<?> only) {
-        return StorageKeys.movable(key) && (only == null || key.kind() == only);
+        return StorageKeys.storable(key) && (only == null || key.kind() == only);
+    }
+
+    /** The resource of kind {@code kind} (neither items nor fluids) with registry id {@code id}. */
+    private static KindKey<?> other(ResourceKind<?> kind, ResourceLocation id, String name) throws CcError {
+        Optional<KindKey<?>> key = KindPicks.byId(kind, id);
+        if (key.isEmpty()) {
+            throw new CcError("unknown " + kind.id() + ": " + name);
+        }
+        return key.get();
     }
 
     private static KindKey<?> key(String name, @Nullable String kind) throws CcError {
         ResourceKind<?> only = kind(kind);
         ResourceLocation id = id(name);
+        if (only != null && only != ResourceKinds.ITEM && only != ResourceKinds.FLUID) {
+            return other(only, id, name);
+        }
         if (only != ResourceKinds.FLUID) {
             Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
             if (item.isPresent()) {
@@ -458,11 +485,15 @@ public final class CcStorage {
                 return new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.get()));
             }
         }
+        Optional<KindKey<?>> other = only == null ? KindPicks.otherById(id) : Optional.empty();
+        if (other.isPresent()) {
+            return other.get();
+        }
         throw new CcError("unknown " + kindName(only) + ": " + name);
     }
 
     private static String kindName(@Nullable ResourceKind<?> only) {
-        return only == null ? "item or fluid" : only == ResourceKinds.FLUID ? "fluid" : "item";
+        return only == null ? "resource" : only == ResourceKinds.FLUID ? "fluid" : "item";
     }
 
     private static ResourceLocation id(String name) throws CcError {
@@ -480,7 +511,15 @@ public final class CcStorage {
         return switch (kind) {
             case "item" -> ResourceKinds.ITEM;
             case "fluid" -> ResourceKinds.FLUID;
-            default -> throw new CcError("kind must be \"item\" or \"fluid\"");
+            default -> {
+                // Another stored kind by its id; never energy (Lib's energy api) and never a kind no mod registers.
+                ResourceLocation id = ResourceLocation.tryParse(kind);
+                Optional<ResourceKind<?>> found = id == null ? Optional.empty() : ResourceKinds.byId(id);
+                if (found.isEmpty() || !KindPicks.other(found.get())) {
+                    throw new CcError("kind must be \"item\", \"fluid\" or the id of a stored kind");
+                }
+                yield found.get();
+            }
         };
     }
 

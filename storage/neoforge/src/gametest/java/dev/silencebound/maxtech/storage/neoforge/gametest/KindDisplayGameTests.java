@@ -8,9 +8,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.entity.player.Player;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -25,11 +27,14 @@ import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayText;
+import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
+import dev.silencebound.maxtech.storage.display.template.LayoutScript;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.logic.LogicGraph;
 import dev.silencebound.maxtech.storage.logic.NodeTypes;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
+import dev.silencebound.maxtech.storage.network.KindPicks;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
@@ -38,6 +43,7 @@ import dev.silencebound.maxtech.storage.smartlabel.LabelUpdate;
 import dev.silencebound.maxtech.storage.smartlabel.SmartLabelBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -56,6 +62,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -77,10 +84,14 @@ public final class KindDisplayGameTests {
         TestStorage.init();
         StorageTestEnvironment.init();
         test("kind_label_old_settings_load", KindDisplayGameTests::labelOldSettingsLoad);
+        test("kind_label_bucket_counts_bucket", KindDisplayGameTests::labelBucketCountsBucket);
+        test("kind_label_unknown_kind_kept", KindDisplayGameTests::labelUnknownKindKept);
+        test("kind_picks_refuse_energy_and_unknown", KindDisplayGameTests::picksRefuse);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             test("mekanism_display_picks_and_counts_chemical", KindDisplayGameTests::displayCountsChemical);
             test("mekanism_display_tag_counts_chemicals", KindDisplayGameTests::displayTagCounts);
             test("mekanism_kind_ids_resolve", KindDisplayGameTests::idsResolve);
+            test("mekanism_template_icons_name_chemicals", KindDisplayGameTests::templateIcons);
             test("mekanism_label_counts_chemical", KindDisplayGameTests::labelCountsChemical);
             test("mekanism_logic_compares_chemical", KindDisplayGameTests::logicComparesChemical);
         }
@@ -213,6 +224,90 @@ public final class KindDisplayGameTests {
                 .thenWaitUntil(() -> SmartLabelGameTests.watch(helper, viewer, label))
                 .thenWaitUntil(() -> SmartLabelGameTests.assertSent(helper, label, LabelUpdate.FROM_NETWORK, 7_000, 0))
                 .thenSucceed();
+    }
+
+    /** A label used with a water bucket counts buckets: labels never take a bucket's fluid. */
+    private static void labelBucketCountsBucket(GameTestHelper helper) {
+        SmartLabelBlockEntity label = SmartLabelGameTests.label(helper, NetworkGameTests.at(3), Direction.EAST,
+                LabelSettings.DEFAULT);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack bucket = new ItemStack(Items.WATER_BUCKET);
+        player.setItemInHand(InteractionHand.MAIN_HAND, bucket);
+        BlockPos at = helper.absolutePos(NetworkGameTests.at(3));
+        helper.getBlockState(NetworkGameTests.at(3)).useItemOn(bucket, helper.getLevel(), player,
+                InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(at), Direction.EAST, at, false));
+        helper.assertValueEqual(label.settings(), LabelSettings.DEFAULT.withItem(Items.WATER_BUCKET),
+                "the bucket item, not water");
+        helper.succeed();
+    }
+
+    /** A label counting a kind no loaded mod registers keeps it through a save and a load, unchanged. */
+    private static void labelUnknownKindKept(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CompoundTag other = new CompoundTag();
+        other.putString(KindKey.KIND_FIELD, "maxtech_missing:essence");
+        other.putString("id", "maxtech_missing:ignis");
+        CompoundTag saved = new CompoundTag();
+        saved.putString("mode", "item");
+        saved.put("other", other);
+        LabelSettings loaded = LabelSettings.CODEC.parse(ops, saved).getOrThrow();
+        helper.assertTrue(loaded.other().isPresent() && loaded.other().get().isUnknown(), "an unknown resource");
+        CompoundTag again = (CompoundTag) LabelSettings.CODEC.encodeStart(ops, loaded).getOrThrow();
+        helper.assertValueEqual(again.get("other"), other, "saved back unchanged");
+        helper.succeed();
+    }
+
+    /**
+     * Settings never name energy or an unknown resource: no id finds one, a kind no mod registers or an item's id finds
+     * nothing, energy has no keys to pick, and containers give a bucket's fluid only when asked, nothing for a plain
+     * item.
+     */
+    private static void picksRefuse(GameTestHelper helper) {
+        ResourceLocation energy = ResourceLocation.fromNamespaceAndPath("maxtech_lib", "energy");
+        helper.assertTrue(KindPicks.otherById(energy).isEmpty(), "energy by its kind's id");
+        helper.assertTrue(KindPicks.byId(ResourceKinds.ENERGY, energy).isEmpty(), "energy by id");
+        helper.assertTrue(
+                KindPicks.otherById(ResourceLocation.fromNamespaceAndPath("maxtech_missing", "ignis")).isEmpty(),
+                "a resource of a kind no mod registers");
+        helper.assertTrue(KindPicks.otherById(ResourceLocation.withDefaultNamespace("stone")).isEmpty(),
+                "an item is no other kind");
+        List<KindKey<?>> found = new ArrayList<>();
+        KindPicks.search("", key -> true, 1_000, found);
+        for (KindKey<?> key : found) {
+            helper.assertTrue(StorageKeys.storable(key) && key.kind() != ResourceKinds.ENERGY, "searched " + key);
+        }
+        helper.assertTrue(KindPicks.contained(new ItemStack(Items.WATER_BUCKET), false).isEmpty(),
+                "no fluid unless asked");
+        helper.assertValueEqual(KindPicks.contained(new ItemStack(Items.WATER_BUCKET), true),
+                Optional.<KindKey<?>>of(StorageKeys.of(FluidKey.of(Fluids.WATER))), "water when asked");
+        helper.assertTrue(KindPicks.contained(new ItemStack(Items.STONE), true).isEmpty(), "a plain item holds none");
+        helper.succeed();
+    }
+
+    /**
+     * Templates and layout scripts name a chemical by its id where they name an item: {@code {icon}} and
+     * {@code {count}} in a template, {@code icon} and {@code grid} in a script parse without a problem, and the icon's
+     * id resolves to the chemical the screen draws; an id nothing has is still a problem.
+     */
+    private static void templateIcons(GameTestHelper helper) {
+        KindKey<?> hydrogen = PortKindGameTests.chemical(helper, "mekanism:hydrogen");
+        DisplayTemplate template = Templates.parse("{icon mekanism:hydrogen} {count mekanism:hydrogen}");
+        helper.assertValueEqual(template.problems(), List.of(), "the template's problems");
+        DisplayTemplate.Icon icon = null;
+        for (DisplayTemplate.Line line : template.lines()) {
+            for (DisplayTemplate.Run run : line.left()) {
+                if (run instanceof DisplayTemplate.Icon found) {
+                    icon = found;
+                }
+            }
+        }
+        helper.assertTrue(icon != null, "an icon widget");
+        helper.assertValueEqual(Templates.key(Objects.requireNonNull(icon).item()), hydrogen, "the icon's chemical");
+        LayoutScript script = Templates.parseScript("#script\nicon mekanism:hydrogen\ngrid mekanism:hydrogen");
+        helper.assertValueEqual(script.problems(), List.of(), "the script's problems");
+        helper.assertFalse(Templates.parse("{icon mekanism:no_such_chemical}").problems().isEmpty(),
+                "an id nothing has");
+        helper.succeed();
     }
 
     /** A label saved with an item and no other kind loads as before and saves back the same tag. */

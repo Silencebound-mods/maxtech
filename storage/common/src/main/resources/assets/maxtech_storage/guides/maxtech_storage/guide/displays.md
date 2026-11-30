@@ -30,7 +30,7 @@ machine starts with that block, no setup: a chest shows its items as an icon gri
 
 An item counter counts the item you put in its slot. Right-click the slot with a filled bucket or another filled
 container (a chemical tank) to count what it holds instead, in its own unit. A smart label used with a filled chemical
-tank counts the chemical.
+tank counts the chemical; used with a filled bucket it counts the bucket item, not the fluid.
 
 A panel links to a [cable](cables.md) only through its back, where the plate sits against the block behind it, so run
 the cable behind the screen.
@@ -89,7 +89,7 @@ under the editor names the first mistake by line and column. Item ids without a 
 | --- | --- |
 | `{bar {count iron_ingot} 10k}` | a bar filled to value over max |
 | `{light {alarms count} 1 3}` | a light: green, amber from the second number, red from the third; lower is worse when the third is smaller |
-| `{icon diamond}` | the item's icon |
+| `{icon diamond}` | the item's icon; a chemical's id (`{icon mekanism:hydrogen}`) draws the chemical |
 
 A widget's numbers are amounts (`500`, `1.5k`) or a placeholder in braces. Each widget counts toward the placeholder
 limit, as does each placeholder inside it.

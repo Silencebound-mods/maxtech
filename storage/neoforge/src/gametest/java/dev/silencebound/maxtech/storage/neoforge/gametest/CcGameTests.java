@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.CcStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.computercraft.ControllerPeripheral;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.neoforge.compat.mekanism.ChemicalCellContent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +72,9 @@ public final class CcGameTests {
             register("cc_request_craft", CcGameTests::requestCraft);
             register("cc_peripheral_capability", helper -> WithCc.capability(helper));
             register("cc_kindkey_same_shape", CcGameTests::sameShape);
+            if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
+                register("mekanism_cc_chemicals", CcGameTests::chemicals);
+            }
         }
     }
 
@@ -174,6 +178,81 @@ public final class CcGameTests {
             } catch (CcStorage.CcError e) {
                 throw new GameTestAssertException(String.valueOf(e.getMessage()));
             }
+        }).thenSucceed();
+    }
+
+    /**
+     * With Mekanism, chemicals are one more kind for scripts: listed with the chemical kind's id as {@code kind} and
+     * their own id as {@code name}, filtered by that kind id, counted by id (with the kind, or alone when no item or
+     * fluid has the id), craftable and requested through a pattern that makes one; energy is no kind a script may name.
+     */
+    private static void chemicals(GameTestHelper helper) {
+        ControllerBlockEntity controller = setUp(helper);
+        KindKey<?> hydrogen = PortKindGameTests.chemical(helper, "mekanism:hydrogen");
+        KindKey<?> chlorine = PortKindGameTests.chemical(helper, "mekanism:chlorine");
+        KindKey<?> product = PortKindGameTests.chemical(helper, "mekanism:hydrogen_chloride");
+        KindKey<?> carbon = PortKindGameTests.chemical(helper, "mekanism:carbon");
+        String kind = ChemicalCellContent.KIND.toString();
+        GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(3), CraftingTestContent.Host.class)
+                .setPatterns(List.of(new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+                        List.of(new PatternInput(new PatternIngredient.Exact(hydrogen), 100, Optional.empty(), false),
+                                new PatternInput(new PatternIngredient.Exact(chlorine), 100, Optional.empty(), false)),
+                        List.of(new PatternOutput(product, 100, 1f)), Optional.empty(), Optional.empty())));
+        List<Map<String, Object>> jobs = new ArrayList<>();
+        helper.startSequence().thenWaitUntil(() -> network(controller)).thenExecute(() -> {
+            NetworkState network = network(controller);
+            NetworkGameTests.insert(network, hydrogen, 500);
+            NetworkGameTests.insert(network, chlorine, 300);
+            NetworkGameTests.insert(network, carbon, 50);
+            NetworkGameTests.insert(network, PLANKS, 16);
+            try {
+                List<?> all = items(CcStorage.list(controller, 0, 0, null));
+                helper.assertValueEqual(all.size(), 4, "planks and the three chemicals listed");
+                List<?> chemicals = items(CcStorage.list(controller, 0, 0, kind));
+                helper.assertValueEqual(chemicals.size(), 3, "only the chemicals by their kind's id");
+                boolean seen = false;
+                for (Object row : chemicals) {
+                    Map<?, ?> map = (Map<?, ?>) row;
+                    helper.assertValueEqual(map.get("kind"), kind, "a chemical's kind");
+                    if ("mekanism:hydrogen".equals(map.get("name"))) {
+                        seen = true;
+                        helper.assertValueEqual(map.get("count"), 500L, "hydrogen in mB");
+                    }
+                }
+                helper.assertTrue(seen, "hydrogen named by its id");
+                // Mekanism has a hydrogen fluid too: without a kind, an item or fluid of the name comes first.
+                helper.assertValueEqual(CcStorage.count(controller, "mekanism:hydrogen", null), 0L, "the fluid");
+                helper.assertValueEqual(CcStorage.count(controller, "mekanism:hydrogen", kind), 500L, "by kind");
+                helper.assertValueEqual(CcStorage.count(controller, "mekanism:carbon", null), 50L, "by id alone");
+                helper.assertValueEqual(CcStorage.count(controller, "mekanism:chlorine", kind), 300L, "by kind");
+                helper.assertTrue(CcStorage.isCraftable(controller, "mekanism:hydrogen_chloride", kind),
+                        "hydrogen chloride craftable");
+                helper.assertValueEqual(items(CcStorage.listCraftable(controller, 0, 0, kind)).size(), 1,
+                        "one craftable chemical");
+                helper.assertTrue(
+                        refusal(() -> CcStorage.list(controller, 0, 0, "maxtech_lib:energy")).contains("kind"),
+                        "energy is no kind for scripts");
+                String refused = CcStorage.requestCraft(controller, "mekanism:hydrogen_chloride", kind, 100,
+                        (job, error) -> {
+                            if (job != null) {
+                                jobs.add(job);
+                            }
+                        });
+                helper.assertTrue(refused == null, "taken: " + refused);
+            } catch (CcStorage.CcError e) {
+                throw new GameTestAssertException(String.valueOf(e.getMessage()));
+            }
+        }).thenWaitUntil(() -> helper.assertValueEqual(jobs.size(), 1, "job queued")).thenExecute(() -> {
+            Map<String, Object> job = jobs.getFirst();
+            try {
+                Map<String, Object> state = CcStorage.job(controller, jobId(job));
+                helper.assertTrue(state != null && "mekanism:hydrogen_chloride".equals(state.get("name"))
+                        && kind.equals(state.get("kind")), "the job's resource and kind: " + state);
+                helper.assertValueEqual(CcStorage.jobs(controller).size(), 1, "listed with the jobs");
+            } catch (CcStorage.CcError e) {
+                throw new GameTestAssertException(String.valueOf(e.getMessage()));
+            }
+            JobQueue.cancel(helper.getLevel(), UUID.fromString(jobId(job)));
         }).thenSucceed();
     }
 
