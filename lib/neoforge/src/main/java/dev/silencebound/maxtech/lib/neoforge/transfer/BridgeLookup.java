@@ -6,10 +6,12 @@ import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.KindLookup;
 import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,6 +49,11 @@ public final class BridgeLookup<K> implements KindLookup<K> {
     @Override
     public int faces(ServerLevel level, BlockPos pos, boolean insert) {
         return bridge.faces(level, pos, insert);
+    }
+
+    @Override
+    public Optional<KindStorage<K>> item(ItemStack stack) {
+        return bridge.item(stack).map(Storage::new);
     }
 
     private record Storage<K>(KindHandler<K> handler) implements KindStorage<K> {

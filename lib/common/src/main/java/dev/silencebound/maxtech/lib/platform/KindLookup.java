@@ -1,9 +1,11 @@
 package dev.silencebound.maxtech.lib.platform;
 
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Cached lookups of one resource kind's storage beside a block ({@link TransferHelper#kind}); on NeoForge the kind's
@@ -27,5 +29,13 @@ public interface KindLookup<K> {
      */
     default int faces(ServerLevel level, BlockPos pos, boolean insert) {
         return -1;
+    }
+
+    /**
+     * The kind's storage inside the container item {@code stack} (the bridge's {@code item}); empty when it has none.
+     * Changes the stack at once unless {@link KindStorage#transactional()}; hand it a stack of one. Not per tick.
+     */
+    default Optional<KindStorage<K>> item(ItemStack stack) {
+        return Optional.empty();
     }
 }

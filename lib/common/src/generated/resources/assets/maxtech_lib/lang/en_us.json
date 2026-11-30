@@ -98,6 +98,7 @@
   "kind.maxtech_lib.energy": "Energy",
   "kind.maxtech_lib.fluid": "Fluids",
   "kind.maxtech_lib.item": "Items",
+  "kind.maxtech_lib.mekanism_chemical": "Chemicals",
   "maxtech_lib.config_screen.default": "Default: %s",
   "maxtech_lib.config_screen.restart.game": "Applies after the game is restarted",
   "maxtech_lib.config_screen.restart.world": "Applies after the world is reloaded",

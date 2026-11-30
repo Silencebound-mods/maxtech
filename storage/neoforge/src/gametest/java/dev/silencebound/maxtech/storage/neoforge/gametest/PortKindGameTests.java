@@ -631,7 +631,7 @@ public final class PortKindGameTests {
                 "no block entity").applyComponentsFromItemStack(new ItemStack(block));
     }
 
-    private static KindKey<?> chemical(GameTestHelper helper, String id) {
+    static KindKey<?> chemical(GameTestHelper helper, String id) {
         CompoundTag tag = new CompoundTag();
         tag.putString(KindKey.KIND_FIELD, ChemicalCellContent.KIND.toString());
         tag.putString("id", id);

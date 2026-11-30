@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.terminal.client;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.sync.SyncedListIndex;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.KeyDescriber;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -38,7 +39,7 @@ public final class TerminalTooltips implements SyncedListIndex.EntryDescriber<Ki
 
     @Override
     public String name(KindKey<?> entry) {
-        return KeyDescriber.INSTANCE.name(entry);
+        return StorageKeys.movable(entry) ? KeyDescriber.INSTANCE.name(entry) : KindIcons.name(entry).getString();
     }
 
     @Override
@@ -62,7 +63,7 @@ public final class TerminalTooltips implements SyncedListIndex.EntryDescriber<Ki
     }
 
     private static String fallback(KindKey<?> entry) {
-        return KeyDescriber.INSTANCE.name(entry);
+        return INSTANCE.name(entry);
     }
 
     /** Advanced tooltips (F3+H) add lines, so the cache drops what was built with the other setting. */
@@ -87,7 +88,7 @@ public final class TerminalTooltips implements SyncedListIndex.EntryDescriber<Ki
                 }
                 yield text.toString();
             }
-            default -> KeyDescriber.INSTANCE.name(entry);
+            default -> INSTANCE.name(entry);
         };
     }
 }

@@ -7,6 +7,7 @@ Api changes are marked **Api**.
 ## [Unreleased]
 
 ### Added
+- **Api** `KindBridge.item` (experimental, Lib 0.28.0): a kind's handler inside a container item; `SimulatingKindBridge.withItems` gives a bridge one from an item capability, and the Mekanism chemical bridge reaches Mekanism's chemical tanks and other chemical items.
 - Mekanism's chemicals as a resource kind, `maxtech_lib:mekanism_chemical` (with Mekanism 10.7.19 or later), with Mekanism's chemical tags and its icons and colours.
 - Lib's transfer ports move Mekanism's chemicals to and from Mekanism's blocks, Mekanism's side last, counting only what it really moved; a chemical a Mekanism block gives by mistake goes back to it.
 - **Api** `KindBridge.faces` (experimental, Lib 0.28.0): which faces of a block let a kind in or out by its own configuration, without moving anything; `SimulatingKindBridge.of` takes it as a `FaceHint`, and the Mekanism chemical bridge reads Mekanism's side configuration.

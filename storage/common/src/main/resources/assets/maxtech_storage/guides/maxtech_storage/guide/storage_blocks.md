@@ -11,8 +11,8 @@ item_ids:
 
 # Storage Blocks
 
-A storage block is a [drive](cells.md) and one cell in a single block. It holds many item and fluid kinds, counted in
-bytes as in a cell, and joins the network like any device. For one kind in huge numbers, use a
+A storage block is a [drive](cells.md) and one cell in a single block. It holds many item, fluid and (with Mekanism)
+chemical kinds, counted in bytes as in a cell, and joins the network like any device. For one kind in huge numbers, use a
 [bulk drive](bulk_drives.md) instead.
 
 <BlockImage id="maxtech_storage:storage_block_tier_1" scale="3" />

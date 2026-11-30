@@ -14,6 +14,11 @@ import dev.silencebound.maxtech.storage.terminal.TerminalPins;
 import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.TerminalSize;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
+import dev.silencebound.maxtech.storage.terminal.KindChoice;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import net.minecraft.resources.ResourceLocation;
+import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -89,7 +94,18 @@ public final class TerminalPrefsFile {
         }
         root.add("pins", pins);
         root.add("tabs", tabs);
-        root.addProperty("view", prefs.view().serialName());
+        JsonObject kinds = new JsonObject();
+        for (Map.Entry<TerminalKind, KindChoice> entry : prefs.choices().entrySet()) {
+            KindChoice choice = entry.getValue();
+            JsonObject saved = new JsonObject();
+            JsonArray ids = new JsonArray();
+            for (ResourceLocation id : choice.named()) {
+                ids.add(id.toString());
+            }
+            saved.add(choice.isOnly() ? "only" : "hiding", ids);
+            kinds.add(entry.getKey().serialName(), saved);
+        }
+        root.add("kinds", kinds);
         JsonObject sizes = new JsonObject();
         for (Map.Entry<TerminalKind, TerminalSize> entry : prefs.sizes().entrySet()) {
             sizes.addProperty(entry.getKey().serialName(), entry.getValue().serialName());
@@ -98,7 +114,11 @@ public final class TerminalPrefsFile {
         return root;
     }
 
-    /** Loads {@code root} into {@code prefs}; a missing or unknown view is {@link TerminalView#ALL}. */
+    /**
+     * Loads {@code root} into {@code prefs}. A terminal kind without a saved choice takes the one the file's old
+     * {@code view} ({@code all}, {@code items}, {@code fluids}, shared by every terminal) stands for, else
+     * {@link KindChoice#ALL}.
+     */
     static void read(JsonObject root, DynamicOps<JsonElement> ops, TerminalPrefs<KindKey<?>> prefs) {
         List<KindKey<?>> pins = root.get("pins") instanceof JsonArray array ? TerminalPins.read(array, ops) : List.of();
         List<String> tabs = new ArrayList<>();
@@ -121,7 +141,41 @@ public final class TerminalPrefsFile {
                 }
             }
         }
-        prefs.load(pins, tabs, TerminalView.bySerialName(view), sizes);
+        Map<TerminalKind, KindChoice> choices = new EnumMap<>(TerminalKind.class);
+        if (root.get("kinds") instanceof JsonObject object) {
+            for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                TerminalKind kind = TerminalKind.bySerialName(entry.getKey());
+                KindChoice choice = entry.getValue() instanceof JsonObject saved ? choice(saved) : null;
+                if (kind != null && choice != null) {
+                    choices.put(kind, choice);
+                }
+            }
+        }
+        KindChoice old = KindChoice.of(TerminalView.bySerialName(view));
+        if (!old.equals(KindChoice.ALL)) {
+            for (TerminalKind kind : TerminalKind.values()) {
+                choices.putIfAbsent(kind, old);
+            }
+        }
+        prefs.load(pins, tabs, choices, sizes);
+    }
+
+    /** A saved choice: {@code only} or {@code hiding} with kind ids; null when it is neither. */
+    private static @Nullable KindChoice choice(JsonObject saved) {
+        boolean only = saved.has("only");
+        if (!(saved.get(only ? "only" : "hiding") instanceof JsonArray array)) {
+            return null;
+        }
+        Set<ResourceLocation> ids = new LinkedHashSet<>();
+        for (JsonElement element : array) {
+            ResourceLocation id = element instanceof JsonPrimitive primitive && primitive.isString()
+                    ? ResourceLocation.tryParse(primitive.getAsString())
+                    : null;
+            if (id != null) {
+                ids.add(id);
+            }
+        }
+        return only ? KindChoice.only(ids) : KindChoice.hiding(ids);
     }
 
     private static Path path() {

@@ -1077,6 +1077,16 @@ Facts found while working on the guide that are not about GuideME:
   map; in a GameTest server `mekanism:nuclear_waste`, `spent_nuclear_waste`, `polonium` and `plutonium` are radioactive
   and hydrogen is not (`mekanism_cell_refuses_radioactive`). A class naming `Chemical` loads lazily, so code without
   Mekanism is safe as long as the call is only reached for keys of the chemical kind.
+- Chemical items (tanks) expose `IChemicalHandler` through an `ItemCapability<IChemicalHandler, Void>` named
+  `mekanism:chemical_handler`, the same name as the block capability (`MultiTypeCapability` creates block, item and
+  entity capabilities by one name; read from the main jar's bytecode, 2026-11-30), so `ItemCapability.createVoid` by
+  that name gets Mekanism's own instance. The handler changes the stack's components itself (no transactions); the
+  basic chemical tank item fills and empties through it (`mekanism_terminal_fills_and_empties_tank`).
+- A chemical's lang key is `chemical.<namespace>.<path>` (`chemical.mekanism.hydrogen`), which is
+  `Util.makeDescriptionId(registry path, id)` for the registry `mekanism:chemical`; the chemical registry is in
+  `BuiltInRegistries.REGISTRY`, so a generic lookup of a key's registry finds it. A `DefaultedRegistry` (items, blocks,
+  chemicals) answers `getKey` with its default id for an object it does not hold, so such a lookup checks
+  `registry.get(id) == object`.
 - GameTests with Mekanism loaded: its `CommonPlayerTracker` sends payloads from player events (`reset_client` to all
   players on log out, `player_radiation` on a dimension change, `player_data` on start tracking) without checking the
   client listens, so a mock connection needs them as ad hoc channels (`GameTestHelpers.allowModPayloads`), and a player

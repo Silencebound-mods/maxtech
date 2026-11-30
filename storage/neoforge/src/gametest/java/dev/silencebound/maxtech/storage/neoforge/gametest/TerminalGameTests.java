@@ -123,7 +123,7 @@ public final class TerminalGameTests {
     }
 
     /** A controller with FE, two test drives and a terminal on the second one's back; returns the terminal. */
-    private static TerminalBlockEntity network(GameTestHelper helper) {
+    static TerminalBlockEntity network(GameTestHelper helper) {
         BlockPos controller = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, controller, 10_000);
         NetworkGameTests.device(helper, NetworkGameTests.at(2));
@@ -139,7 +139,7 @@ public final class TerminalGameTests {
         return GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(x), TestStorage.TestDevice.class);
     }
 
-    private static NetworkState net(TerminalBlockEntity terminal) {
+    static NetworkState net(TerminalBlockEntity terminal) {
         NetworkState network = terminal.network();
         if (network == null) {
             throw new GameTestAssertException("Terminal has no network");
@@ -148,7 +148,7 @@ public final class TerminalGameTests {
     }
 
     /** A player standing by the terminal, so the menu's reach check holds. */
-    private static ServerPlayer player(GameTestHelper helper, String name) {
+    static ServerPlayer player(GameTestHelper helper, String name) {
         ServerPlayer player = NetworkGameTests.player(helper.getLevel(), name);
         player.setPos(helper.absoluteVec(NetworkGameTests.at(3).above().getCenter()));
         return player;

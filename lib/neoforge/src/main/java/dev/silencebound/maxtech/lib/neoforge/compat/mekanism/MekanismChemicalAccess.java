@@ -12,6 +12,7 @@ import mekanism.api.chemical.IChemicalHandler;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.capabilities.BlockCapability;
+import net.neoforged.neoforge.capabilities.ItemCapability;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -26,6 +27,9 @@ final class MekanismChemicalAccess implements SimulatingKindHandler.Access<Chemi
      */
     static final BlockCapability<IChemicalHandler, @Nullable Direction> CAPABILITY = BlockCapability
             .createSided(ResourceLocation.fromNamespaceAndPath("mekanism", "chemical_handler"), IChemicalHandler.class);
+    /** Mekanism's chemical capability on items (its tanks), created by the same name as the block one. */
+    static final ItemCapability<IChemicalHandler, @Nullable Void> ITEM_CAPABILITY = ItemCapability
+            .createVoid(ResourceLocation.fromNamespaceAndPath("mekanism", "chemical_handler"), IChemicalHandler.class);
     /**
      * The largest amount asked of or reported by a handler: creative tanks report {@code Long.MAX_VALUE}, and sums over
      * many of them must not overflow (Applied Mekanistics #88 clamps to the same 2^42).
@@ -39,7 +43,7 @@ final class MekanismChemicalAccess implements SimulatingKindHandler.Access<Chemi
     /** The bridge Lib registers for the chemical kind. */
     static SimulatingKindBridge<Chemical, IChemicalHandler> bridge() {
         return SimulatingKindBridge.of(CAPABILITY, new MekanismChemicalAccess(), KindHandler.Mode.SIMULATE_EXECUTE,
-                LIMIT, MekanismSides::faces);
+                LIMIT, MekanismSides::faces).withItems(ITEM_CAPABILITY);
     }
 
     @Override

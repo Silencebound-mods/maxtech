@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.VirtualGrid;
@@ -46,6 +47,9 @@ import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.TerminalSize;
 import dev.silencebound.maxtech.storage.terminal.TerminalStatus;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
+import dev.silencebound.maxtech.storage.terminal.KindChoice;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.client.menu.FaceTexts;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingPanel;
 import dev.silencebound.maxtech.storage.terminal.crafting.CraftingTerminalContent;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterContent;
@@ -112,7 +116,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private static final int GRID_Y = 24;
     private static final int COLUMNS = 9;
     private static final int CELL = 18;
-    private static final int SEARCH_WIDTH = 82;
+    private static final int SEARCH_WIDTH = 98;
     private static final int SMALL_BUTTON = 14;
     private static final int SORT_WIDTH = 36;
     private static final ListSort[] SORTS = ListSort.values();
@@ -135,8 +139,14 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private static final ResourceLocation VIEW_ALL_ICON = TerminalTab.sprite("view_all");
     private static final ResourceLocation VIEW_ITEMS_ICON = TerminalTab.sprite("view_items");
     private static final ResourceLocation VIEW_FLUIDS_ICON = TerminalTab.sprite("view_fluids");
-    /** The view button's icons are 10 x 10, centred in the 14 x 14 button. */
+    /** The kinds tab's icons are 10 x 10, centred in the side button. */
     private static final int VIEW_ICON = 10;
+    /** The kinds panel right of the side strip: width, title and row heights. */
+    private static final int KINDS_WIDTH = 104;
+    private static final int KINDS_ROW = 12;
+    private static final int KINDS_TOP = 30;
+    /** Whether the kinds panel is open; kept between openings like the craftable filter. */
+    private static boolean kindsOpen;
 
     /** The crafting panel's clear button: a cross. */
     private static final dev.silencebound.maxtech.lib.api.client.gui.Icon CLEAR_ICON = dev.silencebound.maxtech.lib.api.client.gui.Icon
@@ -186,7 +196,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     private int pendingScroll = -1;
     /** The view filters the grid's filter was built from, by slot; compared each tick, rebuilt only on a change. */
     private final @Nullable CellFilter[] shownFilters = new CellFilter[TerminalLayout.FILTER_SLOTS];
-    private @Nullable TerminalView filterView;
+    private @Nullable KindChoice filterView;
     private @Nullable Predicate<KindKey<?>> gridFilter;
     /** The pattern terminal's panel; null for other terminals. */
     private final @Nullable PatternPanelView patternView;
@@ -296,10 +306,9 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         });
         search = addRenderableWidget(box);
         int buttonX = leftPos + GRID_X + SEARCH_WIDTH + 3;
-        addRenderableWidget(new ViewButton(buttonX, topPos + 7));
-        addRenderableWidget(new SortButton(buttonX + SMALL_BUTTON + 2, topPos + 7, SORT_WIDTH));
-        addRenderableWidget(new DirectionButton(buttonX + SMALL_BUTTON + SORT_WIDTH + 4, topPos + 7));
-        addRenderableWidget(IconButton.cycle(buttonX + 2 * SMALL_BUTTON + SORT_WIDTH + 6, topPos + 7, SIZE_ICONS,
+        addRenderableWidget(new SortButton(buttonX, topPos + 7, SORT_WIDTH));
+        addRenderableWidget(new DirectionButton(buttonX + SORT_WIDTH + 2, topPos + 7));
+        addRenderableWidget(IconButton.cycle(buttonX + SMALL_BUTTON + SORT_WIDTH + 4, topPos + 7, SIZE_ICONS,
                 () -> SIZES.indexOf(prefs.size(kind)), state -> Component.translatable(TerminalContent.SIZE_KEY,
                         Component.translatable(sizeKey(SIZES.get(state)))),
                 forward -> {
@@ -310,6 +319,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 Component.translatable(TerminalContent.SEARCH_KEY), this::renderCell, this::cellClicked));
         addRenderableWidget(new TabStrip(leftPos - TAB_WIDTH - 2, topPos + 8));
         addRenderableWidget(new SideStrip(leftPos + imageWidth + 2, topPos + 8));
+        addRenderableWidget(new KindPanel(kindsX(), topPos + 8));
         if (menu.craftingPanel() != null) {
             TerminalLayout layout = menu.layout();
             // The grid goes back to the network.
@@ -358,8 +368,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         if (patternView != null) {
             patternView.tick();
         }
-        TerminalView view = prefs.view();
-        Predicate<KindKey<?>> filter = gridFilter(view);
+        Predicate<KindKey<?>> filter = gridFilter(prefs.choice(kind));
         index.setFilter(filter);
         index.setSearch(lastSearch);
         index.setSort(sort(), lastReversed);
@@ -373,11 +382,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
      * with the ones the last filter was built from, so a new filter object (and an index rebuild) comes only when a
      * filter was put in, taken out or changed.
      */
-    private @Nullable Predicate<KindKey<?>> gridFilter(TerminalView view) {
+    private @Nullable Predicate<KindKey<?>> gridFilter(KindChoice view) {
         if (!menu.hasViewFilters()) {
             return view.filter();
         }
-        boolean changed = view != filterView;
+        boolean changed = !view.equals(filterView);
         for (int i = 0; i < TerminalLayout.FILTER_SLOTS; i++) {
             ItemStack stack = menu.viewFilterSlot(i).getItem();
             CellFilter filter = ViewFilterItem.is(stack) ? ViewFilterItem.filter(stack) : null;
@@ -548,7 +557,10 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     public List<Rect2i> extraAreas() {
         List<Rect2i> areas = new ArrayList<>(3);
         areas.add(new Rect2i(leftPos - TAB_WIDTH - 2, topPos + 8, TAB_WIDTH, TAB_STEP * (TerminalPrefs.MAX_TABS + 1)));
-        areas.add(new Rect2i(leftPos + imageWidth + 2, topPos + 8, SIDE_BUTTON, SIDE_BUTTON * (1 + tabs().size())));
+        areas.add(new Rect2i(leftPos + imageWidth + 2, topPos + 8, SIDE_BUTTON, SIDE_BUTTON * (2 + tabs().size())));
+        if (kindsOpen) {
+            areas.add(new Rect2i(kindsX(), topPos + 8, KINDS_WIDTH, kindsHeight()));
+        }
         if (menu.hasViewFilters()) {
             areas.add(filterStrip());
         }
@@ -600,7 +612,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         if (icon == null) {
             return;
         }
-        graphics.item(icon.stack(), x + 1, y + 1);
+        if (icon.stack().isEmpty()) {
+            KindIcons.draw(graphics, icon.key(), x + 1, y + 1);
+        } else {
+            graphics.item(icon.stack(), x + 1, y + 1);
+        }
         if (id <= CRAFT_ONLY) {
             // Not stored, only craftable: a greyed icon with the craftable mark and "craftable" under it.
             graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x90101215);
@@ -622,11 +638,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             graphics.fill(x + 1, y + 2, x + 2, y + 4, AccentFrame.BAR_TOP);
         }
         long amount = menu.clientList().count(id);
-        boolean fluid = icon.key().key() instanceof FluidKey;
+        // Every kind but items is labelled like fluids: in buckets when it counts in parts of one.
+        boolean fluid = icon.key().kind() != ResourceKinds.ITEM;
         graphics.itemDecorations(font, icon.stack(), x + 1, y + 1, "");
         boolean full = StorageClientConfig.amountStyle() == StorageClientConfig.AmountStyle.FULL;
         String label = fluid
-                ? AmountFormat.fluid(amount)
+                ? icon.key().kind().unit().perBucket() > 1 ? AmountFormat.fluid(amount) : AmountFormat.compact(amount)
                 : full ? AmountFormat.full(amount) : AmountFormat.compact(amount);
         if (!fluid && label.length() <= 3) {
             if (amount > 1) {
@@ -663,6 +680,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                     ItemStack bucket = new ItemStack(fluid.fluid().getBucket());
                     yield bucket.isEmpty() ? new ItemStack(Items.BUCKET) : bucket;
                 }
+                // Other kinds draw through their look (KindIcons).
                 default -> ItemStack.EMPTY;
             };
             icon = new Icon(key, stack);
@@ -733,9 +751,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         return craftable(clicked) && (button == 2 || (button == 0 && (event.hasControlDown() || event.hasAltDown())));
     }
 
-    /** A click with a stack on the cursor: on a fluid it fills the container, elsewhere it stores. */
+    /**
+     * A click with a stack on the cursor: on a fluid (or an entry of another kind but items) it fills the container,
+     * elsewhere it stores.
+     */
     private void depositOrFill(int id, MouseButtonEvent event) {
-        if (id >= 0 && StorageKeys.inner(menu.clientList().entry(id)) instanceof FluidKey) {
+        KindKey<?> entry = id >= 0 ? menu.clientList().entry(id) : null;
+        if (entry != null && entry.kind() != ResourceKinds.ITEM) {
             send(TerminalAction.Kind.FILL_CONTAINER, id);
         } else if (event.button() == 1) {
             // The server empties a fluid container, or stores one item of anything else.
@@ -951,6 +973,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 lines.add(StackKeys.toResource(fluid).getHoverName());
                 lines.add(Component.translatable(TerminalContent.FLUID_STORED_KEY, String.format("%,d", amount)));
                 lines.add(Component.translatable(TerminalContent.FLUID_HINT_KEY));
+            } else if (icon.key().kind() != ResourceKinds.ITEM) {
+                lines.add(KindIcons.name(icon.key()));
+                lines.add(Component.translatable(TerminalContent.KIND_STORED_KEY,
+                        icon.key().kind().unit().format(amount)));
+                lines.add(Component.translatable(TerminalContent.FLUID_HINT_KEY));
             } else {
                 lines.addAll(Screen.getTooltipFromItem(minecraft, icon.stack()));
                 lines.add(Component.translatable(TerminalContent.STORED_KEY, String.format("%,d", amount)));
@@ -1044,55 +1071,115 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         };
     }
 
-    private static String viewKey(TerminalView view) {
-        return switch (view) {
-            case ALL -> TerminalContent.VIEW_ALL_KEY;
-            case ITEMS -> TerminalContent.VIEW_ITEMS_KEY;
-            case FLUIDS -> TerminalContent.VIEW_FLUIDS_KEY;
-        };
+    /** The kinds tab's state name: everything, items only, everything but items, nothing or some kinds. */
+    private static Component choiceName(KindChoice choice) {
+        String key;
+        if (choice.equals(KindChoice.ALL)) {
+            key = TerminalContent.VIEW_ALL_KEY;
+        } else if (choice.equals(KindChoice.of(TerminalView.ITEMS))) {
+            key = TerminalContent.VIEW_ITEMS_KEY;
+        } else if (choice.equals(KindChoice.of(TerminalView.FLUIDS))) {
+            key = TerminalContent.VIEW_FLUIDS_KEY;
+        } else if (choice.equals(KindChoice.NONE)) {
+            key = TerminalContent.VIEW_NONE_KEY;
+        } else {
+            key = TerminalContent.VIEW_SOME_KEY;
+        }
+        return Component.translatable(key);
     }
 
-    private static ResourceLocation viewIcon(TerminalView view) {
-        return switch (view) {
-            case ALL -> VIEW_ALL_ICON;
-            case ITEMS -> VIEW_ITEMS_ICON;
-            case FLUIDS -> VIEW_FLUIDS_ICON;
-        };
+    /**
+     * The kinds tab's icon: items only, everything but items, else the all icon (a mix or nothing get a mark drawn on
+     * top, {@link SideStrip}).
+     */
+    private static ResourceLocation choiceIcon(KindChoice choice) {
+        if (choice.equals(KindChoice.of(TerminalView.ITEMS))) {
+            return VIEW_ITEMS_ICON;
+        }
+        if (choice.equals(KindChoice.of(TerminalView.FLUIDS))) {
+            return VIEW_FLUIDS_ICON;
+        }
+        return VIEW_ALL_ICON;
     }
 
-    /** Cycles which kinds the grid lists: all, items, fluids; saved in the terminal prefs. */
-    private final class ViewButton extends ExtractButton {
-        private @Nullable TerminalView shown;
+    /** A kind's name: Lib's {@code kind.<namespace>.<path>}, else the id's path. */
+    private static Component kindName(ResourceKind<?> kind) {
+        return Component.translatableWithFallback(FaceTexts.kindKey(kind), kind.id().getPath());
+    }
 
-        ViewButton(int x, int y) {
-            super(x, y, SMALL_BUTTON, SMALL_BUTTON, Component.empty());
+    private int kindsX() {
+        return leftPos + imageWidth + 2 + SIDE_BUTTON + 2;
+    }
+
+    private static int kindsHeight() {
+        return KINDS_TOP + KindChoice.listedKinds().size() * KINDS_ROW + 4;
+    }
+
+    /**
+     * The kinds panel (owner 2026-11-30): a checkbox for each kind the network can store, any mix, and All and None;
+     * the choice is kept per terminal type in the prefs. Opened and closed by the kinds tab on the side strip.
+     */
+    private final class KindPanel extends ExtractWidget {
+        KindPanel(int x, int y) {
+            super(x, y, KINDS_WIDTH, kindsHeight(), Component.translatable(TerminalContent.KINDS_TITLE_KEY));
         }
 
         @Override
-        public void onPress(InputWithModifiers input) {
-            prefs.setView(prefs.view().next());
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            return kindsOpen && super.isMouseOver(mouseX, mouseY);
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-            TerminalView view = prefs.view();
-            if (view != shown) {
-                shown = view;
-                Component name = Component.translatable(TerminalContent.VIEW_KEY,
-                        Component.translatable(viewKey(view)));
-                setMessage(name);
-                setTooltip(Tooltip.create(Component.translatable(TerminalContent.VIEW_HINT_KEY, name)));
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            int dy = (int) event.y() - getY();
+            int dx = (int) event.x() - getX();
+            KindChoice choice = prefs.choice(kind);
+            if (dy >= 14 && dy < 26) {
+                prefs.setChoice(kind, dx < KINDS_WIDTH / 2 ? KindChoice.ALL : KindChoice.NONE);
+                return;
             }
-            AccentFrame.button(graphics, font, getX(), getY(), width, height, Component.empty(), isHovered(), mouseX,
-                    mouseY);
-            int inset = (SMALL_BUTTON - VIEW_ICON) / 2;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, viewIcon(view), getX() + inset, getY() + inset, VIEW_ICON,
-                    VIEW_ICON);
+            int row = (dy - KINDS_TOP) / KINDS_ROW;
+            List<ResourceKind<?>> kinds = KindChoice.listedKinds();
+            if (dy >= KINDS_TOP && row >= 0 && row < kinds.size()) {
+                ResourceLocation id = kinds.get(row).id();
+                prefs.setChoice(kind, choice.with(id, !choice.shows(id)));
+            }
+        }
+
+        @Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+            if (!kindsOpen) {
+                return;
+            }
+            AccentFrame.box(graphics, getX(), getY(), width, height);
+            graphics.text(font, getMessage(), getX() + 4, getY() + 4, AccentFrame.LABEL, false);
+            int half = (KINDS_WIDTH - 12) / 2;
+            AccentFrame.button(graphics, font, getX() + 4, getY() + 14, half, 12,
+                    Component.translatable(TerminalContent.KINDS_ALL_KEY),
+                    isHovered() && mouseY >= getY() + 14 && mouseY < getY() + 26 && mouseX < getX() + KINDS_WIDTH / 2);
+            AccentFrame.button(graphics, font, getX() + 8 + half, getY() + 14, half, 12,
+                    Component.translatable(TerminalContent.KINDS_NONE_KEY),
+                    isHovered() && mouseY >= getY() + 14 && mouseY < getY() + 26 && mouseX >= getX() + KINDS_WIDTH / 2);
+            KindChoice choice = prefs.choice(kind);
+            List<ResourceKind<?>> kinds = KindChoice.listedKinds();
+            for (int i = 0; i < kinds.size(); i++) {
+                ResourceKind<?> listed = kinds.get(i);
+                int y = getY() + KINDS_TOP + i * KINDS_ROW;
+                int x = getX() + 4;
+                graphics.fill(x, y + 1, x + 9, y + 10, AccentFrame.SLOT_EDGE);
+                graphics.fill(x + 1, y + 2, x + 8, y + 9, AccentFrame.SLOT);
+                if (choice.shows(listed.id())) {
+                    graphics.fill(x + 2, y + 3, x + 7, y + 8, AccentFrame.BAR_TOP);
+                }
+                boolean hovered = isHovered() && mouseY >= y && mouseY < y + KINDS_ROW;
+                graphics.text(font, kindName(listed), x + 13, y + 2, hovered ? AccentFrame.BAR_TOP : AccentFrame.TEXT,
+                        false);
+            }
         }
 
         @Override
         protected void updateWidgetNarration(NarrationElementOutput output) {
-            defaultButtonNarrationText(output);
+            output.add(NarratedElementType.TITLE, getMessage());
         }
     }
 
@@ -1205,12 +1292,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
     }
 
     /**
-     * The buttons down the right of the panel: the craftable filter, then the registered {@link TerminalTab}s that show
-     * for this menu. Only network terminals offer them.
+     * The buttons right of the panel: the kinds tab (every terminal; opens the {@link KindPanel}), then for network
+     * terminals the craftable filter and the registered {@link TerminalTab}s.
      */
     private final class SideStrip extends ExtractWidget {
         SideStrip(int x, int y) {
-            super(x, y, SIDE_BUTTON, SIDE_BUTTON * 8, Component.translatable(RequestContent.FILTER_CRAFTABLE_KEY));
+            super(x, y, SIDE_BUTTON, SIDE_BUTTON * 9, Component.translatable(TerminalContent.VIEW_HINT_KEY));
         }
 
         /** Only the drawn buttons take clicks; the rest of the strip lets them through (to drop a carried stack). */
@@ -1219,37 +1306,52 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             return super.isMouseOver(mouseX, mouseY) && slotAt(mouseY) >= 0;
         }
 
+        /** The last slot drawn: the kinds tab only, or with the craftable filter and the tabs. */
+        private int last() {
+            return menu.networked() ? 1 + tabs().size() : 0;
+        }
+
         private int slotAt(double mouseY) {
             int slot = (int) Math.floor((mouseY - getY()) / SIDE_BUTTON);
-
-            return menu.networked() && slot >= 0 && slot <= tabs().size() ? slot : -1;
+            return slot >= 0 && slot <= last() ? slot : -1;
         }
 
         @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             int slot = slotAt(event.y());
             if (slot == 0) {
+                kindsOpen = !kindsOpen;
+            } else if (slot == 1) {
                 craftFilter = !craftFilter;
-            } else if (slot > 0 && minecraft != null) {
-                minecraft.setScreen(tabs().get(slot - 1).opener().open(TerminalScreen.this, menu));
+            } else if (slot > 1 && minecraft != null) {
+                minecraft.setScreen(tabs().get(slot - 2).opener().open(TerminalScreen.this, menu));
             }
         }
 
         @Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-            if (!menu.networked()) {
-                return;
-            }
             List<TerminalTab> tabs = tabs();
             int hovered = isHovered() ? slotAt(mouseY) : -1;
-            for (int slot = 0; slot <= tabs.size(); slot++) {
+            KindChoice choice = prefs.choice(kind);
+            for (int slot = 0; slot <= last(); slot++) {
                 int y = getY() + slot * SIDE_BUTTON;
-                boolean lit = slot == 0 && craftFilter;
+                boolean lit = (slot == 0 && kindsOpen) || (slot == 1 && craftFilter);
                 AccentFrame.button(graphics, font, getX(), y, SIDE_BUTTON, SIDE_BUTTON, Component.empty(),
                         lit || slot == hovered);
-                ResourceLocation icon = slot == 0 ? GRID_ICON : tabs.get(slot - 1).icon();
+                if (slot == 0) {
+                    int inset = (SIDE_BUTTON - VIEW_ICON) / 2;
+                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, choiceIcon(choice), getX() + inset, y + inset,
+                            VIEW_ICON, VIEW_ICON);
+                    if (choiceIcon(choice).equals(VIEW_ALL_ICON) && !choice.equals(KindChoice.ALL)) {
+                        // A mix or nothing: a cyan corner says the all icon is not the whole story.
+                        graphics.fill(getX() + SIDE_BUTTON - 5, y + 2, getX() + SIDE_BUTTON - 2, y + 5,
+                                AccentFrame.BAR_TOP);
+                    }
+                    continue;
+                }
+                ResourceLocation icon = slot == 1 ? GRID_ICON : tabs.get(slot - 2).icon();
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, getX() + 1, y + 1, 16, 16);
-                SideTabs.Badge badge = slot == 0 ? null : tabs.get(slot - 1).badge().get();
+                SideTabs.Badge badge = slot == 1 ? null : tabs.get(slot - 2).badge().get();
                 if (badge != null) {
                     // B09 item 21d: red or amber, as on the device side tabs.
                     Accent.dot(graphics, getX() + SIDE_BUTTON - 1 - SideTabs.BADGE, y + 1, SideTabs.BADGE,
@@ -1257,16 +1359,21 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                 }
             }
             if (hovered >= 0) {
-                Component tip = hovered == 0
-                        ? Component.translatable(
-                                craftFilter ? RequestContent.FILTER_CRAFTABLE_KEY : RequestContent.FILTER_ALL_KEY)
-                        : tabs.get(hovered - 1).title();
-                SideTabs.Badge badge = hovered == 0 ? null : tabs.get(hovered - 1).badge().get();
-                ScreenComponents.tooltip(graphics, font,
-                        badge == null
-                                ? List.of(tip)
-                                : List.of(tip, badge.reason().copy().withColor(badge.level().colour())),
-                        mouseX, mouseY);
+                List<Component> lines;
+                if (hovered == 0) {
+                    lines = List.of(Component.translatable(TerminalContent.VIEW_KEY, choiceName(choice)),
+                            Component.translatable(TerminalContent.VIEW_HINT_KEY));
+                } else if (hovered == 1) {
+                    lines = List.of(Component.translatable(
+                            craftFilter ? RequestContent.FILTER_CRAFTABLE_KEY : RequestContent.FILTER_ALL_KEY));
+                } else {
+                    TerminalTab tab = tabs.get(hovered - 2);
+                    SideTabs.Badge badge = tab.badge().get();
+                    lines = badge == null
+                            ? List.of(tab.title())
+                            : List.of(tab.title(), badge.reason().copy().withColor(badge.level().colour()));
+                }
+                ScreenComponents.tooltip(graphics, font, lines, mouseX, mouseY);
             }
         }
 
