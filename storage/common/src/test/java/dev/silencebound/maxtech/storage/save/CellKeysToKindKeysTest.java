@@ -103,4 +103,17 @@ class CellKeysToKindKeysTest {
 
         assertEquals(copy, migrated);
     }
+
+    /** A cell save from a newer build is loaded as it is, never migrated or replaced (a downgrade). */
+    @Test
+    void aNewerSaveIsLeftAlone() {
+        CompoundTag newer = cells(key("maxtech_lib:item", "minecraft:cobblestone"));
+        newer.putInt(SaveFormat.VERSION_KEY, 3);
+        CompoundTag copy = newer.copy();
+
+        SaveFormat.Migration migration = StorageSaveFormats.SAVED_DATA.migrate(StorageSaveFormats.CELLS, newer);
+
+        assertEquals(SaveFormat.Outcome.FUTURE, migration.outcome());
+        assertEquals(copy, migration.tag());
+    }
 }

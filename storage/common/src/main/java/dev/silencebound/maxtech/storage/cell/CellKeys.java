@@ -117,7 +117,8 @@ final class CellKeys {
     }
 
     private void released(int id) {
-        StackKey stack = stackById.get(id);
+        // A key interned through registry() directly has no entry here.
+        StackKey stack = stackKey(id);
         if (stack != null) {
             stackIds.removeInt(stack);
             stackById.set(id, null);

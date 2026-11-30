@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.cell;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
-import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.ByteCapacity;
 import dev.silencebound.maxtech.storage.network.StorageProvider;

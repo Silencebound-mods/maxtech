@@ -18,12 +18,14 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
+import dev.silencebound.maxtech.storage.cell.CellBytes;
 import dev.silencebound.maxtech.storage.cell.CellCasing;
 import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellData;
 import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.CellType;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -67,6 +69,8 @@ public final class CellKindKeyGameTests {
         test("kindkey_cell_round_trip", CellKindKeyGameTests::roundTrip);
         test("kindkey_cell_unknown_kind_kept", CellKindKeyGameTests::unknownKindKept);
         test("kindkey_cell_counts_unchanged", CellKindKeyGameTests::countsUnchanged);
+        test("kindkey_cell_unknown_kind_reserves_bytes", CellKindKeyGameTests::unknownKindReservesBytes);
+        test("kindkey_cell_mixed_key_forms", CellKindKeyGameTests::mixedKeyForms);
     }
 
     private CellKindKeyGameTests() {
@@ -257,8 +261,8 @@ public final class CellKindKeyGameTests {
 
     /**
      * A key of a kind no loaded mod registers loads as an unknown resource and stays in the cell as saved: in no view,
-     * never extracted or handed out, never counted as room (the cell takes nothing more), and written back byte for
-     * byte with its count, also after the rest of the cell changed.
+     * never extracted or handed out, reserving its bytes, and written back byte for byte with its count, also after the
+     * rest of the cell changed.
      */
     private static void unknownKindKept(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
@@ -290,9 +294,10 @@ public final class CellKindKeyGameTests {
         cell.forEachStored((key, amount) -> shown.add(key));
         helper.assertValueEqual(shown, List.of(), "the unknown kind is in no view");
         helper.assertValueEqual(cell.keptKinds(), 1, "mounted kept kinds");
-        helper.assertValueEqual(cell.usedBytes(), Long.MAX_VALUE, "the unknown kind leaves no room");
-        helper.assertValueEqual(CellGameTests.insert(cell, STONE, 1), 0L, "an insert next to the unknown kind");
+        helper.assertValueEqual(cell.usedBytes(), reservedBytes(), "the unknown kind reserves its bytes");
         helper.assertValueEqual(CellGameTests.extract(cell, COBBLE, 1), 0L, "nothing else to extract");
+        helper.assertValueEqual(CellGameTests.insert(cell, STONE, 3), 3L, "stone next to the unknown kind");
+        helper.assertValueEqual(CellGameTests.extract(cell, STONE, 3), 3L, "the stone back out");
 
         CompoundTag after = (CompoundTag) codec.encodeStart(ops, storage).getOrThrow();
         CompoundTag contents = contentsOf(after, id);
@@ -349,6 +354,87 @@ public final class CellKindKeyGameTests {
         helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 5), 5L, "cobblestone again");
         helper.assertValueEqual(cell.amount(dirt), 7L, "dirt next to cobblestone");
         helper.assertValueEqual(cell.amount(COBBLE), 5L, "cobblestone next to dirt");
+        CellStorage loaded = CellStorage.CODEC.parse(ops, CellStorage.CODEC.encodeStart(ops, storage).getOrThrow())
+                .getOrThrow();
+        helper.assertValueEqual(loaded.amount(id, COBBLE), 5L, "cobblestone inserted again, after a reload");
+        helper.assertValueEqual(loaded.amount(id, dirt), 7L, "dirt after a reload");
+        helper.assertValueEqual(loaded.amount(id, STONE), 0L, "stone after a reload");
+        helper.succeed();
+    }
+
+    /** What the unknown kind's entry reserves: one byte per unit plus a kind with components. */
+    private static long reservedBytes() {
+        return CellBytes.bytes(UNKNOWN_COUNT, StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong(), 1);
+    }
+
+    /**
+     * A cell holding an unknown kind still takes items up to its capacity less the unknown entry's bytes, as much as a
+     * cell of that smaller capacity would, and counts the entry as one of its kinds; the entry is saved back byte for
+     * byte afterwards.
+     */
+    private static void unknownKindReservesBytes(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        ListTag keys = new ListTag();
+        keys.add(unknownKindKey());
+        CompoundTag entry = entry(id, keys, new int[]{0}, new long[]{UNKNOWN_COUNT});
+        storage.loadSavedCellForTests(ops, entry);
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        long total = cell.totalBytes();
+        helper.assertValueEqual(cell.usedBytes(), reservedBytes(), "bytes the unknown kind reserves");
+        helper.assertValueEqual(cell.kinds(), 1, "the unknown kind takes a kind");
+
+        CellStorage scratch = new CellStorage();
+        CellInventory smaller = scratch.mount(scratch.newId(), CellContent.ITEM_TYPE.get(), total - reservedBytes(),
+                () -> {
+                });
+        if (smaller == null) {
+            throw new GameTestAssertException("the smaller cell did not mount");
+        }
+        long expected = CellGameTests.insert(smaller, STONE, Long.MAX_VALUE / 2);
+        long fits = CellGameTests.insert(cell, STONE, Long.MAX_VALUE / 2);
+        helper.assertTrue(fits > 0, "no stone fits next to the unknown kind");
+        helper.assertValueEqual(fits, expected, "stone that fits next to the unknown kind");
+        helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 1_000_000), 0L, "the full cell takes no more");
+        helper.assertValueEqual(cell.kinds(), 2, "kinds with the stone");
+        helper.assertValueEqual(cell.usedBytes(), smaller.usedBytes() + reservedBytes(), "bytes when full");
+
+        Codec<CellStorage> codec = CellStorage.TYPE.codec();
+        CompoundTag contents = contentsOf((CompoundTag) codec.encodeStart(ops, storage).getOrThrow(), id);
+        ListTag savedKeys = Nbt.getListOrEmpty(contents, "keys");
+        helper.assertTrue(savedKeys.contains(unknownKindKey()), "the unknown kind's key byte for byte: " + savedKeys);
+        helper.assertValueEqual(CellGameTests.extract(cell, STONE, fits), fits, "all the stone back out");
+        CompoundTag after = contentsOf((CompoundTag) codec.encodeStart(ops, storage).getOrThrow(), id);
+        helper.assertValueEqual(after, Nbt.getCompoundOrEmpty(entry, "contents"), "the unknown kind alone, as loaded");
+        helper.succeed();
+    }
+
+    /**
+     * One saved palette with keys in both forms, a stack key of version 1 next to kind keys, loads every key with its
+     * count (a cell saved by a test hook or a partial copy), and saves them all as kind keys.
+     */
+    private static void mixedKeyForms(GameTestHelper helper) {
+        RegistryOps<Tag> ops = CellGameTests.ops(helper);
+        ListTag keys = new ListTag();
+        keys.add(StackKey.CODEC.encodeStart(ops, COBBLE).getOrThrow());
+        keys.add(KindKey.CODEC.encodeStart(ops, new KindKey<>(ResourceKinds.ITEM, (ItemKey) STONE)).getOrThrow());
+        keys.add(StackKey.CODEC.encodeStart(ops, ItemKey.of(Items.DIRT)).getOrThrow());
+        CellStorage storage = new CellStorage();
+        long id = storage.newId();
+        storage.loadSavedCellForTests(ops, entry(id, keys, new int[]{0, 1, 2, 1}, new long[]{11, 12, 13, 1}));
+        helper.assertValueEqual(storage.amount(id, COBBLE), 11L, "cobblestone of version 1");
+        helper.assertValueEqual(storage.amount(id, STONE), 13L, "stone as a kind key");
+        helper.assertValueEqual(storage.amount(id, ItemKey.of(Items.DIRT)), 13L, "dirt of version 1");
+        helper.assertValueEqual(storage.keptKinds(id), 0, "nothing kept");
+        CellInventory cell = mount(storage, id, CellContent.ITEM_TYPE.get());
+        CellGameTests.insert(cell, COBBLE, 1);
+        CellGameTests.extract(cell, COBBLE, 1);
+        CompoundTag contents = contentsOf((CompoundTag) CellStorage.CODEC.encodeStart(ops, storage).getOrThrow(), id);
+        for (Tag key : Nbt.getListOrEmpty(contents, "keys")) {
+            helper.assertValueEqual(Nbt.getStringOr((CompoundTag) key, "kind", ""), "maxtech_lib:item",
+                    "a saved key's kind");
+        }
         helper.succeed();
     }
 }

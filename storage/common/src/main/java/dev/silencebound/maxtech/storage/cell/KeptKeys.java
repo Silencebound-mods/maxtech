@@ -48,18 +48,20 @@ final class KeptKeys {
      * Bytes the kept entries take in a cell of {@code type}, with {@code kindBytes} per kind
      * ({@code componentKindBytes} for keys saved with components). The kind and components are read from the saved tag
      * ({@code KindKey.CODEC}'s {@code kind} and {@code components} fields, or {@code StackKey.CODEC}'s in a key saved
-     * before cells used kind keys). {@link Long#MAX_VALUE} when {@code type} stores another kind or a key is of a kind
-     * other than items and fluids (an unknown resource), so no capacity is enough. Saturates.
+     * before cells used kind keys). A key of a kind other than items and fluids (an unknown resource) takes one byte
+     * per unit, the most any kind can need, so it still fits when its mod returns and the rest of the cell stays
+     * usable. {@link Long#MAX_VALUE} when {@code type} stores another of the two kinds, so no capacity is enough.
+     * Saturates.
      */
     long bytes(CellType type, long kindBytes, long componentKindBytes) {
         long total = 0;
         for (int i = 0; i < keys.size(); i++) {
             StackKey.@Nullable Kind kind = kind(keys.get(i));
-            if (kind == null || kind != type.kind()) {
+            if (kind != null && kind != type.kind()) {
                 return Long.MAX_VALUE;
             }
             long bytes = CellBytes.bytes(counts[i], hasComponents(keys.get(i)) ? componentKindBytes : kindBytes,
-                    type.unitsPerByte(kind));
+                    kind == null ? 1 : type.unitsPerByte(kind));
             long sum = total + bytes;
             total = sum < total ? Long.MAX_VALUE : sum;
         }
