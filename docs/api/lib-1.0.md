@@ -47,6 +47,7 @@ packages don't edit the same file. A new package gets its own page and one line 
 - [`lib.api.schedule`](lib/schedule.md)
 - [`lib.api.security`](lib/security.md)
 - [`lib.api.style`](lib/style.md)
+- [`lib.api.team`](lib/team.md)
 - [`lib.api.text`](lib/text.md)
 - [`lib.api.transfer`, `lib.neoforge.api.transfer`](lib/transfer.md)
 
@@ -79,6 +80,7 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.api.schedule` | 5 | 0 | 5 | 0 |
 | `lib.api.security` | 4 | 4 | 0 | 0 |
 | `lib.api.style` | 1 | 0 | 1 | 0 |
+| `lib.api.team` | 3 | 0 | 3 | 0 |
 | `lib.api.text` | 10 | 0 | 9 | 1 |
 | `lib.api.transfer` | 9 | 0 | 8 | 1 |
 | `lib.neoforge.api.client.conduit` | 3 | 0 | 3 | 0 |
@@ -86,17 +88,17 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.neoforge.api.inventory` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.perf` | 1 | 0 | 1 | 0 |
 | `lib.neoforge.api.transfer` | 3 | 0 | 3 | 0 |
-| **27 packages** | **175** | **14** | **157** | **4** |
+| **28 packages** | **178** | **14** | **160** | **4** |
 
 | Internal package | Imports in `storage/` and `farms/` |
 |---|---|
-| `lib.shim` | 2081 |
+| `lib.shim` | 2092 |
 | `lib.content` | 175 |
 | `lib.platform` | 172 |
 | `lib.conduit` | 95 |
 | `lib.client` | 51 |
 | `lib.energy` | 48 |
-| `lib.save` | 38 |
+| `lib.save` | 42 |
 | `lib.resource` | 37 |
 | `lib.sync` | 34 |
 | `lib.gui` | 25 |
@@ -115,6 +117,7 @@ the `lib.shim.*` packages are internal and left out). Run it when a PR adds or r
 | `lib.MaxtechLib` | 3 |
 | `lib.concurrent` | 3 |
 | `lib.neoforge.guide` | 2 |
+| `lib.level` | 1 |
 | `lib.neoforge.ContentEnabledCondition` | 1 |
 | `lib.neoforge.client` | 1 |
 

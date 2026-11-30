@@ -6,6 +6,9 @@ Api changes are marked **Api**.
 
 ## [Unreleased]
 
+### Added
+- **Api** `lib.api.team` (experimental, Lib 0.25.0): `Teams` maps a player to a team id through registered `TeamSource`s (highest priority first, then registration order), tells `TeamListener`s when a player's team changes, and puts a player no source knows on a team of their own whose id is never the player's UUID. FTB Teams is the built-in source: parties and server teams count, its player teams don't, and its team changes reach the listeners.
+
 ### Changed
 - **Api** `InfoFormat` moved from the internal `lib.info` into the stable `lib.api.info` (Lib 0.24.0), unchanged. Storage now registers through `lib.api.registry` instead of `lib.platform`'s registry types.
 

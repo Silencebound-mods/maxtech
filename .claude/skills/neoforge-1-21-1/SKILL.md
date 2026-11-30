@@ -807,6 +807,13 @@ Since ADR-0002 only the NeoForge version is in the catalog; bumping it is a one-
   `setEffectiveTeam` and the rank changes). `getTeamForPlayerID` reads `knownPlayers.get(uuid).getEffectiveTeam()`, so
   a lookup inside the listener already sees the new team; no next-tick refresh is needed. `TeamDeleted` for a party
   emptied by a leave is posted from the same method, also after the change.
+- FTB Teams 2101.1.12 (1.21.1, verified with `javap` on the jar): the same lookup api (`getTeamForPlayerID`,
+  `isPlayerTeam`, `getId`), but the team events are Architectury events, `TeamEvent.PLAYER_CHANGED` (an
+  `Event<Consumer<PlayerChangedTeamEvent>>`, `getPlayerId()`), not NeoForge bus events; registering needs
+  `architectury-neoforge` (13.0.x, `Event.register(T)`) compile-only. `AbstractTeam.onPlayerChangeTeam` fires it, and
+  `PartyTeam` join, kick and leave call that after `PlayerTeam.setEffectiveTeam`, so a lookup in the listener sees the
+  new team. The team manager is created and loaded on Architectury's `SERVER_BEFORE_START` (before the levels load)
+  and dropped on `SERVER_STOPPED`. Lib's `compat.ftbteams.FtbTeamSource` uses this for `lib.api.team`.
 - Lib's GameTest run counts 38 tests with this PR and 40 once the synced-list PR is in too.
 
 # GameTests

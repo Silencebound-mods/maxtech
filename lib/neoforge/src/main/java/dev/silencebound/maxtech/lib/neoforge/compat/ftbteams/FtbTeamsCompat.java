@@ -15,9 +15,10 @@ public final class FtbTeamsCompat implements TeamResolver {
     private FtbTeamsCompat() {
     }
 
-    /** Registers the resolver; call only when {@code ftbteams} is loaded. */
+    /** Registers the resolver and the team source; call only when {@code ftbteams} is loaded. */
     public static void init() {
         OwnerSecurity.registerTeamResolver(new FtbTeamsCompat());
+        FtbTeamSource.init();
     }
 
     @Override
