@@ -74,7 +74,6 @@
   "drops.virtualKills": "empty_tables",
   "traits.growthPercentAt10": 55,
   "traits.strengthPercentAt10": 64,
-  "limits.diminishingPercent": 100,
   "limits.maxVatsPerLab": 0,
   "limits.minCycleSeconds": 0,
   "limits.yieldMultiplier": 1.0,

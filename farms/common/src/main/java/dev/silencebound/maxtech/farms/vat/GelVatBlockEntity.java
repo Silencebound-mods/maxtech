@@ -26,11 +26,8 @@ import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
-import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -83,7 +80,6 @@ public final class GelVatBlockEntity extends BlockEntity {
     private static final String NEXT_ROLL = "next_roll";
     private static final String RATE_MODE = "rate_mode";
     private static final String BOOSTING = "boosting";
-    private static final String OWNER = "owner";
     private static final String PLACED_AT = "placed_at";
 
     private final ItemSlots slots = SHAPE.build(this::slotChanged);
@@ -110,14 +106,8 @@ public final class GelVatBlockEntity extends BlockEntity {
      * it, not put on the dropped item), so a reload pays the rate the cycle ran at.
      */
     private boolean boosting;
-    /** The player who placed the vat; the nil UUID when no player did. */
-    private UUID owner = Util.NIL_UUID;
-    /** Game time the vat was first loaded, saved, so the owner's vats keep their order; -1 until then. */
+    /** Game time the vat was first loaded, saved, so a lab's vats keep their order; -1 until then. */
     private long placedAt = -1;
-    /** Vats of the owner on the same mob placed before this one ({@link SameMobVats}). */
-    private int sameMobRank;
-    /** The group of {@link SameMobVats} the vat is in, or null. */
-    private SameMobVats.@Nullable Key indexed;
     /**
      * Whether {@link #speedPercent}, {@link #kills}, {@link #growth} and {@link #strength} were read from the slots
      * since they last changed, at config {@link #numbersGeneration}; the lab reads them every pass, so they are kept
@@ -201,60 +191,15 @@ public final class GelVatBlockEntity extends BlockEntity {
         rollEntity = null;
         rollEntityKnown = false;
         nextRoll = -1;
-        reindex();
         LabNetwork current = lab;
         if (current != null && current.isAlive()) {
             current.vatChanged();
         }
     }
 
-    /** The player who placed the vat; the nil UUID when no player did. */
-    public UUID owner() {
-        return owner;
-    }
-
-    /** Sets the vat's owner; the block sets the placing player. */
-    public void setOwner(UUID value) {
-        if (!value.equals(owner)) {
-            owner = value;
-            setChanged();
-            reindex();
-        }
-    }
-
-    /** Game time the vat was first loaded; -1 before. Orders the owner's vats and a lab's vats. */
+    /** Game time the vat was first loaded; -1 before. Orders a lab's vats. */
     public long placedAt() {
         return placedAt;
-    }
-
-    /**
-     * How many of the owner's loaded vats on the same mob, across all labs, were placed before this one; 0 for the
-     * first and for an empty vat. Server thread.
-     */
-    public int sameMobRank() {
-        return sameMobRank;
-    }
-
-    void setSameMobRank(int rank) {
-        sameMobRank = rank;
-    }
-
-    /** Moves the vat into the {@link SameMobVats} group of its owner and mob, or out of all for an empty vat. */
-    private void reindex() {
-        SameMobVats.Key old = indexed;
-        if (old != null) {
-            SameMobVats.remove(this, old);
-            indexed = null;
-            sameMobRank = 0;
-        }
-        if (level instanceof ServerLevel server && !isRemoved() && placedAt >= 0) {
-            EntityType<?> type = mobType(specimen()).orElse(null);
-            if (type != null) {
-                SameMobVats.Key key = new SameMobVats.Key(owner, type);
-                indexed = key;
-                SameMobVats.add(server.getServer(), this, key);
-            }
-        }
     }
 
     @Override
@@ -265,7 +210,6 @@ public final class GelVatBlockEntity extends BlockEntity {
                 placedAt = server.getGameTime();
                 setChanged();
             }
-            reindex();
         }
     }
 
@@ -526,8 +470,7 @@ public final class GelVatBlockEntity extends BlockEntity {
             // A placed vat starts a fresh cycle, so breaking and placing it never makes a roll due early.
             data.remove(NEXT_ROLL);
             data.remove(BOOSTING);
-            // A placed vat is a new vat: its placer owns it from the time it loads.
-            data.remove(OWNER);
+            // A placed vat is a new vat: its place in a lab's order starts when it loads.
             data.remove(PLACED_AT);
             stack.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(getType(), data));
         }
@@ -536,7 +479,6 @@ public final class GelVatBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         super.setRemoved();
-        reindex();
         // The lab finds the vat gone when its tubes look again; its rolls skip a removed vat until then.
         lab = null;
     }
@@ -554,9 +496,6 @@ public final class GelVatBlockEntity extends BlockEntity {
         }
         if (boosting) {
             out.putBoolean(BOOSTING, true);
-        }
-        if (!owner.equals(Util.NIL_UUID)) {
-            out.store(OWNER, UUIDUtil.CODEC, owner);
         }
         if (placedAt >= 0) {
             out.putLong(PLACED_AT, placedAt);
@@ -578,7 +517,6 @@ public final class GelVatBlockEntity extends BlockEntity {
         nextRoll = Nbt.getLongOr(in, NEXT_ROLL, -1);
         chosenRate = parseRate(Nbt.getStringOr(in, RATE_MODE, ""));
         boosting = Nbt.getBooleanOr(in, BOOSTING, false);
-        owner = in.read(OWNER, UUIDUtil.CODEC).orElse(Util.NIL_UUID);
         long savedAt = Nbt.getLongOr(in, PLACED_AT, -1);
         if (savedAt >= 0) {
             placedAt = savedAt;
@@ -586,9 +524,5 @@ public final class GelVatBlockEntity extends BlockEntity {
         rollEntity = null;
         rollEntityKnown = false;
         numbersKnown = false;
-        if (indexed != null) {
-            // Loaded into a vat already in the level: its owner, mob or place in the order may have changed.
-            reindex();
-        }
     }
 }

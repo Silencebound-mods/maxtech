@@ -14,7 +14,6 @@ import dev.silencebound.maxtech.lib.shim.gametest.TestData;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Consumer;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
 import dev.silencebound.maxtech.farms.sampler.VialRecipe;
@@ -42,12 +41,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * Server limits (Farms PRD 9), each off by default and each tested on: diminishing returns lower the yield of the
- * second vat on one mob, the most vats per lab refuses the newest vat with a state line, the cycle floor clamps short
- * cycles, the yield multiplier scales the drops, experience is stored in the hub when on (capped, taken by a sneaking
- * player) and not by default, and player-kill drops off disable the player-kill upgrades. The vial count is a config
- * value too. Rolls are free and always succeed, and passes run directly with batch upgrade IV (16 kills), so the counts
- * are large.
+ * Server limits (Farms PRD 9), each off by default and each tested on: the most vats per lab refuses the newest vat
+ * with a state line, the cycle floor clamps short cycles, the yield multiplier scales the drops, experience is stored
+ * in the hub when on (capped, taken by a sneaking player) and not by default, and player-kill drops off disable the
+ * player-kill upgrades. The vial count is a config value too. Rolls are free and always succeed, and passes run
+ * directly with batch upgrade IV (16 kills), so the counts are large.
  */
 @EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
 public final class LimitGameTests {
@@ -60,8 +58,6 @@ public final class LimitGameTests {
     private static final ResourceLocation VIAL_RECIPE = MaxtechFarms.id("vial_from_iron_nugget");
     private static final Map<String, Test> TESTS = Map.ofEntries(
             Map.entry("limits_off_by_default", new Test(LimitGameTests::offByDefault, "", "")),
-            Map.entry("limits_diminishing_returns",
-                    new Test(LimitGameTests::diminishingReturns, ";limits.diminishingPercent", ";50")),
             Map.entry("limits_max_vats_per_lab",
                     new Test(LimitGameTests::maxVatsPerLab, ";limits.maxVatsPerLab", ";1")),
             Map.entry("limits_cycle_floor", new Test(LimitGameTests::cycleFloor, ";limits.minCycleSeconds", ";60")),
@@ -77,7 +73,7 @@ public final class LimitGameTests {
                     new Test(LimitGameTests::xpCapacity, ";limits.xpDrops;limits.xpCapacity", ";true;40")),
             Map.entry("limits_player_kill_default",
                     new Test(LimitGameTests::playerKillDefault, ";upgrades.playerKillPercent", ";10")),
-            Map.entry("limits_same_mob_owner_ranks", new Test(LimitGameTests::sameMobOwnerRanks, "", "")),
+            Map.entry("limits_old_vat_save_loads", new Test(LimitGameTests::oldVatSaveLoads, "", "")),
             Map.entry("limits_max_vats_save_load",
                     new Test(LimitGameTests::maxVatsSaveLoad, ";limits.maxVatsPerLab", ";2")),
             Map.entry("limits_config_change_wakes_lab",
@@ -130,19 +126,6 @@ public final class LimitGameTests {
             helper.assertValueEqual(VatStatus.of(first), VatStatus.RUNNING, "the first vat's state");
             helper.assertValueEqual(CycleNumbers.cycleTicks(DangerClass.I, false, 2000, 1), 20, "speed V's cycle");
             helper.assertValueEqual(vials(helper), 4, "vials per craft");
-        });
-    }
-
-    /** At 50 %, the second cow yields half: about 960 beef in 20 passes, where two full cows give about 1280. */
-    private static void diminishingReturns(GameTestHelper helper) {
-        LabHubBlockEntity hub = RollGameTests.lab(helper, 1000, 0);
-        // An owner of their own: cows of other tests' structures, left in the level, are unowned.
-        UUID owner = UUID.randomUUID();
-        DropTierGameTests.vat(helper, RollGameTests.VAT, "cow", 0).setOwner(owner);
-        DropTierGameTests.vat(helper, RollGameTests.VAT_2, "cow", 0).setOwner(owner);
-        DropTierGameTests.whenRolling(helper, hub, () -> {
-            int beef = DropTierGameTests.passes(helper, hub, PASSES).getOrDefault(Items.BEEF, 0);
-            helper.assertTrue(beef >= 860 && beef <= 1060, "beef of one and a half cows, got " + beef);
         });
     }
 
@@ -230,35 +213,6 @@ public final class LimitGameTests {
             int skulls = DropTierGameTests.passes(helper, hub, 50).getOrDefault(Items.WITHER_SKELETON_SKULL, 0);
             helper.assertTrue(skulls >= 45 && skulls <= 125, "skulls with the switch on, got " + skulls);
         });
-    }
-
-    /**
-     * Ranks count an owner's vats on one mob in placement order across labs (a vat in no lab too), apart for another
-     * mob or owner, and follow removal and emptying.
-     */
-    private static void sameMobOwnerRanks(GameTestHelper helper) {
-        UUID a = UUID.fromString("00000000-0000-0000-0000-00000000000a");
-        UUID b = UUID.fromString("00000000-0000-0000-0000-00000000000b");
-        RollGameTests.lab(helper, 1000, 0);
-        GelVatBlockEntity[] vats = new GelVatBlockEntity[5];
-        helper.startSequence().thenExecute(() -> vats[0] = owned(helper, RollGameTests.VAT, "cow", a)).thenIdle(1)
-                .thenExecute(() -> vats[1] = owned(helper, new BlockPos(5, 1, 2), "cow", a)).thenIdle(1)
-                .thenExecute(() -> {
-                    vats[2] = owned(helper, RollGameTests.VAT_2, "cow", a);
-                    vats[3] = owned(helper, new BlockPos(5, 1, 0), "chicken", a);
-                    vats[4] = owned(helper, new BlockPos(6, 1, 1), "cow", b);
-                }).thenIdle(1).thenExecute(() -> {
-                    helper.assertValueEqual(vats[0].sameMobRank(), 0, "the first cow");
-                    helper.assertValueEqual(vats[1].sameMobRank(), 1, "the second cow, in no lab");
-                    helper.assertValueEqual(vats[2].sameMobRank(), 2, "the third cow");
-                    helper.assertValueEqual(vats[3].sameMobRank(), 0, "a chicken");
-                    helper.assertValueEqual(vats[4].sameMobRank(), 0, "another owner's cow");
-                    helper.setBlock(RollGameTests.VAT, Blocks.AIR);
-                    helper.assertValueEqual(vats[1].sameMobRank(), 0, "the second cow after the first is gone");
-                    helper.assertValueEqual(vats[2].sameMobRank(), 1, "the third cow after the first is gone");
-                    vats[1].setSpecimen(ItemStack.EMPTY);
-                    helper.assertValueEqual(vats[2].sameMobRank(), 0, "the third cow after the second is emptied");
-                }).thenSucceed();
     }
 
     /**
@@ -357,10 +311,30 @@ public final class LimitGameTests {
         helper.succeed();
     }
 
-    private static GelVatBlockEntity owned(GameTestHelper helper, BlockPos pos, String mob, UUID owner) {
-        GelVatBlockEntity vat = RollGameTests.vatAt(helper, pos, mob);
-        vat.setOwner(owner);
-        return vat;
+    /**
+     * A vat saved by an older version, with an owner and no longer used fields, loads and keeps its place in the lab.
+     */
+    private static void oldVatSaveLoads(GameTestHelper helper) {
+        RollGameTests.lab(helper, 1000, 0);
+        GelVatBlockEntity[] vat = new GelVatBlockEntity[1];
+        helper.startSequence().thenExecute(() -> vat[0] = RollGameTests.vatAt(helper, RollGameTests.VAT, "cow"))
+                .thenIdle(1).thenExecute(() -> {
+                    CompoundTag saved = vat[0].saveWithFullMetadata(helper.getLevel().registryAccess());
+                    helper.assertTrue(saved.contains("placed_at"), "the placement time is saved");
+                    helper.assertTrue(!saved.contains("owner"), "no owner is saved any more");
+                    saved.putIntArray("owner", new int[]{1, 2, 3, 4});
+                    helper.setBlock(RollGameTests.VAT, Blocks.AIR);
+                    helper.setBlock(RollGameTests.VAT, FarmsContent.GEL_VAT.get());
+                    BlockPos pos = helper.absolutePos(RollGameTests.VAT);
+                    BlockEntity loaded = BlockEntity.loadStatic(pos, helper.getLevel().getBlockState(pos), saved,
+                            helper.getLevel().registryAccess());
+                    helper.getLevel().setBlockEntity(java.util.Objects.requireNonNull(loaded, "a vat"));
+                }).thenWaitUntil(() -> {
+                    GelVatBlockEntity again = dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers
+                            .getBlockEntity(helper, RollGameTests.VAT, GelVatBlockEntity.class);
+                    helper.assertTrue(again.lab().isPresent(), "the vat joined the lab");
+                    helper.assertValueEqual(again.placedAt(), vat[0].placedAt(), "placement time");
+                }).thenSucceed();
     }
 
     /** Player-kill drops off: three cards at 10 % roll no skull in 800 kills, where about 80 would come. */

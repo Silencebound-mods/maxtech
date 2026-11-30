@@ -25,8 +25,7 @@ import net.minecraft.util.RandomSource;
  * <p>
  * Server limits (Farms PRD 9, all off by default): a floor on the cycle time ({@code limits.minCycleSeconds}), and a
  * yield in basis points that scales a successful cycle's kills ({@link #yieldBasisPoints}, {@link #scaledKills}) from
- * the global multiplier ({@code limits.yieldMultiplier}) and the diminishing returns of several vats of a lab on one
- * mob ({@code limits.diminishingPercent}). The cost of a cycle does not change with them.
+ * the global multiplier ({@code limits.yieldMultiplier}). The cost of a cycle does not change with them.
  */
 public final class CycleNumbers {
     /** Highest tier of the gel vat's speed upgrade. */
@@ -195,16 +194,10 @@ public final class CycleNumbers {
     public static final int CERTAIN_YIELD = 10_000;
 
     /**
-     * A vat's yield in basis points of its kills: {@code multiplier} times {@code diminishingPercent} / 100 to the
-     * power of {@code rank}, the number of vats of the lab on the same mob before it. 10 000 with the limits off (1.0,
-     * 100).
+     * A vat's yield in basis points of its kills: {@code multiplier} times 10 000, 10 000 with the limit off (1.0).
      */
-    public static long yieldBasisPoints(double multiplier, int diminishingPercent, int rank) {
-        double factor = multiplier;
-        if (diminishingPercent < 100 && rank > 0) {
-            factor *= Math.pow(diminishingPercent / 100.0, rank);
-        }
-        return Math.max(0L, Math.round(factor * CERTAIN_YIELD));
+    public static long yieldBasisPoints(double multiplier) {
+        return Math.max(0L, Math.round(multiplier * CERTAIN_YIELD));
     }
 
     /**

@@ -57,17 +57,6 @@ public final class GelVatBlock extends Block implements EntityBlock {
         return new GelVatBlockEntity(pos, state);
     }
 
-    /** The placing player owns the vat, for the per-owner server limits. */
-    @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
-            ItemStack stack) {
-        super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide() && placer instanceof Player player
-                && level.getBlockEntity(pos) instanceof GelVatBlockEntity vat) {
-            vat.setOwner(player.getUUID());
-        }
-    }
-
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {

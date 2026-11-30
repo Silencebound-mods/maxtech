@@ -34,8 +34,7 @@ class CycleNumbersTest {
 
     @Test
     void yieldLimitsOffKeepTheKills() {
-        assertEquals(CycleNumbers.CERTAIN_YIELD, CycleNumbers.yieldBasisPoints(1.0, 100, 0));
-        assertEquals(CycleNumbers.CERTAIN_YIELD, CycleNumbers.yieldBasisPoints(1.0, 100, 7));
+        assertEquals(CycleNumbers.CERTAIN_YIELD, CycleNumbers.yieldBasisPoints(1.0));
         // No fraction draws nothing from the random, so the limits off leave the pass's rolls as they were.
         RandomSource random = RandomSource.create(1);
         long before = RandomSource.create(1).nextLong();
@@ -44,12 +43,10 @@ class CycleNumbersTest {
     }
 
     @Test
-    void diminishingReturnsAreGeometricPerVatBefore() {
-        assertEquals(10_000, CycleNumbers.yieldBasisPoints(1.0, 80, 0));
-        assertEquals(8_000, CycleNumbers.yieldBasisPoints(1.0, 80, 1));
-        assertEquals(6_400, CycleNumbers.yieldBasisPoints(1.0, 80, 2));
-        assertEquals(12_800, CycleNumbers.yieldBasisPoints(2.0, 80, 2));
-        assertEquals(0, CycleNumbers.yieldBasisPoints(0.0, 100, 0));
+    void yieldIsTheMultiplierInBasisPoints() {
+        assertEquals(10_000, CycleNumbers.yieldBasisPoints(1.0));
+        assertEquals(25_000, CycleNumbers.yieldBasisPoints(2.5));
+        assertEquals(0, CycleNumbers.yieldBasisPoints(0.0));
     }
 
     @Test
