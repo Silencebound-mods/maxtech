@@ -11,6 +11,8 @@ import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
+import it.unimi.dsi.fastutil.ints.Int2LongMaps;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -20,15 +22,17 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The whole network as one item inventory, for a Create packager in front of a stock link: one slot per item the
- * network holds, with its full total (capped at {@link Integer#MAX_VALUE}), so Create's stock summary counts what the
- * network counts. Every insert or extract is one operation through the link's own {@link StorageTransfer} inside the
- * caller's transaction and returns only what moved; the slots are a view, never the source of truth.
+ * network holds, with its live total (capped at {@link Integer#MAX_VALUE}, read from the network's index on each call),
+ * so Create's stock summary counts what the network counts. Every insert or extract is one operation through the link's
+ * own {@link StorageTransfer} inside the caller's transaction and returns only what moved; the slots are a view, never
+ * the source of truth.
  *
  * <p>
- * The view is rebuilt when read after the network's contents changed, at most once a game tick, so a slot names the
- * same item for the rest of the tick: Create simulates an extract from a slot and then extracts from the same slot
- * without checking the result, and a slot that changed its item in between would hand over the wrong item. Server
- * thread only; calls from other threads see and move nothing. Nothing ticks.
+ * Which item each slot shows is rebuilt when read after the network's contents changed, at most once a game tick, so a
+ * slot names the same item for the rest of the tick: Create simulates an extract from a slot and then extracts from the
+ * same slot without checking the result, and a slot that changed its item in between would hand over the wrong item.
+ * Server thread only; calls from other threads see and move nothing. Nothing ticks. A rebuild walks the network's
+ * totals without allocating: the arrays only grow, and each item's {@link ItemResource} is cached by key.
  */
 public final class StockLinkView implements ResourceHandler<ItemResource> {
     private static final int INITIAL_SLOTS = 64;
@@ -38,7 +42,8 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
     private final BooleanSupplier removed;
     private ItemKey[] keys = new ItemKey[INITIAL_SLOTS];
     private ItemResource[] resources = new ItemResource[INITIAL_SLOTS];
-    private long[] amounts = new long[INITIAL_SLOTS];
+    /** Each shown key's resource, kept across rebuilds; cleared when it holds far more keys than the view shows. */
+    private final Object2ObjectOpenHashMap<ItemKey, ItemResource> resourceCache = new Object2ObjectOpenHashMap<>();
     private int filled;
     private @Nullable NetworkState builtFor;
     private long builtGeneration = -1;
@@ -96,9 +101,13 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
         builtFor = network;
         builtGeneration = generation;
         clear();
-        for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
-            if (contents.key(entry.getIntKey()) instanceof ItemKey key && entry.getLongValue() > 0) {
-                add(key, entry.getLongValue());
+        Int2LongMap totals = contents.snapshot().totals();
+        if (resourceCache.size() > 2 * totals.size() + INITIAL_SLOTS) {
+            resourceCache.clear();
+        }
+        for (Int2LongMap.Entry entry : Int2LongMaps.fastIterable(totals)) {
+            if (entry.getLongValue() > 0 && contents.key(entry.getIntKey()) instanceof ItemKey key) {
+                add(key);
             }
         }
     }
@@ -108,17 +117,20 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
         filled = 0;
     }
 
-    private void add(ItemKey key, long amount) {
+    private void add(ItemKey key) {
         if (filled == keys.length) {
             int size = keys.length * 2;
             keys = Arrays.copyOf(keys, size);
-            amounts = Arrays.copyOf(amounts, size);
             resources = Arrays.copyOf(resources, size);
             Arrays.fill(resources, filled, size, ItemResource.EMPTY);
         }
         keys[filled] = key;
-        resources[filled] = StackKeys.toResource(key);
-        amounts[filled] = Math.min(amount, Integer.MAX_VALUE);
+        ItemResource resource = resourceCache.get(key);
+        if (resource == null) {
+            resource = StackKeys.toResource(key);
+            resourceCache.put(key, resource);
+        }
+        resources[filled] = resource;
         filled++;
     }
 
@@ -158,7 +170,11 @@ public final class StockLinkView implements ResourceHandler<ItemResource> {
             return 0;
         }
         refresh();
-        return index >= 0 && index < filled ? amounts[index] : 0;
+        NetworkState network = builtFor;
+        if (index < 0 || index >= filled || network == null) {
+            return 0;
+        }
+        return Math.min(network.contents().amount(keys[index]), Integer.MAX_VALUE);
     }
 
     @Override

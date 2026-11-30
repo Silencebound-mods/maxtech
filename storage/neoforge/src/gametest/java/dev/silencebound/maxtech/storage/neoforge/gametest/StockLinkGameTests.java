@@ -2,16 +2,14 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllPackets;
-import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.depot.DepotBlockEntity;
 import com.simibubi.create.content.logistics.packager.InventorySummary;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 import com.simibubi.create.content.logistics.packager.PackagingRequest;
+import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
+import com.simibubi.create.content.logistics.packagerLink.LogisticsManager;
+import com.simibubi.create.content.logistics.packagerLink.PackagerLinkBlockEntity;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -30,21 +28,28 @@ import dev.silencebound.maxtech.storage.port.PortContent;
 import dev.silencebound.maxtech.storage.port.PortMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities.ItemHandler;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
 /**
@@ -60,6 +65,8 @@ public final class StockLinkGameTests {
     private static final StackKey GOLD = ItemKey.of(Items.GOLD_INGOT);
     private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
     private static final long POWER = 100_000;
+    /** FE of one operation at the default config: 4 per operation, nothing per item. */
+    private static final long ONE_OPERATION_FE = 4;
     private static final BlockPos LINK = NetworkGameTests.at(3);
     private static final BlockPos PACKAGER = NetworkGameTests.at(4);
 
@@ -73,6 +80,8 @@ public final class StockLinkGameTests {
             register("create_order_takes_exact_items", helper -> WithCreate.order(helper));
             register("create_order_unpowered_moves_nothing", helper -> WithCreate.unpowered(helper));
             register("create_package_unpacks_into_network", helper -> WithCreate.unpack(helper));
+            register("create_package_unpack_all_or_nothing", helper -> WithCreate.unpackAllOrNothing(helper));
+            register("create_two_links_count_once", helper -> WithCreate.twoLinksCountOnce(helper));
             register("create_depot_into_port", helper -> WithCreate.depotIntoPort(helper));
         } else {
             register("stock_link_inert_without_create", StockLinkGameTests::inertWithoutCreate);
@@ -152,6 +161,7 @@ public final class StockLinkGameTests {
                         transaction.commit();
                     }
                     helper.assertValueEqual(amount(helper, IRON), 960L, "the network lost exactly what was taken");
+                    helper.assertValueEqual(view.getAmountAsLong(slot), 960L, "the slot shows it in the same tick");
                     try (Transaction transaction = Transaction.openRoot()) {
                         helper.assertValueEqual(view.insert(ItemResource.of(Items.COBBLESTONE), 7, transaction), 7,
                                 "insert");
@@ -252,19 +262,22 @@ public final class StockLinkGameTests {
                     }).thenSucceed();
         }
 
-        /** An order of 100 iron leaves as one package of exactly 100 iron; the network loses exactly that. */
+        /**
+         * An order of 200 iron, more than a stack from one slot, leaves as one package of exactly 100 iron; the network
+         * loses exactly that.
+         */
         static void order(GameTestHelper helper) {
             setUp(helper, POWER);
             PackagerBlockEntity packager = packager(helper);
             helper.startSequence().thenWaitUntil(() -> ready(helper, packager)).thenExecute(() -> fill(helper))
                     .thenIdle(1).thenExecute(() -> {
                         List<PackagingRequest> requests = new ArrayList<>(
-                                List.of(request(new ItemStack(Items.IRON_INGOT), 100)));
+                                List.of(request(new ItemStack(Items.IRON_INGOT), 200)));
                         packager.attemptToSend(requests);
                         ItemStack box = packager.heldBox;
                         helper.assertTrue(PackageItem.isPackage(box), "a package came out");
-                        helper.assertValueEqual(packed(box, new ItemStack(Items.IRON_INGOT)), 100, "iron packed");
-                        helper.assertValueEqual(amount(helper, IRON), 900L, "iron left in the network");
+                        helper.assertValueEqual(packed(box, new ItemStack(Items.IRON_INGOT)), 200, "iron packed");
+                        helper.assertValueEqual(amount(helper, IRON), 800L, "iron left in the network");
                         helper.assertValueEqual(amount(helper, GOLD), 5L, "gold untouched");
                     }).thenSucceed();
         }
@@ -321,6 +334,76 @@ public final class StockLinkGameTests {
                         helper.assertValueEqual(amount(helper, IRON), 1064L, "iron");
                         helper.assertValueEqual(amount(helper, COBBLE), 3L, "cobblestone");
                     }).thenSucceed();
+        }
+
+        /**
+         * Energy for one operation only: the package's first stack goes in, its second is refused, so the whole package
+         * stays packed and the first stack's insert is rolled back.
+         */
+        static void unpackAllOrNothing(GameTestHelper helper) {
+            StockLinkBlockEntity link = setUp(helper, POWER);
+            PackagerBlockEntity packager = packager(helper);
+            helper.startSequence().thenWaitUntil(() -> ready(helper, packager)).thenExecute(() -> fill(helper))
+                    .thenIdle(1).thenExecute(() -> {
+                        var buffer = NetworkGameTests.controllerEntity(helper, NetworkGameTests.at(1)).buffer();
+                        helper.assertTrue(buffer.tryConsume(buffer.stored() - ONE_OPERATION_FE), "drained to one op");
+                        try (Transaction transaction = Transaction.openRoot()) {
+                            helper.assertValueEqual(
+                                    link.view().insert(ItemResource.of(Items.GOLD_INGOT), 20, transaction), 20,
+                                    "the first stack alone fits");
+                            helper.assertValueEqual(
+                                    link.view().insert(ItemResource.of(Items.COBBLESTONE), 3, transaction), 0,
+                                    "the second is refused");
+                        }
+                        helper.assertFalse(packager.unwrapBox(
+                                box(new ItemStack(Items.GOLD_INGOT, 20), new ItemStack(Items.COBBLESTONE, 3)), false),
+                                "the package stays packed");
+                        helper.assertValueEqual(amount(helper, GOLD), 5L, "no gold went in");
+                        helper.assertValueEqual(amount(helper, COBBLE), 0L, "no cobblestone went in");
+                    }).thenSucceed();
+        }
+
+        /**
+         * Two stock links on one network, each with a packager and a Create stock link on one frequency: the
+         * frequency's summary counts the network once.
+         */
+        static void twoLinksCountOnce(GameTestHelper helper) {
+            setUp(helper, POWER);
+            PackagerBlockEntity first = packager(helper);
+            BlockPos secondLink = LINK.south();
+            BlockPos secondPackager = PACKAGER.south();
+            helper.setBlock(secondLink, StockLinkContent.STOCK_LINK.get());
+            helper.setBlock(secondPackager,
+                    AllBlocks.PACKAGER.get().defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST));
+            PackagerBlockEntity second = GameTestHelpers.getBlockEntity(helper, secondPackager,
+                    PackagerBlockEntity.class);
+            UUID frequency = UUID.randomUUID();
+            PackagerLinkBlockEntity[] links = {createLink(helper, PACKAGER.above(), frequency),
+                    createLink(helper, secondPackager.above(), frequency)};
+            helper.startSequence().thenWaitUntil(() -> {
+                ready(helper, first);
+                ready(helper, second);
+                NetworkGameTests.state(helper, secondLink);
+            }).thenExecute(() -> fill(helper)).thenIdle(1).thenExecute(() -> {
+                for (PackagerLinkBlockEntity createLink : links) {
+                    createLink.behaviour.freqId = frequency;
+                    LogisticallyLinkedBehaviour.keepAlive(createLink.behaviour);
+                }
+                helper.assertValueEqual(LogisticallyLinkedBehaviour.getAllPresent(frequency, false).size(), 2,
+                        "both Create links on the frequency");
+                InventorySummary summary = LogisticsManager.getSummaryOfNetwork(frequency, true);
+                helper.assertValueEqual((long) summary.getCountOf(new ItemStack(Items.IRON_INGOT)),
+                        amount(helper, IRON), "iron counted once");
+            }).thenSucceed();
+        }
+
+        /** A Create stock link on top of the packager below {@code pos}. */
+        private static PackagerLinkBlockEntity createLink(GameTestHelper helper, BlockPos pos, UUID frequency) {
+            helper.setBlock(pos, AllBlocks.STOCK_LINK.get().defaultBlockState()
+                    .setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR));
+            PackagerLinkBlockEntity link = GameTestHelpers.getBlockEntity(helper, pos, PackagerLinkBlockEntity.class);
+            link.behaviour.freqId = frequency;
+            return link;
         }
 
         /** A Create depot in front of an import port: the port pulls its items in through the capability. */

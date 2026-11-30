@@ -131,6 +131,12 @@ jobs:
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
         run: ./gradlew :storage:neoforge:runGameTestServer -PwithCc=true "-Pgametest=maxtech_storage:cc_*" --no-daemon
 
+      # The network stock link against Create (dev-only runtime dep, never in the jar or datagen): nightly and manual
+      # runs only, like CC: Tweaked, with Storage's whole suite loaded alongside it.
+      - name: GameTests (storage, Create)
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.areas.outputs.storage == 'true'
+        run: ./gradlew :storage:neoforge:runGameTestServer -PwithCreate=true "-Pgametest=maxtech_storage:create_*" --no-daemon
+
       # Perf trends (perf skill): every perf_* result of the GameTest steps above as JSON. Nightly and manual runs on
       # main store it as perf-results-main, the baseline; a PR stores perf-results for the perf-trends job.
       - name: Collect perf results
