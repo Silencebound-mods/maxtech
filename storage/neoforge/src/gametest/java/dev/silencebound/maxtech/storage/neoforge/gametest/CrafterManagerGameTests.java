@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -90,7 +90,7 @@ public final class CrafterManagerGameTests {
             "crafter_manager_move_between", "crafter_manager_unloaded", "crafter_manager_wireless_jobs",
             "crafter_manager_tablet_jobs", "crafter_manager_closes_with_terminal", "crafter_manager_wireless_bound",
             "crafter_manager_wireless_cost"};
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
 
     static {
@@ -121,8 +121,8 @@ public final class CrafterManagerGameTests {
 
     private static CraftingPattern sticks() {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
-                List.of(new PatternInput(new PatternIngredient.Exact(ItemKey.of(Items.OAK_PLANKS)), 2, Optional.empty(),
-                        false)),
+                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))), 2,
+                        Optional.empty(), false)),
                 List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
     }
 
@@ -256,8 +256,7 @@ public final class CrafterManagerGameTests {
             helper.assertValueEqual(list.providers().size(), 2, "both providers, the empty one too");
             helper.assertValueEqual(list.selected(), -1, "none picked");
             helper.assertTrue(list.providers().get(0).is(pos(helper, 3), Direction.NORTH), "first by position");
-            helper.assertValueEqual(list.providers().get(0).outputs(), List.of(StorageKeys.of(STICK)),
-                    "its pattern's output");
+            helper.assertValueEqual(list.providers().get(0).outputs(), List.of(STICK), "its pattern's output");
             helper.assertTrue(list.providers().get(1).outputs().isEmpty(), "the empty one");
             helper.assertTrue(list.providers().get(0).editable(), "owner may edit");
             helper.assertTrue(menu.getSlot(0).getItem().isEmpty(), "no slots before a pick");
@@ -392,8 +391,7 @@ public final class CrafterManagerGameTests {
             menu.sendListNow();
             CrafterManager.Providers list = last(sent);
             helper.assertTrue(list.providers().get(0).outputs().isEmpty(), "the first lists none");
-            helper.assertValueEqual(list.providers().get(1).outputs(), List.of(StorageKeys.of(STICK)),
-                    "the second lists it");
+            helper.assertValueEqual(list.providers().get(1).outputs(), List.of(STICK), "the second lists it");
             helper.assertValueEqual(list.selected(), 1, "the second is picked");
             helper.assertValueEqual(network(first).patterns().patternsFor(STICK).size(), 1, "the network has it once");
         }).thenSucceed();
@@ -688,7 +686,7 @@ public final class CrafterManagerGameTests {
     }
 
     private static RequestPayloads.Request plan(TerminalMenu menu) {
-        return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 1,
-                Optional.of(StorageKeys.of(STICK)), 1, Optional.empty());
+        return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 1, Optional.of(STICK), 1,
+                Optional.empty());
     }
 }

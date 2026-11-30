@@ -5,7 +5,7 @@ import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -19,6 +19,7 @@ import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.cell.StorageCellItem;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -47,8 +48,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CellDenyGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
     private static final long POWER = 10_000;
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -89,35 +90,34 @@ public final class CellDenyGameTests {
         ItemKey named = CellGameTests.named("a");
         ItemKey diamond = ItemKey.of(Items.DIAMOND);
         ItemKey birch = ItemKey.of(Items.BIRCH_PLANKS);
-        CellFilter exact = new CellFilter(List.of(CellFilter.Entry.of(named)), false);
+        CellFilter exact = new CellFilter(List.of(CellFilter.Entry.of(StorageKeys.of(named))), false);
         CellFilter fuzzy = exact.withFuzzy(true);
-        CellFilter tag = new CellFilter(
-                List.of(new CellFilter.Entry(ItemKey.of(Items.OAK_PLANKS), Optional.of(ItemTags.PLANKS.location()))),
-                false);
+        CellFilter tag = new CellFilter(List.of(new CellFilter.Entry(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)),
+                Optional.of(ItemTags.PLANKS.location()))), false);
 
         CellFilter.Matcher allowExact = exact.matcher();
         CellFilter.Matcher denyExact = exact.withDeny(true).matcher();
-        check(helper, allowExact.accepts(named), true, "allow exact: the entry");
-        check(helper, allowExact.accepts(diamond), false, "allow exact: another variant");
-        check(helper, denyExact.accepts(named), false, "deny exact: the entry");
-        check(helper, denyExact.accepts(diamond), true, "deny exact: another variant");
+        check(helper, allowExact.accepts(StorageKeys.of(named)), true, "allow exact: the entry");
+        check(helper, allowExact.accepts(StorageKeys.of(diamond)), false, "allow exact: another variant");
+        check(helper, denyExact.accepts(StorageKeys.of(named)), false, "deny exact: the entry");
+        check(helper, denyExact.accepts(StorageKeys.of(diamond)), true, "deny exact: another variant");
         check(helper, denyExact.accepts(STONE), true, "deny exact: another item");
 
         CellFilter.Matcher allowFuzzy = fuzzy.matcher();
         CellFilter.Matcher denyFuzzy = fuzzy.withDeny(true).matcher();
-        check(helper, allowFuzzy.accepts(diamond), true, "allow fuzzy: a variant");
+        check(helper, allowFuzzy.accepts(StorageKeys.of(diamond)), true, "allow fuzzy: a variant");
         check(helper, allowFuzzy.accepts(STONE), false, "allow fuzzy: another item");
-        check(helper, denyFuzzy.accepts(diamond), false, "deny fuzzy: a variant");
-        check(helper, denyFuzzy.accepts(CellGameTests.named("b")), false, "deny fuzzy: another name");
+        check(helper, denyFuzzy.accepts(StorageKeys.of(diamond)), false, "deny fuzzy: a variant");
+        check(helper, denyFuzzy.accepts(StorageKeys.of(CellGameTests.named("b"))), false, "deny fuzzy: another name");
         check(helper, denyFuzzy.accepts(STONE), true, "deny fuzzy: another item");
 
         CellFilter.Matcher allowTag = tag.matcher();
         CellFilter.Matcher denyTag = tag.withDeny(true).matcher();
-        check(helper, allowTag.accepts(birch), true, "allow tag: planks");
+        check(helper, allowTag.accepts(StorageKeys.of(birch)), true, "allow tag: planks");
         check(helper, allowTag.accepts(COBBLE), false, "allow tag: not planks");
-        check(helper, denyTag.accepts(birch), false, "deny tag: planks");
+        check(helper, denyTag.accepts(StorageKeys.of(birch)), false, "deny tag: planks");
         check(helper, denyTag.accepts(COBBLE), true, "deny tag: not planks");
-        check(helper, denyTag.voids(birch), false, "deny tag voids planks");
+        check(helper, denyTag.voids(StorageKeys.of(birch)), false, "deny tag voids planks");
         check(helper, denyTag.voids(COBBLE), true, "deny tag voids other items");
 
         CellFilter.Matcher blankDeny = CellFilter.EMPTY.withDeny(true).matcher();

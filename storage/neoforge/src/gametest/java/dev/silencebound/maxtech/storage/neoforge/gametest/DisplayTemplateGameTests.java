@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.display.DisplayMenu;
 import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
@@ -46,7 +46,7 @@ import net.minecraft.world.item.Items;
  * {@link DisplayGameTests}'s batch, which swaps the payload sender.
  */
 final class DisplayTemplateGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     private DisplayTemplateGameTests() {
     }
@@ -110,8 +110,7 @@ final class DisplayTemplateGameTests {
                     helper.assertValueEqual(panel.settings().template(), "", "the template after the reset");
                     helper.assertValueEqual(panel.settings().source(), DisplaySourceKind.ITEM_COUNT,
                             "the source after the reset");
-                    helper.assertValueEqual(panel.settings().item(), Optional.of(StorageKeys.of(COBBLE)),
-                            "the item after the reset");
+                    helper.assertValueEqual(panel.settings().item(), Optional.of(COBBLE), "the item after the reset");
                     helper.assertFalse(menu(editor).clickMenuButton(editor, DisplayMenu.BACK_TO_PRESET),
                             "back to preset on a display that is not custom");
                 }).thenIdle(1).thenExecute(() -> {
@@ -177,10 +176,10 @@ final class DisplayTemplateGameTests {
                             helper.getLevel().registryAccess());
                     DisplayTemplateUpdate.STREAM_CODEC.encode(buffer, first);
                     helper.assertValueEqual(DisplayTemplateUpdate.STREAM_CODEC.decode(buffer), first, "decoded");
-                    NetworkGameTests.insert(panel.network(), ItemKey.of(Items.STONE), 5);
+                    NetworkGameTests.insert(panel.network(), StorageKeys.of(ItemKey.of(Items.STONE)), 5);
                 }).thenIdle(30).thenExecute(() -> {
                     helper.assertValueEqual(updates(sent, panel).size(), 1, "updates after stone");
-                    NetworkGameTests.insert(panel.network(), ItemKey.of(Items.OAK_PLANKS), 4);
+                    NetworkGameTests.insert(panel.network(), StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 4);
                 }).thenWaitUntil(() -> helper.assertValueEqual(updates(sent, panel).size(), 2, "updates after planks"))
                 .thenExecute(() -> {
                     DisplayTemplateUpdate second = updates(sent, panel).getLast();
@@ -218,7 +217,7 @@ final class DisplayTemplateGameTests {
                 .assertTrue(panel.worker().isStarted() && panel.network() != null, "the screen is not running"))
                 .thenExecute(() -> {
                     NetworkGameTests.insert(panel.network(), COBBLE, 100);
-                    NetworkGameTests.insert(panel.network(), ItemKey.of(Items.OAK_LOG), 3);
+                    NetworkGameTests.insert(panel.network(), StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 3);
                     DisplayViewers.watch(helper.getLevel(), viewer, chunk);
                 }).thenWaitUntil(() -> helper.assertFalse(updates(sent, panel).isEmpty(), "no update"))
                 .thenExecute(() -> {

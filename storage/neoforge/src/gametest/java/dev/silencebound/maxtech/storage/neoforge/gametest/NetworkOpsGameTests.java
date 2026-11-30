@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.port.PortBlock;
@@ -51,8 +52,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @SuppressWarnings("ReferenceEquality")
 public final class NetworkOpsGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -188,7 +189,7 @@ public final class NetworkOpsGameTests {
         TestStorage.TestDevice device = NetworkGameTests.device(helper, NetworkGameTests.at(2));
         List<Long> heard = new ArrayList<>();
         KeyListener listener = (key, total) -> {
-            helper.assertTrue(key.key().equals(COBBLE), "called for " + key);
+            helper.assertTrue(key.equals(COBBLE), "called for " + key);
             heard.add(total);
         };
         helper.startSequence().thenWaitUntil(() -> NetworkGameTests.net(helper, device)).thenExecute(() -> {

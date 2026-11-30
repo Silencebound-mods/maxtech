@@ -329,7 +329,7 @@ public final class CraftingPanel {
 
     private static boolean inStock(NetworkState network, List<ItemStack> candidates) {
         for (ItemStack candidate : candidates) {
-            if (network.contents().amount(ItemKey.of(candidate)) > 0) {
+            if (network.amount(network.kindKey(ItemKey.of(candidate))) > 0) {
                 return true;
             }
         }

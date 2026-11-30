@@ -7,7 +7,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
@@ -85,8 +84,8 @@ public final class PortGameTests {
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos PORT = new BlockPos(3, 1, 1);
     private static final BlockPos INVENTORY = new BlockPos(4, 1, 1);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
     private static final long POWER = 1000;
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -177,11 +176,13 @@ public final class PortGameTests {
         port(helper, PortMode.IMPORT);
         helper.startSequence().thenWaitUntil(() -> {
             for (Item kind : kinds) {
-                helper.assertValueEqual(drive.provider.amount(ItemKey.of(kind)), 4L, kind + " in the drive");
+                helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(kind))), 4L,
+                        kind + " in the drive");
             }
         }).thenIdle(40).thenExecute(() -> {
             for (Item kind : kinds) {
-                helper.assertValueEqual(drive.provider.amount(ItemKey.of(kind)), 4L, kind + " in the drive");
+                helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(kind))), 4L,
+                        kind + " in the drive");
                 helper.assertValueEqual(count(chest, kind), 0, kind + " left in the chest");
             }
             helper.assertValueEqual(NetworkGameTests.net(helper, drive).storedEnergy(), POWER - 3 * 4,
@@ -208,7 +209,8 @@ public final class PortGameTests {
             NetworkState network = NetworkGameTests.net(helper, drive);
             before[0] = network.operations();
         }).thenExecute(() -> port[0] = port(helper, PortMode.IMPORT))
-                .thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(ItemKey.of(Items.SAND)), 4L, "sand"))
+                .thenWaitUntil(() -> helper
+                        .assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(Items.SAND))), 4L, "sand"))
                 .thenIdle(60).thenExecute(() -> {
                     NetworkState network = NetworkGameTests.net(helper, drive);
                     helper.assertValueEqual(drive.provider.amount(COBBLE), 4L, "cobblestone in the drive");
@@ -241,32 +243,32 @@ public final class PortGameTests {
                     }
                     long operations = network.operations();
                     // The energy runs out between the moves and the payment.
-                    helper.assertValueEqual(transfer.beginOperation(StackKey.Kind.ITEM), 64L, "budget");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ITEM), 64L, "budget");
                     try (Transaction root = Transaction.openRoot()) {
                         helper.assertValueEqual(transfer.insert(COBBLE, 10, root), 10L, "cobblestone stored");
                         helper.assertValueEqual(transfer.insert(DIRT, 10, root), 10L, "dirt stored");
                         buffer.load(0);
-                        helper.assertFalse(transfer.finishOperation(StackKey.Kind.ITEM, 20, root), "paid");
+                        helper.assertFalse(transfer.finishOperation(ResourceKinds.ITEM, 20, root), "paid");
                     }
                     helper.assertValueEqual(drive.provider.amount(COBBLE) + drive.provider.amount(DIRT), 0L,
                             "items in the drive after a refused payment");
                     helper.assertValueEqual(network.operations(), operations, "operations after a refused payment");
                     // Paid, then the root rolls back as if the caller had thrown.
                     buffer.load(POWER);
-                    helper.assertValueEqual(transfer.beginOperation(StackKey.Kind.ITEM), 64L, "budget");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ITEM), 64L, "budget");
                     try (Transaction root = Transaction.openRoot()) {
                         transfer.insert(COBBLE, 10, root);
-                        helper.assertTrue(transfer.finishOperation(StackKey.Kind.ITEM, 10, root), "not paid");
+                        helper.assertTrue(transfer.finishOperation(ResourceKinds.ITEM, 10, root), "not paid");
                     }
                     helper.assertValueEqual(drive.provider.amount(COBBLE), 0L, "cobblestone after the rollback");
                     helper.assertValueEqual(network.operations(), operations, "operations after the rollback");
                     helper.assertValueEqual(network.storedEnergy(), POWER, "FE after the rollback");
                     // Paid and committed: counted once.
-                    helper.assertValueEqual(transfer.beginOperation(StackKey.Kind.ITEM), 64L, "budget");
+                    helper.assertValueEqual(transfer.beginOperation(ResourceKinds.ITEM), 64L, "budget");
                     try (Transaction root = Transaction.openRoot()) {
                         transfer.insert(COBBLE, 10, root);
                         transfer.insert(DIRT, 10, root);
-                        helper.assertTrue(transfer.finishOperation(StackKey.Kind.ITEM, 20, root), "not paid");
+                        helper.assertTrue(transfer.finishOperation(ResourceKinds.ITEM, 20, root), "not paid");
                         root.commit();
                     }
                     helper.assertValueEqual(network.operations(), operations + 1, "operations after a commit");
@@ -290,7 +292,7 @@ public final class PortGameTests {
     private static void kindKeyTransfer(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
         PortBlockEntity port = port(helper, PortMode.IMPORT);
-        KindKey<?> cobble = StorageKeys.of(COBBLE);
+        KindKey<?> cobble = COBBLE;
         KindKey<?> energy = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
         CompoundTag raw = new CompoundTag();
         raw.putString(KindKey.KIND_FIELD, "maxtech_missing:essence");
@@ -340,7 +342,7 @@ public final class PortGameTests {
         PortFilter filter = port(helper, PortMode.IMPORT).filter();
         KindKey<?> birch = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
         KindKey<?> planks = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
-        KindKey<?> dirt = StorageKeys.of(DIRT);
+        KindKey<?> dirt = DIRT;
         KindKey<?> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
         KindKey<?> lava = StorageKeys.of(FluidKey.of(Fluids.LAVA));
         filter.setItem(0, new ItemStack(Items.OAK_LOG));
@@ -423,9 +425,9 @@ public final class PortGameTests {
         Item[] kinds = {Items.COBBLESTONE, Items.DIRT, Items.SAND, Items.GRAVEL, Items.STONE, Items.GRANITE,
                 Items.DIORITE, Items.ANDESITE, Items.OAK_LOG};
         for (Item kind : kinds) {
-            drive.provider.setDirect(ItemKey.of(kind), 4);
+            drive.provider.setDirect(StorageKeys.of(ItemKey.of(kind)), 4);
         }
-        drive.provider.setDirect(ItemKey.of(Items.BIRCH_LOG), 4);
+        drive.provider.setDirect(StorageKeys.of(ItemKey.of(Items.BIRCH_LOG)), 4);
         ChestBlockEntity chest = chest(helper);
         PortBlockEntity port = port(helper, PortMode.EXPORT);
         for (int i = 0; i < kinds.length; i++) {
@@ -438,9 +440,11 @@ public final class PortGameTests {
         }).thenIdle(40).thenExecute(() -> {
             for (Item kind : kinds) {
                 helper.assertValueEqual(count(chest, kind), 4, kind + " in the chest");
-                helper.assertValueEqual(drive.provider.amount(ItemKey.of(kind)), 0L, kind + " left in the drive");
+                helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(kind))), 0L,
+                        kind + " left in the drive");
             }
-            helper.assertValueEqual(drive.provider.amount(ItemKey.of(Items.BIRCH_LOG)), 4L, "birch outside the filter");
+            helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(Items.BIRCH_LOG))), 4L,
+                    "birch outside the filter");
             helper.assertValueEqual(NetworkGameTests.net(helper, drive).storedEnergy(), POWER - 3 * 4,
                     "FE after three operations");
         }).thenSucceed();
@@ -608,8 +612,10 @@ public final class PortGameTests {
         TestStorage.TestDevice drive = network(helper);
         helper.setBlock(INVENTORY, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
         port(helper, PortMode.IMPORT);
-        helper.startSequence().thenWaitUntil(() -> helper
-                .assertValueEqual(drive.provider.amount(FluidKey.of(Fluids.WATER)), 1000L, "water in the drive"))
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertValueEqual(drive.provider.amount(StorageKeys.of(FluidKey.of(Fluids.WATER))),
+                                1000L, "water in the drive"))
                 .thenExecute(() -> {
                     helper.assertBlockPresent(Blocks.CAULDRON, INVENTORY);
                     helper.assertValueEqual(NetworkGameTests.net(helper, drive).storedEnergy(), POWER - 4, "FE");

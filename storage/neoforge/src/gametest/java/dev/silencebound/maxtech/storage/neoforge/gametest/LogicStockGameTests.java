@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -28,6 +28,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerMenu;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,7 +58,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicStockGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String LABEL = "keeper";
 
     static {
@@ -104,7 +105,7 @@ public final class LogicStockGameTests {
     }
 
     private static StockRule rule(long keep, long restart, long batch) {
-        return StockRule.EMPTY.withKey(COBBLE).withKeep(keep).withRestart(restart).withBatch(batch);
+        return StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(keep).withRestart(restart).withBatch(batch);
     }
 
     private static NetworkState network(GameTestHelper helper, LogicControllerBlockEntity entity) {
@@ -126,7 +127,7 @@ public final class LogicStockGameTests {
         return i < 0 ? "" : trace.reason(i);
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -298,7 +299,7 @@ public final class LogicStockGameTests {
                     List<StockKeepingGameTests.Call> calls = StockKeepingGameTests.QUEUE.calls(network(helper, entity));
                     StockKeepingGameTests.Call call = calls.get(calls.size() - 1);
                     helper.assertTrue(call.taken(), "the third try is taken");
-                    NetworkGameTests.insert(network(helper, entity), call.request().stack(), call.request().amount());
+                    NetworkGameTests.insert(network(helper, entity), call.request().key(), call.request().amount());
                     call.done().accept(BackgroundCrafting.Outcome.DONE);
                 }).thenWaitUntil(() -> helper.assertValueEqual(notices(entity, "back"), 1L, "recovered")).thenIdle(5)
                 .thenExecute(() -> {
@@ -403,10 +404,10 @@ public final class LogicStockGameTests {
     private static void switchOffWhileJobRuns(GameTestHelper helper) {
         LogicControllerBlockEntity entity = LogicControllerGameTests.setUp(helper, "lst_running");
         StockKeeperBlockEntity keeper = keeper(helper);
-        StackKey dirt = ItemKey.of(Items.DIRT);
+        KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
         helper.startSequence().thenWaitUntil(() -> network(helper, entity)).thenExecute(() -> {
             keeper.worker().setRule(0, rule(10, 0, 0));
-            keeper.worker().setRule(1, rule(10, 0, 0).withKey(dirt));
+            keeper.worker().setRule(1, rule(10, 0, 0).withKey(Optional.of(dirt)));
         }).thenWaitUntil(() -> {
             helper.assertValueEqual(StockKeepingGameTests.QUEUE.calls(network(helper, entity)).size(), 2, "requests");
             helper.assertTrue(keeper.worker().outstanding(0) && keeper.worker().outstanding(1), "both jobs out");
@@ -415,7 +416,7 @@ public final class LogicStockGameTests {
             keeper.worker().setRule(1, keeper.worker().rule(1).withSwitchedOff(true));
             helper.assertTrue(keeper.worker().outstanding(0), "the job still counts for the rule");
             for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
-                if (call.request().stack().equals(COBBLE)) {
+                if (call.request().key().equals(COBBLE)) {
                     NetworkGameTests.insert(network(helper, entity), COBBLE, call.request().amount());
                     call.done().accept(BackgroundCrafting.Outcome.DONE);
                 } else {

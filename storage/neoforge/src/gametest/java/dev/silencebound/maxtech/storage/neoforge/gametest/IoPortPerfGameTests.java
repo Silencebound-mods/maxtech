@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -13,6 +13,7 @@ import dev.silencebound.maxtech.storage.cell.CellInventory;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.ioport.IoPortBlockEntity;
 import dev.silencebound.maxtech.storage.ioport.IoPortContent;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,8 +40,9 @@ public final class IoPortPerfGameTests {
     private static final int PORTS = 16;
     private static final int STORES = 4;
     private static final long PER_KIND = 4_000;
-    private static final List<StackKey> KINDS = List.of(ItemKey.of(Items.COBBLESTONE), ItemKey.of(Items.STONE),
-            ItemKey.of(Items.DIRT), ItemKey.of(Items.SAND));
+    private static final List<KindKey<?>> KINDS = List.of(StorageKeys.of(ItemKey.of(Items.COBBLESTONE)),
+            StorageKeys.of(ItemKey.of(Items.STONE)), StorageKeys.of(ItemKey.of(Items.DIRT)),
+            StorageKeys.of(ItemKey.of(Items.SAND)));
     private static final int TICKS = 10;
     /**
      * Batches the ports move before the measurement, so the JIT has compiled their path (cold, a batch took 0.5 ms).
@@ -138,7 +140,7 @@ public final class IoPortPerfGameTests {
                 if (cell == null) {
                     throw new GameTestAssertException("no cell mounted in an IO port");
                 }
-                for (StackKey kind : KINDS) {
+                for (KindKey<?> kind : KINDS) {
                     helper.assertValueEqual(CellGameTests.insert(cell, kind, PER_KIND), PER_KIND, "filled " + kind);
                 }
             }
@@ -164,7 +166,7 @@ public final class IoPortPerfGameTests {
     private static void assertAccounted(GameTestHelper helper, List<TestStorage.TestDevice> stores,
             List<IoPortBlockEntity> ports, long total) {
         long sum = 0;
-        for (StackKey kind : KINDS) {
+        for (KindKey<?> kind : KINDS) {
             for (TestStorage.TestDevice store : stores) {
                 sum += store.provider.amount(kind);
             }

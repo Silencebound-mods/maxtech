@@ -218,7 +218,7 @@ public final class TaskFeed implements RowFeed, KeyListener, JobEvents.DoneWatch
     public static long progress(NetworkState network, Task task) {
         TaskGoal goal = task.goal();
         return switch (goal.kind()) {
-            case ITEM_COUNT -> goal.item().map(item -> network.contents().amount(ItemKey.of(item))).orElse(0L);
+            case ITEM_COUNT -> goal.item().map(item -> network.amount(network.kindKey(ItemKey.of(item)))).orElse(0L);
             case CRAFTED -> task.progress();
             case LABEL_COUNT -> network.labels().devices(goal.target()).size();
             case RESEARCH -> TaskBoards.researched(network, goal) ? 1 : 0;

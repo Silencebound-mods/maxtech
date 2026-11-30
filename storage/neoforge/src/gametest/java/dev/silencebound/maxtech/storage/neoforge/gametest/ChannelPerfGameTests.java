@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.network.NetworkGraph;
 import dev.silencebound.maxtech.lib.api.network.NetworkManager;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.creative.CreativeEnergyContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import java.util.ArrayList;
@@ -57,7 +58,7 @@ public final class ChannelPerfGameTests {
     private static final int FIRST_COLUMN = 45;
     private static final int LAST_COLUMN = 53;
     private static final int[] DEVICE_ROWS = {15, 30, 45, 60, 75, 90};
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         TestStorage.init();

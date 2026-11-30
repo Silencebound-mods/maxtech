@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ControllerTelemetryGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String RECORDS = "controller_telemetry_records";
     private static final String BOUNDED = "controller_telemetry_memory_bounded";
 
@@ -80,7 +80,7 @@ public final class ControllerTelemetryGameTests {
                 helper.assertValueEqual(device.energyInput().insert(800, transaction), 800, "FE in");
                 transaction.commit();
             }
-            helper.assertTrue(history(helper, core).track(StorageKeys.of(COBBLE)), "tracked");
+            helper.assertTrue(history(helper, core).track(COBBLE), "tracked");
             NetworkState network = NetworkGameTests.state(helper, core);
             helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 64), 64L, "insert");
             helper.assertValueEqual(NetworkGameTests.insert(network, COBBLE, 64), 64L, "insert");
@@ -99,7 +99,7 @@ public final class ControllerTelemetryGameTests {
             helper.assertValueEqual(sum(values, count), 800L, "FE fed in");
             count = history.read(NetworkHistory.Series.ITEMS, values);
             helper.assertValueEqual(values[count - 1], 128L, "items now");
-            count = history.readKey(StorageKeys.of(COBBLE), values);
+            count = history.readKey(COBBLE, values);
             helper.assertValueEqual(values[count - 1], 128L, "tracked key now");
             helper.assertValueEqual(values[0], -1L, "before it was tracked");
             // Display screens get the same history: the newest stored-FE point is the newest sample.
@@ -125,11 +125,10 @@ public final class ControllerTelemetryGameTests {
             TelemetryRecorder recorder = new TelemetryRecorder(1, 8, 2);
             helper.assertValueEqual(recorder.bufferLongs(), (long) (NetworkHistory.Series.values().length + 2) * 8,
                     "longs held");
-            StackKey dirt = ItemKey.of(Items.DIRT);
-            StackKey stone = ItemKey.of(Items.STONE);
-            helper.assertTrue(recorder.track(StorageKeys.of(COBBLE)) && recorder.track(StorageKeys.of(dirt)),
-                    "two keys");
-            helper.assertTrue(!recorder.track(StorageKeys.of(stone)), "a third key is refused");
+            KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
+            KindKey<ItemKey> stone = StorageKeys.of(ItemKey.of(Items.STONE));
+            helper.assertTrue(recorder.track(COBBLE) && recorder.track(dirt), "two keys");
+            helper.assertTrue(!recorder.track(stone), "a third key is refused");
             for (int i = 0; i < 20; i++) {
                 NetworkGameTests.power(helper, core, 1);
                 recorder.sample(network, i);
@@ -141,9 +140,9 @@ public final class ControllerTelemetryGameTests {
             recorder.read(NetworkHistory.Series.ENERGY_STORED, stored);
             helper.assertValueEqual(stored[7] - stored[0], 7L, "the newest eight, oldest first");
             helper.assertValueEqual(recorder.lastSampleTime(), 19L, "last sample");
-            recorder.untrack(StorageKeys.of(dirt));
-            helper.assertValueEqual(recorder.readKey(StorageKeys.of(dirt), values), 0, "untracked key");
-            helper.assertTrue(recorder.track(StorageKeys.of(stone)), "room again");
+            recorder.untrack(dirt);
+            helper.assertValueEqual(recorder.readKey(dirt, values), 0, "untracked key");
+            helper.assertTrue(recorder.track(stone), "room again");
             helper.assertValueEqual(recorder.trackedKeys(), 2, "two keys");
         }).thenSucceed();
     }

@@ -14,6 +14,7 @@ import dev.silencebound.maxtech.storage.display.DisplayPanelBlockEntity;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -177,11 +178,11 @@ final class ShowcaseExtras {
     static BlockPos script(Showcase.Pad pad) {
         BlockPos controller = pad.hub(13);
         drive(pad, 3, "holds the items");
-        pad.stock(controller, ItemKey.of(Items.COBBLESTONE), 500);
-        pad.stock(controller, ItemKey.of(Items.IRON_INGOT), 128);
-        pad.stock(controller, ItemKey.of(Items.REDSTONE), 150);
-        pad.stock(controller, ItemKey.of(Items.DIAMOND), 12);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 500);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 128);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.REDSTONE)), 150);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.DIAMOND)), 12);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 256);
         loop(pad, 6, Items.COBBLESTONE, "Cobblestone loop");
         loop(pad, 10, Items.IRON_INGOT, "Iron loop");
         BlockPos first = wall(pad, 4, 10, 7, 4, true);
@@ -226,7 +227,7 @@ final class ShowcaseExtras {
             furnace.setItem(1, new ItemStack(Items.COAL, 64));
         }
         pad.label(9, 2, "Pattern provider", "raw iron to ingots");
-        pad.stock(controller, ItemKey.of(Items.RAW_IRON), 5);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 5);
         BlockPos blockers = wall(pad, 4, 10, 4, 3, true);
         show(pad, blockers, DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_BLOCKERS));
         pad.labelAt(4, 4, 10, 4, "Blockers", "what the job waits for");
@@ -245,7 +246,7 @@ final class ShowcaseExtras {
                 || network.patterns().providerCount() == 0) {
             return false;
         }
-        CraftingPlanner.Result plan = CraftingPlanner.planNow(network, ItemKey.of(Items.IRON_INGOT), 8);
+        CraftingPlanner.Result plan = CraftingPlanner.planNow(network, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 8);
         JobQueue.Submission sent = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
         if (sent.job().isEmpty()) {
@@ -261,9 +262,9 @@ final class ShowcaseExtras {
     static BlockPos create(Showcase.Pad pad) {
         BlockPos controller = pad.hub(10);
         drive(pad, 3, "holds the items");
-        pad.stock(controller, ItemKey.of(Items.COBBLESTONE), 500);
-        pad.stock(controller, ItemKey.of(Items.IRON_INGOT), 128);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 256);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 500);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 128);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 256);
         Optional<Block> link = block(MaxtechStorage.id("network_stock_link"));
         Optional<Block> packager = block(PACKAGER);
         Optional<Block> createLink = block(STOCK_LINK);
@@ -320,9 +321,9 @@ final class ShowcaseExtras {
     static BlockPos builders(Showcase.Pad pad) {
         BlockPos controller = pad.hub(10);
         drive(pad, 3, "holds the blocks");
-        pad.stock(controller, ItemKey.of(Items.STONE_BRICKS), 1_000);
-        pad.stock(controller, ItemKey.of(Items.OAK_PLANKS), 1_000);
-        pad.stock(controller, ItemKey.of(Items.GLASS), 256);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.STONE_BRICKS)), 1_000);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 1_000);
+        pad.stock(controller, StorageKeys.of(ItemKey.of(Items.GLASS)), 256);
         GlobalPos link = GlobalPos.of(pad.level.dimension(), controller);
         ItemStack[] stacks = new ItemStack[3];
         int count = 0;

@@ -4,8 +4,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
-import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 // PLATFORM-LEAK: every network transfer runs in NeoForge's transfer transaction (PRD 7.2, cache is a view).
 import dev.silencebound.maxtech.lib.shim.transfer.resource.Resource;
 // PLATFORM-LEAK: see above.
@@ -73,11 +71,6 @@ public interface StorageTransfer {
         return network().kindKey(key);
     }
 
-    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; for the GameTests until KindKey part e2. */
-    default long insert(StackKey key, long amount, TransactionContext transaction) {
-        return insert(StorageKeys.of(key), amount, transaction);
-    }
-
     /**
      * Takes up to {@code amount} of {@code key}, capped at one batch, out of the network's providers as part of
      * {@code transaction}, and returns how much came out. One operation when anything moved; a refused or empty
@@ -85,11 +78,6 @@ public interface StorageTransfer {
      * {@link #insert(KindKey, long, TransactionContext)}.
      */
     long extract(KindKey<?> key, long amount, TransactionContext transaction);
-
-    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; for the GameTests until KindKey part e2. */
-    default long extract(StackKey key, long amount, TransactionContext transaction) {
-        return extract(StorageKeys.of(key), amount, transaction);
-    }
 
     /**
      * Opens one operation over several keys of {@code kind} (M7E: a port taking mixed slots pays one operation per
@@ -102,11 +90,6 @@ public interface StorageTransfer {
      */
     long beginOperation(ResourceKind<?> kind);
 
-    /** {@link #beginOperation(ResourceKind)} for a stack kind; for the GameTests until KindKey part e2. */
-    default long beginOperation(StackKey.Kind kind) {
-        return beginOperation(kind == StackKey.Kind.FLUID ? ResourceKinds.FLUID : ResourceKinds.ITEM);
-    }
-
     /**
      * Closes the operation {@link #beginOperation} opened and pays for {@code moved}, the total its moves kept, as one
      * operation inside {@code transaction}; the network counts the operation only once the root transaction commits.
@@ -115,14 +98,6 @@ public interface StorageTransfer {
      * {@code finally}, so an exception still closes the operation; the root then rolls back and nothing is counted.
      */
     boolean finishOperation(ResourceKind<?> kind, long moved, TransactionContext transaction);
-
-    /**
-     * {@link #finishOperation(ResourceKind, long, TransactionContext)} for a stack kind; for the GameTests until e2.
-     */
-    default boolean finishOperation(StackKey.Kind kind, long moved, TransactionContext transaction) {
-        return finishOperation(kind == StackKey.Kind.FLUID ? ResourceKinds.FLUID : ResourceKinds.ITEM, moved,
-                transaction);
-    }
 
     /**
      * Ticks to wait before an operation can pass again: 0 when {@link #canOperate()}, 10 when the network is not

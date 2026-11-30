@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -70,7 +70,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class WorkbenchGameTests {
     private static final BlockPos BENCH = new BlockPos(1, 1, 1);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String RESEARCH_TEST = "workbench_research_gates";
 
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
@@ -242,7 +242,7 @@ public final class WorkbenchGameTests {
         menu.setCarried(ItemStack.EMPTY);
         CellFilter filter = CellGameTests.data(helper, menu.cell()).filter();
         helper.assertValueEqual(filter.entries().size(), 2, "entries");
-        helper.assertValueEqual(filter.entries().get(0).key(), StorageKeys.of(COBBLE), "first entry");
+        helper.assertValueEqual(filter.entries().get(0).key(), COBBLE, "first entry");
         helper.assertValueEqual(filter.entries().get(1).key().kind(), ResourceKinds.FLUID, "bucket names its fluid");
         click(menu, player, CellWorkbenchMenu.FIRST_FILTER, 1);
         helper.assertTrue(CellGameTests.data(helper, menu.cell()).filter().entries().get(0).tag().isPresent(),
@@ -416,8 +416,8 @@ public final class WorkbenchGameTests {
         });
         helper.assertTrue(PortableCellSource.open(player, InteractionHand.MAIN_HAND) == null, "opened twice");
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertValueEqual(source.insert(StorageKeys.of(COBBLE), 100, transaction), 100L, "stored");
-            helper.assertValueEqual(source.extract(StorageKeys.of(COBBLE), 10, transaction), 10L, "taken");
+            helper.assertValueEqual(source.insert(COBBLE, 100, transaction), 100L, "stored");
+            helper.assertValueEqual(source.extract(COBBLE, 10, transaction), 10L, "taken");
             transaction.commit();
         }
         helper.assertValueEqual(PortableCellItem.energy(held), 5_000 - 4 - 4, "battery after two operations");
@@ -436,15 +436,14 @@ public final class WorkbenchGameTests {
             transaction.commit();
         }
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertValueEqual(source.insert(StorageKeys.of(COBBLE), 10, transaction), 10L,
-                    "stored after charging");
+            helper.assertValueEqual(source.insert(COBBLE, 10, transaction), 10L, "stored after charging");
             transaction.commit();
         }
         held = player.getMainHandItem();
         helper.assertValueEqual(PortableCellItem.energy(held), 5_000 - 4 - 4 + 1_000 - 4,
                 "battery keeps the charge added while open");
         try (Transaction transaction = Transaction.openRoot()) {
-            source.extract(StorageKeys.of(COBBLE), 10, transaction);
+            source.extract(COBBLE, 10, transaction);
         }
         helper.assertValueEqual(PortableCellItem.energy(held), 5_988, "battery after a rolled-back extract");
         menu.removed(player);
@@ -459,7 +458,7 @@ public final class WorkbenchGameTests {
         }
         helper.assertValueEqual(empty.cell().amount(COBBLE), 100L, "contents after reopening");
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertValueEqual(empty.extract(StorageKeys.of(COBBLE), 10, transaction), 0L, "taken without energy");
+            helper.assertValueEqual(empty.extract(COBBLE, 10, transaction), 0L, "taken without energy");
         }
         // The stack leaves the hand: the source is no longer valid, and the closing menu lets go of the cell.
         TerminalMenu second = TerminalMenu.server(2, player.getInventory(), empty, update -> {

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -60,8 +60,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class CraftingStatusGameTests {
-    private static final StackKey RAW_IRON = ItemKey.of(Items.RAW_IRON);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
+    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
     private static final DisplaySettings PANEL = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_STATUS);
     private static final String[] NAMES = {"crafting_status_rows", "crafting_status_unwatched",
             "crafting_blockers_missing", "crafting_blockers_stuck_steps", "crafting_detail_pick",
@@ -294,12 +294,11 @@ public final class CraftingStatusGameTests {
     private static void pick(GameTestHelper helper) {
         helper.assertTrue(Objects.equals(CraftingDetail.pick(List.of(), null), null), "no jobs");
         CraftingJob oldIron = fake(IRON, JobState.RUNNING, 10);
-        CraftingJob newGold = fake(ItemKey.of(Items.GOLD_INGOT), JobState.RUNNING, 20);
-        CraftingJob newestPlanned = fake(ItemKey.of(Items.COPPER_INGOT), JobState.PLANNED, 30);
+        CraftingJob newGold = fake(StorageKeys.of(ItemKey.of(Items.GOLD_INGOT)), JobState.RUNNING, 20);
+        CraftingJob newestPlanned = fake(StorageKeys.of(ItemKey.of(Items.COPPER_INGOT)), JobState.PLANNED, 30);
         CraftingJob newerIron = fake(IRON, JobState.PARTIAL, 25);
         List<CraftingJob> jobs = List.of(oldIron, newGold, newestPlanned, newerIron);
-        helper.assertTrue(Objects.equals(CraftingDetail.pick(jobs, StorageKeys.of(IRON)), newerIron),
-                "the newest job for the pick");
+        helper.assertTrue(Objects.equals(CraftingDetail.pick(jobs, IRON), newerIron), "the newest job for the pick");
         helper.assertTrue(Objects.equals(CraftingDetail.pick(jobs, null), newGold), "no pick: the newest running job");
         helper.assertTrue(Objects.equals(CraftingDetail.pick(jobs, StorageKeys.of(ItemKey.of(Items.DIAMOND))), newGold),
                 "a pick without a job falls back to the newest running one");
@@ -310,9 +309,8 @@ public final class CraftingStatusGameTests {
         helper.succeed();
     }
 
-    private static CraftingJob fake(StackKey key, JobState state, long created) {
-        return new CraftingJob(UUID.randomUUID(), Optional.empty(), StorageKeys.of(key), 1, List.of(), List.of(), state,
-                created);
+    private static CraftingJob fake(KindKey<?> key, JobState state, long created) {
+        return new CraftingJob(UUID.randomUUID(), Optional.empty(), key, 1, List.of(), List.of(), state, created);
     }
 
     /**

@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -23,6 +22,7 @@ import dev.silencebound.maxtech.storage.controller.ControllerContent;
 import dev.silencebound.maxtech.storage.drive.DriveBlockEntity;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlock;
 import dev.silencebound.maxtech.storage.terminal.TerminalBlockEntity;
@@ -79,9 +79,9 @@ public final class TerminalGameTests {
     private static final String[] NAMES = {"terminal_sync_dump_and_deltas", "terminal_withdraw_and_deposit",
             "terminal_access_refused", "terminal_dump_batched_by_bytes", "terminal_recipe", "terminal_with_drive",
             "terminal_links_except_front"};
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey STONE = ItemKey.of(Items.STONE);
-    private static final StackKey EMERALD = ItemKey.of(Items.EMERALD);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> STONE = StorageKeys.of(ItemKey.of(Items.STONE));
+    private static final KindKey<ItemKey> EMERALD = StorageKeys.of(ItemKey.of(Items.EMERALD));
     private static final FluidKey WATER = FluidKey.of(Fluids.WATER);
     private static final Registrar<Consumer<GameTestHelper>> FUNCTIONS = Registrars.create(MaxtechStorage.MOD_ID,
             GameTestRegistries.TEST_FUNCTION);
@@ -220,7 +220,7 @@ public final class TerminalGameTests {
             helper.assertValueEqual(client.count(network.contents().keyId(COBBLE)), 65L, "the last cobblestone count");
             helper.assertValueEqual(client.count(network.contents().keyId(STONE)), 7L, "stone");
         }).thenExecute(() -> NetworkGameTests.device(helper, NetworkGameTests.at(4)).provider
-                .setDirect(ItemKey.of(Items.DIAMOND), 3))
+                .setDirect(StorageKeys.of(ItemKey.of(Items.DIAMOND)), 3))
                 .thenWaitUntil(() -> helper.assertTrue(net(terminal).deviceCount() == 5, "the new drive joined"))
                 .thenIdle(6).thenExecute(() -> {
                     before[0] = net(terminal);
@@ -238,7 +238,7 @@ public final class TerminalGameTests {
                     ClientSyncedList<KindKey<?>> client = replay(helper, sent);
                     NetworkState network = net(terminal);
                     helper.assertValueEqual(client.size(), 1, "keys on the client after the split");
-                    int diamond = network.contents().keyId(ItemKey.of(Items.DIAMOND));
+                    int diamond = network.contents().keyId(StorageKeys.of(ItemKey.of(Items.DIAMOND)));
                     helper.assertValueEqual(client.count(diamond), 3L, "the diamonds the terminal's part holds");
                     helper.assertValueEqual(terminal.openMenus(), 1, "the menu still watches");
                     for (int x = 6; x <= 9; x++) {
@@ -279,12 +279,12 @@ public final class TerminalGameTests {
         helper.startSequence().thenWaitUntil(() -> net(terminal)).thenExecute(() -> {
             NetworkState network = net(terminal);
             NetworkGameTests.insert(network, COBBLE, 100);
-            NetworkGameTests.insert(network, WATER, 3000);
+            NetworkGameTests.insert(network, StorageKeys.of(WATER), 3000);
             TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, update -> {
             });
             player.containerMenu = menu;
             int cobble = network.contents().keyId(COBBLE);
-            int water = network.contents().keyId(WATER);
+            int water = network.contents().keyId(StorageKeys.of(WATER));
             helper.assertTrue(click(menu, player, TerminalAction.Kind.TAKE_STACK, cobble), "take a stack");
             expect(helper, menu, network, 64, 36, "a stack");
             helper.assertFalse(click(menu, player, TerminalAction.Kind.TAKE_ONE, cobble), "take onto a full cursor");
@@ -320,11 +320,12 @@ public final class TerminalGameTests {
             menu.setCarried(new ItemStack(Items.BUCKET));
             helper.assertTrue(click(menu, player, TerminalAction.Kind.FILL_CONTAINER, water), "fill");
             helper.assertTrue(menu.getCarried().is(Items.WATER_BUCKET), "a water bucket, was " + menu.getCarried());
-            helper.assertValueEqual(network.contents().amount(WATER), 2000L, "a bucket left");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(WATER)), 2000L, "a bucket left");
             helper.assertTrue(click(menu, player, TerminalAction.Kind.DEPOSIT_ONE, -1), "empty");
             helper.assertTrue(menu.getCarried().is(Items.BUCKET), "the empty bucket back");
-            helper.assertValueEqual(network.contents().amount(WATER), 3000L, "the water back");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.BUCKET)), 0L, "the bucket not stored");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(WATER)), 3000L, "the water back");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.BUCKET))), 0L,
+                    "the bucket not stored");
         }).thenSucceed();
     }
 
@@ -424,7 +425,7 @@ public final class TerminalGameTests {
                 }
                 ItemStack paper = new ItemStack(Items.PAPER);
                 paper.set(DataComponents.LORE, new ItemLore(lines));
-                drive(helper, 2).provider.setDirect(ItemKey.of(paper), 1);
+                drive(helper, 2).provider.setDirect(StorageKeys.of(ItemKey.of(paper)), 1);
             }
             TerminalMenu menu = TerminalMenu.server(1, player.getInventory(), terminal, sent::add);
             click(menu, player, TerminalAction.Kind.REFRESH, -1);

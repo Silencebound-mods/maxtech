@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.provider;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -36,32 +35,6 @@ public final class CraftingDispatcher {
     public static int dispatch(NetworkState network, CraftingPattern pattern, int crafts,
             Object2LongMap<KindKey<?>> inputs) {
         return dispatch(network, pattern, crafts, inputs, StorageServerConfig.CRAFTING_DISPATCH_STRATEGY.get());
-    }
-
-    /**
-     * {@link #dispatch(NetworkState, CraftingPattern, int, Object2LongMap)} for inputs keyed by stack keys, which it
-     * looks up as the network's kind keys; what was handed over is taken out of {@code inputs} the same way. An adapter
-     * for the GameTests until KindKey part e2; allocates one map per call.
-     */
-    public static int dispatchStacks(NetworkState network, CraftingPattern pattern, int crafts,
-            Object2LongMap<StackKey> inputs) {
-        Object2LongOpenHashMap<KindKey<?>> kinds = new Object2LongOpenHashMap<>(inputs.size());
-        for (Object2LongMap.Entry<StackKey> entry : inputs.object2LongEntrySet()) {
-            kinds.put(network.kindKey(entry.getKey()), entry.getLongValue());
-        }
-        int sent = dispatch(network, pattern, crafts, kinds);
-        if (sent > 0) {
-            for (var it = inputs.object2LongEntrySet().iterator(); it.hasNext();) {
-                Object2LongMap.Entry<StackKey> entry = it.next();
-                long left = kinds.getLong(network.kindKey(entry.getKey()));
-                if (left > 0) {
-                    entry.setValue(left);
-                } else {
-                    it.remove();
-                }
-            }
-        }
-        return sent;
     }
 
     /**

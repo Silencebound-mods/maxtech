@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -52,9 +52,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class ProductionStatsGameTests {
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 2, Optional.empty(), false)),
             List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
@@ -154,9 +154,9 @@ public final class ProductionStatsGameTests {
                     helper.assertTrue(cpu.perMinute() > 0, "the CPU moved items");
                 }).thenExecute(() -> {
                     long now = helper.getLevel().getGameTime();
-                    helper.assertTrue(made[0].topIn(now).stream().anyMatch(top -> top.item().equals(PLANKS)),
+                    helper.assertTrue(made[0].topIn(now).stream().anyMatch(top -> top.item().equals(PLANKS.key())),
                             "planks came in");
-                    helper.assertTrue(made[0].topOut(now).stream().anyMatch(top -> top.item().equals(PLANKS)),
+                    helper.assertTrue(made[0].topOut(now).stream().anyMatch(top -> top.item().equals(PLANKS.key())),
                             "the CPU took planks out");
                     helper.assertTrue(made[0].totalIn(now) > 0 && made[0].totalOut(now) > 0, "totals count");
                 }).thenSucceed();
@@ -187,10 +187,10 @@ public final class ProductionStatsGameTests {
             ProductionStats stats = ProductionStats.of(network);
             stats.crafted(cpu.nodePos(), 600);
             stats.stocked(keeper.nodePos(), 300);
-            stats.itemsMoved(StorageKeys.of(STICK), 120, first);
-            stats.itemsMoved(StorageKeys.of(STICK), -60, second);
-            stats.itemsMoved(StorageKeys.of(STICK), 999, plain);
-            stats.itemsMoved(StorageKeys.of(STICK), 50, null);
+            stats.itemsMoved(STICK, 120, first);
+            stats.itemsMoved(STICK, -60, second);
+            stats.itemsMoved(STICK, 999, plain);
+            stats.itemsMoved(STICK, 50, null);
             stats.itemsMoved(StorageKeys.of(FluidKey.of(Fluids.WATER)), 1000, first);
             long now = helper.getLevel().getGameTime();
             List<ProductionStats.Line> lines = stats.groups(now);
@@ -201,9 +201,10 @@ public final class ProductionStatsGameTests {
             helper.assertTrue(line(lines, ProductionStats.Kind.CPU).perMinute() >= 550, "CPU rate");
             helper.assertTrue(line(lines, ProductionStats.Kind.STOCK_KEEPER).perMinute() >= 275, "keeper rate");
             helper.assertTrue(lines.getFirst().kind() == ProductionStats.Kind.CPU, "the busiest group comes first");
-            helper.assertTrue(stats.topIn(now).getFirst().item().equals(STICK), "sticks come in");
+            helper.assertTrue(stats.topIn(now).getFirst().item().equals(STICK.key()), "sticks come in");
             helper.assertValueEqual(stats.topIn(now).size(), 1, "only sticks come in: fluids do not count");
-            helper.assertTrue(stats.topOut(now).stream().anyMatch(top -> top.item().equals(STICK)), "sticks go out");
+            helper.assertTrue(stats.topOut(now).stream().anyMatch(top -> top.item().equals(STICK.key())),
+                    "sticks go out");
         }).thenSucceed();
     }
 
@@ -222,7 +223,7 @@ public final class ProductionStatsGameTests {
             helper.assertTrue(panel.worker().feed() instanceof ProductionFeed, "the panel has a production feed");
             NetworkState network = net(controller);
             ProductionStats.of(network).crafted(cpu.nodePos(), 240);
-            ProductionStats.of(network).itemsMoved(StorageKeys.of(COBBLE), -120, null);
+            ProductionStats.of(network).itemsMoved(COBBLE, -120, null);
             ScreenRows rows = feed(panel).rows(network, helper.getLevel().getGameTime());
             helper.assertTrue(rows.rows().size() >= 3, "a CPU, a header and an item: " + rows.rows().size());
             helper.assertTrue(rows.rows().getFirst().tone() == ScreenRows.GOOD, "the CPU works");

@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.content.ContentToggle;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -457,7 +457,8 @@ public final class SignalGameTests {
                             helper.absolutePos(new BlockPos(30, 1, 3)).asLong(), "far antenna's route after unpairing");
                     helper.assertValueEqual(network.segmentCapacity(farPos), 8, "cable width after unpairing");
                     helper.assertTrue(network.zone(device.getBlockPos().asLong()) >= 0, "device lost its zone");
-                    helper.assertValueEqual(NetworkGameTests.insert(network, ItemKey.of(Items.COBBLESTONE), 5), 5L,
+                    helper.assertValueEqual(
+                            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 5), 5L,
                             "stored after unpairing");
                 }).thenSucceed();
     }
@@ -519,7 +520,7 @@ public final class SignalGameTests {
         terminal.set(ModDataComponents.WIRELESS_LINK.get(), GlobalPos.of(level.dimension(), helper.absolutePos(core)));
         player.setItemInHand(InteractionHand.MAIN_HAND, terminal);
         player.setPos(helper.absolutePos(core).getCenter());
-        StackKey cobble = ItemKey.of(Items.COBBLESTONE);
+        KindKey<ItemKey> cobble = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
         helper.startSequence().thenWaitUntil(() -> {
             helper.assertValueEqual(coreEntity(helper, core).services(NetworkService.WIRELESS_ACCESS), 1,
                     "mount active");
@@ -551,19 +552,17 @@ public final class SignalGameTests {
                 throw new GameTestAssertException("charged terminal did not open");
             }
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(source.insert(StorageKeys.of(cobble), 10, transaction), 10L, "stored");
+                helper.assertValueEqual(source.insert(cobble, 10, transaction), 10L, "stored");
                 transaction.commit();
             }
             helper.assertValueEqual(WirelessTerminalItem.energy(player.getMainHandItem()), 1_950, "after one insert");
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(source.extract(StorageKeys.of(cobble), 4, transaction), 4L,
-                        "simulated extract");
+                helper.assertValueEqual(source.extract(cobble, 4, transaction), 4L, "simulated extract");
             }
             helper.assertValueEqual(WirelessTerminalItem.energy(player.getMainHandItem()), 1_950, "after a rollback");
             player.getMainHandItem().set(ModDataComponents.WIRELESS_ENERGY.get(), 40);
             try (Transaction transaction = Transaction.openRoot()) {
-                helper.assertValueEqual(source.extract(StorageKeys.of(cobble), 4, transaction), 0L,
-                        "taken without the FE");
+                helper.assertValueEqual(source.extract(cobble, 4, transaction), 0L, "taken without the FE");
                 transaction.commit();
             }
             helper.assertValueEqual(source.status(TerminalMenu.STATUS), TerminalStatus.NO_POWER.index(),

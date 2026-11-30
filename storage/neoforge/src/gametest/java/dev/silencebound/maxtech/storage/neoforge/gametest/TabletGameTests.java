@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.crafting.job.CraftingJobs;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
@@ -71,7 +72,7 @@ public final class TabletGameTests {
             "tablet_without_power_or_rights", "tablet_request_missing", "tablet_request_plans_job",
             "tablet_planned_jobs_bounded"};
     private static final BlockPos CORE = new BlockPos(5, 1, 2);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
     private static final int COST = 50;
 
     static {
@@ -345,7 +346,7 @@ public final class TabletGameTests {
     }
 
     /** The recorded outcome of a stand-in requester. */
-    private record Request(StackKey key, long amount) {
+    private record Request(KindKey<?> key, long amount) {
     }
 
     /**
@@ -355,7 +356,7 @@ public final class TabletGameTests {
      */
     private static void requestMissing(GameTestHelper helper) {
         CraftingPattern logsToPlanks = pattern(Items.OAK_PLANKS, 4,
-                new PatternIngredient.Exact(ItemKey.of(Items.OAK_LOG)));
+                new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.OAK_LOG))));
         CraftingTestContent.Host host = network(helper, List.of(logsToPlanks));
         ServerPlayer player = researched(helper, "tablet_request");
         ServerPlayer depositor = researched(helper, "tablet_request_deposit");
@@ -367,7 +368,8 @@ public final class TabletGameTests {
         TabletRequests.Requester previous = TabletRequests.requester();
         BlockPos module = CORE.above();
         helper.startSequence().thenWaitUntil(() -> joined(helper, host)).thenExecute(() -> {
-            TabletRequests.use((who, network, level, key, amount) -> requests.add(new Request(key, amount)));
+            TabletRequests
+                    .use((who, network, level, key, amount) -> requests.add(new Request(StorageKeys.of(key), amount)));
             CraftingTabletMenu menu = CraftingTabletMenu.server(1, player.getInventory(), access(player));
             helper.assertTrue(!menu.clickMenuButton(player, CraftingTabletMenu.REQUEST), "nothing asked for yet");
             helper.assertTrue(requests.isEmpty(), "no request without a recipe");
@@ -410,7 +412,8 @@ public final class TabletGameTests {
     private static CraftingPattern pattern(Item output, int count, PatternIngredient input) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
                 List.of(new PatternInput(input, 1, Optional.empty(), false)),
-                List.of(new PatternOutput(ItemKey.of(output), count, 1f)), Optional.empty(), Optional.empty());
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(output)), count, 1f)), Optional.empty(),
+                Optional.empty());
     }
 
     /**
@@ -419,7 +422,7 @@ public final class TabletGameTests {
      */
     private static void requestPlansJob(GameTestHelper helper) {
         CraftingPattern logsToPlanks = pattern(Items.OAK_PLANKS, 4,
-                new PatternIngredient.Exact(ItemKey.of(Items.OAK_LOG)));
+                new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.OAK_LOG))));
         CraftingTestContent.Host host = network(helper, List.of(logsToPlanks));
         ServerPlayer player = researched(helper, "tablet_plans");
         player.setItemInHand(InteractionHand.MAIN_HAND, tablet(helper, 10_000));
@@ -427,7 +430,7 @@ public final class TabletGameTests {
         TabletRequests.use(TabletRequests::planned);
         CraftingTabletMenu[] menu = new CraftingTabletMenu[1];
         helper.startSequence().thenWaitUntil(() -> joined(helper, host)).thenExecute(() -> {
-            NetworkGameTests.insert(joined(helper, host), ItemKey.of(Items.OAK_LOG), 1);
+            NetworkGameTests.insert(joined(helper, host), StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 1);
             menu[0] = CraftingTabletMenu.server(1, player.getInventory(), access(player));
             menu[0].receiveRecipe(player, tableCells(Items.OAK_PLANKS), false);
             helper.assertTrue(menu[0].clickMenuButton(player, CraftingTabletMenu.REQUEST), "requested");
@@ -436,16 +439,16 @@ public final class TabletGameTests {
             if (job == null) {
                 throw new GameTestAssertException("no planned job yet");
             }
-            helper.assertValueEqual(job.key().key(), PLANKS, "the job crafts planks");
+            helper.assertValueEqual(job.key(), PLANKS, "the job crafts planks");
             helper.assertValueEqual(job.amount(), 4L, "four planks");
             helper.assertValueEqual(job.requester(), Optional.of(player.getUUID()), "for the player");
         }).thenExecute(() -> menu[0].removed(player)).thenSucceed();
     }
 
-    private static int plannedJobs(GameTestHelper helper, ServerPlayer player, @Nullable StackKey key) {
+    private static int plannedJobs(GameTestHelper helper, ServerPlayer player, @Nullable KindKey<?> key) {
         int count = 0;
         for (CraftingJob job : CraftingJobs.get(helper.getLevel()).all()) {
-            if (job.requester().equals(Optional.of(player.getUUID())) && (key == null || job.key().key().equals(key))) {
+            if (job.requester().equals(Optional.of(player.getUUID())) && (key == null || job.key().equals(key))) {
                 count++;
             }
         }
@@ -461,16 +464,16 @@ public final class TabletGameTests {
                 Items.OAK_DOOR};
         List<CraftingPattern> patterns = new ArrayList<>();
         for (Item output : outputs) {
-            patterns.add(pattern(output, 1, new PatternIngredient.Exact(ItemKey.of(Items.OAK_LOG))));
+            patterns.add(pattern(output, 1, new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.OAK_LOG)))));
         }
         CraftingTestContent.Host host = network(helper, patterns);
         ServerPlayer player = researched(helper, "tablet_bounded");
         player.setPos(helper.absolutePos(CORE).getCenter());
         helper.startSequence().thenWaitUntil(() -> joined(helper, host)).thenExecute(() -> {
             NetworkState network = joined(helper, host);
-            NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 100);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 100);
             for (int i = 0; i < 3; i++) {
-                TabletRequests.planned(player, network, helper.getLevel(), (ItemKey) PLANKS, 4);
+                TabletRequests.planned(player, network, helper.getLevel(), (ItemKey) PLANKS.key(), 4);
             }
         }).thenWaitUntil(() -> helper.assertTrue(plannedJobs(helper, player, PLANKS) > 0, "a plank job arrived"))
                 .thenIdle(10).thenExecute(() -> {

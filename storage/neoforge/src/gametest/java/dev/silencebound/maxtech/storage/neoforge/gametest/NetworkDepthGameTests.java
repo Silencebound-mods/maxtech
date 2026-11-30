@@ -8,7 +8,7 @@ import dev.silencebound.maxtech.lib.api.network.UnloadedChunkMode;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
@@ -31,6 +31,7 @@ import dev.silencebound.maxtech.storage.network.ChannelShortage;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.network.TeamCaps;
 import java.util.ArrayList;
@@ -67,7 +68,7 @@ import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class NetworkDepthGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String PATCH = "network_patch_cable_removal";
     private static final String TRUNCATE = "network_patch_unloaded_truncate";
     private static final String PAUSE = "network_patch_unloaded_pause";

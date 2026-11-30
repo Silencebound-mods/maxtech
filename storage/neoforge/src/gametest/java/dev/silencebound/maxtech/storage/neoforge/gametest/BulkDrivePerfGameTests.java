@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -10,6 +10,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -66,9 +67,9 @@ public final class BulkDrivePerfGameTests {
                 drives.add(BulkDriveGameTests.drive(helper, new BlockPos(1 + column, 1, 2 + row)));
             }
         }
-        List<StackKey> kinds = kinds(drives.size());
-        StackKey held = kinds.get(drives.size() / 2);
-        StackKey refused = ItemKey.of(Items.BARRIER);
+        List<KindKey<?>> kinds = kinds(drives.size());
+        KindKey<?> held = kinds.get(drives.size() / 2);
+        KindKey<ItemKey> refused = StorageKeys.of(ItemKey.of(Items.BARRIER));
         helper.startSequence().thenWaitUntil(() -> {
             for (BulkDriveBlockEntity drive : drives) {
                 if (drive.network() == null) {
@@ -111,21 +112,21 @@ public final class BulkDrivePerfGameTests {
 
     /** {@code count} distinct items, none of them air or a bulk drive. */
     @SuppressWarnings("ReferenceEquality") // items are registry singletons
-    private static List<StackKey> kinds(int count) {
-        List<StackKey> kinds = new ArrayList<>(count);
+    private static List<KindKey<?>> kinds(int count) {
+        List<KindKey<?>> kinds = new ArrayList<>(count);
         for (Item item : BuiltInRegistries.ITEM) {
             if (kinds.size() == count) {
                 break;
             }
             if (item != Items.AIR && item != Items.BARRIER && item != BulkContent.BULK_DRIVE.item().get()) {
-                kinds.add(ItemKey.of(item));
+                kinds.add(StorageKeys.of(ItemKey.of(item)));
             }
         }
         return kinds;
     }
 
     /** {@code count} one-item inserts of the held kind, then {@code count} of a kind no drive takes; nanoseconds. */
-    private static long[] run(NetworkState network, StackKey held, StackKey refused, int count) {
+    private static long[] run(NetworkState network, KindKey<?> held, KindKey<?> refused, int count) {
         long[] times = new long[2];
         long start = System.nanoTime();
         for (int i = 0; i < count; i++) {

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.dev;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.board.BoardContent;
@@ -35,6 +35,7 @@ import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.StorageMachineBlockEntity;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -103,7 +104,7 @@ public final class ShowcaseScenes {
     /** Ticks the monitoring scene's cobblestone count moves, inside the task patience of {@link Showcase}. */
     private static final int FEED_TICKS = 580;
     private static final int FEED_EVERY = 10;
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<?> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** The last origin of each scene per level, so {@code scene save} knows the region. */
     private static final Map<ServerLevel, Map<ShowcaseScene, BlockPos>> PLACED = Collections
             .synchronizedMap(new WeakHashMap<>());
@@ -434,23 +435,23 @@ public final class ShowcaseScenes {
         return new ItemStack[0];
     }
 
-    private record Stock(StackKey key, long amount) {
+    private record Stock(KindKey<?> key, long amount) {
     }
 
     private static Stock items(Item item, long amount) {
-        return new Stock(ItemKey.of(item), amount);
+        return new Stock(StorageKeys.of(ItemKey.of(item)), amount);
     }
 
     /** What each scene's network holds: enough variety for a terminal shot, and what its machines and jobs use. */
     private static List<Stock> stock(ShowcaseScene scene) {
         return switch (scene) {
-            case HALL ->
-                List.of(items(Items.COBBLESTONE, 20_000), items(Items.STONE, 4_000), items(Items.OAK_LOG, 1_500),
-                        items(Items.OAK_PLANKS, 3_000), items(Items.IRON_INGOT, 900), items(Items.GOLD_INGOT, 300),
-                        items(Items.COPPER_INGOT, 1_200), items(Items.REDSTONE, 2_000), items(Items.DIAMOND, 180),
-                        items(Items.EMERALD, 60), items(Items.LAPIS_LAZULI, 640), items(Items.COAL, 2_500),
-                        items(Items.GLASS, 800), items(Items.SAND, 1_500), items(Items.QUARTZ, 400),
-                        new Stock(FluidKey.of(Fluids.WATER), 64_000), new Stock(FluidKey.of(Fluids.LAVA), 16_000));
+            case HALL -> List.of(items(Items.COBBLESTONE, 20_000), items(Items.STONE, 4_000),
+                    items(Items.OAK_LOG, 1_500), items(Items.OAK_PLANKS, 3_000), items(Items.IRON_INGOT, 900),
+                    items(Items.GOLD_INGOT, 300), items(Items.COPPER_INGOT, 1_200), items(Items.REDSTONE, 2_000),
+                    items(Items.DIAMOND, 180), items(Items.EMERALD, 60), items(Items.LAPIS_LAZULI, 640),
+                    items(Items.COAL, 2_500), items(Items.GLASS, 800), items(Items.SAND, 1_500),
+                    items(Items.QUARTZ, 400), new Stock(StorageKeys.of(FluidKey.of(Fluids.WATER)), 64_000),
+                    new Stock(StorageKeys.of(FluidKey.of(Fluids.LAVA)), 16_000));
             case CRAFTING -> List.of(items(Items.RAW_IRON, 512), items(Items.OAK_PLANKS, 512), items(Items.COAL, 256),
                     items(Items.COBBLESTONE, 2_000), items(Items.IRON_INGOT, 32));
             case PROCESSING -> List.of(items(Items.COAL, 512), items(MaterialContent.SILICON.get(), 256),
@@ -480,12 +481,12 @@ public final class ShowcaseScenes {
             if (network == null || !network.isPowered() || Showcase.stockPending(level, network)) {
                 return false;
             }
-            submit(network, ItemKey.of(Items.IRON_INGOT), 64);
-            submit(network, ItemKey.of(Items.STICK), 64);
+            submit(network, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 64);
+            submit(network, StorageKeys.of(ItemKey.of(Items.STICK)), 64);
             return true;
         }
 
-        private void submit(NetworkState network, StackKey key, long amount) {
+        private void submit(NetworkState network, KindKey<?> key, long amount) {
             CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
             JobQueue.Submission submission = JobQueue.submit(network, controller.asLong(), plan,
                     JobQueue.Request.player(requester));

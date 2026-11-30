@@ -4,7 +4,7 @@ import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetwork;
 import dev.silencebound.maxtech.lib.api.energy.EnergyReadout;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.energy.EnergyLookups;
 import dev.silencebound.maxtech.lib.registry.ModDataComponents;
 import dev.silencebound.maxtech.lib.save.SaveFormat;
@@ -33,6 +33,7 @@ import dev.silencebound.maxtech.storage.machine.FuelGeneratorBlockEntity;
 import dev.silencebound.maxtech.storage.machine.MachineContent;
 import dev.silencebound.maxtech.storage.machine.MachineKind;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
@@ -71,7 +72,7 @@ public final class MuEnergyGameTests {
     private static final String MIGRATION = "mu_migration_once";
     private static final String EXPORT_OFF = "mu_export_off_sends_nothing";
     private static final String NO_CHANNEL = "mu_generator_feeds_full_ad_hoc_network";
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         TestStorage.init();

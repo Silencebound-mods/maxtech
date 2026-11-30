@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -69,9 +68,9 @@ public final class ProviderGameTests {
             "provider_strategy_split", "provider_no_dupe_emptied_machine", "provider_interface_delivery",
             "provider_item_keeps_patterns", "provider_assembler_energy", "provider_switched_off_by_logic",
             "provider_outputs_one_operation"};
-    private static final StackKey RAW_IRON = ItemKey.of(Items.RAW_IRON);
-    private static final StackKey COAL = ItemKey.of(Items.COAL);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
+    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
 
     static {
         TestStorage.init();
@@ -103,15 +102,15 @@ public final class ProviderGameTests {
         }
     }
 
-    private static PatternInput in(StackKey key, long amount) {
+    private static PatternInput in(KindKey<?> key, long amount) {
         return new PatternInput(new PatternIngredient.Exact(key), amount, Optional.empty(), false);
     }
 
-    private static PatternInput in(StackKey key, long amount, Direction face) {
+    private static PatternInput in(KindKey<?> key, long amount, Direction face) {
         return new PatternInput(new PatternIngredient.Exact(key), amount, Optional.of(face), false);
     }
 
-    private static CraftingPattern processing(List<PatternInput> inputs, StackKey output, long amount) {
+    private static CraftingPattern processing(List<PatternInput> inputs, KindKey<?> output, long amount) {
         return new CraftingPattern(CraftingPattern.Kind.PROCESSING, inputs,
                 List.of(new PatternOutput(output, amount, 1f)), Optional.empty(), Optional.empty());
     }
@@ -124,7 +123,7 @@ public final class ProviderGameTests {
     private static Object2LongOpenHashMap<KindKey<?>> inputs(Object... keysAndAmounts) {
         Object2LongOpenHashMap<KindKey<?>> map = new Object2LongOpenHashMap<>();
         for (int i = 0; i < keysAndAmounts.length; i += 2) {
-            map.addTo(StorageKeys.of((StackKey) keysAndAmounts[i]), ((Number) keysAndAmounts[i + 1]).longValue());
+            map.addTo((KindKey<?>) keysAndAmounts[i], ((Number) keysAndAmounts[i + 1]).longValue());
         }
         return map;
     }
@@ -176,7 +175,7 @@ public final class ProviderGameTests {
 
             @Override
             public void delivered(NetworkState network, KindKey<?> key, long amount) {
-                if (network == provider.network() && key.key().equals(IRON)) {
+                if (network == provider.network() && key.equals(IRON)) {
                     delivered[0] += amount;
                 }
             }
@@ -203,10 +202,12 @@ public final class ProviderGameTests {
 
     /** The ingredient goes in on top, bottles and blaze powder from the side. */
     private static void brewing(GameTestHelper helper) {
-        StackKey water = ItemKey.of(PotionContents.createItemStack(Items.POTION, Potions.WATER));
-        StackKey awkward = ItemKey.of(PotionContents.createItemStack(Items.POTION, Potions.AWKWARD));
-        StackKey wart = ItemKey.of(Items.NETHER_WART);
-        StackKey powder = ItemKey.of(Items.BLAZE_POWDER);
+        KindKey<ItemKey> water = StorageKeys
+                .of(ItemKey.of(PotionContents.createItemStack(Items.POTION, Potions.WATER)));
+        KindKey<ItemKey> awkward = StorageKeys
+                .of(ItemKey.of(PotionContents.createItemStack(Items.POTION, Potions.AWKWARD)));
+        KindKey<ItemKey> wart = StorageKeys.of(ItemKey.of(Items.NETHER_WART));
+        KindKey<ItemKey> powder = StorageKeys.of(ItemKey.of(Items.BLAZE_POWDER));
         CraftingPattern pattern = processing(List.of(in(wart, 1), in(water, 3), in(powder, 1)), awkward, 3);
         helper.setBlock(NetworkGameTests.at(4), Blocks.BREWING_STAND);
         PatternProviderBlockEntity provider = setUp(helper, List.of(pattern));
@@ -226,8 +227,8 @@ public final class ProviderGameTests {
 
     /** Water goes into the top tank; the lava comes back from the side the provider touches. */
     private static void fluidMachine(GameTestHelper helper) {
-        StackKey water = FluidKey.of(Fluids.WATER);
-        StackKey lava = FluidKey.of(Fluids.LAVA);
+        KindKey<FluidKey> water = StorageKeys.of(FluidKey.of(Fluids.WATER));
+        KindKey<FluidKey> lava = StorageKeys.of(FluidKey.of(Fluids.LAVA));
         CraftingPattern pattern = processing(List.of(in(water, 1000, Direction.UP)), lava, 1000);
         helper.setBlock(NetworkGameTests.at(4), ProviderTestContent.FLUID_MACHINE.get());
         PatternProviderBlockEntity provider = setUp(helper, List.of(pattern));
@@ -243,16 +244,16 @@ public final class ProviderGameTests {
 
     /** A cake from its recipe id: the grid is laid out from the recipe, and the three buckets come back. */
     private static void assembler(GameTestHelper helper) {
-        StackKey milk = ItemKey.of(Items.MILK_BUCKET);
-        StackKey sugar = ItemKey.of(Items.SUGAR);
-        StackKey egg = ItemKey.of(Items.EGG);
-        StackKey wheat = ItemKey.of(Items.WHEAT);
+        KindKey<ItemKey> milk = StorageKeys.of(ItemKey.of(Items.MILK_BUCKET));
+        KindKey<ItemKey> sugar = StorageKeys.of(ItemKey.of(Items.SUGAR));
+        KindKey<ItemKey> egg = StorageKeys.of(ItemKey.of(Items.EGG));
+        KindKey<ItemKey> wheat = StorageKeys.of(ItemKey.of(Items.WHEAT));
         List<PatternInput> cells = new ArrayList<>();
-        for (StackKey key : List.of(milk, milk, milk, sugar, egg, sugar, wheat, wheat, wheat)) {
+        for (KindKey<?> key : List.of(milk, milk, milk, sugar, egg, sugar, wheat, wheat, wheat)) {
             cells.add(in(key, 1));
         }
         CraftingPattern cake = new CraftingPattern(CraftingPattern.Kind.CRAFTING, cells,
-                List.of(new PatternOutput(ItemKey.of(Items.CAKE), 1, 1f)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.CAKE)), 1, 1f)),
                 Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
                 Optional.of(ResourceLocation.withDefaultNamespace("cake")));
         helper.setBlock(NetworkGameTests.at(4), AssemblerContent.ASSEMBLER.get());
@@ -267,8 +268,10 @@ public final class ProviderGameTests {
                     inputs(milk, 6, sugar, 4, egg, 2, wheat, 6), DispatchStrategy.FASTEST), 2, "two cakes");
         }).thenWaitUntil(() -> {
             NetworkState network = network(helper, provider);
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.CAKE)), 2L, "two cakes stored");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.BUCKET)), 6L, "six buckets back");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.CAKE))), 2L,
+                    "two cakes stored");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.BUCKET))), 6L,
+                    "six buckets back");
         }).thenSucceed();
     }
 
@@ -278,9 +281,9 @@ public final class ProviderGameTests {
      * no FE left nothing is taken or crafted.
      */
     private static void assemblerEnergy(GameTestHelper helper) {
-        StackKey log = ItemKey.of(Items.OAK_LOG);
+        KindKey<ItemKey> log = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
         CraftingPattern planks = new CraftingPattern(CraftingPattern.Kind.CRAFTING, List.of(in(log, 1)),
-                List.of(new PatternOutput(ItemKey.of(Items.OAK_PLANKS), 4, 1f)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 4, 1f)),
                 Optional.of(ResourceLocation.withDefaultNamespace("crafting")),
                 Optional.of(ResourceLocation.withDefaultNamespace("oak_planks")));
         long cost = StorageServerConfig.CRAFTING_ASSEMBLER_ENERGY_PER_CRAFT.getAsLong();
@@ -299,7 +302,7 @@ public final class ProviderGameTests {
             int sent = CraftingDispatcher.dispatch(network, planks, 8, logs, DispatchStrategy.FASTEST);
             helper.assertTrue(sent >= 1 && sent < 8, "a smaller batch than asked, got " + sent);
             helper.assertValueEqual(before - network.storedEnergy(), sent * cost, "FE drops by crafts x cost");
-            helper.assertValueEqual(logs.getLong(StorageKeys.of(log)), (long) (8 - sent), "only crafted inputs taken");
+            helper.assertValueEqual(logs.getLong(log), (long) (8 - sent), "only crafted inputs taken");
             helper.assertValueEqual(planksIn(assembler), 4 * sent, "one result per paid craft");
             int total = sent;
             long left = network.storedEnergy();
@@ -314,7 +317,7 @@ public final class ProviderGameTests {
             helper.assertValueEqual(
                     CraftingDispatcher.dispatch(network, planks, 4, unchanged, DispatchStrategy.FASTEST), 0,
                     "no FE for one craft: nothing handed over");
-            helper.assertValueEqual(unchanged.getLong(StorageKeys.of(log)), 4L, "no input taken without FE");
+            helper.assertValueEqual(unchanged.getLong(log), 4L, "no input taken without FE");
             helper.assertValueEqual(planksIn(assembler), 4 * total, "nothing crafted without FE");
             helper.assertValueEqual(network.storedEnergy(), left, "nothing paid for a refusal");
         }).thenSucceed();
@@ -377,7 +380,7 @@ public final class ProviderGameTests {
             Object2LongOpenHashMap<KindKey<?>> held = inputs(RAW_IRON, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, pattern, 1, held, DispatchStrategy.FASTEST), 0,
                     "dispatched while off");
-            helper.assertValueEqual(held.getLong(StorageKeys.of(RAW_IRON)), 1L, "the input stays with the caller");
+            helper.assertValueEqual(held.getLong(RAW_IRON), 1L, "the input stays with the caller");
             helper.assertTrue(machine(helper, FurnaceBlockEntity.class).getItem(0).isEmpty(), "furnace while off");
             provider.setSwitchedOff(false);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network, pattern, 1, held, DispatchStrategy.FASTEST), 1,
@@ -446,7 +449,7 @@ public final class ProviderGameTests {
         }).thenIdle(260).thenExecute(() -> {
             NetworkState network = network(helper, provider);
             helper.assertValueEqual(network.contents().amount(IRON), 0L, "no ingot from nowhere");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.GOLD_INGOT)), 0L,
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.GOLD_INGOT))), 0L,
                     "an unexpected output stays in the machine");
             helper.assertValueEqual(provider.logic().inFlight(), 1, "still waiting within its time");
         }).thenWaitUntil(() -> helper.assertValueEqual(provider.logic().inFlight(), 0, "the batch was given up"))
@@ -461,7 +464,7 @@ public final class ProviderGameTests {
      * barrel stays, and nothing is in flight afterwards.
      */
     private static void outputsOneOperation(GameTestHelper helper) {
-        StackKey nugget = ItemKey.of(Items.GOLD_NUGGET);
+        KindKey<ItemKey> nugget = StorageKeys.of(ItemKey.of(Items.GOLD_NUGGET));
         CraftingPattern pattern = new CraftingPattern(CraftingPattern.Kind.PROCESSING, List.of(in(RAW_IRON, 1)),
                 List.of(new PatternOutput(IRON, 2, 1f), new PatternOutput(nugget, 3, 1f)), Optional.empty(),
                 Optional.empty());
@@ -501,7 +504,7 @@ public final class ProviderGameTests {
         CraftingDeliveries.Listener listener = new CraftingDeliveries.Listener() {
             @Override
             public boolean expects(NetworkState network, KindKey<?> key) {
-                return network == iface.network() && key.key().equals(IRON);
+                return network == iface.network() && key.equals(IRON);
             }
 
             @Override

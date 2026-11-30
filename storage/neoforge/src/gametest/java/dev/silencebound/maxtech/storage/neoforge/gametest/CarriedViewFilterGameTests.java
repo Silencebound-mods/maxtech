@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.cell.PortableCellSource;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.signal.SignalContent;
 import dev.silencebound.maxtech.storage.signal.WirelessTerminalItem;
 import dev.silencebound.maxtech.storage.storagechest.StorageChestBlockEntity;
@@ -61,8 +62,8 @@ public final class CarriedViewFilterGameTests {
     /** Menu slot 5 is inventory slot 14: the menu lists the three main rows (9 to 35) before the hotbar. */
     private static final int INVENTORY_SLOT = 14;
     private static final int MENU_SLOT = 5;
-    private static final CellFilter COBBLE = new CellFilter(List.of(CellFilter.Entry.of(ItemKey.of(Items.COBBLESTONE))),
-            false, false);
+    private static final CellFilter COBBLE = new CellFilter(
+            List.of(CellFilter.Entry.of(StorageKeys.of(ItemKey.of(Items.COBBLESTONE)))), false, false);
 
     static {
         TestStorage.init();

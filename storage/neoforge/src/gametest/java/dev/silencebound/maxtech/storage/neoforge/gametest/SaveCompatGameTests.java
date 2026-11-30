@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.cell.CellStorage;
 import dev.silencebound.maxtech.storage.condition.ConditionContent;
 import dev.silencebound.maxtech.storage.condition.ConditionSwitchBlockEntity;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
@@ -192,11 +193,11 @@ public final class SaveCompatGameTests {
             throw new GameTestAssertException("cell not mounted");
         }
         try (Transaction transaction = Transaction.openRoot()) {
-            cell.insert(ItemKey.of(Items.COBBLESTONE), 42, transaction);
+            cell.insert(StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 42, transaction);
             transaction.commit();
         }
         CellStorage loaded = reload(helper, CellStorage.TYPE.codec(), storage, "cell storage");
-        helper.assertValueEqual(42L, loaded.amount(id, ItemKey.of(Items.COBBLESTONE)),
+        helper.assertValueEqual(42L, loaded.amount(id, StorageKeys.of(ItemKey.of(Items.COBBLESTONE))),
                 "cobblestone after loading pre-1.0 data");
         helper.succeed();
     }

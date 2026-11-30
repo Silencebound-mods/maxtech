@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.bridge.ExportedStorage;
 import dev.silencebound.maxtech.storage.bridge.ForeignNetwork;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -22,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * turn the change signal off; {@link #maxDepth} records how deep calls into it nested, to catch recursion.
  */
 final class FakeForeignNetwork {
-    final Object2LongOpenHashMap<StackKey> own = new Object2LongOpenHashMap<>();
+    final Object2LongOpenHashMap<KindKey<?>> own = new Object2LongOpenHashMap<>();
     /**
      * Keys of other kinds it lists (unknown resources, say), as a foreign network of another mod could; never moved.
      */
@@ -58,7 +57,7 @@ final class FakeForeignNetwork {
     }
 
     /** Sets {@code key} to {@code amount} behind the bridges' back and signals the change (if signals are on). */
-    void setDirect(StackKey key, long amount) {
+    void setDirect(KindKey<?> key, long amount) {
         if (amount <= 0) {
             own.removeLong(key);
         } else {
@@ -117,7 +116,7 @@ final class FakeForeignNetwork {
         public void forEachStored(StorageProvider.Visitor visitor) {
             enter();
             try {
-                for (Object2LongMap.Entry<StackKey> entry : Object2LongMaps.fastIterable(own)) {
+                for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(own)) {
                     visitor.visit(entry.getKey(), entry.getLongValue());
                 }
                 for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(other)) {
@@ -135,7 +134,7 @@ final class FakeForeignNetwork {
 
         @Override
         public long insert(KindKey<?> kindKey, long amount, boolean simulate) {
-            StackKey key = kindKey.key() instanceof StackKey stack ? stack : null;
+            KindKey<?> key = StorageKeys.movable(kindKey) ? kindKey : null;
             if (key == null) {
                 return 0;
             }
@@ -166,7 +165,7 @@ final class FakeForeignNetwork {
 
         @Override
         public long extract(KindKey<?> kindKey, long amount, boolean simulate) {
-            StackKey key = kindKey.key() instanceof StackKey stack ? stack : null;
+            KindKey<?> key = StorageKeys.movable(kindKey) ? kindKey : null;
             if (key == null) {
                 return 0;
             }

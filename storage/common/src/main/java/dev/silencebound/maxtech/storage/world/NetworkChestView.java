@@ -297,11 +297,11 @@ public final class NetworkChestView implements WorldDevice {
         if (network != null) {
             StorageContents contents = network.contents();
             for (ItemKey key : filter.exactKeys()) {
-                show(key, contents.amount(key));
+                show(key, contents.amount(network.kindKey(key)));
             }
             if (tags) {
                 scannedAt = now;
-                scan(contents);
+                scan(network, contents);
             }
         }
         for (int i = filled; i < MAX_SLOTS; i++) {
@@ -313,14 +313,14 @@ public final class NetworkChestView implements WorldDevice {
     /** Adds every network key a tag entry matches and no exact entry names. */
     // builtInRegistryHolder is deprecated for registry-agnostic code; items always have one.
     @SuppressWarnings("deprecation")
-    private void scan(StorageContents contents) {
+    private void scan(NetworkState network, StorageContents contents) {
         TagKey<Item>[] tags = filter.tagEntries();
         ItemKey[] exact = filter.exactKeys();
         for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
             if (filled >= size()) {
                 return;
             }
-            if (!(contents.key(entry.getIntKey()) instanceof ItemKey key) || named(exact, key)) {
+            if (!(StorageKeys.inner(network.kindKey(entry.getIntKey())) instanceof ItemKey key) || named(exact, key)) {
                 continue;
             }
             var holder = key.item().builtInRegistryHolder();

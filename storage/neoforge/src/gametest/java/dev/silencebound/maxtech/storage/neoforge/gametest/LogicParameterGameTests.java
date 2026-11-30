@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -33,6 +33,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -65,9 +66,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicParameterGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey ANVIL = ItemKey.of(Items.ANVIL);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> ANVIL = StorageKeys.of(ItemKey.of(Items.ANVIL));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
 
     static {
         TestStorage.init();
@@ -110,16 +111,16 @@ public final class LogicParameterGameTests {
     private static List<String> requested(GameTestHelper helper, LogicControllerBlockEntity entity) {
         List<String> asked = new ArrayList<>();
         for (StockKeepingGameTests.Call call : StockKeepingGameTests.QUEUE.calls(network(helper, entity))) {
-            asked.add(name(call.request().stack()) + " " + call.request().amount());
+            asked.add(name(call.request().key()) + " " + call.request().amount());
         }
         return asked;
     }
 
-    private static String name(StackKey key) {
+    private static String name(KindKey<?> key) {
         return key.equals(COBBLE) ? "cobble" : key.equals(ANVIL) ? "anvil" : key.equals(STICK) ? "stick" : "other";
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -127,7 +128,7 @@ public final class LogicParameterGameTests {
         }
     }
 
-    private static SettingValue<LogicKey> item(StackKey key) {
+    private static SettingValue<LogicKey> item(KindKey<?> key) {
         return new SettingValue.Item<>(LogicKey.of(key));
     }
 

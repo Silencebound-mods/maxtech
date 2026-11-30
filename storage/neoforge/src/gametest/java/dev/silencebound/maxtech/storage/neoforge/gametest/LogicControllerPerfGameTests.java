@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -25,6 +25,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.logic.controller.TeamBudget;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.sensor.SensorBlock;
 import dev.silencebound.maxtech.storage.sensor.SensorBlockEntity;
 import dev.silencebound.maxtech.storage.sensor.SensorContent;
@@ -67,7 +68,7 @@ public final class LogicControllerPerfGameTests {
     /** Graphs of the 20-graph idle test; the controller holds 8 by default, so its batch raises the limit. */
     private static final int IDLE_GRAPHS = 20;
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** Logic controllers in the stress test; eight graphs each. */
     private static final int CONTROLLERS = 13;
     private static final int STRESS_TICKS = 100;
@@ -111,7 +112,7 @@ public final class LogicControllerPerfGameTests {
         List<LogicGraph<LogicKey>> graphs = new ArrayList<>();
         Item[] items = {Items.COBBLESTONE, Items.DIRT, Items.STONE, Items.SAND, Items.GRAVEL, Items.OAK_LOG};
         for (Item item : items) {
-            graphs.add(LogicControllerGameTests.crossesNotify(ItemKey.of(item), 100, "full"));
+            graphs.add(LogicControllerGameTests.crossesNotify(StorageKeys.of(ItemKey.of(item)), 100, "full"));
         }
         graphs.add(new LogicControllerGameTests.Graph().node(1, NodeTypes.POWER_CHANGES, s -> s)
                 .node(2, NodeTypes.NOTIFY, s -> s.withText("text", "power")).wire(1, "changed", 2, "do").build());
@@ -145,9 +146,9 @@ public final class LogicControllerPerfGameTests {
             // An item no graph watches: the network is busy, the controller hears nothing.
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             if (tick[0]++ % 2 == 0) {
-                NetworkGameTests.insert(network, ItemKey.of(Items.CLAY_BALL), 3);
+                NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.CLAY_BALL)), 3);
             } else {
-                extract(network, ItemKey.of(Items.CLAY_BALL), 3);
+                extract(network, StorageKeys.of(ItemKey.of(Items.CLAY_BALL)), 3);
             }
         }).thenExecute(() -> {
             long taskRuns = entity.worker().taskRuns() - before[0];
@@ -267,9 +268,9 @@ public final class LogicControllerPerfGameTests {
             // An item no graph counts, in no counted tag: the network is busy, the controller hears nothing.
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             if (tick[0]++ % 2 == 0) {
-                NetworkGameTests.insert(network, ItemKey.of(Items.CLAY_BALL), 3);
+                NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.CLAY_BALL)), 3);
             } else {
-                extract(network, ItemKey.of(Items.CLAY_BALL), 3);
+                extract(network, StorageKeys.of(ItemKey.of(Items.CLAY_BALL)), 3);
             }
         }).thenExecute(() -> {
             long taskRuns = entity.worker().taskRuns() - before[0];
@@ -372,7 +373,7 @@ public final class LogicControllerPerfGameTests {
                 }), mean -> "the network's scheduler pass takes " + mean + " ns under 104 busy graphs")).thenSucceed();
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();

@@ -22,6 +22,7 @@ import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.neoforge.compat.buildinggadgets.BuildingGadgetsCompat;
 import dev.silencebound.maxtech.storage.neoforge.compat.constructionwand.ConstructionWandCompat;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
@@ -139,7 +140,8 @@ public final class BuilderToolGameTests {
                 IItemHandler take = BuildingGadgetsCompat.handler(uplink, stack -> player);
                 helper.assertTrue(gadgetTake(take, Items.STONE, false), "take " + i);
             }
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 7L, "stone left");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 7L,
+                    "stone left");
             IItemHandler handler = BuildingGadgetsCompat.handler(uplink, stack -> player);
             helper.assertValueEqual(handler.getSlots(), 1, "only stone listed");
             handler.getStackInSlot(0).shrink(5);
@@ -149,8 +151,10 @@ public final class BuilderToolGameTests {
             helper.assertValueEqual(handler.getSlotLimit(0), 7, "limit is the count");
             ItemStack back = new ItemStack(Items.STONE, 4);
             helper.assertValueEqual(handler.insertItem(0, back, false).getCount(), 4, "insert refused");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 7L, "nothing inserted");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.DIAMOND)), 5L, "diamonds kept");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 7L,
+                    "nothing inserted");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.DIAMOND))), 5L,
+                    "diamonds kept");
         }).thenSucceed();
     }
 
@@ -176,7 +180,8 @@ public final class BuilderToolGameTests {
             IItemHandler unpowered = BuildingGadgetsCompat.handler(uplink, stack -> player);
             helper.assertValueEqual(unpowered.getSlots(), 0, "unpowered slots");
             helper.assertFalse(gadgetTake(unpowered, Items.STONE, false), "unpowered take");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 10L, "nothing taken");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 10L,
+                    "nothing taken");
         }).thenSucceed();
     }
 
@@ -191,7 +196,8 @@ public final class BuilderToolGameTests {
             long energy = network.storedEnergy();
             IItemHandler check = BuildingGadgetsCompat.handler(uplink, stack -> player);
             helper.assertTrue(gadgetTake(check, Items.STONE, true), "simulated take");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 10L, "stone kept");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 10L,
+                    "stone kept");
             helper.assertValueEqual(network.storedEnergy(), energy, "energy kept");
         }).thenSucceed();
     }
@@ -214,7 +220,8 @@ public final class BuilderToolGameTests {
             helper.assertValueEqual(handler.getStackInSlot(0).getCount(), 3, "shown as far as the energy pays");
             ItemStack taken = handler.extractItem(0, 5, false);
             helper.assertValueEqual(taken.getCount(), 3, "taken");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 7L, "stone left");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 7L,
+                    "stone left");
             helper.assertValueEqual(buffer.stored(), 0L, "energy spent");
             helper.assertValueEqual(BuildingGadgetsCompat.handler(uplink, stack -> player).getSlots(), 0,
                     "nothing shown without energy");
@@ -265,7 +272,8 @@ public final class BuilderToolGameTests {
             helper.assertValueEqual(BuildingGadgetsCompat.handler(uplink, stack -> away).getSlots(), 0,
                     "no surcharge, nothing shown");
             helper.assertValueEqual(buffer.stored(), homeCost + surcharge - 1, "nothing paid");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 8L, "stone left");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 8L,
+                    "stone left");
         }).thenSucceed();
     }
 
@@ -282,7 +290,8 @@ public final class BuilderToolGameTests {
             player.getInventory().setItem(9, uplink);
             helper.assertTrue(gadgetTake(BuildingGadgetsCompat.handler(uplink), Items.STONE, false), "carried take");
             helper.assertValueEqual(BuildingGadgetsCompat.handler(uplink.copy()).getSlots(), 0, "copy finds nobody");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 9L, "stone left");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 9L,
+                    "stone left");
         }).thenExecute(() -> helper.getLevel().getServer().getPlayerList().remove(player)).thenSucceed();
     }
 
@@ -319,7 +328,7 @@ public final class BuilderToolGameTests {
 
     private static void store(NetworkState network, Item item, int count) {
         try (Transaction transaction = Transaction.openRoot()) {
-            network.insert(ItemKey.of(item), count, transaction);
+            network.insert(StorageKeys.of(ItemKey.of(item)), count, transaction);
             transaction.commit();
         }
     }
@@ -399,12 +408,12 @@ public final class BuilderToolGameTests {
                 for (int x = 0; x < 4; x++) {
                     blocks.add(new StatePos(Blocks.STONE.defaultBlockState(), new BlockPos(x, 0, 0)));
                 }
-                before[0] = network.contents().amount(ItemKey.of(Items.STONE));
+                before[0] = network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE)));
                 BuildingUtils.build(helper.getLevel(), player, blocks, helper.absolutePos(FROM), gadget, true);
             }).thenIdle(40).thenExecute(() -> {
                 NetworkState network = NetworkGameTests.state(helper, CORE);
-                helper.assertValueEqual(before[0] - network.contents().amount(ItemKey.of(Items.STONE)), 3L,
-                        "taken for the placed blocks");
+                helper.assertValueEqual(before[0] - network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))),
+                        3L, "taken for the placed blocks");
                 helper.assertBlockPresent(Blocks.GLASS, FROM.east(2));
                 helper.assertFalse(helper.getBlockState(FROM).isAir(), "first block placed");
             }).thenExecute(() -> helper.getLevel().getServer().getPlayerList().remove(player)).thenSucceed();
@@ -424,7 +433,8 @@ public final class BuilderToolGameTests {
                 player.setPos(Vec3.atCenterOf(helper.absolutePos(CORE)).add(80, 0, 0));
                 helper.assertFalse(BuildingUtils.removeStacksFromInventory(player, List.of(new ItemStack(Items.STONE)),
                         false, null, null), "nothing out of range");
-                helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 9L, "stone left");
+                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 9L,
+                        "stone left");
             }).thenExecute(() -> helper.getLevel().getServer().getPlayerList().remove(player)).thenSucceed();
         }
 
@@ -471,15 +481,18 @@ public final class BuilderToolGameTests {
                         "count");
                 helper.assertValueEqual(wand.useItems(player, new ContainerTrace(player), stone, uplink, 3), 0,
                         "3 taken");
-                helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 7L, "stone after 3");
+                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 7L,
+                        "stone after 3");
                 helper.assertValueEqual(wand.useItems(player, new ContainerTrace(player), stone, uplink, 9), 2,
                         "short take");
-                helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 0L, "stone after all");
+                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 0L,
+                        "stone after all");
                 store(network, Items.STONE, 5);
                 player.setPos(Vec3.atCenterOf(helper.absolutePos(CORE)).add(80, 0, 0));
                 helper.assertValueEqual(wand.useItems(player, new ContainerTrace(player), stone, uplink, 1), 1,
                         "out of range");
-                helper.assertValueEqual(network.contents().amount(ItemKey.of(Items.STONE)), 5L, "nothing taken");
+                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(Items.STONE))), 5L,
+                        "nothing taken");
             }).thenSucceed();
         }
     }

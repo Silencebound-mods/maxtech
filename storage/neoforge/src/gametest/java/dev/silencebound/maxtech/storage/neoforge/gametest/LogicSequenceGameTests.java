@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -25,6 +25,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicSequenceGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String[] LABELS = {"inlet", "heater", "outlet"};
     /** The sequence's node id in {@link #batch}. */
     private static final int SEQ = 1;
@@ -162,7 +163,7 @@ public final class LogicSequenceGameTests {
         return evaluator.step(evaluator.graph().position(SEQ));
     }
 
-    private static long extract(NetworkState network, StackKey key, long amount) {
+    private static long extract(NetworkState network, KindKey<?> key, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
             long moved = network.extract(key, amount, transaction);
             transaction.commit();
@@ -315,9 +316,9 @@ public final class LogicSequenceGameTests {
         }).thenExecuteFor(100, () -> {
             NetworkState network = LogicControllerGameTests.network(helper, entity);
             if (tick[0]++ % 2 == 0) {
-                NetworkGameTests.insert(network, ItemKey.of(Items.CLAY_BALL), 3);
+                NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.CLAY_BALL)), 3);
             } else {
-                extract(network, ItemKey.of(Items.CLAY_BALL), 3);
+                extract(network, StorageKeys.of(ItemKey.of(Items.CLAY_BALL)), 3);
             }
         }).thenExecute(() -> {
             helper.assertValueEqual(entity.worker().taskRuns() - before[0], 0L, "task runs while idle");

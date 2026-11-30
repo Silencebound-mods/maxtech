@@ -65,18 +65,18 @@ public final class CraftingKindKeyGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final List<String> NAMES = new ArrayList<>();
     private static final String MISSING_KIND = "maxtech_missing:essence";
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey BIRCH_LOG = ItemKey.of(Items.BIRCH_LOG);
-    private static final StackKey OAK_LOG = ItemKey.of(Items.OAK_LOG);
-    private static final StackKey ICE = ItemKey.of(Items.ICE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey MUD = ItemKey.of(Items.MUD);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
-    private static final StackKey RAW_IRON = ItemKey.of(Items.RAW_IRON);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
-    private static final StackKey SHEARS = ItemKey.of(Items.SHEARS);
-    private static final StackKey GOLD = ItemKey.of(Items.GOLD_INGOT);
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> BIRCH_LOG = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
+    private static final KindKey<ItemKey> OAK_LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final KindKey<ItemKey> ICE = StorageKeys.of(ItemKey.of(Items.ICE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<ItemKey> MUD = StorageKeys.of(ItemKey.of(Items.MUD));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
+    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final KindKey<ItemKey> SHEARS = StorageKeys.of(ItemKey.of(Items.SHEARS));
+    private static final KindKey<ItemKey> GOLD = StorageKeys.of(ItemKey.of(Items.GOLD_INGOT));
 
     static {
         TestStorage.init();
@@ -90,7 +90,7 @@ public final class CraftingKindKeyGameTests {
         register("kindkey_crafting_energy_unknown_never_planned", CraftingKindKeyGameTests::neverPlanned);
         register("kindkey_crafting_stack_key_overloads", CraftingKindKeyGameTests::stackKeyOverloads);
         register("kindkey_crafting_old_push_provider", CraftingKindKeyGameTests::oldPushProvider);
-        register("kindkey_crafting_dispatch_stacks_fluid", CraftingKindKeyGameTests::dispatchStacksFluid);
+        register("kindkey_crafting_dispatch_fluid", CraftingKindKeyGameTests::dispatchFluid);
     }
 
     private CraftingKindKeyGameTests() {
@@ -116,12 +116,12 @@ public final class CraftingKindKeyGameTests {
         return new PatternInput(ingredient, amount, Optional.empty(), returned);
     }
 
-    private static PatternInput exact(StackKey key, long amount) {
-        return in(new PatternIngredient.Exact(StorageKeys.of(key)), amount, false);
+    private static PatternInput exact(KindKey<?> key, long amount) {
+        return in(new PatternIngredient.Exact(key), amount, false);
     }
 
-    private static PatternOutput out(StackKey key, long amount) {
-        return new PatternOutput(StorageKeys.of(key), amount, 1f);
+    private static PatternOutput out(KindKey<?> key, long amount) {
+        return new PatternOutput(key, amount, 1f);
     }
 
     private static CraftingPattern pattern(CraftingPattern.Kind kind, List<PatternInput> inputs,
@@ -183,9 +183,9 @@ public final class CraftingKindKeyGameTests {
     }
 
     /** How often the steps making {@code key} run their pattern. */
-    private static long crafts(PlanTree<StackKey> tree, StackKey key) {
+    private static long crafts(PlanTree<KindKey<?>> tree, KindKey<?> key) {
         long total = 0;
-        for (PlanTree.Step<StackKey> step : tree.steps()) {
+        for (PlanTree.Step<KindKey<?>> step : tree.steps()) {
             if (step.key().equals(key) && step.pattern() >= 0) {
                 total += step.crafts();
             }
@@ -200,9 +200,9 @@ public final class CraftingKindKeyGameTests {
     // The point is the instance: an equal key would be one the planner allocated.
     @SuppressWarnings("ReferenceEquality")
     private static void interned(GameTestHelper helper, NetworkState network, PlanTree<KindKey<?>> plan,
-            StackKey stored) {
+            KindKey<?> stored) {
         for (Object2LongMap.Entry<KindKey<?>> entry : plan.used().object2LongEntrySet()) {
-            if (entry.getKey().key().equals(stored)) {
+            if (entry.getKey().equals(stored)) {
                 helper.assertTrue(network.interned(entry.getKey()) == entry.getKey(),
                         "the network's own key for " + entry.getKey());
                 return;
@@ -251,15 +251,15 @@ public final class CraftingKindKeyGameTests {
      */
     private static void oldProviderLoads(GameTestHelper helper) {
         CraftingPattern pattern = pattern(CraftingPattern.Kind.PROCESSING,
-                List.of(exact(RAW_IRON, 1), in(new PatternIngredient.Exact(StorageKeys.of(SHEARS)), 1, true)),
+                List.of(exact(RAW_IRON, 1), in(new PatternIngredient.Exact(SHEARS), 1, true)),
                 List.of(out(IRON, 1), out(GOLD, 1)));
         PatternProviderBlockEntity provider = provider(helper, List.of(PatternItem.encode(pattern)));
         provider.logic().setLockMode(LockMode.UNTIL_RESULT);
         helper.setBlock(NetworkGameTests.at(4), CatalystTestContent.ITEM_MACHINE.get());
         helper.startSequence().thenWaitUntil(() -> network(provider.network())).thenExecute(() -> {
             Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
-            inputs.put(StorageKeys.of(RAW_IRON), 1);
-            inputs.put(StorageKeys.of(SHEARS), 1);
+            inputs.put(RAW_IRON, 1);
+            inputs.put(SHEARS, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider.network()), pattern, 1, inputs,
                     DispatchStrategy.FASTEST), 1, "one craft in");
             CompoundTag saved = provider.saveWithoutMetadata(helper.getLevel().registryAccess());
@@ -274,7 +274,7 @@ public final class CraftingKindKeyGameTests {
             helper.assertValueEqual(copy.saveWithoutMetadata(helper.getLevel().registryAccess()), saved,
                     "saved again as the original saved");
             helper.assertValueEqual(PatternItem.pattern(copy.logic().slots().getItem(0)), pattern, "the pattern");
-            helper.assertValueEqual(copy.logic().returnOwed(StorageKeys.of(SHEARS)), 1L, "the shears owed");
+            helper.assertValueEqual(copy.logic().returnOwed(SHEARS), 1L, "the shears owed");
         }).thenSucceed();
     }
 
@@ -283,8 +283,6 @@ public final class CraftingKindKeyGameTests {
      * planks from the log held most (birch); 4 mud take the 300 mB stored and one craft of water from ice. An order of
      * both plans them together.
      */
-    // The stack key tree is made once: the same instance on every call.
-    @SuppressWarnings("ReferenceEquality")
     private static void plansItemsAndFluids(GameTestHelper helper) {
         CraftingTestContent.Host host = host(helper, itemAndFluidPatterns());
         helper.startSequence().thenWaitUntil(() -> network(host.network())).thenExecute(() -> {
@@ -297,8 +295,7 @@ public final class CraftingKindKeyGameTests {
             NetworkGameTests.insert(network, WATER, 300);
 
             CraftingPlanner.Result sticks = CraftingPlanner.planNow(network, STICK, 8);
-            PlanTree<StackKey> tree = sticks.tree();
-            helper.assertTrue(sticks.tree() == tree && sticks.asStale().tree() == tree, "the tree made once");
+            PlanTree<KindKey<?>> tree = sticks.plan();
             helper.assertTrue(tree.complete(), "sticks complete: " + tree.missing());
             helper.assertValueEqual(crafts(tree, STICK), 2L, "stick crafts");
             helper.assertValueEqual(crafts(tree, PLANKS), 1L, "plank crafts");
@@ -306,7 +303,7 @@ public final class CraftingKindKeyGameTests {
             interned(helper, network, sticks.plan(), BIRCH_LOG);
 
             CraftingPlanner.Result mud = CraftingPlanner.planNow(network, MUD, 4);
-            tree = mud.tree();
+            tree = mud.plan();
             helper.assertTrue(tree.complete(), "mud complete: " + tree.missing());
             helper.assertValueEqual(crafts(tree, MUD), 4L, "mud crafts");
             helper.assertValueEqual(crafts(tree, WATER), 1L, "water crafts");
@@ -314,7 +311,7 @@ public final class CraftingKindKeyGameTests {
 
             CraftingPlanner.Result order = CraftingPlanner.planOrderNow(network,
                     List.of(new CraftingPlanner.Root(STICK, 8), new CraftingPlanner.Root(MUD, 4)));
-            tree = order.tree();
+            tree = order.plan();
             helper.assertTrue(tree.complete(), "order complete: " + tree.missing());
             helper.assertValueEqual(crafts(tree, STICK) + crafts(tree, MUD), 6L, "order crafts");
             helper.assertValueEqual(Map.copyOf(tree.used()),
@@ -364,9 +361,9 @@ public final class CraftingKindKeyGameTests {
             NetworkState network = network(provider.network());
             NetworkGameTests.insert(network, RAW_IRON, 4);
             helper.assertValueEqual(provider.logic().patterns(), List.of(iron), "only the readable pattern runs");
-            helper.assertTrue(!network.patterns().isCraftable(StorageKeys.of(GOLD)), "gold is not craftable");
+            helper.assertTrue(!network.patterns().isCraftable(GOLD), "gold is not craftable");
             PlanTree<KindKey<?>> gold = CraftingPlanner.planNow(network, GOLD, 1).plan();
-            helper.assertValueEqual(gold.missing().getLong(StorageKeys.of(GOLD)), 1L, "gold missing");
+            helper.assertValueEqual(gold.missing().getLong(GOLD), 1L, "gold missing");
             for (PlanTree.Step<KindKey<?>> step : gold.steps()) {
                 helper.assertTrue(step.pattern() == PlanTree.NO_PATTERN, "a step crafting " + step.key());
             }
@@ -381,28 +378,28 @@ public final class CraftingKindKeyGameTests {
      */
     @SuppressWarnings("deprecation") // the deprecated overloads are what this tests
     private static void stackKeyOverloads(GameTestHelper helper) {
-        PatternIngredient.Exact byStack = new PatternIngredient.Exact(WATER);
-        PatternIngredient.Exact byKind = new PatternIngredient.Exact(StorageKeys.of(WATER));
+        PatternIngredient.Exact byStack = new PatternIngredient.Exact(WATER.key());
+        PatternIngredient.Exact byKind = new PatternIngredient.Exact(WATER);
         helper.assertValueEqual(byStack, byKind, "exact by stack key");
-        helper.assertTrue(byStack.matches(WATER) && byStack.matches(StorageKeys.of(WATER)), "exact matches water");
-        helper.assertTrue(!byStack.matches(STICK) && !byStack.matches(StorageKeys.of(STICK)), "exact matches sticks");
-        helper.assertValueEqual(new PatternOutput(MUD, 2, 0.5f), new PatternOutput(StorageKeys.of(MUD), 2, 0.5f),
+        helper.assertTrue(byStack.matches(WATER.key()) && byStack.matches(WATER), "exact matches water");
+        helper.assertTrue(!byStack.matches(STICK.key()) && !byStack.matches(STICK), "exact matches sticks");
+        helper.assertValueEqual(new PatternOutput(MUD.key(), 2, 0.5f), new PatternOutput(MUD, 2, 0.5f),
                 "output by stack key");
         PatternIngredient logs = new PatternIngredient.ItemTag(ItemTags.LOGS);
-        helper.assertTrue(logs.matches(OAK_LOG) && logs.matches(StorageKeys.of(OAK_LOG)), "logs match oak");
-        helper.assertTrue(!logs.matches(PLANKS) && !logs.matches(StorageKeys.of(PLANKS)), "logs match planks");
+        helper.assertTrue(logs.matches(OAK_LOG.key()) && logs.matches(OAK_LOG), "logs match oak");
+        helper.assertTrue(!logs.matches(PLANKS.key()) && !logs.matches(PLANKS), "logs match planks");
         helper.assertTrue(!logs.matches(new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE)), "logs match energy");
         PatternIngredient water = new PatternIngredient.FluidTag(FluidTags.WATER);
-        helper.assertTrue(water.matches(WATER) && water.matches(StorageKeys.of(WATER)), "the water tag matches water");
-        helper.assertTrue(!water.matches(ICE) && !water.matches(StorageKeys.of(ICE)), "the water tag matches ice");
+        helper.assertTrue(water.matches(WATER.key()) && water.matches(WATER), "the water tag matches water");
+        helper.assertTrue(!water.matches(ICE.key()) && !water.matches(ICE), "the water tag matches ice");
 
         CraftingTestContent.Host host = host(helper, itemAndFluidPatterns());
         helper.startSequence().thenWaitUntil(() -> network(host.network())).thenExecute(() -> {
             NetworkState network = network(host.network());
-            helper.assertTrue(network.patterns().isCraftable(MUD), "mud craftable by stack key");
-            helper.assertValueEqual(network.patterns().patternsFor(WATER).size(), 1, "water patterns by stack key");
-            helper.assertTrue(network.patterns().craftableStackKeys().containsAll(List.of(STICK, PLANKS, WATER, MUD)),
-                    "craftable stack keys");
+            helper.assertTrue(network.patterns().isCraftable(MUD), "mud craftable");
+            helper.assertValueEqual(network.patterns().patternsFor(WATER).size(), 1, "water patterns");
+            helper.assertTrue(network.patterns().craftableKeys().containsAll(List.of(STICK, PLANKS, WATER, MUD)),
+                    "craftable keys");
         }).thenSucceed();
     }
 
@@ -438,12 +435,13 @@ public final class CraftingKindKeyGameTests {
      * pattern's and a fluid pattern's inputs arrive as stack keys and leave the caller.
      */
     private static void oldPushProvider(GameTestHelper helper) {
-        StackKey coal = ItemKey.of(Items.COAL);
-        StackKey lava = FluidKey.of(Fluids.LAVA);
-        CraftingPattern torches = pattern(CraftingPattern.Kind.CRAFTING, List.of(exact(coal, 1), exact(STICK, 1)),
-                List.of(out(ItemKey.of(Items.TORCH), 4)));
-        CraftingPattern obsidian = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(lava, 1_000)),
-                List.of(out(ItemKey.of(Items.OBSIDIAN), 1)));
+        ItemKey coal = ItemKey.of(Items.COAL);
+        FluidKey lava = FluidKey.of(Fluids.LAVA);
+        CraftingPattern torches = pattern(CraftingPattern.Kind.CRAFTING,
+                List.of(exact(StorageKeys.of(coal), 1), exact(STICK, 1)),
+                List.of(out(StorageKeys.of(ItemKey.of(Items.TORCH)), 4)));
+        CraftingPattern obsidian = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(StorageKeys.of(lava), 1_000)),
+                List.of(out(StorageKeys.of(ItemKey.of(Items.OBSIDIAN)), 1)));
         OldPushProvider old = new OldPushProvider(List.of(torches, obsidian));
         CraftingTestContent.Host host = host(helper, itemAndFluidPatterns());
         helper.startSequence().thenWaitUntil(() -> network(host.network())).thenExecute(() -> {
@@ -452,7 +450,7 @@ public final class CraftingKindKeyGameTests {
             try {
                 Object2LongOpenHashMap<KindKey<?>> items = new Object2LongOpenHashMap<>();
                 items.put(StorageKeys.of(coal), 2);
-                items.put(StorageKeys.of(STICK), 2);
+                items.put(STICK, 2);
                 helper.assertValueEqual(
                         CraftingDispatcher.dispatch(network, torches, 2, items, DispatchStrategy.FASTEST), 2,
                         "torch crafts handed over");
@@ -463,7 +461,7 @@ public final class CraftingKindKeyGameTests {
                         CraftingDispatcher.dispatch(network, obsidian, 1, fluid, DispatchStrategy.FASTEST), 1,
                         "obsidian craft handed over");
                 helper.assertTrue(fluid.isEmpty(), "the lava left the caller");
-                helper.assertValueEqual(old.received, List.of(Map.of(coal, 2L, STICK, 2L), Map.of(lava, 1_000L)),
+                helper.assertValueEqual(old.received, List.of(Map.of(coal, 2L, STICK.key(), 2L), Map.of(lava, 1_000L)),
                         "what the old push got");
             } finally {
                 network.patterns().unregister(old);
@@ -472,23 +470,22 @@ public final class CraftingKindKeyGameTests {
     }
 
     /**
-     * The job driver's stack key dispatch takes what the provider took out of its own map and leaves the rest: two
-     * crafts of 1,000 mB of water go into a fluid machine, 500 mB and an unused item stay with the caller.
+     * The job driver's dispatch takes what the provider took out of its own map and leaves the rest: two crafts of
+     * 1,000 mB of water go into a fluid machine, 500 mB and an unused item stay with the caller.
      */
-    private static void dispatchStacksFluid(GameTestHelper helper) {
-        StackKey lava = FluidKey.of(Fluids.LAVA);
+    private static void dispatchFluid(GameTestHelper helper) {
+        KindKey<FluidKey> lava = StorageKeys.of(FluidKey.of(Fluids.LAVA));
         CraftingPattern pattern = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
-                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(WATER)), 1_000,
-                        Optional.of(Direction.UP), false)),
+                List.of(new PatternInput(new PatternIngredient.Exact(WATER), 1_000, Optional.of(Direction.UP), false)),
                 List.of(out(lava, 1_000)), Optional.empty(), Optional.empty());
         helper.setBlock(NetworkGameTests.at(4), ProviderTestContent.FLUID_MACHINE.get());
         PatternProviderBlockEntity provider = provider(helper, List.of(PatternItem.encode(pattern)));
         helper.startSequence().thenWaitUntil(() -> network(provider.network())).thenExecute(() -> {
-            Object2LongOpenHashMap<StackKey> inputs = new Object2LongOpenHashMap<>();
+            Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
             inputs.put(WATER, 2_500);
             inputs.put(DIRT, 3);
-            helper.assertValueEqual(CraftingDispatcher.dispatchStacks(network(provider.network()), pattern, 2, inputs),
-                    2, "two crafts handed over");
+            helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider.network()), pattern, 2, inputs), 2,
+                    "two crafts handed over");
             helper.assertValueEqual(Map.copyOf(inputs), Map.of(WATER, 500L, DIRT, 3L), "what stays with the caller");
             ProviderTestContent.FluidMachine machine = GameTestHelpers.getBlockEntity(helper, NetworkGameTests.at(4),
                     ProviderTestContent.FluidMachine.class);

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
@@ -49,6 +49,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEnt
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import io.netty.buffer.Unpooled;
@@ -111,7 +112,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class DisplayGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** Marks the history test's screens. */
     private static final int HISTORY_ACCENT = 4;
 
@@ -655,9 +656,9 @@ public final class DisplayGameTests {
             feed(helper, controller);
             NetworkState network = NetworkGameTests.state(helper, controller);
             NetworkGameTests.insert(network, COBBLE, 100);
-            NetworkGameTests.insert(network, ItemKey.of(Items.OAK_PLANKS), 10);
-            NetworkGameTests.insert(network, ItemKey.of(Items.BIRCH_PLANKS), 5);
-            NetworkGameTests.insert(network, ItemKey.of(Items.DIRT), 7);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 10);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.BIRCH_PLANKS)), 5);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.DIRT)), 7);
             for (DisplayPanelBlockEntity panel : panels) {
                 DisplayViewers.watch(helper.getLevel(), viewer, ChunkPos.asLong(panel.getBlockPos()));
             }
@@ -665,7 +666,7 @@ public final class DisplayGameTests {
             feed(helper, controller);
             NetworkState network = NetworkGameTests.state(helper, controller);
             for (int i = 0; i < 10; i++) {
-                NetworkGameTests.insert(network, ItemKey.of(Items.DIRT), 1);
+                NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.DIRT)), 1);
             }
         }).thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, controller);
@@ -841,11 +842,11 @@ public final class DisplayGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(valueLists(sent, panel).getLast().values(), LongArrayList.of(2, 0),
                             "first values");
-                    NetworkGameTests.insert(panel.network(), ItemKey.of(Items.DIRT), 5);
+                    NetworkGameTests.insert(panel.network(), StorageKeys.of(ItemKey.of(Items.DIRT)), 5);
                 }).thenIdle(30).thenExecute(() -> {
                     helper.assertValueEqual(valueLists(sent, panel).size(), 1, "lists after dirt");
-                    NetworkGameTests.insert(panel.network(), ItemKey.of(Items.OAK_PLANKS), 4);
-                    NetworkGameTests.insert(panel.network(), ItemKey.of(Items.BIRCH_PLANKS), 1);
+                    NetworkGameTests.insert(panel.network(), StorageKeys.of(ItemKey.of(Items.OAK_PLANKS)), 4);
+                    NetworkGameTests.insert(panel.network(), StorageKeys.of(ItemKey.of(Items.BIRCH_PLANKS)), 1);
                 }).thenWaitUntil(() -> helper.assertValueEqual(valueLists(sent, panel).size(), 2, "lists after planks"))
                 .thenIdle(30).thenExecute(() -> {
                     helper.assertValueEqual(valueLists(sent, panel).size(), 2, "lists after planks and a wait");

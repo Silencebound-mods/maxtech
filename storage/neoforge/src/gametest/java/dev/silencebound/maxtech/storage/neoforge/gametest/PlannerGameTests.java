@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -60,8 +60,8 @@ public final class PlannerGameTests {
      * step fewer than items.
      */
     private static final int PERF_ITEMS = 1023;
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
 
     static {
         TestStorage.init();
@@ -97,12 +97,13 @@ public final class PlannerGameTests {
     }
 
     private static PatternIngredient exact(Item item) {
-        return new PatternIngredient.Exact(ItemKey.of(item));
+        return new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(item)));
     }
 
     private static CraftingPattern crafting(Item output, int count, List<PatternInput> inputs) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING, inputs,
-                List.of(new PatternOutput(ItemKey.of(output), count, 1f)), Optional.empty(), Optional.empty());
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(output)), count, 1f)), Optional.empty(),
+                Optional.empty());
     }
 
     /** Controller, storage device and pattern host; the host gets {@code patterns}. */
@@ -136,17 +137,18 @@ public final class PlannerGameTests {
         AtomicReference<CraftingPlanner.Result> result = new AtomicReference<>();
         helper.startSequence().thenWaitUntil(() -> network(host)).thenExecute(() -> {
             NetworkState network = network(host);
-            NetworkGameTests.insert(network, ItemKey.of(Items.OAK_LOG), 1);
-            NetworkGameTests.insert(network, ItemKey.of(Items.BIRCH_LOG), 9);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.OAK_LOG)), 1);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.BIRCH_LOG)), 9);
             NetworkGameTests.insert(network, PLANKS, 1);
             helper.assertTrue(CraftingPlanner.submit(network, STICK, 16, result::set), "submitted");
         }).thenWaitUntil(() -> helper.assertTrue(result.get() != null, "plan arrived")).thenExecute(() -> {
-            PlanTree<StackKey> tree = result.get().tree();
+            PlanTree<KindKey<?>> tree = result.get().plan();
             helper.assertTrue(tree.complete(), "complete: " + tree.missing());
             helper.assertValueEqual(tree.steps().getFirst().crafts(), 4L, "four stick crafts");
             helper.assertValueEqual(tree.steps().get(1).stored(), 1L, "the stored plank");
-            helper.assertValueEqual(tree.used().getLong(ItemKey.of(Items.BIRCH_LOG)), 2L, "birch, the most stored");
-            helper.assertTrue(!tree.used().containsKey(ItemKey.of(Items.OAK_LOG)), "no oak");
+            helper.assertValueEqual(tree.used().getLong(StorageKeys.of(ItemKey.of(Items.BIRCH_LOG))), 2L,
+                    "birch, the most stored");
+            helper.assertTrue(!tree.used().containsKey(StorageKeys.of(ItemKey.of(Items.OAK_LOG))), "no oak");
         }).thenSucceed();
     }
 
@@ -160,11 +162,12 @@ public final class PlannerGameTests {
                         crafting(Items.STICK, 4, List.of(in(exact(Items.OAK_PLANKS), 2)))));
         helper.startSequence().thenWaitUntil(() -> network(host)).thenExecute(() -> {
             NetworkState network = network(host);
-            NetworkGameTests.insert(network, ItemKey.of(Items.WATER_BUCKET), 1);
-            NetworkGameTests.insert(network, ItemKey.of(Items.DIRT), 1);
-            PlanTree<StackKey> mud = CraftingPlanner.planNow(network, ItemKey.of(Items.PACKED_MUD), 1).tree();
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.WATER_BUCKET)), 1);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.DIRT)), 1);
+            PlanTree<KindKey<?>> mud = CraftingPlanner.planNow(network, StorageKeys.of(ItemKey.of(Items.PACKED_MUD)), 1)
+                    .plan();
             helper.assertTrue(mud.complete(), "the bucket comes back: " + mud.missing());
-            PlanTree<StackKey> sticks = CraftingPlanner.planNow(network, STICK, 8).tree();
+            PlanTree<KindKey<?>> sticks = CraftingPlanner.planNow(network, STICK, 8).plan();
             helper.assertTrue(!sticks.complete() && sticks.failure().isEmpty(), "partial");
             helper.assertValueEqual(sticks.missing().getLong(PLANKS), 4L, "four planks missing");
         }).thenSucceed();
@@ -209,17 +212,16 @@ public final class PlannerGameTests {
      */
     private static void discardAnswers(GameTestHelper helper) {
         List<CraftingPlanner.Result> answers = new ArrayList<>();
-        CraftingPlanner.discard(null, StorageKeys.of(STICK), 4, 0, () -> true, answers::add);
+        CraftingPlanner.discard(null, STICK, 4, 0, () -> true, answers::add);
         helper.assertValueEqual(answers.size(), 1, "one answer for a throw");
         helper.assertTrue(answers.getFirst().plan().failure().equals(Optional.of(PlanTree.Failure.ERROR)),
                 "an error result");
-        CraftingPlanner.Result plan = new CraftingPlanner.Result(StorageKeys.of(STICK), 4, answers.getFirst().plan(),
-                List.of(), false);
+        CraftingPlanner.Result plan = new CraftingPlanner.Result(STICK, 4, answers.getFirst().plan(), List.of(), false);
         answers.clear();
-        CraftingPlanner.discard(plan, StorageKeys.of(STICK), 4, 0, () -> true, answers::add);
+        CraftingPlanner.discard(plan, STICK, 4, 0, () -> true, answers::add);
         helper.assertTrue(answers.isEmpty(), "retried, no answer yet");
-        CraftingPlanner.discard(plan, StorageKeys.of(STICK), 4, 0, () -> false, answers::add);
-        CraftingPlanner.discard(plan, StorageKeys.of(STICK), 4, 2, () -> true, answers::add);
+        CraftingPlanner.discard(plan, STICK, 4, 0, () -> false, answers::add);
+        CraftingPlanner.discard(plan, STICK, 4, 2, () -> true, answers::add);
         helper.assertValueEqual(answers.size(), 2, "answers after a refused retry and the last attempt");
         helper.assertTrue(answers.get(0).stale() && answers.get(1).stale(), "marked stale");
         helper.succeed();
@@ -246,18 +248,18 @@ public final class PlannerGameTests {
         helper.startSequence().thenWaitUntil(() -> network(host)).thenExecute(() -> {
             NetworkState network = network(host);
             for (int i = inner; i < items.size(); i++) {
-                NetworkGameTests.insert(network, ItemKey.of(items.get(i)), 64);
+                NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(items.get(i))), 64);
             }
-            StackKey root = ItemKey.of(items.getFirst());
+            KindKey<ItemKey> root = StorageKeys.of(ItemKey.of(items.getFirst()));
             CraftingPlanner.planNow(network, root, 1);
             PerfBudget.measureUnder(helper, PERF, BUDGET_NANOS, () -> {
                 long start = System.nanoTime();
                 CraftingPlanner.Result result = CraftingPlanner.planNow(network, root, 1);
                 long took = System.nanoTime() - start;
-                helper.assertTrue(result.tree().failure().isEmpty(), "no failure");
-                helper.assertValueEqual(result.tree().steps().size(), items.size(), "one step per item");
+                helper.assertTrue(result.plan().failure().isEmpty(), "no failure");
+                helper.assertValueEqual(result.plan().steps().size(), items.size(), "one step per item");
                 LOGGER.info("{}: {} steps against {} stored kinds in {} ms (budget {} ms).", PERF,
-                        result.tree().steps().size(), network.contents().size(), took / 1e6, BUDGET_NANOS / 1e6);
+                        result.plan().steps().size(), network.contents().size(), took / 1e6, BUDGET_NANOS / 1e6);
                 return took;
             }, took -> "planning " + items.size() + " steps took " + took / 1e6 + " ms");
         }).thenSucceed();

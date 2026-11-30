@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -77,9 +76,9 @@ public final class CraftRequestGameTests {
     private static final String FURNACE = "craft_request_furnace_job";
     private static final String CRAFTABLES = "craft_request_craftables";
     private static final String PARTIAL = "craft_request_partial_start";
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey LOG = ItemKey.of(Items.OAK_LOG);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> LOG = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
 
     static {
         TestStorage.init();
@@ -115,8 +114,9 @@ public final class CraftRequestGameTests {
 
     private static CraftingPattern crafting(Item output, int count, Item input, int amount) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
-                List.of(in(new PatternIngredient.Exact(ItemKey.of(input)), amount)),
-                List.of(new PatternOutput(ItemKey.of(output), count, 1f)), Optional.empty(), Optional.empty());
+                List.of(in(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(input))), amount)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(output)), count, 1f)), Optional.empty(),
+                Optional.empty());
     }
 
     /** Sticks from planks from oak logs. */
@@ -177,9 +177,9 @@ public final class CraftRequestGameTests {
         return session;
     }
 
-    private static RequestPayloads.Request plan(TerminalMenu menu, StackKey key, long amount) {
-        return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 7,
-                Optional.of(StorageKeys.of(key)), amount, Optional.empty());
+    private static RequestPayloads.Request plan(TerminalMenu menu, KindKey<?> key, long amount) {
+        return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 7, Optional.of(key), amount,
+                Optional.empty());
     }
 
     private static RequestPayloads.Request onJob(TerminalMenu menu, RequestPayloads.Action action, UUID job) {
@@ -307,8 +307,8 @@ public final class CraftRequestGameTests {
      */
     private static void roundTrip(GameTestHelper helper) {
         CraftingPattern smelting = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
-                List.of(in(new PatternIngredient.Exact(ItemKey.of(Items.RAW_IRON)), 1)),
-                List.of(new PatternOutput(ItemKey.of(Items.IRON_INGOT), 1, 1f)),
+                List.of(in(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.RAW_IRON))), 1)),
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 1, 1f)),
                 Optional.of(ResourceLocation.withDefaultNamespace("smelting")),
                 Optional.of(ResourceLocation.withDefaultNamespace("iron_ingot_from_smelting_raw_iron")));
         List<CraftingPattern> patterns = new ArrayList<>(sticksFromLogs());
@@ -317,39 +317,39 @@ public final class CraftRequestGameTests {
         helper.startSequence().thenWaitUntil(() -> network(helper)).thenExecute(() -> {
             NetworkState network = network(helper);
             NetworkGameTests.insert(network, PLANKS, 1);
-            NetworkGameTests.insert(network, ItemKey.of(Items.RAW_IRON), 3);
+            NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.RAW_IRON)), 3);
             CraftingPlanner.Result result = CraftingPlanner.planNow(network, STICK, 16);
             PlanView view = PlanView.of(result, helper.getLevel(), true);
             helper.assertValueEqual(view.status(), PlanView.Status.MISSING, "status");
-            helper.assertValueEqual(view.nodes().size(), result.tree().steps().size(), "every node shown");
+            helper.assertValueEqual(view.nodes().size(), result.plan().steps().size(), "every node shown");
             helper.assertValueEqual(view.hidden(), 0, "nothing hidden");
-            helper.assertValueEqual(view.nodes().getFirst().crafts(), result.tree().steps().getFirst().crafts(),
+            helper.assertValueEqual(view.nodes().getFirst().crafts(), result.plan().steps().getFirst().crafts(),
                     "root crafts");
-            helper.assertValueEqual(view.nodeKey(0), StorageKeys.of(STICK), "root key");
+            helper.assertValueEqual(view.nodeKey(0), STICK, "root key");
             helper.assertValueEqual(view.providers().get(view.nodes().getFirst().provider()),
                     Component.translatable(RequestContent.PROVIDER_CRAFTING_KEY), "root provider");
             Set<KindKey<?>> missing = new ObjectOpenHashSet<>();
             for (PlanView.Missing entry : view.missing()) {
                 missing.add(entry.key());
             }
-            helper.assertTrue(missing.contains(StorageKeys.of(LOG)), "logs are missing: " + view.missing());
+            helper.assertTrue(missing.contains(LOG), "logs are missing: " + view.missing());
             helper.assertValueEqual(view.ticks(), -1L, "crafting has no known duration");
             helper.assertTrue(view.extended(), "planned in extended mode");
             PlanView.Tile sticks = view.tiles().getFirst();
-            helper.assertValueEqual(sticks.key(), StorageKeys.of(STICK), "the request's tile comes first");
-            helper.assertValueEqual(sticks.crafting(), result.tree().steps().getFirst().toCraft(), "sticks to craft");
+            helper.assertValueEqual(sticks.key(), STICK, "the request's tile comes first");
+            helper.assertValueEqual(sticks.crafting(), result.plan().steps().getFirst().toCraft(), "sticks to craft");
             long logsMissing = 0;
             long planksStored = 0;
             for (PlanView.Tile tile : view.tiles()) {
-                if (tile.key().key().equals(LOG)) {
+                if (tile.key().equals(LOG)) {
                     logsMissing = tile.missing();
-                } else if (tile.key().key().equals(PLANKS)) {
+                } else if (tile.key().equals(PLANKS)) {
                     planksStored = tile.stored();
                 }
             }
             long logsExpected = 0;
             for (PlanView.Missing entry : view.missing()) {
-                if (entry.key().key().equals(LOG)) {
+                if (entry.key().equals(LOG)) {
                     logsExpected = entry.count();
                 }
             }
@@ -364,13 +364,14 @@ public final class CraftRequestGameTests {
 
             PlanView classic = PlanView.of(result, helper.getLevel(), false);
             helper.assertTrue(classic.nodes().isEmpty(), "classic sends no nodes");
-            helper.assertValueEqual(classic.hidden(), result.tree().steps().size(), "classic hides every node");
+            helper.assertValueEqual(classic.hidden(), result.plan().steps().size(), "classic hides every node");
             helper.assertValueEqual(classic.missing(), view.missing(), "classic still names what is missing");
             helper.assertValueEqual(classic.status(), view.status(), "classic status");
             helper.assertValueEqual(classic.tiles(), view.tiles(), "classic shows the same tiles");
             helper.assertFalse(classic.extended(), "classic plan");
 
-            PlanView ingots = PlanView.of(CraftingPlanner.planNow(network, ItemKey.of(Items.IRON_INGOT), 3),
+            PlanView ingots = PlanView.of(
+                    CraftingPlanner.planNow(network, StorageKeys.of(ItemKey.of(Items.IRON_INGOT)), 3),
                     helper.getLevel(), true);
             helper.assertTrue(ingots.complete(), "raw iron on hand");
             helper.assertValueEqual(ingots.nodes().getFirst().ticks(), 600L, "three smelts of 200 ticks");
@@ -386,11 +387,11 @@ public final class CraftRequestGameTests {
      * job's tree and step deltas follow it to done; the client's progress copy ends empty and the job list ends empty.
      */
     private static void furnaceJob(GameTestHelper helper) {
-        StackKey rawIron = ItemKey.of(Items.RAW_IRON);
-        StackKey iron = ItemKey.of(Items.IRON_INGOT);
+        KindKey<ItemKey> rawIron = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+        KindKey<ItemKey> iron = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
         CraftingPattern smelt = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(in(new PatternIngredient.Exact(rawIron), 1),
-                        in(new PatternIngredient.Exact(ItemKey.of(Items.COAL)), 1)),
+                        in(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.COAL))), 1)),
                 List.of(new PatternOutput(iron, 1, 1f)), Optional.empty(), Optional.empty());
         BlockPos core = NetworkGameTests.controller(helper, 1);
         NetworkGameTests.power(helper, core, 1_000_000);
@@ -414,7 +415,7 @@ public final class CraftRequestGameTests {
                 .thenExecute(() -> {
                     NetworkState network = network(helper, terminalPos);
                     NetworkGameTests.insert(network, rawIron, 2);
-                    NetworkGameTests.insert(network, ItemKey.of(Items.COAL), 2);
+                    NetworkGameTests.insert(network, StorageKeys.of(ItemKey.of(Items.COAL)), 2);
                     menu[0] = open(helper, terminalPos, player, sent, 1);
                     helper.assertTrue(session(menu[0]).handle(plan(menu[0], iron, 2)), "plan");
                 }).thenWaitUntil(() -> helper.assertValueEqual(of(sent, RequestPayloads.Plan.class).size(), 1, "plans"))
@@ -435,7 +436,7 @@ public final class CraftRequestGameTests {
                     helper.assertTrue(!status.isEmpty() && !status.getFirst().tiles().isEmpty(),
                             "the watched job's tiles");
                     PlanView.Tile ingots = status.getFirst().tiles().getFirst();
-                    helper.assertValueEqual(ingots.key(), StorageKeys.of(iron), "the ingot tile first");
+                    helper.assertValueEqual(ingots.key(), iron, "the ingot tile first");
                     helper.assertValueEqual(ingots.crafting() + ingots.scheduled(), 2L,
                             "two ingots in flight or still to send");
                 }).thenIdle(1)
@@ -533,7 +534,7 @@ public final class CraftRequestGameTests {
                     helper.assertValueEqual(updates.size(), 1, "the dump");
                     helper.assertTrue(updates.getFirst().reset(), "a dump resets");
                     helper.assertValueEqual(updates.getFirst().definitionCount(), 1, "one craftable key");
-                    helper.assertValueEqual(updates.getFirst().definition(0), StorageKeys.of(STICK), "sticks");
+                    helper.assertValueEqual(updates.getFirst().definition(0), STICK, "sticks");
                     host.setPatterns(List.of(crafting(Items.STICK, 4, Items.OAK_PLANKS, 2),
                             crafting(Items.OAK_PLANKS, 4, Items.OAK_LOG, 1)));
                 }).thenIdle(25).thenExecute(() -> {
@@ -554,7 +555,7 @@ public final class CraftRequestGameTests {
                             keys.add(key);
                         }
                     }
-                    helper.assertValueEqual(keys, Set.of(StorageKeys.of(PLANKS)), "the client's craftable keys");
+                    helper.assertValueEqual(keys, Set.of(PLANKS), "the client's craftable keys");
                 }).thenSucceed();
     }
 }

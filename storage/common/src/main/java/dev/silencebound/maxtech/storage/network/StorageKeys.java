@@ -103,11 +103,6 @@ public final class StorageKeys {
         return new KindKey<>(ResourceKinds.FLUID, key);
     }
 
-    /** The kind key of an item or fluid key; for the GameTests until they move off stack keys (KindKey part e2). */
-    public static KindKey<?> of(StackKey key) {
-        return ofStack(key);
-    }
-
     /**
      * The kind key of {@code key}, an {@code ItemKey} or a {@code FluidKey}; throws for any other object. Allocates,
      * for caches keyed by the item or fluid key.

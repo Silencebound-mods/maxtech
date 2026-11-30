@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.display;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardRef;
@@ -178,11 +177,6 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     public DisplaySettings withItem(@Nullable KindKey<?> item) {
         return new DisplaySettings(mode, source, Optional.ofNullable(item), tag, windowSeconds, accent, text, chart,
                 board, list, style, template, target);
-    }
-
-    /** {@link #withItem(KindKey)} for a stack key; for the dev showcase and the GameTests until KindKey part e2. */
-    public DisplaySettings withItem(StackKey item) {
-        return withItem(StorageKeys.of(item));
     }
 
     /** These settings counting {@code tag}, or no tag with null. */

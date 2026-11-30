@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.energy.FeBuffer;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -74,7 +74,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class DimensionBridgeGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final BlockPos CORE = new BlockPos(5, 1, 5);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final String DRAIN = "bridge_drains_while_active";
     private static final String WIRELESS = "bridge_wireless_across_dimensions";
     private static final String MAIL = "bridge_mail_and_board_across_dimensions";
@@ -318,7 +318,7 @@ public final class DimensionBridgeGameTests {
 
     private static long extract(WirelessTerminalSource source, long amount) {
         try (Transaction transaction = Transaction.openRoot()) {
-            long moved = source.extract(StorageKeys.of(COBBLE), amount, transaction);
+            long moved = source.extract(COBBLE, amount, transaction);
             transaction.commit();
             return moved;
         }

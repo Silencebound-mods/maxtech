@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -69,7 +69,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class NetworkSnapshotKindsGameTests {
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final Codec<List<NetworkSnapshot>> SAVED = StorageSaveFormats.SAVED_DATA
             .codec(MaxtechStorage.id("network_snapshots"), NetworkSnapshot.CODEC.listOf());
     private static final List<String> NAMES = new ArrayList<>();
@@ -189,7 +189,7 @@ public final class NetworkSnapshotKindsGameTests {
         STOCK("stock") {
             @Override
             void configure(GameTestHelper helper, Layout layout) {
-                layout.keeper().worker().setRule(0, StockRule.EMPTY.withKey(COBBLE).withKeep(64));
+                layout.keeper().worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(64));
             }
 
             @Override
@@ -200,7 +200,7 @@ public final class NetworkSnapshotKindsGameTests {
             @Override
             void check(GameTestHelper helper, Layout layout) {
                 helper.assertValueEqual(layout.keeper().worker().usedRules(),
-                        List.of(StockRule.EMPTY.withKey(COBBLE).withKeep(64)), "stock rules back");
+                        List.of(StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(64)), "stock rules back");
             }
         },
         P2P("p2p") {
@@ -274,8 +274,8 @@ public final class NetworkSnapshotKindsGameTests {
             }
         };
 
-        private static final GeneratorSettings SETTINGS = GeneratorSettings.DEFAULT
-                .withOutput(Optional.of(StorageKeys.of(COBBLE))).withStrength(7);
+        private static final GeneratorSettings SETTINGS = GeneratorSettings.DEFAULT.withOutput(Optional.of(COBBLE))
+                .withStrength(7);
 
         final String id;
 

@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.energy.EnergyContent;
 import dev.silencebound.maxtech.storage.network.Glance;
 import dev.silencebound.maxtech.storage.network.NetworkInfo;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -106,7 +107,8 @@ public final class InfoGlanceGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, CORE);
             helper.assertTrue(drive.network() == network, "the drive joined");
-            CellGameTests.insert(CellGameTests.mounted(helper, drive, 0), ItemKey.of(Items.COBBLESTONE), 100);
+            CellGameTests.insert(CellGameTests.mounted(helper, drive, 0), StorageKeys.of(ItemKey.of(Items.COBBLESTONE)),
+                    100);
         }).thenExecute(() -> NetworkGameTests.power(helper, CORE, 100_000)).thenWaitUntil(() -> {
             // Drive: status, fill bar, stored items.
             check(helper, DRIVE, null, List.of(InfoEntry.Kind.STATUS, InfoEntry.Kind.PROGRESS, InfoEntry.Kind.STACKS),
@@ -163,11 +165,11 @@ public final class InfoGlanceGameTests {
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 1)).thenExecute(() -> {
             CellInventory first = CellGameTests.mounted(helper, drive, 0);
             CellInventory second = CellGameTests.mounted(helper, drive, 1);
-            CellGameTests.insert(first, ItemKey.of(Items.STONE), 10);
+            CellGameTests.insert(first, StorageKeys.of(ItemKey.of(Items.STONE)), 10);
             for (Item item : List.of(Items.COBBLESTONE, Items.DIRT, Items.SAND, Items.GRAVEL, Items.OAK_LOG)) {
-                CellGameTests.insert(first, ItemKey.of(item), 20);
+                CellGameTests.insert(first, StorageKeys.of(ItemKey.of(item)), 20);
             }
-            CellGameTests.insert(second, ItemKey.of(Items.STONE), 100);
+            CellGameTests.insert(second, StorageKeys.of(ItemKey.of(Items.STONE)), 100);
             List<InfoStack> top = drive.glanceTop();
             helper.assertValueEqual(top.getFirst(), new InfoStack(ItemKey.of(Items.STONE), 110), "stone summed");
             helper.assertValueEqual(top.size(), DriveBlockEntity.GLANCE_STACKS, "at most five kinds");
@@ -176,7 +178,7 @@ public final class InfoGlanceGameTests {
                 drive.addInfo(request, new InfoEntries());
             }
             helper.assertValueEqual(drive.glanceRecounts(), before[0], "recounts without a change");
-            CellGameTests.insert(first, ItemKey.of(Items.STONE), 5);
+            CellGameTests.insert(first, StorageKeys.of(ItemKey.of(Items.STONE)), 5);
             for (int i = 0; i < 50; i++) {
                 drive.addInfo(request, new InfoEntries());
             }

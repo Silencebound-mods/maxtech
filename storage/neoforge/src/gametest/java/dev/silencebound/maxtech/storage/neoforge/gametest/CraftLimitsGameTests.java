@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -35,6 +35,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEntity;
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
@@ -72,8 +73,8 @@ public final class CraftLimitsGameTests {
     private static final String[] NAMES = {"craft_limits_keep_cpus_for_players", "craft_limits_players_jump_queue",
             "craft_limits_cap_per_job", "craft_limits_stock_keeper", "craft_limits_saved_and_screen",
             "craft_limits_logic_why", "craft_limits_logic_reads_auto_cpus", "craft_limits_data_slots_sync"};
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 2, Optional.empty(), false)),
             List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
@@ -154,7 +155,7 @@ public final class CraftLimitsGameTests {
     private static List<CraftingJob> backgroundSticks(ControllerBlockEntity controller) {
         List<CraftingJob> jobs = new ArrayList<>();
         for (CraftingJob job : JobQueue.jobsOn(network(controller))) {
-            if (job.key().key().equals(STICK) && job.requester().isEmpty()) {
+            if (job.key().equals(STICK) && job.requester().isEmpty()) {
                 jobs.add(job);
             }
         }
@@ -247,7 +248,7 @@ public final class CraftLimitsGameTests {
             NetworkGameTests.insert(network, PLANKS, 40);
             controller.setCraftLimits(new CraftLimits(16, 1));
             StockKeepingGameTests.QUEUE.real(network);
-            keeper.worker().setRule(0, StockRule.EMPTY.withKey(STICK).withKeep(40));
+            keeper.worker().setRule(0, StockRule.EMPTY.withKey(Optional.of(STICK)).withKeep(40));
         }).thenWaitUntil(() -> helper.assertValueEqual(backgroundSticks(controller).size(), 1, "the keeper's job"))
                 .thenIdle(5).thenExecute(() -> {
                     CraftingJob job = backgroundSticks(controller).getFirst();

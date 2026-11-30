@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -76,8 +76,8 @@ public final class CraftDeliveryGameTests {
     private enum Case {
         NEAR, FAR, FULL, CANCELLED
     }
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 2, Optional.empty(), false)),
             List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
@@ -159,8 +159,8 @@ public final class CraftDeliveryGameTests {
     }
 
     private static RequestPayloads.Request plan(TerminalMenu menu, long amount) {
-        return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 1,
-                Optional.of(StorageKeys.of(STICK)), amount, Optional.empty());
+        return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 1, Optional.of(STICK), amount,
+                Optional.empty());
     }
 
     private static RequestPayloads.Request start(TerminalMenu menu, int deliverTo) {
@@ -207,11 +207,11 @@ public final class CraftDeliveryGameTests {
         return player;
     }
 
-    private static int count(Inventory inventory, StackKey key) {
+    private static int count(Inventory inventory, KindKey<?> key) {
         int count = 0;
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (ItemKey.of(stack).equals(key)) {
+            if (ItemKey.of(stack).equals(key.key())) {
                 count += stack.getCount();
             }
         }

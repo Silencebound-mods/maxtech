@@ -17,6 +17,7 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.port.PortBlock;
@@ -173,12 +174,12 @@ public final class SetupBuildGameTests {
     }
 
     private static long stored(GameTestHelper helper, Item item) {
-        return state(helper).contents().amount(ItemKey.of(item));
+        return state(helper).contents().amount(StorageKeys.of(ItemKey.of(item)));
     }
 
     private static void seed(GameTestHelper helper, Item item, long amount) {
-        helper.assertValueEqual(NetworkGameTests.insert(state(helper), ItemKey.of(item), amount), amount,
-                "seeded " + item);
+        helper.assertValueEqual(NetworkGameTests.insert(state(helper), StorageKeys.of(ItemKey.of(item)), amount),
+                amount, "seeded " + item);
     }
 
     /** A player with the Wireless research and a bound, charged wireless terminal, standing at the controller. */

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -23,6 +23,7 @@ import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.material.MaterialFeed;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,9 +48,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class MaterialListGameTests {
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
             List.of(new PatternInput(new PatternIngredient.Exact(PLANKS), 2, Optional.empty(), false)),
             List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
@@ -181,7 +182,7 @@ public final class MaterialListGameTests {
                 }).thenWaitUntil(() -> {
                     List<CraftingJob> found = jobsOf(helper, owner);
                     helper.assertValueEqual(found.size(), 1, "one job queued");
-                    helper.assertValueEqual(found.getFirst().key().key(), STICK, "for sticks");
+                    helper.assertValueEqual(found.getFirst().key(), STICK, "for sticks");
                     helper.assertValueEqual(found.getFirst().amount(), 4L, "for the 4 missing, not the 8 listed");
                 }).thenSucceed();
     }
@@ -316,11 +317,11 @@ public final class MaterialListGameTests {
     }
 
     /** {@code key} in the player's main inventory and offhand. */
-    private static int carried(ServerPlayer player, StackKey key) {
+    private static int carried(ServerPlayer player, KindKey<?> key) {
         ItemStack offhand = player.getOffhandItem();
-        int count = !offhand.isEmpty() && ItemKey.of(offhand).equals(key) ? offhand.getCount() : 0;
+        int count = !offhand.isEmpty() && ItemKey.of(offhand).equals(key.key()) ? offhand.getCount() : 0;
         for (ItemStack stack : player.getInventory().items) {
-            if (!stack.isEmpty() && ItemKey.of(stack).equals(key)) {
+            if (!stack.isEmpty() && ItemKey.of(stack).equals(key.key())) {
                 count += stack.getCount();
             }
         }

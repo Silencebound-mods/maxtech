@@ -522,7 +522,7 @@ public final class ScreenWorker
         network.watch(this);
         StorageContents contents = network.contents();
         for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
-            count(contents, entry.getIntKey(), entry.getLongValue());
+            count(network, entry.getIntKey(), entry.getLongValue());
         }
     }
 
@@ -535,11 +535,11 @@ public final class ScreenWorker
     }
 
     /** Adds the key with {@code id} at {@code total} to the sums of its tags; returns whether it is in any. */
-    private boolean count(StorageContents contents, int id, long total) {
+    private boolean count(NetworkState network, int id, long total) {
         int member = tagMembers.get(id);
         if (member == 0) {
             member = KNOWN;
-            if (contents.key(id) instanceof ItemKey item) {
+            if (StorageKeys.inner(network.kindKey(id)) instanceof ItemKey item) {
                 for (int t = 0; t < tags.size(); t++) {
                     if (item.item().builtInRegistryHolder().is(tags.get(t))) {
                         member |= 1 << t;
@@ -572,7 +572,7 @@ public final class ScreenWorker
     @Override
     public void changed(int id, long total) {
         NetworkState current = watched;
-        if (current != null && count(current.contents(), id, total) && hasViewers()) {
+        if (current != null && count(current, id, total) && hasViewers()) {
             host.deviceLink().wake(this);
         }
     }
@@ -845,10 +845,10 @@ public final class ScreenWorker
             }
         }
         heldIds.sort(null);
-        StorageContents contents = network.contents();
         ObjectArrayList<Item> items = new ObjectArrayList<>();
         for (int i = 0; i < heldIds.size() && items.size() < DisplayHeldUpdate.MAX; i++) {
-            if (contents.key(heldIds.getInt(i)) instanceof ItemKey key && !items.contains(key.item())) {
+            if (StorageKeys.inner(network.kindKey(heldIds.getInt(i))) instanceof ItemKey key
+                    && !items.contains(key.item())) {
                 items.add(key.item());
             }
         }

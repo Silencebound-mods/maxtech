@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.material.MaterialContent;
 import dev.silencebound.maxtech.storage.material.TierTwoMaterialContent;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
@@ -84,7 +85,7 @@ public final class PortTierGameTests {
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos PORT = new BlockPos(3, 1, 1);
     private static final BlockPos INVENTORY = new BlockPos(4, 1, 1);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     private static final long POWER = 10_000;
     private static final int BATCH = 64;
 
@@ -226,7 +227,7 @@ public final class PortTierGameTests {
         ChestBlockEntity chest3 = chest(helper, up.above(), new ItemStack(Items.DIRT, 64));
         PortBlockEntity tier3 = port(helper, PortTier.TIER_3, up, Direction.UP);
         tier3.setOwner(OwnerRecord.of(owner));
-        StackKey dirt = ItemKey.of(Items.DIRT);
+        KindKey<ItemKey> dirt = StorageKeys.of(ItemKey.of(Items.DIRT));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(tier3.network() != null, "not in a network"))
                 .thenIdle(40).thenExecute(() -> {
                     helper.assertValueEqual(drive.provider.amount(COBBLE) + drive.provider.amount(dirt), 0L,

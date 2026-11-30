@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.dev;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.bulk.BulkContent;
 import dev.silencebound.maxtech.storage.bulk.BulkDriveBlockEntity;
@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.machine.StorageMachineBlockEntity;
 import dev.silencebound.maxtech.storage.network.NetworkContent;
 import dev.silencebound.maxtech.storage.network.NetworkNotices;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -127,7 +128,7 @@ public final class ShowcaseSteps {
             return StorageNetworks.network(level, StorageNetworks.ID, hub);
         }
 
-        long count(StackKey key) {
+        long count(KindKey<?> key) {
             NetworkState network = network();
             return network == null ? 0 : network.contents().amount(key);
         }
@@ -170,7 +171,7 @@ public final class ShowcaseSteps {
         return List.of(online(),
                 auto("Open the " + icon(TerminalContent.TERMINAL.get()) + " terminal, take out "
                         + icon(Items.COBBLESTONE) + " cobblestone", "the count drops below 2,000",
-                        drops(ItemKey.of(Items.COBBLESTONE), 2_000)),
+                        drops(StorageKeys.of(ItemKey.of(Items.COBBLESTONE)), 2_000)),
                 auto("Pull a cell from the west " + icon(DriveContent.DRIVE.get()) + " drive",
                         "its items leave the terminal",
                         spot -> spot.entity(3, 0, 6) instanceof DriveBlockEntity drive && drive.cellCount() < 4
@@ -196,7 +197,8 @@ public final class ShowcaseSteps {
     private static List<Step> chests() {
         return List.of(online(),
                 auto("Put " + icon(Items.DIRT) + " dirt into the " + icon(WorldContent.NETWORK_CHEST.get())
-                        + " network chest", "dirt shows up in the terminal", rises(ItemKey.of(Items.DIRT), 0)),
+                        + " network chest", "dirt shows up in the terminal",
+                        rises(StorageKeys.of(ItemKey.of(Items.DIRT)), 0)),
                 manual("Put dirt into the storage chest", "it stays in the chest; the terminal does not list it"));
     }
 
@@ -324,7 +326,7 @@ public final class ShowcaseSteps {
             any = true;
             steps.add(auto("Open the " + icon(TerminalContent.TERMINAL.get()) + " terminal",
                     foreign.english() + "'s " + icon(foreign.marker().item()) + " items are listed",
-                    reaches(foreign.marker(), 1)));
+                    reaches(StorageKeys.of(foreign.marker()), 1)));
             steps.add(manual("Open the " + foreign.english() + " terminal", "Storage's cobblestone is listed"));
         }
         if (any) {
@@ -386,7 +388,7 @@ public final class ShowcaseSteps {
     private static List<Step> keeper() {
         return List.of(online(),
                 auto("Watch the " + icon(StockKeeperContent.KEEPER.get()) + " stock keeper",
-                        icon(Items.STICK) + " sticks reach 32", reaches(ItemKey.of(Items.STICK), 32)),
+                        icon(Items.STICK) + " sticks reach 32", reaches(StorageKeys.of(ItemKey.of(Items.STICK)), 32)),
                 manual("Open the stock keeper", "the rule: keep 32 sticks, batches of 16"));
     }
 
@@ -518,7 +520,7 @@ public final class ShowcaseSteps {
     }
 
     /** The network once held at least {@code from} of {@code key} and now holds less. */
-    private static Detector drops(StackKey key, long from) {
+    private static Detector drops(KindKey<?> key, long from) {
         boolean[] seen = {false};
         return spot -> {
             long count = spot.count(key);
@@ -530,7 +532,7 @@ public final class ShowcaseSteps {
     }
 
     /** The network once held {@code base} or less of {@code key} with the network up, and now holds more. */
-    private static Detector rises(StackKey key, long base) {
+    private static Detector rises(KindKey<?> key, long base) {
         boolean[] seen = {false};
         return spot -> {
             NetworkState network = spot.network();
@@ -545,7 +547,7 @@ public final class ShowcaseSteps {
         };
     }
 
-    private static Detector reaches(StackKey key, long amount) {
+    private static Detector reaches(KindKey<?> key, long amount) {
         return spot -> spot.count(key) >= amount ? Check.DONE : Check.OPEN;
     }
 

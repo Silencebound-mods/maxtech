@@ -3,7 +3,6 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
@@ -59,10 +58,10 @@ public final class CatalystGameTests {
             "catalyst_job_through_output", "catalyst_job_kept_in_machine", "catalyst_detection",
             "catalyst_eaten_by_machine", "catalyst_returns_saved", "catalyst_chance_byproduct_not_kept",
             "catalyst_shared_machine"};
-    private static final StackKey RAW_IRON = ItemKey.of(Items.RAW_IRON);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
-    private static final StackKey SHEARS = ItemKey.of(Items.SHEARS);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> RAW_IRON = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final KindKey<ItemKey> SHEARS = StorageKeys.of(ItemKey.of(Items.SHEARS));
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         TestStorage.init();
@@ -95,11 +94,11 @@ public final class CatalystGameTests {
         }
     }
 
-    private static PatternInput in(StackKey key, boolean returned) {
+    private static PatternInput in(KindKey<?> key, boolean returned) {
         return new PatternInput(new PatternIngredient.Exact(key), 1, Optional.empty(), returned);
     }
 
-    private static PatternOutput out(StackKey key) {
+    private static PatternOutput out(KindKey<?> key) {
         return new PatternOutput(key, 1, 1f);
     }
 
@@ -146,9 +145,9 @@ public final class CatalystGameTests {
         return job == null ? JobState.DONE : job.state();
     }
 
-    private static UUID submit(GameTestHelper helper, NetworkState network, StackKey key, long amount) {
+    private static UUID submit(GameTestHelper helper, NetworkState network, KindKey<?> key, long amount) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
-        helper.assertTrue(plan.tree().complete(), "complete plan: " + plan.tree().missing());
+        helper.assertTrue(plan.plan().complete(), "complete plan: " + plan.plan().missing());
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
         return submission.job().orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal())))
@@ -164,7 +163,7 @@ public final class CatalystGameTests {
                 processing(List.of(in(RAW_IRON, false)), List.of(out(IRON), out(COBBLE))));
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
             Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
-            inputs.put(StorageKeys.of(RAW_IRON), 2);
+            inputs.put(RAW_IRON, 2);
             CraftingPattern pattern = provider.logic().patterns().getFirst();
             helper.assertValueEqual(
                     CraftingDispatcher.dispatch(network(provider), pattern, 2, inputs, DispatchStrategy.FASTEST), 2,
@@ -187,7 +186,7 @@ public final class CatalystGameTests {
             NetworkState network = network(provider);
             NetworkGameTests.insert(network, RAW_IRON, 8);
             NetworkGameTests.insert(network, SHEARS, 1);
-            PlanTree<StackKey> tree = CraftingPlanner.planNow(network, IRON, 8).tree();
+            PlanTree<KindKey<?>> tree = CraftingPlanner.planNow(network, IRON, 8).plan();
             helper.assertTrue(tree.complete(), "complete with one pair: " + tree.missing());
             helper.assertValueEqual(tree.used().getLong(SHEARS), 1L, "the shears once");
             helper.assertValueEqual(tree.used().getLong(RAW_IRON), 8L, "raw iron per craft");
@@ -252,7 +251,7 @@ public final class CatalystGameTests {
         PatternInput tagged = new PatternInput(new PatternIngredient.ItemTag(ItemTags.LOGS), 1, Optional.empty(),
                 false);
         CraftingPattern tag = processing(List.of(in(RAW_IRON, false), tagged),
-                List.of(out(IRON), out(ItemKey.of(Items.BIRCH_LOG))));
+                List.of(out(IRON), out(StorageKeys.of(ItemKey.of(Items.BIRCH_LOG)))));
         CraftingPattern chance = processing(List.of(in(RAW_IRON, false), in(SHEARS, false)),
                 List.of(out(IRON), new PatternOutput(SHEARS, 1, 0.5f)));
         CraftingPattern smaller = processing(
@@ -305,8 +304,8 @@ public final class CatalystGameTests {
                 processing(List.of(in(RAW_IRON, false), in(SHEARS, true)), List.of(out(IRON))));
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
             Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
-            inputs.put(StorageKeys.of(RAW_IRON), 1);
-            inputs.put(StorageKeys.of(SHEARS), 1);
+            inputs.put(RAW_IRON, 1);
+            inputs.put(SHEARS, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 1, inputs, DispatchStrategy.FASTEST), 1, "one craft in");
             helper.assertValueEqual(provider.logic().returnOwed(SHEARS), 1L, "the shears owed");
@@ -327,7 +326,7 @@ public final class CatalystGameTests {
                 processing(List.of(in(RAW_IRON, false)), List.of(out(IRON), new PatternOutput(COBBLE, 1, 0.5f))));
         helper.startSequence().thenWaitUntil(() -> network(provider)).thenExecute(() -> {
             Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
-            inputs.put(StorageKeys.of(RAW_IRON), 1);
+            inputs.put(RAW_IRON, 1);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 1, inputs, DispatchStrategy.FASTEST), 1, "one craft in");
             machine(helper).process(Items.RAW_IRON, null, true, Items.IRON_INGOT, null);
@@ -354,7 +353,7 @@ public final class CatalystGameTests {
                 machine(helper).addSecond(Items.COBBLESTONE);
             }
             Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
-            inputs.put(StorageKeys.of(RAW_IRON), 2);
+            inputs.put(RAW_IRON, 2);
             helper.assertValueEqual(CraftingDispatcher.dispatch(network(provider),
                     provider.logic().patterns().getFirst(), 2, inputs, DispatchStrategy.FASTEST), 2, "two crafts in");
             machine(helper).process(Items.RAW_IRON, null, true, Items.IRON_INGOT, Items.COBBLESTONE);

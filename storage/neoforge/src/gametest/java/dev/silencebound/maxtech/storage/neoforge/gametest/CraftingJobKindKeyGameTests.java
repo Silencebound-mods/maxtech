@@ -5,7 +5,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
@@ -65,18 +64,17 @@ public final class CraftingJobKindKeyGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_16x12x16");
     private static final List<String> NAMES = new ArrayList<>();
     private static final String MISSING_KIND = "maxtech_missing:essence";
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey MUD = ItemKey.of(Items.MUD);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey WATER = FluidKey.of(Fluids.WATER);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<ItemKey> MUD = StorageKeys.of(ItemKey.of(Items.MUD));
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<FluidKey> WATER = StorageKeys.of(FluidKey.of(Fluids.WATER));
     private static final CraftingPattern STICKS = new CraftingPattern(CraftingPattern.Kind.CRAFTING,
-            List.of(in(PLANKS, 2)), List.of(new PatternOutput(StorageKeys.of(STICK), 4, 1f)), Optional.empty(),
-            Optional.empty());
+            List.of(in(PLANKS, 2)), List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
     private static final CraftingPattern MUDS = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
-            List.of(in(DIRT, 1), in(WATER, 250)), List.of(new PatternOutput(StorageKeys.of(MUD), 1, 1f)),
-            Optional.empty(), Optional.empty());
+            List.of(in(DIRT, 1), in(WATER, 250)), List.of(new PatternOutput(MUD, 1, 1f)), Optional.empty(),
+            Optional.empty());
 
     static {
         TestStorage.init();
@@ -108,8 +106,8 @@ public final class CraftingJobKindKeyGameTests {
 
     // ---- helpers
 
-    private static PatternInput in(StackKey key, long amount) {
-        return new PatternInput(new PatternIngredient.Exact(StorageKeys.of(key)), amount, Optional.empty(), false);
+    private static PatternInput in(KindKey<?> key, long amount) {
+        return new PatternInput(new PatternIngredient.Exact(key), amount, Optional.empty(), false);
     }
 
     private record Setup(CraftingTestContent.Host host, BlockPos cpu) {
@@ -136,7 +134,7 @@ public final class CraftingJobKindKeyGameTests {
         return network;
     }
 
-    private static UUID submit(NetworkState network, StackKey key, long amount) {
+    private static UUID submit(NetworkState network, KindKey<?> key, long amount) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
                 JobQueue.Request.player(UUID.randomUUID()));
@@ -163,7 +161,7 @@ public final class CraftingJobKindKeyGameTests {
     }
 
     /** Offers every unit job {@code id} waits for back, the way a provider reports what it pulled out of a machine. */
-    private static void machine(NetworkState network, UUID id, StackKey output) {
+    private static void machine(NetworkState network, UUID id, KindKey<?> output) {
         CraftingJob job = CraftingJobs.get(network.level()).get(id);
         JobRun run = CraftingRuns.get(network.level()).get(id);
         long out = 0;
@@ -207,9 +205,9 @@ public final class CraftingJobKindKeyGameTests {
             CraftingRuns loadedRuns = CraftingRuns.CODEC.parse(ops, runs).getOrThrow();
             CraftingJob job = Objects.requireNonNull(loadedJobs.get(id[0]), "job loaded");
             JobRun run = Objects.requireNonNull(loadedRuns.get(id[0]), "progress loaded");
-            helper.assertValueEqual(job.key(), StorageKeys.of(STICK), "the job's key as a kind key");
-            helper.assertValueEqual(job.steps().get(1).key(), StorageKeys.of(PLANKS), "a step's key as a kind key");
-            long held = run.buffer().getLong(StorageKeys.of(PLANKS));
+            helper.assertValueEqual(job.key(), STICK, "the job's key as a kind key");
+            helper.assertValueEqual(job.steps().get(1).key(), PLANKS, "a step's key as a kind key");
+            long held = run.buffer().getLong(PLANKS);
             helper.assertValueEqual(held + 2L * setup.host().pushed + network(setup).contents().amount(PLANKS), 8L,
                     "every plank held, sent or stored");
             Tag again = CraftingRuns.CODEC.encodeStart(ops, loadedRuns).getOrThrow();
@@ -243,9 +241,8 @@ public final class CraftingJobKindKeyGameTests {
             JobRun run = Objects.requireNonNull(JobQueue.progress(helper.getLevel(), id[0]), "progress kept");
             int sent = setup.host().pushed;
             Object2LongMap<KindKey<?>> held = run.buffer();
-            helper.assertValueEqual(held.getLong(StorageKeys.of(DIRT)), 8L - sent, "dirt reserved for unsent crafts");
-            helper.assertValueEqual(held.getLong(StorageKeys.of(WATER)), 250L * (8 - sent),
-                    "water reserved for unsent crafts");
+            helper.assertValueEqual(held.getLong(DIRT), 8L - sent, "dirt reserved for unsent crafts");
+            helper.assertValueEqual(held.getLong(WATER), 250L * (8 - sent), "water reserved for unsent crafts");
             helper.assertValueEqual(network.contents().amount(DIRT), 2L, "the spare dirt stays");
             helper.assertValueEqual(network.contents().amount(WATER), 1000L, "the spare water stays");
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancelled");
@@ -291,7 +288,8 @@ public final class CraftingJobKindKeyGameTests {
             old.put("key", oldKey);
             old.putLong("keep", 64);
             helper.assertValueEqual(StockRule.CODEC.parse(NbtOps.INSTANCE, old).getOrThrow(),
-                    StockRule.EMPTY.withKey(COBBLE).withKeep(64).withRestart(0), "an old rule loads as its kind key");
+                    StockRule.EMPTY.withKey(Optional.of(COBBLE)).withKeep(64).withRestart(0),
+                    "an old rule loads as its kind key");
 
             StockRule kept = StockRule.EMPTY.withKey(Optional.of(unknown(ops))).withKeep(64);
             Tag saved = StockRule.CODEC.encodeStart(ops, kept).getOrThrow();
@@ -319,8 +317,8 @@ public final class CraftingJobKindKeyGameTests {
                     RegistryOps<Tag> ops = CellGameTests.ops(helper);
                     NetworkGameTests.insert(network, COBBLE, 50);
                     NetworkGameTests.insert(network, WATER, 50);
-                    keeper.worker().setRule(0, rule(StorageKeys.of(COBBLE)));
-                    keeper.worker().setRule(1, rule(StorageKeys.of(WATER)));
+                    keeper.worker().setRule(0, rule(COBBLE));
+                    keeper.worker().setRule(1, rule(WATER));
                     keeper.worker().setRule(2, rule(energy()));
                     keeper.worker().setRule(3, rule(unknown(ops)));
                 }).thenWaitUntil(() -> helper.assertValueEqual(calls(keeper).size(), 2, "two requests")).thenIdle(20)
@@ -332,7 +330,7 @@ public final class CraftingJobKindKeyGameTests {
                         keys.add(call.request().key());
                         helper.assertValueEqual(call.request().amount(), 32L, call.request().key() + " amount");
                     }
-                    helper.assertTrue(keys.contains(StorageKeys.of(COBBLE)) && keys.contains(StorageKeys.of(WATER)),
+                    helper.assertTrue(keys.contains(COBBLE) && keys.contains(WATER),
                             "cobblestone and water asked for: " + keys);
                     helper.assertTrue(keeper.worker().rule(3).key().orElseThrow().isUnknown(), "unknown rule kept");
                 }).thenSucceed();

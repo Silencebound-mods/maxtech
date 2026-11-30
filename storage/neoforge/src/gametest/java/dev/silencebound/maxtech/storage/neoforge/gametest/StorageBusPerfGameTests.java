@@ -18,6 +18,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.port.BusStatus;
 import dev.silencebound.maxtech.storage.port.PortBlock;
@@ -192,9 +193,9 @@ public final class StorageBusPerfGameTests {
             for (PortBlockEntity bus : buses) {
                 helper.assertValueEqual(bus.worker().busStatus(), BusStatus.MOUNTED, "a bus is not mounted");
             }
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(kinds.get(0))), expected,
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(kinds.get(0)))), expected,
                     "the first kind over all chests");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(kinds.get(53))), expected,
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(kinds.get(53)))), expected,
                     "the last kind over all double chests");
         }).thenIdle(WARMUP_TICKS)
                 .thenWaitUntil(

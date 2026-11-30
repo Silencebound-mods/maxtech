@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.terminal;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternCodecs;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -33,11 +32,6 @@ public record PatternTransfer(int containerId, Optional<ResourceLocation> recipe
                 StorageKeys.STACK_STREAM_FORMAT, Entry::key, ByteBufCodecs.VAR_LONG, Entry::amount,
                 ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), Entry::tag, ByteBufCodecs.FLOAT, Entry::chance,
                 Entry::new);
-
-        /** An entry for an item or fluid key; for the GameTests until KindKey part e2. */
-        public Entry(StackKey key, long amount, Optional<ResourceLocation> tag, float chance) {
-            this(StorageKeys.of(key), amount, tag, chance);
-        }
 
         public Entry {
             amount = Math.clamp(amount, 1, PatternCodecs.MAX_AMOUNT);

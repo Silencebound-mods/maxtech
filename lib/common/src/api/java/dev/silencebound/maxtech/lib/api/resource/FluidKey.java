@@ -15,8 +15,8 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
 /**
- * A fluid with its component patch; see {@link StackKey}. Never the empty fluid. Amounts that go with it are mB.
- * Immutable; any thread.
+ * A fluid with its component patch: the key of {@link ResourceKinds#FLUID}. Never the empty fluid. Amounts that go with
+ * it are mB. Immutable; any thread.
  */
 @SuppressWarnings("ReferenceEquality") // fluids are registry singletons and do not override equals
 public final class FluidKey implements StackKey {

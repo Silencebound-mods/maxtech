@@ -2,8 +2,9 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.StorageContents;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import java.util.List;
 import java.util.Objects;
@@ -73,18 +74,20 @@ final class BridgeStacks {
      */
     static void assertHolds(GameTestHelper helper, StorageContents contents, ItemStack expected, long amount,
             String what) {
-        StackKey found = null;
+        KindKey<?> found = null;
         long total = 0;
         for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
-            if (entry.getLongValue() > 0 && contents.key(entry.getIntKey()) instanceof ItemKey item
+            if (entry.getLongValue() > 0
+                    && contents.kindKey(entry.getIntKey()).map(KindKey::key).orElse(null) instanceof ItemKey item
                     && item.item().equals(expected.getItem())) {
                 helper.assertTrue(found == null, what + ": more than one key for " + expected.getItem());
-                found = item;
+                found = StorageKeys.of(item);
                 total += entry.getLongValue();
             }
         }
         helper.assertTrue(
-                found instanceof ItemKey item && ItemStack.isSameItemSameComponents(item.toStack(1), expected),
+                found != null && found.key() instanceof ItemKey item
+                        && ItemStack.isSameItemSameComponents(item.toStack(1), expected),
                 what + ": the network holds " + found + ", not " + expected + " with " + expected.getComponentsPatch());
         helper.assertValueEqual(total, amount, what + ": amount");
     }
@@ -92,17 +95,19 @@ final class BridgeStacks {
     /** As {@link #assertHolds} for a fluid key. */
     static void assertHolds(GameTestHelper helper, StorageContents contents, FluidKey expected, long amount,
             String what) {
-        StackKey found = null;
+        KindKey<?> found = null;
         long total = 0;
         for (Int2LongMap.Entry entry : contents.snapshot().totals().int2LongEntrySet()) {
-            if (entry.getLongValue() > 0 && contents.key(entry.getIntKey()) instanceof FluidKey fluid
+            if (entry.getLongValue() > 0
+                    && contents.kindKey(entry.getIntKey()).map(KindKey::key).orElse(null) instanceof FluidKey fluid
                     && fluid.fluid().equals(expected.fluid())) {
                 helper.assertTrue(found == null, what + ": more than one key for " + expected.fluid());
-                found = fluid;
+                found = StorageKeys.of(fluid);
                 total += entry.getLongValue();
             }
         }
-        helper.assertTrue(Objects.equals(expected, found), what + ": the network holds " + found + ", not " + expected);
+        helper.assertTrue(Objects.equals(StorageKeys.of(expected), found),
+                what + ": the network holds " + found + ", not " + expected);
         helper.assertValueEqual(total, amount, what + ": amount");
     }
 }

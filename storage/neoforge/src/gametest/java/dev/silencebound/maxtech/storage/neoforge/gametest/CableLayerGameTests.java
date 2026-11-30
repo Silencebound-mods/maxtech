@@ -21,6 +21,7 @@ import dev.silencebound.maxtech.storage.controller.module.ExpansionContent;
 import dev.silencebound.maxtech.storage.controller.module.ModuleKind;
 import dev.silencebound.maxtech.storage.network.NetworkService;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.registry.ModDataComponents;
 import dev.silencebound.maxtech.storage.research.Research;
 import dev.silencebound.maxtech.storage.research.ResearchTeam;
@@ -131,7 +132,8 @@ public final class CableLayerGameTests {
             ConduitBlockEntity corner = GameTestHelpers.getBlockEntity(helper, new BlockPos(14, 1, 8),
                     ConduitBlockEntity.class);
             helper.assertTrue(Integer.bitCount(corner.conduit().connections()) == 2, "corner joins both legs");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(glassItem)), 3L, "cables left");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(glassItem))), 3L,
+                    "cables left");
             helper.assertValueEqual(CableLayerItem.energy(layer), charged - 7 * CableLayerItem.energyPerCable(),
                     "charge spent");
         }).thenSucceed();
@@ -168,7 +170,7 @@ public final class CableLayerGameTests {
             }
             helper.assertBlockPresent(Blocks.STONE, new BlockPos(15, 1, 8));
             helper.assertBlockPresent(Blocks.AIR, new BlockPos(16, 1, 8));
-            helper.assertValueEqual(network.contents().amount(key), 6L, "taken for the blocked run");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(key)), 6L, "taken for the blocked run");
             helper.assertValueEqual(CableLayerItem.energy(layer), 96 * cost, "paid for four");
 
             layer.set(LayerContent.ENERGY.get(), 2 * cost + cost / 2);
@@ -179,11 +181,11 @@ public final class CableLayerGameTests {
             helper.assertTrue(Objects.equals(power.stop(), helper.absolutePos(new BlockPos(12, 1, 12))),
                     "stopped on power at");
             helper.assertBlockPresent(Blocks.AIR, new BlockPos(12, 1, 12));
-            helper.assertValueEqual(network.contents().amount(key), 4L, "taken on the charge");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(key)), 4L, "taken on the charge");
             helper.assertValueEqual(CableLayerItem.energy(layer), cost / 2, "charge left");
 
             try (Transaction transaction = Transaction.openRoot()) {
-                network.extract(key, 3, transaction);
+                network.extract(StorageKeys.of(key), 3, transaction);
                 transaction.commit();
             }
             layer.set(LayerContent.ENERGY.get(), 100 * cost);
@@ -191,7 +193,7 @@ public final class CableLayerGameTests {
                     helper.absolutePos(new BlockPos(10, 1, 14)), helper.absolutePos(new BlockPos(14, 1, 14)));
             helper.assertValueEqual(empty.outcome(), CableLayerItem.Outcome.NO_CABLE, "cable outcome");
             helper.assertValueEqual(empty.laid(), 1, "laid the last cable");
-            helper.assertValueEqual(network.contents().amount(key), 0L, "network emptied");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(key)), 0L, "network emptied");
             helper.assertValueEqual(CableLayerItem.energy(layer), 99 * cost, "paid for one");
         }).thenSucceed();
     }
@@ -225,7 +227,8 @@ public final class CableLayerGameTests {
             helper.assertValueEqual(CableLayerItem.lay(owner, layer, InteractionHand.MAIN_HAND, from, to).outcome(),
                     CableLayerItem.Outcome.NO_NETWORK, "out of range");
             helper.assertBlockPresent(Blocks.AIR, FROM);
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(plainItem)), 10L, "nothing taken");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(plainItem))), 10L,
+                    "nothing taken");
         }).thenSucceed();
     }
 
@@ -238,7 +241,7 @@ public final class CableLayerGameTests {
 
     private static void store(NetworkState network, Item item, int count) {
         try (Transaction transaction = Transaction.openRoot()) {
-            network.insert(ItemKey.of(item), count, transaction);
+            network.insert(StorageKeys.of(ItemKey.of(item)), count, transaction);
             transaction.commit();
         }
     }

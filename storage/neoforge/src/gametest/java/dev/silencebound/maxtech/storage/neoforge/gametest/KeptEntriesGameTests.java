@@ -6,7 +6,6 @@ import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -80,7 +79,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 public final class KeptEntriesGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
     /** An item id no mod registers. */
     private static final String MISSING = "maxtech_missing:gizmo";
     static final long KEPT_COUNT = 640;
@@ -128,7 +127,7 @@ public final class KeptEntriesGameTests {
     private static void cellUnknownKey(GameTestHelper helper) {
         DriveBlockEntity drive = CellGameTests.drive(helper, new BlockPos(1, 1, 1));
         drive.insertCell(CellGameTests.cell(CellContent.ITEM_TYPE.id(), 1));
-        StackKey named = CellGameTests.named("kept");
+        KindKey<?> named = StorageKeys.of(CellGameTests.named("kept"));
         helper.startSequence().thenWaitUntil(() -> CellGameTests.mounted(helper, drive, 0)).thenExecute(() -> {
             CellInventory original = CellGameTests.mounted(helper, drive, 0);
             CellGameTests.insert(original, COBBLE, 100);
@@ -206,8 +205,8 @@ public final class KeptEntriesGameTests {
         }).thenSucceed();
     }
 
-    private static long bytesOf(StackKey key, long count) {
-        long overhead = key.hasComponents()
+    private static long bytesOf(KindKey<?> key, long count) {
+        long overhead = StorageKeys.hasComponents(key)
                 ? StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong()
                 : StorageServerConfig.CELL_KIND_BYTES.getAsLong();
         return CellBytes.bytes(count, overhead, CellContent.ITEM_TYPE.get().unitsPerByte(ResourceKinds.ITEM));
@@ -231,7 +230,7 @@ public final class KeptEntriesGameTests {
             CellStorage loaded = CellStorage.CODEC.parse(ops, saved).getOrThrow();
             List<KindKey<?>> handed = new ArrayList<>();
             helper.assertTrue(loaded.takeAll(id, (key, amount) -> handed.add(key)), "take all refused");
-            helper.assertValueEqual(handed, List.of(StorageKeys.of(COBBLE)), "keys handed out");
+            helper.assertValueEqual(handed, List.of(COBBLE), "keys handed out");
             helper.assertTrue(loaded.contains(id), "a cell keeping an unknown key was forgotten");
             helper.assertValueEqual(loaded.keptKinds(id), 1, "kept kinds after take all");
 
@@ -255,8 +254,7 @@ public final class KeptEntriesGameTests {
      */
     private static void listRoundTrip(GameTestHelper helper) {
         RegistryOps<Tag> ops = CellGameTests.ops(helper);
-        Tag known = RecoveryBin.Row.CODEC.encodeStart(ops, new RecoveryBin.Row(0, StorageKeys.of(COBBLE), 5, 7))
-                .getOrThrow();
+        Tag known = RecoveryBin.Row.CODEC.encodeStart(ops, new RecoveryBin.Row(0, COBBLE, 5, 7)).getOrThrow();
         CompoundTag unknown = ((CompoundTag) known).copy();
         unknown.put("key", unknownKey());
         ListTag list = new ListTag();
@@ -381,8 +379,8 @@ public final class KeptEntriesGameTests {
         helper.assertValueEqual(mail.room(player, 3), 1, "room, kept mail included");
         helper.assertValueEqual(MailData.CODEC.encodeStart(ops, mail).getOrThrow(), inboxes, "mail saved back");
 
-        CompoundTag row = (CompoundTag) RecoveryBin.Row.CODEC
-                .encodeStart(ops, new RecoveryBin.Row(0, StorageKeys.of(COBBLE), 5, 7)).getOrThrow();
+        CompoundTag row = (CompoundTag) RecoveryBin.Row.CODEC.encodeStart(ops, new RecoveryBin.Row(0, COBBLE, 5, 7))
+                .getOrThrow();
         CompoundTag unknownRow = row.copy();
         unknownRow.put("key", unknownKey());
         ListTag rows = new ListTag();

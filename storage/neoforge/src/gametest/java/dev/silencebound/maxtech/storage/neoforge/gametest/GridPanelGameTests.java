@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -67,10 +67,10 @@ public final class GridPanelGameTests {
     private static final String[] NAMES = {"grid_panel_pattern_ghost", "grid_panel_encode_same",
             "grid_panel_old_terminal_opens", "grid_panel_board_post", "grid_panel_board_fulfil",
             "grid_panel_board_revoked"};
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
-    private static final StackKey ORE = ItemKey.of(Items.IRON_ORE);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey DIAMOND = ItemKey.of(Items.DIAMOND);
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final KindKey<ItemKey> ORE = StorageKeys.of(ItemKey.of(Items.IRON_ORE));
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> DIAMOND = StorageKeys.of(ItemKey.of(Items.DIAMOND));
     private static final int DRIVE_X = 3;
 
     static {
@@ -168,15 +168,15 @@ public final class GridPanelGameTests {
             helper.assertTrue(terminal.contents().containsKey(network.contents().keyId(IRON)),
                     "the grid lists the ingots");
             click(menu, player, Action.MODE_PROCESSING, 0);
-            helper.assertTrue(panel.ghost(player, 0, StorageKeys.of(IRON)), "input set");
-            helper.assertTrue(panel.ghost(player, PatternDraft.INPUTS, StorageKeys.of(IRON)), "output set");
+            helper.assertTrue(panel.ghost(player, 0, IRON), "input set");
+            helper.assertTrue(panel.ghost(player, PatternDraft.INPUTS, IRON), "output set");
             helper.assertTrue(panel.ghost(player, 1, StorageKeys.of(FluidKey.of(Fluids.WATER))), "fluid input set");
-            helper.assertFalse(panel.ghost(player, PatternPanel.SLOTS, StorageKeys.of(IRON)), "a slot out of range");
+            helper.assertFalse(panel.ghost(player, PatternPanel.SLOTS, IRON), "a slot out of range");
             PatternDraft draft = panel.draft();
-            helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key().key(), IRON, "the input's key");
+            helper.assertValueEqual(draft.inputs().get(0).orElseThrow().key(), IRON, "the input's key");
             helper.assertValueEqual(draft.inputs().get(0).orElseThrow().amount(), 1L, "one ingot");
             helper.assertValueEqual(draft.inputs().get(1).orElseThrow().amount(), 1000L, "a bucket of water");
-            helper.assertValueEqual(draft.outputs().get(0).orElseThrow().key().key(), IRON, "the output's key");
+            helper.assertValueEqual(draft.outputs().get(0).orElseThrow().key(), IRON, "the output's key");
             helper.assertValueEqual(network.contents().amount(IRON), 10L, "the network keeps every ingot");
             helper.assertValueEqual(count(player), 0, "nothing in the inventory");
             helper.assertTrue(menu.getCarried().isEmpty(), "nothing on the cursor");
@@ -222,10 +222,10 @@ public final class GridPanelGameTests {
         PatternPanel panel = panel(ghosts);
 
         click(ghosts, player, Action.MODE_PROCESSING, 0);
-        panel.ghost(player, 0, StorageKeys.of(ORE));
+        panel.ghost(player, 0, ORE);
         click(ghosts, player, Action.MORE, 0);
         panel.ghost(player, 1, StorageKeys.of(FluidKey.of(Fluids.WATER)));
-        panel.ghost(player, PatternDraft.INPUTS, StorageKeys.of(IRON));
+        panel.ghost(player, PatternDraft.INPUTS, IRON);
         click(stacks, player, Action.MODE_PROCESSING, 0);
         carried(stacks, player, Action.SET, 0, Items.IRON_ORE, 2);
         carried(stacks, player, Action.SET_FLUID, 1, Items.WATER_BUCKET, 1);
@@ -237,7 +237,7 @@ public final class GridPanelGameTests {
         click(ghosts, player, Action.MODE_CRAFTING, 0);
         click(stacks, player, Action.MODE_CRAFTING, 0);
         for (int cell : new int[]{0, 1, 3, 4}) {
-            panel.ghost(player, cell, StorageKeys.of(PLANKS));
+            panel.ghost(player, cell, PLANKS);
             carried(stacks, player, Action.SET, cell, Items.OAK_PLANKS, 1);
         }
         compare(helper, encode(helper, ghosts, player), encode(helper, stacks, player), "crafting");
@@ -266,7 +266,7 @@ public final class GridPanelGameTests {
                     "the block entity id");
             helper.assertTrue(Objects.equals(MaxtechStorage.id("pattern_terminal"),
                     BuiltInRegistries.MENU.getKey(ModMenus.PATTERN_TERMINAL.get())), "the menu id");
-            terminal.encoder().setKey(0, StorageKeys.of(IRON));
+            terminal.encoder().setKey(0, IRON);
             TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
                     helper.getLevel().registryAccess());
             terminal.encoder().save(output);
@@ -288,7 +288,7 @@ public final class GridPanelGameTests {
                 helper.assertTrue(Objects.equals(menu.getType(), ModMenus.PATTERN_TERMINAL.get()),
                         "the pattern menu type");
                 helper.assertTrue(menu.stillValid(player), "the menu stays open");
-                helper.assertValueEqual(panel(menu).draft().inputs().get(0).orElseThrow().key().key(), IRON,
+                helper.assertValueEqual(panel(menu).draft().inputs().get(0).orElseThrow().key(), IRON,
                         "the saved draft");
             }
         }).thenSucceed();
@@ -357,8 +357,8 @@ public final class GridPanelGameTests {
             helper.assertTrue(other.watched() == null, "a stranger sees nothing");
 
             helper.assertTrue(owner.getMainHandItem().isEmpty(), "nothing held");
-            helper.assertTrue(menu.post(owner, (ItemKey) DIAMOND, 1), "posted from the grid");
-            helper.assertFalse(menu.post(owner, (ItemKey) DIAMOND, 1), "one action per tick");
+            helper.assertTrue(menu.post(owner, (ItemKey) DIAMOND.key(), 1), "posted from the grid");
+            helper.assertFalse(menu.post(owner, (ItemKey) DIAMOND.key(), 1), "one action per tick");
             List<BoardData.Request> requests = requests(helper, board);
             helper.assertValueEqual(requests.size(), 1, "one request");
             helper.assertTrue(requests.get(0).item().is(Items.DIAMOND), "for diamonds");
@@ -367,7 +367,8 @@ public final class GridPanelGameTests {
             helper.assertValueEqual(count(owner), 0, "nothing taken from the player");
         }).thenIdle(1).thenExecute(() -> {
             BoardMenu menu = BoardMenu.server(5, owner, board(helper, boardPos));
-            helper.assertFalse(menu.post(owner, (ItemKey) DIAMOND, BoardMenu.POST_COUNT), "an amount out of range");
+            helper.assertFalse(menu.post(owner, (ItemKey) DIAMOND.key(), BoardMenu.POST_COUNT),
+                    "an amount out of range");
             owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             helper.assertValueEqual(BoardService.post(owner, board(helper, boardPos), 1), BoardService.NOTHING_HELD_KEY,
                     "the held-item path is unchanged");
@@ -383,7 +384,7 @@ public final class GridPanelGameTests {
         helper.startSequence().thenWaitUntil(() -> boardNet(helper, boardPos)).thenExecute(() -> {
             NetworkGameTests.insert(boardNet(helper, boardPos), DIAMOND, 5);
             menu[0] = BoardMenu.server(3, owner, board(helper, boardPos));
-            helper.assertTrue(menu[0].post(owner, (ItemKey) DIAMOND, 1), "posted from the grid");
+            helper.assertTrue(menu[0].post(owner, (ItemKey) DIAMOND.key(), 1), "posted from the grid");
         }).thenIdle(1).thenExecute(() -> {
             ServiceBlockEntity board = board(helper, boardPos);
             int id = requests(helper, board).get(0).id();
@@ -415,7 +416,7 @@ public final class GridPanelGameTests {
         BoardMenu[] menu = new BoardMenu[1];
         helper.startSequence().thenWaitUntil(() -> boardNet(helper, boardPos)).thenExecute(() -> {
             menu[0] = BoardMenu.server(3, guest, board(helper, boardPos));
-            helper.assertTrue(menu[0].post(guest, (ItemKey) DIAMOND, 0), "the trusted guest posts from the grid");
+            helper.assertTrue(menu[0].post(guest, (ItemKey) DIAMOND.key(), 0), "the trusted guest posts from the grid");
             guest.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD));
             helper.assertValueEqual(BoardService.post(guest, board(helper, boardPos), 1), BoardService.POSTED_KEY,
                     "and with a held item");
@@ -426,7 +427,7 @@ public final class GridPanelGameTests {
             device.setOwner(revoked);
         }).thenIdle(1).thenExecute(() -> {
             ServiceBlockEntity board = board(helper, boardPos);
-            menu[0].post(guest, (ItemKey) DIAMOND, 0);
+            menu[0].post(guest, (ItemKey) DIAMOND.key(), 0);
             helper.assertValueEqual(BoardService.post(guest, board, 1), BoardService.POST_DENIED_KEY,
                     "the held item is refused");
             helper.assertValueEqual(requests(helper, board).size(), 2, "no request after the trust went");

@@ -4,7 +4,6 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import net.minecraft.world.SimpleContainer;
@@ -60,11 +59,6 @@ public final class SubnetFilter extends SimpleContainer {
      */
     public boolean allows(KindKey<?> key) {
         return StorageKeys.movable(key) && (keys.isEmpty() || keys.contains(key));
-    }
-
-    /** {@link #allows(KindKey)} for a stack key; allocates a kind key. For the GameTests until KindKey part e2. */
-    public boolean allows(StackKey key) {
-        return allows(StorageKeys.of(key));
     }
 
     /** How many different things the filter names; 0 lets everything pass. */

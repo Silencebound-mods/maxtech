@@ -108,12 +108,6 @@ final class StorageIndex implements StorageContents {
         }
 
         @Override
-        public void changed(StackKey key, long delta) {
-            // A provider still on stack keys: find the interned kind key instead of making one per change.
-            apply(this, kindKey(payloadIds.getInt(key), key), delta);
-        }
-
-        @Override
         public void voided(KindKey<?> key, long amount) {
             StorageProvider.Listener sink = voids;
             if (sink != null) {
@@ -450,27 +444,43 @@ final class StorageIndex implements StorageContents {
     }
 
     /** How much of {@code key} every provider together holds; 0 for a key not indexed. */
-    long amount(KindKey<?> key) {
+    @Override
+    public long amount(KindKey<?> key) {
         return keys.total(keys.id(key));
     }
 
-    /** The kind key with {@code id}; {@code null} for an id not in use. */
+    @Override
+    public int keyId(KindKey<?> key) {
+        int id = keys.id(key);
+        return id >= 0 && keys.total(id) > 0 ? id : -1;
+    }
+
+    @Override
+    public Optional<KindKey<?>> kindKey(int id) {
+        return Optional.ofNullable(keys.key(id));
+    }
+
+    /** The kind key with {@code id}; {@code null} for an id not in use. Allocation-free. */
     @Nullable
-    KindKey<?> kindKey(int id) {
+    KindKey<?> keyAt(int id) {
         return keys.key(id);
     }
 
+    // The deprecated stack key methods look the item or fluid key up without making a kind key.
+    @Deprecated
     @Override
     public long amount(StackKey key) {
         return keys.total(payloadIds.getInt(key));
     }
 
+    @Deprecated
     @Override
     public int keyId(StackKey key) {
         int id = payloadIds.getInt(key);
         return id >= 0 && keys.total(id) > 0 ? id : -1;
     }
 
+    @Deprecated
     @Override
     public @Nullable StackKey key(int id) {
         KindKey<?> key = keys.key(id);

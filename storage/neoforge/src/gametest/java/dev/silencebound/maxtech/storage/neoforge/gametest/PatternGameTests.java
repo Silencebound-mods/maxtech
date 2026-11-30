@@ -6,7 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -37,6 +37,7 @@ import dev.silencebound.maxtech.storage.crafting.terminal.PatternTerminalContent
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
 import dev.silencebound.maxtech.storage.network.AccessLevel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.part.CablePart;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.terminal.TerminalAction;
@@ -76,9 +77,9 @@ public final class PatternGameTests {
     private static final String[] NAMES = {"pattern_codec_round_trip", "pattern_terminal_hand_encoding",
             "pattern_terminal_crafting_transfer", "pattern_terminal_processing_transfer", "pattern_terminal_access",
             "pattern_network_registry", "pattern_terminal_part_and_load"};
-    private static final StackKey IRON_ORE = ItemKey.of(Items.IRON_ORE);
-    private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
-    private static final StackKey COAL = ItemKey.of(Items.COAL);
+    private static final KindKey<ItemKey> IRON_ORE = StorageKeys.of(ItemKey.of(Items.IRON_ORE));
+    private static final KindKey<ItemKey> IRON = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
+    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
 
     static {
         CraftingTestContent.init();
@@ -112,11 +113,13 @@ public final class PatternGameTests {
      * byproduct.
      */
     static CraftingPattern sample() {
-        return new CraftingPattern(CraftingPattern.Kind.PROCESSING, List.of(
-                new PatternInput(new PatternIngredient.ItemTag(ItemTags.IRON_ORES), 2, Optional.of(Direction.UP),
-                        false),
-                new PatternInput(new PatternIngredient.Exact(FluidKey.of(Fluids.WATER)), 250, Optional.empty(), false),
-                new PatternInput(new PatternIngredient.Exact(ItemKey.of(Items.BUCKET)), 1, Optional.empty(), true)),
+        return new CraftingPattern(CraftingPattern.Kind.PROCESSING,
+                List.of(new PatternInput(new PatternIngredient.ItemTag(ItemTags.IRON_ORES), 2,
+                        Optional.of(Direction.UP), false),
+                        new PatternInput(new PatternIngredient.Exact(StorageKeys.of(FluidKey.of(Fluids.WATER))), 250,
+                                Optional.empty(), false),
+                        new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.BUCKET))), 1,
+                                Optional.empty(), true)),
                 List.of(new PatternOutput(IRON, 2, 1f), new PatternOutput(COAL, 1, 0.25f)),
                 Optional.of(ResourceLocation.fromNamespaceAndPath("othermod", "mixing")), Optional.empty());
     }
@@ -237,7 +240,7 @@ public final class PatternGameTests {
         helper.assertValueEqual(draft.inputs().get(0).orElseThrow().amount(), 4L, "ore after one more");
         helper.assertValueEqual(draft.inputs().get(0).orElseThrow().face(), Optional.of(Direction.UP),
                 "face after two steps");
-        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key().key(), (StackKey) FluidKey.of(Fluids.WATER),
+        helper.assertValueEqual(draft.inputs().get(1).orElseThrow().key(), StorageKeys.of(FluidKey.of(Fluids.WATER)),
                 "the bucket's fluid");
         helper.assertValueEqual(draft.inputs().get(1).orElseThrow().amount(), 1000L, "a bucket of water");
         helper.assertTrue(draft.inputs().get(2).orElseThrow().returned(), "shears returned");
@@ -298,8 +301,8 @@ public final class PatternGameTests {
         helper.assertTrue(draft.crafting(), "a crafting draft");
         helper.assertValueEqual(draft.inputs().get(0).orElseThrow().tag(),
                 Optional.<PatternIngredient>of(new PatternIngredient.ItemTag(ItemTags.PLANKS)), "planks tag");
-        helper.assertValueEqual(draft.outputs().get(0).orElseThrow().key().key(),
-                (StackKey) ItemKey.of(Items.CRAFTING_TABLE), "crafting table");
+        helper.assertValueEqual(draft.outputs().get(0).orElseThrow().key(),
+                StorageKeys.of(ItemKey.of(Items.CRAFTING_TABLE)), "crafting table");
         helper.assertTrue(draft.recipe().isPresent(), "recipe id");
 
         List<List<ItemStack>> single = new ArrayList<>();
@@ -418,7 +421,8 @@ public final class PatternGameTests {
         }
         PatternTransfer grindingTransfer = new PatternTransfer(menu.containerId,
                 Optional.of(ResourceLocation.fromNamespaceAndPath("othermod", "grinding")), Optional.empty(), many,
-                List.of(new PatternTransfer.Entry(FluidKey.of(Fluids.LAVA), 500, Optional.empty(), 0.5f)));
+                List.of(new PatternTransfer.Entry(StorageKeys.of(FluidKey.of(Fluids.LAVA)), 500, Optional.empty(),
+                        0.5f)));
         panel(menu).receiveProcessing(player, grindingTransfer);
         helper.assertTrue(panel(menu).draft().inputs().get(2).isEmpty(), "a second transfer in one tick is dropped");
         helper.startSequence().thenIdle(1).thenExecute(() -> {

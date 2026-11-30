@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlock;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
@@ -83,10 +83,10 @@ public final class CraftingCpuGameTests {
             "cpu_job_through_controller_join"};
     /** One run of a CPU working a job, mean. */
     private static final long RUN_BUDGET_NANOS = 200_000;
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
-    private static final StackKey COAL = ItemKey.of(Items.COAL);
-    private static final StackKey TORCH = ItemKey.of(Items.TORCH);
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
+    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
+    private static final KindKey<ItemKey> TORCH = StorageKeys.of(ItemKey.of(Items.TORCH));
     private static final CraftingPattern STICKS = crafting(Items.STICK, 4, List.of(in(Items.OAK_PLANKS, 2)));
     private static final CraftingPattern TORCHES = crafting(Items.TORCH, 4,
             List.of(in(Items.COAL, 1), in(Items.STICK, 1)));
@@ -135,12 +135,14 @@ public final class CraftingCpuGameTests {
     }
 
     private static PatternInput in(Item item, long amount) {
-        return new PatternInput(new PatternIngredient.Exact(ItemKey.of(item)), amount, Optional.empty(), false);
+        return new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(item))), amount, Optional.empty(),
+                false);
     }
 
     private static CraftingPattern crafting(Item output, int count, List<PatternInput> inputs) {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING, inputs,
-                List.of(new PatternOutput(ItemKey.of(output), count, 1f)), Optional.empty(), Optional.empty());
+                List.of(new PatternOutput(StorageKeys.of(ItemKey.of(output)), count, 1f)), Optional.empty(),
+                Optional.empty());
     }
 
     private record Setup(BlockPos core, CraftingTestContent.Host host, BlockPos cpu) {
@@ -179,7 +181,7 @@ public final class CraftingCpuGameTests {
     }
 
     /** Plans {@code amount} of {@code key} now and queues it for a player; fails the test on a refusal. */
-    private static CraftingJob submit(NetworkState network, StackKey key, long amount, JobQueue.Request request) {
+    private static CraftingJob submit(NetworkState network, KindKey<?> key, long amount, JobQueue.Request request) {
         CraftingPlanner.Result plan = CraftingPlanner.planNow(network, key, amount);
         JobQueue.Submission submission = JobQueue.submit(network, network.nodes().iterator().nextLong(), plan, request);
         return submission.job().orElseThrow(() -> new GameTestAssertException(("refused: " + submission.refusal())));
@@ -198,7 +200,7 @@ public final class CraftingCpuGameTests {
      * Stores {@code amount} of {@code key} as if a provider pulled it out of a machine and reports it to
      * {@link CraftingDeliveries}; returns how much running jobs counted (their main outputs received).
      */
-    private static long offer(NetworkState network, StackKey key, long amount, boolean unused) {
+    private static long offer(NetworkState network, KindKey<?> key, long amount, boolean unused) {
         long before = received(network);
         NetworkGameTests.insert(network, key, amount);
         CraftingDeliveries.delivered(network, key, amount);
@@ -392,8 +394,7 @@ public final class CraftingCpuGameTests {
                     NetworkState network = network(setup);
                     helper.assertValueEqual(network.contents().amount(STICK), 4L, "intermediates back in storage");
                     JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
-                    helper.assertTrue(run != null && run.missing().getLong(StorageKeys.of(COAL)) == 1,
-                            "coal reported missing");
+                    helper.assertTrue(run != null && run.missing().getLong(COAL) == 1, "coal reported missing");
                     helper.assertTrue(cpu(helper, setup.cpu()).job() == null, "CPU free while partial");
                     NetworkGameTests.insert(network, COAL, 1);
                 }).thenWaitUntil(() -> helper.assertValueEqual(setup.host().pushed, 2, "resumed: torch craft sent"))
@@ -558,8 +559,8 @@ public final class CraftingCpuGameTests {
      * reports them, the CPU counts and takes them, and the job ends done with both ingots in storage.
      */
     private static void furnaceEndToEnd(GameTestHelper helper) {
-        StackKey rawIron = ItemKey.of(Items.RAW_IRON);
-        StackKey iron = ItemKey.of(Items.IRON_INGOT);
+        KindKey<ItemKey> rawIron = StorageKeys.of(ItemKey.of(Items.RAW_IRON));
+        KindKey<ItemKey> iron = StorageKeys.of(ItemKey.of(Items.IRON_INGOT));
         CraftingPattern smelt = new CraftingPattern(CraftingPattern.Kind.PROCESSING,
                 List.of(in(Items.RAW_IRON, 1), in(Items.COAL, 1)), List.of(new PatternOutput(iron, 1, 1f)),
                 Optional.empty(), Optional.empty());
@@ -617,7 +618,7 @@ public final class CraftingCpuGameTests {
             helper.assertTrue(JobQueue.cancel(helper.getLevel(), id[0]), "cancel taken");
             JobRun run = JobQueue.progress(helper.getLevel(), id[0]);
             helper.assertTrue(run != null && run.cancelling() && !run.buffer().isEmpty(), "the planks stay owed");
-            long owed = Objects.requireNonNull(run).buffer().getLong(StorageKeys.of(PLANKS));
+            long owed = Objects.requireNonNull(run).buffer().getLong(PLANKS);
             JobQueue.register(helper.getLevel(), cpu(helper, setup.cpu()));
             cpu(helper, setup.cpu()).work(helper.getLevel().getGameTime());
             helper.assertTrue(job(helper, id[0]) == null, "cancelled once the CPU ran");

@@ -9,8 +9,8 @@ import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
@@ -40,18 +40,22 @@ class CellFilterKindKeyTest {
     private static final ItemKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
     private static final KindKey<?> ENERGY = new KindKey<>(ResourceKinds.ENERGY, EnergyKey.INSTANCE);
 
-    /** A filter tag as saved before kind keys: each entry's key in {@link StackKey#CODEC}'s format. */
+    /**
+     * A filter tag as saved before kind keys: each entry's key in the stack key format
+     * ({@link StorageKeys#STACK_FORMAT}).
+     */
     private static CompoundTag oldFilter(Tag... extra) {
         ListTag entries = new ListTag();
         CompoundTag cobble = new CompoundTag();
-        cobble.put("key", StackKey.CODEC.encodeStart(NbtOps.INSTANCE, COBBLE).getOrThrow());
+        cobble.put("key", StorageKeys.STACK_FORMAT.encodeStart(NbtOps.INSTANCE, COBBLE_KIND).getOrThrow());
         entries.add(cobble);
         CompoundTag water = new CompoundTag();
-        water.put("key", StackKey.CODEC.encodeStart(NbtOps.INSTANCE, WATER).getOrThrow());
+        water.put("key", StorageKeys.STACK_FORMAT.encodeStart(NbtOps.INSTANCE, WATER_KIND).getOrThrow());
         water.putString("tag", FluidTags.WATER.location().toString());
         entries.add(water);
         CompoundTag planks = new CompoundTag();
-        planks.put("key", StackKey.CODEC.encodeStart(NbtOps.INSTANCE, PLANKS).getOrThrow());
+        planks.put("key", StorageKeys.STACK_FORMAT
+                .encodeStart(NbtOps.INSTANCE, new KindKey<>(ResourceKinds.ITEM, PLANKS)).getOrThrow());
         planks.putString("tag", ItemTags.PLANKS.location().toString());
         entries.add(planks);
         for (Tag tag : extra) {
@@ -83,7 +87,7 @@ class CellFilterKindKeyTest {
     }
 
     @Test
-    void entriesSavedAsStackKeysLoadAsTheirKindKeys() {
+    void entriesSavedInTheStackFormatLoadAsTheirKindKeys() {
         CellFilter filter = decode(oldFilter());
         assertEquals(
                 List.of(CellFilter.Entry.of(COBBLE_KIND),

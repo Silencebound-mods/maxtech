@@ -1,12 +1,13 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
 import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.BusStatus;
 import java.lang.reflect.InvocationTargetException;
@@ -41,7 +42,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 public final class SophisticatedStorageGameTests {
     private static final String MOD = "sophisticatedstorage";
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
 
     static {
         if (ModList.get().isLoaded(MOD)) {
@@ -171,13 +172,14 @@ public final class SophisticatedStorageGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = state(helper);
             for (int i = 0; i < items.size(); i++) {
-                helper.assertValueEqual(network.contents().amount(ItemKey.of(items.get(i))), (long) (1 + i % 50),
-                        "indexed " + items.get(i));
+                helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(items.get(i)))),
+                        (long) (1 + i % 50), "indexed " + items.get(i));
             }
         }).thenExecute(() -> {
             NetworkState network = state(helper);
             for (int i = 0; i < items.size(); i++) {
-                helper.assertValueEqual(ForeignBus.extract(network, ItemKey.of(items.get(i)), 1 + i % 50),
+                helper.assertValueEqual(
+                        ForeignBus.extract(network, StorageKeys.of(ItemKey.of(items.get(i))), 1 + i % 50),
                         (long) (1 + i % 50), "taken " + items.get(i));
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {

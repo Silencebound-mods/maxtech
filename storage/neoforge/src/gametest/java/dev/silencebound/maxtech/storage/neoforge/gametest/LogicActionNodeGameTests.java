@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -38,6 +38,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicControllerBlockEnt
 import dev.silencebound.maxtech.storage.logic.controller.LogicKey;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
 import dev.silencebound.maxtech.storage.port.PortContent;
@@ -80,9 +81,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 public final class LogicActionNodeGameTests {
     private static final ResourceLocation STRUCTURE = MaxtechStorage.id("empty_42x4x27");
     private static final List<String> NAMES = new ArrayList<>();
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey PLANKS = ItemKey.of(Items.OAK_PLANKS);
-    private static final StackKey STICK = ItemKey.of(Items.STICK);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> PLANKS = StorageKeys.of(ItemKey.of(Items.OAK_PLANKS));
+    private static final KindKey<ItemKey> STICK = StorageKeys.of(ItemKey.of(Items.STICK));
     /** {@code logic.displayWriteTicks} in both presets. */
     private static final int DISPLAY_TICKS = 20;
 
@@ -172,8 +173,8 @@ public final class LogicActionNodeGameTests {
 
     private static CraftingPattern sticks() {
         return new CraftingPattern(CraftingPattern.Kind.CRAFTING,
-                List.of(new PatternInput(new PatternIngredient.Exact(ItemKey.of(Items.OAK_PLANKS)), 2, Optional.empty(),
-                        false)),
+                List.of(new PatternInput(new PatternIngredient.Exact(StorageKeys.of(ItemKey.of(Items.OAK_PLANKS))), 2,
+                        Optional.empty(), false)),
                 List.of(new PatternOutput(STICK, 4, 1f)), Optional.empty(), Optional.empty());
     }
 
@@ -188,7 +189,7 @@ public final class LogicActionNodeGameTests {
     private static List<CraftingJob> stickJobs(NetworkState network) {
         List<CraftingJob> jobs = new ArrayList<>();
         for (CraftingJob job : JobQueue.jobsOn(network)) {
-            if (job.key().key().equals(STICK)) {
+            if (job.key().equals(STICK)) {
                 jobs.add(job);
             }
         }

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cell.KeyMatch;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.port.MatchMode;
 import dev.silencebound.maxtech.storage.port.PortBlock;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
@@ -77,12 +78,12 @@ public final class PortMatchGameTests {
     private static final BlockPos DRIVE = new BlockPos(1, 1, 2);
     private static final BlockPos PORT = new BlockPos(3, 1, 1);
     private static final BlockPos INVENTORY = new BlockPos(4, 1, 1);
-    private static final StackKey COBBLE = ItemKey.of(Items.COBBLESTONE);
-    private static final StackKey DIRT = ItemKey.of(Items.DIRT);
-    private static final StackKey OAK = ItemKey.of(Items.OAK_LOG);
-    private static final StackKey BIRCH = ItemKey.of(Items.BIRCH_LOG);
-    private static final StackKey SPRUCE = ItemKey.of(Items.SPRUCE_LOG);
-    private static final StackKey COAL = ItemKey.of(Items.COAL);
+    private static final KindKey<ItemKey> COBBLE = StorageKeys.of(ItemKey.of(Items.COBBLESTONE));
+    private static final KindKey<ItemKey> DIRT = StorageKeys.of(ItemKey.of(Items.DIRT));
+    private static final KindKey<ItemKey> OAK = StorageKeys.of(ItemKey.of(Items.OAK_LOG));
+    private static final KindKey<ItemKey> BIRCH = StorageKeys.of(ItemKey.of(Items.BIRCH_LOG));
+    private static final KindKey<ItemKey> SPRUCE = StorageKeys.of(ItemKey.of(Items.SPRUCE_LOG));
+    private static final KindKey<ItemKey> COAL = StorageKeys.of(ItemKey.of(Items.COAL));
     private static final ResourceLocation LOGS = ResourceLocation.withDefaultNamespace("logs");
     private static final long POWER = 100_000;
     /** A test with {@code ports.filter.exportKeysPerOperation} at 2, in its own environment. */
@@ -159,7 +160,8 @@ public final class PortMatchGameTests {
         port.filter().setItem(0, new ItemStack(Items.IRON_PICKAXE));
         port.filter().setMatch(0, MatchMode.FUZZY, null);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(ItemKey.of(damagedPickaxe())), 1L,
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        drive.provider.amount(StorageKeys.of(ItemKey.of(damagedPickaxe()))), 1L,
                         "damaged pickaxe in the drive"))
                 .thenIdle(20)
                 .thenExecute(() -> helper.assertValueEqual(count(chest, Items.DIAMOND_PICKAXE), 1, "diamond pickaxe"))
@@ -169,8 +171,8 @@ public final class PortMatchGameTests {
     /** A fuzzy export entry for a new iron pickaxe exports the damaged one the network holds. */
     private static void fuzzyExport(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
-        drive.provider.setDirect(ItemKey.of(damagedPickaxe()), 1);
-        drive.provider.setDirect(ItemKey.of(Items.DIAMOND_PICKAXE), 1);
+        drive.provider.setDirect(StorageKeys.of(ItemKey.of(damagedPickaxe())), 1);
+        drive.provider.setDirect(StorageKeys.of(ItemKey.of(Items.DIAMOND_PICKAXE)), 1);
         ChestBlockEntity chest = chest(helper);
         PortBlockEntity port = port(helper, PortMode.EXPORT);
         port.filter().setItem(0, new ItemStack(Items.IRON_PICKAXE));
@@ -180,8 +182,8 @@ public final class PortMatchGameTests {
                 .thenIdle(20).thenExecute(() -> {
                     helper.assertTrue(ItemStack.isSameItemSameComponents(chest.getItem(0), damagedPickaxe()),
                             "the damaged pickaxe itself");
-                    helper.assertValueEqual(drive.provider.amount(ItemKey.of(Items.DIAMOND_PICKAXE)), 1L,
-                            "diamond pickaxe left in the drive");
+                    helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(Items.DIAMOND_PICKAXE))),
+                            1L, "diamond pickaxe left in the drive");
                 }).thenSucceed();
     }
 
@@ -215,8 +217,10 @@ public final class PortMatchGameTests {
                 new ItemStack(Items.COBBLESTONE, 64), named.copy(), new ItemStack(Items.COBBLESTONE, 64));
         PortBlockEntity port = port(helper, PortMode.IMPORT);
         port.filter().setItem(0, named.copyWithCount(1));
-        helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(ItemKey.of(named)), 5L,
-                "named cobblestone in the drive")).thenIdle(40).thenExecute(() -> {
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(named))),
+                        5L, "named cobblestone in the drive"))
+                .thenIdle(40).thenExecute(() -> {
                     helper.assertValueEqual(count(chest, Items.COBBLESTONE), 192, "plain cobblestone in the chest");
                     helper.assertValueEqual(drive.provider.amount(COBBLE), 0L, "plain cobblestone in the drive");
                 }).thenSucceed();
@@ -254,8 +258,10 @@ public final class PortMatchGameTests {
         PortBlockEntity port = port(helper, PortMode.IMPORT);
         port.filter().setItem(0, new ItemStack(PortContent.SPEED_CARD.get()));
         port.filter().setMatch(0, MatchMode.MOD, null);
-        helper.startSequence().thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(ItemKey.of(card)), 3L,
-                "crafting cards in the drive")).thenIdle(20).thenExecute(() -> {
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(drive.provider.amount(StorageKeys.of(ItemKey.of(card))),
+                        3L, "crafting cards in the drive"))
+                .thenIdle(20).thenExecute(() -> {
                     helper.assertValueEqual(count(chest, Items.COBBLESTONE), 20, "cobblestone in the chest");
                     helper.assertValueEqual(drive.provider.amount(COBBLE), 0L, "cobblestone in the drive");
                 }).thenSucceed();
@@ -264,7 +270,7 @@ public final class PortMatchGameTests {
     /** A mod entry for Minecraft exports Minecraft's items and leaves Storage's. */
     private static void modExport(GameTestHelper helper) {
         TestStorage.TestDevice drive = network(helper);
-        StackKey card = ItemKey.of(PortContent.SPEED_CARD.get());
+        KindKey<ItemKey> card = StorageKeys.of(ItemKey.of(PortContent.SPEED_CARD.get()));
         drive.provider.setDirect(card, 4);
         drive.provider.setDirect(DIRT, 9);
         drive.provider.setDirect(COBBLE, 6);
@@ -298,7 +304,8 @@ public final class PortMatchGameTests {
         helper.startSequence().thenWaitUntil(() -> {
             NetworkState network = NetworkGameTests.state(helper, CONTROLLER);
             helper.assertValueEqual(network.contents().amount(BIRCH), 8L, "indexed birch");
-            helper.assertValueEqual(network.contents().amount(ItemKey.of(damagedPickaxe())), 1L, "indexed pickaxe");
+            helper.assertValueEqual(network.contents().amount(StorageKeys.of(ItemKey.of(damagedPickaxe()))), 1L,
+                    "indexed pickaxe");
         }).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, CONTROLLER);
             helper.assertValueEqual(network.contents().amount(COBBLE), 0L, "cobblestone shown");
@@ -402,7 +409,7 @@ public final class PortMatchGameTests {
                             break;
                         }
                         if (!item.equals(Items.AIR) && !KeyMatch.inTag(item, ItemTags.LOGS)) {
-                            drive.provider.setDirect(ItemKey.of(item), 1);
+                            drive.provider.setDirect(StorageKeys.of(ItemKey.of(item)), 1);
                             added++;
                         }
                     }
@@ -443,7 +450,7 @@ public final class PortMatchGameTests {
         TestStorage.TestDevice drive = network(helper);
         Item[] ahead = {Items.STONE, Items.GRANITE, Items.DIORITE};
         for (Item item : ahead) {
-            drive.provider.setDirect(ItemKey.of(item), 64);
+            drive.provider.setDirect(StorageKeys.of(ItemKey.of(item)), 64);
         }
         drive.provider.setDirect(DIRT, 64);
         ChestBlockEntity chest = chest(helper);

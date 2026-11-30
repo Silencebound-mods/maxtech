@@ -1,7 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.pattern;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.storage.api.crafting.CraftingPattern;
 import dev.silencebound.maxtech.storage.api.crafting.PatternProvider;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
@@ -135,20 +134,10 @@ public final class NetworkPatterns {
         return false;
     }
 
-    /** {@link #isCraftable(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public boolean isCraftable(StackKey key) {
-        return isCraftable(StorageKeys.of(key));
-    }
-
     /** The generator providers making {@code key} on this network, empty when none; read-only. Server thread. */
     public List<GeneratorSource> generatorsFor(KindKey<?> key) {
         ObjectArrayList<GeneratorSource> list = generators.get(key);
         return list == null ? List.of() : Collections.unmodifiableList(list);
-    }
-
-    /** {@link #generatorsFor(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public List<GeneratorSource> generatorsFor(StackKey key) {
-        return generatorsFor(StorageKeys.of(key));
     }
 
     /**
@@ -206,32 +195,10 @@ public final class NetworkPatterns {
         return all == null ? own : Collections.unmodifiableList(all);
     }
 
-    /** {@link #allPatternsFor(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public List<Entry> allPatternsFor(StackKey key) {
-        return allPatternsFor(StorageKeys.of(key));
-    }
-
     /** The patterns making {@code key}, empty when none do; read-only, and changes with the next registration. */
     public List<Entry> patternsFor(KindKey<?> key) {
         ObjectArrayList<Entry> entries = byOutput.get(key);
         return entries == null ? List.of() : Collections.unmodifiableList(entries);
-    }
-
-    /** {@link #patternsFor(KindKey)} for a stack key; for the GameTests until KindKey part e2. */
-    public List<Entry> patternsFor(StackKey key) {
-        return patternsFor(StorageKeys.of(key));
-    }
-
-    /** {@link #craftableKeys()} as stack keys, a new set; for the GameTests until KindKey part e2. */
-    public Set<StackKey> craftableStackKeys() {
-        Set<KindKey<?>> keys = craftableKeys();
-        ObjectOpenHashSet<StackKey> stacks = new ObjectOpenHashSet<>(keys.size());
-        for (KindKey<?> key : keys) {
-            if (key.key() instanceof StackKey stack) {
-                stacks.add(stack);
-            }
-        }
-        return stacks;
     }
 
     /** Every key some pattern here or on a linked network makes; a read-only view, a copy when there are links. */

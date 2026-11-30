@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.api.registry.Registrar;
 import dev.silencebound.maxtech.lib.api.registry.Registrars;
 import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandlerUtil;
@@ -15,9 +15,9 @@ import dev.silencebound.maxtech.lib.shim.transfer.item.ItemStacksResourceHandler
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
-import dev.silencebound.maxtech.storage.network.StackStorageProvider;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlock;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageProvider;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -165,11 +165,11 @@ final class PortTestContent {
      * caller's transaction, and what committed is reported to the network after the root commit. Changes made to the
      * chest directly are never reported.
      */
-    static final class ChestProvider extends SnapshotJournal<Object2LongOpenHashMap<StackKey>>
+    static final class ChestProvider extends SnapshotJournal<Object2LongOpenHashMap<KindKey<?>>>
             implements
-                StackStorageProvider {
+                StorageProvider {
         private final ChestDevice device;
-        private final Object2LongOpenHashMap<StackKey> pending = new Object2LongOpenHashMap<>();
+        private final Object2LongOpenHashMap<KindKey<?>> pending = new Object2LongOpenHashMap<>();
         private @Nullable Listener listener;
 
         ChestProvider(ChestDevice device) {
@@ -177,9 +177,9 @@ final class PortTestContent {
         }
 
         @Override
-        public long insert(StackKey key, long amount, TransactionContext transaction) {
+        public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
             ResourceHandler<ItemResource> chest = device.chest();
-            if (!(key instanceof ItemKey item) || chest == null || amount <= 0) {
+            if (!(key.key() instanceof ItemKey item) || chest == null || amount <= 0) {
                 return 0;
             }
             int moved = ResourceHandlerUtil.insertStacking(chest, StackKeys.toResource(item),
@@ -189,9 +189,9 @@ final class PortTestContent {
         }
 
         @Override
-        public long extract(StackKey key, long amount, TransactionContext transaction) {
+        public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
             ResourceHandler<ItemResource> chest = device.chest();
-            if (!(key instanceof ItemKey item) || chest == null || amount <= 0) {
+            if (!(key.key() instanceof ItemKey item) || chest == null || amount <= 0) {
                 return 0;
             }
             int moved = chest.extract(StackKeys.toResource(item), (int) Math.min(amount, Integer.MAX_VALUE),
@@ -200,7 +200,7 @@ final class PortTestContent {
             return moved;
         }
 
-        private void record(StackKey key, long delta, TransactionContext transaction) {
+        private void record(KindKey<?> key, long delta, TransactionContext transaction) {
             if (delta != 0) {
                 updateSnapshots(transaction);
                 pending.addTo(key, delta);
@@ -208,9 +208,9 @@ final class PortTestContent {
         }
 
         @Override
-        public long amount(StackKey key) {
+        public long amount(KindKey<?> key) {
             ResourceHandler<ItemResource> chest = device.chest();
-            if (!(key instanceof ItemKey item) || chest == null) {
+            if (!(key.key() instanceof ItemKey item) || chest == null) {
                 return 0;
             }
             ItemResource resource = StackKeys.toResource(item);
@@ -229,14 +229,14 @@ final class PortTestContent {
             if (chest == null) {
                 return;
             }
-            Object2LongOpenHashMap<StackKey> totals = new Object2LongOpenHashMap<>();
+            Object2LongOpenHashMap<KindKey<?>> totals = new Object2LongOpenHashMap<>();
             for (int i = 0; i < chest.size(); i++) {
                 ItemResource resource = chest.getResource(i);
                 if (!resource.isEmpty()) {
-                    totals.addTo(StackKeys.of(resource), chest.getAmountAsLong(i));
+                    totals.addTo(StorageKeys.of(StackKeys.of(resource)), chest.getAmountAsLong(i));
                 }
             }
-            for (Object2LongMap.Entry<StackKey> entry : totals.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : totals.object2LongEntrySet()) {
                 visitor.visit(entry.getKey(), entry.getLongValue());
             }
         }
@@ -247,21 +247,21 @@ final class PortTestContent {
         }
 
         @Override
-        protected Object2LongOpenHashMap<StackKey> createSnapshot() {
+        protected Object2LongOpenHashMap<KindKey<?>> createSnapshot() {
             return new Object2LongOpenHashMap<>(pending);
         }
 
         @Override
-        protected void revertToSnapshot(Object2LongOpenHashMap<StackKey> snapshot) {
+        protected void revertToSnapshot(Object2LongOpenHashMap<KindKey<?>> snapshot) {
             pending.clear();
             pending.putAll(snapshot);
         }
 
         @Override
-        protected void onRootCommit(Object2LongOpenHashMap<StackKey> original) {
+        protected void onRootCommit(Object2LongOpenHashMap<KindKey<?>> original) {
             Listener current = listener;
             if (current != null) {
-                for (Object2LongMap.Entry<StackKey> entry : pending.object2LongEntrySet()) {
+                for (Object2LongMap.Entry<KindKey<?>> entry : pending.object2LongEntrySet()) {
                     if (entry.getLongValue() != 0) {
                         current.changed(entry.getKey(), entry.getLongValue());
                     }
