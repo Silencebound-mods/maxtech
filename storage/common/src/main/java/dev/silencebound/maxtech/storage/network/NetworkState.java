@@ -3187,13 +3187,13 @@ public final class NetworkState implements StorageNetwork, BackedBuffer.Source {
         return operate(false, key, index.rawId(key), amount, transaction, null);
     }
 
-    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; for the GameTests until KindKey part e2. */
+    /** {@link #insert(KindKey, long, TransactionContext)} for a stack key; for the dev showcase and the GameTests. */
     public long insert(StackKey key, long amount, TransactionContext transaction) {
         int id = index.payloadId(key);
         return operate(true, index.kindKey(id, key), id, amount, transaction, null);
     }
 
-    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; for the GameTests until KindKey part e2. */
+    /** {@link #extract(KindKey, long, TransactionContext)} for a stack key; for the dev showcase and the GameTests. */
     public long extract(StackKey key, long amount, TransactionContext transaction) {
         int id = index.payloadId(key);
         return operate(false, index.kindKey(id, key), id, amount, transaction, null);
