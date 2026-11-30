@@ -4,9 +4,9 @@ import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
 import dev.silencebound.maxtech.lib.api.energy.EnergyNetworks;
 import dev.silencebound.maxtech.lib.api.energy.EnergyPriority;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
 import dev.silencebound.maxtech.lib.shim.saving.TagValueInput;
@@ -43,10 +43,9 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = MaxtechStorage.MOD_ID)
 final class SensorTestContent {
-    private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK);
-    private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
+    private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechStorage.MOD_ID, Registries.BLOCK);
+    private static final Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.BLOCK_ENTITY_TYPE);
 
     static final RegistryEntry<Block, TankBlock> TANK = BLOCKS.register("test_sensor_tank",
             id -> new TankBlock(BlockBehaviour.Properties.of()));

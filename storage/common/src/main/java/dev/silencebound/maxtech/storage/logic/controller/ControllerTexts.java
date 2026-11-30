@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.logic.controller;
 
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.template.BuiltInTemplates;
 import dev.silencebound.maxtech.storage.logic.template.LogicTemplate;

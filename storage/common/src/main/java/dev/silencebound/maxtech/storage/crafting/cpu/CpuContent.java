@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.storage.crafting.cpu;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.cpu.client.JobToasts;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingOutputs;
@@ -64,8 +65,8 @@ public final class CpuContent {
     public static final BlockEntry<CpuPartBlock, BlockItem> CACHE = part(CpuPart.CACHE, "Crafting CPU Cache",
             "advanced_signal_processor");
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CpuCoreBlockEntity>> CORE_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<CpuCoreBlockEntity>> CORE_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("crafting_cpu", () -> new BlockEntityType<>(CpuCoreBlockEntity::new,
                     Set.of(CORE_1.get(), CORE_2.get(), CORE_3.get()), null));
 

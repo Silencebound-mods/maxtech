@@ -1,13 +1,13 @@
 package dev.silencebound.maxtech.storage.world;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ContentRecipe;
 import dev.silencebound.maxtech.lib.content.ConventionTags;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
@@ -79,8 +79,8 @@ public final class WorldContent {
             new PartType(MaxtechStorage.id("network_chest"), NETWORK_CHEST_PART_ITEM, PART_BOXES, NetworkChestPart::new)
                     .tooltip(tooltip(WorldKind.NETWORK_CHEST)));
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<NetworkChestBlockEntity>> NETWORK_CHEST_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("network_chest",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<NetworkChestBlockEntity>> NETWORK_CHEST_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("network_chest",
                     () -> new BlockEntityType<>(NetworkChestBlockEntity::new, Set.of(NETWORK_CHEST.get()), null));
 
     /** Blocks a breaker never breaks, whatever their hardness. */
@@ -120,8 +120,8 @@ public final class WorldContent {
     public static final PartType PLACER_PART = partType(WorldKind.PLACER, PLACER_PART_ITEM);
     public static final PartType BREAKER_PART = partType(WorldKind.BREAKER, BREAKER_PART_ITEM);
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<WorldDeviceBlockEntity>> DEVICE_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<WorldDeviceBlockEntity>> DEVICE_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
             .register("world_device", () -> new BlockEntityType<>(WorldDeviceBlockEntity::new,
                     Set.of(COLLECTOR.get(), PLACER.get(), BREAKER.get()), null));
 

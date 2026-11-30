@@ -11,14 +11,11 @@ import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.energy.FeLookups;
-import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import dev.silencebound.maxtech.lib.shim.saving.ValueInput;
 import dev.silencebound.maxtech.lib.shim.saving.ValueOutput;
@@ -69,7 +66,11 @@ final class EnergyChannel extends PortChannel {
     private final Journal journal = new Journal();
     private final EnergyHandler pushSide = new PushSide();
     private final EnergyHandler pullSide = new PullSide();
-    private final @Nullable Face[] faces = new Face[6];
+    /** The FE caches; reads {@link FeLookups#BLOCK} only when a face makes a cache. */
+    private static final FaceLookup<EnergyHandler> LOOKUP = (level, pos, side, isValid, onInvalidate) -> FeLookups.BLOCK
+            .cache(level, pos, side, isValid, onInvalidate);
+
+    private final @Nullable Face<EnergyHandler>[] faces = newFaces();
     private boolean filterAllows = true;
 
     EnergyChannel(EnergyEndpoint[] endpoints, Runnable[] onChange, boolean[] pushes, boolean[] pulls,
@@ -83,27 +84,12 @@ final class EnergyChannel extends PortChannel {
 
     @Override
     void open(LibTransferPort port, ServerLevel level, BlockPos pos, int packed) {
-        for (int i = 0; i < 6; i++) {
-            boolean active = PortFaces.get(packed, FACES[i]) != PortFaceMode.OFF;
-            Face face = faces[i];
-            if (active && face == null) {
-                faces[i] = new Face(port, level, pos.relative(FACES[i]), FACES[i].getOpposite());
-            } else if (!active && face != null) {
-                face.live = false;
-                faces[i] = null;
-            }
-        }
+        openFaces(faces, LOOKUP, port, level, pos, packed);
     }
 
     @Override
     void close() {
-        for (int i = 0; i < 6; i++) {
-            Face face = faces[i];
-            if (face != null) {
-                face.live = false;
-                faces[i] = null;
-            }
-        }
+        closeFaces(faces);
         status = PortStatus.OFF;
     }
 
@@ -163,7 +149,7 @@ final class EnergyChannel extends PortChannel {
         for (int step = 0; step < 6; step++) {
             int i = cursor + step < 6 ? cursor + step : cursor + step - 6;
             PortFaceMode mode = PortFaces.get(packed, FACES[i]);
-            Face face = faces[i];
+            Face<EnergyHandler> face = faces[i];
             if (mode == PortFaceMode.OFF || face == null) {
                 continue;
             }
@@ -176,9 +162,7 @@ final class EnergyChannel extends PortChannel {
             }
             // Covers a chunk reloaded from disk (a new block entity), which a GameTest cannot reach; kept on purpose.
             if (face.stale) {
-                face.live = false;
-                face = new Face(port, port.level(), port.neighbourPos(i), FACES[i].getOpposite());
-                faces[i] = face;
+                face = renewFace(faces, LOOKUP, port, i, face);
             }
             LibTransferPort neighbour = port.neighbour(i);
             EnergyChannel other = neighbour == null ? null : sameKind(neighbour.channel(ResourceKinds.ENERGY));
@@ -417,32 +401,6 @@ final class EnergyChannel extends PortChannel {
             }
             if (!told && remainder.held() != originalState[0]) {
                 onChange[0].run();
-            }
-        }
-    }
-
-    /** The FE cache of one active face, with its own validity like the other kinds'. */
-    private static final class Face implements BooleanSupplier, Runnable {
-        private final LibTransferPort port;
-        final CachedBlockLookup<EnergyHandler> lookup;
-        boolean live = true;
-        /** The neighbour was seen outside full status: the cache may be stale, make a new one when it is back. */
-        boolean stale;
-
-        Face(LibTransferPort port, ServerLevel level, BlockPos pos, Direction side) {
-            this.port = port;
-            this.lookup = FeLookups.BLOCK.cache(level, pos, side, this, this);
-        }
-
-        @Override
-        public boolean getAsBoolean() {
-            return live;
-        }
-
-        @Override
-        public void run() {
-            if (live) {
-                port.wakeForEvent();
             }
         }
     }

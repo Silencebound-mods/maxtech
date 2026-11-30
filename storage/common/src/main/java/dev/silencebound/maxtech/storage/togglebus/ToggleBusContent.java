@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.togglebus;
 
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.material.MaterialTags;

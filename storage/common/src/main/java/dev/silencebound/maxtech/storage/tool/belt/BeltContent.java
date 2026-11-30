@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.tool.belt;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.config.StorageModules;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -29,14 +30,14 @@ public final class BeltContent {
             ResourceLocation.fromNamespaceAndPath("c", "chests"));
 
     /** The slots a restock belt keeps filled. Synced for its GUI and tooltip. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<BeltMarks>> MARKS = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<BeltMarks>> MARKS = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
             .register("belt_marks", () -> DataComponentType.<BeltMarks>builder().persistent(BeltMarks.CODEC)
                     .networkSynchronized(BeltMarks.STREAM_CODEC).build());
 
     /** The belt's slot marking GUI. */
-    public static final RegistryEntry<MenuType<?>, MenuType<BeltMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<BeltMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("restock_belt", () -> Platform.get().menus().menuType(BeltMenu::fromNetwork));
 
     // Leather to wear, a chest's worth of pouches, an oscillator and an I/O processor for the link.

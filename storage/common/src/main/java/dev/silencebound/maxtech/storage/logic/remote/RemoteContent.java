@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.logic.remote;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.logic.controller.LogicContent;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -42,8 +43,8 @@ public final class RemoteContent {
     public static final String RULE_AT = gui("rule_at");
 
     /** The remote's screen; registered by the loader's client setup. */
-    public static final RegistryEntry<MenuType<?>, MenuType<LogicRemoteMenu>> MENU = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU)
+    public static final RegistryEntry<MenuType<?>, MenuType<LogicRemoteMenu>> MENU = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.MENU)
             .register("logic_remote", () -> Platform.get().menus().menuType(LogicRemoteMenu::fromNetwork));
 
     // A display over a logic processor, sent and received through an oscillator like the wireless terminal. Only parts

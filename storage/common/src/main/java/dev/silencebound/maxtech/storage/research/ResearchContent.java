@@ -1,11 +1,12 @@
 package dev.silencebound.maxtech.storage.research;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.content.BlockModel;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.part.PartItem;
@@ -64,9 +65,8 @@ public final class ResearchContent {
                     .save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ResearchTerminalBlockEntity>> TERMINAL_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("research_terminal",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<ResearchTerminalBlockEntity>> TERMINAL_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("research_terminal",
                     () -> new BlockEntityType<>(ResearchTerminalBlockEntity::new, Set.of(TERMINAL.get()), null));
 
     /** The research terminal as a part on a cable's face (area P); converts 1:1 with the block. */

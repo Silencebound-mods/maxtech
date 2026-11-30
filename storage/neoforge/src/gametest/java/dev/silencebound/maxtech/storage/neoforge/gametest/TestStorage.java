@@ -4,10 +4,10 @@ import com.mojang.serialization.MapCodec;
 import dev.silencebound.maxtech.lib.api.conduit.ConduitType;
 import dev.silencebound.maxtech.lib.api.network.NetworkType;
 import dev.silencebound.maxtech.lib.api.network.NodeConnectivity;
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.Content;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.CableContent;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
@@ -43,10 +43,9 @@ final class TestStorage {
     /** Units a test device's provider holds at most. */
     static final long DEVICE_CAPACITY = 100_000;
 
-    private static final RegistryHelper.Registrar<Block> BLOCKS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK);
-    private static final RegistryHelper.Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE);
+    private static final Registrar<Block> BLOCKS = Registrars.create(MaxtechStorage.MOD_ID, Registries.BLOCK);
+    private static final Registrar<BlockEntityType<?>> BLOCK_ENTITIES = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.BLOCK_ENTITY_TYPE);
     private static final Content TYPES = Content.create(MaxtechStorage.MOD_ID);
 
     static final RegistryEntry<Block, TestDeviceBlock> DEVICE = BLOCKS.register("test_storage_device",

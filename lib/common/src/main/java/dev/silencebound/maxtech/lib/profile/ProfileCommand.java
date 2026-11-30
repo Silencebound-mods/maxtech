@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.lib.profile;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.silencebound.maxtech.lib.MaxtechLib;
-import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;

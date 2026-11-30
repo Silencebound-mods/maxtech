@@ -12,7 +12,9 @@ import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
+import dev.silencebound.maxtech.lib.save.SavedDataFiles;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.neoforged.neoforge.common.IOUtilities;
@@ -29,12 +31,27 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /** The saving shims Storage's 1.21.1 port adds: codec saved data, container items, block entity data, array getters. */
 class SavingShimsTest {
+    /**
+     * A load queues NeoForge's temp file cleanup on its IO worker chain; it must finish before the temp folder goes, or
+     * it fails and with it every later task on the chain.
+     */
+    @AfterEach
+    void waitForTheIoWorker() {
+        IOUtilities.waitUntilIOWorkerComplete();
+    }
+
     private static final HolderLookup.Provider REGISTRIES = RegistryAccess
             .fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+
+    static {
+        // saves go through Lib's writer, as in the game
+        SavedDataFiles.install();
+    }
 
     static final class Counter extends CodecSavedData {
         static final Codec<Counter> CODEC = Codec.INT.fieldOf("count").codec().xmap(Counter::new, c -> c.count);
@@ -107,6 +124,14 @@ class SavingShimsTest {
         return loaded;
     }
 
+    /** The copies kept of {@code file} as {@code <file>.broken-<time>}. */
+    static List<Path> brokenCopies(Path folder, Path file) throws IOException {
+        String prefix = file.getFileName() + SavedDataFiles.BROKEN;
+        try (var files = Files.list(folder)) {
+            return files.filter(f -> f.getFileName().toString().startsWith(prefix)).toList();
+        }
+    }
+
     @Test
     void readableDataSavesOverItsFileWithoutACopy(@TempDir Path folder) throws IOException {
         CompoundTag data = new CompoundTag();
@@ -119,7 +144,7 @@ class SavingShimsTest {
         loaded.setDirty();
         storage.save();
         IOUtilities.waitUntilIOWorkerComplete();
-        assertTrue(!Files.exists(folder.resolve(file.getFileName() + CodecSavedData.UNREADABLE)));
+        assertEquals(0, brokenCopies(folder, file).size());
     }
 
     @Test
@@ -134,7 +159,7 @@ class SavingShimsTest {
         fresh.setDirty();
         storage.save();
         IOUtilities.waitUntilIOWorkerComplete();
-        Path copy = folder.resolve(file.getFileName() + CodecSavedData.UNREADABLE);
+        Path copy = brokenCopies(folder, file).get(0);
         CompoundTag kept = NbtIo.readCompressed(copy, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
         assertEquals("not a number", kept.getCompound("data").getString("count"));
         assertEquals(0, savedCount(file), "the new data is saved");
@@ -146,11 +171,10 @@ class SavingShimsTest {
         Path file = folder.resolve(COUNTER.fileName() + ".dat");
         byte[] garbage = {0x1f, (byte) 0x8b, 1, 2, 3};
         Files.write(file, garbage);
-        Files.write(folder.resolve(file.getFileName() + CodecSavedData.UNREADABLE), new byte[]{9});
         startAndSave(folder);
-        // an older copy stays; this one gets the next free name
-        Path copy = folder.resolve(file.getFileName() + CodecSavedData.UNREADABLE + ".1");
-        assertArrayEquals(garbage, Files.readAllBytes(copy));
+        List<Path> copies = brokenCopies(folder, file);
+        assertEquals(1, copies.size());
+        assertArrayEquals(garbage, Files.readAllBytes(copies.get(0)));
         assertEquals(0, savedCount(file));
     }
 

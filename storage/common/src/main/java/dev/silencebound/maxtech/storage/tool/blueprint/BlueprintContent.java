@@ -1,8 +1,8 @@
 package dev.silencebound.maxtech.storage.tool.blueprint;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
@@ -20,8 +20,8 @@ public final class BlueprintContent {
     private static final String PREFIX = MaxtechStorage.MOD_ID + ".blueprint.";
 
     /** What a card holds. Synced for the tooltip. */
-    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Blueprint>> BLUEPRINT = Platform.get()
-            .registry().registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
+    public static final RegistryEntry<DataComponentType<?>, DataComponentType<Blueprint>> BLUEPRINT = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE)
             .register("blueprint", () -> DataComponentType.<Blueprint>builder().persistent(Blueprint.CODEC)
                     .networkSynchronized(Blueprint.STREAM_CODEC).build());
 

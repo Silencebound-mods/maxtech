@@ -1,9 +1,10 @@
 package dev.silencebound.maxtech.storage.display;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -104,8 +105,8 @@ public final class DisplayContent {
             .register(new PartType(MaxtechStorage.id("display_panel"), PANEL_PART_ITEM,
                     List.of(new AABB(2, 2, 0, 14, 14, 2)), DisplayPart::new).tooltip(DisplayItems::appendTooltip));
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<DisplayPanelBlockEntity>> PANEL_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("display_panel",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<DisplayPanelBlockEntity>> PANEL_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("display_panel",
                     () -> new BlockEntityType<>(DisplayPanelBlockEntity::new, Set.of(PANEL.get(), FULL.get()), null));
 
     /** Tooltip: what the screen shows ({@code %s} source, {@code %s} mode). */

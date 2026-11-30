@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.logic;
 
-import dev.silencebound.maxtech.lib.info.InfoFormat;
+import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.storage.logic.editor.LiveLine;
 import java.util.ArrayList;
 import java.util.HashMap;

@@ -1,10 +1,11 @@
 package dev.silencebound.maxtech.storage.smartlabel;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -33,8 +34,8 @@ import net.minecraft.world.level.material.PushReaction;
  * {@code ModDataComponents} untouched.
  */
 public final class SmartLabelContent {
-    private static final RegistryHelper.Registrar<DataComponentType<?>> COMPONENTS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.DATA_COMPONENT_TYPE);
+    private static final Registrar<DataComponentType<?>> COMPONENTS = Registrars.create(MaxtechStorage.MOD_ID,
+            Registries.DATA_COMPONENT_TYPE);
 
     /** A label item's settings, left out when they are a new label's. Synced for its tooltip. */
     public static final RegistryEntry<DataComponentType<?>, DataComponentType<LabelSettings>> SETTINGS = COMPONENTS
@@ -54,8 +55,8 @@ public final class SmartLabelContent {
                     .save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SmartLabelBlockEntity>> BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("smart_label",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<SmartLabelBlockEntity>> BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("smart_label",
                     () -> new BlockEntityType<>(SmartLabelBlockEntity::new, Set.of(LABEL.get()), null));
 
     /** Overlay after a click and tooltip line ({@code %s} the mode). */

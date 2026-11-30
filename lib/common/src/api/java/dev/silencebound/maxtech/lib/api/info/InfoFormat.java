@@ -1,8 +1,12 @@
-package dev.silencebound.maxtech.lib.info;
+package dev.silencebound.maxtech.lib.api.info;
 
 /**
- * Number formatting for info lines. Lines are built on the server and sent as translatable components, so numbers go in
- * as plain strings grouped by thousands with a comma, whatever the client's language.
+ * Number formatting for info lines, tooltips and screens. Lines are built on the server and sent as translatable
+ * components, so numbers go in as plain strings grouped by thousands with a comma, whatever the client's language.
+ *
+ * <p>
+ * Pure functions without state: safe from any thread. Every method returns a non-empty string and takes no references,
+ * so there is nothing to be null. Api since Lib 0.24.0 (was {@code lib.info.InfoFormat}).
  */
 public final class InfoFormat {
     private static final String[] UNITS = {"k", "M", "G", "T", "P", "E"};

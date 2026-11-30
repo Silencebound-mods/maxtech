@@ -101,7 +101,9 @@ public final class SavedDataGameTests {
     private static void roundTrip(GameTestHelper helper) {
         withFolder(helper, data -> {
             DimensionDataStorage first = storage(helper, data);
-            helper.assertValueEqual(0, LegacySavedData.computeIfAbsent(first, TYPE).value, "count of new data");
+            helper.assertValueEqual(0,
+                    LegacySavedData.computeIfAbsent(first, data, helper.getLevel().registryAccess(), TYPE).value,
+                    "count of new data");
             SavedDataType.set(first, TYPE, new Counter(7));
             save(first);
             Path file = data.resolve(FILE);
@@ -109,7 +111,7 @@ public final class SavedDataGameTests {
             helper.assertValueEqual(7, readData(file).getInt("value"), "count in the file");
             helper.assertTrue(Files.notExists(data.resolve("maxtech_lib")), "no 26.1 folder is made");
             DimensionDataStorage second = storage(helper, data);
-            Counter again = LegacySavedData.computeIfAbsent(second, TYPE);
+            Counter again = LegacySavedData.computeIfAbsent(second, data, helper.getLevel().registryAccess(), TYPE);
             helper.assertValueEqual(7, again.value, "count after a restart");
             again.setDirty();
             save(second);
@@ -126,14 +128,14 @@ public final class SavedDataGameTests {
             Path file = data.resolve(FILE);
             writeFile(file, old);
             DimensionDataStorage storage = storage(helper, data);
-            Counter loaded = LegacySavedData.computeIfAbsent(storage, TYPE);
+            Counter loaded = LegacySavedData.computeIfAbsent(storage, data, helper.getLevel().registryAccess(), TYPE);
             helper.assertValueEqual(5, loaded.value, "count from the version 1 file");
             helper.assertTrue(Files.isRegularFile(file), "the file stays in place");
             loaded.setDirty();
             save(storage);
             helper.assertValueEqual(5, readData(file).getInt("value"), "count in the file after saving");
-            helper.assertValueEqual(5, LegacySavedData.computeIfAbsent(storage(helper, data), TYPE).value,
-                    "count after a restart");
+            helper.assertValueEqual(5, LegacySavedData.computeIfAbsent(storage(helper, data), data,
+                    helper.getLevel().registryAccess(), TYPE).value, "count after a restart");
             expectNothingMigrated(helper, data);
         });
     }
@@ -181,6 +183,8 @@ public final class SavedDataGameTests {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } finally {
+            // a lookup queues NeoForge's temp file cleanup on the IO worker; it must not race the delete
+            IOUtilities.waitUntilIOWorkerComplete();
             delete(root);
         }
     }

@@ -3,8 +3,8 @@ package dev.silencebound.maxtech.storage.part;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.shim.misc.IngredientStreamCodec;
 import dev.silencebound.maxtech.lib.shim.misc.ItemStackTemplate;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -52,8 +52,8 @@ public final class ComponentCopyingRecipe extends ShapelessRecipe {
                     IngredientStreamCodec.INSTANCE, o -> o.ingredient,
                     ByteBufCodecs.optional(IngredientStreamCodec.INSTANCE), o -> o.material,
                     ComponentCopyingRecipe::new);
-    public static final RegistryEntry<RecipeSerializer<?>, RecipeSerializer<ComponentCopyingRecipe>> SERIALIZER = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.RECIPE_SERIALIZER)
+    public static final RegistryEntry<RecipeSerializer<?>, RecipeSerializer<ComponentCopyingRecipe>> SERIALIZER = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.RECIPE_SERIALIZER)
             .register("component_copying", () -> new RecipeSerializer<>() {
                 @Override
                 public MapCodec<ComponentCopyingRecipe> codec() {

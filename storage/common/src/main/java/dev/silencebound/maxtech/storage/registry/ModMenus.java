@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.registry;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrar;
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
-import dev.silencebound.maxtech.lib.platform.RegistryHelper;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.board.BoardMenu;
 import dev.silencebound.maxtech.storage.condition.ConditionMenu;
@@ -29,8 +30,7 @@ import net.minecraft.world.inventory.MenuType;
 
 /** Storage's menu types. Shared by every Storage area; add entries, don't reorder them. */
 public final class ModMenus {
-    private static final RegistryHelper.Registrar<MenuType<?>> MENUS = Platform.get().registry()
-            .registrar(MaxtechStorage.MOD_ID, Registries.MENU);
+    private static final Registrar<MenuType<?>> MENUS = Registrars.create(MaxtechStorage.MOD_ID, Registries.MENU);
 
     /** The GUI of the fuel generator, lithograph, fabricator and assembler. */
     public static final RegistryEntry<MenuType<?>, MenuType<StorageMachineMenu>> MACHINE = MENUS.register("machine",

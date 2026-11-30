@@ -1,9 +1,9 @@
 package dev.silencebound.maxtech.storage.research.source;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.ItemModel;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.machine.MachineRuns;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
@@ -38,9 +38,8 @@ public final class SourceContent {
                     .save(recipes.output()))
             .creativeTab().register();
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineObserverBlockEntity>> OBSERVER_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("machine_observer",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<MachineObserverBlockEntity>> OBSERVER_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("machine_observer",
                     () -> new BlockEntityType<>(MachineObserverBlockEntity::new, Set.of(MACHINE_OBSERVER.get()), null));
 
     public static final RegistryEntry<Item, ResearchScannerItem> RESEARCH_SCANNER = ModContent.CONTENT

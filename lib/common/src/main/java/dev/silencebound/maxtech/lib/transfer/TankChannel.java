@@ -8,15 +8,11 @@ import dev.silencebound.maxtech.lib.api.transfer.PortSettings;
 import dev.silencebound.maxtech.lib.api.transfer.PortStatus;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.inventory.LibResourceTank;
-import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.KindLookup;
 import dev.silencebound.maxtech.lib.platform.KindStorage;
-import java.lang.reflect.Array;
 import java.util.List;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 // PLATFORM-LEAK: port moves are NeoForge transfer transactions against the real handlers (ADR-0002, ADR-0018).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
@@ -51,8 +47,8 @@ final class TankChannel<K> extends PortChannel {
     private final boolean[] pushes;
     private final boolean[] pulls;
     private final KindStorage<K> pullSide = new PullTanks();
-    private final KindLookup<K> lookup;
-    private final @Nullable Face[] faces = newFaces();
+    private final FaceLookup<KindStorage<K>> lookup;
+    private final @Nullable Face<KindStorage<K>>[] faces = newFaces();
     private @Nullable PortFilter<K> filter;
     /** The key the filter last answered for, so a tank full of one resource is tested once. */
     private @Nullable K tested;
@@ -72,37 +68,17 @@ final class TankChannel<K> extends PortChannel {
         this.storages = own;
         this.pushes = pushes;
         this.pulls = pulls;
-        this.lookup = lookup;
-    }
-
-    @SuppressWarnings("unchecked") // an array of this channel's own inner class
-    private @Nullable Face[] newFaces() {
-        return (Face[]) Array.newInstance(Face.class, 6);
+        this.lookup = lookup::cache;
     }
 
     @Override
     void open(LibTransferPort port, ServerLevel level, BlockPos pos, int packed) {
-        for (int i = 0; i < 6; i++) {
-            boolean active = PortFaces.get(packed, FACES[i]) != PortFaceMode.OFF;
-            Face face = faces[i];
-            if (active && face == null) {
-                faces[i] = new Face(port, level, pos.relative(FACES[i]), FACES[i].getOpposite());
-            } else if (!active && face != null) {
-                face.live = false;
-                faces[i] = null;
-            }
-        }
+        openFaces(faces, lookup, port, level, pos, packed);
     }
 
     @Override
     void close() {
-        for (int i = 0; i < 6; i++) {
-            Face face = faces[i];
-            if (face != null) {
-                face.live = false;
-                faces[i] = null;
-            }
-        }
+        closeFaces(faces);
         status = PortStatus.OFF;
     }
 
@@ -134,7 +110,7 @@ final class TankChannel<K> extends PortChannel {
         for (int step = 0; step < 6; step++) {
             int i = cursor + step < 6 ? cursor + step : cursor + step - 6;
             PortFaceMode mode = PortFaces.get(packed, FACES[i]);
-            Face face = faces[i];
+            Face<KindStorage<K>> face = faces[i];
             if (mode == PortFaceMode.OFF || face == null) {
                 continue;
             }
@@ -147,9 +123,7 @@ final class TankChannel<K> extends PortChannel {
             }
             // Covers a chunk reloaded from disk (a new block entity), which a GameTest cannot reach; kept on purpose.
             if (face.stale) {
-                face.live = false;
-                face = new Face(port, port.level(), port.neighbourPos(i), FACES[i].getOpposite());
-                faces[i] = face;
+                face = renewFace(faces, lookup, port, i, face);
             }
             LibTransferPort neighbour = port.neighbour(i);
             TankChannel<K> other = neighbour == null ? null : sameKind(neighbour.channel(tankKind));
@@ -450,35 +424,6 @@ final class TankChannel<K> extends PortChannel {
         @Override
         public long simulateExtract(K key, long amount, TransactionContext transaction) {
             return 0;
-        }
-    }
-
-    /**
-     * The storage cache of one active face, with its own validity like the item side's: a face turned off or a stopped
-     * port never hears from its old cache.
-     */
-    private final class Face implements BooleanSupplier, Runnable {
-        private final LibTransferPort port;
-        final CachedBlockLookup<KindStorage<K>> lookup;
-        boolean live = true;
-        /** The neighbour was seen outside full status: the cache may be stale, make a new one when it is back. */
-        boolean stale;
-
-        Face(LibTransferPort port, ServerLevel level, BlockPos pos, Direction side) {
-            this.port = port;
-            this.lookup = TankChannel.this.lookup.cache(level, pos, side, this, this);
-        }
-
-        @Override
-        public boolean getAsBoolean() {
-            return live;
-        }
-
-        @Override
-        public void run() {
-            if (live) {
-                port.wakeForEvent();
-            }
         }
     }
 }

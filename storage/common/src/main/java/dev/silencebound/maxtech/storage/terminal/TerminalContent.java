@@ -1,10 +1,10 @@
 package dev.silencebound.maxtech.storage.terminal;
 
+import dev.silencebound.maxtech.lib.api.registry.Registrars;
+import dev.silencebound.maxtech.lib.api.registry.RegistryEntry;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.content.BlockEntry;
 import dev.silencebound.maxtech.lib.content.BlockLoot;
-import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.platform.RegistryEntry;
 import dev.silencebound.maxtech.lib.sync.SyncedListType;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
@@ -109,9 +109,8 @@ public final class TerminalContent {
     public static final PartType TERMINAL_PART = PartTypes.register(new PartType(MaxtechStorage.id("storage_terminal"),
             TERMINAL_PART_ITEM, List.of(new AABB(2, 2, 0, 14, 14, 2)), TerminalPart::new));
 
-    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<TerminalBlockEntity>> TERMINAL_BLOCK_ENTITY = Platform
-            .get().registry().registrar(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE)
-            .register("storage_terminal",
+    public static final RegistryEntry<BlockEntityType<?>, BlockEntityType<TerminalBlockEntity>> TERMINAL_BLOCK_ENTITY = Registrars
+            .create(MaxtechStorage.MOD_ID, Registries.BLOCK_ENTITY_TYPE).register("storage_terminal",
                     () -> new BlockEntityType<>(TerminalBlockEntity::new, Set.of(TERMINAL.get()), null));
 
     /** The network log tab (M7L): its title, the line with no log, and the hint under it. */
