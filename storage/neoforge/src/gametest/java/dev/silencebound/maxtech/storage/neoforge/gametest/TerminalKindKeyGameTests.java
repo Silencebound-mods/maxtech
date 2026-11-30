@@ -196,7 +196,7 @@ public final class TerminalKindKeyGameTests {
     /**
      * A prefs file written before kind keys: its cobblestone and water pins, saved as stack keys, load as their kind
      * keys; a pin of a kind no mod registers loads as an unknown resource and is written back unchanged, the others in
-     * the kind key format.
+     * the stack key format, so an older build keeps them.
      */
     private static void oldPinsLoad(GameTestHelper helper) {
         DynamicOps<JsonElement> ops = helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE);
@@ -212,8 +212,8 @@ public final class TerminalKindKeyGameTests {
         helper.assertTrue(pins.get(2).isUnknown(), "the pin of a missing kind is kept");
         JsonArray written = TerminalPins.write(pins, ops);
         helper.assertValueEqual(written.get(2), missing, "the missing kind's pin is written back unchanged");
-        helper.assertValueEqual(written.get(0).getAsJsonObject().get(KindKey.KIND_FIELD).getAsString(),
-                ResourceKinds.ITEM.id().toString(), "the others are written as kind keys");
+        helper.assertValueEqual(written.get(0), old.get(0), "the item pin is written as a stack key");
+        helper.assertValueEqual(written.get(1), old.get(1), "the fluid pin is written as a stack key");
         helper.assertValueEqual(TerminalPins.read(written, ops), pins, "and read back the same");
         helper.succeed();
     }
