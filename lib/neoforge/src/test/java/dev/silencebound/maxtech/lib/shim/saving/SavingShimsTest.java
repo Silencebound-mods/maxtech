@@ -38,6 +38,11 @@ class SavingShimsTest {
     private static final HolderLookup.Provider REGISTRIES = RegistryAccess
             .fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
 
+    static {
+        // saves go through Lib's writer, as in the game
+        SavedDataFiles.install();
+    }
+
     static final class Counter extends CodecSavedData {
         static final Codec<Counter> CODEC = Codec.INT.fieldOf("count").codec().xmap(Counter::new, c -> c.count);
         final int count;

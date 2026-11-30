@@ -3,15 +3,22 @@ package dev.silencebound.maxtech.lib.save;
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
 import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
+import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -22,20 +29,27 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Keeps MaxTech's saved data files recoverable. NeoForge already writes each file atomically (temp file, fsync, rename;
- * see the neoforge-1-21-1 skill), so a cut-off save leaves the old file whole. On top of that:
+ * Keeps MaxTech's saved data files recoverable. Every {@link CodecSavedData} save comes here ({@link #install}): the
+ * file's tag is built on the server thread, and the rest runs as one task on the write queue, which on NeoForge is the
+ * IO worker chain the game's own saved data uses ({@link #useWriteQueue}), so the tasks of all saves run in order and a
+ * stopping server waits for them. A task:
  *
  * <ul>
- * <li>Before a save replaces {@code <name>.dat}, the file it replaces becomes {@code <name>.dat.bak} ({@link #backUp}),
- * so one good save survives a file that is later damaged on disk or written broken.</li>
- * <li>When {@code <name>.dat} is missing or cannot be loaded whole, the data loads from the backup if that loads whole
- * ({@link #computeIfAbsent}), with a warning in the log.</li>
- * <li>A file that could not be loaded is copied to {@code <name>.dat.broken-<time>} before the first save replaces it
- * ({@link #keepBroken}); it is never deleted, and if the copy fails the data is not saved at all.</li>
+ * <li>copies a file that could not be loaded to {@code <name>.dat.broken-<time>} ({@link #keepBroken}), once; it is
+ * never deleted, and while the copy fails the file is not written;</li>
+ * <li>else makes the file it replaces {@code <name>.dat.bak} ({@link #backUp}). Only a file that is good is backed up:
+ * one that loaded whole or that a task here wrote whole; a file that could not be loaded stays bad until a write over
+ * it succeeds, so it never replaces the backup;</li>
+ * <li>writes the file atomically ({@link #writeAtomically}): a temp file, fsync, rename over the file.</li>
  * </ul>
  *
  * <p>
- * Works per file, so data split over several files gets the same for each. Server thread only, like the storage.
+ * When {@code <name>.dat} is missing or cannot be loaded whole, the data loads from the backup if that loads whole
+ * ({@link #computeIfAbsent}), with a warning in the log.
+ *
+ * <p>
+ * Works per file, so data split over several files gets the same for each. Lookups on the server thread, like the
+ * storage; the write tasks on the queue.
  */
 public final class SavedDataFiles {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -43,7 +57,13 @@ public final class SavedDataFiles {
     public static final String BACKUP = ".bak";
     /** Suffix, before a time stamp, of the copy kept of a file that could not be loaded. */
     public static final String BROKEN = ".broken-";
+    /** Suffix of the file a write goes to before it is renamed over the real one. */
+    public static final String TEMP = ".tmp";
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    /** Files that could not be loaded and are not yet written over; true once the broken copy is kept. Queue only. */
+    private static final Map<Path, Boolean> BAD = new ConcurrentHashMap<>();
+    private static volatile Executor queue = Runnable::run;
+    private static volatile boolean failAfterTemp;
 
     static {
         install();
@@ -52,9 +72,22 @@ public final class SavedDataFiles {
     private SavedDataFiles() {
     }
 
-    /** Makes every {@link CodecSavedData} save call {@link #beforeSave}; Lib's init calls it, lookups load it too. */
+    /** Makes every {@link CodecSavedData} save go through {@link #save}; Lib's init calls it, lookups load it too. */
     public static void install() {
-        CodecSavedData.installBeforeSave(SavedDataFiles::beforeSave);
+        CodecSavedData.installWriter(SavedDataFiles::save);
+    }
+
+    /**
+     * Runs the write tasks on {@code writeQueue}, which must run them one after another in order; Lib's NeoForge side
+     * sets NeoForge's IO worker. Until then they run at once on the saving thread.
+     */
+    public static void useWriteQueue(Executor writeQueue) {
+        queue = writeQueue;
+    }
+
+    /** Tests only: the next write fails after its temp file is written, as if the game stopped there. */
+    public static void failNextWriteAfterTempForTests() {
+        failAfterTemp = true;
     }
 
     /** {@return the backup of {@code file}: {@code <file>.bak}} */
@@ -63,26 +96,109 @@ public final class SavedDataFiles {
     }
 
     /**
+     * Saves {@code fileTag}, a copy nothing else holds, to {@code file} on the write queue; {@code broken}: the file
+     * there could not be loaded.
+     */
+    public static void save(Path file, CompoundTag fileTag, boolean broken) {
+        if (broken) {
+            BAD.putIfAbsent(file, false);
+        }
+        queue.execute(() -> {
+            try {
+                write(file, fileTag);
+            } catch (RuntimeException e) {
+                // a task that throws would fail every later task on NeoForge's IO worker chain
+                LOGGER.error("Could not save data {}", file, e);
+            }
+        });
+    }
+
+    private static void write(Path file, CompoundTag fileTag) {
+        Boolean bad = BAD.get(file);
+        if (bad == null) {
+            try {
+                backUp(file);
+            } catch (IOException e) {
+                LOGGER.warn("Could not back up saved data {} to {} before saving", file, backupOf(file), e);
+            }
+        } else if (!bad) {
+            try {
+                keepBroken(file).ifPresent(copy -> LOGGER
+                        .error("Saved data {} could not be loaded; kept it as {} before saving over it", file, copy));
+                BAD.put(file, true);
+            } catch (IOException e) {
+                LOGGER.error("Saved data {} could not be loaded nor copied aside; not saving over it", file, e);
+                return;
+            }
+        }
+        try {
+            writeAtomically(file, fileTag);
+            BAD.remove(file);
+        } catch (IOException e) {
+            LOGGER.error("Could not save data {}", file, e);
+        }
+    }
+
+    /**
+     * Writes {@code fileTag} compressed to {@code <file>.tmp}, forces it to disk and renames it over {@code file}, so
+     * {@code file} is always either the old or the new file whole.
+     */
+    public static void writeAtomically(Path file, CompoundTag fileTag) throws IOException {
+        Path temp = file.resolveSibling(file.getFileName() + TEMP);
+        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(temp))) {
+            NbtIo.writeCompressed(fileTag, out);
+        }
+        try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.WRITE)) {
+            channel.force(true);
+        }
+        if (failAfterTemp) {
+            failAfterTemp = false;
+            throw new IOException("Test: write stopped after the temp file " + temp);
+        }
+        move(temp, file);
+        forceFolder(file);
+    }
+
+    /**
      * Makes {@code file}, as it is now, its backup before a save replaces it; nothing when there is no file. The backup
-     * is a hard link where the file system has them (NeoForge replaces the file by a rename, so the linked contents
-     * stay as they are), else a copy, and is put in place by a rename, so a cut-off backup never replaces the last one.
+     * is a hard link where the file system has them (a save replaces the file by a rename, so the linked contents stay
+     * as they are), else a copy, and is put in place by a rename, so a cut-off backup never replaces the last one.
      */
     public static void backUp(Path file) throws IOException {
         if (!Files.isRegularFile(file)) {
             return;
         }
         Path backup = backupOf(file);
-        Path temp = backup.resolveSibling(backup.getFileName() + ".tmp");
+        Path temp = backup.resolveSibling(backup.getFileName() + TEMP);
         Files.deleteIfExists(temp);
         try {
             Files.createLink(temp, file);
         } catch (IOException | UnsupportedOperationException noLink) {
             Files.copy(file, temp, StandardCopyOption.REPLACE_EXISTING);
         }
+        move(temp, backup);
+        // renaming a link onto another link of the same file does nothing and leaves the temp name
+        Files.deleteIfExists(temp);
+    }
+
+    private static void move(Path from, Path to) throws IOException {
         try {
-            Files.move(temp, backup, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
-            Files.move(temp, backup, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** Forces the rename in {@code file}'s folder to disk where the system allows it (not on Windows). */
+    private static void forceFolder(Path file) {
+        Path folder = file.toAbsolutePath().getParent();
+        if (folder == null) {
+            return;
+        }
+        try (FileChannel channel = FileChannel.open(folder, StandardOpenOption.READ)) {
+            channel.force(true);
+        } catch (IOException | RuntimeException notSupported) {
+            // the rename is atomic either way; only its durability after a power cut depends on this
         }
     }
 
@@ -101,30 +217,6 @@ public final class SavedDataFiles {
         }
         Files.copy(file, copy, StandardCopyOption.COPY_ATTRIBUTES);
         return Optional.of(copy);
-    }
-
-    /**
-     * What a save of dirty data does before NeoForge writes {@code file}: copies a file that could not be loaded aside
-     * ({@code broken}), else backs the file up. {@return false when the broken file could not be copied, so it must not
-     * be replaced} A failed backup is logged and the save goes on: the write itself is still atomic.
-     */
-    public static boolean beforeSave(Path file, boolean broken) {
-        if (broken) {
-            try {
-                keepBroken(file).ifPresent(copy -> LOGGER
-                        .error("Saved data {} could not be loaded; kept it as {} before saving over it", file, copy));
-                return true;
-            } catch (IOException e) {
-                LOGGER.error("Saved data {} could not be loaded nor copied aside; not saving over it", file, e);
-                return false;
-            }
-        }
-        try {
-            backUp(file);
-        } catch (IOException e) {
-            LOGGER.warn("Could not back up saved data {} to {} before saving", file, backupOf(file), e);
-        }
-        return true;
     }
 
     /**

@@ -142,9 +142,17 @@ public final class SavedDataLegacyGameTests {
             save(second);
             helper.assertTrue(Arrays.equals(damaged, Files.readAllBytes(brokenCopy(data))),
                     "the damaged file is kept aside");
+            again.remember(PLAYER, "Kim");
+            again.setDirty();
+            save(second);
+            MailData backup = MailData.TYPE.codec()
+                    .parse(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE),
+                            readData(data.resolve(FILE + SavedDataFiles.BACKUP)).get("port_value"))
+                    .getOrThrow();
+            helper.assertValueEqual("Sam", String.valueOf(backup.name(PLAYER)), "the repaired file is the backup");
             MailData third = LegacySavedData.computeIfAbsent(storage(helper, data), data,
                     helper.getLevel().registryAccess(), MailData.TYPE);
-            helper.assertValueEqual("Sam", String.valueOf(third.name(PLAYER)), "name after the repairing save");
+            helper.assertValueEqual("Kim", String.valueOf(third.name(PLAYER)), "name after the second save");
         });
     }
 
@@ -194,6 +202,8 @@ public final class SavedDataLegacyGameTests {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } finally {
+            // a lookup queues NeoForge's temp file cleanup on the IO worker; it must not race the delete
+            IOUtilities.waitUntilIOWorkerComplete();
             delete(root);
         }
     }

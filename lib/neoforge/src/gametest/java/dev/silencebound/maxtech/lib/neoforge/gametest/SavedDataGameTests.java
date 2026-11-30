@@ -183,6 +183,8 @@ public final class SavedDataGameTests {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } finally {
+            // a lookup queues NeoForge's temp file cleanup on the IO worker; it must not race the delete
+            IOUtilities.waitUntilIOWorkerComplete();
             delete(root);
         }
     }

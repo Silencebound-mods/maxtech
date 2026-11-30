@@ -5,6 +5,7 @@ import java.io.File;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jspecify.annotations.Nullable;
@@ -16,13 +17,12 @@ import org.jspecify.annotations.Nullable;
  * file over the saved one.
  *
  * <p>
- * Before a save replaces the file, the hook Lib's save layer installs ({@code lib.save.SavedDataFiles}) backs it up, or
- * copies a file that could not be loaded ({@link #markUnreadable}) aside and refuses to save while that copy fails. The
- * flags here only carry that state; the logic is in {@code SavedDataFiles}.
+ * Saves go through the {@link Writer} Lib's save layer installs ({@code lib.save.SavedDataFiles}), which backs the file
+ * up or copies a file that could not be loaded ({@link #markUnreadable}) aside before writing it. The flags here only
+ * carry that state; the logic is in {@code SavedDataFiles}.
  */
 public abstract class CodecSavedData extends SavedData {
-    /** Until Lib installs its hook, a file that could not be loaded is never saved over. */
-    private static BeforeSave beforeSave = (file, broken) -> !broken;
+    private static @Nullable Writer writer;
 
     private @Nullable SavedDataType<?> type;
     private boolean unreadable;
@@ -57,27 +57,41 @@ public abstract class CodecSavedData extends SavedData {
         unchecked = false;
     }
 
-    /** Runs before dirty data replaces {@code file}; {@code broken}: the file could not be loaded. */
+    /** Writes a saved data file: Lib's save layer, {@code SavedDataFiles}. */
     @FunctionalInterface
-    public interface BeforeSave {
-        /** {@return false when the file must not be replaced} */
-        boolean run(Path file, boolean broken);
+    public interface Writer {
+        /**
+         * Writes {@code fileTag} (the whole file, a copy nothing else holds) to {@code file}; {@code broken}: the file
+         * there could not be loaded.
+         */
+        void write(Path file, CompoundTag fileTag, boolean broken);
     }
 
-    /** Sets what runs before a save replaces a file; Lib's save layer calls it once. */
-    public static void installBeforeSave(BeforeSave hook) {
-        beforeSave = hook;
+    /** Sets the writer every save goes through; Lib's save layer calls it once. */
+    public static void installWriter(Writer hook) {
+        writer = hook;
     }
 
+    /** 1.21.1's save, as the patched {@code SavedData.save} builds the file, handed to the installed {@link Writer}. */
     @Override
     public void save(File file, HolderLookup.Provider registries) {
-        if (isDirty()) {
-            if (!beforeSave.run(file.toPath(), unreadable)) {
-                return;
-            }
-            unreadable = false;
+        if (!isDirty()) {
+            return;
         }
-        super.save(file, registries);
+        Writer installed = writer;
+        if (installed == null) {
+            // without Lib's writer a file that could not be loaded is never saved over
+            if (!unreadable) {
+                super.save(file, registries);
+            }
+            return;
+        }
+        CompoundTag fileTag = new CompoundTag();
+        fileTag.put("data", save(new CompoundTag(), registries));
+        NbtUtils.addCurrentDataVersion(fileTag);
+        installed.write(file.toPath(), fileTag.copy(), unreadable);
+        unreadable = false;
+        setDirty(false);
     }
 
     @Override

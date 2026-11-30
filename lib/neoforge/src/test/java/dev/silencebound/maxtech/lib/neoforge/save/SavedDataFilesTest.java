@@ -14,6 +14,8 @@ import dev.silencebound.maxtech.lib.shim.saving.SavedDataType;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
@@ -94,13 +96,24 @@ class SavedDataFilesTest {
         saveTwice(folder, 5, 6);
         Path file = folder.resolve(FILE);
         byte[] before = Files.readAllBytes(file);
-        // a save that died after the backup and a half-written temp file, before NeoForge's rename
-        SavedDataFiles.backUp(file);
-        Files.write(folder.resolve(FILE + "123.neoforge-tmp"), new byte[]{0x1f, (byte) 0x8b, 1});
-        assertArrayEquals(before, Files.readAllBytes(file));
-        Counter loaded = load(storage(folder), folder);
+        DimensionDataStorage storage = storage(folder);
+        Counter counter = load(storage, folder);
+        SavedDataFiles.failNextWriteAfterTempForTests();
+        save(storage, counter, 7);
+        // the game stopped while the temp file was half written
+        Path temp = folder.resolve(FILE + SavedDataFiles.TEMP);
+        byte[] written = Files.readAllBytes(temp);
+        Files.write(temp, Arrays.copyOf(written, written.length / 2));
+        assertArrayEquals(before, Files.readAllBytes(file), "the file is untouched");
+        assertEquals(6, savedCount(folder.resolve(FILE + SavedDataFiles.BACKUP)), "the backup is the file");
+        DimensionDataStorage restarted = storage(folder);
+        Counter loaded = load(restarted, folder);
         assertEquals(6, loaded.count);
         assertFalse(loaded.isDirty(), "loaded from the file, not the backup");
+        save(restarted, loaded, 8);
+        assertEquals(8, savedCount(file));
+        assertEquals(6, savedCount(folder.resolve(FILE + SavedDataFiles.BACKUP)));
+        assertFalse(Files.exists(temp), "the temp file is renamed");
     }
 
     @Test
@@ -120,6 +133,61 @@ class SavedDataFilesTest {
         assertArrayEquals(garbage, Files.readAllBytes(copies.get(0)), "the broken file is kept");
         assertEquals(5, savedCount(file), "the file is repaired");
         assertEquals(5, savedCount(folder.resolve(FILE + SavedDataFiles.BACKUP)), "the broken file is no backup");
+        save(storage, loaded, 9);
+        assertEquals(9, savedCount(file));
+        assertEquals(5, savedCount(folder.resolve(FILE + SavedDataFiles.BACKUP)), "the repaired file is the backup");
+        assertEquals(1, brokenCopies(folder).size(), "the broken file is kept once");
+        assertEquals(List.of(), leftTemps(folder));
+    }
+
+    @Test
+    void savesQueuedAfterARecoveryNeverBackUpTheBrokenFile(@TempDir Path folder) throws IOException {
+        saveTwice(folder, 5, 6);
+        Path file = folder.resolve(FILE);
+        Path backup = folder.resolve(FILE + SavedDataFiles.BACKUP);
+        byte[] garbage = {0x1f, (byte) 0x8b, 1, 2, 3};
+        Files.write(file, garbage);
+        DimensionDataStorage storage = storage(folder);
+        Counter loaded = load(storage, folder);
+        List<Runnable> queued = new ArrayList<>();
+        SavedDataFiles.useWriteQueue(queued::add);
+        try {
+            // two saves before the first write lands
+            loaded.count = 7;
+            loaded.setDirty();
+            storage.save();
+            loaded.count = 8;
+            loaded.setDirty();
+            storage.save();
+            assertEquals(2, queued.size());
+            assertArrayEquals(garbage, Files.readAllBytes(file), "nothing is written on the saving thread");
+            assertEquals(5, savedCount(backup));
+            queued.get(0).run();
+            assertEquals(7, savedCount(file));
+            assertEquals(5, savedCount(backup), "the broken file never becomes the backup");
+            queued.get(1).run();
+            assertEquals(8, savedCount(file));
+            assertEquals(7, savedCount(backup), "the repaired file is the backup");
+        } finally {
+            SavedDataFiles.useWriteQueue(Runnable::run);
+        }
+        assertEquals(1, brokenCopies(folder).size());
+    }
+
+    @Test
+    void aBackupOverALinkOfTheSameFileLeavesNoTempFile(@TempDir Path folder) throws IOException {
+        saveTwice(folder, 5, 6);
+        Path file = folder.resolve(FILE);
+        SavedDataFiles.backUp(file);
+        SavedDataFiles.backUp(file);
+        assertEquals(6, savedCount(folder.resolve(FILE + SavedDataFiles.BACKUP)));
+        assertEquals(List.of(), leftTemps(folder));
+    }
+
+    private static List<Path> leftTemps(Path folder) throws IOException {
+        try (var files = Files.list(folder)) {
+            return files.filter(f -> f.getFileName().toString().endsWith(SavedDataFiles.TEMP)).toList();
+        }
     }
 
     @Test

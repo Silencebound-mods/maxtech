@@ -30,7 +30,10 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   second `get` for the same name never rereads the file. The storage's `registries` and `dataFolder` are private: the
   folder is `levelStorageAccess.getDimensionPath(dim)/data` (`LegacySavedData.legacyFolder`), the registries
   `level.registryAccess()`.
-- MaxTech adds the backup: `lib.save.SavedDataFiles` (`<name>.dat.bak`, `<name>.dat.broken-<time>`).
+- MaxTech's `CodecSavedData` does not use that write: it hands the file's tag to `lib.save.SavedDataFiles`, whose task
+  (backup `<name>.dat.bak`, broken copy `<name>.dat.broken-<time>`, its own temp + fsync + rename) runs on the same
+  chain through `IOUtilities::withIOWorker`, set from Lib's NeoForge entrypoint (common may not import NeoForge's
+  `common` package). A backup taken on the server thread instead races the queued write.
 
 ## The shim layer
 
