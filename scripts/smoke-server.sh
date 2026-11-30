@@ -226,15 +226,22 @@ EOF
         echo "::error::$name: crash report written"
         failed=1
     fi
+    # FML 4 (NeoForge 21.1) prints each loaded mod in its "Mod List" block as "<tab><tab>Name Version (modid)" and
+    # each nested jar as 'Found ... file "<jar>" [parent: <outer jar>, locator: jarinjar'.
     local modid
     for jar in "$@"; do
         modid=$(basename "$jar" | sed 's/-[0-9].*//')
-        if ! grep -q "^ - $modid (jar(" "$log"; then
+        if ! grep -qE "^[[:space:]]+.+ \($modid\)[[:space:]]*$" "$log"; then
             echo "::error::$name: FML did not load $modid"
             failed=1
         fi
     done
-    if [ $# -gt 1 ] && ! grep -q '^ - guideme (jar(mods/maxtech_lib-[^>]*> guideme-' "$log"; then
+    if ! grep -qE '^.*Found gamelibrary file "[^"]*maxtech_lib-transfer-[^"]*" \[parent: maxtech_lib-[^,]*, locator: jarinjar' "$log"; then
+        echo "::error::$name: the transfer api was not loaded from the jar-in-jar of Lib's jar"
+        failed=1
+    fi
+    if [ $# -gt 1 ] && { ! grep -qE "^[[:space:]]+.+ \(guideme\)[[:space:]]*$" "$log" ||
+        ! grep -qE '^.*Found mod file "guideme-[^"]*" \[parent: maxtech_lib-[^,]*, locator: jarinjar' "$log"; }; then
         echo "::error::$name: GuideME was not loaded from the jar-in-jar of Lib's jar"
         failed=1
     fi
