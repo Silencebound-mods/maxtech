@@ -40,6 +40,19 @@ dependencies {
     if (withCurios) {
         runtimeOnly(libs.curios)
     }
+    // Construction Wands Revived (MIT) is optional (compat.constructionwand: wands take from a carried pocket uplink's
+    // network); compiled against only, never bundled. From Modrinth's maven by version id (4.2.2 for 1.21.1). It joins
+    // the dev client, server and GameTest runs with withConstructionWand=true (the constructionwand_* GameTests); never
+    // datagen or the jar. Building Gadgets 2 (compat.buildinggadgets) needs no compile dependency, and it is published
+    // on CurseForge only, which has no maven here, so it has no dev flag.
+    val constructionWand = "maven.modrinth:construction-wands-revived:wYnj2tM3"
+    compileOnly(constructionWand)
+    val withConstructionWand =
+        providers.gradleProperty("withConstructionWand").map { it.trim().toBoolean() }.getOrElse(false) &&
+            gradle.startParameter.taskNames.none { it.contains("runData") }
+    if (withConstructionWand) {
+        runtimeOnly(constructionWand)
+    }
     // JEI and Jade join the dev runs; never the jar.
     // With withRei=true, REI (plus the Architectury and Cloth Config it requires) replaces JEI in the dev runs, since two
     // viewers would draw their overlays over each other. Never GameTest or datagen, never the jar.

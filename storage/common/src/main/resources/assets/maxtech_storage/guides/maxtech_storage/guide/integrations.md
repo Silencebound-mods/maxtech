@@ -17,6 +17,10 @@ slot, and the <ItemLink id="maxtech_storage:wireless_terminal" />, <ItemLink id=
 
 Bind **Open a carried gadget** (controls, MaxTech Storage gadgets) to open one from a slot.
 
+With Building Gadgets 2 or Construction Wands, a bound <ItemLink id="maxtech_storage:pocket_uplink" /> carried in the
+inventory or a Curios slot supplies their blocks from its network, within wireless range. Each block taken costs the
+network energy like any other take.
+
 With CC: Tweaked, a computer next to a <ItemLink id="maxtech_storage:storage_controller" /> sees it as the peripheral
 `maxtech_storage:controller`. A program can list and count what the network holds (`list`, `getCount`,
 `getCountByTag`), list what it can craft (`listCraftable`, `isCraftable`) and ask for a craft (`requestCraft`) and
