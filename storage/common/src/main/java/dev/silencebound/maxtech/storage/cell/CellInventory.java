@@ -15,6 +15,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import java.util.Arrays;
 // PLATFORM-LEAK: cell changes are journaled in NeoForge's transfer transactions (PRD 7.2, cache is a view).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.SnapshotJournal;
 // PLATFORM-LEAK: see above.
@@ -48,6 +49,11 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private final long fluidUnits;
     /** Units per byte of the type's own kind, for keys that are neither items nor fluids (chemicals). */
     private final long ownUnits;
+    /**
+     * Units per byte of other kinds a type holding several takes (the universal cell's chemicals), by
+     * {@link ResourceKind#index()}, asked of the type once per kind; 0 until asked.
+     */
+    private long[] otherUnits = new long[0];
     private final boolean bulk;
     private final boolean readOnly;
     private final boolean partition;
@@ -221,7 +227,25 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
 
     private long unitsPerByte(KindKey<?> key) {
         ResourceKind<?> kind = key.kind();
-        return kind == ResourceKinds.FLUID ? fluidUnits : kind == ResourceKinds.ITEM ? itemUnits : ownUnits;
+        if (kind == ResourceKinds.FLUID) {
+            return fluidUnits;
+        }
+        if (kind == ResourceKinds.ITEM) {
+            return itemUnits;
+        }
+        int index = kind.index();
+        if (kind == type.kind() || index < 0) {
+            return ownUnits;
+        }
+        if (index >= otherUnits.length) {
+            otherUnits = Arrays.copyOf(otherUnits, index + 1);
+        }
+        long units = otherUnits[index];
+        if (units == 0) {
+            units = Math.max(1, type.unitsPerByte(kind));
+            otherUnits[index] = units;
+        }
+        return units;
     }
 
     @Override

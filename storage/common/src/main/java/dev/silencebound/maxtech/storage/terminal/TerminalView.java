@@ -1,26 +1,27 @@
 package dev.silencebound.maxtech.storage.terminal;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Locale;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Which kinds the terminal grid lists: everything, only items or only fluids. The player cycles it with a button; it is
- * kept in {@link TerminalPrefs} and so shared by every terminal that opens the terminal screen (block, part, wireless,
- * portable cell, chest).
+ * Which kinds the terminal grid lists: everything, only items, or fluids and every other kind but items (Mekanism's
+ * chemicals, say). The player cycles it with a button; it is kept in {@link TerminalPrefs} and so shared by every
+ * terminal that opens the terminal screen (block, part, wireless, portable cell, chest).
  */
 public enum TerminalView implements Predicate<KindKey<?>> {
     ALL, ITEMS, FLUIDS;
 
-    /** Whether {@code key} is listed; never for a kind other than items and fluids. */
+    /** Whether {@code key} is listed; never energy or a kind this side does not know. */
     @Override
     public boolean test(KindKey<?> key) {
-        return StorageKeys.movable(key) && shows(StorageKeys.fluid(key));
+        return StorageKeys.storable(key) && shows(key.kind() != ResourceKinds.ITEM);
     }
 
-    /** Whether an entry of this kind is listed. */
+    /** Whether an entry that is not an item ({@code fluid}) or is one is listed. */
     public boolean shows(boolean fluid) {
         return switch (this) {
             case ALL -> true;
@@ -31,7 +32,8 @@ public enum TerminalView implements Predicate<KindKey<?>> {
 
     /**
      * The index filter for this view: the view itself, so the same object every time; null for {@link #ALL}, which
-     * needs none because the server lists only items and fluids ({@code TerminalMenu}).
+     * needs none because the server lists only kinds the network stores ({@code TerminalMenu}), which a client that
+     * joined has too.
      */
     public @Nullable Predicate<KindKey<?>> filter() {
         return this == ALL ? null : this;

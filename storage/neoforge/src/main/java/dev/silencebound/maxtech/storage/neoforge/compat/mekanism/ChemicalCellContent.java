@@ -7,9 +7,11 @@ import dev.silencebound.maxtech.lib.api.resource.UnknownResource;
 import dev.silencebound.maxtech.lib.content.ItemModel;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cell.CellContent;
+import dev.silencebound.maxtech.storage.cell.CellKindRules;
 import dev.silencebound.maxtech.storage.cell.CellType;
 import dev.silencebound.maxtech.storage.cell.CellTypes;
 import dev.silencebound.maxtech.storage.cell.ControllerChipItem;
+import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.material.MaterialTags;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import net.minecraft.core.registries.Registries;
@@ -18,6 +20,7 @@ import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
 
 /**
@@ -70,7 +73,14 @@ public final class ChemicalCellContent {
     private ChemicalCellContent() {
     }
 
-    /** Loads the class during mod construction so the entries above are queued before registration runs. */
+    /**
+     * Loads the class during mod construction so the entries above are queued before registration runs; with Mekanism,
+     * gives the universal cell the chemical kind's rate and keeps radioactive chemicals out of it too.
+     */
     public static void init() {
+        if (ModList.get().isLoaded(MEKANISM)) {
+            CellKindRules.register(KIND, StorageServerConfig.CELL_CHEMICAL_MB_PER_BYTE,
+                    key -> ChemicalRadiation.radioactive(key.key()));
+        }
     }
 }

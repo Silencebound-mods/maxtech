@@ -1,0 +1,188 @@
+package dev.silencebound.maxtech.storage.terminal;
+
+import com.mojang.logging.LogUtils;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.platform.KindLookup;
+import dev.silencebound.maxtech.lib.platform.KindStorage;
+import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import java.util.Optional;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+// PLATFORM-LEAK: player transfers run in NeoForge transactions, like every Storage transfer (PRD 7.2).
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
+// PLATFORM-LEAK: see above.
+import dev.silencebound.maxtech.lib.shim.transfer.transaction.TransactionContext;
+
+/**
+ * The terminal's container items for kinds other than items and fluids (a Mekanism chemical tank, say), reached through
+ * the kind's bridge ({@link KindLookup#item}): a click with one on an entry fills it from the source, a right click
+ * empties it into the source. A container without transactions changes last, the source's side in a nested transaction,
+ * and the source keeps exactly what the container really moved (Lib's foreign-last rule); such a container is used only
+ * as a stack of one, since it changes the stack itself. Server thread, one root transaction per click.
+ */
+final class KindContainers {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    private KindContainers() {
+    }
+
+    /** Fills {@code container} (the carried stack) from {@code from}'s {@code key}; whether anything moved. */
+    static <K> boolean fill(TerminalSource from, ItemStack container, KindKey<K> key, long stored) {
+        KindStorage<K> target = storage(key.kind(), container);
+        if (target == null || stored <= 0) {
+            return false;
+        }
+        try (Transaction root = Transaction.openRoot()) {
+            long moved = target.transactional()
+                    ? fillTransactional(from, target, key, stored, root)
+                    : fillForeign(from, target, key, stored, root);
+            if (moved <= 0) {
+                return false;
+            }
+            root.commit();
+            return true;
+        }
+    }
+
+    /** Empties {@code container} (the carried stack) into {@code from}: the first kind and key that moves. */
+    static boolean empty(TerminalSource from, ItemStack container) {
+        for (int i = 0; i < ResourceKinds.count(); i++) {
+            ResourceKind<?> kind = ResourceKinds.byIndex(i);
+            if (kind != ResourceKinds.ITEM && kind != ResourceKinds.FLUID && emptyKind(from, container, kind)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static <K> boolean emptyKind(TerminalSource from, ItemStack container, ResourceKind<K> kind) {
+        KindStorage<K> source = storage(kind, container);
+        if (source == null) {
+            return false;
+        }
+        for (int index = 0; index < source.size(); index++) {
+            K resource = source.resourceAt(index);
+            if (resource == null || source.amountAt(index) <= 0) {
+                continue;
+            }
+            KindKey<K> key = new KindKey<>(kind, resource);
+            if (!StorageKeys.storable(key)) {
+                continue;
+            }
+            try (Transaction root = Transaction.openRoot()) {
+                long moved = source.transactional()
+                        ? emptyTransactional(from, source, key, root)
+                        : emptyForeign(from, source, key, root);
+                if (moved > 0) {
+                    root.commit();
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The kind's storage in {@code container}; null when it has none, or for a stack of more than one it changes. */
+    private static <K> @Nullable KindStorage<K> storage(ResourceKind<K> kind, ItemStack container) {
+        if (container.isEmpty() || kind == ResourceKinds.ENERGY) {
+            return null;
+        }
+        Optional<KindLookup<K>> lookup = Platform.get().transfer().kind(kind);
+        if (lookup.isEmpty()) {
+            return null;
+        }
+        KindStorage<K> storage = lookup.get().item(container).orElse(null);
+        return storage != null && (storage.transactional() || container.getCount() == 1) ? storage : null;
+    }
+
+    private static <K> long fillTransactional(TerminalSource from, KindStorage<K> target, KindKey<K> key, long amount,
+            Transaction root) {
+        long room = target.simulateInsert(key.key(), amount, root);
+        long taken = room <= 0 ? 0 : from.extract(key, Math.min(room, amount), root);
+        return taken > 0 && target.insert(key.key(), taken, root) == taken ? taken : 0;
+    }
+
+    private static <K> long emptyTransactional(TerminalSource from, KindStorage<K> source, KindKey<K> key,
+            Transaction root) {
+        long available = source.simulateExtract(key.key(), Long.MAX_VALUE, root);
+        long stored = available <= 0 ? 0 : from.insert(key, available, root);
+        return stored > 0 && source.extract(key.key(), stored, root) == stored ? stored : 0;
+    }
+
+    /** The container cannot roll back: it changes last, after the source gave what it will take. */
+    private static <K> long fillForeign(TerminalSource from, KindStorage<K> target, KindKey<K> key, long amount,
+            Transaction root) {
+        long offer = Math.min(amount, target.simulateInsert(key.key(), amount, root));
+        if (offer <= 0) {
+            return 0;
+        }
+        long done;
+        try (Transaction part = Transaction.open(root)) {
+            long taken = from.extract(key, offer, part);
+            if (taken <= 0) {
+                return 0;
+            }
+            done = Math.clamp(target.insert(key.key(), taken, part), 0, taken);
+            if (done == taken) {
+                part.commit();
+                return done;
+            }
+        }
+        // The container took less than it simulated and the nested part rolled back: the source gives exactly that.
+        return done > 0 ? payTaken(from, target, key, done, root) : 0;
+    }
+
+    /** The container cannot roll back: it changes last, after the source took what it will give. */
+    private static <K> long emptyForeign(TerminalSource from, KindStorage<K> source, KindKey<K> key, Transaction root) {
+        long offer = source.simulateExtract(key.key(), Long.MAX_VALUE, root);
+        if (offer <= 0) {
+            return 0;
+        }
+        long done;
+        try (Transaction part = Transaction.open(root)) {
+            long put = from.insert(key, offer, part);
+            if (put <= 0) {
+                return 0;
+            }
+            done = Math.clamp(source.extract(key.key(), put, part), 0, put);
+            if (done == put) {
+                part.commit();
+                return done;
+            }
+        }
+        return done > 0 ? keepGiven(from, source, key, done, root) : 0;
+    }
+
+    /** After the container took {@code done}: the source gives it again, or the container gives back the rest. */
+    private static <K> long payTaken(TerminalSource from, KindStorage<K> target, KindKey<K> key, long done,
+            TransactionContext root) {
+        long again = Math.clamp(from.extract(key, done, root), 0, done);
+        if (again < done) {
+            long back = Math.clamp(target.extract(key.key(), done - again, root), 0, done - again);
+            if (back < done - again) {
+                LOGGER.error("Terminal: a container took {} of {}, the source gave {} and the container gave back {}",
+                        done, key, again, back);
+            }
+        }
+        return again;
+    }
+
+    /** After the container gave {@code done}: the source takes it again, or the container takes back the rest. */
+    private static <K> long keepGiven(TerminalSource from, KindStorage<K> source, KindKey<K> key, long done,
+            TransactionContext root) {
+        long again = Math.clamp(from.insert(key, done, root), 0, done);
+        if (again < done) {
+            long back = Math.clamp(source.insert(key.key(), done - again, root), 0, done - again);
+            if (back < done - again) {
+                LOGGER.error("Terminal: a container gave {} of {}, the source took {} and the container took back {}",
+                        done, key, again, back);
+            }
+        }
+        return again;
+    }
+}

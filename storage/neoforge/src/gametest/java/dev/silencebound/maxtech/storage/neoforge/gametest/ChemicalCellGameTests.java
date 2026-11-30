@@ -90,6 +90,7 @@ public final class ChemicalCellGameTests {
             test("mekanism_cell_destroyed_keeps_chemicals", ChemicalCellGameTests::destroyedKeepsChemicals);
             test("mekanism_cell_refuses_radioactive", ChemicalCellGameTests::refusesRadioactive);
             test("mekanism_cell_transfer_stops_on_chemicals", ChemicalCellGameTests::transferStopsOnChemicals);
+            test("mekanism_universal_cell_all_kinds", ChemicalCellGameTests::universalAllKinds);
         } else {
             test("chemical_cell_without_mekanism", ChemicalCellGameTests::withoutMekanism);
         }
@@ -198,9 +199,9 @@ public final class ChemicalCellGameTests {
     }
 
     /**
-     * The item, fluid and universal types take exactly the keys they took before chemical cells (items; fluids; both),
-     * and what they hold costs the same bytes at the default config: a kind 8 bytes (64 with components) plus one byte
-     * per started 8 items or 8,000 mB.
+     * The item and fluid types take exactly the keys they took before chemical cells, the universal type every stored
+     * kind (items, fluids and chemicals), and what they hold costs the same bytes at the default config: a kind 8 bytes
+     * (64 with components) plus one byte per started 8 items or 8,000 mB.
      */
     private static void itemFluidTypesUnchanged(GameTestHelper helper) {
         List<KindKey<?>> probes = probes(helper);
@@ -209,8 +210,8 @@ public final class ChemicalCellGameTests {
         CellType universal = StorageBlockContent.UNIVERSAL.get();
         assertAccepts(helper, item, probes, key -> key.kind() == ResourceKinds.ITEM, "item type");
         assertAccepts(helper, fluid, probes, key -> key.kind() == ResourceKinds.FLUID, "fluid type");
-        assertAccepts(helper, universal, probes,
-                key -> key.kind() == ResourceKinds.ITEM || key.kind() == ResourceKinds.FLUID, "universal type");
+        // Every stored kind since Mekanism PR 3: chemicals too, never energy or an unknown resource.
+        assertAccepts(helper, universal, probes, StorageKeys::storable, "universal type");
         helper.assertValueEqual(item.unitsPerByte(ResourceKinds.ITEM), 8L, "items per byte");
         helper.assertValueEqual(fluid.unitsPerByte(ResourceKinds.FLUID), 8_000L, "fluid mB per byte");
 
@@ -486,6 +487,30 @@ public final class ChemicalCellGameTests {
         helper.assertTrue(type.accepts(hydrogen), "hydrogen refused");
         helper.assertValueEqual(CellGameTests.insert(cell, hydrogen, 1_000), 1_000L, "hydrogen inserted");
         helper.assertTrue(type.noteKey().isPresent(), "no tooltip note");
+        helper.succeed();
+    }
+
+    /**
+     * The universal cell holds items, fluids and chemicals together, each at its own rate (8 items, 8,000 mB of fluid
+     * and 8,000 mB of chemical to a byte at the default config, a kind 8 bytes), and refuses radioactive chemicals as
+     * chemical cells do.
+     */
+    private static void universalAllKinds(GameTestHelper helper) {
+        KindKey<?> hydrogen = chemical(helper, "mekanism:hydrogen");
+        CellType universal = StorageBlockContent.UNIVERSAL.get();
+        helper.assertValueEqual(universal.unitsPerByte(hydrogen.kind()), 8_000L, "chemical mB per byte");
+        CellStorage storage = new CellStorage();
+        CellInventory cell = mount(storage, storage.newId(), universal);
+        helper.assertValueEqual(CellGameTests.insert(cell, COBBLE, 100), 100L, "cobblestone");
+        helper.assertValueEqual(CellGameTests.insert(cell, WATER, 2_500), 2_500L, "water");
+        helper.assertValueEqual(CellGameTests.insert(cell, hydrogen, 16_001), 16_001L, "hydrogen");
+        helper.assertValueEqual(cell.usedBytes(), 21L + 9L + 11L, "bytes of all three kinds");
+        helper.assertValueEqual(cell.fluidBytes(), 9L, "fluid bytes");
+        for (String id : List.of("mekanism:nuclear_waste", "mekanism:polonium", "mekanism:plutonium")) {
+            KindKey<?> radioactive = chemical(helper, id);
+            helper.assertFalse(universal.accepts(radioactive), id + " accepted");
+            helper.assertValueEqual(CellGameTests.insert(cell, radioactive, 1_000), 0L, id + " inserted");
+        }
         helper.succeed();
     }
 }

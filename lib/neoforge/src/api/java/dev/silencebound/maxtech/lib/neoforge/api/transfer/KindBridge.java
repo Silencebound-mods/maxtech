@@ -5,6 +5,7 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -37,6 +38,17 @@ public interface KindBridge<K> {
      */
     default int faces(ServerLevel level, BlockPos pos, boolean insert) {
         return UNKNOWN_FACES;
+    }
+
+    /**
+     * A handler over the container item {@code stack} (a filled or empty Mekanism chemical tank, say), which moves the
+     * kind in and out of the stack itself; empty (the default) when the item holds none of the kind or the bridge has
+     * no item side. Lib's item and fluid bridges answer empty: items in containers go through NeoForge's item access.
+     * The handler changes {@code stack} at once if it is not transactional, so a caller hands it a stack of one, never
+     * a shared stack. Server thread only; not for per-tick use.
+     */
+    default Optional<KindHandler<K>> item(ItemStack stack) {
+        return Optional.empty();
     }
 
     /** A cached handler lookup. */

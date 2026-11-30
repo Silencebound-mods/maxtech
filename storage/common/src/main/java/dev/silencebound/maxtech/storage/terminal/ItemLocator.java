@@ -63,12 +63,12 @@ public final class ItemLocator {
     }
 
     /**
-     * Every place of {@code network} that holds {@code key}, largest amount first; empty when none does and for kinds
-     * other than items and fluids.
+     * Every place of {@code network} that holds {@code key}, largest amount first; empty when none does and for energy
+     * and unknown resources.
      */
     public static List<Place> places(NetworkState network, KindKey<?> key) {
         List<Place> places = new ArrayList<>();
-        if (!StorageKeys.movable(key)) {
+        if (!StorageKeys.storable(key)) {
             return places;
         }
         network.forEachHolder(key, (owner, device, provider, amount) -> places

@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.terminal;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
@@ -389,15 +390,16 @@ public final class TerminalMenu extends AbstractContainerMenu
     }
 
     /**
-     * The key the list sends for {@code id}: the source's own interned key when it is an item or a fluid, else null, so
-     * the client never learns of energy or of a kind it may not have (ADR-0017).
+     * The key the list sends for {@code id}: the source's own interned key when the network stores its kind (items,
+     * fluids, Mekanism's chemicals...), else null, so the client never learns of energy or of an unknown resource
+     * (ADR-0017).
      */
     private static @Nullable KindKey<?> listed(TerminalSource source, int id) {
         KindKey<?> key = source.key(id);
-        return key != null && StorageKeys.movable(key) ? key : null;
+        return key != null && StorageKeys.storable(key) ? key : null;
     }
 
-    /** The client's copy of the contents: items and fluids only. */
+    /** The client's copy of the contents: every stored kind but energy and unknown resources. */
     public ClientSyncedList<KindKey<?>> clientList() {
         return clientList;
     }
@@ -535,7 +537,7 @@ public final class TerminalMenu extends AbstractContainerMenu
         NetworkState network = from.network();
         KindKey<?> key = from.key(keyId);
         long now = clicker.level().getGameTime();
-        if (network == null || key == null || !StorageKeys.movable(key)
+        if (network == null || key == null || !StorageKeys.storable(key)
                 || !(clicker instanceof ServerPlayer serverPlayer) || now - lastLocate < REFRESH_TICKS) {
             return false;
         }
@@ -548,12 +550,12 @@ public final class TerminalMenu extends AbstractContainerMenu
         return true;
     }
 
-    /** The name of an item or fluid {@code key} as a player sees it. */
+    /** The name of {@code key} as a player sees it. */
     private static Component name(KindKey<?> key) {
         return switch (key.key()) {
             case ItemKey item -> item.toStack(1).getHoverName();
             case FluidKey fluid -> StackKeys.toResource(fluid).getHoverName();
-            default -> Component.literal(key.kindId().toString());
+            default -> KindDescriptions.name(key);
         };
     }
 
@@ -619,11 +621,18 @@ public final class TerminalMenu extends AbstractContainerMenu
         }
     }
 
-    /** Fills the carried container (one at a time from a stack) from the fluid entry {@code keyId}. */
+    /**
+     * Fills the carried container (one at a time from a stack) from the fluid entry {@code keyId}; for an entry of
+     * another kind, a container of that kind ({@link KindContainers}).
+     */
     private boolean fill(TerminalSource from, Player clicker, int keyId) {
         KindKey<?> kindKey = from.key(keyId);
-        if (kindKey == null || !(kindKey.key() instanceof FluidKey fluid) || getCarried().isEmpty()) {
+        if (kindKey == null || getCarried().isEmpty()) {
             return false;
+        }
+        if (!(kindKey.key() instanceof FluidKey fluid)) {
+            return kindKey.kind() != ResourceKinds.ITEM && StorageKeys.storable(kindKey)
+                    && KindContainers.fill(from, getCarried(), kindKey, from.amount(keyId));
         }
         ItemAccess access = ItemAccess.forPlayerCursor(clicker, this).oneByOne();
         ResourceHandler<FluidResource> container = access.getCapability(Capabilities.Fluid.ITEM);
@@ -650,7 +659,10 @@ public final class TerminalMenu extends AbstractContainerMenu
         }
     }
 
-    /** Empties the carried container (one at a time from a stack) into the source. */
+    /**
+     * Empties the carried container (one at a time from a stack) into the source: a fluid container, else a container
+     * of another kind ({@link KindContainers}).
+     */
     private boolean empty(TerminalSource from, Player clicker) {
         if (getCarried().isEmpty()) {
             return false;
@@ -658,7 +670,7 @@ public final class TerminalMenu extends AbstractContainerMenu
         ItemAccess access = ItemAccess.forPlayerCursor(clicker, this).oneByOne();
         ResourceHandler<FluidResource> container = access.getCapability(Capabilities.Fluid.ITEM);
         if (container == null) {
-            return false;
+            return KindContainers.empty(from, getCarried());
         }
         for (int index = 0; index < container.size(); index++) {
             FluidResource resource = container.getResource(index);

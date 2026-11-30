@@ -62,6 +62,8 @@ public final class TerminalContent {
     public static final String STORED_KEY = key("stored");
     public static final String FLUID_STORED_KEY = key("fluid_stored");
     public static final String FLUID_HINT_KEY = key("fluid_hint");
+    /** The stored amount of a kind other than items and fluids, in its unit. */
+    public static final String KIND_STORED_KEY = key("kind_stored");
     public static final String SUMMARY_KEY = key("summary");
     public static final String ENERGY_KEY = key("energy");
     public static final String LINK_KEY = key("link");
@@ -131,9 +133,9 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(SEARCH_HELP_KEY,
                 "Words match the name; @mod the mod, #tag a tag, $text the tooltip. All words must match.");
         ModContent.CONTENT.translation(VIEW_KEY, "Show: %s");
-        ModContent.CONTENT.translation(VIEW_ALL_KEY, "Items and fluids");
+        ModContent.CONTENT.translation(VIEW_ALL_KEY, "Everything");
         ModContent.CONTENT.translation(VIEW_ITEMS_KEY, "Items");
-        ModContent.CONTENT.translation(VIEW_FLUIDS_KEY, "Fluids");
+        ModContent.CONTENT.translation(VIEW_FLUIDS_KEY, "Fluids and other resources");
         ModContent.CONTENT.translation(VIEW_HINT_KEY, "%s. Click to switch between all, items and fluids.");
         ModContent.CONTENT.translation(SIZE_KEY, "Size: %s. Click for the next size, right-click for the one before.");
         ModContent.CONTENT.translation(SIZE_SMALL_KEY, "Small");
@@ -147,7 +149,8 @@ public final class TerminalContent {
         ModContent.CONTENT.translation(DESCENDING_KEY, "Descending");
         ModContent.CONTENT.translation(STORED_KEY, "Stored: %s");
         ModContent.CONTENT.translation(FLUID_STORED_KEY, "Stored: %s mB");
-        ModContent.CONTENT.translation(FLUID_HINT_KEY, "Click with a fluid container to fill it");
+        ModContent.CONTENT.translation(KIND_STORED_KEY, "Stored: %s");
+        ModContent.CONTENT.translation(FLUID_HINT_KEY, "Click with a container to fill it");
         ModContent.CONTENT.translation(SUMMARY_KEY, "%s channels, %s MU");
         ModContent.CONTENT.translation(ENERGY_KEY, "Energy: %s / %s MU");
         ModContent.CONTENT.translation(LINK_KEY, "Link: %s channels, %s%% in use");

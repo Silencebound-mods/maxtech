@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.VirtualGrid;
@@ -600,7 +601,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         if (icon == null) {
             return;
         }
-        graphics.item(icon.stack(), x + 1, y + 1);
+        if (icon.stack().isEmpty()) {
+            KindIcons.draw(graphics, icon.key(), x + 1, y + 1);
+        } else {
+            graphics.item(icon.stack(), x + 1, y + 1);
+        }
         if (id <= CRAFT_ONLY) {
             // Not stored, only craftable: a greyed icon with the craftable mark and "craftable" under it.
             graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x90101215);
@@ -622,11 +627,12 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             graphics.fill(x + 1, y + 2, x + 2, y + 4, AccentFrame.BAR_TOP);
         }
         long amount = menu.clientList().count(id);
-        boolean fluid = icon.key().key() instanceof FluidKey;
+        // Every kind but items is labelled like fluids: in buckets when it counts in parts of one.
+        boolean fluid = icon.key().kind() != ResourceKinds.ITEM;
         graphics.itemDecorations(font, icon.stack(), x + 1, y + 1, "");
         boolean full = StorageClientConfig.amountStyle() == StorageClientConfig.AmountStyle.FULL;
         String label = fluid
-                ? AmountFormat.fluid(amount)
+                ? icon.key().kind().unit().perBucket() > 1 ? AmountFormat.fluid(amount) : AmountFormat.compact(amount)
                 : full ? AmountFormat.full(amount) : AmountFormat.compact(amount);
         if (!fluid && label.length() <= 3) {
             if (amount > 1) {
@@ -663,6 +669,7 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
                     ItemStack bucket = new ItemStack(fluid.fluid().getBucket());
                     yield bucket.isEmpty() ? new ItemStack(Items.BUCKET) : bucket;
                 }
+                // Other kinds draw through their look (KindIcons).
                 default -> ItemStack.EMPTY;
             };
             icon = new Icon(key, stack);
@@ -733,9 +740,13 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
         return craftable(clicked) && (button == 2 || (button == 0 && (event.hasControlDown() || event.hasAltDown())));
     }
 
-    /** A click with a stack on the cursor: on a fluid it fills the container, elsewhere it stores. */
+    /**
+     * A click with a stack on the cursor: on a fluid (or an entry of another kind but items) it fills the container,
+     * elsewhere it stores.
+     */
     private void depositOrFill(int id, MouseButtonEvent event) {
-        if (id >= 0 && StorageKeys.inner(menu.clientList().entry(id)) instanceof FluidKey) {
+        KindKey<?> entry = id >= 0 ? menu.clientList().entry(id) : null;
+        if (entry != null && entry.kind() != ResourceKinds.ITEM) {
             send(TerminalAction.Kind.FILL_CONTAINER, id);
         } else if (event.button() == 1) {
             // The server empties a fluid container, or stores one item of anything else.
@@ -950,6 +961,11 @@ public final class TerminalScreen extends ExtractContainerScreen<TerminalMenu> i
             if (icon.key().key() instanceof FluidKey fluid) {
                 lines.add(StackKeys.toResource(fluid).getHoverName());
                 lines.add(Component.translatable(TerminalContent.FLUID_STORED_KEY, String.format("%,d", amount)));
+                lines.add(Component.translatable(TerminalContent.FLUID_HINT_KEY));
+            } else if (icon.key().kind() != ResourceKinds.ITEM) {
+                lines.add(KindIcons.name(icon.key()));
+                lines.add(Component.translatable(TerminalContent.KIND_STORED_KEY,
+                        icon.key().kind().unit().format(amount)));
                 lines.add(Component.translatable(TerminalContent.FLUID_HINT_KEY));
             } else {
                 lines.addAll(Screen.getTooltipFromItem(minecraft, icon.stack()));

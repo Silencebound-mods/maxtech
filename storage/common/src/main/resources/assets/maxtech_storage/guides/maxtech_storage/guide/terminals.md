@@ -18,7 +18,8 @@ All of them open a searchable grid of everything stored.
 
 The <ItemLink id="maxtech_storage:storage_terminal" /> shows what its network holds. Left-click takes a stack, right-click
 half; click with a stack to store it. `@mod`, `#tag` and `$tooltip` refine the search. The button next to the search
-shows everything, only items or only fluids. Entries marked "C" can be crafted
+shows everything, only items or only fluids and other resources (such as Mekanism's chemicals; click with a chemical
+tank to fill it, right-click to empty it). Entries marked "C" can be crafted
 ([crafting requests](crafting_requests.md)).
 
 The button right of the sort buttons sets the size: small, tall (three more rows) or fill (as many rows as the window
