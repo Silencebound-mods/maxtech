@@ -86,6 +86,7 @@ public final class CraftingKindKeyGameTests {
         CatalystTestContent.init();
         register("kindkey_crafting_old_pattern_loads", CraftingKindKeyGameTests::oldPatternLoads);
         register("kindkey_crafting_old_provider_loads", CraftingKindKeyGameTests::oldProviderLoads);
+        register("kindkey_crafting_provider_save_order", CraftingKindKeyGameTests::providerSaveOrder);
         register("kindkey_crafting_plans_items_and_fluids", CraftingKindKeyGameTests::plansItemsAndFluids);
         register("kindkey_crafting_energy_unknown_never_planned", CraftingKindKeyGameTests::neverPlanned);
         register("kindkey_crafting_stack_key_overloads", CraftingKindKeyGameTests::stackKeyOverloads);
@@ -275,6 +276,28 @@ public final class CraftingKindKeyGameTests {
                     "saved again as the original saved");
             helper.assertValueEqual(PatternItem.pattern(copy.logic().slots().getItem(0)), pattern, "the pattern");
             helper.assertValueEqual(copy.logic().returnOwed(SHEARS), 1L, "the shears owed");
+        }).thenSucceed();
+    }
+
+    /** The expected outputs save in the order the pattern lists them, not in a hash order, and load back the same. */
+    private static void providerSaveOrder(GameTestHelper helper) {
+        CraftingPattern ironFirst = pattern(CraftingPattern.Kind.PROCESSING, List.of(exact(RAW_IRON, 1)),
+                List.of(out(IRON, 1), out(GOLD, 1)));
+        PatternProviderBlockEntity a = provider(helper, List.of(PatternItem.encode(ironFirst)));
+        helper.setBlock(NetworkGameTests.at(4), CatalystTestContent.ITEM_MACHINE.get());
+        helper.startSequence().thenWaitUntil(() -> network(a.network())).thenExecute(() -> {
+            Object2LongOpenHashMap<KindKey<?>> inputs = new Object2LongOpenHashMap<>();
+            inputs.put(RAW_IRON, 1);
+            var access = helper.getLevel().registryAccess();
+            helper.assertValueEqual(
+                    CraftingDispatcher.dispatch(network(a.network()), ironFirst, 1, inputs, DispatchStrategy.FASTEST),
+                    1, "one craft in");
+            CompoundTag saved = a.saveWithoutMetadata(access);
+            String list = String.valueOf(saved.get("expected"));
+            helper.assertTrue(list.indexOf("iron_ingot") < list.indexOf("gold_ingot"), "pattern order: " + list);
+            PatternProviderBlockEntity copy = new PatternProviderBlockEntity(a.getBlockPos(), a.getBlockState());
+            copy.loadWithComponents(saved, access);
+            helper.assertValueEqual(copy.saveWithoutMetadata(access), saved, "saved again as loaded");
         }).thenSucceed();
     }
 
