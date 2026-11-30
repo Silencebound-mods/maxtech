@@ -43,7 +43,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.List;
@@ -202,10 +202,13 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
     private List<Tag> keptExpected = List.of();
     private List<Tag> keptChanceExpected = List.of();
     private List<Tag> keptReturns = List.of();
-    /** Guaranteed outputs still due from the batches pushed, by key; never more than they declared. */
-    private final Object2LongOpenHashMap<KindKey<?>> expected = new Object2LongOpenHashMap<>();
+    /**
+     * Guaranteed outputs still due from the batches pushed, by key; never more than they declared. Kept in insertion
+     * order: a hash order varies between runs and made saves differ.
+     */
+    private final Object2LongLinkedOpenHashMap<KindKey<?>> expected = new Object2LongLinkedOpenHashMap<>();
     /** Chance outputs that may still come while a batch is in flight; dropped once none is. */
-    private final Object2LongOpenHashMap<KindKey<?>> chanceExpected = new Object2LongOpenHashMap<>();
+    private final Object2LongLinkedOpenHashMap<KindKey<?>> chanceExpected = new Object2LongLinkedOpenHashMap<>();
     /**
      * Game time until which guaranteed byproducts are still pulled after the last batch's main output came (M7C item
      * 3), -1 while a batch is in flight or before the first pull after it.
@@ -1273,7 +1276,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         }
     }
 
-    private static void reduce(Object2LongOpenHashMap<KindKey<?>> map, KindKey<?> key, long amount) {
+    private static void reduce(Object2LongMap<KindKey<?>> map, KindKey<?> key, long amount) {
         if (amount <= 0) {
             return;
         }
@@ -1313,7 +1316,7 @@ public final class ProviderLogic implements PatternProvider, PatternDispatch, Pa
         }
     }
 
-    private static void store(ValueOutput output, String name, Object2LongOpenHashMap<KindKey<?>> map, List<Tag> kept) {
+    private static void store(ValueOutput output, String name, Object2LongMap<KindKey<?>> map, List<Tag> kept) {
         if (!map.isEmpty() || !kept.isEmpty()) {
             List<Expected> keys = new ArrayList<>(map.size());
             for (Object2LongMap.Entry<KindKey<?>> entry : map.object2LongEntrySet()) {
