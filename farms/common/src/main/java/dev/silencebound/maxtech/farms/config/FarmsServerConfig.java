@@ -15,6 +15,7 @@ import dev.silencebound.maxtech.lib.api.config.PresetConfig;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
@@ -96,6 +97,7 @@ public final class FarmsServerConfig {
     private static final IntSupplier LIMITS_MIN_CYCLE_SECONDS;
     private static final DoubleSupplier LIMITS_YIELD_MULTIPLIER;
     private static final BooleanSupplier LIMITS_XP_DROPS;
+    private static final IntSupplier LIMITS_XP_CAPACITY;
     private static final BooleanSupplier LIMITS_PLAYER_KILL_DROPS;
     /** The last parsed {@code success.curve}, with the text it came from. */
     private static volatile ParsedCurve curve = new ParsedCurve("", null);
@@ -105,6 +107,8 @@ public final class FarmsServerConfig {
     private static volatile Map<String, Object> testOverrides = Map.of();
     /** Counts loads, reloads and test override changes, so values derived from the config know when to read again. */
     private static final AtomicInteger GENERATION = new AtomicInteger();
+    /** Runs after every load, reload and test override change, on the thread that made it. */
+    private static final List<Runnable> CHANGE_LISTENERS = new CopyOnWriteArrayList<>();
 
     static {
         BUILDER.push("sampler");
@@ -290,10 +294,12 @@ public final class FarmsServerConfig {
                 .comment("Multiplies the kills of every successful cycle, so its drops; the cost stays the same. A"
                         + " fraction is a chance of one more kill.")
                 .defineInRange("yieldMultiplier", CONFIG.doubleDefault("limits.yieldMultiplier"), 0.0, 16.0);
-        LIMITS_XP_DROPS = BUILDER
-                .comment("Whether gel vat kills give the mob's vanilla experience, as orbs above the"
-                        + " lab hub; the yield limits apply to it too.")
-                .define("xpDrops", CONFIG.booleanDefault("limits.xpDrops"));
+        LIMITS_XP_DROPS = BUILDER.comment("Whether gel vat kills give the mob's vanilla experience, stored in the lab"
+                + " hub until a player takes it (sneak and use the hub with an empty hand); the yield limits apply to"
+                + " it too.").define("xpDrops", CONFIG.booleanDefault("limits.xpDrops"));
+        LIMITS_XP_CAPACITY = BUILDER
+                .comment("Experience points one lab hub stores; more is lost. 1395 is levels 0 to 30.")
+                .defineInRange("xpCapacity", CONFIG.intDefault("limits.xpCapacity"), 0, 1_000_000_000);
         LIMITS_PLAYER_KILL_DROPS = BUILDER
                 .comment("Whether player-kill upgrades work; off, gel vats never roll player-kill drops.")
                 .define("playerKillDrops", CONFIG.booleanDefault("limits.playerKillDrops"));
@@ -370,6 +376,11 @@ public final class FarmsServerConfig {
     /** Whether gel vat kills give experience ({@code limits.xpDrops}). */
     public static boolean limitsXpDrops() {
         return loadedBoolean(LIMITS_XP_DROPS, "limits.xpDrops");
+    }
+
+    /** Experience points one lab hub stores ({@code limits.xpCapacity}). */
+    public static int limitsXpCapacity() {
+        return loadedInt(LIMITS_XP_CAPACITY, "limits.xpCapacity");
     }
 
     /** Whether player-kill upgrades work ({@code limits.playerKillDrops}). */
@@ -556,14 +567,14 @@ public final class FarmsServerConfig {
             }
         }
         testOverrides = Map.copyOf(values);
-        GENERATION.incrementAndGet();
+        changed();
     }
 
     /** Drops the values {@link #setTestOverrides} set; reads follow the loaded file again. */
     @VisibleForTesting
     public static void clearTestOverrides() {
         testOverrides = Map.of();
-        GENERATION.incrementAndGet();
+        changed();
     }
 
     /**
@@ -701,8 +712,23 @@ public final class FarmsServerConfig {
     /** Registers the file; called once from {@link MaxtechFarms#init()}. */
     public static void register() {
         ConfigFile registered = CONFIG.register();
-        registered.onLoad(path -> GENERATION.incrementAndGet());
+        registered.onLoad(path -> changed());
         file = registered;
+    }
+
+    /**
+     * Runs {@code listener} after every load or reload of the file and every change of the test overrides, on the
+     * thread that made it (a config watcher thread for a reload), so it must hand server work to the server thread.
+     */
+    public static void onChange(Runnable listener) {
+        CHANGE_LISTENERS.add(listener);
+    }
+
+    private static void changed() {
+        GENERATION.incrementAndGet();
+        for (Runnable listener : CHANGE_LISTENERS) {
+            listener.run();
+        }
     }
 
     /**

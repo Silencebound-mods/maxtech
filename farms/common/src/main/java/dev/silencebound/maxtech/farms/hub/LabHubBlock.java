@@ -103,6 +103,11 @@ public final class LabHubBlock extends Block implements EntityBlock {
         if (level.isClientSide() || !(level.getBlockEntity(pos) instanceof LabHubBlockEntity hub)) {
             return InteractionResult.SUCCESS;
         }
+        if (player.isSecondaryUseActive() && hub.storedXp() > 0) {
+            // Stored experience first, then the sampler on the next use.
+            player.giveExperiencePoints(hub.takeXp());
+            return InteractionResult.SUCCESS;
+        }
         ItemStack sampler = hub.storage().sampler();
         if (player.isSecondaryUseActive() && !sampler.isEmpty()) {
             ItemStack taken = sampler.copy();

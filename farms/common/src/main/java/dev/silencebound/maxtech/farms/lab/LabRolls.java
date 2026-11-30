@@ -19,14 +19,11 @@ import dev.silencebound.maxtech.lib.api.schedule.ScheduledTask;
 import dev.silencebound.maxtech.lib.api.schedule.TaskGroup;
 import dev.silencebound.maxtech.lib.api.schedule.TaskPriority;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import java.util.function.Consumer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -34,7 +31,6 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.world.phys.Vec3;
 // PLATFORM-LEAK: NeoForge's transfer transaction: nutrient out and loot in commit together (root CLAUDE.md: transfers).
 import dev.silencebound.maxtech.lib.shim.transfer.transaction.Transaction;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -74,7 +70,7 @@ import org.jspecify.annotations.Nullable;
  * {@code limits.maxVatsPerLab} vats; no cycle is shorter than {@code limits.minCycleSeconds}; a success's kills are
  * scaled by {@code limits.yieldMultiplier} and, for the second and later vat of the lab on the same mob, by
  * {@code limits.diminishingPercent} once per such vat before it ({@link CycleNumbers#yieldBasisPoints}), the cost
- * unchanged; {@code limits.xpDrops} gives each kill's vanilla experience as orbs above the hub, and
+ * unchanged; {@code limits.xpDrops} stores each kill's vanilla experience in the hub, and
  * {@code limits.playerKillDrops} off turns the player-kill upgrades off.
  */
 public final class LabRolls extends ScheduledTask {
@@ -105,12 +101,10 @@ public final class LabRolls extends ScheduledTask {
     private double yieldMultiplier = 1.0;
     private boolean xpDrops;
     private boolean playerKillDrops = true;
-    /** With diminishing returns on: vats of {@link #rolling} so far per mob type, and each vat's count before it. */
-    private final Reference2IntOpenHashMap<EntityType<?>> perMob = new Reference2IntOpenHashMap<>();
-    private final Reference2IntOpenHashMap<GelVatBlockEntity> ranks = new Reference2IntOpenHashMap<>();
     /** Experience the pass's kills give. */
     private long xp;
     private long xpAwarded;
+    private long slicesSpent;
     private boolean paused;
     /** Set while the task runs, so its own output changes do not wake it. */
     private boolean working;
@@ -152,6 +146,12 @@ public final class LabRolls extends ScheduledTask {
     @VisibleForTesting
     public long discarded() {
         return discarded;
+    }
+
+    /** Task slices the lab's passes charged their group beyond one run each, for tests. */
+    @VisibleForTesting
+    public long slicesSpent() {
+        return slicesSpent;
     }
 
     /** Experience the lab's kills gave so far, for tests. */
@@ -252,8 +252,6 @@ public final class LabRolls extends ScheduledTask {
             loot.clear();
             merged.clear();
             open.clear();
-            perMob.clear();
-            ranks.clear();
             xp = 0;
             working = false;
         }
@@ -272,7 +270,7 @@ public final class LabRolls extends ScheduledTask {
 
     /**
      * Fills {@link #rolling} with the lab's vats, the first {@code limits.maxVatsPerLab} of them, that hold a mob that
-     * can be rolled, and with diminishing returns on ranks each among the vats on the same mob; whether there is any.
+     * can be rolled; whether there is any.
      */
     private boolean collectSpecimens() {
         ObjectArrayList<GelVatBlockEntity> vats = lab.vats();
@@ -282,9 +280,6 @@ public final class LabRolls extends ScheduledTask {
             Entity mob = vat.isRemoved() ? null : vat.rollEntity(level);
             if (mob != null && DangerClasses.classOf(mob.getType()) != null) {
                 rolling.add(vat);
-                if (diminishing < 100) {
-                    ranks.put(vat, perMob.addTo(mob.getType(), 1));
-                }
             }
         }
         return !rolling.isEmpty();
@@ -407,7 +402,10 @@ public final class LabRolls extends ScheduledTask {
             return;
         }
         // A vat's batch kills are one slice: they roll in this pass, however many there are.
-        group.spendOps(paid.size());
+        // The yield limits multiply a vat's rolls: each whole multiple above one is another slice.
+        int slices = baseYield <= CycleNumbers.CERTAIN_YIELD && diminishing >= 100 ? paid.size() : slices();
+        group.spendOps(slices);
+        slicesSpent += slices;
         if (hub.energy().stored() < muCost) {
             return;
         }
@@ -442,9 +440,8 @@ public final class LabRolls extends ScheduledTask {
             hub.storage().insertRollDrop(merged.get(i));
         }
         if (xp > 0) {
-            int amount = (int) Math.min(xp, Integer.MAX_VALUE);
-            ExperienceOrb.award(level, Vec3.atCenterOf(hub.getBlockPos().above()), amount);
-            xpAwarded += amount;
+            xpAwarded += xp;
+            hub.addXp(xp);
         }
         rolled += paid.size();
     }
@@ -488,7 +485,17 @@ public final class LabRolls extends ScheduledTask {
         if (diminishing >= 100) {
             return baseYield;
         }
-        return CycleNumbers.yieldBasisPoints(yieldMultiplier, diminishing, ranks.getInt(vat));
+        return CycleNumbers.yieldBasisPoints(yieldMultiplier, diminishing, vat.sameMobRank());
+    }
+
+    /** Task slices of the paid vats under the yield limits: one per vat and one per whole multiple above one. */
+    private int slices() {
+        long slices = 0;
+        for (int i = 0; i < paid.size(); i++) {
+            long yield = yieldOf(paid.get(i));
+            slices += Math.max(1, (yield + CycleNumbers.CERTAIN_YIELD - 1) / CycleNumbers.CERTAIN_YIELD);
+        }
+        return (int) Math.min(slices, Integer.MAX_VALUE);
     }
 
     /**

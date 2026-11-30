@@ -79,5 +79,6 @@
   "limits.minCycleSeconds": 0,
   "limits.yieldMultiplier": 1.0,
   "limits.xpDrops": false,
+  "limits.xpCapacity": 1395,
   "limits.playerKillDrops": true
 }

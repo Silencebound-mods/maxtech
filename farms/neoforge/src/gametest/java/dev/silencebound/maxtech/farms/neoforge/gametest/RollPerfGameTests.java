@@ -56,6 +56,9 @@ public final class RollPerfGameTests {
     private static final String MODES = "perf_farms_rolls_modes";
     private static final String IDLE = "perf_farms_rolls_idle";
     private static final String BATCH_X8 = "perf_farms_rolls_batch_x8";
+    private static final String BATCH_X8_YIELD = "perf_farms_rolls_batch_x8_yield4";
+    /** The server's yield multiplier in the yield case: four times the table rolls of batch x8. */
+    private static final int YIELD = 4;
     /** Batch upgrade III: eight kills per cycle. */
     private static final int BATCH_TIER = 3;
     private static final BlockPos HUB = new BlockPos(0, 1, 0);
@@ -67,6 +70,8 @@ public final class RollPerfGameTests {
     private static final int MEASURED_TICKS = 200;
     /** Median time of one batched pass rolling 128 cow specimens into the hub, costs and transaction included. */
     private static final long BATCH_BUDGET_NANOS = 3_000_000;
+    /** The same pass at four times the kills from limits.yieldMultiplier: four times the batch budget. */
+    private static final long YIELD_BUDGET_NANOS = YIELD * BATCH_BUDGET_NANOS;
     /** Mean Farms task group time per tick while 128 specimens wait for their next cycle. */
     private static final long IDLE_BUDGET_NANOS = 20_000;
     private static final int SETTLE_TICKS = 40;
@@ -84,6 +89,8 @@ public final class RollPerfGameTests {
                 MaxtechFarms.id(MODES), () -> (Consumer<GameTestHelper>) RollPerfGameTests::modes);
         event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
                 MaxtechFarms.id(BATCH_X8), () -> (Consumer<GameTestHelper>) RollPerfGameTests::batchX8);
+        event.register(dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries.TEST_FUNCTION,
+                MaxtechFarms.id(BATCH_X8_YIELD), () -> (Consumer<GameTestHelper>) RollPerfGameTests::batchX8Yield);
     }
 
     @SubscribeEvent
@@ -96,6 +103,10 @@ public final class RollPerfGameTests {
         // Cheaper kills, so one pass of 128 vats at eight kills each fits the hub's tank and MU store.
         register(event, BATCH_X8, 400, new FarmsConfigEnvironment(BATCH_X8,
                 "success.curve;success.maxPercent;rolls.nutrientPerRoll;rolls.muPerRoll", "1=100;100;10;50"));
+        register(event, BATCH_X8_YIELD, 400,
+                new FarmsConfigEnvironment(BATCH_X8_YIELD,
+                        "success.curve;success.maxPercent;rolls.nutrientPerRoll;rolls.muPerRoll;limits.yieldMultiplier",
+                        "1=100;100;10;50;" + YIELD + ".0"));
     }
 
     private static void register(RegisterGameTestsEvent event, String name, int maxTicks) {
@@ -199,6 +210,18 @@ public final class RollPerfGameTests {
      * measured run.
      */
     private static void batchX8(GameTestHelper helper) {
+        batchX8(helper, BATCH_X8, 1, BATCH_BUDGET_NANOS);
+    }
+
+    /**
+     * {@link #batchX8} with limits.yieldMultiplier at 4: 32 table rolls per cow at the cost of 8 kills, charged as four
+     * slices per vat of the task group's budget.
+     */
+    private static void batchX8Yield(GameTestHelper helper) {
+        batchX8(helper, BATCH_X8_YIELD, YIELD, YIELD_BUDGET_NANOS);
+    }
+
+    private static void batchX8(GameTestHelper helper, String name, int factor, long budget) {
         List<GelVatBlockEntity> vats = new ArrayList<>();
         LabHubBlockEntity hub = build(helper, vats);
         for (GelVatBlockEntity vat : vats) {
@@ -211,13 +234,14 @@ public final class RollPerfGameTests {
             helper.assertTrue(hub.nextRoll() >= 0, "a cycle started");
         }).thenExecute(() -> {
             LabRolls rolls = lab(helper).rolls();
-            PerfBudget.measureUnder(helper, BATCH_X8, BATCH_BUDGET_NANOS, () -> {
+            PerfBudget.measureUnder(helper, name, budget, () -> {
                 long[] times = new long[ROUNDS];
                 for (int round = 0; round < ROUNDS; round++) {
                     refill(hub);
                     long now = helper.getLevel().getGameTime();
                     rolls.setNextRolls(now);
                     long before = rolls.rolled();
+                    long slicesBefore = rolls.slicesSpent();
                     long start = System.nanoTime();
                     rolls.runNow(now);
                     times[round] = System.nanoTime() - start;
@@ -226,16 +250,19 @@ public final class RollPerfGameTests {
                             (long) VATS * kills * FarmsServerConfig.rollsNutrientPerRoll(), "nutrient for one pass");
                     helper.assertValueEqual(100_000L - hub.energy().stored(),
                             (long) VATS * kills * FarmsServerConfig.rollsMuPerRoll(), "MU for one pass");
+                    helper.assertValueEqual(rolls.slicesSpent() - slicesBefore, (long) VATS * factor,
+                            "slices charged for the pass");
                     int beef = drainBeef(hub);
-                    helper.assertTrue(beef >= VATS * kills, "eight kills of every cow, got " + beef + " beef");
+                    helper.assertTrue(beef >= VATS * kills * factor,
+                            kills * factor + " kills of every cow, got " + beef + " beef");
                 }
                 Arrays.sort(times);
                 long median = times[ROUNDS / 2];
-                LOGGER.info("{}: {} specimens at {} kills, median pass {} ms (budget {} ms).", BATCH_X8, VATS, kills,
-                        millis(median), millis(BATCH_BUDGET_NANOS));
+                LOGGER.info("{}: {} specimens at {} kills, median pass {} ms (budget {} ms).", name, VATS,
+                        kills * factor, millis(median), millis(budget));
                 return median;
-            }, median -> "one pass over " + VATS + " specimens at " + kills + " kills takes " + millis(median)
-                    + " ms, over the " + millis(BATCH_BUDGET_NANOS) + " ms budget");
+            }, median -> "one pass over " + VATS + " specimens at " + kills * factor + " kills takes " + millis(median)
+                    + " ms, over the " + millis(budget) + " ms budget");
             tearDown(helper);
         }).thenSucceed();
     }
