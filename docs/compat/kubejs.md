@@ -1,8 +1,8 @@
 # KubeJS
 
 Storage ships a KubeJS plugin (`compat.kubejs`). KubeJS is optional: Storage loads the plugin only when KubeJS is
-installed (it is found through `kubejs.plugins.txt`, which nothing else reads). Tested with KubeJS 8.0.6 on
-Minecraft 26.1.2; the mods.toml range is `[26.1.2-8.0.6,)`.
+installed (it is found through `kubejs.plugins.txt`, which nothing else reads). Tested with KubeJS 2101.7.2 on
+Minecraft 1.21.1; the mods.toml range is `[2101.7.2-build.381,)`.
 
 ## Machine recipes
 
