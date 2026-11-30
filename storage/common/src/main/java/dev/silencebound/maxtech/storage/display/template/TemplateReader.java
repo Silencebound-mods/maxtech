@@ -64,7 +64,11 @@ public final class TemplateReader {
     private long lastRead = NEVER;
 
     public TemplateReader(DisplayTemplate template, Wiring wiring) {
-        List<DisplayTemplate.Slot> list = template.slots();
+        this(template.slots(), wiring);
+    }
+
+    /** A reader of {@code list}, the slots of a template or a layout script. */
+    public TemplateReader(List<DisplayTemplate.Slot> list, Wiring wiring) {
         int size = list.size();
         slots = list.toArray(new DisplayTemplate.Slot[0]);
         keys = new StackKey[size];

@@ -68,11 +68,10 @@ public record DisplayTemplateSave(int containerId, String text) implements Custo
             case NO_ACCESS -> Component.translatable(TemplateTexts.REFUSED_ACCESS);
             case TOO_SOON -> Component.translatable(TemplateTexts.REFUSED_TOO_SOON);
             case INVALID -> {
-                DisplayTemplate parsed = Templates.parse(text);
-                yield parsed.ok()
+                DisplayTemplate.Problem problem = Templates.firstProblem(text);
+                yield problem == null
                         ? Component.translatable(TemplateTexts.REFUSED)
-                        : Component.translatable(TemplateTexts.REFUSED_PROBLEM,
-                                TemplateTexts.problem(parsed.problems().getFirst()));
+                        : Component.translatable(TemplateTexts.REFUSED_PROBLEM, TemplateTexts.problem(problem));
             }
         };
         return new DisplayTemplateReply(containerId, result == DisplayTextSave.Result.SAVED, reason);
@@ -94,7 +93,7 @@ public record DisplayTemplateSave(int containerId, String text) implements Custo
         if (LAST_SAVE.put(player.getUUID(), tick) == tick) {
             return DisplayTextSave.Result.TOO_SOON;
         }
-        if (text.length() > DisplayTemplate.MAX_LENGTH || !Templates.parse(text).ok()) {
+        if (text.length() > DisplayTemplate.MAX_LENGTH || Templates.firstProblem(text) != null) {
             return DisplayTextSave.Result.INVALID;
         }
         device.applySettings(device.settings().withTemplate(text));
