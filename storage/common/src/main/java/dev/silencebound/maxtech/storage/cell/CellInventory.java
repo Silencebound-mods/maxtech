@@ -446,7 +446,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         // A transaction that only destroyed overflow changed nothing stored.
         if (size > 0) {
             changes++;
-            storage.setDirty();
+            storage.changed(cell.id);
             onCommit.run();
         }
     }

@@ -85,6 +85,15 @@ public final class SavedDataFiles {
         queue = writeQueue;
     }
 
+    /**
+     * Runs {@code task} on the write queue, after every task queued before it, for file work in a saved data folder
+     * that must not race the queue (NeoForge's temp file cleanup lists the folder there). {@code task} must not throw:
+     * on NeoForge's IO worker chain a task that throws stops every later task.
+     */
+    public static void runOnWriteQueue(Runnable task) {
+        queue.execute(task);
+    }
+
     /** Tests only: the next write fails after its temp file is written, as if the game stopped there. */
     public static void failNextWriteAfterTempForTests() {
         failAfterTemp = true;
