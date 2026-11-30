@@ -1,0 +1,484 @@
+package dev.silencebound.maxtech.farms.dev;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.hub.HubStorage;
+import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.lab.LabTubes;
+import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.nutrient.NutrientFluids;
+import dev.silencebound.maxtech.farms.registry.FarmsContent;
+import dev.silencebound.maxtech.farms.sampler.SamplerItem;
+import dev.silencebound.maxtech.farms.sampler.SamplerUpgrades;
+import dev.silencebound.maxtech.farms.specimen.Specimen;
+import dev.silencebound.maxtech.farms.specimen.SpecimenItem;
+import dev.silencebound.maxtech.farms.specimen.SpecimenKind;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.RateMode;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
+import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+// PLATFORM-LEAK: NeoForge's fluid stack and content component, for a filled canister and a bucket's fluid.
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Builds the dev showcase of Farms: one fenced 15 x 15 pad per {@link ShowcaseStation} on a floor it lays itself, each
+ * a small lab with filled hubs and vats that run on their own, with a sign in front of every part saying what it does.
+ * Dev tooling only; the NeoForge glue registers the command outside production. Everything is placed with plain
+ * {@code setBlock} calls and configured through the same block-entity methods the GameTests use, so a station works
+ * without a player touching it. Uses Farms' own classes and Lib's api only.
+ */
+public final class Showcase {
+    /** Pad size along x and z. */
+    public static final int PAD = 15;
+    /** Distance between neighbouring pads. */
+    public static final int STEP = PAD + 2;
+    /** Pads in a row; the next one starts a new row to the south. */
+    public static final int ROW = 3;
+    /** Air cleared above the floor. */
+    private static final int HEIGHT = 6;
+    /** The areas of every build since the server started, per level, so {@code clear} finds them all. */
+    private static final Map<ServerLevel, List<AABB>> BUILDS = Collections.synchronizedMap(new WeakHashMap<>());
+
+    private Showcase() {
+    }
+
+    /** Forgets the builds; called by the NeoForge glue when the server stops. */
+    public static void forget() {
+        BUILDS.clear();
+    }
+
+    /** Lang lines for the language provider: sign texts, summaries and command messages. */
+    public static Map<String, String> translations() {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (ShowcaseStation station : ShowcaseStation.values()) {
+            out.put(station.nameKey(), station.english());
+            for (int line = 1; line <= 3; line++) {
+                out.put(station.hintKey(line), station.hints().get(line - 1));
+            }
+            out.put(station.summaryKey(), station.summary());
+        }
+        for (ShowcaseLabel label : ShowcaseLabel.values()) {
+            for (int line = 0; line < 4; line++) {
+                if (!label.english(line).isEmpty()) {
+                    out.put(label.key(line), label.english(line));
+                }
+            }
+        }
+        out.put(Messages.BUILT, "Built %s showcase station(s) from %s.");
+        out.put(Messages.STATION, "%s: %s");
+        out.put(Messages.LIST, "Showcase stations (click one to build it here):");
+        out.put(Messages.CLEARED, "Removed %s showcase build(s).");
+        out.put(Messages.NOTHING, "No showcase build to remove in this dimension.");
+        out.put(Messages.WARNING, "Showcase: %s");
+        return out;
+    }
+
+    /** Lang keys of the command's messages. */
+    public static final class Messages {
+        public static final String BUILT = key("built");
+        public static final String STATION = key("station");
+        public static final String LIST = key("list");
+        public static final String CLEARED = key("cleared");
+        public static final String NOTHING = key("nothing");
+        public static final String WARNING = key("warning");
+
+        private Messages() {
+        }
+
+        private static String key(String path) {
+            return "commands." + MaxtechFarms.MOD_ID + ".showcase." + path;
+        }
+    }
+
+    /**
+     * What one build placed: the area, each station's pad corner and its lab hubs, plus anything that did not set up.
+     */
+    public record Build(AABB bounds, Map<ShowcaseStation, BlockPos> pads, Map<ShowcaseStation, List<BlockPos>> hubs,
+            List<String> warnings) {
+    }
+
+    /**
+     * Builds {@code stations} in rows of {@link #ROW} along +x, the next row {@link #STEP} blocks south, the first
+     * pad's north-west corner at {@code origin} (the floor is one below). Server thread only.
+     */
+    public static Build build(ServerLevel level, BlockPos origin, List<ShowcaseStation> stations) {
+        int columns = Math.min(stations.size(), ROW);
+        int rows = (stations.size() + ROW - 1) / ROW;
+        AABB bounds = new AABB(origin.getX(), origin.getY() - 1, origin.getZ(),
+                origin.getX() + (columns - 1) * STEP + PAD, origin.getY() + HEIGHT,
+                origin.getZ() + (rows - 1) * STEP + PAD);
+        Map<ShowcaseStation, BlockPos> pads = new LinkedHashMap<>();
+        Map<ShowcaseStation, List<BlockPos>> hubs = new LinkedHashMap<>();
+        List<String> warnings = new ArrayList<>();
+        for (int i = 0; i < stations.size(); i++) {
+            ShowcaseStation station = stations.get(i);
+            Pad pad = new Pad(level, origin.offset(i % ROW * STEP, 0, i / ROW * STEP), warnings);
+            pad.prepare(station);
+            switch (station) {
+                case LAB -> lab(pad);
+                case MEDIA -> media(pad);
+                case UPGRADES -> upgrades(pad);
+                case DROPS -> drops(pad);
+                case XP -> xp(pad);
+                case SAMPLER -> sampler(pad);
+            }
+            pads.put(station, pad.origin);
+            hubs.put(station, List.copyOf(pad.hubs));
+        }
+        List<AABB> builds = BUILDS.computeIfAbsent(level, key -> new ArrayList<>());
+        builds.removeIf(bounds::equals);
+        builds.add(bounds);
+        return new Build(bounds, pads, hubs, warnings);
+    }
+
+    /**
+     * Removes the blocks of every build in {@code level} since the server started above their floors, with the mobs and
+     * items inside, without drops. Returns how many builds there were.
+     */
+    public static int clear(ServerLevel level) {
+        List<AABB> builds = BUILDS.remove(level);
+        if (builds == null) {
+            return 0;
+        }
+        for (AABB bounds : builds) {
+            clear(level, bounds);
+        }
+        return builds.size();
+    }
+
+    /** Removes the blocks inside {@code bounds} above its bottom layer (the floor), the mobs and the items. */
+    public static void clear(ServerLevel level, AABB bounds) {
+        List<AABB> builds = BUILDS.get(level);
+        if (builds != null) {
+            builds.removeIf(bounds::equals);
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        // Twice: lab tubes notice their neighbours leaving, then whatever they left behind goes.
+        for (int pass = 0; pass < 2; pass++) {
+            for (int x = (int) bounds.minX; x < (int) bounds.maxX; x++) {
+                for (int z = (int) bounds.minZ; z < (int) bounds.maxZ; z++) {
+                    for (int y = (int) bounds.minY + 1; y < (int) bounds.maxY; y++) {
+                        pos.set(x, y, z);
+                        if (level.getBlockEntity(pos) instanceof Container container) {
+                            container.clearContent();
+                        }
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(),
+                                Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                    }
+                }
+            }
+        }
+        for (Entity entity : level.getEntities((Entity) null, bounds.inflate(1), e -> !(e instanceof Player))) {
+            entity.discard();
+        }
+    }
+
+    /*
+     * Layout rule: players walk in from the gap in the north fence and look south. A lab runs along x on a "spine" row
+     * (hub at its west end, lab tubes after it); its machines stand on the row north of the spine, touching a tube, and
+     * the sign naming each stands one block further north, facing north, so it is never hidden behind its part.
+     */
+
+    private static final int WEST = 1;
+
+    /** The lab basics station: hub, tubes, fluid port, two mixers with a chest, canisters. */
+    private static void lab(Pad pad) {
+        pad.lab(WEST, 5, 12, MediumTier.BASIC, 8_000);
+        pad.sign(WEST, 4, ShowcaseLabel.LAB_HUB);
+        pad.sign(6, 4, ShowcaseLabel.LAB_TUBES);
+        pad.place(13, 5, FarmsContent.FLUID_PORT.get());
+        pad.sign(13, 4, ShowcaseLabel.LAB_PORT);
+        MixerBlockEntity running = pad.entity(pad.place(4, 4, FarmsContent.MIXER.get()), MixerBlockEntity.class);
+        if (running != null) {
+            running.water().set(FluidKey.of(net.minecraft.world.level.material.Fluids.WATER), 4_000);
+            running.slots().set(MixerBlockEntity.INPUT, new ItemStack(Items.BONE_MEAL, 16));
+        }
+        pad.sign(4, 3, ShowcaseLabel.LAB_MIXER);
+        MixerBlockEntity refusing = pad.entity(pad.place(8, 4, FarmsContent.MIXER.get()), MixerBlockEntity.class);
+        if (refusing != null) {
+            refusing.water().set(FluidKey.of(net.minecraft.world.level.material.Fluids.WATER), 4_000);
+        }
+        pad.sign(8, 3, ShowcaseLabel.LAB_REFUSE);
+        pad.chest(10, 4, new ItemStack(Items.BONE_MEAL, 64), new ItemStack(Items.ROTTEN_FLESH, 64));
+        pad.sign(10, 3, ShowcaseLabel.LAB_CHEST);
+        ItemStack filled = new ItemStack(FarmsContent.CANISTER_SMALL.get());
+        filled.set(FarmsContent.CANISTER_FLUID.get(),
+                SimpleFluidContent.copyOf(new FluidStack(NutrientFluids.BASIC_SOURCE.get(), 1_000)));
+        pad.chest(3, 10, new ItemStack(FarmsContent.CANISTER_SMALL.get(), 4),
+                new ItemStack(FarmsContent.CANISTER_MEDIUM.get(), 2), new ItemStack(FarmsContent.CANISTER_LARGE.get()),
+                filled, new ItemStack(NutrientFluids.BASIC_BUCKET.get()));
+        pad.sign(3, 9, ShowcaseLabel.LAB_CANISTERS);
+    }
+
+    /** Three labs, one per medium; the iron golem on basic medium is paused for its class. */
+    private static void media(Pad pad) {
+        pad.lab(WEST, 4, 13, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 3, ShowcaseLabel.MEDIA_BASIC);
+        pad.vat(4, 3, "cow", ShowcaseLabel.MEDIA_COW);
+        pad.vat(8, 3, "iron_golem", ShowcaseLabel.MEDIA_PAUSED);
+        pad.lab(WEST, 8, 13, MediumTier.ENRICHED, 16_000);
+        pad.sign(WEST, 7, ShowcaseLabel.MEDIA_ENRICHED);
+        pad.vat(4, 7, "enderman", ShowcaseLabel.MEDIA_ENDERMAN);
+        pad.vat(8, 7, "iron_golem", ShowcaseLabel.MEDIA_GOLEM);
+        pad.lab(WEST, 12, 13, MediumTier.ADVANCED, 16_000);
+        pad.sign(WEST, 11, ShowcaseLabel.MEDIA_ADVANCED);
+        pad.vat(4, 11, "warden", ShowcaseLabel.MEDIA_WARDEN);
+    }
+
+    /** Vats with each card and stacked cards in the front row, the three rate modes in the back row. */
+    private static void upgrades(Pad pad) {
+        pad.lab(WEST, 5, 13, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 4, ShowcaseLabel.UP_HUB);
+        pad.vat(3, 4, "cow", ShowcaseLabel.UP_PLAIN);
+        pad.vat(5, 4, "cow", ShowcaseLabel.UP_SPEED, card(VatUpgradeItem.Kind.SPEED, 3));
+        pad.vat(7, 4, "cow", ShowcaseLabel.UP_BATCH, card(VatUpgradeItem.Kind.BATCH, 2));
+        pad.vat(9, 4, "cow", ShowcaseLabel.UP_PLAYER_KILL, card(VatUpgradeItem.Kind.PLAYER_KILL, 1));
+        pad.vat(11, 4, "cow", ShowcaseLabel.UP_STACK, card(VatUpgradeItem.Kind.SPEED, 2),
+                card(VatUpgradeItem.Kind.SPEED, 2), card(VatUpgradeItem.Kind.BATCH, 1));
+        pad.lab(WEST, 11, 13, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 10, ShowcaseLabel.UP_RATES);
+        pad.vat(4, 10, "cow", ShowcaseLabel.UP_NORMAL).setRateMode(RateMode.NORMAL);
+        pad.vat(8, 10, "cow", ShowcaseLabel.UP_BOOST).setRateMode(RateMode.BOOST);
+        pad.vat(12, 10, "cow", ShowcaseLabel.UP_AUTO).setRateMode(RateMode.AUTO);
+    }
+
+    /** One lab per vat, so each hub's output shows only that vat's drops. */
+    private static void drops(Pad pad) {
+        pad.lab(WEST, 4, 4, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 3, ShowcaseLabel.DROPS_HUB);
+        pad.vat(4, 3, "wither_skeleton", ShowcaseLabel.DROPS_PLAIN);
+        pad.lab(WEST, 8, 4, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 7, ShowcaseLabel.DROPS_HUB);
+        pad.vat(4, 7, "wither_skeleton", ShowcaseLabel.DROPS_CARD, card(VatUpgradeItem.Kind.PLAYER_KILL, 1));
+        pad.lab(WEST, 12, 4, MediumTier.BASIC, 16_000);
+        pad.sign(WEST, 11, ShowcaseLabel.DROPS_HUB);
+        pad.vat(4, 11, "creeper", ShowcaseLabel.DROPS_CREEPER);
+    }
+
+    /** A hub full of experience and a cow vat; a sign says whether {@code limits.xpDrops} lets the vat add to it. */
+    private static void xp(Pad pad) {
+        LabHubBlockEntity hub = pad.lab(4, 6, 6, MediumTier.BASIC, 16_000);
+        if (hub != null) {
+            hub.addXp(FarmsServerConfig.limitsXpCapacity());
+        }
+        pad.sign(4, 5, ShowcaseLabel.XP_HUB);
+        pad.vat(6, 5, "cow", ShowcaseLabel.XP_VAT);
+        pad.sign(10, 5, FarmsServerConfig.limitsXpDrops() ? ShowcaseLabel.XP_ON : ShowcaseLabel.XP_OFF);
+    }
+
+    /** A chest with the sampler, vials and upgrades, a hub charging a sampler, and mobs to scan. */
+    private static void sampler(Pad pad) {
+        ItemStack upgraded = new ItemStack(FarmsContent.SAMPLER.get());
+        SamplerUpgrades.setTier(upgraded, SamplerUpgrades.Kind.RANGE, SamplerUpgrades.MAX_TIER);
+        SamplerUpgrades.setTier(upgraded, SamplerUpgrades.Kind.SPEED, SamplerUpgrades.MAX_TIER);
+        ItemStack empty = new ItemStack(FarmsContent.SAMPLER.get());
+        SamplerItem.setCharge(empty, 0);
+        List<ItemStack> contents = new ArrayList<>(List.of(new ItemStack(FarmsContent.SAMPLER.get()), upgraded, empty,
+                new ItemStack(FarmsContent.VIAL.get(), 16)));
+        for (SamplerUpgrades.Kind kind : SamplerUpgrades.Kind.values()) {
+            for (int tier = 1; tier <= SamplerUpgrades.MAX_TIER; tier++) {
+                contents.add(new ItemStack(FarmsContent.upgrade(kind, tier).get()));
+            }
+        }
+        pad.chest(3, 4, contents.toArray(new ItemStack[0]));
+        pad.sign(3, 3, ShowcaseLabel.SAMPLER_CHEST);
+        LabHubBlockEntity hub = pad.lab(10, 4, 10, MediumTier.BASIC, 0);
+        if (hub != null) {
+            ItemStack charging = new ItemStack(FarmsContent.SAMPLER.get());
+            SamplerItem.setCharge(charging, SamplerItem.capacity() / 4);
+            hub.storage().slots().set(HubStorage.SAMPLER, charging);
+        }
+        pad.sign(10, 3, ShowcaseLabel.SAMPLER_HUB);
+        pad.mob(3, 9, EntityType.COW, ShowcaseLabel.SAMPLER_COW);
+        pad.mob(5, 9, EntityType.ENDERMAN, ShowcaseLabel.SAMPLER_ENDERMAN);
+        pad.mob(7, 9, EntityType.IRON_GOLEM, ShowcaseLabel.SAMPLER_GOLEM);
+        pad.mob(9, 9, EntityType.WARDEN, ShowcaseLabel.SAMPLER_WARDEN);
+        pad.mob(11, 9, EntityType.ARMOR_STAND, ShowcaseLabel.SAMPLER_STAND);
+    }
+
+    private static ItemStack card(VatUpgradeItem.Kind kind, int tier) {
+        return new ItemStack(FarmsContent.vatUpgrade(kind, tier).get());
+    }
+
+    /** One pad being built: local coordinates are relative to its north-west corner, y 0 is the first air layer. */
+    private static final class Pad {
+        final ServerLevel level;
+        final BlockPos origin;
+        final List<String> warnings;
+        final List<BlockPos> hubs = new ArrayList<>();
+
+        Pad(ServerLevel level, BlockPos origin, List<String> warnings) {
+            this.level = level;
+            this.origin = origin;
+            this.warnings = warnings;
+        }
+
+        BlockPos pos(int x, int y, int z) {
+            return origin.offset(x, y, z);
+        }
+
+        /** Floor, air, a fence with a gap at the middle of the north side, and the station's sign. */
+        void prepare(ShowcaseStation station) {
+            for (int x = 0; x < PAD; x++) {
+                for (int z = 0; z < PAD; z++) {
+                    level.setBlock(pos(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), Block.UPDATE_ALL);
+                    for (int y = 0; y < HEIGHT; y++) {
+                        level.setBlock(pos(x, y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                    boolean edge = x == 0 || z == 0 || x == PAD - 1 || z == PAD - 1;
+                    if (edge && !(z == 0 && x == PAD / 2)) {
+                        level.setBlock(pos(x, 0, z), Blocks.OAK_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
+            }
+            // Fences placed without neighbour shapes: let each one connect to the next.
+            for (int x = 0; x < PAD; x++) {
+                for (int z = 0; z < PAD; z++) {
+                    BlockPos pos = pos(x, 0, z);
+                    BlockState state = level.getBlockState(pos);
+                    if (state.is(Blocks.OAK_FENCE)) {
+                        level.setBlock(pos, Block.updateFromNeighbourShapes(state, level, pos), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+            sign(PAD / 2 - 1, 1, Component.translatable(station.nameKey()), Component.translatable(station.hintKey(1)),
+                    Component.translatable(station.hintKey(2)), Component.translatable(station.hintKey(3)));
+        }
+
+        BlockPos place(int x, int z, Block block) {
+            BlockPos pos = pos(x, 0, z);
+            level.setBlockAndUpdate(pos, block.defaultBlockState());
+            return pos;
+        }
+
+        <T> @Nullable T entity(BlockPos pos, Class<T> type) {
+            BlockEntity entity = level.getBlockEntity(pos);
+            if (type.isInstance(entity)) {
+                return type.cast(entity);
+            }
+            warnings.add("no " + type.getSimpleName() + " at " + pos.toShortString());
+            return null;
+        }
+
+        /** A sign on the floor at ({@code x}, {@code z}) with {@code label}'s lines, facing north. */
+        void sign(int x, int z, ShowcaseLabel label) {
+            Component[] lines = new Component[4];
+            for (int line = 0; line < 4; line++) {
+                lines[line] = label.english(line).isEmpty()
+                        ? Component.empty()
+                        : Component.translatable(label.key(line));
+            }
+            sign(x, z, lines[0], lines[1], lines[2], lines[3]);
+        }
+
+        /** A waxed standing sign on the floor with four lines, facing north towards a player walking up to the gap. */
+        void sign(int x, int z, Component line1, Component line2, Component line3, Component line4) {
+            BlockPos pos = pos(x, 0, z);
+            level.setBlock(pos, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 8),
+                    Block.UPDATE_ALL);
+            if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
+                sign.setText(new SignText().setMessage(0, line1).setMessage(1, line2).setMessage(2, line3).setMessage(3,
+                        line4), true);
+                sign.setWaxed(true);
+            } else {
+                warnings.add("no sign at " + pos.toShortString());
+            }
+        }
+
+        /**
+         * A lab along x at {@code z}: a hub at {@code hubX} holding {@code mb} of {@code medium} and a full MU store
+         * with a little fuel, and lab tubes from the hub to {@code endX}. Returns the hub.
+         */
+        @Nullable
+        LabHubBlockEntity lab(int hubX, int z, int endX, MediumTier medium, long mb) {
+            BlockPos hubPos = place(hubX, z, FarmsContent.LAB_HUB.get());
+            for (int x = hubX + 1; x <= endX; x++) {
+                place(x, z, LabTubes.TUBE.block().get());
+            }
+            hubs.add(hubPos);
+            LabHubBlockEntity hub = entity(hubPos, LabHubBlockEntity.class);
+            if (hub != null) {
+                if (mb > 0) {
+                    hub.storage().tank().set(FluidKey.of(NutrientFluids.of(medium).source().get()),
+                            Math.min(mb, hub.storage().tank().capacity()));
+                }
+                hub.energy().setStored(hub.energy().capacity());
+                hub.storage().slots().set(HubStorage.FUEL, new ItemStack(Items.COAL, 16));
+            }
+            return hub;
+        }
+
+        /**
+         * A gel vat at ({@code x}, {@code z}) holding a fresh specimen of the vanilla mob {@code mob} and {@code cards}
+         * in its upgrade slots, with {@code label} on a sign two blocks north of the tube it touches. Returns it, or a
+         * detached stand-in when it did not place.
+         */
+        GelVatBlockEntity vat(int x, int z, String mob, ShowcaseLabel label, ItemStack... cards) {
+            BlockPos pos = place(x, z, FarmsContent.GEL_VAT.get());
+            sign(x, z - 1, label);
+            GelVatBlockEntity vat = entity(pos, GelVatBlockEntity.class);
+            if (vat == null) {
+                return new GelVatBlockEntity(pos, FarmsContent.GEL_VAT.get().defaultBlockState());
+            }
+            vat.setSpecimen(
+                    SpecimenItem.of(Specimen.fresh(SpecimenKind.MOB, ResourceLocation.withDefaultNamespace(mob))));
+            for (int i = 0; i < cards.length; i++) {
+                vat.slots().set(GelVatBlockEntity.UPGRADE_FIRST + i, cards[i]);
+            }
+            return vat;
+        }
+
+        void chest(int x, int z, ItemStack... stacks) {
+            ChestBlockEntity chest = entity(place(x, z, Blocks.CHEST), ChestBlockEntity.class);
+            for (int i = 0; chest != null && i < stacks.length; i++) {
+                chest.setItem(i, stacks[i]);
+            }
+        }
+
+        /** A mob that stands still where it was placed, with {@code label} on a sign in front of it. */
+        void mob(int x, int z, EntityType<?> type, ShowcaseLabel label) {
+            Entity entity = type.create(level);
+            if (entity == null) {
+                warnings.add("no " + type.getDescriptionId());
+                return;
+            }
+            BlockPos pos = pos(x, 0, z);
+            entity.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+            if (entity instanceof Mob mob) {
+                mob.setNoAi(true);
+                mob.setPersistenceRequired();
+            }
+            level.addFreshEntity(entity);
+            sign(x, z - 1, label);
+        }
+    }
+}
