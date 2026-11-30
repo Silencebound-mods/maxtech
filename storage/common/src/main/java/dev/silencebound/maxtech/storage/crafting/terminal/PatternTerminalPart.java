@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.terminal;
 import net.minecraft.world.item.ItemStack;
 import java.util.List;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.part.CableParts;
@@ -91,7 +91,7 @@ public final class PatternTerminalPart extends CablePart implements PatternTermi
     }
 
     @Override
-    public @Nullable StackKey key(int id) {
+    public @Nullable KindKey<?> key(int id) {
         return terminal.key(id);
     }
 
@@ -101,12 +101,12 @@ public final class PatternTerminalPart extends CablePart implements PatternTermi
     }
 
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
         return terminal.insert(key, amount, transaction);
     }
 
     @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
         return terminal.extract(key, amount, transaction);
     }
 

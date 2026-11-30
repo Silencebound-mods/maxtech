@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.computercraft;
 
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -147,9 +150,8 @@ public final class CcStorage {
     public static Map<String, Object> list(ControllerBlockEntity host, int offset, int limit, @Nullable String kind)
             throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
-        StackKey.Kind only = kind(kind);
-        StorageContents contents = network.contents();
-        StorageContents.Snapshot snapshot = contents.snapshot();
+        ResourceKind<?> only = kind(kind);
+        StorageContents.Snapshot snapshot = network.contents().snapshot();
         int max = page(limit);
         int skip = Math.max(0, offset);
         List<Object> items = new ArrayList<>(Math.min(max, snapshot.totals().size()));
@@ -158,8 +160,8 @@ public final class CcStorage {
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(snapshot.totals());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            StackKey key = contents.key(entry.getIntKey());
-            if (key == null || (only != null && key.kind() != only)) {
+            KindKey<?> key = network.kindKey(entry.getIntKey());
+            if (key == null || !listed(key, only)) {
                 continue;
             }
             if (seen++ < skip) {
@@ -180,14 +182,14 @@ public final class CcStorage {
     public static Map<String, Object> listCraftable(ControllerBlockEntity host, int offset, int limit,
             @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
-        StackKey.Kind only = kind(kind);
+        ResourceKind<?> only = kind(kind);
         int max = page(limit);
         int skip = Math.max(0, offset);
         List<Object> items = new ArrayList<>(Math.min(max, 64));
         boolean more = false;
         int seen = 0;
-        for (StackKey key : network.patterns().craftableStackKeys()) {
-            if (only != null && key.kind() != only) {
+        for (KindKey<?> key : network.patterns().craftableKeys()) {
+            if (!listed(key, only)) {
                 continue;
             }
             if (seen++ < skip) {
@@ -208,23 +210,25 @@ public final class CcStorage {
      */
     public static long count(ControllerBlockEntity host, String name, @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
-        StackKey.Kind only = kind(kind);
+        ResourceKind<?> only = kind(kind);
         ResourceLocation id = id(name);
-        Item item = only == StackKey.Kind.FLUID ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
-        Fluid fluid = only == StackKey.Kind.ITEM ? null : BuiltInRegistries.FLUID.getOptional(id).orElse(null);
+        Item item = only == ResourceKinds.FLUID ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        Fluid fluid = only == ResourceKinds.ITEM ? null : BuiltInRegistries.FLUID.getOptional(id).orElse(null);
         if (fluid == Fluids.EMPTY) {
             fluid = null;
         }
         if (item == null && fluid == null) {
-            throw new CcError("unknown " + (only == null ? "item or fluid" : only.getSerializedName()) + ": " + name);
+            throw new CcError("unknown " + kindName(only) + ": " + name);
         }
-        StorageContents contents = network.contents();
         long total = 0;
-        ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(contents.snapshot().totals());
+        ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(network.contents().snapshot().totals());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            StackKey key = contents.key(entry.getIntKey());
-            if (key != null && (key.base() == item || key.base() == fluid)) {
+            Object key = StorageKeys.inner(network.kindKey(entry.getIntKey()));
+            boolean match = key instanceof ItemKey itemKey
+                    ? itemKey.item() == item
+                    : key instanceof FluidKey fluidKey && fluidKey.fluid() == fluid;
+            if (match) {
                 total += entry.getLongValue();
             }
         }
@@ -237,22 +241,22 @@ public final class CcStorage {
      */
     public static long countByTag(ControllerBlockEntity host, String tag, @Nullable String kind) throws CcError {
         NetworkState network = network(host, AccessLevel.VIEW);
-        StackKey.Kind only = kind(kind);
+        ResourceKind<?> only = kind(kind);
         ResourceLocation id = id(tag.startsWith("#") ? tag.substring(1) : tag);
         TagKey<Item> items = TagKey.create(Registries.ITEM, id);
         TagKey<Fluid> fluids = TagKey.create(Registries.FLUID, id);
-        StorageContents contents = network.contents();
         long total = 0;
-        ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(contents.snapshot().totals());
+        ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(network.contents().snapshot().totals());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
-            StackKey key = contents.key(entry.getIntKey());
-            if (key == null || (only != null && key.kind() != only)) {
+            KindKey<?> key = network.kindKey(entry.getIntKey());
+            if (key == null || !listed(key, only)) {
                 continue;
             }
-            boolean in = switch (key) {
+            boolean in = switch (key.key()) {
                 case ItemKey stack -> BuiltInRegistries.ITEM.wrapAsHolder(stack.item()).is(items);
                 case FluidKey fluid -> BuiltInRegistries.FLUID.wrapAsHolder(fluid.fluid()).is(fluids);
+                default -> false;
             };
             if (in) {
                 total += entry.getLongValue();
@@ -284,7 +288,7 @@ public final class CcStorage {
         if (amount < 1 || amount > MAX_AMOUNT) {
             throw new CcError("amount must be between 1 and " + MAX_AMOUNT);
         }
-        StackKey key = key(name, kind);
+        KindKey<?> key = network.interned(key(name, kind));
         if (!network.patterns().isCraftable(key)) {
             return "not craftable: no pattern makes " + name;
         }
@@ -361,8 +365,12 @@ public final class CcStorage {
         List<CraftingJob> jobs = new ArrayList<>(JobQueue.jobsOn(network));
         jobs.sort((a, b) -> Long.compare(b.created(), a.created()));
         List<Object> out = new ArrayList<>(Math.min(jobs.size(), MAX_JOBS));
-        for (int i = 0; i < jobs.size() && i < MAX_JOBS; i++) {
-            out.add(describe(network, jobs.get(i)));
+        for (int i = 0; i < jobs.size() && out.size() < MAX_JOBS; i++) {
+            // Jobs are only ever made for items and fluids; one of another kind (a hand-edited save) is left out, as
+            // on the terminal.
+            if (StorageKeys.movable(jobs.get(i).key())) {
+                out.add(describe(network, jobs.get(i)));
+            }
         }
         return out;
     }
@@ -375,7 +383,7 @@ public final class CcStorage {
             crafts += Math.max(0, job.steps().get(i).crafts());
             left += left(job, run, i);
         }
-        Map<String, Object> out = describe(StorageKeys.requireStack(job.key()));
+        Map<String, Object> out = describe(job.key());
         out.put("job", job.id().toString());
         out.put("amount", job.amount());
         out.put("state", job.state().getSerializedName());
@@ -405,40 +413,58 @@ public final class CcStorage {
 
     // ---- names ----
 
-    /** {@code name}, {@code displayName}, {@code kind} and {@code data} (whether it has data components) of a key. */
-    static Map<String, Object> describe(StackKey key) {
+    /**
+     * {@code name}, {@code displayName}, {@code kind} and {@code data} (whether it has data components) of a key; the
+     * same fields as before kind keys. {@code kind} is "item" or "fluid"; a key of another kind (only a job's, from a
+     * hand-edited save) is named by its kind id there and in {@code name}.
+     */
+    static Map<String, Object> describe(KindKey<?> key) {
         Map<String, Object> row = new HashMap<>(8);
         row.put("name", name(key));
         row.put("displayName", PatternItem.name(key).getString());
-        row.put("kind", key.kind().getSerializedName());
-        row.put("data", key.hasComponents());
+        row.put("kind",
+                key.kind() == ResourceKinds.ITEM
+                        ? "item"
+                        : key.kind() == ResourceKinds.FLUID ? "fluid" : key.kindId().toString());
+        StackKey stack = StorageKeys.stack(key);
+        row.put("data", stack != null && stack.hasComponents());
         return row;
     }
 
-    /** The registry id of a key's item or fluid. */
-    static String name(StackKey key) {
-        return switch (key) {
+    /** The registry id of a key's item or fluid; the kind id for a key of another kind. */
+    static String name(KindKey<?> key) {
+        return switch (key.key()) {
             case ItemKey item -> BuiltInRegistries.ITEM.getKey(item.item()).toString();
             case FluidKey fluid -> BuiltInRegistries.FLUID.getKey(fluid.fluid()).toString();
+            default -> key.kindId().toString();
         };
     }
 
-    private static StackKey key(String name, @Nullable String kind) throws CcError {
-        StackKey.Kind only = kind(kind);
+    /** Whether the list calls show {@code key}: an item or a fluid, of {@code only} when that is set. */
+    private static boolean listed(KindKey<?> key, @Nullable ResourceKind<?> only) {
+        return StorageKeys.movable(key) && (only == null || key.kind() == only);
+    }
+
+    private static KindKey<?> key(String name, @Nullable String kind) throws CcError {
+        ResourceKind<?> only = kind(kind);
         ResourceLocation id = id(name);
-        if (only != StackKey.Kind.FLUID) {
+        if (only != ResourceKinds.FLUID) {
             Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
             if (item.isPresent()) {
-                return ItemKey.of(item.get());
+                return new KindKey<>(ResourceKinds.ITEM, ItemKey.of(item.get()));
             }
         }
-        if (only != StackKey.Kind.ITEM) {
+        if (only != ResourceKinds.ITEM) {
             Optional<Fluid> fluid = BuiltInRegistries.FLUID.getOptional(id);
             if (fluid.isPresent() && fluid.get() != Fluids.EMPTY) {
-                return FluidKey.of(fluid.get());
+                return new KindKey<>(ResourceKinds.FLUID, FluidKey.of(fluid.get()));
             }
         }
-        throw new CcError("unknown " + (only == null ? "item or fluid" : only.getSerializedName()) + ": " + name);
+        throw new CcError("unknown " + kindName(only) + ": " + name);
+    }
+
+    private static String kindName(@Nullable ResourceKind<?> only) {
+        return only == null ? "item or fluid" : only == ResourceKinds.FLUID ? "fluid" : "item";
     }
 
     private static ResourceLocation id(String name) throws CcError {
@@ -449,13 +475,13 @@ public final class CcStorage {
         return id;
     }
 
-    private static StackKey.@Nullable Kind kind(@Nullable String kind) throws CcError {
+    private static @Nullable ResourceKind<?> kind(@Nullable String kind) throws CcError {
         if (kind == null) {
             return null;
         }
         return switch (kind) {
-            case "item" -> StackKey.Kind.ITEM;
-            case "fluid" -> StackKey.Kind.FLUID;
+            case "item" -> ResourceKinds.ITEM;
+            case "fluid" -> ResourceKinds.FLUID;
             default -> throw new CcError("kind must be \"item\" or \"fluid\"");
         };
     }

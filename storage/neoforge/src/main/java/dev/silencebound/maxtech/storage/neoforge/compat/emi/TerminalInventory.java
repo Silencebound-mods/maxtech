@@ -1,10 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.emi;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.storage.terminal.TerminalMenu;
 import it.unimi.dsi.fastutil.ints.IntIterator;
@@ -22,14 +23,14 @@ import org.jspecify.annotations.Nullable;
  * per handler.
  */
 final class TerminalInventory {
-    private @Nullable ClientSyncedList<StackKey> list;
+    private @Nullable ClientSyncedList<KindKey<?>> list;
     private int version = -1;
     private int inventoryChanges = -1;
     private @Nullable EmiPlayerInventory cached;
 
     @SuppressWarnings("ReferenceEquality") // one client list object per open menu
     EmiPlayerInventory of(TerminalMenu menu, Player player) {
-        ClientSyncedList<StackKey> current = menu.clientList();
+        ClientSyncedList<KindKey<?>> current = menu.clientList();
         Inventory inventory = player.getInventory();
         EmiPlayerInventory built = cached;
         if (built == null || current != list || current.version() != version
@@ -43,11 +44,11 @@ final class TerminalInventory {
         return built;
     }
 
-    private static List<EmiStack> stacks(ClientSyncedList<StackKey> list, Inventory inventory) {
+    private static List<EmiStack> stacks(ClientSyncedList<KindKey<?>> list, Inventory inventory) {
         List<EmiStack> stacks = new ArrayList<>();
         for (IntIterator it = list.ids().iterator(); it.hasNext();) {
             int id = it.nextInt();
-            StackKey key = list.entry(id);
+            Object key = StorageKeys.inner(list.entry(id));
             long count = list.count(id);
             if (key instanceof ItemKey item) {
                 stacks.add(EmiStack.of(item.item(), item.components(), count));

@@ -1,0 +1,77 @@
+package dev.silencebound.maxtech.farms.dev;
+
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * One pad of the showcase, each showing one idea. The English texts live here so the language provider and the builder
+ * share them; the three sign hints are short enough to fit a sign.
+ */
+public enum ShowcaseStation {
+    LAB, MEDIA, UPGRADES, DROPS, XP, SAMPLER;
+
+    /** The command argument and lang key part. */
+    public String id() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    public String nameKey() {
+        return key("name");
+    }
+
+    /** Sign line {@code line} (1 to 3). */
+    public String hintKey(int line) {
+        return key("hint" + line);
+    }
+
+    public String summaryKey() {
+        return key("summary");
+    }
+
+    /** The English name. */
+    String english() {
+        return switch (this) {
+            case LAB -> "Lab basics";
+            case MEDIA -> "Media and classes";
+            case UPGRADES -> "Vat upgrades";
+            case DROPS -> "Drop tiers";
+            case XP -> "Hub XP";
+            case SAMPLER -> "Sampler";
+        };
+    }
+
+    /** The sign's three hint lines. */
+    List<String> hints() {
+        return switch (this) {
+            case LAB -> List.of("Hub, tubes, port,", "mixer, canisters;", "try the flesh");
+            case MEDIA -> List.of("Three media, one", "vat above basic", "is paused");
+            case UPGRADES -> List.of("Cards side by", "side; rate modes", "in the back row");
+            case DROPS -> List.of("Skulls need the", "player-kill card;", "creeper: FM7");
+            case XP -> List.of("Hub holds kill XP;", "sneak + use", "takes it");
+            case SAMPLER -> List.of("Tablet, vials and", "upgrades in the", "chest; scan mobs");
+        };
+    }
+
+    String summary() {
+        return switch (this) {
+            case LAB -> "A lab hub with its nutrient tank, lab tubes, a fluid port, a mixer making basic medium and"
+                    + " another beside a chest of bone meal and rotten flesh (the mixer refuses the flesh), and a chest"
+                    + " of canisters and a bucket.";
+            case MEDIA -> "Three labs, one per medium: basic (classes I-II) with a cow and an iron golem that is"
+                    + " paused, enriched (I-IV) with an enderman and an iron golem, advanced (I-V) with a warden.";
+            case UPGRADES -> "Gel vats with no card, speed, batch and player-kill cards and stacked cards side by"
+                    + " side, and three vats on the rate modes Normal, Boost and Auto.";
+            case DROPS -> "A wither skeleton vat without and one with the player-kill card (skulls drop only with it)"
+                    + " and a creeper vat whose conditional drops stay blocked until FM7.";
+            case XP -> "A lab hub filled with experience and a cow vat; limits.xpDrops decides whether the vat adds"
+                    + " to it, and a sign says which. Sneak and use the hub to take the experience.";
+            case SAMPLER -> "A chest with the sampler tablet (full and empty), vials and every upgrade, a lab hub"
+                    + " charging a sampler, and mobs of classes I, II, III and V and an armor stand to scan.";
+        };
+    }
+
+    private String key(String path) {
+        return "showcase." + MaxtechFarms.MOD_ID + "." + id() + "." + path;
+    }
+}

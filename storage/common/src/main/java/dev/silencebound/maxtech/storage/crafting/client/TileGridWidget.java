@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
@@ -86,7 +86,7 @@ public final class TileGridWidget extends ExtractWidget {
 
     /** The lines of {@code tile}, every one; the tile draws the first three. */
     static List<Line> lines(PlanView.Tile tile, Kind kind) {
-        StackKey key = tile.key();
+        KindKey<?> key = tile.key();
         List<Line> out = new ArrayList<>(5);
         if (kind == Kind.PLAN) {
             add(out, RequestContent.TILE_STORED_KEY, key, tile.stored(), AccentFrame.TEXT);
@@ -106,14 +106,14 @@ public final class TileGridWidget extends ExtractWidget {
         return out;
     }
 
-    private static void add(List<Line> out, String translation, StackKey key, long amount, int colour) {
+    private static void add(List<Line> out, String translation, KindKey<?> key, long amount, int colour) {
         if (amount > 0) {
             out.add(new Line(Component.translatable(translation, KeyDisplay.amount(key, amount)), colour));
         }
     }
 
     /** A status line: its colour from the palette and its glyph before the text. */
-    private static void add(List<Line> out, String translation, StackKey key, long amount, int colour,
+    private static void add(List<Line> out, String translation, KindKey<?> key, long amount, int colour,
             StatusPalette.Tone tone) {
         if (amount > 0) {
             out.add(new Line(Component.literal(StatusPalette.mark(tone))

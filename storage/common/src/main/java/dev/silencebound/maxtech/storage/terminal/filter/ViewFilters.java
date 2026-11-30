@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal.filter;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.cell.CellFilter;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
 import java.util.List;
@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * {@link CellFilter.Matcher}s once, when the slots change, so {@link #test} allocates nothing. Client thread;
  * immutable.
  */
-public final class ViewFilters implements Predicate<StackKey> {
+public final class ViewFilters implements Predicate<KindKey<?>> {
     private final TerminalView view;
     private final CellFilter.Matcher[] matchers;
 
@@ -27,7 +27,7 @@ public final class ViewFilters implements Predicate<StackKey> {
      * The grid's filter for {@code view} and {@code filters} (blank ones skipped), or null when it lets everything
      * through, so the index needs no filter at all.
      */
-    public static @Nullable Predicate<StackKey> of(TerminalView view, List<CellFilter> filters) {
+    public static @Nullable Predicate<KindKey<?>> of(TerminalView view, List<CellFilter> filters) {
         int used = 0;
         for (CellFilter filter : filters) {
             if (!filter.isBlank()) {
@@ -48,7 +48,7 @@ public final class ViewFilters implements Predicate<StackKey> {
     }
 
     @Override
-    public boolean test(StackKey key) {
+    public boolean test(KindKey<?> key) {
         if (!view.test(key)) {
             return false;
         }

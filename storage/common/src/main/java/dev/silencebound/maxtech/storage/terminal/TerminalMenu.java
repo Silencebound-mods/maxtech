@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.terminal;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
@@ -25,6 +25,7 @@ import dev.silencebound.maxtech.storage.crafting.request.CraftingSession;
 import dev.silencebound.maxtech.storage.crafting.request.RequestContent;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import dev.silencebound.maxtech.storage.network.NetworkActor;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.ContentsWatcher;
 import dev.silencebound.maxtech.storage.registry.ModMenus;
 import net.minecraft.core.BlockPos;
@@ -106,8 +107,8 @@ public final class TerminalMenu extends AbstractContainerMenu
     private final @Nullable CraftingSession crafting;
     private final CraftingClientData craftingData = new CraftingClientData();
     private final @Nullable Player player;
-    private final @Nullable ServerSyncedList<StackKey> list;
-    private final ClientSyncedList<StackKey> clientList = new ClientSyncedList<>();
+    private final @Nullable ServerSyncedList<KindKey<?>> list;
+    private final ClientSyncedList<KindKey<?>> clientList = new ClientSyncedList<>();
     private final ContainerData data;
     private boolean opened;
     /** The client's layout follows the screen's size ({@link #relayout}); the server's stays the base one. */
@@ -126,7 +127,7 @@ public final class TerminalMenu extends AbstractContainerMenu
     private long lastLocate = Long.MIN_VALUE / 2;
 
     private TerminalMenu(MenuType<?> type, int containerId, Inventory inventory, @Nullable TerminalSource source,
-            ContainerData data, ServerSyncedList.@Nullable Sink<StackKey> sink,
+            ContainerData data, ServerSyncedList.@Nullable Sink<KindKey<?>> sink,
             @Nullable Consumer<CustomPacketPayload> payloads, @Nullable TerminalGrid grid,
             @Nullable PatternPanel pattern, @Nullable Container filters) {
         super(type, containerId);
@@ -170,7 +171,7 @@ public final class TerminalMenu extends AbstractContainerMenu
         addDataSlots(data);
         if (source != null && sink != null) {
             this.player = inventory.player;
-            this.list = new ServerSyncedList<>(TerminalContent.LIST, containerId, source::key, sink,
+            this.list = new ServerSyncedList<>(TerminalContent.LIST, containerId, id -> listed(source, id), sink,
                     TerminalContent.LIST.sizer(inventory.player.registryAccess()));
             this.crafting = payloads == null
                     ? null
@@ -187,7 +188,7 @@ public final class TerminalMenu extends AbstractContainerMenu
      * recorder in tests.
      */
     public static TerminalMenu server(int containerId, Inventory inventory, TerminalSource source,
-            ServerSyncedList.Sink<StackKey> sink) {
+            ServerSyncedList.Sink<KindKey<?>> sink) {
         return server(containerId, inventory, source, sink, payload -> {
         });
     }
@@ -197,7 +198,7 @@ public final class TerminalMenu extends AbstractContainerMenu
      * ({@link CraftingSession}) through {@code payloads}.
      */
     public static TerminalMenu server(int containerId, Inventory inventory, TerminalSource source,
-            ServerSyncedList.Sink<StackKey> sink, Consumer<CustomPacketPayload> payloads) {
+            ServerSyncedList.Sink<KindKey<?>> sink, Consumer<CustomPacketPayload> payloads) {
         ContainerData data = new ContainerData() {
             @Override
             public int get(int index) {
@@ -387,8 +388,17 @@ public final class TerminalMenu extends AbstractContainerMenu
         return status != TerminalStatus.LOCAL && status != TerminalStatus.NO_NETWORK;
     }
 
-    /** The client's copy of the contents. */
-    public ClientSyncedList<StackKey> clientList() {
+    /**
+     * The key the list sends for {@code id}: the source's own interned key when it is an item or a fluid, else null, so
+     * the client never learns of energy or of a kind it may not have (ADR-0017).
+     */
+    private static @Nullable KindKey<?> listed(TerminalSource source, int id) {
+        KindKey<?> key = source.key(id);
+        return key != null && StorageKeys.movable(key) ? key : null;
+    }
+
+    /** The client's copy of the contents: items and fluids only. */
+    public ClientSyncedList<KindKey<?>> clientList() {
         return clientList;
     }
 
@@ -407,7 +417,7 @@ public final class TerminalMenu extends AbstractContainerMenu
 
     @Override
     public void changed(int id, long total) {
-        ServerSyncedList<StackKey> current = list;
+        ServerSyncedList<KindKey<?>> current = list;
         if (opened && current != null) {
             current.changed(id, total);
         }
@@ -415,7 +425,7 @@ public final class TerminalMenu extends AbstractContainerMenu
 
     @Override
     public void released(int id) {
-        ServerSyncedList<StackKey> current = list;
+        ServerSyncedList<KindKey<?>> current = list;
         Player viewer = player;
         if (opened && current != null && viewer != null) {
             // The id may name another key soon; whatever the client still has to learn about it goes now.
@@ -446,7 +456,7 @@ public final class TerminalMenu extends AbstractContainerMenu
         if (pattern != null && viewer instanceof ServerPlayer serverPlayer) {
             pattern.broadcast(serverPlayer, containerId);
         }
-        ServerSyncedList<StackKey> current = list;
+        ServerSyncedList<KindKey<?>> current = list;
         TerminalSource from = source;
         if (current == null || from == null || viewer == null) {
             return;
@@ -523,10 +533,10 @@ public final class TerminalMenu extends AbstractContainerMenu
      */
     private boolean locate(TerminalSource from, Player clicker, int keyId) {
         NetworkState network = from.network();
-        StackKey key = from.key(keyId);
+        KindKey<?> key = from.key(keyId);
         long now = clicker.level().getGameTime();
-        if (network == null || key == null || !(clicker instanceof ServerPlayer serverPlayer)
-                || now - lastLocate < REFRESH_TICKS) {
+        if (network == null || key == null || !StorageKeys.movable(key)
+                || !(clicker instanceof ServerPlayer serverPlayer) || now - lastLocate < REFRESH_TICKS) {
             return false;
         }
         // A wireless terminal pays one operation for it, as for a transfer (B09 item 23).
@@ -538,17 +548,19 @@ public final class TerminalMenu extends AbstractContainerMenu
         return true;
     }
 
-    /** The name of {@code key} as a player sees it. */
-    private static Component name(StackKey key) {
-        return switch (key) {
+    /** The name of an item or fluid {@code key} as a player sees it. */
+    private static Component name(KindKey<?> key) {
+        return switch (key.key()) {
             case ItemKey item -> item.toStack(1).getHoverName();
             case FluidKey fluid -> StackKeys.toResource(fluid).getHoverName();
+            default -> Component.literal(key.kindId().toString());
         };
     }
 
     private boolean take(TerminalSource from, Player clicker, TerminalAction action) {
         boolean toInventory = action.kind() == TerminalAction.Kind.TAKE_TO_INVENTORY;
-        if (!(from.key(action.keyId()) instanceof ItemKey item) || (!toInventory && !getCarried().isEmpty())) {
+        KindKey<?> kindKey = from.key(action.keyId());
+        if (kindKey == null || !(kindKey.key() instanceof ItemKey item) || (!toInventory && !getCarried().isEmpty())) {
             return false;
         }
         long stored = from.amount(action.keyId());
@@ -567,7 +579,7 @@ public final class TerminalMenu extends AbstractContainerMenu
         }
         long taken;
         try (Transaction transaction = Transaction.openRoot()) {
-            taken = from.extract(item, wanted, transaction);
+            taken = from.extract(kindKey, wanted, transaction);
             transaction.commit();
         }
         if (taken <= 0) {
@@ -601,7 +613,7 @@ public final class TerminalMenu extends AbstractContainerMenu
 
     private static long store(TerminalSource from, ItemStack stack, int count) {
         try (Transaction transaction = Transaction.openRoot()) {
-            long stored = from.insert(ItemKey.of(stack), count, transaction);
+            long stored = from.insert(StorageKeys.of(ItemKey.of(stack)), count, transaction);
             transaction.commit();
             return stored;
         }
@@ -609,7 +621,8 @@ public final class TerminalMenu extends AbstractContainerMenu
 
     /** Fills the carried container (one at a time from a stack) from the fluid entry {@code keyId}. */
     private boolean fill(TerminalSource from, Player clicker, int keyId) {
-        if (!(from.key(keyId) instanceof FluidKey fluid) || getCarried().isEmpty()) {
+        KindKey<?> kindKey = from.key(keyId);
+        if (kindKey == null || !(kindKey.key() instanceof FluidKey fluid) || getCarried().isEmpty()) {
             return false;
         }
         ItemAccess access = ItemAccess.forPlayerCursor(clicker, this).oneByOne();
@@ -627,7 +640,7 @@ public final class TerminalMenu extends AbstractContainerMenu
             if (room <= 0) {
                 return false;
             }
-            long taken = from.extract(fluid, room, transaction);
+            long taken = from.extract(kindKey, room, transaction);
             // A container that takes only whole buckets refuses a partial amount: then nothing moves.
             if (taken <= 0 || container.insert(resource, (int) taken, transaction) != taken) {
                 return false;
@@ -660,7 +673,7 @@ public final class TerminalMenu extends AbstractContainerMenu
                 if (available <= 0) {
                     continue;
                 }
-                long stored = from.insert(StackKeys.of(resource), available, transaction);
+                long stored = from.insert(StorageKeys.of(resource), available, transaction);
                 if (stored <= 0 || container.extract(resource, (int) stored, transaction) != stored) {
                     continue;
                 }

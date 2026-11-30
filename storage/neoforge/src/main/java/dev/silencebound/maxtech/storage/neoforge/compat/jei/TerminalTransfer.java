@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.jei;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -55,7 +56,7 @@ final class TerminalTransfer {
      * What the recipe lacks: the missing slots, the first missing input the network can craft and every missing
      * craftable input with its amount.
      */
-    private record Shortfall(List<IRecipeSlotView> slots, @Nullable StackKey craftable, long amount,
+    private record Shortfall(List<IRecipeSlotView> slots, @Nullable KindKey<?> craftable, long amount,
             List<CraftingPlanner.Root> craftables) {
     }
 
@@ -73,7 +74,7 @@ final class TerminalTransfer {
             return shortfall.slots().isEmpty() ? null : new GridMissing(shortfall.slots());
         }
         if (shortfall.craftable() != null) {
-            StackKey craftable = shortfall.craftable();
+            KindKey<?> craftable = shortfall.craftable();
             if (doTransfer) {
                 // JEI closes its screen back to the terminal after a transfer, so open the planner after that.
                 long amount = shortfall.amount();
@@ -106,7 +107,7 @@ final class TerminalTransfer {
         List<IRecipeSlotView> views = recipeSlots.getSlotViews(RecipeIngredientRole.INPUT);
         List<TerminalShortfall.Input> inputs = new ArrayList<>(views.size());
         for (IRecipeSlotView view : views) {
-            List<StackKey> candidates = new ArrayList<>();
+            List<KindKey<?>> candidates = new ArrayList<>();
             long need = 0;
             for (ITypedIngredient<?> ingredient : view.getAllIngredientsList()) {
                 if (ingredient == null) {
@@ -114,10 +115,10 @@ final class TerminalTransfer {
                 }
                 Object value = ingredient.getIngredient();
                 if (value instanceof ItemStack stack && !stack.isEmpty()) {
-                    candidates.add(ItemKey.of(stack.copyWithCount(1)));
+                    candidates.add(StorageKeys.of(ItemKey.of(stack.copyWithCount(1))));
                     need = Math.max(need, stack.getCount());
                 } else if (value instanceof FluidStack fluid && !fluid.isEmpty()) {
-                    candidates.add(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch()));
+                    candidates.add(StorageKeys.of(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch())));
                     need = Math.max(need, fluid.getAmount());
                 }
             }
@@ -183,7 +184,7 @@ final class TerminalTransfer {
     }
 
     /** Missing slots marked red; the button stays usable and opens the planner. */
-    private record CraftError(List<IRecipeSlotView> slots, StackKey craftable) implements IRecipeTransferError {
+    private record CraftError(List<IRecipeSlotView> slots, KindKey<?> craftable) implements IRecipeTransferError {
         @Override
         public Type getType() {
             return Type.COSMETIC;

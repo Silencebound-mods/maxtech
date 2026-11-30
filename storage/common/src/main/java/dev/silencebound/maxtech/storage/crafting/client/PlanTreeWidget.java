@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.text.TextFit;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.shim.client.gui.ExtractWidget;
@@ -118,7 +118,7 @@ public final class PlanTreeWidget extends ExtractWidget {
                 graphics.fill(cx, mid, column(depth), mid + 1, GUIDE);
             }
             int iconX = column(depth);
-            StackKey key = shown.nodeKey(node);
+            KindKey<?> key = shown.nodeKey(node);
             graphics.item(KeyDisplay.icon(key), iconX, y + 1);
             if (current.hasChildren(node) && collapsed.contains(node)) {
                 graphics.fill(iconX - 1, y + 12, iconX + 5, y + 13, AccentFrame.BAR_TOP);
@@ -201,7 +201,7 @@ public final class PlanTreeWidget extends ExtractWidget {
             return List.of();
         }
         PlanView.Node data = shown.nodes().get(node);
-        StackKey key = shown.nodeKey(node);
+        KindKey<?> key = shown.nodeKey(node);
         List<Component> lines = new ArrayList<>();
         lines.add(KeyDisplay.name(key));
         lines.add(Component.translatable(RequestContent.NODE_NEEDED_KEY, KeyDisplay.amount(key, data.needed())));

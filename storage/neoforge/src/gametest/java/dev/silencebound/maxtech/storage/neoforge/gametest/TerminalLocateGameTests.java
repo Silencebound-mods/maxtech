@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.highlight.HighlightRequest;
@@ -143,7 +144,7 @@ public final class TerminalLocateGameTests {
             net(terminal);
         }).thenExecute(() -> fill(helper, drive[0])).thenExecute(() -> {
             NetworkState network = net(terminal);
-            List<ItemLocator.Place> places = ItemLocator.places(network, COBBLE);
+            List<ItemLocator.Place> places = ItemLocator.places(network, StorageKeys.of(COBBLE));
             helper.assertValueEqual(places.size(), 2, "two places");
             helper.assertValueEqual(places.get(0).pos(), helper.absolutePos(NetworkGameTests.at(3)), "device first");
             helper.assertValueEqual(places.get(0).amount(), 50L, "device amount");
@@ -151,7 +152,8 @@ public final class TerminalLocateGameTests {
             helper.assertValueEqual(places.get(1).pos(), helper.absolutePos(NetworkGameTests.at(2)), "then the drive");
             helper.assertValueEqual(places.get(1).amount(), 30L, "cell amount");
             helper.assertValueEqual(places.get(1).slot(), 1, "the second cell");
-            helper.assertTrue(ItemLocator.places(network, ItemKey.of(Items.DIRT)).isEmpty(), "dirt is nowhere");
+            helper.assertTrue(ItemLocator.places(network, StorageKeys.of(ItemKey.of(Items.DIRT))).isEmpty(),
+                    "dirt is nowhere");
             List<Component> lines = ItemLocator.lines(places, Component.literal("Cobblestone"));
             helper.assertValueEqual(lines.size(), 3, "a total and two places");
             helper.assertTrue(lines.get(0).getContents() instanceof TranslatableContents found

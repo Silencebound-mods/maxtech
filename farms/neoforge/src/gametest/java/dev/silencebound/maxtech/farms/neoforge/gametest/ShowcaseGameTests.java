@@ -1,0 +1,227 @@
+package dev.silencebound.maxtech.farms.neoforge.gametest;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.silencebound.maxtech.farms.MaxtechFarms;
+import dev.silencebound.maxtech.farms.dev.Showcase;
+import dev.silencebound.maxtech.farms.dev.ShowcaseCommand;
+import dev.silencebound.maxtech.farms.dev.ShowcaseStation;
+import dev.silencebound.maxtech.farms.hub.LabHubBlockEntity;
+import dev.silencebound.maxtech.farms.mixer.MixerBlockEntity;
+import dev.silencebound.maxtech.farms.vat.GelVatBlockEntity;
+import dev.silencebound.maxtech.farms.vat.VatStatus;
+import dev.silencebound.maxtech.farms.vat.VatUpgradeItem;
+import dev.silencebound.maxtech.lib.shim.gametest.FunctionGameTestInstance;
+import dev.silencebound.maxtech.lib.shim.gametest.GameTestRegistries;
+import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
+import dev.silencebound.maxtech.lib.shim.gametest.TestData;
+import dev.silencebound.maxtech.lib.shim.gametest.TestEnvironmentDefinition;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+/**
+ * The dev showcase: {@code list} names every station, the whole showcase builds without a warning, each station's labs
+ * run (the iron golem on basic medium is the one paused vat), the stations hold what their signs promise, and
+ * {@code clear} takes the blocks and mobs away again.
+ */
+@EventBusSubscriber(modid = MaxtechFarms.MOD_ID)
+public final class ShowcaseGameTests {
+    private static final ResourceLocation STRUCTURE = MaxtechFarms.id("empty_42x4x27");
+    private static final String NAME = "showcase_builds_and_clears";
+
+    private ShowcaseGameTests() {
+    }
+
+    @SubscribeEvent
+    static void registerFunctions(RegisterEvent event) {
+        event.register(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(NAME),
+                () -> ShowcaseGameTests::buildsAndClears);
+    }
+
+    @SubscribeEvent
+    static void register(RegisterGameTestsEvent event) {
+        // Its own batch: clearing every build in the level must not meet another test's showcase.
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(MaxtechFarms.id("showcase"));
+        event.registerTest(MaxtechFarms.id(NAME),
+                new FunctionGameTestInstance(
+                        ResourceKey.create(GameTestRegistries.TEST_FUNCTION, MaxtechFarms.id(NAME)),
+                        new TestData<>(environment, STRUCTURE, 600, 0, true)));
+    }
+
+    /** Collects what a command says: failures are the red messages. */
+    private static final class Messages implements CommandSource {
+        final List<String> successes = new ArrayList<>();
+        final List<String> failures = new ArrayList<>();
+
+        @Override
+        public void sendSystemMessage(Component message) {
+            // The server has no language: a translatable message is told by its key and first argument.
+            String text = message.getContents() instanceof TranslatableContents translatable
+                    && translatable.getArgs().length > 0
+                            ? translatable.getKey() + " " + argument(translatable.getArgs()[0])
+                            : message.getString();
+            (message.getStyle().getColor() == null ? successes : failures).add(text);
+        }
+
+        @Override
+        public boolean acceptsSuccess() {
+            return true;
+        }
+
+        @Override
+        public boolean acceptsFailure() {
+            return true;
+        }
+
+        @Override
+        public boolean shouldInformAdmins() {
+            return false;
+        }
+    }
+
+    private static String argument(Object arg) {
+        return arg instanceof Component component ? component.getString() : String.valueOf(arg);
+    }
+
+    private static int run(CommandDispatcher<CommandSourceStack> dispatcher, ServerLevel level, Vec3 at,
+            Messages messages, String command) {
+        CommandSourceStack source = new CommandSourceStack(messages, at, Vec2.ZERO, level, 4, "showcase_test",
+                Component.literal("showcase_test"), level.getServer(), null);
+        try {
+            return dispatcher.execute(command, source);
+        } catch (CommandSyntaxException e) {
+            throw new GameTestAssertException(command + ": " + e.getMessage());
+        }
+    }
+
+    private static BlockPos padOf(BlockPos origin, ShowcaseStation station) {
+        int i = List.of(ShowcaseStation.values()).indexOf(station);
+        return origin.offset(i % Showcase.ROW * Showcase.STEP, 0, i / Showcase.ROW * Showcase.STEP);
+    }
+
+    private static void buildsAndClears(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
+        dispatcher.register(ShowcaseCommand.build());
+        BlockPos feet = helper.absolutePos(new BlockPos(0, 1, 0));
+        Vec3 at = Vec3.atBottomCenterOf(feet);
+        BlockPos origin = ShowcaseCommand.origin(feet, false);
+        Messages listing = new Messages();
+        helper.assertValueEqual(run(dispatcher, level, at, listing, "maxtech_farms showcase list"),
+                ShowcaseStation.values().length, "stations listed");
+        for (ShowcaseStation station : ShowcaseStation.values()) {
+            helper.assertTrue(
+                    listing.successes.stream()
+                            .anyMatch(line -> line.equals(Showcase.Messages.STATION + " " + station.id())),
+                    "list names " + station.id() + ": " + listing.successes);
+        }
+        Messages building = new Messages();
+        helper.assertValueEqual(run(dispatcher, level, at, building, "maxtech_farms showcase"),
+                ShowcaseStation.values().length, "stations built");
+        helper.assertTrue(building.failures.isEmpty(), "builder warnings: " + building.failures);
+        BlockPos lab = padOf(origin, ShowcaseStation.LAB);
+        BlockPos media = padOf(origin, ShowcaseStation.MEDIA);
+        BlockPos upgrades = padOf(origin, ShowcaseStation.UPGRADES);
+        BlockPos drops = padOf(origin, ShowcaseStation.DROPS);
+        BlockPos xp = padOf(origin, ShowcaseStation.XP);
+        BlockPos sampler = padOf(origin, ShowcaseStation.SAMPLER);
+        helper.startSequence().thenWaitUntil(() -> {
+            // Every lab runs; the iron golem on basic medium is above it.
+            expect(helper, vat(helper, media.offset(4, 0, 3)), VatStatus.RUNNING, "cow on basic");
+            expect(helper, vat(helper, media.offset(8, 0, 3)), VatStatus.CLASS_TOO_HIGH, "iron golem on basic");
+            expect(helper, vat(helper, media.offset(4, 0, 7)), VatStatus.RUNNING, "enderman on enriched");
+            expect(helper, vat(helper, media.offset(8, 0, 7)), VatStatus.RUNNING, "iron golem on enriched");
+            expect(helper, vat(helper, media.offset(4, 0, 11)), VatStatus.RUNNING, "warden on advanced");
+            for (int x : new int[]{3, 5, 7, 9, 11}) {
+                expect(helper, vat(helper, upgrades.offset(x, 0, 4)), VatStatus.RUNNING, "upgrade vat " + x);
+            }
+            for (int x : new int[]{4, 8, 12}) {
+                expect(helper, vat(helper, upgrades.offset(x, 0, 10)), VatStatus.RUNNING, "rate vat " + x);
+            }
+            for (int z : new int[]{3, 7, 11}) {
+                expect(helper, vat(helper, drops.offset(4, 0, z)), VatStatus.RUNNING, "drop vat " + z);
+            }
+            expect(helper, vat(helper, xp.offset(6, 0, 5)), VatStatus.RUNNING, "xp vat");
+        }).thenExecute(() -> {
+            helper.assertTrue(vat(helper, upgrades.offset(5, 0, 4)).slots().stack(GelVatBlockEntity.UPGRADE_FIRST)
+                    .getItem() instanceof VatUpgradeItem, "the speed vat holds a card");
+            helper.assertTrue(
+                    vat(helper, drops.offset(4, 0, 3)).slots().stack(GelVatBlockEntity.UPGRADE_FIRST).isEmpty(),
+                    "the first wither skeleton vat has no card");
+            helper.assertFalse(
+                    vat(helper, drops.offset(4, 0, 7)).slots().stack(GelVatBlockEntity.UPGRADE_FIRST).isEmpty(),
+                    "the second one has the player-kill card");
+            helper.assertTrue(hub(helper, xp.offset(4, 0, 6)).storedXp() > 0, "the hub holds experience");
+            MixerBlockEntity refusing = mixer(helper, lab.offset(8, 0, 4));
+            helper.assertValueEqual(
+                    refusing.slots().insert(MixerBlockEntity.INPUT, new ItemStack(Items.ROTTEN_FLESH), true), 0,
+                    "rotten flesh into the mixer");
+            helper.assertTrue(refusing.slots().insert(MixerBlockEntity.INPUT, new ItemStack(Items.BONE_MEAL), true) > 0,
+                    "bone meal into the mixer");
+            helper.assertTrue(mixer(helper, lab.offset(4, 0, 4)).lab().isPresent(), "the mixer is in the lab");
+            helper.assertTrue(!level
+                    .getEntities((Entity) null, new AABB(sampler).expandTowards(15, 4, 15), e -> !(e instanceof Player))
+                    .isEmpty(), "mobs to scan");
+            helper.assertFalse(hub(helper, sampler.offset(10, 0, 4)).storage().sampler().isEmpty(),
+                    "a sampler charging in the hub");
+        }).thenExecute(() -> {
+            Messages clearing = new Messages();
+            helper.assertValueEqual(run(dispatcher, level, at, clearing, "maxtech_farms showcase clear"), 1,
+                    "builds cleared");
+            helper.assertTrue(level.getBlockState(media.offset(1, 0, 4)).isAir(), "the media pad's hub is gone");
+            helper.assertTrue(!level.getBlockState(media.offset(1, -1, 4)).isAir(), "the floor stays");
+            helper.assertTrue(level
+                    .getEntities((Entity) null, new AABB(sampler).expandTowards(15, 4, 15), e -> !(e instanceof Player))
+                    .isEmpty(), "mobs gone");
+            Messages again = new Messages();
+            run(dispatcher, level, at, again, "maxtech_farms showcase clear");
+            helper.assertFalse(again.failures.isEmpty(), "a second clear finds nothing");
+        }).thenSucceed();
+    }
+
+    private static void expect(GameTestHelper helper, GelVatBlockEntity vat, VatStatus status, String what) {
+        helper.assertValueEqual(VatStatus.of(vat), status, what);
+    }
+
+    private static GelVatBlockEntity vat(GameTestHelper helper, BlockPos pos) {
+        return entity(helper, pos, GelVatBlockEntity.class);
+    }
+
+    private static LabHubBlockEntity hub(GameTestHelper helper, BlockPos pos) {
+        return entity(helper, pos, LabHubBlockEntity.class);
+    }
+
+    private static MixerBlockEntity mixer(GameTestHelper helper, BlockPos pos) {
+        return entity(helper, pos, MixerBlockEntity.class);
+    }
+
+    private static <T> T entity(GameTestHelper helper, BlockPos pos, Class<T> type) {
+        Object entity = helper.getLevel().getBlockEntity(pos);
+        if (!type.isInstance(entity)) {
+            throw new GameTestAssertException("no " + type.getSimpleName() + " at " + pos.toShortString() + ": "
+                    + helper.getLevel().getBlockState(pos).getBlock());
+        }
+        return type.cast(entity);
+    }
+}

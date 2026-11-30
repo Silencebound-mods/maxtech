@@ -53,9 +53,10 @@ public final class StockPayloads {
             StockRule::redstone, ByteBufCodecs.BOOL, StockRule::switchedOff, StockRule::new);
 
     /**
-     * A rule's key as the tab sends it: items and fluids as stack keys until KindKey part d; a key of another kind goes
-     * as none, and {@link #edit} keeps it on the server: the tab never changes a key it cannot show (the keeper's own
-     * screen clears it).
+     * A rule's key as the tab sends it, both ways: items and fluids as stack keys, the only kinds a rule can request. A
+     * key of another kind (energy, or an unknown resource from a removed addon) goes as none, and {@link #edit} keeps
+     * it on the server, so the tab never changes a key it cannot show: such a rule can only be cleared from the stock
+     * keeper's own screen.
      */
     private static Optional<StackKey> wireKey(Optional<KindKey<?>> key) {
         return key.isPresent() && key.get().key() instanceof StackKey stack ? Optional.of(stack) : Optional.empty();

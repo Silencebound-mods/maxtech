@@ -5,7 +5,7 @@ import dev.silencebound.maxtech.lib.shim.saving.TagValueOutput;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.StorageDeviceBlockEntity;
 import dev.silencebound.maxtech.storage.terminal.NetworkTerminal;
@@ -123,7 +123,7 @@ public final class CraftingTerminalBlockEntity extends StorageDeviceBlockEntity 
     }
 
     @Override
-    public @Nullable StackKey key(int id) {
+    public @Nullable KindKey<?> key(int id) {
         return terminal.key(id);
     }
 
@@ -133,12 +133,12 @@ public final class CraftingTerminalBlockEntity extends StorageDeviceBlockEntity 
     }
 
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
         return terminal.insert(key, amount, transaction);
     }
 
     @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
         return terminal.extract(key, amount, transaction);
     }
 

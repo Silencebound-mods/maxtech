@@ -4,6 +4,7 @@ import dev.silencebound.maxtech.lib.api.carried.CarriedItems;
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.network.NetworkActor;
 import io.netty.buffer.ByteBuf;
@@ -128,7 +129,7 @@ public final class NetworkPick {
         long taken;
         UUID previous = NetworkActor.begin(player);
         try (Transaction transaction = Transaction.openRoot()) {
-            taken = source.extract(key, clone.getMaxStackSize(), transaction);
+            taken = source.extract(StorageKeys.of(key), clone.getMaxStackSize(), transaction);
             transaction.commit();
         } finally {
             NetworkActor.end(previous);

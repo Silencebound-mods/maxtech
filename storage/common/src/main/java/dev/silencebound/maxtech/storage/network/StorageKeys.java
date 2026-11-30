@@ -121,6 +121,14 @@ public final class StorageKeys {
         throw new IllegalArgumentException("Not an item or fluid key: " + key.kindId());
     }
 
+    /**
+     * The kind's own key inside {@code key} (an {@code ItemKey}, a {@code FluidKey}, ...), for matching on its type;
+     * null for null.
+     */
+    public static @Nullable Object inner(@Nullable KindKey<?> key) {
+        return key == null ? null : key.key();
+    }
+
     /** Whether {@code key} is a fluid: moves of it count in mB for energy, rates and batches. */
     public static boolean fluid(KindKey<?> key) {
         return key.kind() == ResourceKinds.FLUID;
