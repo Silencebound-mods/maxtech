@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.stock;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
@@ -12,6 +13,7 @@ import dev.silencebound.maxtech.storage.display.production.ProductionStats;
 import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.research.Research;
@@ -260,7 +262,8 @@ public final class StockKeeperWorker implements StorageTask, KeyListener {
     }
 
     @Override
-    public void keyChanged(StackKey key, long total) {
+    public void keyChanged(KindKey<?> changedKey, long total) {
+        StackKey key = StorageKeys.stack(changedKey);
         boolean changed = false;
         for (int i = 0; i < MAX_RULES; i++) {
             StockRule rule = rules[i];

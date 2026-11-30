@@ -1,12 +1,15 @@
 package dev.silencebound.maxtech.storage.research;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.storage.api.StorageDevice;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.network.NetworkObserver;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -92,8 +95,8 @@ final class NetworkResearch implements NetworkObserver {
     }
 
     @Override
-    public void keyChanged(StackKey key, long total, long delta) {
-        if (key instanceof ItemKey item) {
+    public void keyChanged(KindKey<?> key, long total, long delta) {
+        if (key.key() instanceof ItemKey item) {
             items += delta;
             for (int i = 0; i < filterCounters.length; i++) {
                 if (matches(i, item.item())) {
@@ -108,8 +111,9 @@ final class NetworkResearch implements NetworkObserver {
         if (current == null) {
             return;
         }
-        if (total == delta) {
-            Research.entered(server, current, key);
+        StackKey stack = StorageKeys.stack(key);
+        if (total == delta && stack != null) {
+            Research.entered(server, current, stack);
         }
         if (storeItems >= 0 && items > reportedItems) {
             reportedItems = items;
@@ -153,8 +157,8 @@ final class NetworkResearch implements NetworkObserver {
     }
 
     @Override
-    public void transferred(StackKey key, long amount) {
-        if (portsThroughput < 0 || key.kind() != StackKey.Kind.ITEM || !Research.active()) {
+    public void transferred(KindKey<?> key, long amount) {
+        if (portsThroughput < 0 || key.kind() != ResourceKinds.ITEM || !Research.active()) {
             return;
         }
         ResearchTeam current = team();

@@ -391,7 +391,7 @@ public final class LogicWorker
         }
 
         @Override
-        public void keyChanged(StackKey changed, long total) {
+        public void keyChanged(KindKey<?> changed, long total) {
             mark();
         }
 
@@ -1778,7 +1778,7 @@ public final class LogicWorker
             if (watch.item().isEmpty() || !(watch.item().get() instanceof LogicKey.Stack)) {
                 // Told about every key once, which covers the single items too: never per key as well, or a move
                 // would be told twice.
-                network.listenItemMoves(null, this);
+                network.listenItemMoves((KindKey<?>) null, this);
                 return;
             }
         }
@@ -2357,8 +2357,9 @@ public final class LogicWorker
     // ---- events (they only mark work and wake the task)
 
     @Override
-    public void keyChanged(StackKey key, long total) {
-        IntArrayList refs = keyRefs.get(key);
+    public void keyChanged(KindKey<?> changed, long total) {
+        StackKey key = StorageKeys.stack(changed);
+        IntArrayList refs = key == null ? null : keyRefs.get(key);
         if (refs == null) {
             return;
         }
@@ -2522,7 +2523,11 @@ public final class LogicWorker
      * fires on its graph's next run, with the amount. Walks only the item-moves watches; allocates nothing.
      */
     @Override
-    public void itemsMoved(StackKey key, long amount, @Nullable NetworkDevice by) {
+    public void itemsMoved(KindKey<?> moved, long amount, @Nullable NetworkDevice by) {
+        StackKey key = StorageKeys.stack(moved);
+        if (key == null) {
+            return;
+        }
         boolean any = false;
         for (int i = 0; i < moveRefs.size(); i++) {
             int ref = moveRefs.getInt(i);

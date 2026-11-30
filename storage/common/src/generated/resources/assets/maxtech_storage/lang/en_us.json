@@ -2504,6 +2504,7 @@
   "gui.maxtech_storage.research.unlocks": "Unlocks: %s",
   "gui.maxtech_storage.research.use_token": "Use a skip token",
   "gui.maxtech_storage.research.waiting": "Reading research...",
+  "gui.maxtech_storage.resource.unknown": "Unknown (%s)",
   "gui.maxtech_storage.security.add": "Add",
   "gui.maxtech_storage.security.add_hint": "Player name",
   "gui.maxtech_storage.security.everyone": "Everyone else",

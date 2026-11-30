@@ -57,7 +57,7 @@ final class StorageIndex implements StorageContents {
     /** Open terminals; usually empty, so a change costs one size check. */
     private final ObjectArrayList<ContentsWatcher> watchers = new ObjectArrayList<>();
     /** Key listeners by key; usually empty, so a change costs one empty check. */
-    private final Object2ObjectOpenHashMap<StackKey, ObjectArrayList<KeyListener>> keyListeners = new Object2ObjectOpenHashMap<>();
+    private final Object2ObjectOpenHashMap<KindKey<?>, ObjectArrayList<KeyListener>> keyListeners = new Object2ObjectOpenHashMap<>();
     /** The network's observer (research), told about every change with its delta; set once by the network. */
     @Nullable
     NetworkObserver observer;
@@ -169,15 +169,15 @@ final class StorageIndex implements StorageContents {
             return;
         }
         int id = intern(key);
-        StackKey stack = StorageKeys.stack(key);
+        KindKey<?> found = keys.key(id);
+        KindKey<?> interned = found == null ? key : found;
         long total = keys.add(id, delta);
-        if (total > 0 && total == delta && stack != null) {
-            KindKey<?> interned = keys.key(id);
+        if (total > 0 && total == delta) {
             if (appeared.size() >= APPEARED_LIMIT) {
                 appearedBase += appeared.size();
                 appeared.clear();
             }
-            appeared.add(interned == null ? key : interned);
+            appeared.add(interned);
         }
         if (key.kind() == ResourceKinds.FLUID) {
             fluidTotal += delta;
@@ -193,14 +193,14 @@ final class StorageIndex implements StorageContents {
         for (int i = 0; i < watchers.size(); i++) {
             watchers.get(i).changed(id, total);
         }
-        if (observer != null && stack != null) {
-            observer.keyChanged(stack, total, delta);
+        if (observer != null) {
+            observer.keyChanged(interned, total, delta);
         }
-        if (!keyListeners.isEmpty() && stack != null) {
-            ObjectArrayList<KeyListener> listening = keyListeners.get(stack);
+        if (!keyListeners.isEmpty()) {
+            ObjectArrayList<KeyListener> listening = keyListeners.get(interned);
             if (listening != null) {
                 for (int i = 0; i < listening.size(); i++) {
-                    listening.get(i).keyChanged(stack, total);
+                    listening.get(i).keyChanged(interned, total);
                 }
             }
         }
@@ -336,7 +336,7 @@ final class StorageIndex implements StorageContents {
     }
 
     /** Calls {@code listener} on every change of {@code key}'s total; see {@link KeyListener}. */
-    void listen(StackKey key, KeyListener listener) {
+    void listen(KindKey<?> key, KeyListener listener) {
         ObjectArrayList<KeyListener> listening = keyListeners.get(key);
         if (listening == null) {
             listening = new ObjectArrayList<>(1);
@@ -347,7 +347,7 @@ final class StorageIndex implements StorageContents {
 
     /** Removes one registration of {@code listener} for {@code key}. */
     @SuppressWarnings("ReferenceEquality") // listeners are compared by identity, as watchers are
-    void unlisten(StackKey key, KeyListener listener) {
+    void unlisten(KindKey<?> key, KeyListener listener) {
         ObjectArrayList<KeyListener> listening = keyListeners.get(key);
         if (listening == null) {
             return;

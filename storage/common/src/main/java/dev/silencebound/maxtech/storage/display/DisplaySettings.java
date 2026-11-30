@@ -2,11 +2,13 @@ package dev.silencebound.maxtech.storage.display;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.shim.misc.StreamCodecs;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.display.task.TaskBoardRef;
 import dev.silencebound.maxtech.storage.display.template.DisplayTemplate;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
@@ -26,7 +28,9 @@ import org.jspecify.annotations.Nullable;
  * What one wall screen shows and how: its mode, its source (with the key or tag a count reads), the time window of its
  * graphs, its accent colour and the rich text the {@link DisplaySourceKind#TEXT} source shows. Kept on every panel of
  * the wall and in the panel's item ({@code display_settings} component), so a broken panel or a split wall keeps them.
- * Out-of-range numbers are clamped, never refused, so an edited save or a forged payload cannot make a screen fail.
+ * Out-of-range numbers are clamped, never refused, so an edited save or a forged payload cannot make a screen fail. The
+ * counted key is a kind key; one saved before kind keys loads as its kind key, and one of a kind no loaded mod
+ * registers loads as an unknown resource that counts 0 and saves back unchanged (ADR-0017).
  *
  * @param windowSeconds
  *            seconds of history a graph shows; the client samples while the screen is in view
@@ -53,7 +57,7 @@ import org.jspecify.annotations.Nullable;
  *            (the display copier's pick mode), in the screen's own dimension; empty for the block behind. The server
  *            checks it on every read
  */
-public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<KindKey<?>> item,
         Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart, TaskBoardRef board,
         String list, StyleSettings style, String template, Optional<BlockPos> target) {
     /** Longest list code a screen keeps (about sixty entries); the screen shows {@link ScreenRows#MAX_ROWS} rows. */
@@ -71,7 +75,7 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
             .group(DisplayMode.CODEC.optionalFieldOf("mode", DisplayMode.VALUE).forGetter(DisplaySettings::mode),
                     DisplaySourceKind.CODEC.optionalFieldOf("source", DEFAULT.source())
                             .forGetter(DisplaySettings::source),
-                    StackKey.CODEC.optionalFieldOf("item").forGetter(DisplaySettings::item),
+                    StorageKeys.CODEC.optionalFieldOf("item").forGetter(DisplaySettings::item),
                     TagKey.codec(Registries.ITEM).optionalFieldOf("tag").forGetter(DisplaySettings::tag),
                     Codec.INT.optionalFieldOf("window", 60).forGetter(DisplaySettings::windowSeconds),
                     Codec.INT.optionalFieldOf("accent", 0).forGetter(DisplaySettings::accent),
@@ -88,7 +92,8 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     /** Everything but the target (a codec has twelve fields at most); {@link #STREAM_CODEC} adds it. */
     private static final StreamCodec<RegistryFriendlyByteBuf, DisplaySettings> BASE_STREAM_CODEC = StreamCodecs
             .composite(DisplayMode.STREAM_CODEC, DisplaySettings::mode, DisplaySourceKind.STREAM_CODEC,
-                    DisplaySettings::source, ByteBufCodecs.optional(StackKey.STREAM_CODEC), DisplaySettings::item,
+                    DisplaySettings::source, ByteBufCodecs.optional(KindKey.CLIENTBOUND_STREAM_CODEC),
+                    DisplaySettings::item,
                     ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC
                             .map(portId -> TagKey.create(Registries.ITEM, portId), TagKey::location)),
                     DisplaySettings::tag, ByteBufCodecs.VAR_INT, DisplaySettings::windowSeconds, ByteBufCodecs.VAR_INT,
@@ -113,7 +118,7 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     }
 
     /** Settings without a target. */
-    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<KindKey<?>> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart,
             TaskBoardRef board, String list, StyleSettings style, String template) {
         this(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style, template,
@@ -121,39 +126,39 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     }
 
     /** Settings without a template. */
-    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<KindKey<?>> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart,
             TaskBoardRef board, String list, StyleSettings style) {
         this(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, style, "");
     }
 
     /** Settings without text. */
-    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<KindKey<?>> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent) {
         this(mode, source, item, tag, windowSeconds, accent, "");
     }
 
     /** Settings without a chart. */
-    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<KindKey<?>> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text) {
         this(mode, source, item, tag, windowSeconds, accent, text, ChartSettings.DEFAULT);
     }
 
     /** Settings without a task board. */
-    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<KindKey<?>> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart) {
         this(mode, source, item, tag, windowSeconds, accent, text, chart, TaskBoardRef.DEFAULT, "");
     }
 
     /** Settings without a style. */
-    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<KindKey<?>> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart,
             TaskBoardRef board, String list) {
         this(mode, source, item, tag, windowSeconds, accent, text, chart, board, list, StyleSettings.DEFAULT, "");
     }
 
     /** Settings without a list. */
-    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<StackKey> item,
+    public DisplaySettings(DisplayMode mode, DisplaySourceKind source, Optional<KindKey<?>> item,
             Optional<TagKey<Item>> tag, int windowSeconds, int accent, String text, ChartSettings chart,
             TaskBoardRef board) {
         this(mode, source, item, tag, windowSeconds, accent, text, chart, board, "");
@@ -170,9 +175,14 @@ public record DisplaySettings(DisplayMode mode, DisplaySourceKind source, Option
     }
 
     /** These settings counting {@code item}, or nothing with null. */
-    public DisplaySettings withItem(@Nullable StackKey item) {
+    public DisplaySettings withItem(@Nullable KindKey<?> item) {
         return new DisplaySettings(mode, source, Optional.ofNullable(item), tag, windowSeconds, accent, text, chart,
                 board, list, style, template, target);
+    }
+
+    /** {@link #withItem(KindKey)} for a stack key; an adapter until KindKey part e. */
+    public DisplaySettings withItem(StackKey item) {
+        return withItem(StorageKeys.of(item));
     }
 
     /** These settings counting {@code tag}, or no tag with null. */

@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.history;
 
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.display.DisplayText;
 import dev.silencebound.maxtech.storage.logic.LogicCompiler;
 import dev.silencebound.maxtech.storage.logic.RuleCalls;
@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.logic.controller.LogicWorker;
 import dev.silencebound.maxtech.storage.network.DeviceLabel;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.sensor.SensorDevice;
 import dev.silencebound.maxtech.storage.sensor.SensorRef;
 import java.util.List;
@@ -51,7 +52,7 @@ public final class ChartValue {
     }
 
     private final Kind kind;
-    private final @Nullable StackKey key;
+    private final @Nullable KindKey<?> key;
     private final String label;
     private final String name;
     private final @Nullable SensorRef ref;
@@ -62,7 +63,8 @@ public final class ChartValue {
     private long cachedRevision = Long.MIN_VALUE;
     private int cachedGraph = -1;
 
-    private ChartValue(Kind kind, @Nullable StackKey key, String label, String name, @Nullable SensorRef ref, int pin) {
+    private ChartValue(Kind kind, @Nullable KindKey<?> key, String label, String name, @Nullable SensorRef ref,
+            int pin) {
         this.kind = kind;
         this.key = key;
         this.label = label;
@@ -98,13 +100,13 @@ public final class ChartValue {
                 Item item = DisplayText.item(rest);
                 yield item == null
                         ? Optional.empty()
-                        : Optional.of(new ChartValue(Kind.KEY, ItemKey.of(item), "", "", null, 0));
+                        : Optional.of(new ChartValue(Kind.KEY, StorageKeys.of(ItemKey.of(item)), "", "", null, 0));
             }
             case "fluid" -> {
                 Fluid fluid = fluid(rest);
                 yield fluid == null
                         ? Optional.empty()
-                        : Optional.of(new ChartValue(Kind.KEY, FluidKey.of(fluid), "", "", null, 0));
+                        : Optional.of(new ChartValue(Kind.KEY, StorageKeys.of(FluidKey.of(fluid)), "", "", null, 0));
             }
             case "sensor" -> {
                 Optional<DisplayText.SensorTarget> target = DisplayText.sensor(rest);
@@ -167,7 +169,7 @@ public final class ChartValue {
             case BYTES -> network.usedBytes();
             case ITEMS -> network.storedItems();
             case FLUIDS -> network.storedFluidMb();
-            case KEY -> key == null ? ValueRing.NO_VALUE : network.contents().amount(key);
+            case KEY -> key == null ? ValueRing.NO_VALUE : network.amount(key);
             case SENSOR -> sensor(network);
             case VARIABLE, PIN -> logic(network);
         };

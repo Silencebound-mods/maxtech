@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.controller.module;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.display.DisplayHistory;
 import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
@@ -37,7 +37,7 @@ public final class TelemetryDisplayHistory implements DisplayHistory {
         if (history == null || settings.source() != DisplaySourceKind.ITEM_COUNT) {
             return 0;
         }
-        StackKey key = settings.item().orElse(null);
+        KindKey<?> key = settings.item().orElse(null);
         if (key == null || !history.track(key)) {
             return 0;
         }
@@ -59,7 +59,7 @@ public final class TelemetryDisplayHistory implements DisplayHistory {
         int count = 0;
         switch (settings.source()) {
             case ITEM_COUNT -> {
-                StackKey key = settings.item().orElse(null);
+                KindKey<?> key = settings.item().orElse(null);
                 if (key == null) {
                     return;
                 }

@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.api.StorageContents;
 import dev.silencebound.maxtech.storage.api.StorageNetwork;
@@ -16,6 +16,7 @@ import dev.silencebound.maxtech.storage.network.DeviceLink;
 import dev.silencebound.maxtech.storage.network.KeyListener;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageTask;
 import dev.silencebound.maxtech.storage.network.StorageTransfer;
 import dev.silencebound.maxtech.storage.sensor.MachineReader;
@@ -98,7 +99,7 @@ public final class ScreenWorker
     }
 
     /** What one placeholder of a text screen reads. */
-    private record TextSlot(int kind, @Nullable StackKey key, int tag, String label, @Nullable SensorRef ref) {
+    private record TextSlot(int kind, @Nullable KindKey<?> key, int tag, String label, @Nullable SensorRef ref) {
         static final int NONE = 0;
         static final int ITEM = 1;
         static final int TAG = 2;
@@ -113,7 +114,7 @@ public final class ScreenWorker
     private long chunk;
     /** The players who see the chunk, kept up to date by {@link DisplayViewers} while started; empty otherwise. */
     private List<ServerPlayer> viewers = List.of();
-    private final ObjectArrayList<StackKey> listened = new ObjectArrayList<>();
+    private final ObjectArrayList<KindKey<?>> listened = new ObjectArrayList<>();
     private @Nullable NetworkState watched;
     /** The tags summed: the tag count's one tag, or a text's tag placeholders. */
     private final ObjectArrayList<TagKey<Item>> tags = new ObjectArrayList<>();
@@ -173,7 +174,7 @@ public final class ScreenWorker
     private int templateSends;
     private final TemplateReader.Wiring templateWiring = new TemplateReader.Wiring() {
         @Override
-        public void listen(StackKey key) {
+        public void listen(KindKey<?> key) {
             ScreenWorker.this.listen(key);
         }
 
@@ -385,7 +386,7 @@ public final class ScreenWorker
         }
     }
 
-    private void listen(StackKey key) {
+    private void listen(KindKey<?> key) {
         if (!listened.contains(key)) {
             listened.add(key);
             host.deviceLink().listen(key, this);
@@ -403,7 +404,7 @@ public final class ScreenWorker
                 Item item = target.isPresent() ? target.get().item() : null;
                 TagKey<Item> tag = target.isPresent() ? target.get().tag() : null;
                 if (item != null) {
-                    StackKey key = ItemKey.of(item);
+                    KindKey<?> key = StorageKeys.of(ItemKey.of(item));
                     listen(key);
                     slot = new TextSlot(TextSlot.ITEM, key, -1, "", null);
                 } else if (tag != null) {
@@ -558,7 +559,7 @@ public final class ScreenWorker
     }
 
     @Override
-    public void keyChanged(StackKey key, long total) {
+    public void keyChanged(KindKey<?> key, long total) {
         if (hasViewers()) {
             host.deviceLink().wake(this);
         }
@@ -919,8 +920,8 @@ public final class ScreenWorker
     private long value(NetworkState network, DisplaySettings settings) {
         return switch (settings.source()) {
             case ITEM_COUNT -> {
-                Optional<StackKey> item = settings.item();
-                yield item.isPresent() ? network.contents().amount(item.get()) : 0;
+                Optional<KindKey<?>> item = settings.item();
+                yield item.isPresent() ? network.amount(item.get()) : 0;
             }
             case TAG_COUNT -> tagTotals.length > 0 ? tagTotals[0] : 0;
             case THROUGHPUT, POWER_IN, POWER_OUT -> rate;
@@ -970,9 +971,9 @@ public final class ScreenWorker
     private void readText(NetworkState network) {
         for (int i = 0; i < textSlots.size(); i++) {
             TextSlot slot = textSlots.get(i);
-            StackKey key = slot.key();
+            KindKey<?> key = slot.key();
             textValues[i] = switch (slot.kind()) {
-                case TextSlot.ITEM -> key == null ? 0 : network.contents().amount(key);
+                case TextSlot.ITEM -> key == null ? 0 : network.amount(key);
                 case TextSlot.TAG -> slot.tag() < tagTotals.length ? tagTotals[slot.tag()] : 0;
                 case TextSlot.SENSOR -> sensorValue(network, slot);
                 default -> 0;

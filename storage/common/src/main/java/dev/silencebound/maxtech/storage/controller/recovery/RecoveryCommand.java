@@ -1,13 +1,15 @@
 package dev.silencebound.maxtech.storage.controller.recovery;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import dev.silencebound.maxtech.lib.api.resource.FluidKey;
+import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
+import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
 import dev.silencebound.maxtech.storage.crafting.job.JobToastPayload;
 import dev.silencebound.maxtech.storage.network.NetworkDevice;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.network.StorageNetworks;
 import dev.silencebound.maxtech.storage.registry.ModContent;
 import java.util.List;
@@ -73,10 +75,14 @@ public final class RecoveryCommand {
         source.sendSuccess(() -> Component.translatable(HEADER_KEY, at, rows.size()), false);
         for (int i = 0; i < rows.size(); i++) {
             RecoveryBin.Row row = rows.get(i);
-            String amount = row.key() instanceof FluidKey
+            String amount = StorageKeys.fluid(row.key())
                     ? InfoFormat.number(row.amount()) + " mB"
                     : InfoFormat.number(row.amount());
-            Component line = Component.translatable(ROW_KEY, i + 1, JobToastPayload.name(row.key()), amount,
+            StackKey stack = StorageKeys.stack(row.key());
+            Component name = stack != null
+                    ? JobToastPayload.name(stack)
+                    : Component.translatable(RecordTexts.UNKNOWN_KEY, row.key().kindId().toString());
+            Component line = Component.translatable(ROW_KEY, i + 1, name, amount,
                     RecoveryBin.duration(RecoveryBin.expiry(row) - now));
             source.sendSuccess(() -> line, false);
         }

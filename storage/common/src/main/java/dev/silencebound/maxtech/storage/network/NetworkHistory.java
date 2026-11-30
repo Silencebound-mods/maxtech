@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 
 /**
  * A network's recorded history (PRD 7.2; a controller's telemetry recorder keeps it): one sample every
@@ -57,14 +57,14 @@ public interface NetworkHistory {
      * already; returns false when the recorder already tracks its most keys (then nothing changes). A key nobody asks
      * for again (this or {@link #readKey}) for a while is released, so readers need not untrack it.
      */
-    boolean track(StackKey key);
+    boolean track(KindKey<?> key);
 
     /** Stops recording {@code key} at once and drops its history. */
-    void untrack(StackKey key);
+    void untrack(KindKey<?> key);
 
     /**
      * Copies {@code key}'s recorded amounts like {@link #read}; samples taken before it was tracked read as -1. Returns
      * 0 for a key nobody tracks. Counts as asking for the key, which keeps it tracked.
      */
-    int readKey(StackKey key, long[] out);
+    int readKey(KindKey<?> key, long[] out);
 }

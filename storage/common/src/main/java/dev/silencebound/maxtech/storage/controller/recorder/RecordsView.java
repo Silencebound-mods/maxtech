@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.controller.recorder;
 
 import com.mojang.authlib.GameProfile;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.analyzer.NetworkOverview;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
@@ -82,7 +82,7 @@ public record RecordsView(int flags, int page, Telemetry telemetry, Ledger ledge
      * One filter of the ledger: everyone summed ({@code player} null), automation ({@link LedgerBook#AUTOMATION}, empty
      * name) or one player, with its rows busiest first.
      */
-    public record LedgerView(@Nullable UUID player, String name, List<LedgerBook.Row<StackKey>> rows) {
+    public record LedgerView(@Nullable UUID player, String name, List<LedgerBook.Row<KindKey<?>>> rows) {
         /** The automation view. */
         public boolean automation() {
             return LedgerBook.AUTOMATION.equals(player);
@@ -243,8 +243,8 @@ public record RecordsView(int flags, int page, Telemetry telemetry, Ledger ledge
             }
             buffer.writeUtf(view.name(), NAME_LENGTH);
             buffer.writeVarInt(view.rows().size());
-            for (LedgerBook.Row<StackKey> row : view.rows()) {
-                StackKey.STREAM_CODEC.encode(buffer, row.key());
+            for (LedgerBook.Row<KindKey<?>> row : view.rows()) {
+                KindKey.CLIENTBOUND_STREAM_CODEC.encode(buffer, row.key());
                 buffer.writeVarLong(row.in());
                 buffer.writeVarLong(row.out());
             }
@@ -273,11 +273,11 @@ public record RecordsView(int flags, int page, Telemetry telemetry, Ledger ledge
             UUID player = buffer.readBoolean() ? buffer.readUUID() : null;
             String name = buffer.readUtf(NAME_LENGTH);
             int count = Math.min(buffer.readVarInt(), MAX_ROWS);
-            List<LedgerBook.Row<StackKey>> rows = new ArrayList<>(count);
+            List<LedgerBook.Row<KindKey<?>>> rows = new ArrayList<>(count);
             UUID label = player == null ? LedgerBook.AUTOMATION : player;
             for (int i = 0; i < count; i++) {
-                rows.add(new LedgerBook.Row<>(label, StackKey.STREAM_CODEC.decode(buffer), buffer.readVarLong(),
-                        buffer.readVarLong()));
+                rows.add(new LedgerBook.Row<>(label, KindKey.CLIENTBOUND_STREAM_CODEC.decode(buffer),
+                        buffer.readVarLong(), buffer.readVarLong()));
             }
             views.add(new LedgerView(player, name, List.copyOf(rows)));
         }

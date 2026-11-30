@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.top;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.WeakHashMap;
 import org.jspecify.annotations.Nullable;
@@ -48,8 +48,8 @@ public final class TopStored {
             passes++;
             size = network.topItems(ids, counts);
             for (int i = 0; i < size; i++) {
-                StackKey key = network.contents().key(ids[i]);
-                keys[i] = key instanceof ItemKey item ? item : null;
+                KindKey<?> key = network.kindKey(ids[i]);
+                keys[i] = key != null && key.key() instanceof ItemKey item ? item : null;
             }
         }
         return size;

@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Objects;
@@ -37,7 +38,7 @@ public final class DeviceLink {
     /** Every task scheduled for this device, in or out of a network. */
     final ObjectArrayList<TaskAdapter> tasks = new ObjectArrayList<>(1);
     /** Keys listened to, paired by index with {@link #listeners}; in or out of a network. */
-    final ObjectArrayList<StackKey> listenedKeys = new ObjectArrayList<>(0);
+    final ObjectArrayList<KindKey<?>> listenedKeys = new ObjectArrayList<>(0);
     final ObjectArrayList<KeyListener> listeners = new ObjectArrayList<>(0);
     private @Nullable LinkTransfer transfer;
     private DeviceLabel label = DeviceLabel.NONE;
@@ -389,7 +390,7 @@ public final class DeviceLink {
      */
     // Listeners are the device's own objects, compared by identity like tasks.
     @SuppressWarnings("ReferenceEquality")
-    public void listen(StackKey key, KeyListener listener) {
+    public void listen(KindKey<?> key, KeyListener listener) {
         for (int i = 0; i < listeners.size(); i++) {
             if (listeners.get(i) == listener && listenedKeys.get(i).equals(key)) {
                 return;
@@ -403,9 +404,14 @@ public final class DeviceLink {
         }
     }
 
+    /** {@link #listen(KindKey, KeyListener)} for a stack key; an adapter until KindKey part e. */
+    public void listen(StackKey key, KeyListener listener) {
+        listen(StorageKeys.of(key), listener);
+    }
+
     /** Stops calling {@code listener} for {@code key}; nothing happens if it was not listening. */
     @SuppressWarnings("ReferenceEquality") // as in listen
-    public void unlisten(StackKey key, KeyListener listener) {
+    public void unlisten(KindKey<?> key, KeyListener listener) {
         for (int i = listeners.size() - 1; i >= 0; i--) {
             if (listeners.get(i) == listener && listenedKeys.get(i).equals(key)) {
                 listeners.remove(i);
@@ -416,6 +422,11 @@ public final class DeviceLink {
                 }
             }
         }
+    }
+
+    /** {@link #unlisten(KindKey, KeyListener)} for a stack key; an adapter until KindKey part e. */
+    public void unlisten(StackKey key, KeyListener listener) {
+        unlisten(StorageKeys.of(key), listener);
     }
 
     // A task is the device's own object; scheduling the same one twice must find it, whatever its equals says.

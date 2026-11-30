@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 
 /**
  * Hears about one key's total in a device's network (PRD 7.2, Performance: listeners subscribe by key). A device
@@ -16,7 +16,8 @@ public interface KeyListener {
     /**
      * {@code key}'s total in the device's network is now {@code total}: after a committed change (a key appearing for
      * the first time included, and providers joining or leaving), or once for each listened key when the device joins a
-     * network (0 when the network holds none).
+     * network (0 when the network holds none). {@code key} is an item or fluid key: the index never counts unknown
+     * resources or energy (ADR-0017).
      */
-    void keyChanged(StackKey key, long total);
+    void keyChanged(KindKey<?> key, long total);
 }

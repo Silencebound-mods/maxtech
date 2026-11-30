@@ -1,12 +1,10 @@
 package dev.silencebound.maxtech.storage.controller.recorder.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.platform.Platform;
-import dev.silencebound.maxtech.lib.resource.StackKeys;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.storage.analyzer.AnalyzerTexts;
 import dev.silencebound.maxtech.storage.controller.module.AlarmSettings;
@@ -15,14 +13,15 @@ import dev.silencebound.maxtech.storage.controller.recorder.ControllerRecorders;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordTexts;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordsPayloads;
 import dev.silencebound.maxtech.storage.controller.recorder.RecordsView;
+import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
 import dev.silencebound.maxtech.storage.machine.client.AccentFrame;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.palette.StatusPalette;
 import dev.silencebound.maxtech.storage.terminal.AmountFormat;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -184,7 +183,7 @@ public final class RecordsPanel {
         RecordsView.LedgerView shown = views.get(ledgerView);
         AccentFrame.button(graphics, font, x, top, width, PAGE_HEIGHT, viewName(shown),
                 over(mouseX, mouseY, x, top, width, PAGE_HEIGHT), mouseX, mouseY);
-        List<LedgerBook.Row<StackKey>> rows = shown.rows();
+        List<LedgerBook.Row<KindKey<?>>> rows = shown.rows();
         AccentFrame.text(graphics, font,
                 Component.translatable(RecordTexts.LEDGER_HEADER, Integer.toString(ledger.days()),
                         Integer.toString(rows.size())),
@@ -198,18 +197,18 @@ public final class RecordsPanel {
         ledgerScroll = Math.clamp(ledgerScroll, 0, Math.max(0, rows.size() - LEDGER_ROWS));
         int right = x + width;
         for (int i = 0; i < LEDGER_ROWS && ledgerScroll + i < rows.size(); i++) {
-            LedgerBook.Row<StackKey> row = rows.get(ledgerScroll + i);
+            LedgerBook.Row<KindKey<?>> row = rows.get(ledgerScroll + i);
             int rowTop = listTop + i * LEDGER_ROW;
-            if (row.key() instanceof ItemKey item) {
+            if (row.key().key() instanceof ItemKey item) {
                 graphics.item(item.toStack(1), x, rowTop);
             }
             int textY = rowTop + 4;
-            boolean fluid = row.key() instanceof FluidKey;
+            boolean fluid = StorageKeys.fluid(row.key());
             Component in = Component.translatable(RecordTexts.LEDGER_IN, amount(row.in(), fluid));
             Component out = Component.translatable(RecordTexts.LEDGER_OUT, amount(row.out(), fluid));
             int outX = right - font.width(out);
             int inX = outX - 6 - font.width(in);
-            AccentFrame.text(graphics, font, Component.literal(name(row.key())), x + 20, textY, inX - (x + 20) - 4,
+            AccentFrame.text(graphics, font, KeyDisplay.name(row.key()), x + 20, textY, inX - (x + 20) - 4,
                     AccentFrame.TEXT, mouseX, mouseY);
             TextScale.text(graphics, font, in, inX, textY, AccentFrame.BAR_TOP, false);
             TextScale.text(graphics, font, out, outX, textY, AccentFrame.LABEL, false);
@@ -232,16 +231,6 @@ public final class RecordsPanel {
 
     private static String amount(long amount, boolean fluid) {
         return fluid ? AmountFormat.fluid(amount) : AmountFormat.compact(amount);
-    }
-
-    private static String name(StackKey key) {
-        return switch (key) {
-            case ItemKey item -> {
-                ItemStack stack = item.toStack(1);
-                yield stack.getHoverName().getString();
-            }
-            case FluidKey fluid -> StackKeys.toResource(fluid).getHoverName().getString();
-        };
     }
 
     private void alarms(GuiGraphicsExtractor graphics, Font font, RecordsView view, int top, int mouseX, int mouseY) {

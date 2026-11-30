@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.condition;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
@@ -529,7 +530,7 @@ public final class ConditionWorker implements StorageTask, KeyListener, EnergyWa
     }
 
     @Override
-    public void keyChanged(StackKey key, long total) {
+    public void keyChanged(KindKey<?> key, long total) {
         switch (settings.type()) {
             case ITEM_COUNT -> sideSeen(total);
             // Only a step finishing can turn it off here; a job starting comes through jobChanged.

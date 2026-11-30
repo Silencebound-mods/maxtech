@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.template;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmCenter;
 import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.storage.display.ScreenRows;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
 import dev.silencebound.maxtech.storage.display.top.TopStored;
 import dev.silencebound.maxtech.storage.network.NetworkState;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -38,14 +39,14 @@ public final class TemplateReader {
     /** How the screen hooks the slots up. */
     public interface Wiring {
         /** Wake the screen when {@code key}'s count changes. */
-        void listen(StackKey key);
+        void listen(KindKey<?> key);
 
         /** Sum {@code tag} over the network; returns its index into the tag totals {@link #read} gets. */
         int tag(TagKey<Item> tag);
     }
 
     private final DisplayTemplate.Slot[] slots;
-    private final @Nullable StackKey[] keys;
+    private final @Nullable KindKey<?>[] keys;
     private final int[] tags;
     private final @Nullable RateWindow[] windows;
     private final long[] values;
@@ -71,7 +72,7 @@ public final class TemplateReader {
     public TemplateReader(List<DisplayTemplate.Slot> list, Wiring wiring) {
         int size = list.size();
         slots = list.toArray(new DisplayTemplate.Slot[0]);
-        keys = new StackKey[size];
+        keys = new KindKey<?>[size];
         tags = new int[size];
         windows = new RateWindow[size];
         values = new long[size];
@@ -100,7 +101,7 @@ public final class TemplateReader {
             } else {
                 Item item = Templates.item(slot.target());
                 if (item != null) {
-                    StackKey key = ItemKey.of(item);
+                    KindKey<?> key = StorageKeys.of(ItemKey.of(item));
                     keys[i] = key;
                     items[i] = item;
                     if (slot.kind() == DisplayTemplate.Kind.COUNT) {
@@ -228,9 +229,9 @@ public final class TemplateReader {
     }
 
     private long amount(NetworkState network, int slot, long[] tagTotals) {
-        StackKey key = keys[slot];
+        KindKey<?> key = keys[slot];
         if (key != null) {
-            return network.contents().amount(key);
+            return network.amount(key);
         }
         int tag = tags[slot];
         return tag >= 0 && tag < tagTotals.length ? tagTotals[tag] : 0;

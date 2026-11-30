@@ -76,7 +76,7 @@ public final class OperationMoves<K> {
             if (keys[i] instanceof KindKey<?> key) {
                 network.transferred(key, amounts[i]);
             } else if (keys[i] instanceof StackKey key) {
-                network.transferred(key, amounts[i]);
+                network.transferred(network.kindKey(key), amounts[i]);
             }
         }
     }

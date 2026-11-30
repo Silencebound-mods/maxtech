@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.network;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 
 /**
  * Follows one network for the systems that count what networks do (research tasks and discovery, PRD 7.2), from the
@@ -14,13 +14,13 @@ public interface NetworkObserver {
      * leaving (merges, splits, drives loading) report their contents this way too, so a running sum over the deltas
      * always equals the network's contents.
      */
-    void keyChanged(StackKey key, long total, long delta);
+    void keyChanged(KindKey<?> key, long total, long delta);
 
     /** A device joined or left, or the network's status or power changed. */
     void devicesChanged();
 
     /** A device of the network moved {@code amount} of {@code key} between the network and an inventory, committed. */
-    void transferred(StackKey key, long amount);
+    void transferred(KindKey<?> key, long amount);
 
     /**
      * A cell in one of the network's drives is now {@code percent} (0 to 100, rounded down) full after a committed

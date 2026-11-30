@@ -2,6 +2,7 @@ package dev.silencebound.maxtech.storage.neoforge.gametest;
 
 import com.mojang.logging.LogUtils;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.neoforge.api.perf.PerfBudget;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -96,7 +97,7 @@ public final class DisplayTemplatePerfGameTests {
                     List<TagKey<Item>> tags = new ArrayList<>();
                     TemplateReader reader = new TemplateReader(template, new TemplateReader.Wiring() {
                         @Override
-                        public void listen(StackKey key) {
+                        public void listen(KindKey<?> key) {
                         }
 
                         @Override

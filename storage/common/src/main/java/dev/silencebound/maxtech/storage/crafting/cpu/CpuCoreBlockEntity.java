@@ -3,6 +3,7 @@ package dev.silencebound.maxtech.storage.crafting.cpu;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.info.InfoFormat;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
@@ -275,7 +276,7 @@ public final class CpuCoreBlockEntity extends StorageDeviceBlockEntity implement
         wake(task);
     }
 
-    private void missingChanged(StackKey key, long total) {
+    private void missingChanged(KindKey<?> key, long total) {
         if (total > 0) {
             resumeCheck = true;
             wake(task);

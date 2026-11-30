@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.display.template;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.display.DisplayMode;
@@ -112,11 +112,11 @@ public final class Templates {
     private static String count(DisplaySettings settings, Words words) {
         String target;
         String name;
-        Optional<StackKey> key = settings.item();
+        Optional<KindKey<?>> key = settings.item();
         if (settings.source() == DisplaySourceKind.TAG_COUNT && settings.tag().isPresent()) {
             target = "#" + settings.tag().get().location();
             name = target;
-        } else if (key.isPresent() && key.get() instanceof ItemKey item) {
+        } else if (key.isPresent() && key.get().key() instanceof ItemKey item) {
             target = BuiltInRegistries.ITEM.getKey(item.item()).toString();
             name = words.item(target);
         } else {

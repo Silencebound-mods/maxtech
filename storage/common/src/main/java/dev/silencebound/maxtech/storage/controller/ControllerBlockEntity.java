@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoSink;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.config.ServerConfig;
 import dev.silencebound.maxtech.lib.api.energy.EnergyEndpoint;
@@ -496,7 +496,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
             if (!(server.getBlockEntity(BlockPos.of(positions.getLong(i))) instanceof ExpansionBlockEntity expansion)) {
                 continue;
             }
-            LedgerBook<StackKey> book = expansion.takeOldLedger();
+            LedgerBook<KindKey<?>> book = expansion.takeOldLedger();
             if (book != null) {
                 recorders.ledger().merge(book);
             }
@@ -920,7 +920,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
 
     /** Keeps what void overflow or a destroyed cell lost in the recovery bin; marks the block changed once per save. */
     @Override
-    public void voided(StackKey key, long amount) {
+    public void voided(KindKey<?> key, long amount) {
         if (level instanceof ServerLevel server && recovery.add(key, amount, server.getGameTime())) {
             setChanged();
         }
@@ -2002,7 +2002,7 @@ public final class ControllerBlockEntity extends StorageDeviceBlockEntity implem
                     InfoFormat.number(recording.capacity()), InfoFormat.number(recording.sampleTicks() / 20)));
         }
         if (request.detail() == BlockInfoRequest.Detail.FULL && StorageServerConfig.RECORD_LEDGER.getAsBoolean()) {
-            LedgerBook<StackKey> book = recorders.ledger().book();
+            LedgerBook<KindKey<?>> book = recorders.ledger().book();
             sink.line(Component.translatable(RecordTexts.LEDGER_INFO, InfoFormat.number(book.rows()),
                     InfoFormat.number(StorageServerConfig.LEDGER_MAX_ROWS.getAsInt()), InfoFormat.number(book.days())));
         }

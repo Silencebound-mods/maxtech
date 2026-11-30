@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.controller.module;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.NetworkHistory;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 
@@ -21,7 +21,7 @@ public final class TelemetryRecorder implements NetworkHistory {
     private static final int SERIES = Series.values().length;
 
     private final int sampleTicks;
-    private final HistoryRings<StackKey> rings;
+    private final HistoryRings<KindKey<?>> rings;
     private long lastTime = Long.MIN_VALUE;
     private long taken;
     private long lastOperations = -1;
@@ -75,9 +75,9 @@ public final class TelemetryRecorder implements NetworkHistory {
         rings.put(index(Series.USED_BYTES), network.usedBytes());
         rings.put(index(Series.TOTAL_BYTES), network.totalBytes());
         for (int slot = 0; slot < rings.maxKeys(); slot++) {
-            StackKey key = rings.keyAt(slot);
+            KindKey<?> key = rings.keyAt(slot);
             if (key != null) {
-                rings.putKey(slot, network.contents().amount(key));
+                rings.putKey(slot, network.amount(key));
             }
         }
         rings.advance();
@@ -116,17 +116,17 @@ public final class TelemetryRecorder implements NetworkHistory {
     }
 
     @Override
-    public boolean track(StackKey key) {
+    public boolean track(KindKey<?> key) {
         return rings.track(key);
     }
 
     @Override
-    public void untrack(StackKey key) {
+    public void untrack(KindKey<?> key) {
         rings.untrack(key);
     }
 
     @Override
-    public int readKey(StackKey key, long[] out) {
+    public int readKey(KindKey<?> key, long[] out) {
         return rings.readKey(key, out);
     }
 

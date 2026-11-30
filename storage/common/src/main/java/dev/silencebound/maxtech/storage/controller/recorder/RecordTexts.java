@@ -28,6 +28,8 @@ public final class RecordTexts {
     public static final String LEDGER_IN = GUI + "ledger.in";
     public static final String LEDGER_OUT = GUI + "ledger.out";
     public static final String LEDGER_UNRECORDED = GUI + "ledger.unrecorded";
+    /** The name of a kept resource whose mod is missing, with its kind id; the ledger and the recovery bin show it. */
+    public static final String UNKNOWN_KEY = GUI + "resource.unknown";
     public static final String LEDGER_EVERYONE = GUI + "ledger.everyone";
     public static final String LEDGER_AUTOMATION = GUI + "ledger.automation";
     public static final String LEDGER_INFO = "info." + MaxtechStorage.MOD_ID + ".ledger.rows";
@@ -66,6 +68,7 @@ public final class RecordTexts {
 
         ModContent.CONTENT.translation(LEDGER_HEADER, "Last %s days: %s kinds moved");
         ModContent.CONTENT.translation(LEDGER_EMPTY, "Nothing went in or out yet");
+        ModContent.CONTENT.translation(UNKNOWN_KEY, "Unknown (%s)");
         ModContent.CONTENT.translation(LEDGER_IN, "+%s");
         ModContent.CONTENT.translation(LEDGER_OUT, "-%s");
         ModContent.CONTENT.translation(LEDGER_UNRECORDED, "%s changes found no room in the ledger");
