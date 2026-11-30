@@ -1,11 +1,15 @@
 package dev.silencebound.maxtech.storage.display.client;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.crafting.client.KeyDisplay;
+import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import java.util.Optional;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.LayoutCheck.Box;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
-import dev.silencebound.maxtech.storage.condition.ConditionMenu;
 import dev.silencebound.maxtech.storage.controller.alarm.AlarmTexts;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.display.DisplayChartSave;
@@ -442,6 +446,11 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
             }
         }
         if (view == View.SETTINGS) {
+            // The ghost slot holds items only: another kind's counted key is drawn over it.
+            Optional<KindKey<?>> counted = current().item();
+            if (!custom() && counted.isPresent() && !(counted.get().key() instanceof ItemKey)) {
+                KeyDisplay.draw(graphics, counted.get(), leftPos + DisplayMenu.SLOT_X, topPos + DisplayMenu.SLOT_Y);
+            }
             extractPreview(graphics);
             // The accent swatch inside the colour button.
             int colour = 0xFF000000
@@ -530,9 +539,8 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
     private Component subject() {
         ItemStack item = menu.countedItem();
         return switch (menu.source()) {
-            case ITEM_COUNT ->
-                item.isEmpty() ? Component.translatable(DisplayContent.NOTHING_KEY) : item.getHoverName();
-            case TAG_COUNT -> tagName(item);
+            case ITEM_COUNT -> counted(item);
+            case TAG_COUNT -> tagName();
             case LOGIC_NOTICES -> Component.translatable(DisplayContent.NOTICES_HINT_KEY);
             case TEXT -> Component.translatable(DisplayContent.TEXT_HINT_KEY);
             case TASK_BOARD -> Component.translatable(TaskTexts.HINT);
@@ -551,10 +559,23 @@ public final class DisplayScreen extends DeviceScreen<DisplayMenu> {
         };
     }
 
-    private Component tagName(ItemStack item) {
-        List<TagKey<Item>> tags = ConditionMenu.tags(item.getItem());
+    /** The counted key's name: the ghost slot's item, or a key of another kind from the settings. */
+    private Component counted(ItemStack item) {
+        if (!item.isEmpty()) {
+            return item.getHoverName();
+        }
+        Optional<KindKey<?>> key = current().item();
+        return key.isEmpty() || key.get().key() instanceof ItemKey
+                ? Component.translatable(DisplayContent.NOTHING_KEY)
+                : KeyDisplay.name(key.get());
+    }
+
+    private Component tagName() {
+        ItemStack item = menu.countedItem();
+        Optional<KindKey<?>> key = item.isEmpty() ? current().item() : Optional.of(StorageKeys.of(ItemKey.of(item)));
+        List<TagKey<Item>> tags = key.isEmpty() ? List.of() : DisplayMenu.tags(key.get());
         int index = menu.tagIndex();
-        return item.isEmpty() || index < 0 || index >= tags.size()
+        return index < 0 || index >= tags.size()
                 ? Component.translatable(DisplayContent.NOTHING_KEY)
                 : Component.literal("#" + tags.get(index).location());
     }

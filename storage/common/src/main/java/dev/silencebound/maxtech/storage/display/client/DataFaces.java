@@ -434,8 +434,8 @@ final class DataFaces {
         } else if (view.status() == DisplayUpdate.NO_DATA) {
             text = "";
         } else {
-            text = Component.translatable(source.translationKey()).getString() + ": "
-                    + Component.translatable(source.unitKey(), AmountFormat.compact(view.value())).getString();
+            text = Component.translatable(source.translationKey()).getString() + ": " + Component
+                    .translatable(ScreenPainter.unitKey(settings), AmountFormat.compact(view.value())).getString();
         }
         return text.isBlank() ? Component.translatable(StyleTexts.TICKER_EMPTY).getString() : text;
     }

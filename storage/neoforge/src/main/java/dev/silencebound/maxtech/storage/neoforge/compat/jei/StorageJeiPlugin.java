@@ -1,8 +1,5 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.jei;
 
-import net.minecraft.world.item.ItemStack;
-import dev.silencebound.maxtech.storage.cell.CellContent;
-import mezz.jei.api.constants.VanillaTypes;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.storage.crafting.crafter.CrafterContent;
@@ -10,6 +7,7 @@ import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.ClientStorageRecipes;
 import dev.silencebound.maxtech.storage.neoforge.compat.viewer.StorageRecipeViews;
 import dev.silencebound.maxtech.storage.board.client.BoardScreen;
+import dev.silencebound.maxtech.storage.cell.CellContent;
 import dev.silencebound.maxtech.storage.devicetab.client.DeviceScreen;
 import dev.silencebound.maxtech.storage.port.client.PortScreen;
 import dev.silencebound.maxtech.storage.label.client.LabelTab;
@@ -25,6 +23,7 @@ import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
@@ -35,6 +34,7 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
 

@@ -1735,3 +1735,11 @@ The 26.1 sections below hold for 1.21.1 except for these points.
   component is the `KindKey` (saved with `KindKey.CODEC`, synced with the clientbound stream codec), so filter slots,
   item components, blueprints and vanilla slot sync stay item stacks. A test kind's container store kept by stack
   identity (`KindTestContent.store`) is only seen on that stack object: read a stack of one as it is, never a copy.
+- Kind icons in the world (verified 2026-11-30 in the 21.1.268 sources jar; the drawing not yet seen in a running client):
+  `RenderType.text(ResourceLocation)` (NeoForge's `NeoForgeRenderTypes.getText`) is `POSITION_COLOR_TEX_LIGHTMAP`,
+  translucent, with back-face culling on, so a quad needs `addVertex(pose, x, y, z).setColor(argb).setUv(u, v).setLight(l)`
+  wound counter-clockwise as the viewer sees it; `display.client.KindSprite` draws a `ResourceLook` sprite that way
+  (the atlas is `sprite.atlasLocation()`). The 1.21.1 `SubmitNodeCollector` shim renders a custom geometry submission at
+  once, so one reused renderer object per icon is safe. A kind key by registry id (`network.KindPicks.byId`): parse
+  `{"kind": <kind>, "id": <id>}` (a `MapCodec` kind such as Mekanism's chemicals) or `"value"` (a plain `Codec` kind)
+  with `KindKey.CODEC` and check `KindDescriptions.id(key)` equals the id (by the `mekanism_kind_ids_resolve` GameTest).

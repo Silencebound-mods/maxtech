@@ -1,5 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.client;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.storage.display.client.KindSprite;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.silencebound.maxtech.storage.display.DisplayWalls;
@@ -92,7 +95,11 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
         long value;
         long max;
         boolean hasIcon;
+        /** The icon is {@link #sprite}, the resource of another kind than items; its amount counts like a fluid's. */
+        boolean other;
+        boolean otherFluid;
         final ItemStackRenderState icon = new ItemStackRenderState();
+        final KindSprite sprite = new KindSprite();
         final Bar bar = new Bar();
     }
 
@@ -114,8 +121,13 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
         state.value = view.value();
         state.max = view.max();
         Optional<Item> item = settings.item();
-        state.hasIcon = settings.mode() == LabelMode.ITEM && item.isPresent();
-        if (state.hasIcon && item.isPresent()) {
+        Optional<KindKey<?>> other = settings.other();
+        state.other = settings.mode() == LabelMode.ITEM && item.isEmpty() && other.isPresent();
+        state.otherFluid = state.other && StorageKeys.countsLikeFluid(other.get().kind());
+        state.hasIcon = settings.mode() == LabelMode.ITEM && (item.isPresent() || state.other);
+        if (state.other && other.isPresent()) {
+            state.sprite.set(other.get());
+        } else if (state.hasIcon && item.isPresent()) {
 
             ItemStackRenderState.updateForTopItem(state.icon, icon(view, item.get()), ItemDisplayContext.GUI,
                     label.getLevel(), null, 0);
@@ -162,7 +174,9 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
 
     private void item(State state, PoseStack pose, SubmitNodeCollector collector) {
         float size = HEIGHT - 2 * MARGIN - 0.06F;
-        if (state.hasIcon) {
+        if (state.other) {
+            state.sprite.submit(pose, collector, MARGIN, HEIGHT / 2 - size / 2, size, 0.01F, LightTexture.FULL_BRIGHT);
+        } else if (state.hasIcon) {
             pose.pushPose();
             pose.translate(MARGIN + size / 2, HEIGHT / 2, 0.01F);
             // Flat on the plate: the GUI model's depth squashed to a twentieth.
@@ -171,7 +185,8 @@ final class SmartLabelRenderer implements BlockEntityRenderer<SmartLabelBlockEnt
             pose.popPose();
         }
         float left = MARGIN + size + 0.03F;
-        FormattedCharSequence count = FormattedCharSequence.forward(AmountFormat.compact(state.value), Style.EMPTY);
+        FormattedCharSequence count = FormattedCharSequence.forward(
+                state.otherFluid ? AmountFormat.fluid(state.value) : AmountFormat.compact(state.value), Style.EMPTY);
         text(pose, collector, count, (left + WIDTH - MARGIN) / 2, HEIGHT / 2 - 0.07F, 0.14F, ACCENT, true);
     }
 

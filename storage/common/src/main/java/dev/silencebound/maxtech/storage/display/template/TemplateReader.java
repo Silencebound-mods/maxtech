@@ -99,11 +99,10 @@ public final class TemplateReader {
                     tags[i] = wiring.tag(TagKey.create(Registries.ITEM, id));
                 }
             } else {
-                Item item = Templates.item(slot.target());
-                if (item != null) {
-                    KindKey<?> key = StorageKeys.of(ItemKey.of(item));
+                KindKey<?> key = Templates.key(slot.target());
+                if (key != null) {
                     keys[i] = key;
-                    items[i] = item;
+                    items[i] = key.key() instanceof ItemKey item ? item.item() : null;
                     if (slot.kind() == DisplayTemplate.Kind.COUNT) {
                         wiring.listen(key);
                     }
@@ -219,7 +218,7 @@ public final class TemplateReader {
                             : (eta < 0 ? -eta : NONE);
                 }
                 case JOBS_RUNNING -> running(jobs);
-                case JOB_PROGRESS -> progress(network, jobs, items[i]);
+                case JOB_PROGRESS -> progress(network, jobs, items[i], items[i] == null ? keys[i] : null);
                 case ALARMS -> {
                     AlarmCenter center = AlarmCenter.of(network);
                     yield center == null ? 0 : center.activeCount();
@@ -247,13 +246,19 @@ public final class TemplateReader {
         return count;
     }
 
-    /** Percent done of the newest unfinished job for {@code item}; {@link #NONE} without one. */
-    private static long progress(NetworkState network, List<CraftingJob> jobs, @Nullable Item item) {
+    /**
+     * Percent done of the newest unfinished job for {@code item} (any components), or else for {@code other}, a key of
+     * another kind; {@link #NONE} without one.
+     */
+    private static long progress(NetworkState network, List<CraftingJob> jobs, @Nullable Item item,
+            @Nullable KindKey<?> other) {
         CraftingJob newest = null;
         for (int i = 0; i < jobs.size(); i++) {
             CraftingJob job = jobs.get(i);
-            if (item != null && job.key().key() instanceof ItemKey key && key.item().equals(item)
-                    && (newest == null || job.created() > newest.created())) {
+            boolean wanted = item != null
+                    ? job.key().key() instanceof ItemKey key && key.item().equals(item)
+                    : other != null && job.key().equals(other);
+            if (wanted && (newest == null || job.created() > newest.created())) {
                 newest = job;
             }
         }

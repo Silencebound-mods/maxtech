@@ -1,5 +1,10 @@
 package dev.silencebound.maxtech.storage.display;
 
+import net.minecraft.resources.ResourceLocation;
+import java.util.function.Predicate;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
+import dev.silencebound.maxtech.lib.api.resource.KindTags;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.text.RichText;
@@ -125,6 +130,12 @@ public final class ScreenWorker
     private final Int2IntOpenHashMap tagMembers = new Int2IntOpenHashMap();
     private final Int2LongOpenHashMap tagCounts = new Int2LongOpenHashMap();
     private long[] tagTotals = new long[0];
+    /**
+     * A tag count of another kind than items (a fluid's or a chemical's tag, by the kind of the counted key): the kind
+     * and its test of the one tag; null for item tags.
+     */
+    private @Nullable ResourceKind<?> tagKind;
+    private @Nullable Predicate<Object> tagTest;
     /** A tag count's held members changed (one went to or from zero) since they were last read for sending. */
     private boolean heldDirty = true;
     private @Nullable List<Item> sentHeld;
@@ -376,6 +387,11 @@ public final class ScreenWorker
         }
         if (settings.source() == DisplaySourceKind.TAG_COUNT && settings.tag().isPresent()) {
             tags.add(settings.tag().get());
+            ResourceKind<?> kind = settings.item().isPresent() ? settings.item().get().kind() : ResourceKinds.ITEM;
+            if (kind != ResourceKinds.ITEM) {
+                tagKind = kind;
+                tagTest = kindTag(kind, settings.tag().get().location());
+            }
         }
         if (settings.source() == DisplaySourceKind.TEXT) {
             resolveText(settings.text());
@@ -403,8 +419,7 @@ public final class ScreenWorker
         if (widget == null) {
             return null;
         }
-        Item item = Templates.item(widget.item());
-        KindKey<?> wanted = item == null ? null : StorageKeys.of(ItemKey.of(item));
+        KindKey<?> wanted = Templates.key(widget.item());
         return new CraftingDetailFeed(this,
                 widget.kind() == LayoutScript.Kind.BLOCKERS ? CraftingDetail.View.BLOCKERS : CraftingDetail.View.STEPS,
                 wanted);
@@ -427,8 +442,9 @@ public final class ScreenWorker
                 Optional<DisplayText.CountTarget> target = DisplayText.count(value.argument());
                 Item item = target.isPresent() ? target.get().item() : null;
                 TagKey<Item> tag = target.isPresent() ? target.get().tag() : null;
-                if (item != null) {
-                    KindKey<?> key = StorageKeys.of(ItemKey.of(item));
+                KindKey<?> other = target.isPresent() ? target.get().other() : null;
+                KindKey<?> key = item != null ? StorageKeys.of(ItemKey.of(item)) : other;
+                if (key != null) {
                     listen(key);
                     slot = new TextSlot(TextSlot.ITEM, key, -1, "", null);
                 } else if (tag != null) {
@@ -461,6 +477,8 @@ public final class ScreenWorker
         listened.clear();
         unwatchTag();
         tags.clear();
+        tagKind = null;
+        tagTest = null;
         textSlots.clear();
         textValues = new long[0];
         textSampled = false;
@@ -510,6 +528,13 @@ public final class ScreenWorker
         }
     }
 
+    /** The test of {@code kind}'s tag {@code tag} (Lib's {@link KindTags}); one that matches nothing without tags. */
+    @SuppressWarnings("unchecked") // the test only ever sees keys of its own kind (count checks the kind first)
+    private static Predicate<Object> kindTag(ResourceKind<?> kind, ResourceLocation tag) {
+        Optional<? extends Predicate<?>> test = KindTags.test(kind, tag);
+        return test.isPresent() ? (Predicate<Object>) test.get() : key -> false;
+    }
+
     /** Starts summing the tags over {@code network}'s totals: one walk over the totals, then per change. */
     private void watchTag(@Nullable NetworkState network) {
         tagMembers.clear();
@@ -539,7 +564,13 @@ public final class ScreenWorker
         int member = tagMembers.get(id);
         if (member == 0) {
             member = KNOWN;
-            if (StorageKeys.inner(network.kindKey(id)) instanceof ItemKey item) {
+            KindKey<?> key = network.kindKey(id);
+            Predicate<Object> test = tagTest;
+            if (test != null) {
+                if (key != null && key.kind() == tagKind && test.test(key.key())) {
+                    member |= 1;
+                }
+            } else if (StorageKeys.inner(key) instanceof ItemKey item) {
                 for (int t = 0; t < tags.size(); t++) {
                     if (item.item().builtInRegistryHolder().is(tags.get(t))) {
                         member |= 1 << t;

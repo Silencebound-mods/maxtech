@@ -81,12 +81,13 @@ final class StyleFaces {
             long value, long reference, long first, int generation) {
         long delta = value - first;
         long key = value * 31 + reference * 17 + delta * 13 + view.samples();
-        int tag = source.id() * 16 + mode.id();
+        int tag = source.id() * 16 + mode.id() + ScreenPainter.unitTag(settings);
         if (view.cachedText(key, tag, generation) instanceof Face cached) {
             return cached;
         }
         String compact = AmountFormat.compact(value);
-        FormattedCharSequence unit = Component.translatable(source.unitKey(), compact).getVisualOrderText();
+        FormattedCharSequence unit = Component.translatable(ScreenPainter.unitKey(settings), compact)
+                .getVisualOrderText();
         FormattedCharSequence empty = FormattedCharSequence.EMPTY;
         String percent = Long.toString(Math.round(DisplayStyles.fraction(value, reference) * 100));
         Face face = switch (mode) {

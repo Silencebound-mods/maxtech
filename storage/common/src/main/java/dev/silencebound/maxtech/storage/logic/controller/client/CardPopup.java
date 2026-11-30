@@ -324,7 +324,7 @@ final class CardPopup {
                 if (over) {
                     graphics.fill(ix, iy, ix + ICON, iy + ICON, HOVER);
                 }
-                graphics.item(LogicEditorScreen.icon(key), ix + 1, iy + 1);
+                LogicEditorScreen.drawKey(graphics, key, LogicEditorScreen.icon(key), ix + 1, iy + 1);
                 hits.add(new Hit(ix, iy, ICON, ICON, () -> pick(key), LogicEditorScreen.keyName(key)));
             }
             rowY += results.isEmpty() ? 0 : ICON * rowsOf(Math.min(results.size(), RESULTS));

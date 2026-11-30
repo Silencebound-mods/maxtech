@@ -26,8 +26,8 @@ import net.minecraft.world.level.material.Fluid;
  */
 public sealed interface LogicKey {
     /**
-     * One resource, components included: an item or a fluid, which logic counts and moves; any other kind (energy, an
-     * unknown kind) counts 0 and is never moved.
+     * One resource, components included: an item, a fluid or a resource of another stored kind (a Mekanism chemical),
+     * which logic counts and moves through ports; energy and unknown kinds count 0 and are never moved.
      */
     record Stack(KindKey<?> key) implements LogicKey {
     }
