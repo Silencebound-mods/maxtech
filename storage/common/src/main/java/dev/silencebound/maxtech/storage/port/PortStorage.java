@@ -17,6 +17,7 @@ import it.unimi.dsi.fastutil.objects.Object2LongMaps;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.List;
 // PLATFORM-LEAK: a storage bus moves through the mounted inventory's NeoForge transfer handlers inside the caller's
 // transaction (PRD 7.2: every move is a transaction against the real handler).
 import dev.silencebound.maxtech.lib.shim.transfer.ResourceHandler;
@@ -229,6 +230,25 @@ public final class PortStorage extends SnapshotJournal<Integer> implements Netwo
     /** What rolled-back moves of {@code key} left to settle with the network ({@link BusMoves}); tests read it. */
     public long stranded(KindKey<?> key) {
         return kindMoves.stranded(key);
+    }
+
+    /** Whether what is stranded changed since the last call. */
+    boolean takeStrandedChanged() {
+        return kindMoves.takeStrandedChanged();
+    }
+
+    /** What is stranded, for the port's save. */
+    List<BusStranded> strandedEntries() {
+        return kindMoves.strandedEntries();
+    }
+
+    void loadStranded(List<BusStranded> entries) {
+        kindMoves.loadStranded(entries);
+    }
+
+    /** Whether anything is stranded. */
+    boolean hasStranded() {
+        return kindMoves.hasStranded();
     }
 
     /** Settles what rolled-back moves left over with {@code network}; outside any transaction. */

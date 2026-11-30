@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.platform.CachedBlockLookup;
 import dev.silencebound.maxtech.lib.platform.KindLookup;
 import dev.silencebound.maxtech.lib.platform.KindStorage;
 import dev.silencebound.maxtech.lib.platform.Platform;
+import it.unimi.dsi.fastutil.objects.Object2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -124,11 +125,11 @@ final class PortKinds {
         private final BooleanSupplier loaded;
         /** The faced block's handlers on each side, made when a storage bus first needs one to undo a move. */
         private final @Nullable CachedBlockLookup<KindStorage<K>>[] faces;
-        /** The handler the refusals below were found for; another handler starts without them. */
-        private @Nullable KindStorage<K> refusing;
-        /** The storage bus found no side that could undo a take from (or a store into) {@link #refusing}. */
-        boolean refuseTakes;
-        boolean refuseStores;
+        /** The handler the undo sides below were found for; another handler starts without them. */
+        private @Nullable KindStorage<K> undoing;
+        /** Per key, the side of {@link #undoing} that stores back (undoes a take) and the one that takes back. */
+        private final Object2ByteOpenHashMap<K> storesBack = noSides();
+        private final Object2ByteOpenHashMap<K> takesBack = noSides();
         final PortRate rate = new PortRate();
         /** Where the next import looks first. */
         int index;
@@ -167,15 +168,38 @@ final class PortKinds {
             return made.find();
         }
 
-        /** Forgets the refusals when the faced block's handler is no longer the one they were found for. */
+        /** Forgets the undo sides when the faced block's handler is no longer the one they were found for. */
         // Handlers are compared by identity: the cache hands out the same instance while the capability stays.
         @SuppressWarnings("ReferenceEquality")
         void refusalsFor(KindStorage<K> handler) {
-            if (refusing != handler) {
-                refusing = handler;
-                refuseTakes = false;
-                refuseStores = false;
+            if (undoing != handler) {
+                undoing = handler;
+                storesBack.clear();
+                takesBack.clear();
             }
+        }
+
+        /** The side known to store back ({@code insert}) or take back {@code key}; {@link BusMoves#NO_SIDE} if none. */
+        byte undoSide(K key, boolean insert) {
+            return (insert ? storesBack : takesBack).getByte(key);
+        }
+
+        void rememberUndoSide(K key, boolean insert, byte side) {
+            Object2ByteOpenHashMap<K> sides = insert ? storesBack : takesBack;
+            if (sides.size() >= MAX_KEYS) {
+                sides.clear();
+            }
+            sides.put(key, side);
+        }
+
+        void forgetUndoSide(K key, boolean insert) {
+            (insert ? storesBack : takesBack).removeByte(key);
+        }
+
+        private static <K> Object2ByteOpenHashMap<K> noSides() {
+            Object2ByteOpenHashMap<K> sides = new Object2ByteOpenHashMap<>();
+            sides.defaultReturnValue(BusMoves.NO_SIDE);
+            return sides;
         }
 
         /** A side cache's change listener: undos look their handler up when they run. */

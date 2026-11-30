@@ -36,6 +36,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -77,6 +78,7 @@ public final class PortKindGameTests {
         test("port_kind_bus_lying", PortKindGameTests::busLying);
         test("port_kind_bus_one_way_store", PortKindGameTests::busOneWayStore);
         test("port_kind_bus_undo_throws", PortKindGameTests::busUndoThrows);
+        test("port_kind_bus_stranded_saved", PortKindGameTests::busStrandedSaved);
         if (ModList.get().isLoaded(ChemicalCellContent.MEKANISM)) {
             test("mekanism_port_import_tank", PortKindGameTests::mekanismImport);
             test("mekanism_port_logic_export_tank", PortKindGameTests::mekanismExport);
@@ -243,23 +245,55 @@ public final class PortKindGameTests {
     }
 
     /**
-     * A storage bus on a store nothing can be taken out of: the first store moves and is credited, though no side could
-     * undo it, and from then on the bus stores nothing there, so the next store goes to the drive.
+     * A storage bus on a store nothing can be taken out of, holding some already: no side could undo a store, so the
+     * bus refuses it before moving anything and the network stores into the drive instead.
      */
     private static void busOneWayStore(GameTestHelper helper) {
         TestStorage.TestDevice drive = ForeignBus.network(helper);
-        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 0, false);
+        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 100, false);
         store.oneWay = true;
         ForeignBus.bus(helper);
         KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, KEY);
         helper.startSequence().thenIdle(20).thenExecute(() -> {
             NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
             helper.assertValueEqual(NetworkGameTests.insert(network, key, 300), 300L, "stored");
-            helper.assertValueEqual(store.amount, 300, "in the store");
-            helper.assertValueEqual(NetworkGameTests.insert(network, key, 200), 200L, "stored again");
-            helper.assertValueEqual(store.amount, 300, "the store refused from then on");
-            helper.assertValueEqual(drive.provider.amount(key), 200L, "in the drive");
+            helper.assertValueEqual(store.amount, 100, "the store was refused");
+            helper.assertValueEqual(store.executes, 0, "the store was not touched");
+            helper.assertValueEqual(drive.provider.amount(key), 300L, "in the drive");
         }).thenSucceed();
+    }
+
+    /**
+     * What a rolled-back take left stranded survives the port being saved, broken and placed again from its save: the
+     * new port settles it with the network, and nothing is made or lost.
+     */
+    private static void busStrandedSaved(GameTestHelper helper) {
+        TestStorage.TestDevice drive = ForeignBus.network(helper);
+        KindTestContent.Store store = store(helper, KindTestContent.SIMULATING, 5_000, false);
+        PortBlockEntity bus = ForeignBus.bus(helper);
+        KindKey<Integer> key = new KindKey<>(KindTestContent.SIMULATING, KEY);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(
+                        NetworkGameTests.state(helper, ForeignBus.CONTROLLER).contents().amount(key), 5_000L,
+                        "indexed"))
+                .thenExecute(() -> {
+                    NetworkState network = NetworkGameTests.state(helper, ForeignBus.CONTROLLER);
+                    try (Transaction transaction = Transaction.openRoot()) {
+                        helper.assertValueEqual(network.extract(key, 700, transaction), 700L, "taken");
+                        store.throwingInserts = 1;
+                    }
+                    helper.assertValueEqual(bus.worker().storage().stranded(key), 700L, "stranded");
+                    CompoundTag saved = bus.saveWithoutMetadata(helper.getLevel().registryAccess());
+                    helper.setBlock(ForeignBus.PORT, Blocks.AIR);
+                    PortBlockEntity placed = ForeignBus.bus(helper);
+                    placed.loadWithComponents(saved, helper.getLevel().registryAccess());
+                    helper.assertValueEqual(placed.worker().storage().stranded(key), 700L, "stranded after loading");
+                }).thenWaitUntil(() -> {
+                    PortBlockEntity placed = GameTestHelpers.getBlockEntity(helper, ForeignBus.PORT,
+                            PortBlockEntity.class);
+                    helper.assertValueEqual(placed.worker().storage().stranded(key), 0L, "settled");
+                    helper.assertValueEqual(store.amount + drive.provider.amount(key), 5_000L, "nothing made or lost");
+                }).thenSucceed();
     }
 
     /**

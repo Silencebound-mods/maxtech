@@ -41,7 +41,7 @@ import org.slf4j.Logger;
  */
 final class BusMoves extends SnapshotJournal<Integer> {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final byte NO_SIDE = -1;
+    static final byte NO_SIDE = -1;
 
     /** Each move: its lane, key, signed amount (more than 0 stored into the block, less taken) and undo side. */
     private final ObjectArrayList<PortKinds.Lane<?>> lanes = new ObjectArrayList<>();
@@ -52,76 +52,85 @@ final class BusMoves extends SnapshotJournal<Integer> {
     private final ObjectArrayList<TransactionContext> contexts = new ObjectArrayList<>();
     /** What undos left over, to settle with the network: more than 0 to store into it, less than 0 to take. */
     private final Object2LongOpenHashMap<KindKey<?>> stranded = new Object2LongOpenHashMap<>();
+    /** Whether {@link #stranded} changed since the port last saved. */
+    private boolean strandedChanged;
 
-    /** Takes up to {@code amount} of {@code key} out of {@code handler}, the bus side's handler; returns what moved. */
+    /**
+     * Takes up to {@code amount} of {@code key} out of {@code handler}, the bus side's handler; returns what moved.
+     * Takes nothing unless a side that could put it back is known first ({@link #undoSide}).
+     */
     <K> long take(PortKinds.Lane<K> lane, KindStorage<K> handler, KindKey<?> key, long amount,
             TransactionContext transaction) {
-        lane.refusalsFor(handler);
-        if (lane.refuseTakes || amount <= 0) {
-            return 0;
-        }
-        K resource = lane.unwrap(key);
-        long got = Math.clamp(handler.extract(resource, amount, transaction), 0, amount);
-        if (got <= 0) {
-            return 0;
-        }
-        byte side = undoSide(lane, resource, got, true, transaction);
-        if (side == NO_SIDE) {
-            lane.refuseTakes = true;
-            long kept = got - putBack(lane, resource, got, true, transaction);
-            LOGGER.warn("Storage bus: no side of {} takes {} back; the bus takes none from it now ({} kept)", handler,
-                    key, kept);
-            if (kept > 0) {
-                record(lane, key, -kept, NO_SIDE, transaction);
-            }
-            return kept;
-        }
-        record(lane, key, -got, side, transaction);
-        return got;
+        return move(lane, handler, key, amount, false, transaction);
     }
 
     /** Stores up to {@code amount} of {@code key} into {@code handler}; like {@link #take}. */
     <K> long store(PortKinds.Lane<K> lane, KindStorage<K> handler, KindKey<?> key, long amount,
             TransactionContext transaction) {
+        return move(lane, handler, key, amount, true, transaction);
+    }
+
+    private <K> long move(PortKinds.Lane<K> lane, KindStorage<K> handler, KindKey<?> key, long amount, boolean store,
+            TransactionContext transaction) {
         lane.refusalsFor(handler);
-        if (lane.refuseStores || amount <= 0) {
+        if (amount <= 0) {
             return 0;
         }
         K resource = lane.unwrap(key);
-        long put = Math.clamp(handler.insert(resource, amount, transaction), 0, amount);
-        if (put <= 0) {
+        // A take is undone by storing back, a store by taking back.
+        byte side = undoSide(lane, resource, !store, transaction);
+        if (side == NO_SIDE) {
             return 0;
         }
-        byte side = undoSide(lane, resource, put, false, transaction);
-        if (side == NO_SIDE) {
-            lane.refuseStores = true;
-            long kept = put - putBack(lane, resource, put, false, transaction);
-            LOGGER.warn("Storage bus: no side of {} gives {} back; the bus stores none in it now ({} kept)", handler,
-                    key, kept);
+        long moved = Math.clamp(
+                store ? handler.insert(resource, amount, transaction) : handler.extract(resource, amount, transaction),
+                0, amount);
+        if (moved <= 0) {
+            return 0;
+        }
+        if (!reverses(lane.face(Direction.from3DDataValue(side)), resource, moved, !store, transaction)) {
+            // The side no longer undoes all of it (the block changed in between): put back what goes back now and
+            // forget the side; what stays has really moved and is credited, without an undo.
+            lane.forgetUndoSide(resource, !store);
+            long kept = moved - putBack(lane, resource, moved, !store, transaction);
+            LOGGER.warn("Storage bus: no side of {} undoes a move of {} x {} any more; {} kept", handler, moved, key,
+                    kept);
             if (kept > 0) {
-                record(lane, key, kept, NO_SIDE, transaction);
+                record(lane, key, store ? kept : -kept, NO_SIDE, transaction);
             }
             return kept;
         }
-        record(lane, key, put, side, transaction);
-        return put;
+        record(lane, key, store ? moved : -moved, side, transaction);
+        return moved;
     }
 
     /**
-     * The side, the bus's own first, whose handler says it would take ({@code insert}) or give {@code amount} back;
-     * {@link #NO_SIDE} for none.
+     * Before a move: the side, the bus's own first, that could undo it by storing back ({@code insert}) or taking back
+     * {@code resource}, as the lane remembers it for this handler, else as one simulation of one unit per side finds it
+     * now; {@link #NO_SIDE} when none does, and the move is refused. A block holding none of the resource (for a store)
+     * or full of it (for a take) shows no such side, so the bus refuses there until a side was found once.
      */
-    private static <K> byte undoSide(PortKinds.Lane<K> lane, K resource, long amount, boolean insert,
+    private static <K> byte undoSide(PortKinds.Lane<K> lane, K resource, boolean insert,
             TransactionContext transaction) {
-        if (reverses(lane.find(), resource, amount, insert, transaction)) {
-            return (byte) lane.side.get3DDataValue();
+        byte known = lane.undoSide(resource, insert);
+        if (known != NO_SIDE) {
+            return known;
         }
-        for (Direction face : PortKinds.Lane.sides()) {
-            if (face != lane.side && reverses(lane.face(face), resource, amount, insert, transaction)) {
-                return (byte) face.get3DDataValue();
+        byte found = NO_SIDE;
+        if (reverses(lane.find(), resource, 1, insert, transaction)) {
+            found = (byte) lane.side.get3DDataValue();
+        } else {
+            for (Direction face : PortKinds.Lane.sides()) {
+                if (face != lane.side && reverses(lane.face(face), resource, 1, insert, transaction)) {
+                    found = (byte) face.get3DDataValue();
+                    break;
+                }
             }
         }
-        return NO_SIDE;
+        if (found != NO_SIDE) {
+            lane.rememberUndoSide(resource, insert, found);
+        }
+        return found;
     }
 
     private static <K> boolean reverses(@Nullable KindStorage<K> handler, K resource, long amount, boolean insert,
@@ -166,6 +175,31 @@ final class BusMoves extends SnapshotJournal<Integer> {
         return stranded.getLong(key);
     }
 
+    /** Whether what is stranded changed since the last call; the port saves then. */
+    boolean takeStrandedChanged() {
+        boolean changed = strandedChanged;
+        strandedChanged = false;
+        return changed;
+    }
+
+    /** What is stranded, for the port's save; allocates. */
+    List<BusStranded> strandedEntries() {
+        List<BusStranded> out = new ArrayList<>();
+        for (Object2LongMap.Entry<KindKey<?>> entry : Object2LongMaps.fastIterable(stranded)) {
+            out.add(new BusStranded(entry.getKey(), entry.getLongValue()));
+        }
+        return out;
+    }
+
+    /** Takes what a save held stranded, added to what is stranded now. */
+    void loadStranded(List<BusStranded> entries) {
+        for (BusStranded entry : entries) {
+            if (entry.amount() != 0) {
+                stranded.addTo(entry.key(), entry.amount());
+            }
+        }
+    }
+
     boolean hasStranded() {
         return !stranded.isEmpty();
     }
@@ -183,6 +217,9 @@ final class BusMoves extends SnapshotJournal<Integer> {
             try (Transaction root = Transaction.openRoot()) {
                 moved = left > 0 ? network.insert(key, left, root) : -network.extract(key, -left, root);
                 root.commit();
+            }
+            if (moved != 0) {
+                strandedChanged = true;
             }
             entry.setValue(left - moved);
             if (left == moved) {
@@ -234,6 +271,7 @@ final class BusMoves extends SnapshotJournal<Integer> {
             // the block while its source got it back: the network gives it up.
             long left = amount - back;
             stranded.addTo(key, signed < 0 ? left : -left);
+            strandedChanged = true;
             LOGGER.error("Storage bus: rolled back a move of {} x {} {} the block, {} of it went back; the rest is"
                     + " settled with the network", amount, key, signed < 0 ? "out of" : "into", back);
         }

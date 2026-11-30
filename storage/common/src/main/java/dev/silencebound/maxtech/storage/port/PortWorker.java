@@ -82,6 +82,7 @@ public final class PortWorker {
     private static final String PRIORITY = "priority";
     private static final String ENTRIES = "filter_entries";
     private static final String ORDER = "order";
+    private static final String STRANDED = "stranded";
 
     private final DeviceLink link;
     private final PortTier tier;
@@ -367,6 +368,9 @@ public final class PortWorker {
         if (priority != 0) {
             output.putInt(PRIORITY, priority);
         }
+        if (bus.hasStranded()) {
+            output.store(STRANDED, BusStranded.LIST_CODEC, bus.strandedEntries());
+        }
         redstone.save(output);
     }
 
@@ -383,6 +387,7 @@ public final class PortWorker {
         cards.recount();
         busAccess = BusAccess.byName(Nbt.getStringOr(input, ACCESS, ""));
         priority = PriorityControl.clamp(Nbt.getIntOr(input, PRIORITY, 0));
+        bus.loadStranded(input.read(STRANDED, BusStranded.LIST_CODEC).orElse(List.of()));
         redstone.load(input);
     }
 
@@ -510,10 +515,6 @@ public final class PortWorker {
         if (!bus.idle() || Transaction.getLifecycle() != Transaction.Lifecycle.NONE) {
             // Moves through the provider are still open; look once they settled.
             return StorageTask.NEXT_TICK;
-        }
-        NetworkState own = link.network();
-        if (own != null) {
-            bus.settle(own);
         }
         int min = StorageServerConfig.STORAGE_BUS_MIN_SCAN_TICKS.getAsInt();
         int max = StorageServerConfig.STORAGE_BUS_MAX_SCAN_TICKS.getAsInt();
@@ -677,6 +678,13 @@ public final class PortWorker {
      * research, or {@link StorageTask#IDLE} when neither kind found anything to move.
      */
     int work(StorageTransfer transfer, long gameTime) {
+        if (bus.hasStranded() && Transaction.getLifecycle() == Transaction.Lifecycle.NONE) {
+            // Whatever the mode: what rolled-back storage bus moves left over goes back to the network first.
+            bus.settle(transfer.network());
+        }
+        if (bus.takeStrandedChanged()) {
+            saved.run();
+        }
         // Read once per run: the mode of a block port is a block state property, and a run does not change it.
         PortMode current = mode.get();
         if (current == PortMode.STORAGE) {
