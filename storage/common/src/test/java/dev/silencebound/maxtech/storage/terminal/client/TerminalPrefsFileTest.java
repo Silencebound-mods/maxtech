@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.terminal.TerminalKind;
 import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.TerminalSize;
@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class TerminalPrefsFileTest {
     @Test
     void viewAndTabsSurviveTheFile() {
-        TerminalPrefs<StackKey> saved = new TerminalPrefs<>();
+        TerminalPrefs<KindKey<?>> saved = new TerminalPrefs<>();
         saved.addTab("@minecraft");
         saved.setView(TerminalView.FLUIDS);
         saved.setSize(TerminalKind.PATTERN, TerminalSize.FILL);
@@ -25,7 +25,7 @@ class TerminalPrefsFileTest {
         JsonObject json = TerminalPrefsFile.write(saved, JsonOps.INSTANCE);
         assertEquals("fluids", json.get("view").getAsString());
 
-        TerminalPrefs<StackKey> loaded = new TerminalPrefs<>();
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
         TerminalPrefsFile.read(JsonParser.parseString(json.toString()).getAsJsonObject(), JsonOps.INSTANCE, loaded);
         assertEquals(TerminalView.FLUIDS, loaded.view());
         assertEquals(List.of("@minecraft"), loaded.tabs());
@@ -36,7 +36,7 @@ class TerminalPrefsFileTest {
 
     @Test
     void unknownSizesAreSkipped() {
-        TerminalPrefs<StackKey> loaded = new TerminalPrefs<>();
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
         TerminalPrefsFile.read(JsonParser
                 .parseString("{\"sizes\":{\"crafting\":\"fill\",\"robot\":\"tall\",\"pattern\":3}}").getAsJsonObject(),
                 JsonOps.INSTANCE, loaded);
@@ -47,7 +47,7 @@ class TerminalPrefsFileTest {
 
     @Test
     void anOlderFileWithoutAViewShowsAll() {
-        TerminalPrefs<StackKey> loaded = new TerminalPrefs<>();
+        TerminalPrefs<KindKey<?>> loaded = new TerminalPrefs<>();
         loaded.setView(TerminalView.ITEMS);
         TerminalPrefsFile.read(JsonParser.parseString("{\"pins\":[],\"tabs\":[\"x\"]}").getAsJsonObject(),
                 JsonOps.INSTANCE, loaded);

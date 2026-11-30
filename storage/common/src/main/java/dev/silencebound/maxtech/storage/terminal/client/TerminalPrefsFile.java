@@ -8,8 +8,9 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.terminal.TerminalKind;
+import dev.silencebound.maxtech.storage.terminal.TerminalPins;
 import dev.silencebound.maxtech.storage.terminal.TerminalPrefs;
 import dev.silencebound.maxtech.storage.terminal.TerminalSize;
 import dev.silencebound.maxtech.storage.terminal.TerminalView;
@@ -34,14 +35,14 @@ import org.slf4j.Logger;
 public final class TerminalPrefsFile {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String FILE = "maxtech_storage-terminal.json";
-    private static final TerminalPrefs<StackKey> PREFS = new TerminalPrefs<>();
+    private static final TerminalPrefs<KindKey<?>> PREFS = new TerminalPrefs<>();
     private static boolean loaded;
 
     private TerminalPrefsFile() {
     }
 
     /** The prefs, read from the file the first time a terminal opens in this game session. */
-    public static TerminalPrefs<StackKey> get(RegistryAccess registries) {
+    public static TerminalPrefs<KindKey<?>> get(RegistryAccess registries) {
         if (!loaded) {
             loaded = true;
             load(registries);
@@ -79,12 +80,9 @@ public final class TerminalPrefsFile {
     }
 
     /** The prefs as the file's JSON: {@code pins}, {@code tabs}, {@code view} and {@code sizes} by terminal kind. */
-    static JsonObject write(TerminalPrefs<StackKey> prefs, DynamicOps<JsonElement> ops) {
+    static JsonObject write(TerminalPrefs<KindKey<?>> prefs, DynamicOps<JsonElement> ops) {
         JsonObject root = new JsonObject();
-        JsonArray pins = new JsonArray();
-        for (StackKey key : prefs.pins()) {
-            StackKey.CODEC.encodeStart(ops, key).ifSuccess(pins::add);
-        }
+        JsonArray pins = TerminalPins.write(prefs.pins(), ops);
         JsonArray tabs = new JsonArray();
         for (String tab : prefs.tabs()) {
             tabs.add(tab);
@@ -101,15 +99,9 @@ public final class TerminalPrefsFile {
     }
 
     /** Loads {@code root} into {@code prefs}; a missing or unknown view is {@link TerminalView#ALL}. */
-    static void read(JsonObject root, DynamicOps<JsonElement> ops, TerminalPrefs<StackKey> prefs) {
-        List<StackKey> pins = new ArrayList<>();
+    static void read(JsonObject root, DynamicOps<JsonElement> ops, TerminalPrefs<KindKey<?>> prefs) {
+        List<KindKey<?>> pins = root.get("pins") instanceof JsonArray array ? TerminalPins.read(array, ops) : List.of();
         List<String> tabs = new ArrayList<>();
-        if (root.get("pins") instanceof JsonArray array) {
-            for (JsonElement element : array) {
-                // One at a time, so an item that left the game costs only its own pin.
-                StackKey.CODEC.parse(ops, element).ifSuccess(pins::add);
-            }
-        }
         if (root.get("tabs") instanceof JsonArray array) {
             for (JsonElement element : array) {
                 if (element.isJsonPrimitive()) {

@@ -1,9 +1,10 @@
 package dev.silencebound.maxtech.storage.terminal.export;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.info.InfoFormat;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.text.RichText;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
@@ -196,11 +197,11 @@ public final class ExportOutputs {
      * Client to server: write the list into a book. {@code all} lists everything the network holds; otherwise
      * {@code keys} in the client's order, as many as the network holds.
      */
-    public record Book(int containerId, boolean all, List<StackKey> keys) implements CustomPacketPayload {
+    public record Book(int containerId, boolean all, List<KindKey<?>> keys) implements CustomPacketPayload {
         public static final Type<Book> TYPE = new Type<>(MaxtechStorage.id("export_book"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Book> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Book::containerId, ByteBufCodecs.BOOL, Book::all,
-                StackKey.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BOOK_ENTRIES)), Book::keys, Book::new);
+                KindKey.SERVERBOUND_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BOOK_ENTRIES)), Book::keys, Book::new);
 
         public Book {
             keys = List.copyOf(keys);
@@ -214,12 +215,13 @@ public final class ExportOutputs {
 
     /** Client to server: show the list on the network's displays labelled {@code label}. */
     public record Display(int containerId, String label, boolean all,
-            List<StackKey> keys) implements CustomPacketPayload {
+            List<KindKey<?>> keys) implements CustomPacketPayload {
         public static final Type<Display> TYPE = new Type<>(MaxtechStorage.id("export_display"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Display> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Display::containerId, ByteBufCodecs.stringUtf8(DeviceLabel.MAX_LENGTH * 4),
                 Display::label, ByteBufCodecs.BOOL, Display::all,
-                StackKey.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_DISPLAY_ENTRIES)), Display::keys, Display::new);
+                KindKey.SERVERBOUND_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_DISPLAY_ENTRIES)), Display::keys,
+                Display::new);
 
         public Display {
             keys = List.copyOf(keys);
@@ -393,7 +395,7 @@ public final class ExportOutputs {
      * Writes the list into a written book that replaces one book and quill from {@code player}'s inventory, as the
      * payload handler does. Server thread.
      */
-    public static Outcome writeBook(Player player, int containerId, boolean all, List<StackKey> keys) {
+    public static Outcome writeBook(Player player, int containerId, boolean all, List<KindKey<?>> keys) {
         TerminalMenu menu = player.containerMenu instanceof TerminalMenu open && open.containerId == containerId
                 ? open
                 : null;
@@ -411,7 +413,7 @@ public final class ExportOutputs {
         if (!cooledDown(player)) {
             return new Outcome(Result.TOO_SOON, 0);
         }
-        List<Map.Entry<StackKey, Long>> entries = counted(source, all, keys);
+        List<Map.Entry<KindKey<?>, Long>> entries = counted(source, all, keys);
         if (entries.isEmpty()) {
             return new Outcome(Result.EMPTY, 0);
         }
@@ -444,24 +446,26 @@ public final class ExportOutputs {
      * The network's counts: everything it holds, most first, or {@code keys} in their order with what the network holds
      * of each (keys it holds none of, or named twice, left out).
      */
-    private static List<Map.Entry<StackKey, Long>> counted(TerminalSource source, boolean all, List<StackKey> keys) {
+    private static List<Map.Entry<KindKey<?>, Long>> counted(TerminalSource source, boolean all,
+            List<KindKey<?>> keys) {
         Int2LongMap contents = source.contents();
-        Object2LongOpenHashMap<StackKey> amounts = new Object2LongOpenHashMap<>(contents.size());
+        Object2LongOpenHashMap<KindKey<?>> amounts = new Object2LongOpenHashMap<>(contents.size());
         for (Int2LongMap.Entry entry : contents.int2LongEntrySet()) {
-            StackKey key = source.key(entry.getIntKey());
-            if (key != null && entry.getLongValue() > 0) {
+            KindKey<?> key = source.key(entry.getIntKey());
+            // Only items and fluids are listed, as on the terminal.
+            if (key != null && StorageKeys.movable(key) && entry.getLongValue() > 0) {
                 amounts.addTo(key, entry.getLongValue());
             }
         }
-        List<Map.Entry<StackKey, Long>> out = new ArrayList<>();
+        List<Map.Entry<KindKey<?>, Long>> out = new ArrayList<>();
         if (all) {
-            for (Object2LongMap.Entry<StackKey> entry : amounts.object2LongEntrySet()) {
+            for (Object2LongMap.Entry<KindKey<?>> entry : amounts.object2LongEntrySet()) {
                 out.add(Map.entry(entry.getKey(), entry.getLongValue()));
             }
-            out.sort(Comparator.comparingLong((Map.Entry<StackKey, Long> entry) -> entry.getValue()).reversed());
+            out.sort(Comparator.comparingLong((Map.Entry<KindKey<?>, Long> entry) -> entry.getValue()).reversed());
             return out;
         }
-        for (StackKey key : keys) {
+        for (KindKey<?> key : keys) {
             long amount = amounts.removeLong(key);
             if (amount > 0) {
                 out.add(Map.entry(key, amount));
@@ -471,7 +475,7 @@ public final class ExportOutputs {
     }
 
     /** The written book for {@code entries}: {@link #PER_PAGE} a page, at most {@link #MAX_PAGES} pages. */
-    public static ItemStack book(List<Map.Entry<StackKey, Long>> entries, String author) {
+    public static ItemStack book(List<Map.Entry<KindKey<?>, Long>> entries, String author) {
         List<Filterable<Component>> pages = new ArrayList<>();
         int shown = Math.min(entries.size(), MAX_BOOK_ENTRIES);
         for (int start = 0; start < shown; start += PER_PAGE) {
@@ -480,8 +484,8 @@ public final class ExportOutputs {
                 if (i > start) {
                     page.append("\n");
                 }
-                StackKey key = entries.get(i).getKey();
-                page.append(Component.translatable(key instanceof FluidKey ? BOOK_FLUID_KEY : BOOK_ITEM_KEY,
+                KindKey<?> key = entries.get(i).getKey();
+                page.append(Component.translatable(key.key() instanceof FluidKey ? BOOK_FLUID_KEY : BOOK_ITEM_KEY,
                         InfoFormat.number(entries.get(i).getValue()), JobToastPayload.name(key)));
             }
             if (start + PER_PAGE >= shown && entries.size() > shown) {
@@ -501,7 +505,7 @@ public final class ExportOutputs {
      * Shows the list's items with live counts on the network's displays labelled {@code label} that {@code player} may
      * change, as the payload handler does. Server thread.
      */
-    public static Outcome toDisplay(Player player, int containerId, String label, boolean all, List<StackKey> keys) {
+    public static Outcome toDisplay(Player player, int containerId, String label, boolean all, List<KindKey<?>> keys) {
         TerminalMenu menu = player.containerMenu instanceof TerminalMenu open && open.containerId == containerId
                 ? open
                 : null;
@@ -533,14 +537,14 @@ public final class ExportOutputs {
         if (!cooledDown(player)) {
             return new Outcome(Result.TOO_SOON, 0);
         }
-        List<Map.Entry<StackKey, Long>> entries = counted(source, all, keys);
+        List<Map.Entry<KindKey<?>, Long>> entries = counted(source, all, keys);
         StringBuilder markup = new StringBuilder();
         int written = 0;
-        for (Map.Entry<StackKey, Long> entry : entries) {
+        for (Map.Entry<KindKey<?>, Long> entry : entries) {
             if (written >= MAX_DISPLAY_ENTRIES) {
                 break;
             }
-            if (!(entry.getKey() instanceof ItemKey item)) {
+            if (!(entry.getKey().key() instanceof ItemKey item)) {
                 continue;
             }
             String id = BuiltInRegistries.ITEM.getKey(item.item()).toString();

@@ -11,6 +11,7 @@ import dev.emi.emi.api.widget.WidgetHolder;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.crafting.terminal.PatternTransfer;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
@@ -126,7 +127,7 @@ class EmiRecipeInputsTest {
         Fake recipe = new Fake(List.of(EmiStack.of(Items.IRON_INGOT, 3), planks()), List.of(EmiStack.of(Items.BUCKET)));
         var inputs = EmiRecipeInputs.shortfallInputs(recipe);
         assertEquals(2, inputs.size());
-        assertEquals(List.of(ItemKey.of(Items.IRON_INGOT)), inputs.get(0).candidates());
+        assertEquals(List.of(StorageKeys.of(ItemKey.of(Items.IRON_INGOT))), inputs.get(0).candidates());
         assertEquals(3, inputs.get(0).need());
         assertTrue(inputs.get(1).candidates().size() > 1, "either plank satisfies the input");
         assertEquals(1, inputs.get(1).need());

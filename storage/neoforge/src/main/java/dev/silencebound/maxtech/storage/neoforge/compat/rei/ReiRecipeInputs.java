@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.rei;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternFaces;
@@ -39,15 +40,15 @@ final class ReiRecipeInputs {
         List<EntryIngredient> entries = display.getInputEntries();
         List<TerminalShortfall.Input> inputs = new ArrayList<>(entries.size());
         for (EntryIngredient ingredient : entries) {
-            List<StackKey> candidates = new ArrayList<>();
+            List<KindKey<?>> candidates = new ArrayList<>();
             long need = 0;
             for (EntryStack<?> entry : ingredient) {
                 Object value = entry.getValue();
                 if (value instanceof ItemStack stack && !stack.isEmpty()) {
-                    candidates.add(ItemKey.of(stack.copyWithCount(1)));
+                    candidates.add(StorageKeys.of(ItemKey.of(stack.copyWithCount(1))));
                     need = Math.max(need, stack.getCount());
                 } else if (value instanceof FluidStack fluid && !fluid.isEmpty()) {
-                    candidates.add(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch()));
+                    candidates.add(StorageKeys.of(FluidKey.of(fluid.getFluid(), fluid.getComponentsPatch())));
                     need = Math.max(need, fluid.getAmount());
                 }
             }

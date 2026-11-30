@@ -110,7 +110,7 @@ public final class OrderScreen extends TerminalSubScreen {
             CraftingPlanner.Root root = resolved.roots().get(scroll + i);
             int y = top + LIST_TOP + i * ROW;
             graphics.item(KeyDisplay.icon(root.stack()), left + MARGIN, y);
-            boolean craftable = menu.craftingData().isCraftable(root.stack());
+            boolean craftable = menu.craftingData().isCraftable(root.key());
             Component line = Component.literal(KeyDisplay.amount(root.stack(), root.amount()) + " x ")
                     .append(KeyDisplay.name(root.stack()));
             AccentFrame.text(graphics, font, line, left + MARGIN + 20, y + 4, WIDTH - 2 * MARGIN - 20,

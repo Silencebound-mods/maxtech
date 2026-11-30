@@ -165,7 +165,7 @@ public final class StuckCraftGameTests {
             helper.assertValueEqual(stuck.size(), 1, "one stuck provider");
             helper.assertValueEqual(stuck.getFirst().reason(), StuckReason.MACHINE_FULL, "the machine is full");
             helper.assertValueEqual(stuck.getFirst().pos(), helper.absolutePos(NetworkGameTests.at(3)), "where");
-            helper.assertValueEqual(stuck.getFirst().key(), IRON, "the held-up step");
+            helper.assertValueEqual(stuck.getFirst().key(), StorageKeys.of(IRON), "the held-up step");
             RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
                     helper.getLevel().registryAccess());
             RequestPayloads.JobStatus status = new RequestPayloads.JobStatus(1, id[0], List.of(), stuck);

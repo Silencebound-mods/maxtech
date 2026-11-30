@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.info.BlockInfoRequest;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -1072,7 +1073,9 @@ public final class LogicActionGameTests {
 
     private static long chestMove(StorageChestBlockEntity chest, StackKey key, long amount, boolean in) {
         try (Transaction transaction = Transaction.openRoot()) {
-            long moved = in ? chest.insert(key, amount, transaction) : chest.extract(key, amount, transaction);
+            long moved = in
+                    ? chest.insert(StorageKeys.of(key), amount, transaction)
+                    : chest.extract(StorageKeys.of(key), amount, transaction);
             transaction.commit();
             return moved;
         }

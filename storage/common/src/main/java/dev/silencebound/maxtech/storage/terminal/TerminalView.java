@@ -1,7 +1,7 @@
 package dev.silencebound.maxtech.storage.terminal;
 
-import dev.silencebound.maxtech.lib.api.resource.FluidKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import java.util.Locale;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
@@ -11,13 +11,13 @@ import org.jspecify.annotations.Nullable;
  * kept in {@link TerminalPrefs} and so shared by every terminal that opens the terminal screen (block, part, wireless,
  * portable cell, chest).
  */
-public enum TerminalView implements Predicate<StackKey> {
+public enum TerminalView implements Predicate<KindKey<?>> {
     ALL, ITEMS, FLUIDS;
 
-    /** Whether {@code key} is listed. */
+    /** Whether {@code key} is listed; never for a kind other than items and fluids. */
     @Override
-    public boolean test(StackKey key) {
-        return shows(key instanceof FluidKey);
+    public boolean test(KindKey<?> key) {
+        return StorageKeys.movable(key) && shows(StorageKeys.fluid(key));
     }
 
     /** Whether an entry of this kind is listed. */
@@ -29,8 +29,11 @@ public enum TerminalView implements Predicate<StackKey> {
         };
     }
 
-    /** The index filter for this view: the view itself, so the same object every time; null for {@link #ALL}. */
-    public @Nullable Predicate<StackKey> filter() {
+    /**
+     * The index filter for this view: the view itself, so the same object every time; null for {@link #ALL}, which
+     * needs none because the server lists only items and fluids ({@code TerminalMenu}).
+     */
+    public @Nullable Predicate<KindKey<?>> filter() {
         return this == ALL ? null : this;
     }
 

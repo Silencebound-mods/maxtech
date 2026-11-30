@@ -1,11 +1,11 @@
 package dev.silencebound.maxtech.storage.neoforge.compat.emi;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.EmiPlayerInventory;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.handler.EmiCraftContext;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -138,7 +138,7 @@ final class EmiTransferHandlers {
                 return true;
             }
             TerminalShortfall.Result shortfall = shortfall(recipe, context, player);
-            StackKey craftable = shortfall.craftable();
+            KindKey<?> craftable = shortfall.craftable();
             if (craftable != null) {
                 long amount = shortfall.amount();
                 List<CraftingPlanner.Root> all = shortfall.craftables();
@@ -171,7 +171,7 @@ final class EmiTransferHandlers {
                 return lines;
             }
             lines.add(line(Component.translatable(RequestContent.JEI_MISSING_KEY)));
-            StackKey craftable = shortfall.craftable();
+            KindKey<?> craftable = shortfall.craftable();
             if (craftable != null) {
                 lines.add(line(Component.translatable(RequestContent.JEI_CRAFT_KEY, KeyDisplay.name(craftable))));
             } else if (isCrafting(recipe) && context.getScreenHandler().craftingPanel() != null) {

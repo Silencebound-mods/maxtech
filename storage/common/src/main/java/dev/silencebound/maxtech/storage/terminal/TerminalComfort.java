@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
@@ -42,7 +43,7 @@ public final class TerminalComfort {
             }
             long moved;
             try (Transaction transaction = Transaction.openRoot()) {
-                moved = source.insert(key, stack.getCount(), transaction);
+                moved = source.insert(StorageKeys.of(key), stack.getCount(), transaction);
                 transaction.commit();
             }
             if (moved > 0) {
@@ -66,7 +67,7 @@ public final class TerminalComfort {
             }
             long taken;
             try (Transaction transaction = Transaction.openRoot()) {
-                taken = source.extract(ItemKey.of(stack), missing, transaction);
+                taken = source.extract(StorageKeys.of(ItemKey.of(stack)), missing, transaction);
                 transaction.commit();
             }
             if (taken > 0) {
@@ -122,7 +123,7 @@ public final class TerminalComfort {
             }
             long taken;
             try (Transaction transaction = Transaction.openRoot()) {
-                taken = source.extract(key, wanted, transaction);
+                taken = source.extract(StorageKeys.of(key), wanted, transaction);
                 transaction.commit();
             }
             if (taken > 0) {
@@ -142,7 +143,7 @@ public final class TerminalComfort {
             return source.amount(network.contents().keyId(key));
         }
         try (Transaction probe = Transaction.openRoot()) {
-            return source.extract(key, Integer.MAX_VALUE, probe);
+            return source.extract(StorageKeys.of(key), Integer.MAX_VALUE, probe);
         }
     }
 

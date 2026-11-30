@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenus;
@@ -87,7 +88,7 @@ public final class TerminalComfortGameTests {
 
     private static long amount(StorageChestBlockEntity chest, StackKey key) {
         for (Int2LongMap.Entry entry : chest.contents().int2LongEntrySet()) {
-            if (key.equals(chest.key(entry.getIntKey()))) {
+            if (StorageKeys.of(key).equals(chest.key(entry.getIntKey()))) {
                 return entry.getLongValue();
             }
         }

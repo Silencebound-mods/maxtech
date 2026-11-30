@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.serialization.JsonOps;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -376,7 +377,7 @@ public final class TaskBoardGameTests {
         menu.clickMenuButton(player, new TerminalAction(TerminalAction.Kind.REFRESH, -1).buttonId());
         menu.broadcastChanges();
         helper.assertTrue(session(menu).handle(new RequestPayloads.Request(containerId, RequestPayloads.Action.PLAN, 1,
-                Optional.of(STICK), 8, Optional.empty())), "planned");
+                Optional.of(StorageKeys.of(STICK)), 8, Optional.empty())), "planned");
     }
 
     private static void start(GameTestHelper helper, ServerPlayer player) {

@@ -3,7 +3,7 @@ package dev.silencebound.maxtech.storage.board.client;
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.client.gui.VirtualGrid;
 import dev.silencebound.maxtech.lib.platform.Platform;
@@ -11,6 +11,7 @@ import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.KeyEvent;
 import dev.silencebound.maxtech.lib.shim.client.gui.input.MouseButtonEvent;
 import dev.silencebound.maxtech.lib.sync.SyncedListIndex;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.board.BoardContent;
 import dev.silencebound.maxtech.storage.board.BoardMenu;
 import dev.silencebound.maxtech.storage.board.BoardView;
@@ -63,13 +64,13 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
     /** Each visible row's Fulfil and Cancel buttons, shown while the row has an entry (Cancel: one of yours). */
     private final AccentButton[] fulfil = new AccentButton[VISIBLE];
     private final AccentButton[] cancel = new AccentButton[VISIBLE];
-    private final SyncedListIndex<StackKey> index;
+    private final SyncedListIndex<KindKey<?>> index;
     private @Nullable VirtualGrid grid;
     private @Nullable EditBox search;
     /** The item the Post buttons ask for; null for the held item. */
     private @Nullable ItemKey picked;
-    /** How many of each key the network holds, rebuilt when the synced list changes. */
-    private final Object2LongOpenHashMap<StackKey> held = new Object2LongOpenHashMap<>();
+    /** How many of each item key the network holds, rebuilt when the synced list changes. */
+    private final Object2LongOpenHashMap<ItemKey> held = new Object2LongOpenHashMap<>();
     private int heldVersion = -1;
 
     public BoardScreen(BoardMenu menu, Inventory inventory, Component title) {
@@ -110,15 +111,15 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
     }
 
     /** How many of {@code key} the network holds as the client knows it; 0 without a network or view access. */
-    private long held(StackKey key) {
+    private long held(ItemKey key) {
         if (heldVersion != menu.clientList().version()) {
             heldVersion = menu.clientList().version();
             held.clear();
             for (IntIterator it = menu.clientList().ids().iterator(); it.hasNext();) {
                 int id = it.nextInt();
-                StackKey entry = menu.clientList().entry(id);
-                if (entry != null) {
-                    held.put(entry, menu.clientList().count(id));
+                KindKey<?> entry = menu.clientList().entry(id);
+                if (entry != null && entry.key() instanceof ItemKey item) {
+                    held.put(item, menu.clientList().count(id));
                 }
             }
         }
@@ -228,8 +229,8 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
         }
         VirtualGrid current = grid;
         int id = current == null ? -1 : current.entryAt(mouseX, mouseY);
-        StackKey key = id < 0 ? null : menu.clientList().entry(id);
-        if (key instanceof ItemKey item) {
+        KindKey<?> key = id < 0 ? null : menu.clientList().entry(id);
+        if (key != null && key.key() instanceof ItemKey item) {
             List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, item.toStack(1)));
             lines.add(Component.translatable(TerminalContent.STORED_KEY,
                     String.format("%,d", menu.clientList().count(id))));
@@ -329,7 +330,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
         search = addRenderableWidget(box);
         grid = addRenderableWidget(new VirtualGrid(leftPos + GRID_X, topPos + LIST_Y, GRID_COLUMNS, VISIBLE, CELL,
                 Component.translatable(TerminalContent.SEARCH_KEY), this::renderCell, (id, event) -> {
-                    if (menu.clientList().entry(id) instanceof ItemKey item) {
+                    if (StorageKeys.inner(menu.clientList().entry(id)) instanceof ItemKey item) {
                         picked = item;
                     }
                 }));
@@ -351,7 +352,7 @@ public final class BoardScreen extends DeviceScreen<BoardMenu> {
     }
 
     private void renderCell(GuiGraphicsExtractor graphics, int id, int x, int y, boolean hovered) {
-        if (!(menu.clientList().entry(id) instanceof ItemKey item)) {
+        if (!(StorageKeys.inner(menu.clientList().entry(id)) instanceof ItemKey item)) {
             return;
         }
         ItemStack stack = item.toStack(1);

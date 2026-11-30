@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.signal;
 
 import dev.silencebound.maxtech.storage.energy.ItemEnergy;
 import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.controller.ControllerBlockEntity;
 import dev.silencebound.maxtech.storage.controller.module.DimensionBridge;
 import dev.silencebound.maxtech.storage.network.NetworkState;
@@ -116,7 +116,7 @@ public final class WirelessTerminalSource implements TerminalSource {
     }
 
     @Override
-    public @Nullable StackKey key(int id) {
+    public @Nullable KindKey<?> key(int id) {
         return network.key(id);
     }
 
@@ -126,17 +126,17 @@ public final class WirelessTerminalSource implements TerminalSource {
     }
 
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
         return operate(true, key, amount, transaction);
     }
 
     @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
         return operate(false, key, amount, transaction);
     }
 
     @SuppressWarnings("ReferenceEquality") // levels are compared by identity
-    private long operate(boolean insert, StackKey key, long amount, TransactionContext transaction) {
+    private long operate(boolean insert, KindKey<?> key, long amount, TransactionContext transaction) {
         long cost = WirelessTerminalItem.energyPerOperation();
         if (amount <= 0 || cost > energy()) {
             return 0;

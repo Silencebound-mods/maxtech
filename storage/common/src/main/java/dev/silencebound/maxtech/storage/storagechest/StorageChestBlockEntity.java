@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.storagechest;
 
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.resource.KeyRegistry;
 import dev.silencebound.maxtech.lib.resource.StackKeys;
@@ -14,6 +16,7 @@ import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.Arrays;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.part.CableParts;
 import dev.silencebound.maxtech.storage.port.PortBlockEntity;
@@ -66,6 +69,8 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     /** The view filter strip (#322), saved with the chest and kept in its item when it is broken. */
     private final ViewFilterSlots viewFilters = new ViewFilterSlots(this::setChanged);
     private KeyRegistry<StackKey> keys = KeyRegistry.stackKeys();
+    /** The kind key {@link #key} hands out for each id, kept while the id names the same item key. */
+    private @Nullable KindKey<?>[] kindKeys = new KindKey<?>[0];
     private final ObjectArrayList<TerminalMenu> menus = new ObjectArrayList<>(1);
     private static final Direction[] SIDES = Direction.values();
     /** Slots holding something, kept with every committed slot change. */
@@ -176,8 +181,20 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     }
 
     @Override
-    public @Nullable StackKey key(int id) {
-        return keys.key(id);
+    @SuppressWarnings("ReferenceEquality") // the registry interns one item key per id
+    public @Nullable KindKey<?> key(int id) {
+        if (!(keys.key(id) instanceof ItemKey item)) {
+            return null;
+        }
+        if (id >= kindKeys.length) {
+            kindKeys = Arrays.copyOf(kindKeys, Math.max(id + 1, kindKeys.length * 2));
+        }
+        KindKey<?> kindKey = kindKeys[id];
+        if (kindKey == null || kindKey.key() != item) {
+            kindKey = new KindKey<>(ResourceKinds.ITEM, item);
+            kindKeys[id] = kindKey;
+        }
+        return kindKey;
     }
 
     @Override
@@ -186,8 +203,8 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     }
 
     @Override
-    public long insert(StackKey key, long amount, TransactionContext transaction) {
-        if (!(key instanceof ItemKey item) || amount <= 0) {
+    public long insert(KindKey<?> key, long amount, TransactionContext transaction) {
+        if (!(key.key() instanceof ItemKey item) || amount <= 0) {
             return 0;
         }
         return ResourceHandlerUtil.insertStacking(items, StackKeys.toResource(item),
@@ -195,8 +212,8 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     }
 
     @Override
-    public long extract(StackKey key, long amount, TransactionContext transaction) {
-        if (!(key instanceof ItemKey item) || amount <= 0) {
+    public long extract(KindKey<?> key, long amount, TransactionContext transaction) {
+        if (!(key.key() instanceof ItemKey item) || amount <= 0) {
             return 0;
         }
         return items.extract(StackKeys.toResource(item), (int) Math.min(Integer.MAX_VALUE, amount), transaction);
@@ -266,6 +283,7 @@ public final class StorageChestBlockEntity extends VersionedBlockEntity implemen
     /** Rebuilds the totals from the slots, after loading; open menus get a fresh dump. */
     private void recount() {
         keys = KeyRegistry.stackKeys();
+        kindKeys = new KindKey<?>[0];
         boolean wasFull = isFull();
         used = 0;
         for (int i = 0; i < items.size(); i++) {

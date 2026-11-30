@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.crafting.request;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.sync.ClientSyncedList;
 import dev.silencebound.maxtech.storage.crafting.job.JobState;
 import it.unimi.dsi.fastutil.ints.IntIterator;
@@ -16,9 +16,9 @@ import org.jspecify.annotations.Nullable;
  * thread.
  */
 public final class CraftingClientData {
-    private final ClientSyncedList<StackKey> craftables = new ClientSyncedList<>();
-    private final ClientSyncedList<StackKey> progress = new ClientSyncedList<>();
-    private final ObjectOpenHashSet<StackKey> craftableKeys = new ObjectOpenHashSet<>();
+    private final ClientSyncedList<KindKey<?>> craftables = new ClientSyncedList<>();
+    private final ClientSyncedList<KindKey<?>> progress = new ClientSyncedList<>();
+    private final ObjectOpenHashSet<KindKey<?>> craftableKeys = new ObjectOpenHashSet<>();
     private int craftablesVersion = -1;
     private int nextRequest = 1;
     private int pendingRequest;
@@ -34,27 +34,27 @@ public final class CraftingClientData {
     private int version;
 
     /** The craftable keys the server lists: id per key, count 1. */
-    public ClientSyncedList<StackKey> craftables() {
+    public ClientSyncedList<KindKey<?>> craftables() {
         return craftables;
     }
 
     /** The watched job's progress: step index to crafts still to run, with the step's key. */
-    public ClientSyncedList<StackKey> progress() {
+    public ClientSyncedList<KindKey<?>> progress() {
         return progress;
     }
 
     /** Whether some pattern on the network makes {@code key}. */
-    public boolean isCraftable(StackKey key) {
+    public boolean isCraftable(KindKey<?> key) {
         return craftableSet().contains(key);
     }
 
     /** Every craftable key; rebuilt when the list changed. */
-    public Set<StackKey> craftableSet() {
+    public Set<KindKey<?>> craftableSet() {
         if (craftablesVersion != craftables.version()) {
             craftablesVersion = craftables.version();
             craftableKeys.clear();
             for (IntIterator it = craftables.ids().iterator(); it.hasNext();) {
-                StackKey key = craftables.entry(it.nextInt());
+                KindKey<?> key = craftables.entry(it.nextInt());
                 if (key != null) {
                     craftableKeys.add(key);
                 }

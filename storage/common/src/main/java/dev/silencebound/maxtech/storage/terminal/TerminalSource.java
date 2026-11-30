@@ -1,6 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal;
 
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import dev.silencebound.maxtech.storage.terminal.filter.CarriedViewFilters;
 import dev.silencebound.maxtech.storage.terminal.filter.ViewFilterSlots;
@@ -37,18 +37,21 @@ public interface TerminalSource {
     /** The totals by key id now, every total above 0; read-only, and not kept by the caller. */
     Int2LongMap contents();
 
-    /** The key with {@code id}, or null for an id not in use. */
+    /**
+     * The key with {@code id}, or null for an id not in use: the source's own interned key, so the same object each
+     * time. It may be of any kind; the menu lists only items and fluids.
+     */
     @Nullable
-    StackKey key(int id);
+    KindKey<?> key(int id);
 
     /** The total of the key with {@code id}; 0 for an id not in use. */
     long amount(int id);
 
     /** Stores up to {@code amount} of {@code key} for a player inside {@code transaction}; returns what went in. */
-    long insert(StackKey key, long amount, TransactionContext transaction);
+    long insert(KindKey<?> key, long amount, TransactionContext transaction);
 
     /** Takes up to {@code amount} of {@code key} out for a player inside {@code transaction}; returns what came out. */
-    long extract(StackKey key, long amount, TransactionContext transaction);
+    long extract(KindKey<?> key, long amount, TransactionContext transaction);
 
     /** Starts telling {@code menu} about changes, until {@link #unwatch}. */
     void watch(TerminalMenu menu);

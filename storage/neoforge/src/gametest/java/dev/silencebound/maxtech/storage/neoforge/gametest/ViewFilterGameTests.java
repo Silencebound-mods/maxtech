@@ -1,6 +1,8 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.authlib.GameProfile;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -126,11 +128,11 @@ public final class ViewFilterGameTests {
         return new CellFilter(List.of(entries), fuzzy, deny);
     }
 
-    private static boolean shows(@Nullable Predicate<StackKey> filter, StackKey key) {
-        return filter == null || filter.test(key);
+    private static boolean shows(@Nullable Predicate<KindKey<?>> filter, StackKey key) {
+        return filter == null || filter.test(StorageKeys.of(key));
     }
 
-    private static void check(GameTestHelper helper, @Nullable Predicate<StackKey> filter, StackKey key,
+    private static void check(GameTestHelper helper, @Nullable Predicate<KindKey<?>> filter, StackKey key,
             boolean expected, String what) {
         helper.assertValueEqual(shows(filter, key), expected, what);
     }
@@ -142,46 +144,46 @@ public final class ViewFilterGameTests {
         StackKey wornSword = ItemKey.of(worn);
         TerminalView all = TerminalView.ALL;
 
-        Predicate<StackKey> exact = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(SWORD))));
+        Predicate<KindKey<?>> exact = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(SWORD))));
         check(helper, exact, SWORD, true, "exact: the sword itself");
         check(helper, exact, wornSword, false, "exact: not a worn sword");
         check(helper, exact, COBBLE, false, "exact: nothing else");
 
-        Predicate<StackKey> fuzzy = ViewFilters.of(all, List.of(filter(true, false, CellFilter.Entry.of(SWORD))));
+        Predicate<KindKey<?>> fuzzy = ViewFilters.of(all, List.of(filter(true, false, CellFilter.Entry.of(SWORD))));
         check(helper, fuzzy, wornSword, true, "fuzzy: a worn sword too");
         check(helper, fuzzy, COBBLE, false, "fuzzy: nothing else");
 
         CellFilter.Entry logs = new CellFilter.Entry(OAK_LOG,
                 Optional.of(ResourceLocation.withDefaultNamespace("logs")));
-        Predicate<StackKey> tag = ViewFilters.of(all, List.of(filter(false, false, logs)));
+        Predicate<KindKey<?>> tag = ViewFilters.of(all, List.of(filter(false, false, logs)));
         check(helper, tag, BIRCH_LOG, true, "tag: another log");
         check(helper, tag, PLANKS, false, "tag: not planks");
 
-        Predicate<StackKey> hide = ViewFilters.of(all, List.of(filter(false, true, CellFilter.Entry.of(COBBLE))));
+        Predicate<KindKey<?>> hide = ViewFilters.of(all, List.of(filter(false, true, CellFilter.Entry.of(COBBLE))));
         check(helper, hide, COBBLE, false, "hide: the listed item");
         check(helper, hide, DIRT, true, "hide: everything else");
         check(helper, hide, WATER, true, "hide: fluids too");
 
         CellFilter cobble = filter(false, false, CellFilter.Entry.of(COBBLE));
         CellFilter dirt = filter(false, false, CellFilter.Entry.of(DIRT));
-        Predicate<StackKey> union = ViewFilters.of(all, List.of(cobble, dirt));
+        Predicate<KindKey<?>> union = ViewFilters.of(all, List.of(cobble, dirt));
         check(helper, union, COBBLE, true, "union: the first filter's item");
         check(helper, union, DIRT, true, "union: the second filter's item");
         check(helper, union, STONE, false, "union: neither filter's");
 
-        Predicate<StackKey> showAndHide = ViewFilters.of(all,
+        Predicate<KindKey<?>> showAndHide = ViewFilters.of(all,
                 List.of(cobble, filter(false, true, CellFilter.Entry.of(COBBLE))));
         check(helper, showAndHide, COBBLE, true, "show cobble or hide cobble: cobble shows");
         check(helper, showAndHide, STONE, true, "show cobble or hide cobble: so does the rest");
 
         helper.assertTrue(ViewFilters.of(all, List.of(CellFilter.EMPTY, CellFilter.EMPTY)) == null,
                 "blank filters limit nothing");
-        Predicate<StackKey> blankAndCobble = ViewFilters.of(all, List.of(CellFilter.EMPTY, cobble));
+        Predicate<KindKey<?>> blankAndCobble = ViewFilters.of(all, List.of(CellFilter.EMPTY, cobble));
         check(helper, blankAndCobble, DIRT, false, "a blank filter beside another adds nothing");
 
-        Predicate<StackKey> fluids = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(WATER))));
+        Predicate<KindKey<?>> fluids = ViewFilters.of(all, List.of(filter(false, false, CellFilter.Entry.of(WATER))));
         check(helper, fluids, WATER, true, "a fluid entry");
-        Predicate<StackKey> itemsOnly = ViewFilters.of(TerminalView.ITEMS,
+        Predicate<KindKey<?>> itemsOnly = ViewFilters.of(TerminalView.ITEMS,
                 List.of(filter(false, false, CellFilter.Entry.of(WATER), CellFilter.Entry.of(COBBLE))));
         check(helper, itemsOnly, WATER, false, "the items view hides fluids a filter shows");
         check(helper, itemsOnly, COBBLE, true, "the items view with a filter");
@@ -225,8 +227,8 @@ public final class ViewFilterGameTests {
         menu.clickMenuButton(player, ViewFilterMenu.FUZZY);
         menu.clickMenuButton(player, ViewFilterMenu.DENY);
         helper.assertTrue(menu.filter().fuzzy() && menu.filter().deny(), "fuzzy and hide");
-        helper.assertTrue(menu.setEntry(4, COBBLE), "a recipe viewer's drop");
-        helper.assertTrue(!menu.setEntry(CellFilter.SIZE, DIRT), "no tenth entry");
+        helper.assertTrue(menu.setEntry(4, StorageKeys.of(COBBLE)), "a recipe viewer's drop");
+        helper.assertTrue(!menu.setEntry(CellFilter.SIZE, StorageKeys.of(DIRT)), "no tenth entry");
         helper.assertValueEqual(menu.filter().entries().size(), 2, "the drop appended cobblestone");
 
         int held = ViewFilterMenu.FIRST_INVENTORY + 27;

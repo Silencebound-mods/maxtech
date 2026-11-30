@@ -1,8 +1,9 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.FluidKey;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
 import dev.silencebound.maxtech.lib.api.security.OwnerRecord;
 import dev.silencebound.maxtech.lib.shim.gametest.GameTestHelpers;
 import dev.silencebound.maxtech.lib.shim.gametest.RegisterGameTestsEvent;
@@ -211,8 +212,8 @@ public final class ExportGameTests {
                     ExportOutputs.resetCooldowns();
                     owner.getInventory().add(new ItemStack(Items.WRITABLE_BOOK));
                     owner.getInventory().removeItem(written(owner));
-                    List<StackKey> shown = List.of(ItemKey.of(Items.BARRIER), FluidKey.of(Fluids.WATER),
-                            FluidKey.of(Fluids.WATER));
+                    List<KindKey<?>> shown = List.of(StorageKeys.of(ItemKey.of(Items.BARRIER)),
+                            StorageKeys.of(FluidKey.of(Fluids.WATER)), StorageKeys.of(FluidKey.of(Fluids.WATER)));
                     outcome = ExportOutputs.writeBook(owner, 6, false, shown);
                     helper.assertValueEqual(1, outcome.count(), "only the water the network holds, once");
                     content = Objects.requireNonNull(written(owner).get(DataComponents.WRITTEN_BOOK_CONTENT));
@@ -252,8 +253,9 @@ public final class ExportGameTests {
             helper.assertValueEqual(List.of(DeviceLabel.of("Stock", null)), ExportOutputs.displayLabels(owner, network),
                     "the picker lists the panel");
 
-            ExportOutputs.Outcome outcome = ExportOutputs.toDisplay(owner, 8, "stock", false, new ArrayList<>(
-                    List.of(ItemKey.of(Items.TORCH), FluidKey.of(Fluids.WATER), ItemKey.of(Items.STICK))));
+            ExportOutputs.Outcome outcome = ExportOutputs.toDisplay(owner, 8, "stock", false,
+                    new ArrayList<>(List.of(StorageKeys.of(ItemKey.of(Items.TORCH)),
+                            StorageKeys.of(FluidKey.of(Fluids.WATER)), StorageKeys.of(ItemKey.of(Items.STICK)))));
             helper.assertValueEqual(ExportOutputs.Result.DISPLAY_WRITTEN, outcome.result(), "written");
             helper.assertValueEqual(2, outcome.count(), "two items, the fluid left out");
             helper.assertValueEqual(DisplaySourceKind.TEXT, panel.settings().source(), "text source");

@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.api.carried.CarriedSlot;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.conduit.ConduitBlockEntity;
 import dev.silencebound.maxtech.lib.shim.saving.CodecSavedData;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.MaxtechStorage;
 import dev.silencebound.maxtech.storage.cable.StorageCableBlock;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -711,7 +712,7 @@ public final class SetupBuild {
         long taken;
         UUID previous = NetworkActor.begin(player);
         try (Transaction transaction = Transaction.openRoot()) {
-            taken = source.extract(key, 1, transaction);
+            taken = source.extract(StorageKeys.of(key), 1, transaction);
             transaction.commit();
         } finally {
             NetworkActor.end(previous);
@@ -728,7 +729,7 @@ public final class SetupBuild {
         long stored;
         UUID previous = NetworkActor.begin(player);
         try (Transaction transaction = Transaction.openRoot()) {
-            stored = source.insert(key, stack.getCount(), transaction);
+            stored = source.insert(StorageKeys.of(key), stack.getCount(), transaction);
             transaction.commit();
         } finally {
             NetworkActor.end(previous);

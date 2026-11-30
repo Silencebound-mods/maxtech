@@ -416,13 +416,14 @@ public final class WorkbenchGameTests {
         });
         helper.assertTrue(PortableCellSource.open(player, InteractionHand.MAIN_HAND) == null, "opened twice");
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertValueEqual(source.insert(COBBLE, 100, transaction), 100L, "stored");
-            helper.assertValueEqual(source.extract(COBBLE, 10, transaction), 10L, "taken");
+            helper.assertValueEqual(source.insert(StorageKeys.of(COBBLE), 100, transaction), 100L, "stored");
+            helper.assertValueEqual(source.extract(StorageKeys.of(COBBLE), 10, transaction), 10L, "taken");
             transaction.commit();
         }
         helper.assertValueEqual(PortableCellItem.energy(held), 5_000 - 4 - 4, "battery after two operations");
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertValueEqual(source.insert(ItemKey.of(held), 1, transaction), 0L, "the cell into itself");
+            helper.assertValueEqual(source.insert(StorageKeys.of(ItemKey.of(held)), 1, transaction), 0L,
+                    "the cell into itself");
         }
         // A charger adds FE while the GUI is open, through the item energy capability (which may swap the stack).
         EnergyHandler battery = ItemAccess.forPlayerSlot(player, player.getInventory().selected)
@@ -435,14 +436,15 @@ public final class WorkbenchGameTests {
             transaction.commit();
         }
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertValueEqual(source.insert(COBBLE, 10, transaction), 10L, "stored after charging");
+            helper.assertValueEqual(source.insert(StorageKeys.of(COBBLE), 10, transaction), 10L,
+                    "stored after charging");
             transaction.commit();
         }
         held = player.getMainHandItem();
         helper.assertValueEqual(PortableCellItem.energy(held), 5_000 - 4 - 4 + 1_000 - 4,
                 "battery keeps the charge added while open");
         try (Transaction transaction = Transaction.openRoot()) {
-            source.extract(COBBLE, 10, transaction);
+            source.extract(StorageKeys.of(COBBLE), 10, transaction);
         }
         helper.assertValueEqual(PortableCellItem.energy(held), 5_988, "battery after a rolled-back extract");
         menu.removed(player);
@@ -457,7 +459,7 @@ public final class WorkbenchGameTests {
         }
         helper.assertValueEqual(empty.cell().amount(COBBLE), 100L, "contents after reopening");
         try (Transaction transaction = Transaction.openRoot()) {
-            helper.assertValueEqual(empty.extract(COBBLE, 10, transaction), 0L, "taken without energy");
+            helper.assertValueEqual(empty.extract(StorageKeys.of(COBBLE), 10, transaction), 0L, "taken without energy");
         }
         // The stack leaves the hand: the source is no longer valid, and the closing menu lets go of the cell.
         TerminalMenu second = TerminalMenu.server(2, player.getInventory(), empty, update -> {

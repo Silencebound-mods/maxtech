@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.terminal.crafting;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridFill;
 import dev.silencebound.maxtech.lib.gui.transfer.CraftingGridMenu;
@@ -431,7 +432,7 @@ public final class CraftingPanel {
         ItemKey key = ItemKey.of(like);
         long moved;
         try (Transaction transaction = Transaction.openRoot()) {
-            moved = from.extract(key, amount, transaction);
+            moved = from.extract(StorageKeys.of(key), amount, transaction);
             if (moved <= 0) {
                 return ItemStack.EMPTY;
             }
@@ -448,7 +449,7 @@ public final class CraftingPanel {
         }
         long moved;
         try (Transaction transaction = Transaction.openRoot()) {
-            moved = from.insert(ItemKey.of(stack), stack.getCount(), transaction);
+            moved = from.insert(StorageKeys.of(ItemKey.of(stack)), stack.getCount(), transaction);
             if (moved <= 0) {
                 return stack;
             }

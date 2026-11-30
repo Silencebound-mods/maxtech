@@ -1,5 +1,6 @@
 package dev.silencebound.maxtech.storage.neoforge.gametest;
 
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import com.mojang.authlib.GameProfile;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.StackKey;
@@ -685,7 +686,7 @@ public final class CrafterManagerGameTests {
     }
 
     private static RequestPayloads.Request plan(TerminalMenu menu) {
-        return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 1, Optional.of(STICK), 1,
-                Optional.empty());
+        return new RequestPayloads.Request(menu.containerId, RequestPayloads.Action.PLAN, 1,
+                Optional.of(StorageKeys.of(STICK)), 1, Optional.empty());
     }
 }

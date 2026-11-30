@@ -2,7 +2,7 @@ package dev.silencebound.maxtech.storage.crafting.client;
 
 import dev.silencebound.maxtech.lib.api.client.gui.AccentButton;
 import dev.silencebound.maxtech.lib.api.client.gui.TextScale;
-import dev.silencebound.maxtech.lib.api.resource.StackKey;
+import dev.silencebound.maxtech.lib.api.resource.KindKey;
 import dev.silencebound.maxtech.lib.client.gui.ScreenComponents;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.shim.client.gui.GuiGraphicsExtractor;
@@ -204,7 +204,7 @@ public final class CraftingJobsScreen extends TerminalSubScreen {
 
     /** Crafts node {@code node} of the watched job still has to run: 0 once done, -1 before progress arrived. */
     private long remaining(int node) {
-        ClientSyncedList<StackKey> progress = data().progress();
+        ClientSyncedList<KindKey<?>> progress = data().progress();
         if (progress.size() == 0 && data().jobState() != JobState.DONE) {
             return -1;
         }
