@@ -61,6 +61,7 @@ public final class DriveMenu extends AbstractContainerMenu implements PriorityMe
     public static final String NO_CELL_KEY = PREFIX + "no_cell";
     public static final String EMPTY_DONE_KEY = PREFIX + "empty_done";
     public static final String EMPTY_BLOCKED_KEY = PREFIX + "empty_blocked";
+    public static final String EMPTY_UNMOVABLE_KEY = PREFIX + "empty_unmovable";
     public static final String FILL_DONE_KEY = PREFIX + "fill_done";
     public static final String FILL_BLOCKED_KEY = PREFIX + "fill_blocked";
     /** The line under the cells on how to take one out by hand. */
@@ -113,8 +114,8 @@ public final class DriveMenu extends AbstractContainerMenu implements PriorityMe
     }
 
     /**
-     * How {@code slot}'s last transfer ended, as synced: {@link CellTransfer#NONE}, {@code FINISHED} or
-     * {@code BLOCKED}.
+     * How {@code slot}'s last transfer ended, as synced: {@link CellTransfer#NONE}, {@code FINISHED}, {@code BLOCKED}
+     * or {@code UNMOVABLE}.
      */
     public int transferResult(int slot) {
         return CellTransfer.unpack(results.get(), slot);

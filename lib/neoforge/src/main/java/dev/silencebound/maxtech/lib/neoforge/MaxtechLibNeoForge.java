@@ -8,6 +8,7 @@ import dev.silencebound.maxtech.lib.menu.LibMenus;
 import dev.silencebound.maxtech.lib.menu.MenuValuesPayload;
 import dev.silencebound.maxtech.lib.neoforge.api.inventory.Handlers;
 import dev.silencebound.maxtech.lib.neoforge.compat.ftbteams.FtbTeamsCompat;
+import dev.silencebound.maxtech.lib.neoforge.compat.mekanism.MekanismChemicals;
 import dev.silencebound.maxtech.lib.neoforge.transfer.ResourceHandlerBridge;
 import dev.silencebound.maxtech.lib.platform.Platform;
 import dev.silencebound.maxtech.lib.save.SavedDataFiles;
@@ -20,6 +21,8 @@ import net.neoforged.fml.loading.FMLEnvironment;
 public final class MaxtechLibNeoForge {
     /** FTB Teams' mod id; its compat class must not load without it. */
     private static final String FTB_TEAMS = "ftbteams";
+    /** Mekanism's mod id; its compat classes must not load without it. */
+    public static final String MEKANISM = "mekanism";
 
     public MaxtechLibNeoForge() {
         MaxtechLib.init();
@@ -38,6 +41,10 @@ public final class MaxtechLibNeoForge {
                 FilterDropPayload::receive);
         if (ModList.get().isLoaded(FTB_TEAMS)) {
             FtbTeamsCompat.init();
+        }
+        // Resource kinds register during construction only (ResourceKinds); Storage's chemical cells look it up later.
+        if (ModList.get().isLoaded(MEKANISM)) {
+            MekanismChemicals.register();
         }
     }
 }

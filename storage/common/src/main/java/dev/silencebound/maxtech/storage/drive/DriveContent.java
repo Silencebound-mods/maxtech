@@ -60,6 +60,8 @@ public final class DriveContent {
         ModContent.CONTENT.translation(DriveMenu.NO_CELL_KEY, "No cell in this slot");
         ModContent.CONTENT.translation(DriveMenu.EMPTY_DONE_KEY, "Finished: the cell is empty");
         ModContent.CONTENT.translation(DriveMenu.EMPTY_BLOCKED_KEY, "Stopped: the network has no room for the rest");
+        ModContent.CONTENT.translation(DriveMenu.EMPTY_UNMOVABLE_KEY,
+                "Stopped: the network cannot move what is left (chemicals)");
         ModContent.CONTENT.translation(DriveMenu.FILL_DONE_KEY, "Finished: the cell is full");
         ModContent.CONTENT.translation(DriveMenu.FILL_BLOCKED_KEY, "Stopped: nothing more in the network fits");
     }

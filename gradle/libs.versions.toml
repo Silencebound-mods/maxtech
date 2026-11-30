@@ -38,6 +38,9 @@ ftb-teams = "2101.1.12"
 # CC: Tweaked for 1.21.1 (optional computer peripheral, owner decision 2026-11-29). Its API is under CCPL/MPL-2.0: compiled
 # against only, never bundled; dev runtime (the mod itself) only with -PwithCc=true. From its own maven (squiddev.cc).
 cc-tweaked = "1.122.0"
+# Mekanism for 1.21.1 (optional chemical kind in Lib, chemical cells in Storage; MIT). From ModMaven: Lib compiles against
+# the api classifier only, never bundled; the full mod joins Storage's dev runs only with -PwithMekanism=true.
+mekanism = "1.21.1-10.7.19.85"
 
 [libraries]
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
@@ -60,6 +63,7 @@ guideme = { module = "org.appliedenergistics:guideme", version.ref = "guideme" }
 ftb-teams-neoforge = { module = "dev.ftb.mods:ftb-teams-neoforge", version.ref = "ftb-teams" }
 cc-tweaked-api = { module = "cc.tweaked:cc-tweaked-1.21.1-forge-api", version.ref = "cc-tweaked" }
 cc-tweaked = { module = "cc.tweaked:cc-tweaked-1.21.1-forge", version.ref = "cc-tweaked" }
+mekanism = { module = "mekanism:Mekanism", version.ref = "mekanism" }
 
 # Plugin artifacts, consumed by build-logic.
 moddev-gradle = { module = "net.neoforged:moddev-gradle", version.ref = "moddev" }

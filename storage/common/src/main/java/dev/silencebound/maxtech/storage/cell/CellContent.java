@@ -21,6 +21,7 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
+import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -68,8 +69,10 @@ public final class CellContent {
                     p -> new StorageCellItem(p.component(ModDataComponents.CELL.get(), starter(ITEM_TYPE.id())),
                             CellCasing.SMALL))
             .model(flat("small_storage_cell")).lang("Small %s Storage Cell").recipe((recipes, item) -> {
-                starterRecipe(recipes, item, ITEM_TYPE.id(), ITEM_CONTROLLER_CHIP_TAG, "small_item_storage_cell");
-                starterRecipe(recipes, item, FLUID_TYPE.id(), FLUID_CONTROLLER_CHIP_TAG, "small_fluid_storage_cell");
+                starterRecipe(recipes, recipes.output(), item, ITEM_TYPE.id(), ITEM_CONTROLLER_CHIP_TAG,
+                        "small_item_storage_cell");
+                starterRecipe(recipes, recipes.output(), item, FLUID_TYPE.id(), FLUID_CONTROLLER_CHIP_TAG,
+                        "small_fluid_storage_cell");
             }).creativeTab().register();
 
     public static final TagKey<Item> MEMORY_MODULE_2_TAG = tag("memory_module_2");
@@ -294,10 +297,11 @@ public final class CellContent {
 
     /**
      * A shaped starter cell recipe: casing plates, display glass and iron round a memory module I and the chip. The
-     * result carries the cell's data, so one item serves every type; the item cell is the item's default.
+     * result carries the cell's data, so one item serves every type; the item cell is the item's default. Saved to
+     * {@code output}, so a compat type can gate its recipe on its mod.
      */
-    private static void starterRecipe(RecipeContext recipes, Item cell, ResourceLocation type, TagKey<Item> chip,
-            String name) {
+    public static void starterRecipe(RecipeContext recipes, RecipeOutput output, Item cell, ResourceLocation type,
+            TagKey<Item> chip, String name) {
         // The item cell is the item's default, so its recipe needs no component.
         ItemStackTemplate result = type.equals(ITEM_TYPE.id())
                 ? new ItemStackTemplate(cell)
@@ -310,7 +314,7 @@ public final class CellContent {
                 .define('I', recipes.ingredient(MaterialTags.IRON_INGOT))
                 .define('M', recipes.ingredient(MEMORY_MODULE_1_TAG)).define('C', recipes.ingredient(chip))
                 .unlockedBy("has_memory_module", recipes.has(MEMORY_MODULE_1_TAG))
-                .save(recipes.output(), MaxtechStorage.id(name));
+                .save(output, MaxtechStorage.id(name));
     }
 
     private static TagKey<Item> c(String path) {

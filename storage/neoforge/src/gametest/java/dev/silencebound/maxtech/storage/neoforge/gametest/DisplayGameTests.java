@@ -995,7 +995,7 @@ public final class DisplayGameTests {
             throw new GameTestAssertException("No Nether");
         }
         // The player is already in the Nether, as when the event fires; the overworld still lists them.
-        ServerPlayer viewer = NetworkGameTests.player(nether, "traveller");
+        ServerPlayer viewer = NetworkGameTests.connectedPlayer(nether, "traveller");
         List<Sent> sent = collect(helper, viewer);
         long chunk = chunk(helper, NetworkGameTests.at(3));
         helper.startSequence().thenWaitUntil(() -> {

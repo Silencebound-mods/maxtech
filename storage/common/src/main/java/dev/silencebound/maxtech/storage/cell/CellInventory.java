@@ -1,6 +1,7 @@
 package dev.silencebound.maxtech.storage.cell;
 
 import dev.silencebound.maxtech.lib.api.resource.KindKey;
+import dev.silencebound.maxtech.lib.api.resource.ResourceKind;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.resource.KeyCounts;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
@@ -45,6 +46,8 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     private final long componentKindBytes;
     private final long itemUnits;
     private final long fluidUnits;
+    /** Units per byte of the type's own kind, for keys that are neither items nor fluids (chemicals). */
+    private final long ownUnits;
     private final boolean bulk;
     private final boolean readOnly;
     private final boolean partition;
@@ -94,6 +97,7 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
         this.componentKindBytes = StorageServerConfig.CELL_COMPONENT_KIND_BYTES.getAsLong();
         this.itemUnits = type.unitsPerByte(ResourceKinds.ITEM);
         this.fluidUnits = type.unitsPerByte(ResourceKinds.FLUID);
+        this.ownUnits = type.unitsPerByte(type.kind());
         // Kept entries (keys of a removed mod) keep taking their bytes, so the cell cannot be overfilled meanwhile.
         KeptKeys kept = cell.kept;
         this.keptKinds = kept == null ? 0 : kept.size();
@@ -216,7 +220,8 @@ public final class CellInventory extends SnapshotJournal<CellInventory.Mark> imp
     }
 
     private long unitsPerByte(KindKey<?> key) {
-        return StorageKeys.fluid(key) ? fluidUnits : itemUnits;
+        ResourceKind<?> kind = key.kind();
+        return kind == ResourceKinds.FLUID ? fluidUnits : kind == ResourceKinds.ITEM ? itemUnits : ownUnits;
     }
 
     @Override

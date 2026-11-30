@@ -116,6 +116,17 @@ dependencies {
     if (withCc) {
         runtimeOnly(libs.cc.tweaked)
     }
+    // Mekanism (MIT) is optional: Lib's compat.mekanism registers the chemical kind, and Storage's chemical cells
+    // (compat.mekanism) find it by id; only their radioactivity check compiles against Mekanism's api jar, never
+    // bundled. The mod joins the dev client,
+    // server and GameTest runs only with withMekanism=true (-PwithMekanism=true runs the mekanism_* GameTests, with
+    // Storage's whole suite since -Pgametest picks a namespace only); never the jar or datagen.
+    val withMekanism = providers.gradleProperty("withMekanism").map { it.trim().toBoolean() }.getOrElse(false) &&
+        gradle.startParameter.taskNames.none { it.contains("runData") }
+    compileOnly(variantOf(libs.mekanism) { classifier("api") })
+    if (withMekanism) {
+        runtimeOnly(libs.mekanism)
+    }
     // Create is optional (compat.create, the network stock link; Create Mod License): its NeoForge jar from Modrinth's
     // maven, compiled against only, never bundled. The jar carries Flywheel, Ponder and Registrate as jar-in-jar. It
     // joins the dev client, server and GameTest runs only with withCreate=true (-PwithCreate=true runs the create_*

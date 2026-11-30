@@ -8,6 +8,7 @@ item_ids:
   - maxtech_storage:small_storage_cell
   - maxtech_storage:item_controller_chip
   - maxtech_storage:fluid_controller_chip
+  - maxtech_storage:chemical_controller_chip
   - maxtech_storage:memory_module_1
 ---
 
@@ -43,3 +44,10 @@ plus 1 byte per <Config key="cells.itemsPerByte" unit="items" />.
 <RecipeFor id="maxtech_storage:memory_module_1" />
 
 Larger cells are built in the [cell workbench](workbench.md).
+
+## Chemical cells
+
+With Mekanism, a <ItemLink id="maxtech_storage:chemical_controller_chip" /> (crafted with an osmium ingot) makes a
+chemical cell: gases, infusion types, pigments and slurries, 1 byte per
+<Config key="cells.chemicalMbPerByte" unit="mB" />. Radioactive chemicals stay in Mekanism's own storage.
+Storage blocks and item or fluid cells take no chemicals. Without Mekanism the cell keeps its chemicals until Mekanism is back.

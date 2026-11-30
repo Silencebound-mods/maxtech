@@ -24,6 +24,7 @@ import dev.silencebound.maxtech.storage.network.StorageProvider;
 import dev.silencebound.maxtech.storage.save.StorageSaveFormats;
 import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongMaps;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -624,9 +625,11 @@ public final class CellStorage extends CodecSavedData {
     }
 
     /**
-     * Empties the cell {@code id}, whose item was destroyed, into {@code visitor} (each key with its amount) and
-     * forgets it. Does nothing (false) for a cell that is unknown, in a drive (a copied item's twin) or unreadable.
-     * Kept entries ({@link KeptKeys}) cannot be handed out, so a cell with any stays stored with only those.
+     * Empties the cell {@code id}, whose item was destroyed, of its items and fluids into {@code visitor} (each key
+     * with its amount), what the network's recovery bin can take, and forgets it once nothing else is left. Does
+     * nothing (false) for a cell that is unknown, in a drive (a copied item's twin) or unreadable. Other kinds
+     * (chemicals) and kept entries ({@link KeptKeys}) cannot be handed out, so a cell with any stays stored with only
+     * those.
      */
     public boolean takeAll(long id, StorageProvider.Visitor visitor) {
         Long2ObjectOpenHashMap<StoredCell> cells = cells(id);
@@ -635,16 +638,29 @@ public final class CellStorage extends CodecSavedData {
             return false;
         }
         changed(id);
+        IntArrayList taken = new IntArrayList();
+        boolean othersLeft = false;
         ObjectIterator<Int2LongMap.Entry> it = Int2LongMaps.fastIterator(cell.counts.view());
         while (it.hasNext()) {
             Int2LongMap.Entry entry = it.next();
             KindKey<?> key = keys.key(entry.getIntKey());
-            if (key != null && entry.getLongValue() > 0) {
+            if (key == null || entry.getLongValue() <= 0) {
+                continue;
+            }
+            if (StorageKeys.movable(key)) {
                 visitor.visit(key, entry.getLongValue());
+                taken.add(entry.getIntKey());
+            } else {
+                othersLeft = true;
             }
         }
-        if (cell.kept == null) {
+        if (cell.kept == null && !othersLeft) {
             cells.remove(id);
+        } else if (othersLeft) {
+            for (int i = 0; i < taken.size(); i++) {
+                int key = taken.getInt(i);
+                cell.counts.add(key, -cell.counts.count(key));
+            }
         } else {
             cell.counts.clear();
         }

@@ -20,12 +20,20 @@ import net.neoforged.neoforge.network.registration.ChannelAttributes;
  */
 public final class GameTestHelpers {
     /**
-     * Payloads mods send to every player on login without checking that the client listens. NeoForge 21.1 throws when
-     * one goes to a connection that never negotiated it, and the mock player's connection negotiated nothing.
+     * Payloads mods send to players without checking that the client listens. NeoForge 21.1 throws when one goes to a
+     * connection that never negotiated it, and the mock player's connection negotiated nothing.
      */
     private static final ResourceLocation[] LOGIN_PAYLOADS = {
             // Jade's CommonProxy.playerJoin (PlayerLoggedInEvent)
             ResourceLocation.fromNamespaceAndPath("jade", "server_ping_v1"),};
+    /**
+     * Mekanism's clientbound payloads (10.7.19, {@code mekanism.common.network.to_client}), which it sends from player
+     * events (log out, start tracking, dimension change, radiation) when it is loaded (-PwithMekanism).
+     */
+    private static final String[] MEKANISM_PAYLOADS = {"batch_security", "chemical_network", "environmental_radiation",
+            "fluid_network", "hit_block", "network_scale", "player_data", "player_radiation", "portal_fx",
+            "render_bolt", "reset_client", "set_delta_movement", "sync_security", "transporter_batch",
+            "transporter_sync", "update_container", "update_qio", "update_tile"};
 
     private GameTestHelpers() {
     }
@@ -67,10 +75,22 @@ public final class GameTestHelpers {
         };
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
+        allowModPayloads(connection);
+        helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        return player;
+    }
+
+    /**
+     * Lets the mock {@code connection} receive the payloads mods send to players without asking
+     * ({@link #LOGIN_PAYLOADS}, Mekanism's), as a real client with those mods would.
+     */
+    public static void allowModPayloads(Connection connection) {
         for (ResourceLocation id : LOGIN_PAYLOADS) {
             ChannelAttributes.getOrCreateAdHocChannels(connection).add(id);
         }
-        helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        return player;
+        for (String path : MEKANISM_PAYLOADS) {
+            ChannelAttributes.getOrCreateAdHocChannels(connection)
+                    .add(ResourceLocation.fromNamespaceAndPath("mekanism", path));
+        }
     }
 }

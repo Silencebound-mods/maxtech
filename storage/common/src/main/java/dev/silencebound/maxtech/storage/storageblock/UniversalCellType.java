@@ -10,7 +10,8 @@ import dev.silencebound.maxtech.storage.network.StorageKeys;
 /**
  * The universal cell type ({@code maxtech_storage:universal}): items and fluids in one cell, each kind at its own cell
  * rate ({@code cells.itemsPerByte}, {@code cells.fluidMbPerByte}). Storage blocks use it (B09 item 27); no controller
- * chip builds it into a cell item yet. {@link #kind()} answers items, the first of the two.
+ * chip builds it into a cell item yet. {@link #kind()} answers items, the first of the two. Never chemicals or other
+ * kinds: those need a cell of their own type (Mekanism compat's chemical cells).
  */
 public final class UniversalCellType extends CellType {
     public UniversalCellType() {

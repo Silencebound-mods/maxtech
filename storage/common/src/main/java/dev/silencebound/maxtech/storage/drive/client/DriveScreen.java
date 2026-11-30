@@ -117,7 +117,7 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
             int y = getY();
             int edge = result == CellTransfer.FINISHED
                     ? DONE
-                    : result == CellTransfer.BLOCKED
+                    : result == CellTransfer.BLOCKED || result == CellTransfer.UNMOVABLE
                             ? BLOCKED
                             : isHovered() && cell ? AccentFrame.ACCENT : AccentFrame.SLOT_EDGE;
             graphics.fill(x, y, x + width, y + height, edge);
@@ -152,7 +152,11 @@ public final class DriveScreen extends DeviceScreen<DriveMenu> {
                 lines.add(Component.translatable(DriveMenu.RUNNING_KEY, percent).withColor(AccentFrame.TEXT));
             } else if (result != CellTransfer.NONE) {
                 String key = mode == CellTransfer.EMPTY
-                        ? result == CellTransfer.FINISHED ? DriveMenu.EMPTY_DONE_KEY : DriveMenu.EMPTY_BLOCKED_KEY
+                        ? result == CellTransfer.FINISHED
+                                ? DriveMenu.EMPTY_DONE_KEY
+                                : result == CellTransfer.UNMOVABLE
+                                        ? DriveMenu.EMPTY_UNMOVABLE_KEY
+                                        : DriveMenu.EMPTY_BLOCKED_KEY
                         : result == CellTransfer.FINISHED ? DriveMenu.FILL_DONE_KEY : DriveMenu.FILL_BLOCKED_KEY;
                 lines.add(Component.translatable(key).withColor(result == CellTransfer.FINISHED ? DONE : BLOCKED));
             }
