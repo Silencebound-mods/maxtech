@@ -2,7 +2,6 @@ package dev.silencebound.maxtech.farms.vat;
 
 import com.mojang.serialization.Codec;
 import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
-import dev.silencebound.maxtech.farms.lab.CycleNumbers;
 import dev.silencebound.maxtech.farms.lab.LabNetwork;
 import dev.silencebound.maxtech.farms.lab.LabTubes;
 import dev.silencebound.maxtech.farms.registry.FarmsContent;
@@ -17,6 +16,7 @@ import dev.silencebound.maxtech.lib.api.inventory.ItemSlots;
 import dev.silencebound.maxtech.lib.api.resource.ItemKey;
 import dev.silencebound.maxtech.lib.api.resource.ResourceKinds;
 import dev.silencebound.maxtech.lib.api.transfer.PortFilter;
+import dev.silencebound.maxtech.lib.api.upgrade.UpgradeSlots;
 import dev.silencebound.maxtech.lib.shim.misc.TypedEntityData;
 import dev.silencebound.maxtech.lib.shim.saving.Nbt;
 import dev.silencebound.maxtech.lib.shim.saving.PortSaving;
@@ -62,12 +62,11 @@ public final class GelVatBlockEntity extends BlockEntity {
     public static final int FILTER_TAGS = 4;
     /**
      * The slots' shape, from which a client menu builds its empty copy too: one specimen, and upgrade slots that take
-     * one gel vat upgrade each ({@link VatUpgradeItem}).
+     * one gel vat upgrade card each ({@link VatUpgrades#SLOTS}).
      */
     public static final ItemSlots.Builder SHAPE = ItemSlots.builder(SIZE)
             .input(SPECIMEN, SPECIMEN + 1, GelVatBlockEntity::accepts).limit(SPECIMEN, SPECIMEN + 1, 1)
-            .input(UPGRADE_FIRST, SIZE, stack -> stack.getItem() instanceof VatUpgradeItem)
-            .limit(UPGRADE_FIRST, SIZE, 1);
+            .input(UPGRADE_FIRST, SIZE, VatUpgrades.SLOTS::accepts).limit(UPGRADE_FIRST, SIZE, 1);
     /** A new vat's filter: an empty deny list, which passes every drop. */
     public static final SlotFilter<ItemKey> NO_FILTER = SlotFilter.items(FILTER_SLOTS, FILTER_TAGS);
 
@@ -83,6 +82,8 @@ public final class GelVatBlockEntity extends BlockEntity {
     private static final String PLACED_AT = "placed_at";
 
     private final ItemSlots slots = SHAPE.build(this::slotChanged);
+    /** The upgrade slots' totals, summed again after a slot change, a load or a config reload. */
+    private final UpgradeSlots upgrades = VatUpgrades.SLOTS.over(slots, UPGRADE_FIRST);
     private SlotFilter<ItemKey> filter = NO_FILTER;
     private @Nullable LabNetwork lab;
     /**
@@ -109,20 +110,10 @@ public final class GelVatBlockEntity extends BlockEntity {
     /** Game time the vat was first loaded, saved, so a lab's vats keep their order; -1 until then. */
     private long placedAt = -1;
     /**
-     * Whether {@link #speedPercent}, {@link #kills}, {@link #growth} and {@link #strength} were read from the slots
-     * since they last changed, at config {@link #numbersGeneration}; the lab reads them every pass, so they are kept
-     * rather than summed again.
+     * Whether {@link #growth} and {@link #strength} were read from the specimen since it last changed; the lab reads
+     * them every pass, so they are kept.
      */
     private boolean numbersKnown;
-    private int numbersGeneration;
-    private int speedPercent = 100;
-    private int kills = 1;
-    private int playerKillPercent;
-    /** Each upgrade slot's speed and batch tier (0 for none) and the config's tier tables, while the sums are read. */
-    private final int[] speedTiers = new int[UPGRADES];
-    private final int[] batchTiers = new int[UPGRADES];
-    private final int[] speedTable = new int[CycleNumbers.SPEED_TIERS];
-    private final int[] killsTable = new int[CycleNumbers.BATCH_TIERS];
     private int growth = Specimen.MIN_VALUE;
     private int strength = Specimen.MIN_VALUE;
 
@@ -177,6 +168,7 @@ public final class GelVatBlockEntity extends BlockEntity {
     private void slotChanged(int slot) {
         setChanged();
         numbersKnown = false;
+        upgrades.invalidate();
         if (slot != SPECIMEN) {
             // An upgrade changed: the lab looks again, so a shorter cycle starts now; the running cycle is kept
             // otherwise and pays the upgrades in the vat when it ends.
@@ -268,31 +260,27 @@ public final class GelVatBlockEntity extends BlockEntity {
         return data == null ? 0 : data.generation();
     }
 
-    /**
-     * Cycle speed in percent of the speed upgrades in the vat's slots, stacked by bonus
-     * ({@link CycleNumbers#stackedSpeedPercent}); 100 for none.
-     */
+    /** The vat's upgrade slots on Lib's upgrade api, with their cached totals. */
+    public UpgradeSlots upgrades() {
+        return upgrades;
+    }
+
+    /** Cycle speed in percent of the speed upgrades in the vat's slots, stacked by bonus; 100 for none. */
     public int speedPercent() {
-        readNumbers();
-        return speedPercent;
+        return (int) upgrades.total(VatUpgrades.SPEED);
+    }
+
+    /** Kills per cycle of the batch upgrades in the vat's slots, added up; 1 for none. */
+    public int kills() {
+        return (int) upgrades.total(VatUpgrades.BATCH);
     }
 
     /**
-     * Kills per cycle of the batch upgrades in the vat's slots, stacked ({@link CycleNumbers#stackedKills}); 1 for
+     * Chance in percent per kill of each player-kill drop, from the player-kill upgrades in the vat's slots; 0 for
      * none.
      */
-    public int kills() {
-        readNumbers();
-        return kills;
-    }
-
-    /**
-     * Chance in percent per kill of each player-kill drop, from the player-kill upgrades in the vat's slots
-     * ({@link CycleNumbers#stackedPlayerKillPercent}); 0 for none.
-     */
     public int playerKillPercent() {
-        readNumbers();
-        return playerKillPercent;
+        return (int) upgrades.total(VatUpgrades.PLAYER_KILL);
     }
 
     /** The specimen's Growth, {@link Specimen#MIN_VALUE} for an empty vat. */
@@ -307,32 +295,12 @@ public final class GelVatBlockEntity extends BlockEntity {
         return strength;
     }
 
-    /** Sums the upgrades and reads the specimen's values from the slots, once after each slot or config change. */
+    /** Reads the specimen's values, once after each slot change. */
     private void readNumbers() {
-        int generation = FarmsServerConfig.generation();
-        if (numbersKnown && numbersGeneration == generation) {
+        if (numbersKnown) {
             return;
         }
         numbersKnown = true;
-        numbersGeneration = generation;
-        int playerKillCards = 0;
-        for (int i = 0; i < UPGRADES; i++) {
-            speedTiers[i] = 0;
-            batchTiers[i] = 0;
-            if (slots.stack(UPGRADE_FIRST + i).getItem() instanceof VatUpgradeItem upgrade) {
-                switch (upgrade.kind()) {
-                    case SPEED -> speedTiers[i] = upgrade.tier();
-                    case BATCH -> batchTiers[i] = upgrade.tier();
-                    case PLAYER_KILL -> playerKillCards++;
-                }
-            }
-        }
-        playerKillPercent = CycleNumbers.stackedPlayerKillPercent(playerKillCards,
-                FarmsServerConfig.upgradesPlayerKillPercent());
-        CycleNumbers.speedTable(speedTable);
-        CycleNumbers.killsTable(killsTable);
-        speedPercent = CycleNumbers.stackedSpeedPercent(speedTiers, speedTable);
-        kills = CycleNumbers.stackedKills(batchTiers, killsTable);
         Specimen data = SpecimenItem.data(specimen());
         growth = data == null ? Specimen.MIN_VALUE : data.growth();
         strength = data == null ? Specimen.MIN_VALUE : data.strength();
@@ -524,5 +492,6 @@ public final class GelVatBlockEntity extends BlockEntity {
         rollEntity = null;
         rollEntityKnown = false;
         numbersKnown = false;
+        upgrades.invalidate();
     }
 }

@@ -12,7 +12,12 @@ import dev.silencebound.maxtech.storage.api.crafting.PatternIngredient;
 import dev.silencebound.maxtech.storage.api.crafting.PatternInput;
 import dev.silencebound.maxtech.storage.api.crafting.PatternOutput;
 import dev.silencebound.maxtech.storage.crafting.cpu.CpuContent;
+import dev.silencebound.maxtech.storage.crafting.job.CraftingJob;
 import dev.silencebound.maxtech.storage.crafting.job.JobQueue;
+import dev.silencebound.maxtech.storage.crafting.job.JobState;
+import dev.silencebound.maxtech.storage.crafting.provider.StuckReason;
+import dev.silencebound.maxtech.storage.display.template.Templates;
+import dev.silencebound.maxtech.storage.network.StorageKeys;
 import dev.silencebound.maxtech.storage.crafting.pattern.PatternItem;
 import dev.silencebound.maxtech.storage.crafting.plan.CraftingPlanner;
 import dev.silencebound.maxtech.storage.crafting.provider.PatternProviderBlock;
@@ -23,10 +28,13 @@ import dev.silencebound.maxtech.storage.display.DisplaySettings;
 import dev.silencebound.maxtech.storage.display.DisplaySourceKind;
 import dev.silencebound.maxtech.storage.display.DisplayViewers;
 import dev.silencebound.maxtech.storage.display.ScreenRows;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingDetail;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingDetailFeed;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingFeed;
 import dev.silencebound.maxtech.storage.display.crafting.CraftingTexts;
 import dev.silencebound.maxtech.storage.network.NetworkState;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -55,13 +63,19 @@ public final class CraftingStatusGameTests {
     private static final StackKey RAW_IRON = ItemKey.of(Items.RAW_IRON);
     private static final StackKey IRON = ItemKey.of(Items.IRON_INGOT);
     private static final DisplaySettings PANEL = DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_STATUS);
-    private static final String[] NAMES = {"crafting_status_rows", "crafting_status_unwatched"};
+    private static final String[] NAMES = {"crafting_status_rows", "crafting_status_unwatched",
+            "crafting_blockers_missing", "crafting_blockers_stuck_steps", "crafting_detail_pick",
+            "crafting_detail_script"};
 
     static {
         TestStorage.init();
         StorageTestEnvironment.init();
         StorageTests.function(NAMES[0], StorageTestEnvironment.clearing(CraftingStatusGameTests::rows));
         StorageTests.function(NAMES[1], StorageTestEnvironment.clearing(CraftingStatusGameTests::unwatched));
+        StorageTests.function(NAMES[2], StorageTestEnvironment.clearing(CraftingStatusGameTests::blockersMissing));
+        StorageTests.function(NAMES[3], StorageTestEnvironment.clearing(CraftingStatusGameTests::blockersStuckSteps));
+        StorageTests.function(NAMES[4], StorageTestEnvironment.clearing(CraftingStatusGameTests::pick));
+        StorageTests.function(NAMES[5], StorageTestEnvironment.clearing(CraftingStatusGameTests::script));
     }
 
     private CraftingStatusGameTests() {
@@ -188,6 +202,149 @@ public final class CraftingStatusGameTests {
                 .thenExecute(
                         () -> DisplayViewers.unwatch(helper.getLevel(), owner, ChunkPos.asLong(panel.getBlockPos())))
                 .thenSucceed();
+    }
+
+    private static DisplayPanelBlockEntity detailPanel(GameTestHelper helper, DisplaySettings settings) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "crafting_detail_owner");
+        DisplayPanelBlockEntity panel = DisplayGameTests.panel(helper, NetworkGameTests.at(1).above(), Direction.UP);
+        panel.applyToWall(settings);
+        panel.setOwner(OwnerRecord.of(owner));
+        return panel;
+    }
+
+    private static CraftingDetailFeed detailFeed(DisplayPanelBlockEntity panel) {
+        if (!(panel.worker().feed() instanceof CraftingDetailFeed feed)) {
+            throw new GameTestAssertException("the panel has no crafting detail feed");
+        }
+        return feed;
+    }
+
+    private static Object arg(Component component, int index) {
+        return component.getContents() instanceof TranslatableContents contents ? contents.getArgs()[index] : "";
+    }
+
+    /**
+     * Three iron ingots asked for with no raw iron: the job stops partial, and the blockers view names the ingot as
+     * waiting for 3 raw iron, with no CPU row and no stuck row. The steps view lists the step at 0 of 3 crafts.
+     */
+    private static void blockersMissing(GameTestHelper helper) {
+        setUp(helper, false);
+        DisplayPanelBlockEntity panel = detailPanel(helper,
+                DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_BLOCKERS));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
+                .thenExecute(() -> {
+                    NetworkState network = network(helper);
+                    CraftingPlanner.Result plan = CraftingPlanner.planNow(network, IRON, 3);
+                    JobQueue.submit(network, network.nodes().iterator().nextLong(), plan,
+                            JobQueue.Request.player(UUID.randomUUID()));
+                }).thenWaitUntil(() -> {
+                    ScreenRows shown = detailFeed(panel).rows(network(helper), 0);
+                    helper.assertTrue(key(shown.title()).equals(CraftingTexts.BLOCKERS_TITLE), "blockers title");
+                    helper.assertValueEqual(shown.rows().size(), 1, "one blocker");
+                    ScreenRows.Row row = shown.rows().getFirst();
+                    helper.assertTrue(row.icon().isPresent() && row.icon().get().equals(Items.IRON_INGOT),
+                            "the step that waits is the ingot");
+                    helper.assertTrue(key(row.note()).equals(CraftingTexts.WAITING_FOR), "waiting for: " + row.note());
+                    helper.assertValueEqual(arg(row.note(), 0), "3", "three missing");
+                    helper.assertValueEqual(((Component) arg(row.note(), 1)).getString(),
+                            new ItemStack(Items.RAW_IRON).getHoverName().getString(), "raw iron");
+                    ScreenRows steps = CraftingDetail.rows(network(helper), CraftingDetail.View.STEPS, null);
+                    helper.assertValueEqual(steps.rows().size(), 1, "one crafting step");
+                    ScreenRows.Row step = steps.rows().getFirst();
+                    helper.assertValueEqual(arg(step.note(), 0), 0L, "none done");
+                    helper.assertValueEqual(arg(step.note(), 1), 3L, "of three");
+                }).thenSucceed();
+    }
+
+    /**
+     * A full machine holds the step up: the blockers view lists it with the provider's reason (red) and what is still
+     * owed, and the steps view shows the step waiting with that reason, not blocked by anything else.
+     */
+    private static void blockersStuckSteps(GameTestHelper helper) {
+        setUp(helper, true);
+        DisplayPanelBlockEntity panel = detailPanel(helper,
+                DisplaySettings.DEFAULT.withSource(DisplaySourceKind.CRAFTING_STEPS));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
+                .thenExecute(() -> submit(helper)).thenWaitUntil(() -> {
+                    ScreenRows blockers = CraftingDetail.rows(network(helper), CraftingDetail.View.BLOCKERS, null);
+                    helper.assertValueEqual(blockers.rows().size(), 1, "one blocker");
+                    ScreenRows.Row row = blockers.rows().getFirst();
+                    helper.assertValueEqual(row.tone(), ScreenRows.BAD, "red");
+                    helper.assertTrue(key(row.note()).equals(StuckReason.MACHINE_FULL.translationKey()),
+                            "the machine is full: " + row.note());
+                    helper.assertValueEqual(arg(row.text(), 1), "1", "one ingot owed");
+                    ScreenRows steps = detailFeed(panel).rows(network(helper), 0);
+                    ScreenRows.Row step = steps.rows().getFirst();
+                    helper.assertTrue(key(step.note()).equals(CraftingTexts.STEP_WAITING_FOR),
+                            "waiting: " + step.note());
+                    helper.assertValueEqual(arg(step.note(), 0), 0L, "none done");
+                    helper.assertValueEqual(arg(step.note(), 1), 1L, "of one");
+                    helper.assertTrue(
+                            key((Component) arg(step.note(), 2)).equals(StuckReason.MACHINE_FULL.translationKey()),
+                            "with the provider's reason");
+                    helper.assertValueEqual(step.fill(), 0, "no progress yet");
+                }).thenSucceed();
+    }
+
+    /** The picked item's job wins, then the newest running one, then the newest; no jobs gives none. */
+    private static void pick(GameTestHelper helper) {
+        helper.assertTrue(Objects.equals(CraftingDetail.pick(List.of(), null), null), "no jobs");
+        CraftingJob oldIron = fake(IRON, JobState.RUNNING, 10);
+        CraftingJob newGold = fake(ItemKey.of(Items.GOLD_INGOT), JobState.RUNNING, 20);
+        CraftingJob newestPlanned = fake(ItemKey.of(Items.COPPER_INGOT), JobState.PLANNED, 30);
+        CraftingJob newerIron = fake(IRON, JobState.PARTIAL, 25);
+        List<CraftingJob> jobs = List.of(oldIron, newGold, newestPlanned, newerIron);
+        helper.assertTrue(Objects.equals(CraftingDetail.pick(jobs, StorageKeys.of(IRON)), newerIron),
+                "the newest job for the pick");
+        helper.assertTrue(Objects.equals(CraftingDetail.pick(jobs, null), newGold), "no pick: the newest running job");
+        helper.assertTrue(Objects.equals(CraftingDetail.pick(jobs, StorageKeys.of(ItemKey.of(Items.DIAMOND))), newGold),
+                "a pick without a job falls back to the newest running one");
+        helper.assertTrue(Objects.equals(CraftingDetail.pick(List.of(newestPlanned, newerIron), null), newestPlanned),
+                "no running job: the newest");
+        helper.assertTrue(Objects.equals(CraftingDetail.pick(List.of(oldIron, newerIron), null), oldIron),
+                "the running job wins over a newer partial one");
+        helper.succeed();
+    }
+
+    private static CraftingJob fake(StackKey key, JobState state, long created) {
+        return new CraftingJob(UUID.randomUUID(), Optional.empty(), StorageKeys.of(key), 1, List.of(), List.of(), state,
+                created);
+    }
+
+    /**
+     * A layout script with a blockers widget gets the job's rows from the server (rows are sent to a viewer, none
+     * unwatched) and a script with two job widgets is refused.
+     */
+    private static void script(GameTestHelper helper) {
+        ServerPlayer owner = NetworkGameTests.player(helper.getLevel(), "crafting_detail_script_owner");
+        setUp(helper, true);
+        DisplayPanelBlockEntity panel = detailPanel(helper,
+                DisplaySettings.DEFAULT.withSource(DisplaySourceKind.POWER_STORED)
+                        .withTemplate("#script\nrow: big 1 | blockers minecraft:iron_ingot"));
+        helper.assertTrue(Templates.firstProblem("#script\nblockers\nsteps") != null, "two job widgets are refused");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        panel.network() != null && panel.network().patterns().providerCount() > 0, "set up"))
+                .thenExecute(() -> {
+                    detailFeed(panel);
+                    submit(helper);
+                }).thenIdle(60).thenExecute(() -> {
+                    helper.assertValueEqual(panel.worker().rowSends(), 0, "nobody sees it, nothing sent");
+                    DisplayViewers.watch(helper.getLevel(), owner, ChunkPos.asLong(panel.getBlockPos()));
+                }).thenIdle(15).thenExecute(() -> {
+                    helper.assertTrue(panel.worker().rowSends() > 0, "a viewer gets the rows");
+                    ScreenRows sent = panel.worker().sentRows();
+                    helper.assertTrue(
+                            sent != null && sent.rows().size() == 1
+                                    && key(sent.rows().getFirst().note())
+                                            .equals(StuckReason.MACHINE_FULL.translationKey()),
+                            "the stuck step: " + sent);
+                    DisplayViewers.unwatch(helper.getLevel(), owner, ChunkPos.asLong(panel.getBlockPos()));
+                }).thenSucceed();
     }
 
     private static String key(Component component) {

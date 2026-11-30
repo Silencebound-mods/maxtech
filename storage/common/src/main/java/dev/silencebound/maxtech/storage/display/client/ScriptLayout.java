@@ -23,6 +23,8 @@ public final class ScriptLayout {
     /** A grid item's width (icon and count), and its height. */
     public static final int GRID_ITEM = 38;
     public static final int GRID_HEIGHT = 12;
+    /** Rows a blockers or steps widget shows under its header line. */
+    public static final int JOB_ROWS = 4;
 
     /** A widget's rectangle, from the surface's top left. */
     public record Cell(LayoutScript.Element element, int x, int y, int w, int h) {
@@ -52,6 +54,7 @@ public final class ScriptLayout {
             case STACKED -> 14;
             case GRID -> GRID_HEIGHT * Math.ceilDiv(Math.max(1, n), perRow(width));
             case TABLE -> LINE * Math.max(1, n);
+            case BLOCKERS, STEPS -> LINE * (1 + JOB_ROWS);
         };
     }
 

@@ -8,6 +8,9 @@ import dev.silencebound.maxtech.storage.api.StorageNetwork;
 import dev.silencebound.maxtech.storage.config.StorageServerConfig;
 import dev.silencebound.maxtech.storage.display.production.ProductionStats;
 import dev.silencebound.maxtech.storage.display.template.TemplateReader;
+import dev.silencebound.maxtech.storage.display.template.LayoutScript;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingDetail;
+import dev.silencebound.maxtech.storage.display.crafting.CraftingDetailFeed;
 import dev.silencebound.maxtech.storage.display.template.Templates;
 import dev.silencebound.maxtech.storage.display.top.TopItems;
 import dev.silencebound.maxtech.storage.display.top.TopStored;
@@ -361,6 +364,11 @@ public final class ScreenWorker
             if (!tags.isEmpty()) {
                 watchTag(network);
             }
+            RowFeed made = jobFeed(settings.template());
+            feed = made;
+            if (made != null) {
+                made.bind(network);
+            }
             return;
         }
         if (settings.source() == DisplaySourceKind.ITEM_COUNT && settings.item().isPresent()) {
@@ -384,6 +392,22 @@ public final class ScreenWorker
                 made.bind(network);
             }
         }
+    }
+
+    /** The feed of a layout script's blockers or steps widget, null for a script or template without one. */
+    private @Nullable RowFeed jobFeed(String template) {
+        if (!LayoutScript.isScript(template)) {
+            return null;
+        }
+        LayoutScript.@Nullable Element widget = Templates.parseScript(template).jobWidget();
+        if (widget == null) {
+            return null;
+        }
+        Item item = Templates.item(widget.item());
+        KindKey<?> wanted = item == null ? null : StorageKeys.of(ItemKey.of(item));
+        return new CraftingDetailFeed(this,
+                widget.kind() == LayoutScript.Kind.BLOCKERS ? CraftingDetail.View.BLOCKERS : CraftingDetail.View.STEPS,
+                wanted);
     }
 
     private void listen(KindKey<?> key) {
@@ -632,18 +656,9 @@ public final class ScreenWorker
             sendNotices(network, value);
         }
         if (rowFeed != null) {
-            if (rowsDue || sentRows == null) {
-                rowsDue = false;
-                ScreenRows rows = rowFeed.rows(network, gameTime);
-                if (!rows.equals(sentRows)) {
-                    sendRows(rows);
-                    nextSend = gameTime + interval;
-                }
-            }
-            int refresh = rowFeed.refreshTicks();
+            int refresh = runFeed(rowFeed, network, gameTime, interval);
             if (refresh > 0) {
-                rowsDue = true;
-                return Math.max(refresh, interval);
+                return refresh;
             }
         }
         if (source == DisplaySourceKind.TEXT) {
@@ -695,6 +710,24 @@ public final class ScreenWorker
         return interval;
     }
 
+    /** Reads and sends the feed's rows when due; the ticks until it wants to read again, 0 for never. */
+    private int runFeed(RowFeed rowFeed, NetworkState network, long gameTime, int interval) {
+        if (rowsDue || sentRows == null) {
+            rowsDue = false;
+            ScreenRows rows = rowFeed.rows(network, gameTime);
+            if (!rows.equals(sentRows)) {
+                sendRows(rows);
+                nextSend = gameTime + interval;
+            }
+        }
+        int refresh = rowFeed.refreshTicks();
+        if (refresh > 0) {
+            rowsDue = true;
+            return Math.max(refresh, interval);
+        }
+        return 0;
+    }
+
     /**
      * One run of a custom display while someone sees it: the network's status, then every slot read and the changed
      * ones sent. Pushed (counts only) templates sleep until a count changes; others run on the cadence.
@@ -710,7 +743,15 @@ public final class ScreenWorker
         if (sendTemplate(reader)) {
             nextSend = gameTime + interval;
         }
-        return reader.sampled() ? reader.refreshTicks(interval) : WAIT;
+        int next = reader.sampled() ? reader.refreshTicks(interval) : WAIT;
+        RowFeed rowFeed = feed;
+        if (rowFeed != null) {
+            int refresh = runFeed(rowFeed, network, gameTime, interval);
+            if (refresh > 0) {
+                next = next == WAIT ? refresh : Math.min(next, refresh);
+            }
+        }
+        return next;
     }
 
     /** Sends the template's changed slots (all of them after a resend); returns whether it sent anything. */
@@ -929,7 +970,9 @@ public final class ScreenWorker
             case BYTES_USED, STORAGE_KINDS -> network.usedBytes();
             case BYTES_FREE -> Math.max(0, network.totalBytes() - network.usedBytes());
             case LOGIC_NOTICES -> network.displayNotices().posted();
-            case TEXT, TASK_BOARD, ALARMS, MATERIAL_LIST, PRODUCTION, CRAFTING_STATUS, TOP_ITEMS -> 0;
+            case TEXT, TASK_BOARD, ALARMS, MATERIAL_LIST, PRODUCTION, CRAFTING_STATUS, CRAFTING_BLOCKERS,
+                    CRAFTING_STEPS, TOP_ITEMS ->
+                0;
             case HISTORY -> {
                 var ring = chart.ring();
                 yield ring == null ? 0 : ring.latest();

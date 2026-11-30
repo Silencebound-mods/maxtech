@@ -139,7 +139,7 @@ public final class CraftingFeed implements RowFeed {
     }
 
     /** Crafts step {@code step} still has to run: its crafts less those whose output came back (as the job view). */
-    private static long left(CraftingJob job, @Nullable JobRun run, int step) {
+    static long left(CraftingJob job, @Nullable JobRun run, int step) {
         CraftingJob.Step s = job.steps().get(step);
         if (s.crafts() <= 0 || job.state() == JobState.DONE) {
             return 0;
