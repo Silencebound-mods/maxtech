@@ -49,7 +49,7 @@ public final class SamplerScanSync {
             return;
         }
         sink.accept(player, SamplerScan.of(target.getId(), event.getDuration(), event.getItem().getUseDuration(player),
-                SamplerItem.specimenOf(target)));
+                SamplerItem.specimenOf(target), SamplerItem.dangerLevel(target)));
     }
 
     private static void send(Player player, SamplerScan scan) {

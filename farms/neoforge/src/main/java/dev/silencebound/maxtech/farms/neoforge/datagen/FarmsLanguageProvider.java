@@ -27,7 +27,11 @@ final class FarmsLanguageProvider extends LanguageProvider {
         add("fluid_type.maxtech_farms.advanced_medium", "Advanced Medium");
         add("gui.maxtech_farms.mixer.inventory", "Inventory");
         add("gui.maxtech_farms.sampler_screen.analysing", "analysing...");
+        add("gui.maxtech_farms.sampler_screen.class_warning", "Above every medium");
+        add("gui.maxtech_farms.sampler_screen.danger", "Danger: %s");
         add("gui.maxtech_farms.sampler_screen.distance", "%s m");
+        add("gui.maxtech_farms.sampler_screen.error.boss", "BOSS");
+        add("gui.maxtech_farms.sampler_screen.error.boss.detail", "Bosses cannot be sampled.");
         add("gui.maxtech_farms.sampler_screen.error.no_charge", "NO CHARGE");
         add("gui.maxtech_farms.sampler_screen.error.no_charge.detail",
                 "Charge the sampler in a lab hub or an FE charger.");

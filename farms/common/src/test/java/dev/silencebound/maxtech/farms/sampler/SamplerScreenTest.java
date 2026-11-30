@@ -37,7 +37,7 @@ class SamplerScreenTest {
     @Test
     void problemsComeInOrder() {
         assertEquals(Problem.NONE, SamplerScreen.problem(null, true));
-        assertEquals(Problem.NOT_SAMPLABLE, SamplerScreen.problem(SamplerItem.Refusal.BOSS, false));
+        assertEquals(Problem.BOSS, SamplerScreen.problem(SamplerItem.Refusal.BOSS, false));
         assertEquals(Problem.NOT_SAMPLABLE, SamplerScreen.problem(SamplerItem.Refusal.PLAYER, true));
         assertEquals(Problem.OUT_OF_RANGE, SamplerScreen.problem(SamplerItem.Refusal.NO_CHARGE, false));
         assertEquals(Problem.OUT_OF_RANGE, SamplerScreen.problem(null, false));
@@ -106,13 +106,13 @@ class SamplerScreenTest {
             assertTrue(sent.size() >= SamplerScan.STEPS && sent.size() <= SamplerScan.STEPS + 1,
                     "payloads of a " + total + " tick scan: " + sent);
             assertEquals(1, sent.getLast());
-            SamplerScan last = SamplerScan.of(7, 1, total, BRED);
+            SamplerScan last = SamplerScan.of(7, 1, total, BRED, 3);
             assertEquals(total, last.ticksUsed());
             assertTrue(last.done());
-            assertEquals(0, SamplerScan.of(7, total, total, BRED).growth(), "nothing found at the start");
+            assertEquals(0, SamplerScan.of(7, total, total, BRED, 3).growth(), "nothing found at the start");
         }
-        assertEquals(4, SamplerScan.of(7, 20 - 5, 20, BRED).growth(), "Growth after a quarter of a 20 tick scan");
-        assertEquals(0, SamplerScan.of(7, 20 - 5, 20, BRED).gain());
+        assertEquals(4, SamplerScan.of(7, 20 - 5, 20, BRED, 3).growth(), "Growth after a quarter of a 20 tick scan");
+        assertEquals(0, SamplerScan.of(7, 20 - 5, 20, BRED, 3).gain());
     }
 
     @Test
@@ -147,20 +147,46 @@ class SamplerScreenTest {
 
     @Test
     void revealsValuesOneByOneAndTraitsLast() {
-        SamplerScan first = SamplerScan.of(7, 40, 40, BRED);
-        assertEquals(new SamplerScan(7, 0, false, 3, 0, 0, 0, 0), first);
-        assertEquals(new SamplerScan(7, 10, false, 3, 4, 0, 0, 0), SamplerScan.of(7, 30, 40, BRED));
-        assertEquals(new SamplerScan(7, 30, false, 3, 4, 2, 6, 0), SamplerScan.of(7, 10, 40, BRED));
-        assertFalse(SamplerScan.of(7, 10, 40, BRED).hasTrait(SpecimenTrait.LUCKY), "traits come with the last payload");
-        SamplerScan last = SamplerScan.of(7, 1, 40, BRED);
-        assertEquals(new SamplerScan(7, SamplerItem.BASE_USE_TICKS, true, 3, 4, 2, 6, SpecimenTrait.LUCKY.bit()), last);
+        SamplerScan first = SamplerScan.of(7, 40, 40, BRED, 3);
+        assertEquals(new SamplerScan(7, 0, false, 3, 0, 0, 0, 0, 3), first);
+        assertEquals(new SamplerScan(7, 10, false, 3, 4, 0, 0, 0, 3), SamplerScan.of(7, 30, 40, BRED, 3));
+        assertEquals(new SamplerScan(7, 30, false, 3, 4, 2, 6, 0, 3), SamplerScan.of(7, 10, 40, BRED, 3));
+        assertFalse(SamplerScan.of(7, 10, 40, BRED, 3).hasTrait(SpecimenTrait.LUCKY),
+                "traits come with the last payload");
+        SamplerScan last = SamplerScan.of(7, 1, 40, BRED, 3);
+        assertEquals(new SamplerScan(7, SamplerItem.BASE_USE_TICKS, true, 3, 4, 2, 6, SpecimenTrait.LUCKY.bit(), 3),
+                last);
         assertTrue(last.hasTrait(SpecimenTrait.LUCKY));
         assertFalse(last.hasTrait(SpecimenTrait.HARDY));
     }
 
     @Test
+    void bossHasItsOwnProblemAndNoClass() {
+        assertEquals(Problem.BOSS, SamplerScreen.problem(SamplerItem.Refusal.BOSS, true));
+        assertEquals(Problem.NOT_SAMPLABLE, SamplerScreen.problem(SamplerItem.Refusal.PLAYER, true));
+        assertEquals(State.ERROR, SamplerScreen.select(false, Problem.BOSS, false));
+        assertEquals(SamplerScan.NO_CLASS, SamplerScan.of(7, 1, 40, BRED, SamplerScan.NO_CLASS).danger());
+    }
+
+    @Test
+    void classAboveEveryMediumWarns() {
+        assertTrue(SamplerScreen.aboveEveryMedium(5, 4));
+        assertFalse(SamplerScreen.aboveEveryMedium(4, 4));
+        assertFalse(SamplerScreen.aboveEveryMedium(1, 5));
+        assertFalse(SamplerScreen.aboveEveryMedium(SamplerScan.NO_CLASS, 0), "no class, nothing to warn about");
+    }
+
+    @Test
+    void previewShowsClassAndAllValuesBeforeSampling() {
+        SamplerScan preview = SamplerScan.preview(7, BRED, 3);
+        assertEquals(new SamplerScan(7, 0, false, 3, 4, 2, 6, 0, 3), preview);
+        assertFalse(preview.hasTrait(SpecimenTrait.LUCKY), "traits stay hidden until the sample is done");
+        assertEquals(3, SamplerScan.of(7, 40, 40, BRED, 3).danger(), "the class is known from the first payload");
+    }
+
+    @Test
     void payloadRoundTrips() {
-        SamplerScan scan = SamplerScan.of(12345, 1, 40, BRED);
+        SamplerScan scan = SamplerScan.of(12345, 1, 40, BRED, 3);
         ByteBuf buffer = Unpooled.buffer();
         SamplerScan.STREAM_CODEC.encode(buffer, scan);
         assertEquals(scan, SamplerScan.STREAM_CODEC.decode(buffer));

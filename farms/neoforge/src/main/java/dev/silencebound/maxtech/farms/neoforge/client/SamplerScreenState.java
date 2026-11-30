@@ -6,6 +6,9 @@ import dev.silencebound.maxtech.farms.neoforge.shim.ClientPayloads;
 import dev.silencebound.maxtech.farms.sampler.SamplerItem;
 import dev.silencebound.maxtech.farms.sampler.SamplerScan;
 import dev.silencebound.maxtech.farms.sampler.SamplerScreen;
+import dev.silencebound.maxtech.farms.nutrient.MediumTier;
+import dev.silencebound.maxtech.farms.config.FarmsServerConfig;
+import dev.silencebound.maxtech.farms.specimen.DangerClass;
 import dev.silencebound.maxtech.farms.specimen.Specimen;
 import dev.silencebound.maxtech.farms.specimen.SpecimenTrait;
 import java.util.Locale;
@@ -68,6 +71,7 @@ final class SamplerScreenState {
     private SamplerItem.@Nullable Refusal linesRefusal;
     private @Nullable SamplerScan linesScan;
     private boolean scanLinesBuilt;
+    private @Nullable SamplerScan preview;
     private @Nullable String language;
 
     // Lines that follow the target or the scan, rebuilt when what they show changes.
@@ -80,6 +84,10 @@ final class SamplerScreenState {
     /** Charge and vials left. */
     final Line stock = new Line();
     final Line generation = new Line();
+    /** The target's danger class. */
+    final Line danger = new Line();
+    /** Whether the class is above every medium, so the class warning shows. */
+    boolean classWarning;
     final Line doneSummary = new Line();
     final Line[] values = {new Line(), new Line(), new Line()};
     final Line[] traits = {new Line(), new Line()};
@@ -101,6 +109,7 @@ final class SamplerScreenState {
     final Line errorTitle = new Line();
     final Line nothingSampled = new Line();
     final Line hp = new Line();
+    final Line classWarningText = new Line();
 
     private SamplerScreenState() {
     }
@@ -183,8 +192,30 @@ final class SamplerScreenState {
         }
         if (next == SamplerScreen.State.SCANNING || next == SamplerScreen.State.DONE) {
             scanLines(minecraft.font, sameMob ? current : null);
+        } else if (next == SamplerScreen.State.TARGETING) {
+            scanLines(minecraft.font, preview(target));
         }
         show(next);
+    }
+
+    /** What a sample of {@code target} would show, kept while the same mob stays targeted. */
+    private SamplerScan preview(Entity target) {
+        SamplerScan kept = preview;
+        if (kept == null || kept.entityId() != target.getId()) {
+            kept = SamplerScan.preview(target.getId(), SamplerItem.specimenOf(target.getType()),
+                    SamplerItem.dangerLevel(target));
+            preview = kept;
+        }
+        return kept;
+    }
+
+    /** The highest class level any medium tier allows. */
+    private static int highestMedium() {
+        int highest = 0;
+        for (MediumTier tier : MediumTier.values()) {
+            highest = Math.max(highest, FarmsServerConfig.mediumMaxClass(tier));
+        }
+        return highest;
     }
 
     private void show(SamplerScreen.State next) {
@@ -277,6 +308,10 @@ final class SamplerScreenState {
             return;
         }
         switch (current) {
+            case BOSS -> {
+                errorTitle.set(font, Component.translatable(KEY + "error.boss"));
+                errorDetail.set(font, Component.translatable(KEY + "error.boss.detail"));
+            }
             case NOT_SAMPLABLE -> {
                 errorTitle.set(font, Component.translatable(KEY + "error.not_samplable"));
                 String message = refusal == null ? null : refusal.translationKey();
@@ -309,6 +344,13 @@ final class SamplerScreenState {
         int gen = current == null ? Specimen.MIN_VALUE : current.generation();
         generation.set(font, Component.translatable(KEY + "of", gen, Specimen.MAX_GENERATION));
         doneSummary.set(font, Component.translatable(KEY + "summary", species.text, gen, Specimen.MAX_GENERATION));
+        int level = current == null ? SamplerScan.NO_CLASS : current.danger();
+        classWarning = SamplerScreen.aboveEveryMedium(level, highestMedium());
+        danger.set(font,
+                level == SamplerScan.NO_CLASS
+                        ? Component.empty()
+                        : Component.translatable(KEY + "danger",
+                                Component.translatable(DangerClass.ofLevel(level).translationKey())));
         int[] found = current == null ? new int[3] : new int[]{current.growth(), current.gain(), current.strength()};
         for (int i = 0; i < 3; i++) {
             values[i].set(font, Component.literal(Integer.toString(found[i])));
@@ -343,6 +385,7 @@ final class SamplerScreenState {
         stored.set(font, Component.translatable(KEY + "stored"));
         nothingSampled.set(font, Component.translatable(KEY + "nothing_sampled"));
         hp.set(font, Component.translatable(KEY + "hp"));
+        classWarningText.set(font, Component.translatable(KEY + "class_warning"));
     }
 
     /** One line of text on the screen with its width in font units. */

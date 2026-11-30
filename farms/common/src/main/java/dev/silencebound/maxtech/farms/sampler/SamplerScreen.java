@@ -29,20 +29,23 @@ public final class SamplerScreen {
 
     /** Why the targeted mob can't be sampled right now, shown in {@link State#ERROR}. */
     public enum Problem {
-        NONE, NOT_SAMPLABLE, OUT_OF_RANGE, NO_CHARGE, NO_VIAL
+        NONE, NOT_SAMPLABLE, BOSS, OUT_OF_RANGE, NO_CHARGE, NO_VIAL
     }
 
     /**
      * The problem with a target the sampler refuses with {@code refusal} (null for none) at the given range; null when
      * the target is not scannable at all (anything that is not a mob, or a dead one), so the glass stays clear. Players
-     * and bosses are scannable but not samplable; a target out of range comes before a missing charge, and a missing
-     * charge before a missing vial.
+     * and bosses are scannable but not samplable (a boss has its own problem); a target out of range comes before a
+     * missing charge, and a missing charge before a missing vial.
      */
     public static @Nullable Problem problem(SamplerItem.@Nullable Refusal refusal, boolean inRange) {
         if (refusal == SamplerItem.Refusal.NOT_A_MOB) {
             return null;
         }
-        if (refusal == SamplerItem.Refusal.PLAYER || refusal == SamplerItem.Refusal.BOSS) {
+        if (refusal == SamplerItem.Refusal.BOSS) {
+            return Problem.BOSS;
+        }
+        if (refusal == SamplerItem.Refusal.PLAYER) {
             return Problem.NOT_SAMPLABLE;
         }
         if (!inRange) {
@@ -52,6 +55,15 @@ public final class SamplerScreen {
             return Problem.NO_CHARGE;
         }
         return refusal == SamplerItem.Refusal.NO_VIAL ? Problem.NO_VIAL : Problem.NONE;
+    }
+
+    /**
+     * Whether a mob of class level {@code danger} (1 to 5, {@link SamplerScan#NO_CLASS} for none) is above the highest
+     * class {@code highestMedium} (a level) that any medium tier allows, so no lab could culture its specimen. A
+     * warning on the screen only; the sampler still samples it.
+     */
+    public static boolean aboveEveryMedium(int danger, int highestMedium) {
+        return danger != SamplerScan.NO_CLASS && danger > highestMedium;
     }
 
     /** The charge as a whole percent of {@code capacity}, 0 to 100. */
