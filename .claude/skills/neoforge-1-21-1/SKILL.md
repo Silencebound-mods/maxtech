@@ -32,6 +32,8 @@ Versions (`gradle/libs.versions.toml`, `gradle/wrapper`): Minecraft 1.21.1, NeoF
   second `get` for the same name never rereads the file. The storage's `registries` and `dataFolder` are private: the
   folder is `levelStorageAccess.getDimensionPath(dim)/data` (`LegacySavedData.legacyFolder`), the registries
   `level.registryAccess()`.
+- `DimensionDataStorage.set(String, SavedData)` only puts the data in the cache; it does not mark it dirty, so data
+  written to disk by other means (Storage's cell shards after a split) can be cached without being saved again.
 - MaxTech's `CodecSavedData` does not use that write: it hands the file's tag to `lib.save.SavedDataFiles`, whose task
   (backup `<name>.dat.bak`, broken copy `<name>.dat.broken-<time>`, its own temp + fsync + rename) runs on the same
   chain through `IOUtilities::withIOWorker`, set from Lib's NeoForge entrypoint (common may not import NeoForge's

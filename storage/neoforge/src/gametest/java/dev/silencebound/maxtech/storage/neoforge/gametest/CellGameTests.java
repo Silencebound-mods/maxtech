@@ -251,7 +251,8 @@ public final class CellGameTests {
             insert(items, named("c"), 2);
             insert(fluid, WATER, 5000);
             CellStorage storage = storage(helper);
-            helper.assertTrue(storage.isDirty(), "storage not dirty after a change");
+            helper.assertTrue(storage.unsaved(items.id()) && storage.unsaved(fluid.id()),
+                    "cell files not dirty after a change");
             RegistryOps<Tag> ops = ops(helper);
             Tag saved = CellStorage.CODEC.encodeStart(ops, storage).getOrThrow();
             CellStorage loaded = CellStorage.CODEC.parse(ops, saved).getOrThrow();
